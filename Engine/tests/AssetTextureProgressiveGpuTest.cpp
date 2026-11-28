@@ -1,7 +1,7 @@
 /// Textures are managed assets whose handle never changes while their pixels do:
 ///   * `Renderer::replace_texture` gives a handle new contents, size and format; `update_texture_regions` rewrites
 ///     rectangles of it; the texture's `revision` moves so caches keyed on its view notice;
-///   * an SVG asset is re-rasterised in place when a larger size is asked for;
+///   * an SVG asset is re-rasterized in place when a larger size is asked for;
 ///   * `load_texture_progressive` / `create_texture_progressive_from_bytes` return at once and then deliver the image
 ///     (a JPEG XL through its low-detail pass first), ending `Complete` at the full size on the same handle.
 /// Needs a real Vulkan device; prints SKIP and succeeds without one.
@@ -159,7 +159,7 @@ int main() {
         // A 1x1 GIF with two frames, red then blue, 50 ms each, looping forever.
         std::vector<std::byte> gif;
         const auto put = [&](std::initializer_list<u8> bytes) { for (u8 b : bytes) gif.push_back(static_cast<std::byte>(b)); };
-        put({'G', 'I', 'F', '8', '9', 'a', 1, 0, 1, 0, 0x80, 0, 0});               // header, 1x1, 2-colour global table
+        put({'G', 'I', 'F', '8', '9', 'a', 1, 0, 1, 0, 0x80, 0, 0});               // header, 1x1, 2-color global table
         put({255, 0, 0, 0, 0, 255});                                                  // red, blue
         put({0x21, 0xFF, 0x0B, 'N', 'E', 'T', 'S', 'C', 'A', 'P', 'E', '2', '.', '0', 3, 1, 0, 0, 0}); // loop forever
         for (u8 index : {u8{0}, u8{1}}) {
@@ -247,7 +247,7 @@ int main() {
         check(info && info->width == 8 && info->height == 2, "the asset must report the new size");
     }
 
-    // ---- SVG assets: one asset per file, re-rasterised in place when a larger size is asked for ----
+    // ---- SVG assets: one asset per file, re-rasterized in place when a larger size is asked for ----
     {
         const fs::path directory = fs::temp_directory_path() / "sturdy_asset_texture_progressive_test";
         fs::create_directories(directory);
@@ -264,7 +264,7 @@ int main() {
         check(large && *large == *small, "the same SVG must be the same asset at another size");
         const auto large_handle = engine->assets().texture_handle(*small);
         const auto large_info = engine->assets().texture_info(*small);
-        check(small_handle && large_handle && *small_handle == *large_handle, "the renderer handle must survive a re-rasterisation");
+        check(small_handle && large_handle && *small_handle == *large_handle, "the renderer handle must survive a re-rasterization");
         check(small_info && large_info && large_info->width > small_info->width, "a larger request must grow the raster");
         auto smaller = engine->assets().load_svg(svg, 16.0f);
         check(smaller && engine->assets().texture_info(*small)->width == large_info->width,

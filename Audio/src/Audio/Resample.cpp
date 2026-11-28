@@ -52,7 +52,7 @@ namespace SFT::Audio {
         table_.resize(entries);
         const f64 i0_beta = bessel_i0(qp.beta);
         for (usize i = 0; i < entries; ++i) {
-            const f64 u = (static_cast<f64>(i) / table_resolution_) - static_cast<f64>(half_width_); // input frames from the centre
+            const f64 u = (static_cast<f64>(i) / table_resolution_) - static_cast<f64>(half_width_); // input frames from the center
             const f64 x = u * cutoff;
             const f64 sinc = std::fabs(x) < 1e-9 ? 1.0 : std::sin(std::numbers::pi * x) / (std::numbers::pi * x);
             const f64 r = u / static_cast<f64>(half_width_);

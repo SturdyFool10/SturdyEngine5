@@ -13,7 +13,7 @@
 //   * structs are standard-layout and trivially copyable (checked in RenderSettingsTest);
 //   * default member initializers carry the engine defaults (`*_defaults()` functions in the CxxApi hand them to Rust).
 //
-// Colours are linear RGB unless a comment says otherwise. Distances are world units (metres by convention).
+// Colors are linear RGB unless a comment says otherwise. Distances are world units (meters by convention).
 
 #include <cstdint>
 
@@ -41,14 +41,14 @@ namespace SFT::RenderSettings {
         float caustic_gather_radius = 0.075f;
         float wavelength_min_nm = 380.0f;
         float wavelength_max_nm = 780.0f;
-        /// When false the camera's own clear colour is used behind the scene; when true, `background_color` (RGBA).
+        /// When false the camera's own clear color is used behind the scene; when true, `background_color` (RGBA).
         bool use_background_color = false;
         float background_color[4] = {0.0f, 0.0f, 0.0f, 1.0f};
         float background_intensity = 1.0f;
         /// The frame's alpha is the scene's coverage -- `background_color`'s alpha where nothing is drawn (with the
         /// `AtmosphereSettings` module off; the sky is opaque), 1 where something is -- written *straight* (not
         /// premultiplied), the way a UI image or an "over" blend wants it, instead of always 1. For previews and viewers
-        /// that sit on top of other content. Antialiasing and post effects treat colour and alpha together.
+        /// that sit on top of other content. Antialiasing and post effects treat color and alpha together.
         bool preserve_alpha = false;
     };
 
@@ -70,7 +70,7 @@ namespace SFT::RenderSettings {
         ReceiverDepth = 5,
         /// The depth stored in the directional atlas at the receiver's unfiltered UV.
         AtlasDepth = 6,
-        /// Signed receiver-minus-atlas depth at the unfiltered UV (grey = equal).
+        /// Signed receiver-minus-atlas depth at the unfiltered UV (gray = equal).
         DepthDelta = 7,
         /// The receiver's normal-offset displacement in shadow texels.
         NormalBias = 8,
@@ -274,7 +274,7 @@ namespace SFT::RenderSettings {
         FsrRedstone = 3,
     };
 
-    /// ReSTIR GI: one ray-traced indirect-diffuse bounce per traced pixel, resampled across time and neighbours.
+    /// ReSTIR GI: one ray-traced indirect-diffuse bounce per traced pixel, resampled across time and neighbors.
     struct RestirGiSettings {
         bool enabled = false;
         /// Low/Medium trace one ray per 2x2 block, High every pixel; Low also caps spatial reuse to 1 tap and SVGF to 2
@@ -284,7 +284,7 @@ namespace SFT::RenderSettings {
         float spatial_reuse_radius_px = 12.0f;
         std::uint32_t temporal_history_max = 20;
         float max_ray_distance = 60.0f;
-        /// Damping (0-1) on last frame's lit colour read back at hit points: multi-bounce over a few frames. 0 disables it.
+        /// Damping (0-1) on last frame's lit color read back at hit points: multi-bounce over a few frames. 0 disables it.
         float multi_bounce_feedback = 0.5f;
         float intensity = 1.0f;
         RestirGiDenoiser denoiser = RestirGiDenoiser::Svgf;
@@ -301,7 +301,7 @@ namespace SFT::RenderSettings {
     struct ScreenSpaceGiSettings {
         bool enabled = false;
         float intensity = 1.0f;
-        /// How far, in world units, a surface can light its neighbours.
+        /// How far, in world units, a surface can light its neighbors.
         float radius = 2.0f;
         /// Assumed thickness of what the depth buffer shows: light can pass behind thinner things.
         float thickness = 0.25f;
@@ -398,13 +398,13 @@ namespace SFT::RenderSettings {
         float wind[3] = {0.4f, 0.0f, 0.2f};
     };
 
-    // ---- post: colour grade, depth of field, motion, camera, exposure, upscaling ------------------------------------------
+    // ---- post: color grade, depth of field, motion, camera, exposure, upscaling ------------------------------------------
 
-    /// Colour grading, applied to the scene-linear image just before tone mapping (so the tone mapper's curve still shapes the
+    /// Color grading, applied to the scene-linear image just before tone mapping (so the tone mapper's curve still shapes the
     /// result and nothing clips): the camcorder / film / bodycam look. One compute pass; every control is neutral at its default.
     ///
-    /// Order: white balance -> contrast (hue-preserving, pivot at middle grey 0.18) -> lift / gamma / gain (per channel, gamma
-    /// pivoted at middle grey so it is HDR-safe) -> split toning -> saturation -> optional 3D LUT.
+    /// Order: white balance -> contrast (hue-preserving, pivot at middle gray 0.18) -> lift / gamma / gain (per channel, gamma
+    /// pivoted at middle gray so it is HDR-safe) -> split toning -> saturation -> optional 3D LUT.
     ///
     /// The LUT works in a *log* domain: its input is `log2(scene-linear / 0.18)` mapped from -8..+8 stops to 0..1 per channel
     /// (and its output is read back the same way), the convention of film-grading LUTs, so it covers the whole dynamic range
@@ -416,7 +416,7 @@ namespace SFT::RenderSettings {
         float tint = 0.0f;
         /// Exposure offset in stops, applied first.
         float exposure_ev = 0.0f;
-        /// 1 = unchanged, > 1 more contrast, < 1 flatter; pivots at middle grey.
+        /// 1 = unchanged, > 1 more contrast, < 1 flatter; pivots at middle gray.
         float contrast = 1.0f;
         float saturation = 1.0f;
         /// Added to shadows (scaled out towards highlights), per channel.
@@ -425,7 +425,7 @@ namespace SFT::RenderSettings {
         float gamma[3] = {1.0f, 1.0f, 1.0f};
         /// Multiplies everything, per channel (1 = unchanged).
         float gain[3] = {1.0f, 1.0f, 1.0f};
-        /// Colours the darkest / brightest parts (1,1,1 = no tint); `split_strength` 0 turns split toning off.
+        /// Colors the darkest / brightest parts (1,1,1 = no tint); `split_strength` 0 turns split toning off.
         float shadow_tint[3] = {1.0f, 1.0f, 1.0f};
         float highlight_tint[3] = {1.0f, 1.0f, 1.0f};
         float split_strength = 1.0f;
@@ -448,7 +448,7 @@ namespace SFT::RenderSettings {
         bool enabled = false;
         /// Take the lens fields below from the camera each frame (the engine overwrites them).
         bool from_camera = true;
-        /// Distance, in world units (metres), that is perfectly sharp.
+        /// Distance, in world units (meters), that is perfectly sharp.
         float focus_distance = 10.0f;
         float aperture_f_stop = 2.8f;
         float focal_length_mm = 35.0f;
@@ -490,7 +490,7 @@ namespace SFT::RenderSettings {
     struct CameraEmulationSettings {
         bool enabled = false;
         /// Barrel distortion 0..1: how much extra field of view the corners see. The post-process fisheye renders the frame
-        /// `1 + fisheye_strength` times wider (capped by the 2x render-scale limit) so the centre stays 1:1.
+        /// `1 + fisheye_strength` times wider (capped by the 2x render-scale limit) so the center stays 1:1.
         float fisheye_strength = 0.35f;
         /// Radial red/blue separation as a fraction of the frame half-size at the corners.
         float chromatic_aberration = 0.004f;
@@ -522,7 +522,7 @@ namespace SFT::RenderSettings {
         /// The darkest / brightest fraction of pixels ignored, so glints and black regions do not steer exposure.
         float low_percent = 0.40f;
         float high_percent = 0.95f;
-        /// Luminance the metered average is mapped to (middle grey).
+        /// Luminance the metered average is mapped to (middle gray).
         float key_value = 0.18f;
         /// Exposure compensation in stops.
         float compensation_ev = 0.0f;

@@ -52,7 +52,7 @@ selected=("$@")
 want none-debian12      && run none-debian12      debian:12-slim 3 "true" "/probe --require-audio"
 want none-ubuntu2204    && run none-ubuntu2204    ubuntu:22.04   3 "true" "/probe --require-audio"
 want none-ubi9          && run none-ubi9          registry.access.redhat.com/ubi9/ubi 3 "\$pkg util-linux shadow-utils >/dev/null 2>&1" "/probe --require-audio"
-# One sound system each. Two known artefacts of these hardware-less setups, not of the sink: ALSA's null pcm is unpaced (the probe says so, and the
+# One sound system each. Two known artifacts of these hardware-less setups, not of the sink: ALSA's null pcm is unpaced (the probe says so, and the
 # engine clock runs far faster than real time), and a PulseAudio daemon with only a null sink delivers its first block ~2 s late (pacat, an
 # unrelated client, shows the same 2 s; PipeWire's Pulse server and PipeWire itself start in under 50 ms).
 want alsa-only          && run alsa-only          debian:12-slim 0 "\$pkg libasound2 >/dev/null 2>&1; printf 'pcm.!default { type null }\nctl.!default { type hw card 0 }\n' > /home/tester/.asoundrc" "/probe --require-audio"

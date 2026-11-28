@@ -104,10 +104,18 @@ namespace sturdy_rs::ui {
 
     std::size_t ui_hit_test_text(const UiTextStyle &style, rust::Str content, float local_x);
     std::array<float, 2> ui_measure_text(const UiTextStyle &style, rust::Str content);
+    std::array<float, 2> ui_measure_text_wrapped(const UiTextStyle &style, rust::Str content, float max_width);
+    rust::String ui_ellipsize(const UiTextStyle &style, rust::Str content, float max_width);
+    bool ui_is_new(rust::Str id);
+    std::uint8_t ui_proximity(rust::Str id, float margin, rust::Str container_id);
+    void ui_set_scroll_follow_end(rust::Str id, bool follow);
+    bool ui_take_relayout_request();
     void ui_set_hdr_reference_white(float scale) noexcept;
     void ui_set_hdr_paper_white_nits(float nits) noexcept;
     void ui_set_raw_pixel_layout(bool raw) noexcept;
     void ui_set_hit_test_fixed(bool fixed) noexcept;
+    void ui_set_layout_passes(std::uint8_t passes) noexcept;
+    std::uint8_t ui_layout_pass() noexcept;
     void ui_set_debug_view(bool enabled) noexcept;
     bool ui_debug_view() noexcept;
     void ui_set_debug_view_theme(const UiDebugViewTheme &theme) noexcept;
@@ -157,6 +165,7 @@ namespace sturdy_rs::ui {
     UiSvgOutcome ui_load_svg(EngineView &engine, rust::Str path, float target_px);
     UiSvgOutcome ui_load_svg_data(EngineView &engine, rust::Str name, rust::Slice<const std::uint8_t> svg, float target_px);
     void ui_clear_svg_cache(EngineView &engine);
+    void ui_set_svg_raster_scale(EngineView &engine, float scale);
     bool ui_svg(const UiElementDesc &desc, UiTexture texture);
 
     bool ui_hovered(rust::Str id);

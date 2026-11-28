@@ -9,7 +9,7 @@ use super::highlight::MarkdownHighlighter;
 use super::parse::{
     anchors_of, parse_with, AlertKind, Block, ColumnAlign, InlineFormat, LinkKind, LinkTarget, ParseConfig, Parsed, Prose, Script, TaskItem,
 };
-use super::style::{AlertColours, LineStyle, LinkUnderline, MarkdownImage, MarkdownResources, MarkdownStyle, MathRender, NumberFormat};
+use super::style::{AlertColors, LineStyle, LinkUnderline, MarkdownImage, MarkdownResources, MarkdownStyle, MathRender, NumberFormat};
 use super::tex::{self, TexStyle};
 use super::{BlockInfo, BlockKind, MarkdownEvent, MarkdownHeading};
 use crate::input::MouseButton;
@@ -84,13 +84,13 @@ pub(super) fn marker_text(ordinal: Option<u64>, depth: u8, style: &MarkdownStyle
     }
 }
 
-fn alert_colour(kind: AlertKind, colours: &AlertColours) -> Vec4 {
+fn alert_color(kind: AlertKind, colors: &AlertColors) -> Vec4 {
     match kind {
-        AlertKind::Note => colours.note,
-        AlertKind::Tip => colours.tip,
-        AlertKind::Important => colours.important,
-        AlertKind::Warning => colours.warning,
-        AlertKind::Caution => colours.caution,
+        AlertKind::Note => colors.note,
+        AlertKind::Tip => colors.tip,
+        AlertKind::Important => colors.important,
+        AlertKind::Warning => colors.warning,
+        AlertKind::Caution => colors.caution,
     }
 }
 
@@ -105,7 +105,7 @@ fn is_entry(block: &Block) -> bool {
     matches!(block, Block::ListItem { .. } | Block::Footnote { .. } | Block::DefTerm { .. } | Block::DefDetail { .. })
 }
 
-/// The space between two neighbouring blocks. A heading or rule that sets its own margin wins over `block_gap`; consecutive list
+/// The space between two neighboring blocks. A heading or rule that sets its own margin wins over `block_gap`; consecutive list
 /// items use `list_item_gap`.
 pub(super) fn gap_between(previous: &Block, next: &Block, style: &MarkdownStyle) -> u16 {
     if is_entry(previous) && is_entry(next) {
@@ -141,13 +141,13 @@ pub(super) fn fit_image(size: Vec2, column_width: Option<f32>, max_height: f32, 
     Vec2::new((size.x * scale).max(1.0), (size.y * scale).max(1.0))
 }
 
-/// The coloured runs of a code block: every char is covered, gaps between colourer ranges are plain code runs.
+/// The colored runs of a code block: every char is covered, gaps between colorer ranges are plain code runs.
 pub(super) fn code_prose(language: &str, text: &str, style: &MarkdownStyle) -> Prose {
     let total = text.chars().count();
     let plain = InlineFormat { code: true, ..InlineFormat::default() };
     let mut spans = match &style.code_colorizer {
         Some(colorizer) => (colorizer.0)(language, text),
-        None if style.highlight_code => MarkdownHighlighter::new(style.code_colours).spans(language, text),
+        None if style.highlight_code => MarkdownHighlighter::new(style.code_colors).spans(language, text),
         None => Vec::new(),
     };
     spans.sort_by_key(|span| span.start);
@@ -771,7 +771,7 @@ impl MarkdownView {
             content(self, ui, pass);
             return;
         };
-        let color = first.map_or(pass.style.quote_bar, |kind| alert_colour(kind, &pass.style.alert_colours));
+        let color = first.map_or(pass.style.quote_bar, |kind| alert_color(kind, &pass.style.alert_colors));
         // The bar is an element of its own, as tall as the row, not a border: a border drew hairlines along the other edges of every
         // quote wrapper.
         let _level = ui.element(&ElementDesc::new().width(Sizing::Grow).height(Sizing::Fit).direction(Direction::LeftToRight));
@@ -845,7 +845,7 @@ impl MarkdownView {
                     ui.text(
                         kind.title(),
                         &TextStyle {
-                            color: alert_colour(kind, &style.alert_colours),
+                            color: alert_color(kind, &style.alert_colors),
                             font_id: style.bold_font,
                             font_size: style.font_size,
                             ..TextStyle::default()
@@ -860,7 +860,7 @@ impl MarkdownView {
                 }
                 None if expr.is_some() => {
                     if let Some(expr) = expr {
-                        let _centred = ui.element(
+                        let _centered = ui.element(
                             &ElementDesc::new()
                                 .width(Sizing::Grow)
                                 .height(Sizing::Fit)
@@ -869,7 +869,7 @@ impl MarkdownView {
                         );
                         let math = TexStyle {
                             font_size: style.font_size + 3,
-                            color: style.math_colour.unwrap_or(style.text),
+                            color: style.math_color.unwrap_or(style.text),
                             italic_font: style.italic_font,
                             roman_font: style.regular_font,
                             bold_font: style.bold_font,
@@ -893,7 +893,7 @@ impl MarkdownView {
                             .background(style.code_background)
                             .corner_radius(CornerRadius::all(style.code_corner_radius)),
                     );
-                    let look = Look { force_font: Some(style.mono_font), color: style.math_colour, ..regular };
+                    let look = Look { force_font: Some(style.mono_font), color: style.math_color, ..regular };
                     self.prose(ui, pass, Source::Math(text), look);
                 }
             },
@@ -1194,7 +1194,7 @@ impl MarkdownView {
                 *slot = Some(cell);
             }
         }
-        // The link under the pointer last frame decides how this frame draws it (colour, underline, cursor).
+        // The link under the pointer last frame decides how this frame draws it (color, underline, cursor).
         let hover = self
             .hover_previous
             .as_ref()
@@ -1438,7 +1438,7 @@ fn marker_text_style(style: &MarkdownStyle) -> TextStyle {
     }
 }
 
-/// Joins neighbouring spans that look the same. The engine only word-wraps a text block with a single styled run, so every needless
+/// Joins neighboring spans that look the same. The engine only word-wraps a text block with a single styled run, so every needless
 /// boundary (two links in a row, a link index that differs but draws alike) would stop a paragraph from wrapping.
 pub(super) fn merge_spans(spans: Vec<RichSpan>) -> Vec<RichSpan> {
     let mut merged: Vec<RichSpan> = Vec::with_capacity(spans.len());
@@ -1485,7 +1485,7 @@ fn spans_for(prose: &Prose, look: Look, style: &MarkdownStyle, visited: &HashSet
                         _ => normal,
                     })
                 }
-                None if format.math => style.math_colour.or(format.color.map(unpack_color)),
+                None if format.math => style.math_color.or(format.color.map(unpack_color)),
                 None => format.color.map(unpack_color),
             };
             let is_link = target.is_some_and(|t| matches!(t.kind, LinkKind::External | LinkKind::Anchor | LinkKind::Wiki));
@@ -1513,6 +1513,8 @@ fn spans_for(prose: &Prose, look: Look, style: &MarkdownStyle, visited: &HashSet
                 line_thickness: if is_link { style.link_underline_thickness } else { 0.0 },
                 line_color: if is_link { style.link_underline_color } else { None },
                 hidden: false,
+                bold: false,
+                italic: false,
             }
         })
         .collect::<Vec<RichSpan>>();

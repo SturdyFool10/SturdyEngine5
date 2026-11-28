@@ -103,7 +103,7 @@ namespace SFT::Renderer {
                    lhs.uv_max.x == rhs.uv_max.x && lhs.uv_max.y == rhs.uv_max.y &&
                    lhs.color.x == rhs.color.x && lhs.color.y == rhs.color.y &&
                    lhs.color.z == rhs.color.z && lhs.color.w == rhs.color.w &&
-                   lhs.rotation == rhs.rotation && lhs.format_kind == rhs.format_kind &&
+                   lhs.rotation == rhs.rotation && lhs.format_and_slant == rhs.format_and_slant &&
                    lhs.distance_pixel_range == rhs.distance_pixel_range &&
                    lhs.stem_darkening_px == rhs.stem_darkening_px;
         }

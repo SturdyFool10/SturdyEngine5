@@ -10,7 +10,7 @@
 namespace SFT::Audio {
 
     /// ITU-R BS.1770-4 / EBU R128 loudness: K-weighted, gated, in LUFS, for any sample rate and channel layout (surround
-    /// channels weigh +1.5 dB, the LFE does not count, unlabelled channels count as front channels).
+    /// channels weigh +1.5 dB, the LFE does not count, unlabeled channels count as front channels).
     struct LoudnessResult {
         /// Gated programme loudness (LUFS); -infinity-ish (-70) when everything was below the absolute gate.
         f64 integrated = -70.0;

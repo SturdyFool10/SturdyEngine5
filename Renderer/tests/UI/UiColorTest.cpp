@@ -1,4 +1,4 @@
-// CSS colour spaces (UI/UiColor.hpp): conversions against published reference values and the spec's own worked number, round trips through
+// CSS color spaces (UI/UiColor.hpp): conversions against published reference values and the spec's own worked number, round trips through
 // every space, the four hue-interpolation methods, premultiplied-alpha interpolation and powerless hue. CPU only.
 
 #include <Renderer/UI/UiColor.hpp>
@@ -92,21 +92,21 @@ namespace {
         check(hue_distance(middle_hue(HueInterpolation::Decreasing), 180.0f) < 0.01f, "decreasing: 350 down to 10 passes through 180", middle_hue(HueInterpolation::Decreasing));
         // Endpoints are exact.
         const glm::vec3 start = UI::mix(a, b, 0.0f, UI::ColorInterpolation{ColorSpace::Oklch, HueInterpolation::Shorter}, ColorSpace::Oklch, ColorSpace::Oklch);
-        check(near3(start, a, 1.0e-3f) || hue_distance(start.z, a.z) < 0.01f, "t = 0 gives the first colour", start.x, start.y, start.z);
+        check(near3(start, a, 1.0e-3f) || hue_distance(start.z, a.z) < 0.01f, "t = 0 gives the first color", start.x, start.y, start.z);
     }
 
     void alpha_and_powerless() {
-        // CSS premultiplies: a fully transparent end contributes alpha, not colour, so red fading to transparent blue stays red.
+        // CSS premultiplies: a fully transparent end contributes alpha, not color, so red fading to transparent blue stays red.
         const glm::vec4 mixed = UI::mix(glm::vec4{1.0f, 0.0f, 0.0f, 1.0f}, glm::vec4{0.0f, 0.0f, 1.0f, 0.0f}, 0.5f, ColorSpace::Srgb);
         check(std::abs(mixed.w - 0.5f) < 1.0e-5f && near3(glm::vec3{mixed}, {1.0f, 0.0f, 0.0f}, 1.0e-4f),
               "premultiplied: red to transparent blue stays red at half alpha", mixed.x, mixed.y, mixed.z);
 
-        // A grey has no hue in a polar space: mixing it with a colour keeps that colour's hue instead of sweeping the wheel.
+        // A gray has no hue in a polar space: mixing it with a color keeps that color's hue instead of sweeping the wheel.
         const glm::vec3 red{1.0f, 0.0f, 0.0f};
-        const glm::vec3 grey{0.5f, 0.5f, 0.5f};
-        const glm::vec3 mid = UI::mix(grey, red, 0.5f, UI::ColorInterpolation{ColorSpace::Oklch}, ColorSpace::Srgb, ColorSpace::Oklch);
+        const glm::vec3 gray{0.5f, 0.5f, 0.5f};
+        const glm::vec3 mid = UI::mix(gray, red, 0.5f, UI::ColorInterpolation{ColorSpace::Oklch}, ColorSpace::Srgb, ColorSpace::Oklch);
         const glm::vec3 red_oklch = UI::convert(red, ColorSpace::Srgb, ColorSpace::Oklch);
-        check(hue_distance(mid.z, red_oklch.z) < 0.5f, "powerless hue: grey to red keeps red's hue", mid.z, red_oklch.z);
+        check(hue_distance(mid.z, red_oklch.z) < 0.5f, "powerless hue: gray to red keeps red's hue", mid.z, red_oklch.z);
 
         // Oklab is the default and differs visibly from sRGB for red to blue (the sRGB midpoint is a dark purple, the Oklab one brighter).
         const glm::vec3 blue{0.0f, 0.0f, 1.0f};

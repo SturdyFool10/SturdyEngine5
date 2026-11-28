@@ -1,5 +1,5 @@
 # Sturdy.Audio — the engine-owned audio graph: planar buffers, a DSP node library, data sources (decoded buffers,
-# streamed files, generators, synthesis patches), a codec registry, VBAP spatialisation, voices with virtualisation, waypoints
+# streamed files, generators, synthesis patches), a codec registry, VBAP spatialization, voices with virtualization, waypoints
 # (markers) with jumps and callbacks, buses with effects, and a lock-free command path between the game thread and whatever
 # pulls blocks (an `IAudioDevice` sink on miniaudio, WASAPI, a file writer, or a test). Nothing here opens a device or includes
 # a platform audio header in the mixing path.
@@ -11,7 +11,7 @@ sturdy_inactive_os_dirs(_sturdy_audio_platform_dirs
     DIRS Platform/Linux Platform/MacOS Platform/Web Platform/Windows)
 
 # Codec switches come from cmake/SturdyCodecs.cmake (everything on by default). Each contributes its library and a 0/1
-# define; the sources check the defines, so a disabled codec is recognised but reports itself as not built.
+# define; the sources check the defines, so a disabled codec is recognized but reports itself as not built.
 set(_sturdy_audio_private_deps Sturdy::miniaudio Sturdy::StbImage Sturdy::Json)
 set(_sturdy_audio_private_defines)
 # Headers for the native PipeWire output (cmake/SturdyPipeWire.cmake); without them that file compiles to stubs.

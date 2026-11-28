@@ -1,6 +1,6 @@
 // Depth of field, pass 2 of 4: the largest blur in each 8x8-texel tile (half resolution), far and near separately.
 //
-// The gather uses it twice: to skip tiles whose whole neighbourhood is sharp (most of a frame with a shallow focus band), and as
+// The gather uses it twice: to skip tiles whose whole neighborhood is sharp (most of a frame with a shallow focus band), and as
 // the search radius for everything else, so a pixel only looks as far as the largest blur that could reach it.
 import sturdy_common;
 import dof_common;

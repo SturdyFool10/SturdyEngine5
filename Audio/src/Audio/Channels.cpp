@@ -395,7 +395,7 @@ namespace SFT::Audio {
     }
 
     ChannelMatrix ambisonic_a_to_b_format() {
-        // Capsule directions (x forward, y left, z up): FLU (+,+,+), FRD (+,-,-), BLD (-,+,-), BRU (-,-,+), normalised by sqrt(3).
+        // Capsule directions (x forward, y left, z up): FLU (+,+,+), FRD (+,-,-), BLD (-,+,-), BRU (-,-,+), normalized by sqrt(3).
         // B-format (ACN: W, Y, Z, X) from cardioid capsules A_i = 0.5 (w + d_i . v):  W = sum / 2, and v = (3 / 2) sum_i d_i A_i.
         const f32 w = 0.5f;
         const f32 s = 1.5f / std::sqrt(3.0f);
@@ -531,7 +531,7 @@ namespace SFT::Audio {
 
     namespace {
 
-        // The speaker masks WAVE, FLAC and most players assume for an unlabelled file of a given channel count.
+        // The speaker masks WAVE, FLAC and most players assume for an unlabeled file of a given channel count.
         u32 conventional_wave_mask(u32 channels) noexcept {
             switch (channels) {
                 case 3: return 0x7;      // FL FR FC
@@ -562,7 +562,7 @@ namespace SFT::Audio {
                 layout.speakers.push_back(Speaker{bit.role, bit.azimuth, bit.elevation});
             }
         }
-        // Mask bits fewer than the channel count: the remainder are unlabelled extras.
+        // Mask bits fewer than the channel count: the remainder are unlabeled extras.
         while (layout.speakers.size() < channels) {
             layout.speakers.push_back(Speaker{ChannelRole::Mono, 0.0f, 0.0f});
         }

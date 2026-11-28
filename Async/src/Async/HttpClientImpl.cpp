@@ -259,7 +259,7 @@ namespace SFT::Async::Detail {
             return false;
         }
         /// Remembers (or forgets) what an `Alt-Svc` header says about this origin. Only an h3 alternative on the origin's own
-        /// host is honoured: the QUIC handshake is verified against the origin's name regardless, so nothing else is gained.
+        /// host is honored: the QUIC handshake is verified against the origin's name regardless, so nothing else is gained.
         void learn_alt_svc(const std::string &key, const std::string &host, std::string_view value) {
             auto guard = alt_services.lock();
             if (value == "clear") {

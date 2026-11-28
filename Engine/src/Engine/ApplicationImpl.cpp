@@ -13,6 +13,8 @@
 
 #include <Core/Core.hpp>
 #include <Engine/Application.hpp>
+
+#include <cstdlib>
 #include <WindowManager/WindowManager.hpp>
 #include <WindowManager/Providers/SDL3/SDL3.hpp>
 
@@ -741,7 +743,9 @@ namespace SFT::Engine {
         {
             // The application's (or a foreign language's) frame callback: a failure raised below it should say it was in there.
             SFT_TRACE_SCOPE("GameLogic::request_render_frame");
+            if (watchdog_) watchdog_->beat("building the frame");
             frame_parameters = client_->request_render_frame(*engine_, surface, frame_input);
+            if (watchdog_) watchdog_->beat("submitting the frame");
         }
         if (!frame_parameters) {
             return true;
@@ -998,6 +1002,7 @@ namespace SFT::Engine {
             // instead of sleeping through it.
             u64 activity_epoch = window_manager_.activity_epoch();
 
+            if (watchdog_) watchdog_->beat("pumping window events");
             Async::pump_main_thread();
 
             if (auto pump = window_manager_.pump(window_events); !pump) {
@@ -1094,6 +1099,7 @@ namespace SFT::Engine {
             const auto tick_now = high_resolution_clock::now();
             const f64 tick_delta_seconds = duration<f64>(tick_now - last_tick_time).count();
             last_tick_time = tick_now;
+            if (watchdog_) watchdog_->beat("engine update");
             engine_->update(tick_delta_seconds);
             process_window_requests();
             // Off-screen UI trees (in-world panels) that produced a new frame this update are drawn into their targets before any
@@ -1359,11 +1365,27 @@ namespace SFT::Engine {
         auto last_tick_time = last_title_update;
         vector<WindowManager::ManagedWindowEvents> window_events;
 
+        {
+            const ApplicationConfig &config = client_->application_config();
+            f64 stall_seconds = config.stall_warning_seconds;
+            if (const char *override_seconds = std::getenv("STURDY_WATCHDOG_SECONDS")) {
+                stall_seconds = std::strtod(override_seconds, nullptr);
+            }
+            if (stall_seconds > 0.0) {
+                Foundation::Watchdog::Config watch;
+                watch.stall_seconds = stall_seconds;
+                watch.abort_after_seconds = config.stall_abort_seconds;
+                watch.name = "main loop";
+                watchdog_ = std::make_unique<Foundation::Watchdog>(std::move(watch));
+            }
+        }
         while (!windows_.empty()) {
+            if (watchdog_) watchdog_->beat("starting a frame");
             if (!run_frame(window_events, last_title_update, last_tick_time)) {
                 break;
             }
         }
+        watchdog_.reset();
 
         for (auto &managed : windows_) {
             managed->surface.reset();

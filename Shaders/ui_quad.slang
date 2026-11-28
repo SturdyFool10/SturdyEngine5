@@ -14,8 +14,8 @@
 import sturdy_common;
 
 // The packed per-quad record the pipeline uploads: field order must byte-match UiQuadInstanceGpu in
-// UI/UiQuad.hpp exactly. Radii, widths and colours are half floats (two per uint), which is plenty for
-// pixel sizes and for 0..1 colour with HDR headroom, and takes the record from 112 to 72 bytes.
+// UI/UiQuad.hpp exactly. Radii, widths and colors are half floats (two per uint), which is plenty for
+// pixel sizes and for 0..1 color with HDR headroom, and takes the record from 112 to 72 bytes.
 // `kindAndTexture` carries the quad kind in the low byte and, when textures are bound as an array
 // (SFT_UI_BINDLESS), the texture's index in that array in the upper 24 bits.
 struct UiQuadInstance {
@@ -27,7 +27,7 @@ struct UiQuadInstance {
     uint2 borderColorHalf;
     float2 uvMin;
     float2 uvMax;
-    uint kindAndTexture; // kind: 0 = rect (solid and/or bordered), 1 = image (also SVG-sourced), 2 = image sampled nearest-neighbour
+    uint kindAndTexture; // kind: 0 = rect (solid and/or bordered), 1 = image (also SVG-sourced), 2 = image sampled nearest-neighbor
     uint cornerShapeCodes; // one CSS corner-shape byte per corner (top left in the low byte, then top right, bottom left, bottom right);
                            // 0 = round. Also keeps the record a multiple of 8 bytes, the stride a structured buffer of float2/uint2 members has
 };
@@ -161,7 +161,7 @@ float4 fragmentMain(VertexOutput input) : SV_Target {
         float4 tint = input.fillColor.a > 0.0 ? input.fillColor : float4(1.0, 1.0, 1.0, 1.0);
         // Kind 3 (a UI effect group's result) is premultiplied: the pipeline blends straight alpha, so un-premultiply here.
         // Kind 4 is the same image written out premultiplied (additive and multiply blends want that), so it is left as it is and the
-        // opacity scales the colour with the alpha.
+        // opacity scales the color with the alpha.
         bool premultipliedOut = input.kind > 3.5;
         float3 sampledRgb = (input.kind > 2.5 && !premultipliedOut) ? sampled.rgb / max(sampled.a, 1.0e-5) : sampled.rgb;
         color = float4(sampledRgb * tint.rgb * (premultipliedOut ? tint.a : 1.0), sampled.a * tint.a);

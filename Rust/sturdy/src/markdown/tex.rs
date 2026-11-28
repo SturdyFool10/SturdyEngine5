@@ -757,7 +757,7 @@ pub fn tex_to_unicode(source: &str) -> Option<String> {
 
 // -- Layout ----------------------------------------------------------------------------------------------------------------------------
 
-/// Fonts, size and colour for [`draw`].
+/// Fonts, size and color for [`draw`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TexStyle {
     pub font_size: u16,
@@ -1011,7 +1011,7 @@ impl Painter<'_> {
 
 /// Draws the formula as elements inside the currently open element: fractions with a rule, scripts raised and lowered, roots with an
 /// overbar, limits above and below big operators, matrices in columns, delimiters sized to their content. Placement is by nested boxes
-/// (centred alignment), so it is an approximation of TeX's baseline layout, good for typical formulas.
+/// (centered alignment), so it is an approximation of TeX's baseline layout, good for typical formulas.
 pub fn draw(ui: &mut Ui<'_>, node: &TexNode, style: &TexStyle) {
     let mut painter = Painter { style, font: None };
     painter.node(ui, node, style.font_size);

@@ -77,8 +77,8 @@ namespace SFT::Audio {
         }
     };
 
-    /// The audio geometry's resolution is the size of one voxel, in metres: the scene is divided into a grid of cubes this big
-    /// and everything smaller than a cube is merged with its neighbours of the same material and facing into one oriented quad.
+    /// The audio geometry's resolution is the size of one voxel, in meters: the scene is divided into a grid of cubes this big
+    /// and everything smaller than a cube is merged with its neighbors of the same material and facing into one oriented quad.
     /// A wall tessellated into a thousand triangles becomes a few quads, a rock a rough shell. 0 keeps every triangle; typical
     /// values are 0.05 (furniture detail), 0.25 (rooms with clutter), 1.0 (buildings and big obstacles only).
     inline constexpr f32 kFullResolution = 0.0f;
@@ -89,7 +89,7 @@ namespace SFT::Audio {
     };
 
     struct BvhSettings {
-        /// Voxel size in metres (see `kFullResolution`): triangles whose longest edge is below it are merged per voxel,
+        /// Voxel size in meters (see `kFullResolution`): triangles whose longest edge is below it are merged per voxel,
         /// material and facing into oriented quads. Smaller keeps detail, larger builds and traces faster.
         f32 voxel_size = kFullResolution;
         /// Drops the smallest triangles until at most this many remain (0 = no limit): a hard budget for huge levels.
@@ -160,7 +160,7 @@ namespace SFT::Audio {
         Muffling = 1u << 0,         ///< occlusion: walls and doors dull and quiet a sound, a sealed room nearly silences it
         Directionality = 1u << 1,   ///< the sound arrives from where it last bounced, not from the source's true position
         PropagationDelay = 1u << 2, ///< the sound takes distance / speed-of-sound seconds to arrive
-        Reverb = 1u << 3,           ///< the listener's room colours everything (decay time and send level)
+        Reverb = 1u << 3,           ///< the listener's room colors everything (decay time and send level)
         MaterialBounces = 1u << 4,  ///< reflected sound finds its way round obstacles, shaped by the surfaces it hits
         Doppler = 1u << 5,          ///< moving sources and listeners shift pitch
     };
@@ -169,7 +169,7 @@ namespace SFT::Audio {
     struct AcousticsQuery {
         glm::vec3 source{0.0f};
         glm::vec3 listener{0.0f};
-        /// Rough physical size of the source in metres (sets how much of it must be hidden to count as occluded).
+        /// Rough physical size of the source in meters (sets how much of it must be hidden to count as occluded).
         f32 source_radius = 0.25f;
         glm::vec3 source_velocity{0.0f};
         glm::vec3 listener_velocity{0.0f};
@@ -203,7 +203,7 @@ namespace SFT::Audio {
         /// straight-line estimate when `has_doppler` is false.
         f32 doppler = 1.0f;
         bool has_doppler = false;
-        /// Length (metres) of the shortest path sound can take to the listener, and whether the straight line is clear.
+        /// Length (meters) of the shortest path sound can take to the listener, and whether the straight line is clear.
         f32 path_length = 0.0f;
         bool line_of_sight = true;
         /// Decay time of the listener's room per band.
@@ -211,7 +211,7 @@ namespace SFT::Audio {
     };
 
     struct RoomEstimate {
-        /// Mean distance to the surrounding surfaces (metres), 0 when open.
+        /// Mean distance to the surrounding surfaces (meters), 0 when open.
         f32 mean_distance = 0.0f;
         /// Fraction of rays that escaped (1 = open air).
         f32 openness = 1.0f;
@@ -223,13 +223,13 @@ namespace SFT::Audio {
 
     /// The reverberant character of a space measured ahead of time: a grid of room estimates over a box, baked offline from the level's
     /// geometry (in parallel) and looked up at run time with trilinear interpolation, so the listener's room costs nothing per frame.
-    /// Serialises to bytes to ship with the level.
+    /// Serializes to bytes to ship with the level.
     class AcousticField {
       public:
         struct Settings {
             glm::vec3 min{-50.0f};
             glm::vec3 max{50.0f};
-            /// Metres between samples; smaller is finer and costs `room_rays` rays per cell to bake.
+            /// Meters between samples; smaller is finer and costs `room_rays` rays per cell to bake.
             f32 cell_size = 2.0f;
         };
 
@@ -359,7 +359,7 @@ namespace SFT::Audio {
     /// where the listener is, so while it hardly moves they are reused, and each source costs only its own visibility tests.
     struct PathCacheSettings {
         bool enabled = true;
-        /// How far the listener may move (metres) before the cached rays are thrown away.
+        /// How far the listener may move (meters) before the cached rays are thrown away.
         f32 listener_distance = 0.25f;
         /// Evaluations after which they are refreshed regardless (the ray pattern jitters on every refresh, finding thin gaps
         /// over time).
@@ -376,7 +376,7 @@ namespace SFT::Audio {
         DopplerSettings doppler;
         f32 max_distance = 80.0f;
 
-        // ---- the original flat names (still honoured: they set the nested values at construction when changed from default)
+        // ---- the original flat names (still honored: they set the nested values at construction when changed from default)
         u32 occlusion_rays = 0;
         u32 diffraction_probes = 0;
         u32 room_rays = 0;

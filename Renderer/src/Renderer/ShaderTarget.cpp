@@ -33,11 +33,12 @@ namespace SFT::Renderer {
                     .module_language = RHI::ShaderLanguage::Wgsl,
                 };
             case RHI::BackendType::Metal:
-                return std::unexpected(Core::GraphicsBackendError{
-                    .code = Core::GraphicsBackendErrorCode::Unsupported,
-                    .message = string{"Renderer shader modules are not supported for the active "} +
-                               RHI::backend_type_name(device.backend_type()) + " backend.",
-                });
+                // Metal Shading Language source, which the Metal backend compiles into an MTLLibrary at module creation (Slang cannot
+                // emit a metallib, that needs Apple's offline compiler). Experimental: see plans/metal-backend.md.
+                return RendererShaderTarget{
+                    .slang_target = {.format = Core::Slang::ShaderTargetFormat::Metal, .profile = ""},
+                    .module_language = RHI::ShaderLanguage::Msl,
+                };
         }
 
         return std::unexpected(Core::GraphicsBackendError{

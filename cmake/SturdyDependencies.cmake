@@ -838,7 +838,7 @@ function(sturdy_configure_dependencies)
     endif()
 
     sturdy_normalize_dependency_targets()
-    # Before the licenses are finalised: a bundled DXC brings its licenses with it, and an unbundled build must not.
+    # Before the licenses are finalized: a bundled DXC brings its licenses with it, and an unbundled build must not.
     sturdy_configure_bundled_dxc()
     sturdy_finalize_licenses()
 endfunction()
@@ -2363,7 +2363,7 @@ function(sturdy_fetch_dawn)
     #   GIT_SHALLOW -- Dawn has a decade of Chromium history behind it; a full clone is ~7 GB of
     #   .git for a tree that is a few hundred MB checked out. Shallow needs a ref rather than a raw
     #   commit, which is why STURDY_DAWN_BRANCH exists alongside the pinned commit below.
-    # Honours the same shared source cache sturdy_fetchcontent_declare() uses, so a Dawn checkout is
+    # Honors the same shared source cache sturdy_fetchcontent_declare() uses, so a Dawn checkout is
     # not re-fetched per build directory.
     set(_dawn_cache_dirs)
     if(STURDY_SHARED_DEPS_CACHE)
@@ -2388,7 +2388,7 @@ function(sturdy_fetch_dawn)
 
     # Dawn's Vulkan swapchain hard-codes VK_COMPOSITE_ALPHA_OPAQUE (see its "TODO(dawn:286): investigate composite alpha
     # for WebGPU native"), so a surface configured with a Premultiplied/Unpremultiplied alphaMode still presents opaque
-    # and a translucent window shows no desktop through it. Honour the configuration's alpha mode when the surface
+    # and a translucent window shows no desktop through it. Honor the configuration's alpha mode when the surface
     # supports it. Idempotent (marker-guarded), so it applies to a fresh fetch and to an already cached checkout alike.
     set(_dawn_swapchain_vk "${dawn_SOURCE_DIR}/src/dawn/native/vulkan/SwapChainVk.cpp")
     if(EXISTS "${_dawn_swapchain_vk}")
@@ -2397,10 +2397,10 @@ function(sturdy_fetch_dawn)
             set(_dawn_anchor "    // Choose the number of images for the swapchain= and clamp it to the min and max from the")
             string(FIND "${_dawn_swapchain_src}" "${_dawn_anchor}" _dawn_anchor_at)
             if(_dawn_anchor_at GREATER -1)
-                set(_dawn_patch "    // STURDY_PATCH_COMPOSITE_ALPHA: honour the surface configuration's alpha mode (see SturdyDependencies.cmake).\n    {\n        VkCompositeAlphaFlagBitsKHR wanted = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;\n        switch (GetAlphaMode()) {\n            case wgpu::CompositeAlphaMode::Premultiplied:\n                wanted = VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR;\n                break;\n            case wgpu::CompositeAlphaMode::Unpremultiplied:\n                wanted = VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR;\n                break;\n            case wgpu::CompositeAlphaMode::Inherit:\n                wanted = VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR;\n                break;\n            default:\n                break;\n        }\n        if (wanted != VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR &&\n            (surfaceInfo.capabilities.supportedCompositeAlpha & wanted) != 0) {\n            config.alphaMode = wanted;\n        }\n    }\n\n")
+                set(_dawn_patch "    // STURDY_PATCH_COMPOSITE_ALPHA: honor the surface configuration's alpha mode (see SturdyDependencies.cmake).\n    {\n        VkCompositeAlphaFlagBitsKHR wanted = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;\n        switch (GetAlphaMode()) {\n            case wgpu::CompositeAlphaMode::Premultiplied:\n                wanted = VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR;\n                break;\n            case wgpu::CompositeAlphaMode::Unpremultiplied:\n                wanted = VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR;\n                break;\n            case wgpu::CompositeAlphaMode::Inherit:\n                wanted = VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR;\n                break;\n            default:\n                break;\n        }\n        if (wanted != VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR &&\n            (surfaceInfo.capabilities.supportedCompositeAlpha & wanted) != 0) {\n            config.alphaMode = wanted;\n        }\n    }\n\n")
                 string(REPLACE "${_dawn_anchor}" "${_dawn_patch}${_dawn_anchor}" _dawn_swapchain_src "${_dawn_swapchain_src}")
                 file(WRITE "${_dawn_swapchain_vk}" "${_dawn_swapchain_src}")
-                message(STATUS "Patched Dawn's Vulkan swapchain to honour the composite alpha mode.")
+                message(STATUS "Patched Dawn's Vulkan swapchain to honor the composite alpha mode.")
             else()
                 message(WARNING "Dawn's Vulkan swapchain no longer matches the composite-alpha patch anchor; translucent windows will be opaque on WebGPU.")
             endif()

@@ -65,4 +65,13 @@ FormatCapabilities portable_format_capabilities(Format format) noexcept {
             return submit(desc);
         }
 
+[[nodiscard]] RhiResult RhiDevice::write_buffers(span<const BufferWrite> writes) {
+            for (const BufferWrite &write : writes) {
+                if (auto written = write_buffer(write.buffer, write.offset, write.data); !written) {
+                    return written;
+                }
+            }
+            return {};
+        }
+
 } // namespace SFT::RHI

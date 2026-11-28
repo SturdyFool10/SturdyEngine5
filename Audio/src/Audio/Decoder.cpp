@@ -92,7 +92,7 @@ namespace SFT::Audio {
             tried += c.backend->name();
         }
         if (tried.empty()) {
-            return std::unexpected(extension.empty() ? UString{"audio: no decoder recognises this format"} : UString{std::format("audio: no decoder recognises this format ({})", extension)});
+            return std::unexpected(extension.empty() ? UString{"audio: no decoder recognizes this format"} : UString{std::format("audio: no decoder recognizes this format ({})", extension)});
         }
         return std::unexpected(UString{std::format("audio: the data looked like a supported format but failed to open (tried: {})", tried)});
     }

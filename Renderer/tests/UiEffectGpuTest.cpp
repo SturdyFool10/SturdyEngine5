@@ -25,7 +25,7 @@
 
 // Headless GPU test for the UI quad pipeline's texture handling: four image quads, each with its own texture, are drawn
 // into an off-screen target and the pixels are read back. When the device binds textures as one array (bindless) the
-// four quads must also share one batch and one table; either way each cell must show its own texture's colour.
+// four quads must also share one batch and one table; either way each cell must show its own texture's color.
 // It needs a real Vulkan device: otherwise it prints SKIP and succeeds.
 
 namespace {
@@ -485,14 +485,115 @@ int main() {
               "nothing is drawn beyond the outset (got " + str(beyond_outset) + ")");
     }
 
-    // Scene 3: the built-in effects. A red-to-blue gradient across a bevel-cornered box, a green box turned greyscale, and a white box
+    // Scene 2b: the library blur at wide sigmas. It used to take thirteen taps spread over the kernel, which skipped texels and showed as
+    // steps in the falloff; now the kernel is the real Gaussian (on a lower mip level once it is wide). Across the box's left edge the
+    // brightness must rise smoothly: never fall, and never jump by more than a small step between neighboring pixels.
+    for (const f32 sigma : {6.0f, 14.0f, 30.0f}) {
+        const auto wide = UI::Effects::blur(sigma);
+        for (int frame = 0; frame < 3; ++frame) {
+            UI::Context &ctx = ui.begin_frame({static_cast<f32>(kSize), static_cast<f32>(kSize)}, 1.0f / 60.0f);
+            {
+                auto root = ctx.element(UI::ElementDecl{
+                    .sizing = {UI::SizingAxis::fixed(static_cast<f32>(kSize)), UI::SizingAxis::fixed(static_cast<f32>(kSize))},
+                    .padding = UI::Padding{96, 0, 96, 0}});
+                auto blurred = ctx.element(box(64.0f, UI::Color{1.0, 1.0, 1.0, 1.0}, wide));
+            }
+            if (!render_ui_frame(harness, ui)) {
+                return 1;
+            }
+        }
+        Image image;
+        if (!read_back(harness, image)) {
+            std::cerr << "FAILED: readback 2b\n";
+            return 1;
+        }
+        int largest_step = 0;
+        int largest_fall = 0;
+        int previous = at(image, 96 - static_cast<int>(3.0f * sigma) - 2, 128).r;
+        const int from = 96 - static_cast<int>(3.0f * sigma) - 1;
+        for (int x = from; x <= 128; ++x) {
+            const int value = at(image, x, 128).r;
+            largest_step = std::max(largest_step, value - previous);
+            largest_fall = std::max(largest_fall, previous - value);
+            previous = value;
+        }
+        const std::string label = "sigma " + std::to_string(static_cast<int>(sigma));
+        check(largest_fall <= 2, "a wide blur's falloff never dips (" + label + ", worst fall " + std::to_string(largest_fall) + ")");
+        check(largest_step <= 14, "a wide blur's falloff has no bands (" + label + ", worst step " + std::to_string(largest_step) + ")");
+        const Pixel edge = at(image, 96, 128);
+        check(edge.r > 40 && edge.r < 215, "the box edge sits mid-way up the blur (" + label + ", got " + str(edge) + ")");
+    }
+
+    // Scene 2c: synthesized bold and italic. The same word three times: plain, with thickened glyphs, with slanted glyphs. Bold must light
+    // clearly more pixels; italic must lean right (the top of the letters sits to the right of the bottom) where plain does not.
+    {
+        struct Measure {
+            double mass = 0.0;
+            double top_x = 0.0, bottom_x = 0.0;
+        };
+        const auto measure = [&](bool bold, bool italic) -> std::optional<Measure> {
+            for (int frame = 0; frame < 3; ++frame) {
+                UI::Context &ctx = ui.begin_frame({static_cast<f32>(kSize), static_cast<f32>(kSize)}, 1.0f / 60.0f);
+                {
+                    auto root = ctx.element(UI::ElementDecl{
+                        .sizing = {UI::SizingAxis::fixed(static_cast<f32>(kSize)), UI::SizingAxis::fixed(static_cast<f32>(kSize))},
+                        .padding = UI::Padding::all(16)});
+                    ctx.text("HHHH"_ustr, UI::TextStyle{.font_size = 48, .synthetic_bold = bold, .synthetic_italic = italic});
+                }
+                if (!render_ui_frame(harness, ui)) {
+                    return std::nullopt;
+                }
+            }
+            Image image;
+            if (!read_back(harness, image)) {
+                return std::nullopt;
+            }
+            Measure m;
+            double top_weight = 0.0, bottom_weight = 0.0;
+            // The glyph box is about y 16..64; compare the upper and lower thirds of the lit rows.
+            int first_row = -1, last_row = -1;
+            for (int y = 0; y < 120; ++y) {
+                for (int x = 0; x < static_cast<int>(kSize); ++x) {
+                    if (at(image, x, y).r > 128) { if (first_row < 0) first_row = y; last_row = y; }
+                }
+            }
+            if (first_row < 0) return Measure{};
+            const int span = last_row - first_row + 1;
+            for (int y = first_row; y <= last_row; ++y) {
+                for (int x = 0; x < static_cast<int>(kSize); ++x) {
+                    const double v = at(image, x, y).r / 255.0;
+                    m.mass += v;
+                    if (y < first_row + span / 4) { m.top_x += v * x; top_weight += v; }
+                    if (y > last_row - span / 4) { m.bottom_x += v * x; bottom_weight += v; }
+                }
+            }
+            m.top_x = top_weight > 0.0 ? m.top_x / top_weight : 0.0;
+            m.bottom_x = bottom_weight > 0.0 ? m.bottom_x / bottom_weight : 0.0;
+            return m;
+        };
+        const auto plain = measure(false, false);
+        const auto bold = measure(true, false);
+        const auto italic = measure(false, true);
+        if (!plain || !bold || !italic) {
+            std::cerr << "FAILED: synthetic text scene\n";
+            return 1;
+        }
+        check(plain->mass > 200.0, "the plain text draws something (mass " + std::to_string(plain->mass) + ")");
+        check(bold->mass > plain->mass * 1.06, "synthetic bold lights more pixels (" + std::to_string(bold->mass) + " vs " + std::to_string(plain->mass) + ")");
+        const double plain_lean = plain->top_x - plain->bottom_x;
+        const double italic_lean = italic->top_x - italic->bottom_x;
+        check(italic_lean > plain_lean + 3.0, "synthetic italic leans right (lean " + std::to_string(italic_lean) + " vs " + std::to_string(plain_lean) + ")");
+        check(italic->mass > plain->mass * 0.9 && italic->mass < plain->mass * 1.1, "italic keeps the glyphs' weight");
+    }
+
+    // Scene 3: the built-in effects. A red-to-blue gradient across a bevel-cornered box, a green box turned grayscale, and a white box
     // with a green drop shadow offset down and to the right.
     {
         const std::array<UI::Effects::GradientStop, 2> stops{{{UI::Color{1.0, 0.0, 0.0, 1.0}, 0.0f}, {UI::Color{0.0, 0.0, 1.0, 1.0}, 1.0f}}};
         const auto gradient = UI::Effects::linear_gradient(0.0f, stops);
-        UI::Effects::ColorAdjust grey_adjust;
-        grey_adjust.grayscale = 1.0f;
-        const auto grey = UI::Effects::color_adjust(grey_adjust);
+        UI::Effects::ColorAdjust gray_adjust;
+        gray_adjust.grayscale = 1.0f;
+        const auto gray = UI::Effects::color_adjust(gray_adjust);
         const auto shadow = UI::Effects::drop_shadow({10.0f, 10.0f}, 3.0f, UI::Color{0.0, 1.0, 0.0, 1.0});
         for (int frame = 0; frame < 3; ++frame) {
             UI::Context &ctx = ui.begin_frame({static_cast<f32>(kSize), static_cast<f32>(kSize)}, 1.0f / 60.0f);
@@ -505,7 +606,7 @@ int main() {
                     shaped.corner_shapes = UI::CornerShapes::all(UI::CornerShape::bevel());
                     auto element = ctx.element(shaped);
                 }
-                { auto element = ctx.element(box(64.0f, UI::Color{0.0, 1.0, 0.0, 1.0}, grey)); }
+                { auto element = ctx.element(box(64.0f, UI::Color{0.0, 1.0, 0.0, 1.0}, gray)); }
                 {
                     UI::ElementDecl holder{.sizing = {UI::SizingAxis::fixed(64.0f), UI::SizingAxis::fixed(64.0f)},
                                            .padding = UI::Padding::all(8)};
@@ -525,20 +626,20 @@ int main() {
         const Pixel gradient_left = at(image, 8, 32);
         const Pixel gradient_right = at(image, 56, 32);
         const Pixel masked_corner = at(image, 1, 1);
-        const Pixel greyed = at(image, 96, 32);
+        const Pixel grayed = at(image, 96, 32);
         const Pixel shadow_pixel = at(image, 180, 52);
         const Pixel shadowed_box = at(image, 148, 28);
         check(gradient_left.r > 150 && gradient_left.b < 110, "the gradient starts red on the left (got " + str(gradient_left) + ")");
         check(gradient_right.b > 150 && gradient_right.r < 110, "the gradient ends blue on the right (got " + str(gradient_right) + ")");
         check(near(masked_corner, 0, 0, 0), "the gradient keeps the element's bevelled corner (got " + str(masked_corner) + ")");
-        check(std::abs(greyed.r - greyed.g) < 12 && std::abs(greyed.g - greyed.b) < 12 && greyed.g > 150,
-              "grayscale turns green into a light grey (got " + str(greyed) + ")");
+        check(std::abs(grayed.r - grayed.g) < 12 && std::abs(grayed.g - grayed.b) < 12 && grayed.g > 150,
+              "grayscale turns green into a light gray (got " + str(grayed) + ")");
         check(shadow_pixel.g > 100 && shadow_pixel.r < 70 && shadow_pixel.b < 70,
               "the drop shadow shows green beside the box (got " + str(shadow_pixel) + ")");
         check(near(shadowed_box, 255, 255, 255, 30), "the box itself is drawn over its shadow (got " + str(shadowed_box) + ")");
     }
 
-    // Scene 4: gradient colour interpolation on the GPU against the CPU reference (UI/UiColor.hpp). Four 64 px boxes, each a red-to-blue
+    // Scene 4: gradient color interpolation on the GPU against the CPU reference (UI/UiColor.hpp). Four 64 px boxes, each a red-to-blue
     // gradient mixed differently: Oklab (the default), Oklch by the shorter hue arc, HSL by the longer arc, and stops written in Display P3.
     {
         using UI::ColorInterpolation;
@@ -588,7 +689,7 @@ int main() {
                           ", got " + str(got) + ")");
             }
         }
-        // The spaces really differ: the same two colours, the same position, visibly different middles.
+        // The spaces really differ: the same two colors, the same position, visibly different middles.
         const Pixel oklab_middle = at(image, 32, 32);
         const Pixel oklch_middle = at(image, 64 + 32, 32);
         const Pixel hsl_middle = at(image, 128 + 32, 32);
@@ -667,19 +768,19 @@ int main() {
         const std::array<u32, 3> left{32, 112, 192};
         const std::array<const char *, 3> names{"fast_blur", "chained pass mips", "restricted content level"};
         for (usize i = 0; i < 3; ++i) {
-            const Pixel centre = at(image, left[i] + 20, 96 + 20);
-            // Sampled above the box, in line with its middle: its neighbours are a box width and a gap away sideways, out of reach.
+            const Pixel center = at(image, left[i] + 20, 96 + 20);
+            // Sampled above the box, in line with its middle: its neighbors are a box width and a gap away sideways, out of reach.
             const Pixel outside = at(image, left[i] + 20, 96 - 6);
             const Pixel far_outside = at(image, left[i] + 20, 96 - 28);
-            check(centre.r > 60, std::string{names[i]} + ": a blurred box keeps a bright middle (got " + str(centre) + ")");
+            check(center.r > 60, std::string{names[i]} + ": a blurred box keeps a bright middle (got " + str(center) + ")");
             // The restricted case shows level 3 as a blocky 1/8-size image, so right next to the box it may be exactly dark.
             const bool soft_edge = i != 2;
-            check(outside.r < centre.r && (!soft_edge || outside.r > 6), std::string{names[i]} + ": the blur reaches outside the box but is dimmer (got " + str(outside) + ")");
+            check(outside.r < center.r && (!soft_edge || outside.r > 6), std::string{names[i]} + ": the blur reaches outside the box but is dimmer (got " + str(outside) + ")");
             check(far_outside.r <= outside.r, std::string{names[i]} + ": the blur fades with distance (got " + str(far_outside) + ")");
         }
     }
 
-    // Scene 6: composite blend modes over a mid-grey backdrop (sRGB 0.5 = linear 0.214). Four 64 px boxes with an identity tint effect:
+    // Scene 6: composite blend modes over a mid-gray backdrop (sRGB 0.5 = linear 0.214). Four 64 px boxes with an identity tint effect:
     //   additive, opaque red       adds linear (1,0,0): red clips to 255, green and blue stay at the backdrop's 127
     //   multiply, opaque red       multiplies the backdrop by (1,0,0): red keeps 127, green and blue go to 0
     //   replace, half-transparent red   overwrites the backdrop with straight red: 255,0,0
@@ -719,7 +820,7 @@ int main() {
         const Pixel multiplied = at(image, 96, 32);
         const Pixel replaced = at(image, 160, 32);
         const Pixel mixed = at(image, 224, 32);
-        check(near(backdrop, 127, 127, 127, 6), "the backdrop is mid grey (got " + str(backdrop) + ")");
+        check(near(backdrop, 127, 127, 127, 6), "the backdrop is mid gray (got " + str(backdrop) + ")");
         check(near(added, 255, 127, 127, 20), "additive: red added to the backdrop (got " + str(added) + ")");
         check(near(multiplied, 127, 0, 0, 20), "multiply: the backdrop multiplied by red (got " + str(multiplied) + ")");
         check(near(replaced, 255, 0, 0, 20), "replace: the backdrop is overwritten by straight red (got " + str(replaced) + ")");
@@ -814,8 +915,8 @@ int main() {
         front.destroy(*harness.renderer.rhi_device());
     }
 
-    // Scene 9: the same UI rendered into off-screen targets of several hardware formats. A pure-red box over a half-grey (sRGB 0.5)
-    // backdrop; each format must hold red where the box is (channel order right) and the format's own encoding of the grey elsewhere.
+    // Scene 9: the same UI rendered into off-screen targets of several hardware formats. A pure-red box over a half-gray (sRGB 0.5)
+    // backdrop; each format must hold red where the box is (channel order right) and the format's own encoding of the gray elsewhere.
     {
         struct FormatCase {
             RHI::Format format;
@@ -859,14 +960,14 @@ int main() {
                 rendered = render_ui_frame(harness, surface);
             }
             check(rendered, std::string{"rendering UI into "} + c.name);
-            std::array<f32, 4> red{}, grey{};
+            std::array<f32, 4> red{}, gray{};
             if (rendered && read_texel(harness, *format_target, c.format, 32, 32, red) &&
-                read_texel(harness, *format_target, c.format, 200, 200, grey)) {
-                const f32 grey_expected = c.srgb_encoded ? 0.5f : 0.2140f;
+                read_texel(harness, *format_target, c.format, 200, 200, gray)) {
+                const f32 gray_expected = c.srgb_encoded ? 0.5f : 0.2140f;
                 const std::string where = std::string{c.name} + ": red " + std::to_string(red[0]) + "," + std::to_string(red[1]) + "," +
-                                          std::to_string(red[2]) + " grey " + std::to_string(grey[0]);
+                                          std::to_string(red[2]) + " gray " + std::to_string(gray[0]);
                 check(red[0] > 0.95f && red[1] < 0.05f && red[2] < 0.05f, "pure red box in " + where);
-                check(std::abs(grey[0] - grey_expected) < 0.03f && std::abs(grey[2] - grey_expected) < 0.03f, "grey backdrop in " + where);
+                check(std::abs(gray[0] - gray_expected) < 0.03f && std::abs(gray[2] - gray_expected) < 0.03f, "gray backdrop in " + where);
             } else if (rendered) {
                 check(false, std::string{"reading back "} + c.name);
             }
@@ -1014,7 +1115,7 @@ int main() {
         const Pixel inside = at(image, 112, 112);
         check(near(left_edge, 255, 0, 0, 30), "the left edge is red (got " + str(left_edge) + ")");
         check(near(top_edge, 0, 255, 0, 30), "the top edge is green (got " + str(top_edge) + ")");
-        check(near(bottom_edge, 255, 255, 255, 30), "an edge with no colour shows the element's own background (got " + str(bottom_edge) + ")");
+        check(near(bottom_edge, 255, 255, 255, 30), "an edge with no color shows the element's own background (got " + str(bottom_edge) + ")");
         check(near(inside, 255, 255, 255, 30), "the inside is untouched (got " + str(inside) + ")");
         // The right edge is dashed: along it there are blue dashes and gaps showing the background.
         int blue = 0;
@@ -1027,7 +1128,7 @@ int main() {
         check(blue > 10 && white > 10, "the right edge alternates blue dashes and gaps (blue " + std::to_string(blue) + ", gaps " + std::to_string(white) + ")");
     }
 
-    // Scene 13: 2D transforms. A 64x32 box turned a quarter turn about its centre (it becomes 32 wide and 64 tall, centred where it was), and
+    // Scene 13: 2D transforms. A 64x32 box turned a quarter turn about its center (it becomes 32 wide and 64 tall, centered where it was), and
     // another moved 100 px down and scaled to half height.
     {
         const auto rotate = UI::Effects::transform({0.0f, 0.0f}, 1.57079632679f, glm::vec2{1.0f}, glm::vec2{0.5f}, glm::vec2{64.0f, 32.0f});
@@ -1059,11 +1160,11 @@ int main() {
             std::cerr << "FAILED: readback 13\n";
             return 1;
         }
-        // A: centre (48, 32). Rotated it covers x 32..64, y 0..64. The original left end (20, 32) is now empty, and above the old box (48, 6) is red.
+        // A: center (48, 32). Rotated it covers x 32..64, y 0..64. The original left end (20, 32) is now empty, and above the old box (48, 6) is red.
         check(near(at(image, 48, 6), 255, 0, 0, 30), "the rotated box reaches above where it was (got " + str(at(image, 48, 6)) + ")");
         check(near(at(image, 20, 32), 0, 0, 0, 14), "the rotated box no longer covers its old left end (got " + str(at(image, 20, 32)) + ")");
-        check(near(at(image, 48, 32), 255, 0, 0, 30), "the rotated box still covers its centre");
-        // B: at x 128..192, y 16..48, scaled to half height about the centre (y 24..40) and moved down 100: y 124..140.
+        check(near(at(image, 48, 32), 255, 0, 0, 30), "the rotated box still covers its center");
+        // B: at x 128..192, y 16..48, scaled to half height about the center (y 24..40) and moved down 100: y 124..140.
         check(near(at(image, 160, 130), 0, 0, 255, 30), "the moved box is where it was sent (got " + str(at(image, 160, 130)) + ")");
         check(near(at(image, 160, 32), 0, 0, 0, 14), "and gone from where it was (got " + str(at(image, 160, 32)) + ")");
         check(near(at(image, 160, 120), 0, 0, 0, 14), "the half-height box does not reach above its new top (got " + str(at(image, 160, 120)) + ")");

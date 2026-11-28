@@ -48,7 +48,11 @@ unique_ptr<EngineBackend> create_engine_backend(RHI::BackendType backend) {
 #else
                 case RHI::BackendType::WebGpu: return nullptr;
 #endif
+#if defined(STURDY_ENABLE_METAL)
+                case RHI::BackendType::Metal: return create_metal_backend();
+#else
                 case RHI::BackendType::Metal: return nullptr;
+#endif
             }
             return nullptr;
         }

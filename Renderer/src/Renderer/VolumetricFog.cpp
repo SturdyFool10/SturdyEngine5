@@ -73,10 +73,10 @@ namespace SFT::Renderer {
 
     Core::RendererExpected<RenderGraphTextureHandle> add_volumetric_fog_passes(
         Renderer &renderer, RHI::RhiDevice &device, HistoryTextureCache &histories, RenderGraph &graph,
-        std::vector<RHI::BindGroupHandle> &transient_bind_groups, std::vector<RHI::BufferHandle> &transient_buffers,
+        std::vector<RHI::BindGroupHandle> &transient_bind_groups, TransientBuffers &transient_buffers,
         const VolumetricFogDescription &description, const RenderGraphSettings &settings) {
         if (!description.scene_color || !description.depth || !description.lighting_constants) {
-            return std::unexpected(fog_error("Volumetric fog needs the scene colour, the scene depth and the lighting constants."));
+            return std::unexpected(fog_error("Volumetric fog needs the scene color, the scene depth and the lighting constants."));
         }
         const auto inject_kernel = renderer.prepare_compute_kernel(kernel_description("volumetric_fog_inject", "injectMain"));
         if (!inject_kernel) return std::unexpected(inject_kernel.error());
@@ -117,7 +117,7 @@ namespace SFT::Renderer {
             .extent = description.output_extent,
             .usage = RHI::TextureUsage::ColorAttachment | RHI::TextureUsage::Sampled | RHI::TextureUsage::Storage |
                      RHI::TextureUsage::TransferSrc | RHI::TextureUsage::TransferDst,
-            .label = "volumetric fog scene colour",
+            .label = "volumetric fog scene color",
         });
 
         const bool clustered = description.local_lights && description.cluster_ranges && description.cluster_indices;

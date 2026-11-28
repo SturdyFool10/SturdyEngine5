@@ -110,7 +110,7 @@ namespace SFT::Audio {
                 const LameApi &api = lame();
                 handle_ = api.init();
                 if (handle_ == nullptr) {
-                    return std::unexpected("audio: libmp3lame could not be initialised");
+                    return std::unexpected("audio: libmp3lame could not be initialized");
                 }
                 const EncodeOptions &o = config_.options;
                 api.set_in_samplerate(handle_, static_cast<int>(config_.sample_rate));

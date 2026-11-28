@@ -1004,7 +1004,7 @@ namespace SFT::UI {
                     .fill_color = {1.0f, 1.0f, 1.0f, effect.opacity},
                     .uv_min = {0.0f, 0.0f},
                     .uv_max = {1.0f, 1.0f},
-                    // Additive and multiply want the colour premultiplied going into the blend; normal and replace want it straight.
+                    // Additive and multiply want the color premultiplied going into the blend; normal and replace want it straight.
                     .kind = static_cast<f32>(effect.composite == UiEffectBlend::Additive || effect.composite == UiEffectBlend::Multiply
                                                  ? UiQuadKind::ImagePremultipliedOut
                                                  : UiQuadKind::ImagePremultiplied),

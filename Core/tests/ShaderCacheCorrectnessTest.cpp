@@ -1,5 +1,5 @@
 /// What the shader disk cache and the DXC bundle must get right: an entry made for other targets or by another Slang is never served,
-/// an edit to a module that a shader only imports takes effect, unsigned DXIL is recognised, and shader paths survive a trip through UTF-8.
+/// an edit to a module that a shader only imports takes effect, unsigned DXIL is recognized, and shader paths survive a trip through UTF-8.
 
 #include <Core/Slang/BundledDxc.hpp>
 #include <Core/Slang/ShaderCache.hpp>
@@ -95,7 +95,7 @@ void cs_main(uint3 id : SV_DispatchThreadID) { float x = scale_value(1.0); }
         }
         // The module is replaced by one that no longer defines what the shader calls; the shader's own text is unchanged. The cached bytecode
         // of the old module must not be served.
-        // The directory scan behind the key is memoised for a second (a person editing a file is slower than that).
+        // The directory scan behind the key is memoized for a second (a person editing a file is slower than that).
         std::this_thread::sleep_for(std::chrono::milliseconds{1200});
         write(root / "src" / "shared_math.slang", kModuleBroken);
         {

@@ -26,7 +26,7 @@ namespace SFT::Renderer {
 /// @note This function does not throw exceptions.
 [[nodiscard]] bool Renderer::backend_allows_async_presentation() const noexcept {
     const Core::EngineBackend *backend = graphics_backend();
-    // Defaulting to true when there is no backend keeps the pre-existing behaviour for every
+    // Defaulting to true when there is no backend keeps the pre-existing behavior for every
     // caller that reaches here before one is attached.
     return backend == nullptr || backend->render_threading_capabilities().backend_allows_async_presentation;
 }

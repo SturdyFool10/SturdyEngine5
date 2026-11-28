@@ -1,12 +1,12 @@
 // Screen-space reflections: the edge-aware clean-up of the trace, run on the receiving surface.
 //
 // The trace makes one binary-ish decision per pixel (hit, or fall back to the sky), and where a reflection ends -- the
-// horizon of a grazing floor, a thin silhouette, the thickness limit -- neighbouring pixels flip between the two, which reads
+// horizon of a grazing floor, a thin silhouette, the thickness limit -- neighboring pixels flip between the two, which reads
 // as speckle and 2-4 pixel stair steps. A 5x5 bilateral filter turns those flips into a smooth gradient:
-//   * weights are spatial (Gaussian) x same-plane (distance of the neighbour's surface from this pixel's tangent plane, so it
+//   * weights are spatial (Gaussian) x same-plane (distance of the neighbor's surface from this pixel's tangent plane, so it
 //     works at grazing angles where raw depth differences are huge) x same-orientation (normals),
-//   * colour is filtered *premultiplied by confidence*, so a missing neighbour lowers the confidence instead of darkening the
-//     colour, and confidence is the plain weighted mean.
+//   * color is filtered *premultiplied by confidence*, so a missing neighbor lowers the confidence instead of darkening the
+//     color, and confidence is the plain weighted mean.
 // Deterministic and stateless: nothing here depends on history, so it cannot ghost.
 //
 // Output (full resolution, rgba16f): rgb = reflected radiance before exposure, a = confidence.

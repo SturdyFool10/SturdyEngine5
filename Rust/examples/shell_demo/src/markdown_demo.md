@@ -20,7 +20,7 @@ line break stays a space unless `soft_break` is `Newline`.
 ## Lists and tasks
 
 - Custom *title bar* with OS drag and resize
-- Virtualised lists (50 000 rows)
+- Virtualized lists (50 000 rows)
   - Nested bullets change character per level
     - Third level
 - Live settings: ~~restart to apply~~ nothing needs a restart
@@ -61,7 +61,7 @@ line break stays a space unless `soft_break` is `Newline`.
 
 ## Tables
 
-| Left | Centre | Right |
+| Left | Center | Right |
 |:-----|:------:|------:|
 | a    |   b    |     c |
 | long cell text | mid | 1 234 |
@@ -72,7 +72,7 @@ line break stays a space unless `soft_break` is `Newline`.
 ```rust
 // This block does not wrap (`code_wrap: false`): the long line below scrolls sideways, and the line numbers stay in step with it.
 const LONG: &str = "a very long line of code that goes well past the right edge of the column so that it needs a horizontal scrollbar to be read";
-// A built-in highlighter colours this when `highlight_code` is on.
+// A built-in highlighter colors this when `highlight_code` is on.
 fn main() {
     let name: String = "world".into();
     println!("hello {name}, {}", 42u8);

@@ -2,7 +2,7 @@
 
 // A flat, language-neutral face for everything in Async that a foreign language needs: the C ABI (`FFI/`) and the Rust
 // shim (`Rust/sturdy-sys`) are both thin translations of this one header, so the two cannot drift apart and the
-// behaviour (limits, cancellation, error codes) is defined once.
+// behavior (limits, cancellation, error codes) is defined once.
 //
 // Shape:
 //   * Objects (`ObjectPtr`) are opaque, reference-counted, and carry a kind name ("tcp", "websocket", "quic_stream", ...).
@@ -780,7 +780,7 @@ namespace SFT::Async::Binding {
     [[nodiscard]] OpPtr op_with_timeout(const OpPtr &op, std::int64_t timeout_ms);
 
     // ---------------------------------------------------------------------------------------------------------------
-    // Message channels and synchronisation primitives (the Tokio `sync` module). Messages are byte strings.
+    // Message channels and synchronization primitives (the Tokio `sync` module). Messages are byte strings.
     // ---------------------------------------------------------------------------------------------------------------
     enum class TryStatus { Ok = 0, Full = 1, Empty = 1, Closed = 2 };
 
@@ -1039,7 +1039,7 @@ namespace SFT::Async::Binding {
     // ---------------------------------------------------------------------------------------------------------------
     // Shared-state primitives for other languages: blocking mutex, SPSC ring buffer, Arc, Promise, execution senders
     // ---------------------------------------------------------------------------------------------------------------
-    // These are the engine's own `Mutex<T>`, `SpscRingBuffer<T>`, `Arc<T>`, `Promise<T>` and `Execution` layer, specialised to byte strings
+    // These are the engine's own `Mutex<T>`, `SpscRingBuffer<T>`, `Arc<T>`, `Promise<T>` and `Execution` layer, specialized to byte strings
     // so any language can use the same primitive the C++ code does (the Tracy lock visibility, the lock-free ring, one reference count).
 
     /// A blocking mutex around a byte-string value ("sync_mutex"), with a name for the profiler. Unlike `async_mutex_*` it blocks the calling

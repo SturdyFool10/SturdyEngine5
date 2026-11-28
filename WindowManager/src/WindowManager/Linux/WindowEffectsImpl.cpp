@@ -180,7 +180,7 @@ namespace SFT::WindowManager {
         if (kind == WindowEffectKind::Focusable || kind == WindowEffectKind::KeyboardGrab) {
             if (handle.system == NativeWindowSystem::X11) {
                 support.add(kind == WindowEffectKind::Focusable ? "WM_HINTS input flag" : "XGrabKeyboard", EffectAvailability::Unknown,
-                            "X11 cannot report whether the window manager honours this");
+                            "X11 cannot report whether the window manager honors this");
             } else {
                 support.add("none", EffectAvailability::Unavailable, "Wayland compositors own focus and keyboard routing");
             }

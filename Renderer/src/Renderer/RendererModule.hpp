@@ -24,6 +24,7 @@
 #include <Core/Core.hpp>
 #include <RHI/RHI.hpp>
 #include <WindowManager/WindowManager.hpp>
+#include <Renderer/FrameUpload.hpp>
 #include <Renderer/Text/Text.hpp>
 #include <Renderer/AutoExposure.hpp>
 #include <Renderer/HistoryTextures.hpp>
@@ -1319,7 +1320,7 @@ namespace SFT::Renderer {
             vector<RHI::RenderBundleHandle> transient_render_bundles;
 
 
-            vector<RHI::BufferHandle> transient_buffers;
+            TransientBuffers transient_buffers;
             vector<RHI::AccelerationStructureHandle> transient_acceleration_structures;
 
 
@@ -1539,7 +1540,7 @@ namespace SFT::Renderer {
             RenderGraphSettings render_graph{};
             OffscreenRenderTargetHandle offscreen_target{};
             vector<RHI::BindGroupHandle> transient_bind_groups;
-            vector<RHI::BufferHandle> transient_buffers;
+            TransientBuffers transient_buffers;
             std::unique_ptr<DisplacementMeshFrame> displacement_mesh_frame;
 
 
@@ -3700,6 +3701,8 @@ namespace SFT::Renderer {
         bool initialized_ = false;
         bool recovering_from_device_loss_ = false;
         u64 device_generation_ = 0;
+        /// Recycles the per-frame constant buffers (`upload_transient_buffer`) instead of creating and destroying them every frame.
+        TransientBufferPool transient_buffer_pool_;
         DeviceChangeCallback device_change_callback_{};
     };
 

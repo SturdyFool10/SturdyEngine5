@@ -492,7 +492,7 @@ namespace SFT::Audio {
     std::expected<std::unique_ptr<CaptureDevice>, UString> CaptureDevice::start(const CaptureConfig &requested) {
         auto impl = std::make_unique<Impl>();
         if (init_context_with_devices(impl->context, true) != MA_SUCCESS) {
-            return std::unexpected("audio: could not initialise the audio backend");
+            return std::unexpected("audio: could not initialize the audio backend");
         }
         impl->context_ready = true;
 

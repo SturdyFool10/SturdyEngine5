@@ -194,7 +194,7 @@ STURDY_ABI const char *STURDY_ABI_CALL sturdy_last_error_message(void);
 //   FOREIGN  the call site the calling language announced with `sturdy_trace_set_foreign_call_site` ("src/game/inventory.rs:118");
 //   SCOPE    named engine scopes ("Renderer::submit_frame"): the engine's own logical stack. These need no symbols, survive stripped
 //            builds and exist on WebAssembly, where a native stack cannot be walked;
-//   UNWOUND  engine scopes an exception travelled through before it was caught at the ABI boundary: the logical stack at the throw;
+//   UNWOUND  engine scopes an exception traveled through before it was caught at the ABI boundary: the logical stack at the throw;
 //   NATIVE   machine frames as module + offset (+ symbol and file/line when the platform provides them). The offset is stable across
 //            runs, so a foreign debugger can symbolize it offline against the module's debug info even when this process could not.
 //
@@ -1418,7 +1418,7 @@ typedef struct SturdyDepthOfFieldSettings {
     SturdyBool from_camera;
     SturdyBool near_field;
     uint8_t reserved;
-    /// Distance (metres) that is perfectly sharp, f-number, focal length and sensor height in millimetres.
+    /// Distance (meters) that is perfectly sharp, f-number, focal length and sensor height in millimeters.
     float focus_distance;
     float aperture_f_stop;
     float focal_length_mm;
@@ -1440,7 +1440,7 @@ STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_depth_of_field_settings_init(Stur
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_frame_set_depth_of_field_settings(
     SturdyFrame frame, const SturdyDepthOfFieldSettings *settings);
 
-/// Colour grading (since 0.34), on the scene-linear image just before tone mapping: white balance, exposure offset, contrast,
+/// Color grading (since 0.34), on the scene-linear image just before tone mapping: white balance, exposure offset, contrast,
 /// lift / gamma / gain, split toning, saturation and an optional log-domain 3D LUT. Every control is neutral at its default.
 typedef struct SturdyColorGradeSettings {
     /// Set to `sizeof(SturdyColorGradeSettings)` by `sturdy_color_grade_settings_init`.
@@ -1467,7 +1467,7 @@ typedef struct SturdyColorGradeSettings {
 /// Fills `settings` with `struct_size` and engine defaults (disabled, neutral).
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_color_grade_settings_init(SturdyColorGradeSettings *settings);
 
-/// Replaces the colour-grade settings for the frame being built.
+/// Replaces the color-grade settings for the frame being built.
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_frame_set_color_grade_settings(
     SturdyFrame frame, const SturdyColorGradeSettings *settings);
 
@@ -1482,7 +1482,7 @@ typedef struct SturdyAutoExposureSettings {
     /// Fractions of the metered pixel mass ignored at the dark / bright end (`0 <= low < high <= 1`).
     float low_percent;
     float high_percent;
-    /// Luminance the metered average is mapped to (middle grey).
+    /// Luminance the metered average is mapped to (middle gray).
     float key_value;
     /// Exposure compensation in stops.
     float compensation_ev;
@@ -1516,7 +1516,7 @@ typedef struct SturdyCameraEmulationSettings {
     float sensor_noise;
     float sharpen;
     float saturation;
-    /// Contrast about middle grey (1 = unchanged).
+    /// Contrast about middle gray (1 = unchanged).
     float contrast;
     /// White-balance multiplier (1, 1, 1 = neutral).
     float tint_r;
@@ -1533,7 +1533,7 @@ typedef struct SturdyScreenSpaceGiSettings {
     SturdyBool enabled;
     uint8_t reserved[3];
     float intensity;
-    /// How far, in world units, a surface can light its neighbours.
+    /// How far, in world units, a surface can light its neighbors.
     float radius;
     /// Assumed thickness of what the depth buffer shows, in world units.
     float thickness;
@@ -2755,7 +2755,7 @@ STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gltf_spawn_all(SturdyEngine engin
 // Audio
 // ---------------------------------------------------------------------------------------------
 //
-// Mixing, spatialisation (2D, 3D, any speaker layout up to 32 channels), streamed sources (voice chat, video soundtracks),
+// Mixing, spatialization (2D, 3D, any speaker layout up to 32 channels), streamed sources (voice chat, video soundtracks),
 // microphones, custom sinks and effects. Sounds, voices, streams, sinks and captures are owned handles: they outlive the
 // callback that made them and live until their `_release`/`_stop` call. Release every audio handle before the engine shuts
 // down. Handles of voices that finished are inert, not invalid.
@@ -2807,7 +2807,7 @@ STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_listener_attach(SturdyEngin
 typedef struct SturdyAudioStats {
     uint32_t voices;
     uint32_t audible;
-    uint32_t virtualised;
+    uint32_t virtualized;
     float master_peak;
 } SturdyAudioStats;
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_stats(SturdyEngine engine, SturdyAudioStats *out_stats);
@@ -2900,11 +2900,11 @@ STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_sink_start(SturdyEngine eng
                                                                 uint32_t block_frames, SturdyBool realtime, SturdyAudioSink *out_sink);
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_sink_stop(SturdyAudioSink sink);
 
-/// Appends an effect to the master bus by catalogue name ("filter", "equalizer", "noise_reduction", "compressor", "limiter", ...;
+/// Appends an effect to the master bus by catalog name ("filter", "equalizer", "noise_reduction", "compressor", "limiter", ...;
 /// see `sturdy_audio_effect_name`) with named parameters (`count` pairs of `names[i]`/`values[i]`).
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_master_effect_add(SturdyEngine engine, const char *kind, const char *const *names, const float *values, uint32_t count);
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_effect_count(uint32_t *out_count);
-/// Reads the catalogue name of effect `index`. See the string-output convention above.
+/// Reads the catalog name of effect `index`. See the string-output convention above.
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_effect_name(uint32_t index, char *buffer, size_t capacity, size_t *out_length);
 
 // ---------------------------------------------------------------------------------------------
@@ -3276,7 +3276,7 @@ typedef struct SturdyUiTextStyle {
     uint32_t decoration_style;
     /// Pixels; 0 picks one from the font size.
     float decoration_thickness;
-    /// Non-zero: `decoration_color` (sRGB, straight alpha) instead of the text's own colour.
+    /// Non-zero: `decoration_color` (sRGB, straight alpha) instead of the text's own color.
     SturdyBool has_decoration_color;
     float decoration_color[4];
     /// Non-zero: a hard shadow (CSS `text-shadow` without the blur): the text again under itself, moved by `shadow_offset` pixels, in `shadow_color`.
@@ -3354,7 +3354,7 @@ STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ui_end_element(SturdyEngine engin
 // UI effects, corner shapes and layers
 //
 // A UI effect is a shader effect on a whole element: everything the element draws, its children included, goes through it and is
-// composited back where the element was. Blur, shadows, glows, outlines, gradients (in any CSS colour space), frosted glass and
+// composited back where the element was. Blur, shadows, glows, outlines, gradients (in any CSS color space), frosted glass and
 // arbitrary multi-pass user shaders are all effects. Make one, name it in `SturdyUiElementExtras::effect`, release it when done.
 // An effect must be finished (all its passes added, its options set) before the first frame that uses it.
 //
@@ -3371,7 +3371,7 @@ typedef struct SturdyUiEffect {
 typedef enum SturdyUiEffectKind {
     /// values: brightness, contrast, saturation, grayscale, sepia, invert, hue (radians), opacity. The defaults change nothing.
     STURDY_UI_EFFECT_COLOR_ADJUST = 0,
-    /// color: multiplies the element's colour and alpha.
+    /// color: multiplies the element's color and alpha.
     STURDY_UI_EFFECT_TINT = 1,
     /// values[0]: sigma in pixels.
     STURDY_UI_EFFECT_BLUR = 2,
@@ -3391,18 +3391,18 @@ typedef enum SturdyUiEffectKind {
     STURDY_UI_EFFECT_LAYER = 9,
     /// values[0]: angle in radians (0 runs left to right, growing clockwise). Needs stops; the element's own background is the shape.
     STURDY_UI_EFFECT_LINEAR_GRADIENT = 10,
-    /// values: centre x, centre y (0..1), radius (fraction of the longer side). Needs stops.
+    /// values: center x, center y (0..1), radius (fraction of the longer side). Needs stops.
     STURDY_UI_EFFECT_RADIAL_GRADIENT = 11,
-    /// values: centre x, centre y (0..1), start angle in radians. Needs stops.
+    /// values: center x, center y (0..1), start angle in radians. Needs stops.
     STURDY_UI_EFFECT_CONIC_GRADIENT = 12,
     /// values: translate x, translate y (pixels), angle (radians, clockwise), scale x, scale y, origin x, origin y (0..1 across the box). A
     /// visual transform: layout and hit testing are unchanged. It draws anywhere on the surface unless `options.outset` bounds it.
     STURDY_UI_EFFECT_TRANSFORM = 13,
     /// values: top, right, bottom, left (pixels), corner radius (pixels). CSS `clip-path: inset()`.
     STURDY_UI_EFFECT_CLIP_INSET = 14,
-    /// values: radius (pixels), centre x, centre y (0..1 across the box). CSS `clip-path: circle()`.
+    /// values: radius (pixels), center x, center y (0..1 across the box). CSS `clip-path: circle()`.
     STURDY_UI_EFFECT_CLIP_CIRCLE = 15,
-    /// values: radius x, radius y (pixels), centre x, centre y (0..1). CSS `clip-path: ellipse()`.
+    /// values: radius x, radius y (pixels), center x, center y (0..1). CSS `clip-path: ellipse()`.
     STURDY_UI_EFFECT_CLIP_ELLIPSE = 16,
     /// values: three to six points as x, y pairs (0..1 across the box); `value_count` is how many numbers are set (6..12).
     STURDY_UI_EFFECT_CLIP_POLYGON = 17,
@@ -3414,7 +3414,7 @@ typedef enum SturdyUiEffectKind {
     STURDY_UI_EFFECT_KIND_FORCE_U32 = 0x7fffffff
 } SturdyUiEffectKind;
 
-/// CSS colour spaces (CSS Color Module 4). Colours are straight-alpha with components in the space's own reference ranges: sRGB-style
+/// CSS color spaces (CSS Color Module 4). Colors are straight-alpha with components in the space's own reference ranges: sRGB-style
 /// spaces 0..1, HSL/HWB saturation, lightness, whiteness and blackness 0..100, hue in degrees, Lab L 0..100, Oklab L 0..1.
 typedef enum SturdyUiColorSpace {
     STURDY_UI_COLOR_SPACE_SRGB = 0,
@@ -3436,7 +3436,7 @@ typedef enum SturdyUiColorSpace {
     STURDY_UI_COLOR_SPACE_FORCE_U32 = 0x7fffffff
 } SturdyUiColorSpace;
 
-/// How the hue travels between two colours in a polar space (HSL, HWB, LCH, OKLCH).
+/// How the hue travels between two colors in a polar space (HSL, HWB, LCH, OKLCH).
 typedef enum SturdyUiHueMethod {
     STURDY_UI_HUE_SHORTER = 0,
     STURDY_UI_HUE_LONGER = 1,
@@ -3458,7 +3458,7 @@ typedef enum SturdyUiEffectComposite {
     STURDY_UI_EFFECT_COMPOSITE_FORCE_U32 = 0x7fffffff
 } SturdyUiEffectComposite;
 
-/// One colour stop of a gradient. A gradient takes up to three stops, in ascending position.
+/// One color stop of a gradient. A gradient takes up to three stops, in ascending position.
 typedef struct SturdyUiGradientStop {
     /// Straight alpha, components in `space`.
     float color[4];
@@ -3500,10 +3500,10 @@ typedef struct SturdyUiEffectDesc {
     uint32_t value_count;
     /// A renderer texture id, for `STURDY_UI_EFFECT_MASK_IMAGE`.
     uint64_t texture;
-    /// Straight alpha, components in `color_space`, for the kinds that take a colour.
+    /// Straight alpha, components in `color_space`, for the kinds that take a color.
     float color[4];
     SturdyUiColorSpace color_space;
-    /// Gradients only: the colour space the stops are mixed in, and how the hue travels in a polar one. Zero-initialized memory
+    /// Gradients only: the color space the stops are mixed in, and how the hue travels in a polar one. Zero-initialized memory
     /// would mean sRGB; `sturdy_ui_effect_desc_init` sets Oklab.
     SturdyUiColorSpace interpolation_space;
     SturdyUiHueMethod interpolation_hue;
@@ -3588,8 +3588,8 @@ typedef struct SturdyUiElementExtras {
     /// Profile of each corner, in the order of `SturdyUiElement::corner_radius`: 1 round (the default), 2 squircle, 0 bevel, -1 scoop,
     /// +infinity square, -infinity notch, or any CSS `superellipse(k)`. The corner's size is still the radius.
     float corner_shape[4];
-    /// Non-zero: the border has a colour and style per edge (left, right, top, bottom), drawn from `border_edge_color` / `border_edge_style`
-    /// with the widths in `border_edge_width`. Colours are 4 floats per edge (r, g, b, a: left, right, top, bottom), straight-alpha sRGB; styles are 0 solid, 1 dashed, 2 dotted, 3 double.
+    /// Non-zero: the border has a color and style per edge (left, right, top, bottom), drawn from `border_edge_color` / `border_edge_style`
+    /// with the widths in `border_edge_width`. Colors are 4 floats per edge (r, g, b, a: left, right, top, bottom), straight-alpha sRGB; styles are 0 solid, 1 dashed, 2 dotted, 3 double.
     SturdyBool has_border_edges;
     float border_edge_color[16];
     uint32_t border_edge_style[4];
@@ -3613,7 +3613,7 @@ STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ui_element_extras_init(SturdyUiEl
 
 /// Builds a ready-made effect. `options` may be null for the defaults.
 ///
-/// @return `STURDY_ERROR_INVALID_ARGUMENT` (the reason is in `sturdy_last_error_message`) for an unknown kind or colour space, or a
+/// @return `STURDY_ERROR_INVALID_ARGUMENT` (the reason is in `sturdy_last_error_message`) for an unknown kind or color space, or a
 ///         gradient with no stops.
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ui_effect_create(const SturdyUiEffectDesc *desc,
                                                                 const SturdyUiEffectOptions *options,
@@ -3973,7 +3973,7 @@ typedef enum SturdyWindowEffectKind {
     STURDY_WINDOW_EFFECT_BACKDROP_AUTO = 10,
     /// Windows 11 22H2+: no system backdrop at all.
     STURDY_WINDOW_EFFECT_BACKDROP_NONE = 11,
-    /// Windows 10+: accent-policy blur-behind. Tint colour in `SturdyWindowEffectOptions::tint_argb`.
+    /// Windows 10+: accent-policy blur-behind. Tint color in `SturdyWindowEffectOptions::tint_argb`.
     STURDY_WINDOW_EFFECT_ACCENT_BLUR = 12,
     /// Windows 10 1803+: accent-policy acrylic (tint and its opacity in `tint_argb`).
     STURDY_WINDOW_EFFECT_ACCENT_ACRYLIC = 13,
@@ -3984,7 +3984,7 @@ typedef enum SturdyWindowEffectKind {
     /// Whole-window opacity (`SturdyWindowEffectOptions::opacity`) on every platform: Windows layered window, macOS
     /// `alphaValue`, X11 `_NET_WM_WINDOW_OPACITY`, Wayland `wp_alpha_modifier_v1`.
     STURDY_WINDOW_EFFECT_OPACITY = 16,
-    /// Windows: no minimise/maximise/restore animations (`DWMWA_TRANSITIONS_FORCEDISABLED`).
+    /// Windows: no minimize/maximize/restore animations (`DWMWA_TRANSITIONS_FORCEDISABLED`).
     STURDY_WINDOW_EFFECT_TRANSITIONS_DISABLED = 17,
     /// macOS: the title bar draws no background of its own.
     STURDY_WINDOW_EFFECT_TITLEBAR_TRANSPARENT = 18,
@@ -4079,11 +4079,11 @@ typedef struct SturdyWindowEffectOptions {
     uint32_t struct_size;
     /// Linux `STURDY_WINDOW_EFFECT_BLUR`: which compositor protocol to use.
     SturdyLinuxBlurProtocol linux_blur_protocol;
-    /// ARGB colour for `BORDER_COLOR`, `CAPTION_COLOR` and `TEXT_COLOR`.
+    /// ARGB color for `BORDER_COLOR`, `CAPTION_COLOR` and `TEXT_COLOR`.
     uint32_t color_argb;
     /// `BLUR` (Linux/Windows): round the blurred region's corners by this many logical pixels (0 = square).
     float blur_corner_radius;
-    /// `ACCENT_BLUR`, `ACCENT_ACRYLIC` and `GLASS_EFFECT`: tint colour, ARGB. Acrylic and glass honour the alpha as tint
+    /// `ACCENT_BLUR`, `ACCENT_ACRYLIC` and `GLASS_EFFECT`: tint color, ARGB. Acrylic and glass honor the alpha as tint
     /// opacity; glass with alpha 0 is untinted.
     uint32_t tint_argb;
     /// Accent effects: draw the window border on these sides.
@@ -4337,7 +4337,7 @@ STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_window_set_effect(SturdyEngine en
 /// Fills `options` with the defaults and the correct `struct_size`.
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_window_effect_options_init(SturdyWindowEffectOptions *options);
 
-/// `sturdy_window_set_effect` with every per-effect setting: colours, tint, corner preference, opacity, the macOS
+/// `sturdy_window_set_effect` with every per-effect setting: colors, tint, corner preference, opacity, the macOS
 /// material and glass options, and the Linux blur protocol. `options` may be null for the defaults. Queued the same way.
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_window_set_effect_ex(SturdyEngine engine,
                                                                     SturdySurface surface,
@@ -4526,7 +4526,7 @@ typedef struct SturdyDisplayInfo {
     SturdyDisplayMode current_mode;
     /// How many modes `sturdy_display_mode` can read.
     uint32_t mode_count;
-    /// Panel size in millimetres; 0 when the provider cannot tell.
+    /// Panel size in millimeters; 0 when the provider cannot tell.
     uint32_t physical_width_mm;
     uint32_t physical_height_mm;
     SturdyDisplayOrientation orientation;
@@ -4641,7 +4641,7 @@ typedef struct SturdyCursorFrame {
     uint32_t duration_ms;
 } SturdyCursorFrame;
 
-/// Creation-time window behaviour, for `sturdy_window_spawn_ex`. Populate with `sturdy_window_creation_options_init`.
+/// Creation-time window behavior, for `sturdy_window_spawn_ex`. Populate with `sturdy_window_creation_options_init`.
 typedef struct SturdyWindowCreationOptions {
     /// Set to `sizeof(SturdyWindowCreationOptions)` before the call.
     uint32_t struct_size;
@@ -4672,7 +4672,7 @@ typedef struct SturdyWindowCreationOptions {
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_text_input_options_init(SturdyTextInputOptions *options);
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_window_creation_options_init(SturdyWindowCreationOptions *options);
 
-/// `sturdy_window_spawn` with creation-time behaviour. `options` may be null for the defaults.
+/// `sturdy_window_spawn` with creation-time behavior. `options` may be null for the defaults.
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_window_spawn_ex(SturdyEngine engine,
                                                                const SturdyWindowConfig *config,
                                                                const SturdyWindowCreationOptions *options,
@@ -4728,7 +4728,7 @@ STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_window_focus(SturdyEngine engine,
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_window_show(SturdyEngine engine, SturdySurface surface);
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_window_hide(SturdyEngine engine, SturdySurface surface);
 
-// -- Behaviour --
+// -- Behavior --
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_window_set_always_on_top(SturdyEngine engine, SturdySurface surface, SturdyBool enabled);
 /// Constrains resizing to width/height ratios in [min, max]; 0 and 0 remove the constraint. GLFW holds one exact ratio.
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_window_set_aspect_ratio(SturdyEngine engine, SturdySurface surface, float min_ratio, float max_ratio);
@@ -8654,7 +8654,7 @@ STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_http_client_close_idle(SturdyAsyn
 typedef struct SturdyHttpRequest {
     const char *method;
     const char *target;
-    /// The client's address (IPv4-mapped IPv6 normalised).
+    /// The client's address (IPv4-mapped IPv6 normalized).
     const char *remote_address;
     /// 11 = HTTP/1.1, 20 = HTTP/2, 30 = HTTP/3.
     uint32_t version;
@@ -9422,7 +9422,7 @@ STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_pool_create(uint32_t threads, con
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_pool_threads(SturdyAsyncObject pool, uint32_t *out_threads);
 /// `sturdy_par_for` on the pool's own threads.
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_pool_par_for(SturdyAsyncObject pool, uint64_t count, uint64_t min_chunk, SturdyParForFn body, void *user_data);
-/// Runs `task` on the pool and waits for it (anything it parallelises stays on the pool).
+/// Runs `task` on the pool and waits for it (anything it parallelizes stays on the pool).
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_pool_run(SturdyAsyncObject pool, SturdyTaskFn task, void *user_data);
 
 // ---- whole-file helpers, directories ------------------------------------------------------------
@@ -9559,7 +9559,7 @@ STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_op_link_cancel(SturdyAsyncOp op, 
 /// A new op that finishes as `op` does, or fails with `STURDY_IO_TIMED_OUT` after `timeout_ms` — cancelling `op` then. Cancelling the new op cancels `op`.
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_op_with_timeout(SturdyAsyncOp op, int64_t timeout_ms, SturdyAsyncOp *out_op);
 
-// ---- message channels and synchronisation (Tokio `sync`) ----------------------------------------
+// ---- message channels and synchronization (Tokio `sync`) ----------------------------------------
 //
 // Messages are byte strings. Waiting costs no thread. A "permit" or a guard unlocks when released — explicitly, or when its object *and* the op
 // that produced it are both released.
@@ -9877,7 +9877,7 @@ STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_par_reduce(SturdyNumericType type
 
 // ---- shared-state primitives: blocking mutex, SPSC ring, Arc, Promise, execution senders -------------------------------------
 //
-// The engine's own `Mutex<T>`, `SpscRingBuffer<T>`, `Arc<T>`, `Promise<T>` and `Execution` layer, specialised to byte strings so that code in
+// The engine's own `Mutex<T>`, `SpscRingBuffer<T>`, `Arc<T>`, `Promise<T>` and `Execution` layer, specialized to byte strings so that code in
 // any language can use the same primitive the C++ code does. (Rust, Java and C# have their own mutexes and reference counts; these are for
 // state that must be shared *with the engine and with other languages*, and they show up in the profiler like the C++ ones.)
 
@@ -10160,7 +10160,7 @@ STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_script_unsubscribe(SturdyEngine e
 // ---------------------------------------------------------------------------------------------
 //
 // Every object below is owned: it lives until its `_destroy` call. Objects are not internally synchronized; use one from a
-// single thread at a time. Vectors are metres / metres per second in a right-handed world; quaternions are (x, y, z, w).
+// single thread at a time. Vectors are meters / meters per second in a right-handed world; quaternions are (x, y, z, w).
 
 typedef struct SturdyVec3 {
     float x;
@@ -10395,7 +10395,7 @@ typedef struct SturdyPhysicsSurfaceMaterial {
     uint32_t struct_size;
     /// Null for no name.
     const char *name;
-    /// Joules per metre spent travelling through the material.
+    /// Joules per meter spent travelling through the material.
     float penetration_resistance;
     /// Impact angles (from the surface) below which the projectile skips off.
     float ricochet_angle_degrees;
@@ -11082,7 +11082,7 @@ typedef struct SturdyUiTreeDesc {
 typedef struct SturdyUiNodeDesc {
     /// Set to `sizeof(SturdyUiNodeDesc)`.
     uint32_t struct_size;
-    /// The element: sizing, padding, colours, corner radii. A node with an `id` reports hover and click through `sturdy_ui_node_state`.
+    /// The element: sizing, padding, colors, corner radii. A node with an `id` reports hover and click through `sturdy_ui_node_state`.
     SturdyUiElement element;
     /// An effect and per-corner shapes for the element.
     SturdyUiElementExtras extras;
@@ -11544,7 +11544,7 @@ typedef struct SturdyRagdollBody {
     float radius;
     /// Tip-to-tip segment length (capsule core, excluding the caps).
     float length;
-    /// Capsule centre relative to the joint, in the joint's frame, and the capsule axis (unit) in that frame.
+    /// Capsule center relative to the joint, in the joint's frame, and the capsule axis (unit) in that frame.
     SturdyVec3 center_offset;
     SturdyVec3 axis;
     /// Joint position and orientation in model space at rest.

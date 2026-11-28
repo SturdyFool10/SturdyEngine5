@@ -21,7 +21,7 @@ namespace SFT::Audio {
         UString name;
         /// Creates a new source for each playback (a streaming decoder, a buffer source...).
         std::function<std::expected<std::shared_ptr<DataSource>, UString>()> open;
-        /// Tempo grid for quantised transitions; `bpm` 0 means no grid (transitions happen immediately).
+        /// Tempo grid for quantized transitions; `bpm` 0 means no grid (transitions happen immediately).
         f64 bpm = 0.0;
         u32 beats_per_bar = 4;
         f64 first_beat_seconds = 0.0;
@@ -48,7 +48,7 @@ namespace SFT::Audio {
         Quantize quantize = Quantize::Immediate;
     };
 
-    /// Plays music for a game: crossfades, beat/bar-quantised switches, gapless queues, stingers. Everything that must be
+    /// Plays music for a game: crossfades, beat/bar-quantized switches, gapless queues, stingers. Everything that must be
     /// sample accurate (the fade-out starting on the beat, the next track starting the instant the last ends) is scheduled
     /// into the mixer rather than done from the frame loop.
     class MusicPlayer {

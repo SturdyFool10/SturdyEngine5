@@ -40,7 +40,7 @@ namespace SFT::Async {
         bool recursive = false;
         /// Consecutive `Modified` events for one path closer together than this are merged into one.
         std::chrono::milliseconds debounce{50};
-        /// Use the polling backend even where a native one exists (portable behaviour, testing).
+        /// Use the polling backend even where a native one exists (portable behavior, testing).
         bool force_polling = false;
         std::chrono::milliseconds poll_interval{250};
         /// Undelivered events kept; beyond this one `Overflow` event is queued and the rest dropped.

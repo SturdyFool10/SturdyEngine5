@@ -159,9 +159,16 @@ namespace SFT::RHI {
     };
 
     /// What every backend supports for `format` (the WebGPU core guarantees, which Vulkan and D3D12 hardware meet): the floor a
-    /// device reports when it cannot be asked. All-false for formats outside the common colour set.
+    /// device reports when it cannot be asked. All-false for formats outside the common color set.
     [[nodiscard]] FormatCapabilities portable_format_capabilities(Format format) noexcept;
 
+
+    /// One range of a batched buffer write (`RhiDevice::write_buffers`).
+    struct BufferWrite {
+        BufferHandle buffer{};
+        u64 offset = 0;
+        span<const std::byte> data{};
+    };
 
     class RhiDevice {
       public:
@@ -542,6 +549,12 @@ namespace SFT::RHI {
         /// @return Returns the successful result/status when the operation completes; the type-specific error state describes a failure.
         /// @note Normal failures are returned through the type-specific error/status state; invalid input/state and underlying backend or resource failures are reported there when detected.
         [[nodiscard]] virtual RhiResult write_buffer(BufferHandle buffer, u64 offset, span<const std::byte> data) = 0;
+
+        /// Writes several ranges, possibly of several buffers, in one go. The result is the same as `write_buffer` for each in order; the
+        /// point is cost: a backend that has to stage a write to device-local memory (a copy on the GPU, then a wait) can do all of them
+        /// with one staging buffer, one submission and one wait instead of one each. Use it where a resource is made of several writes
+        /// (a mesh's vertices and its indices). The default writes them one at a time.
+        [[nodiscard]] virtual RhiResult write_buffers(span<const BufferWrite> writes);
 
 
         /// Maps buffer for access.

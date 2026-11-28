@@ -1,5 +1,6 @@
 #pragma once
 
+#include <Renderer/FrameUpload.hpp>
 #include <Foundation/Foundation.hpp>
 #include <RenderSettings/RenderSettings.hpp>
 
@@ -93,7 +94,7 @@ namespace SFT::Renderer {
     enum class FullscreenBlend : u8 {
         None,
         ConstantMix,
-        /// The effect outputs premultiplied colour and alpha; draws with `src + dst * (1 - src.a)` over what is in the
+        /// The effect outputs premultiplied color and alpha; draws with `src + dst * (1 - src.a)` over what is in the
         /// target (use a load-op that keeps it). This is how the display-encoded overlay layer is put over a frame.
         PremultipliedOver,
     };
@@ -203,13 +204,13 @@ namespace SFT::Renderer {
         RHI::Format format = RHI::Format::Undefined;
         Core::RenderSurfaceHandle surface{};
         u32 frame_slot_index = 0;
-        std::vector<RHI::BufferHandle> &transient_buffers;
+        TransientBuffers &transient_buffers;
         TextAtlasRetiredResources &retired_text_atlas_resources;
         std::vector<RHI::BindGroupHandle> &transient_bind_groups;
         /// Graph textures the overlay's draw samples. Declared as reads of the overlay pass so the graph keeps
         /// their memory alive (and out of aliasing) until it has run.
         std::vector<RenderGraphTextureHandle> &sampled_textures;
-        /// The frame's semantic resources (`RenderGraphSemantics::*`): how an overlay finds the scene depth or colour to
+        /// The frame's semantic resources (`RenderGraphSemantics::*`): how an overlay finds the scene depth or color to
         /// sample (empty handles when the frame has no scene). Add what you read to `sampled_textures`.
         const RenderGraphBlackboard &resources;
         /// The graph texture this overlay's pass will draw into. Passes you add from `prepare` run *before* that pass and *after* every

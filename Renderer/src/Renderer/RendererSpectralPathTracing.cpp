@@ -1297,24 +1297,14 @@ namespace SFT::Renderer {
             .limits_and_flags = glm::uvec4{
                 settings.max_bounces, 128u, 1u, 0u},
         };
-        auto constant_buffer = device->create_buffer(RHI::BufferDesc{
-            .size = sizeof(constants),
-            .usage = RHI::BufferUsage::Uniform,
-            .memory = RHI::MemoryLocation::HostUpload,
-            .label = "spectral photon constants",
-        });
+        // Recycled from the renderer's pool (and handed back when the frame retires) instead of created and destroyed every frame.
+        slot.transient_buffers.pool = &transient_buffer_pool_;
+        slot.transient_buffers.device_generation = device_generation_;
+        auto constant_buffer = upload_transient_buffer(*device, slot.transient_buffers, RHI::BufferUsage::Uniform,
+                                                       std::as_bytes(span{&constants, 1}), "spectral photon constants");
         if (!constant_buffer) {
-            return unexpected(graphics_error_from_rhi(
-                constant_buffer.error(), "create spectral photon constants"));
+            return unexpected(constant_buffer.error());
         }
-        if (auto written = device->write_buffer(
-                *constant_buffer, 0, std::as_bytes(span{&constants, 1}));
-            !written) {
-            device->destroy_buffer(*constant_buffer);
-            return unexpected(graphics_error_from_rhi(
-                written.error(), "write spectral photon constants"));
-        }
-        slot.transient_buffers.push_back(*constant_buffer);
         slot.spectral_photon_constants = *constant_buffer;
 
         encoder.fill_buffer(slot.spectral_photon_targets.valid_count, 0, sizeof(u32), 0u);
@@ -1506,20 +1496,14 @@ namespace SFT::Renderer {
                 settings.photon_count},
             .accumulation_control = glm::uvec4{accumulation_reset ? 1u : 0u, 4096u, 0u, 0u},
         };
-        auto constant_buffer = device->create_buffer(RHI::BufferDesc{
-            .size = sizeof(constants),
-            .usage = RHI::BufferUsage::Uniform,
-            .memory = RHI::MemoryLocation::HostUpload,
-            .label = "spectral frame constants",
-        });
+        // Recycled from the renderer's pool (and handed back when the frame retires) instead of created and destroyed every frame.
+        slot.transient_buffers.pool = &transient_buffer_pool_;
+        slot.transient_buffers.device_generation = device_generation_;
+        auto constant_buffer = upload_transient_buffer(*device, slot.transient_buffers, RHI::BufferUsage::Uniform,
+                                                       std::as_bytes(span{&constants, 1}), "spectral frame constants");
         if (!constant_buffer) {
-            return unexpected(graphics_error_from_rhi(constant_buffer.error(), "create spectral frame constants"));
+            return unexpected(constant_buffer.error());
         }
-        if (auto written = device->write_buffer(*constant_buffer, 0, std::as_bytes(span{&constants, 1})); !written) {
-            device->destroy_buffer(*constant_buffer);
-            return unexpected(graphics_error_from_rhi(written.error(), "write spectral frame constants"));
-        }
-        slot.transient_buffers.push_back(*constant_buffer);
         slot.spectral_frame_constants = *constant_buffer;
 
         vector<RHI::BindGroupEntry> entries;

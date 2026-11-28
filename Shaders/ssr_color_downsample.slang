@@ -1,4 +1,4 @@
-// Screen-space reflections: one level of the blurred lit-colour chain (`reflections_history` runs this for levels 1..4).
+// Screen-space reflections: one level of the blurred lit-color chain (`reflections_history` runs this for levels 1..4).
 //
 // The 13-tap dual-filter downsample of Jimenez ("Next Generation Post Processing in Call of Duty: Advanced Warfare", 2014):
 // a tent-weighted blur that is stable under sub-pixel motion (no fireflies, no shimmer), so the glossy reflections read

@@ -408,7 +408,7 @@ ScatteringResult integrateScatteredLuminance(
     // aerial-perspective call site, whose tMax is clipped to actual on-screen geometry. That
     // geometry is already fully lit by the main BRDF pass; the mathematical "ground" plane sits at
     // very nearly the same height as a real floor/table for any downward-looking ray, so leaving
-    // this enabled there was double-adding a flat grey ground-albedo term on top of already-lit
+    // this enabled there was double-adding a flat gray ground-albedo term on top of already-lit
     // surfaces almost everywhere — the reported "fog" this fixes.
     float tGround;
     if (includeGroundBounce && distanceToGround(p, originPlanetSpace, dir, tGround) && tGround <= tMax + 1.0) {

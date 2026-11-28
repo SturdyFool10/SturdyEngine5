@@ -260,7 +260,7 @@ impl Engine<'_> {
         ffi::window_set_effect(self.view_mut(), surface.to_ffi(), kind.into(), enabled);
     }
 
-    /// Like [`set_window_effect`](Self::set_window_effect), choosing the Linux blur protocol and an ARGB colour
+    /// Like [`set_window_effect`](Self::set_window_effect), choosing the Linux blur protocol and an ARGB color
     /// (for [`WindowEffectKind::BorderColor`]/`CaptionColor`/`TextColor`). The protocol is ignored off Linux.
     ///
     /// The request runs on the window thread; read the platform's verdict with
@@ -440,6 +440,20 @@ impl Default for MacVisualEffect {
     }
 }
 
+impl MacVisualEffect {
+    /// A vibrancy view with a fixed light look whatever the system theme is: AppKit's semantic materials all follow the appearance, so
+    /// this is the window-background material with the appearance forced to vibrant light (what the deprecated Light material was).
+    /// Mirrors `WindowEffect::mac_light`; not run on macOS from this build.
+    pub fn light() -> Self {
+        Self { material: MacMaterial::WindowBackground, appearance: MacAppearance::VibrantLight, ..Self::default() }
+    }
+
+    /// The dark counterpart of [`MacVisualEffect::light`].
+    pub fn dark() -> Self {
+        Self { material: MacMaterial::WindowBackground, appearance: MacAppearance::VibrantDark, ..Self::default() }
+    }
+}
+
 /// `NSGlassEffectViewStyle` (macOS 26).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum MacGlassStyle {
@@ -476,8 +490,8 @@ pub struct WindowEffectOptions {
     /// Blur on Linux and Windows: round the corners of the blurred region by this many logical pixels. The region
     /// is rebuilt on window resize, so it follows the window.
     pub corner_radius: f32,
-    /// [`WindowEffectKind::AccentBlur`] / [`AccentAcrylic`](WindowEffectKind::AccentAcrylic): tint colour, ARGB.
-    /// Acrylic honours the alpha channel as tint opacity.
+    /// [`WindowEffectKind::AccentBlur`] / [`AccentAcrylic`](WindowEffectKind::AccentAcrylic): tint color, ARGB.
+    /// Acrylic honors the alpha channel as tint opacity.
     pub tint_argb: u32,
     /// Accent effects: draw the window border on [left, top, right, bottom].
     pub accent_borders: [bool; 4],
@@ -489,7 +503,7 @@ pub struct WindowEffectOptions {
     pub mac_glass: MacGlassEffect,
     /// [`WindowEffectKind::Opacity`]: 0 (invisible) to 1 (opaque).
     pub opacity: f32,
-    /// [`WindowEffectKind::BorderColor`] (Windows 11): draw no border instead of using the colour.
+    /// [`WindowEffectKind::BorderColor`] (Windows 11): draw no border instead of using the color.
     pub hide_border: bool,
     /// [`WindowEffectKind::CornerRadius`]: the window outline's corner radius in logical pixels (0 = square). Works
     /// on frameless windows; hard-edged on Windows and X11, unavailable on Wayland.
@@ -543,7 +557,7 @@ impl WindowEffectOptions {
 pub struct WindowEffectParams {
     /// Linux blur route; ignored elsewhere.
     pub protocol: LinuxBlurProtocol,
-    /// ARGB colour for the colour effects ([`WindowEffectKind::BorderColor`], `CaptionColor`, `TextColor`).
+    /// ARGB color for the color effects ([`WindowEffectKind::BorderColor`], `CaptionColor`, `TextColor`).
     pub color_argb: u32,
     pub options: WindowEffectOptions,
 }

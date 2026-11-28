@@ -28,14 +28,14 @@
 //     const auto shadow = UI::Effects::drop_shadow({4.0f, 6.0f}, 8.0f, glm::vec4{0.0f, 0.0f, 0.0f, 0.5f});
 //     ctx.element(UI::ElementDecl{ ..., .effect = shadow });
 //
-// Colours are the vector types shaders use. A `glm::vec4` is straight-alpha RGBA, a `glm::vec3` the same with alpha 1, and unless a
-// `ColorSpace` argument says otherwise the components are sRGB-encoded like a CSS hex colour; pass `ColorSpace::Oklch` (or any other
-// CSS space, UI/UiColor.hpp) to write the colour in that space instead. `UI::Color` (an `Srgb`) works wherever a vector does.
+// Colors are the vector types shaders use. A `glm::vec4` is straight-alpha RGBA, a `glm::vec3` the same with alpha 1, and unless a
+// `ColorSpace` argument says otherwise the components are sRGB-encoded like a CSS hex color; pass `ColorSpace::Oklch` (or any other
+// CSS space, UI/UiColor.hpp) to write the color in that space instead. `UI::Color` (an `Srgb`) works wherever a vector does.
 //
-// Colours are always blended in Oklab unless told otherwise. Gradients take a `ColorInterpolation` (the space, and for a polar space the
+// Colors are always blended in Oklab unless told otherwise. Gradients take a `ColorInterpolation` (the space, and for a polar space the
 // hue method) for the whole gradient, and every stop can override how the gradient travels from it to the next stop.
 //
-// A gradient (or any effect that recolours) uses the element's own drawing as its shape: give the element an opaque background and,
+// A gradient (or any effect that recolors) uses the element's own drawing as its shape: give the element an opaque background and,
 // if wanted, corner radii and shapes, and the gradient fills exactly that.
 namespace SFT::UI::Effects {
 
@@ -48,7 +48,7 @@ namespace SFT::UI::Effects {
             std::memcpy(out.data() + at, &value, sizeof(T));
         }
 
-        /// What the effect shaders take: straight-alpha colour in linear sRGB (out-of-gamut components kept; the render target clips).
+        /// What the effect shaders take: straight-alpha color in linear sRGB (out-of-gamut components kept; the render target clips).
         [[nodiscard]] inline glm::vec4 linear_rgba(glm::vec4 color, ColorSpace space) noexcept {
             return convert(color, space, ColorSpace::SrgbLinear);
         }
@@ -66,15 +66,32 @@ namespace SFT::UI::Effects {
             return pass;
         }
 
+        /// The widest Gaussian (in texels) one blur pass is asked for. Beyond it the blur runs on a coarser level of the content's mip
+        /// chain instead, where the same sigma covers fewer texels: the cost stays flat as the radius grows, and every texel the kernel
+        /// spans is still sampled (the old fixed thirteen taps spread over a wide kernel skipped texels and banded).
+        constexpr f32 kBlurMaxPassSigma = 4.0f;
+
         /// The two passes of a Gaussian blur of `sigma_px` surface pixels, appended to `effect`; the second pass's index is returned.
+        /// A wide sigma reads a lower mip level of the group's content (the renderer builds the chain), so both passes run at that level's
+        /// size with a sigma of at most `kBlurMaxPassSigma` texels (so at most 13 fetches per fragment per pass, whatever the radius) and a tap spacing of one texel.
         inline usize append_blur(UiEffect &effect, f32 sigma_px) {
-            const f32 scale = sigma_px >= 2.0f ? 0.5f : 1.0f;
-            const f32 stride0 = std::max(1.0f, sigma_px / 2.5f);
-            const f32 sigma1 = sigma_px * scale;
-            const f32 stride1 = std::max(1.0f, sigma1 / 2.5f);
+            u32 level = 0;
+            f32 sigma = sigma_px;
+            while (sigma > kBlurMaxPassSigma && level < 12) {
+                sigma *= 0.5f;
+                ++level;
+            }
+            const f32 scale = std::ldexp(1.0f, -static_cast<int>(level));
+            if (level > 0) {
+                // 0 means the whole chain; otherwise make sure the chain reaches the level the first pass reads.
+                if (effect.content.mip_levels != 0) {
+                    effect.content.mip_levels = std::max(effect.content.mip_levels, level + 1);
+                }
+            }
             const usize first = effect.passes.size();
-            effect.passes.push_back(blur_pass(true, sigma_px, stride0, scale, UiEffectInput{.kind = UiEffectInputKind::GroupContent}));
-            effect.passes.push_back(blur_pass(false, sigma1, stride1, scale,
+            effect.passes.push_back(blur_pass(true, sigma, 1.0f, scale,
+                                              UiEffectInput{.kind = UiEffectInputKind::GroupContent, .base_mip = level, .mip_count = 1}));
+            effect.passes.push_back(blur_pass(false, sigma, 1.0f, scale,
                                               UiEffectInput{.kind = UiEffectInputKind::PassOutput, .pass = static_cast<u32>(first)}));
             return first + 1;
         }
@@ -100,14 +117,14 @@ namespace SFT::UI::Effects {
 
     } // namespace detail
 
-    /// Filters that change an element's colour as a whole. The defaults change nothing; set only what you want.
+    /// Filters that change an element's color as a whole. The defaults change nothing; set only what you want.
     struct ColorAdjust {
-        f32 brightness = 1.0f; ///< multiplies the colour; 0 is black, 1 unchanged
-        f32 contrast = 1.0f;   ///< stretches around mid grey; 0 is flat grey, 1 unchanged
-        f32 saturation = 1.0f; ///< 0 is grey, 1 unchanged, above 1 more vivid
-        f32 grayscale = 0.0f;  ///< 0..1 blend towards greyscale
+        f32 brightness = 1.0f; ///< multiplies the color; 0 is black, 1 unchanged
+        f32 contrast = 1.0f;   ///< stretches around mid gray; 0 is flat gray, 1 unchanged
+        f32 saturation = 1.0f; ///< 0 is gray, 1 unchanged, above 1 more vivid
+        f32 grayscale = 0.0f;  ///< 0..1 blend towards grayscale
         f32 sepia = 0.0f;      ///< 0..1 blend towards sepia
-        f32 invert = 0.0f;     ///< 0..1 blend towards the inverted colour
+        f32 invert = 0.0f;     ///< 0..1 blend towards the inverted color
         f32 hue_radians = 0.0f;
         f32 opacity = 1.0f; ///< multiplies the whole element, alpha included
     };
@@ -126,7 +143,7 @@ namespace SFT::UI::Effects {
         return effect;
     }
 
-    /// Multiplies colour and alpha: a tint, and (with alpha below 1) a fade.
+    /// Multiplies color and alpha: a tint, and (with alpha below 1) a fade.
     [[nodiscard]] inline std::shared_ptr<UiEffect> tint(glm::vec4 color, ColorSpace space = ColorSpace::Srgb) {
         auto effect = std::make_shared<UiEffect>();
         effect->name = UString{"tint"};
@@ -167,7 +184,7 @@ namespace SFT::UI::Effects {
     }
 
     /// A 2D transform (CSS `transform` + `transform-origin`): the element and everything in it is drawn scaled, then rotated, then moved
-    /// by `translate` pixels, about `origin` (0..1 across the element's box; the centre by default). The layout is unchanged and so is
+    /// by `translate` pixels, about `origin` (0..1 across the element's box; the center by default). The layout is unchanged and so is
     /// hit testing: this is a visual transform. `angle_radians` grows clockwise (y points down). Anything the transform moves outside the
     /// element's box needs room to be drawn in: give `max_box_size` (the largest box the effect will be used on, in pixels) to size that
     /// room exactly, or leave it zero to let the effect draw anywhere on the surface (simpler, uses a surface-sized image).
@@ -239,7 +256,7 @@ namespace SFT::UI::Effects {
         return effect;
     }
 
-    /// CSS `clip-path: circle(...)`: a circle of `radius_px` centred at (`center.x`, `center.y`) across the box (0..1; 0.5, 0.5 is the middle).
+    /// CSS `clip-path: circle(...)`: a circle of `radius_px` centered at (`center.x`, `center.y`) across the box (0..1; 0.5, 0.5 is the middle).
     [[nodiscard]] inline std::shared_ptr<UiEffect> clip_circle(f32 radius_px, glm::vec2 center = glm::vec2{0.5f}) {
         const glm::vec4 none[3]{};
         auto effect = detail::clip_effect("clip circle", 1.0f, 0.0f, 0.0f, glm::vec4{center.x, center.y, radius_px, 0.0f}, none);
@@ -247,7 +264,7 @@ namespace SFT::UI::Effects {
         return effect;
     }
 
-    /// CSS `clip-path: ellipse(...)`: radii in pixels, centre across the box (0..1).
+    /// CSS `clip-path: ellipse(...)`: radii in pixels, center across the box (0..1).
     [[nodiscard]] inline std::shared_ptr<UiEffect> clip_ellipse(glm::vec2 radii_px, glm::vec2 center = glm::vec2{0.5f}) {
         const glm::vec4 none[3]{};
         auto effect = detail::clip_effect("clip ellipse", 2.0f, 0.0f, 0.0f, glm::vec4{center.x, center.y, radii_px.x, radii_px.y}, none);
@@ -363,7 +380,7 @@ namespace SFT::UI::Effects {
 
     /// Frosted glass (CSS `backdrop-filter: blur()`): fills the element's shape with a blurred copy of what is behind it, mixed toward
     /// `tint_color` (linear-light sRGB components) by `tint_strength`, and draws the element's own content on top. `saturation` scales
-    /// the backdrop's colour (1 = unchanged). Needs a UI that has a backdrop: a top-level element of an overlay drawn over a scene or
+    /// the backdrop's color (1 = unchanged). Needs a UI that has a backdrop: a top-level element of an overlay drawn over a scene or
     /// earlier overlay.
     [[nodiscard]] inline std::shared_ptr<UiEffect> frosted_glass(f32 radius_px, glm::vec3 tint_color = glm::vec3{1.0f},
                                                                    f32 tint_strength = 0.15f, f32 saturation = 1.0f) {
@@ -402,7 +419,7 @@ namespace SFT::UI::Effects {
     }
 
     /// A soft shadow shaped like the element (CSS `box-shadow` / `drop-shadow()`): the element's silhouette blurred by `blur_sigma`
-    /// pixels, coloured `color`, moved by `offset` pixels, and drawn under the element. `strength` scales how dense it is (1 as is).
+    /// pixels, colored `color`, moved by `offset` pixels, and drawn under the element. `strength` scales how dense it is (1 as is).
     [[nodiscard]] inline std::shared_ptr<UiEffect> drop_shadow(glm::vec2 offset, f32 blur_sigma, glm::vec4 color, f32 strength = 1.0f,
                                                                ColorSpace space = ColorSpace::Srgb) {
         return detail::shadow_like("drop shadow", offset, blur_sigma, color, space, strength);
@@ -477,13 +494,13 @@ namespace SFT::UI::Effects {
         return inset_shadow(offset, blur_sigma, color.vec4(), strength, ColorSpace::Srgb);
     }
 
-    /// One colour stop of a gradient.
+    /// One color stop of a gradient.
     struct GradientStop {
         /// Straight-alpha components in `space`.
         glm::vec4 color{1.0f};
         /// 0..1 along the gradient; stops must be in ascending order.
         f32 position = 0.0f;
-        /// The space `color` is written in. sRGB for a hex-style colour; `Oklch`, `DisplayP3`, ... for a colour in that space.
+        /// The space `color` is written in. sRGB for a hex-style color; `Oklch`, `DisplayP3`, ... for a color in that space.
         ColorSpace space = ColorSpace::Srgb;
         /// How the gradient travels from this stop to the next one, when that differs from the gradient's own interpolation.
         std::optional<ColorInterpolation> toward_next{};
@@ -524,7 +541,7 @@ namespace SFT::UI::Effects {
                 positions[1] = positions[2] = 1.0f;
             }
             for (usize i = 0; i < 3 && count > 0; ++i) {
-                // Missing stops repeat the last one, so a two-stop gradient is a three-stop gradient that holds its end colour.
+                // Missing stops repeat the last one, so a two-stop gradient is a three-stop gradient that holds its end color.
                 const GradientStop &stop = stops[std::min(i, count - 1)];
                 colors[i] = linear_rgba(stop.color, stop.space);
                 positions[i] = i < count ? stop.position : 1.0f;
@@ -545,21 +562,21 @@ namespace SFT::UI::Effects {
     } // namespace detail
 
     /// A linear gradient across the element (CSS `linear-gradient`). `angle_radians` 0 runs left to right and grows clockwise, so
-    /// pi/2 runs top to bottom. Two or three stops (extra stops are ignored). `interpolation` is the colour space (and hue method) the
-    /// colours are mixed in; Oklab unless you say otherwise.
+    /// pi/2 runs top to bottom. Two or three stops (extra stops are ignored). `interpolation` is the color space (and hue method) the
+    /// colors are mixed in; Oklab unless you say otherwise.
     [[nodiscard]] inline std::shared_ptr<UiEffect> linear_gradient(f32 angle_radians, std::span<const GradientStop> stops,
                                                                    const ColorInterpolation &interpolation = {}) {
         return detail::gradient("linear gradient", 0.0f, glm::vec4{0.0f, 0.0f, angle_radians, 0.0f}, stops, interpolation);
     }
 
-    /// A radial gradient (CSS `radial-gradient`) centred at `center` (0..1 across the element) reaching its last stop at `radius`, a
+    /// A radial gradient (CSS `radial-gradient`) centered at `center` (0..1 across the element) reaching its last stop at `radius`, a
     /// fraction of the element's longer side.
     [[nodiscard]] inline std::shared_ptr<UiEffect> radial_gradient(glm::vec2 center, f32 radius, std::span<const GradientStop> stops,
                                                                    const ColorInterpolation &interpolation = {}) {
         return detail::gradient("radial gradient", 1.0f, glm::vec4{center.x, center.y, radius, 0.0f}, stops, interpolation);
     }
 
-    /// A conic gradient (CSS `conic-gradient`): the colours sweep once around `center`, starting at `start_radians` (0 = to the right,
+    /// A conic gradient (CSS `conic-gradient`): the colors sweep once around `center`, starting at `start_radians` (0 = to the right,
     /// growing clockwise).
     [[nodiscard]] inline std::shared_ptr<UiEffect> conic_gradient(glm::vec2 center, f32 start_radians, std::span<const GradientStop> stops,
                                                                   const ColorInterpolation &interpolation = {}) {

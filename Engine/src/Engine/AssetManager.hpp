@@ -356,7 +356,7 @@ namespace SFT::Engine {
 
         /// Loads an image that may be animated (GIF, APNG, animated WebP, AVIF sequence, animated JXL). The handle is an
         /// ordinary texture; for an animation the manager changes what it shows as time passes (driven by
-        /// `pump_texture_streaming`), honouring each frame's delay and the loop count. A still image is just a texture.
+        /// `pump_texture_streaming`), honoring each frame's delay and the loop count. A still image is just a texture.
         [[nodiscard]] AssetExpected<Asset> load_texture_animated(const std::filesystem::path &source,
                                                                  TextureColorSpace color_space = TextureColorSpace::Srgb,
                                                                  UString label = {});
@@ -373,14 +373,14 @@ namespace SFT::Engine {
         /// Loads an SVG file as a texture asset: vector source, raster managed by the asset manager. The raster is made at
         /// `target_px` (the largest dimension, rounded up to a multiple of 4 so block compression applies) with a mip
         /// chain, so drawing it smaller stays clean. Asking again for the same file returns the same asset, and a larger
-        /// `target_px` re-rasterises it in place (the asset never gets smaller by being asked for less; see
+        /// `target_px` re-rasterizes it in place (the asset never gets smaller by being asked for less; see
         /// `set_svg_size`).
         [[nodiscard]] AssetExpected<Asset> load_svg(const std::filesystem::path &source, f32 target_px,
                                                     UString label = {});
 
         /// [`load_svg`] for SVG text the caller holds (nothing is read from or written to the filesystem). `name` identifies
         /// the icon: asking again with the same name returns the same asset (the text of the first call is kept and used for
-        /// every later re-rasterisation), and a larger `target_px` grows its raster in place.
+        /// every later re-rasterization), and a larger `target_px` grows its raster in place.
         [[nodiscard]] AssetExpected<Asset> load_svg_data(std::string_view name, std::string_view svg, f32 target_px,
                                                          UString label = {});
 

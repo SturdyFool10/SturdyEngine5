@@ -12,12 +12,12 @@
 #include <numbers>
 #pragma endregion
 
-// CSS colour spaces for the UI: conversion between them and interpolation in them, as CSS Color Module Level 4 (13 Nov 2026 draft)
-// defines both. Colours are the vector types shaders use: a `glm::vec3` is three components in a named space, a `glm::vec4` adds straight
+// CSS color spaces for the UI: conversion between them and interpolation in them, as CSS Color Module Level 4 (13 Nov 2026 draft)
+// defines both. Colors are the vector types shaders use: a `glm::vec3` is three components in a named space, a `glm::vec4` adds straight
 // (non-premultiplied) alpha as the last component, and every function has both forms. `Shaders/color_spaces.slang` is the same code
 // for the GPU; `UiColorTest` and `UiEffectGpuTest` check the two agree.
 //
-// Component conventions are the CSS reference ranges, because that is what published values (and every colour a web developer knows)
+// Component conventions are the CSS reference ranges, because that is what published values (and every color a web developer knows)
 // use:
 //
 //   space             components                         notes
@@ -37,8 +37,8 @@
 //   oklch             L C H            L 0..1,   C 0..~0.4, H degrees    polar form of oklab
 //
 // Nothing is clamped or gamut-mapped by a conversion or an interpolation; only the final write to a render target clips. Not implemented:
-// CSS's carry-forward of `none` components between *analogous* components of different spaces. A powerless hue (a grey in a polar space)
-// is handled: it takes the other colour's hue.
+// CSS's carry-forward of `none` components between *analogous* components of different spaces. A powerless hue (a gray in a polar space)
+// is handled: it takes the other color's hue.
 namespace SFT::UI {
 
     enum class ColorSpace : u8 {
@@ -64,7 +64,7 @@ namespace SFT::UI {
         Xyz = XyzD65,
     };
 
-    /// How the hue is turned around the colour wheel when interpolating in a polar space (CSS `<hue-interpolation-method>`).
+    /// How the hue is turned around the color wheel when interpolating in a polar space (CSS `<hue-interpolation-method>`).
     enum class HueInterpolation : u8 {
         Shorter,    ///< the shorter arc; the CSS default
         Longer,     ///< the longer arc
@@ -72,7 +72,7 @@ namespace SFT::UI {
         Decreasing, ///< always decreasing
     };
 
-    /// CSS `<color-interpolation-method>`: the space colours are mixed in, and for a polar space how the hue travels. Oklab is the default
+    /// CSS `<color-interpolation-method>`: the space colors are mixed in, and for a polar space how the hue travels. Oklab is the default
     /// everywhere in this engine (CSS's own default for host syntaxes that do not set one).
     struct ColorInterpolation {
         ColorSpace space = ColorSpace::Oklab;
@@ -93,7 +93,7 @@ namespace SFT::UI {
         return (space == ColorSpace::Lch || space == ColorSpace::Oklch) ? 2 : 0;
     }
 
-    /// CSS identifier of a space (`oklab`, `display-p3`, ...), for diagnostics and for parsing/serialising.
+    /// CSS identifier of a space (`oklab`, `display-p3`, ...), for diagnostics and for parsing/serializing.
     [[nodiscard]] constexpr const char *css_name(ColorSpace space) noexcept {
         switch (space) {
             case ColorSpace::Srgb: return "srgb";
@@ -223,7 +223,7 @@ namespace SFT::UI {
             return dvec3{f(0.0), f(8.0), f(4.0)};
         }
 
-        /// The spec's `rgbToHsl`, with a powerless hue (grey) reported as NaN like the reference code does.
+        /// The spec's `rgbToHsl`, with a powerless hue (gray) reported as NaN like the reference code does.
         [[nodiscard]] inline dvec3 srgb_to_hsl(dvec3 rgb) noexcept {
             const double mx = std::max({rgb.x, rgb.y, rgb.z});
             const double mn = std::min({rgb.x, rgb.y, rgb.z});
@@ -259,8 +259,8 @@ namespace SFT::UI {
             const double w = hwb.y / 100.0;
             const double b = hwb.z / 100.0;
             if (w + b >= 1.0) {
-                const double grey = w / (w + b);
-                return dvec3{grey};
+                const double gray = w / (w + b);
+                return dvec3{gray};
             }
             dvec3 rgb = hsl_to_srgb(dvec3{hwb.x, 100.0, 50.0});
             return rgb * (1.0 - w - b) + dvec3{w};
@@ -317,7 +317,7 @@ namespace SFT::UI {
             return kLmsToXyz * dvec3{lms.x * lms.x * lms.x, lms.y * lms.y * lms.y, lms.z * lms.z * lms.z};
         }
 
-        /// Components of a colour in `space` to CIE XYZ with the D65 white every converter here pivots on.
+        /// Components of a color in `space` to CIE XYZ with the D65 white every converter here pivots on.
         [[nodiscard]] inline dvec3 to_xyz_d65(dvec3 c, ColorSpace space) noexcept {
             switch (space) {
                 case ColorSpace::Srgb: return kLinSrgbToXyz * map3(c, decode_srgb);
@@ -361,7 +361,7 @@ namespace SFT::UI {
             return xyz;
         }
 
-        /// A polar colour's hue is powerless (CSS "missing" after conversion) when its colourfulness is negligible.
+        /// A polar color's hue is powerless (CSS "missing" after conversion) when its colorfulness is negligible.
         [[nodiscard]] inline bool hue_is_powerless(dvec3 c, ColorSpace space) noexcept {
             switch (space) {
                 case ColorSpace::Hsl: return c.y <= 0.001;
@@ -381,7 +381,7 @@ namespace SFT::UI {
 
     } // namespace Detail
 
-    /// `color` (three components in `from`) expressed in `to`. A grey in a polar `to` has a NaN hue: CSS "missing", meaning "no hue".
+    /// `color` (three components in `from`) expressed in `to`. A gray in a polar `to` has a NaN hue: CSS "missing", meaning "no hue".
     [[nodiscard]] inline glm::vec3 convert(glm::vec3 color, ColorSpace from, ColorSpace to) noexcept {
         const Detail::dvec3 result = Detail::convert3(Detail::dvec3{color}, from, to);
         return glm::vec3{static_cast<float>(result.x), static_cast<float>(result.y), static_cast<float>(result.z)};
@@ -392,9 +392,9 @@ namespace SFT::UI {
         return glm::vec4{convert(glm::vec3{color}, from, to), color.w};
     }
 
-    /// CSS interpolation of two colours given in `source` space: both are converted to `method.space`, hues are fixed up for a polar space
-    /// (a powerless hue takes the other colour's), alpha-premultiplied components are mixed linearly with `t` the weight of `b`, the result
-    /// is un-premultiplied and converted back to `result_space`. `source` and `result_space` default to sRGB, what a UI colour is.
+    /// CSS interpolation of two colors given in `source` space: both are converted to `method.space`, hues are fixed up for a polar space
+    /// (a powerless hue takes the other color's), alpha-premultiplied components are mixed linearly with `t` the weight of `b`, the result
+    /// is un-premultiplied and converted back to `result_space`. `source` and `result_space` default to sRGB, what a UI color is.
     [[nodiscard]] inline glm::vec4 mix(glm::vec4 a, glm::vec4 b, float t, ColorInterpolation method = {}, ColorSpace source = ColorSpace::Srgb,
                                        ColorSpace result_space = ColorSpace::Srgb) noexcept {
         using Detail::dvec3;
@@ -473,7 +473,7 @@ namespace SFT::UI {
         return glm::vec4{static_cast<float>(out.x), static_cast<float>(out.y), static_cast<float>(out.z), static_cast<float>(alpha)};
     }
 
-    /// Opaque-colour form of `mix`: three components in, three out, alpha 1 throughout.
+    /// Opaque-color form of `mix`: three components in, three out, alpha 1 throughout.
     [[nodiscard]] inline glm::vec3 mix(glm::vec3 a, glm::vec3 b, float t, ColorInterpolation method = {}, ColorSpace source = ColorSpace::Srgb,
                                        ColorSpace result_space = ColorSpace::Srgb) noexcept {
         return glm::vec3{mix(glm::vec4{a, 1.0f}, glm::vec4{b, 1.0f}, t, method, source, result_space)};

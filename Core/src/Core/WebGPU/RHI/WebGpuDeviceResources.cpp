@@ -277,7 +277,7 @@ namespace SFT::Core::WebGpu {
         texture_desc.usage = to_wgpu(desc.usage);
         // WebGPU allows storage bindings on a much shorter, API-fixed list of formats than Vulkan
         // does. Callers that ask for Storage across a whole class of render targets -- the renderer
-        // requests it uniformly for every deferred colour target -- would otherwise fail creation
+        // requests it uniformly for every deferred color target -- would otherwise fail creation
         // outright on the two-channel 16-bit G-buffer formats. Dropping the usage is the honest
         // translation: the texture is still exactly what was asked for everywhere else, and a
         // shader that really does bind it as a storage texture fails at bind-group creation with a

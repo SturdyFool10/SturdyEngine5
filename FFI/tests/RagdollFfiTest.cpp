@@ -86,7 +86,7 @@ int main() {
     const SturdyEntity entity{spawned.index, spawned.generation};
 
     SturdyRagdollOptions options{};
-    check(sturdy_ragdoll_options_init(&options) == STURDY_OK && options.struct_size == sizeof(options) && options.total_mass > 0.0f, "options initialise");
+    check(sturdy_ragdoll_options_init(&options) == STURDY_OK && options.struct_size == sizeof(options) && options.total_mass > 0.0f, "options initialize");
     SturdyRagdoll ragdoll{};
     check(sturdy_ragdoll_build(engine, SturdyEntity{999, 1}, &options, &ragdoll) == STURDY_ERROR_NOT_AVAILABLE, "an entity with no skeleton is not available");
     SturdyRagdollOptions bad = options;

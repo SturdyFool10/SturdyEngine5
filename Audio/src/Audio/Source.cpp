@@ -75,10 +75,10 @@ namespace SFT::Audio {
             const i64 i1 = static_cast<i64>(position_); // position_ is never negative, so this is the floor
             const f32 t = static_cast<f32>(position_ - static_cast<f64>(i1));
             if (i1 >= 1 && i1 + 2 < length) {
-                // Interior: all four neighbours are in range, so index the data directly.
+                // Interior: all four neighbors are in range, so index the data directly.
                 const f32 *p = base + static_cast<usize>(i1 - 1) * stride;
                 for (u32 c = 0; c < channels; ++c) {
-                    // Catmull-Rom cubic through the four neighbouring frames.
+                    // Catmull-Rom cubic through the four neighboring frames.
                     const f32 p0 = p[c], p1 = p[stride + c], p2 = p[2 * static_cast<usize>(stride) + c], p3 = p[3 * static_cast<usize>(stride) + c];
                     out.data(c)[produced] = Kernels::catmull_rom(p0, p1, p2, p3, t);
                 }

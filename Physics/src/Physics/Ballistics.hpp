@@ -18,7 +18,7 @@ namespace SFT::Physics {
 
     struct SurfaceMaterial {
         UString name;
-        /// Energy a projectile spends per metre travelled through the material, in joules per metre. Drywall ~ 400,
+        /// Energy a projectile spends per meter traveled through the material, in joules per meter. Drywall ~ 400,
         /// timber ~ 2500, concrete ~ 25000, steel plate ~ 90000 for a rifle round.
         f32 penetration_resistance = 5000.0f;
         /// Impact angles measured from the surface (0 = skimming, 90 = square on) below which the projectile skips
@@ -65,7 +65,7 @@ namespace SFT::Physics {
         /// Travel direction afterwards (meaningless for Stopped).
         glm::vec3 direction{0.0f};
         f32 remaining_energy = 0.0f;
-        /// Distance travelled inside the material.
+        /// Distance traveled inside the material.
         f32 depth = 0.0f;
     };
 
@@ -80,7 +80,7 @@ namespace SFT::Physics {
     struct SurfaceHit {
         glm::vec3 point{0.0f};
         glm::vec3 normal{0.0f, 1.0f, 0.0f};
-        /// Distance along the ray, in metres, from its origin.
+        /// Distance along the ray, in meters, from its origin.
         f32 distance = 0.0f;
         /// Distance the straight ray stays inside the object after this point (from the matching exit hit).
         f32 thickness = 0.0f;

@@ -390,6 +390,9 @@ namespace SFT::Renderer {
         destroy_atmosphere_lut_resources();
         destroy_hiz_build_resources();
         destroy_restir_gi_resources();
+        if (RHI::RhiDevice *device = rhi_device()) {
+            transient_buffer_pool_.destroy_idle(*device);
+        }
         auto_exposure_history_.release(rhi_device());
         history_textures_.release(rhi_device());
         destroy_svgf_resources();
@@ -540,40 +543,39 @@ namespace SFT::Renderer {
             }
             return unexpected(vertex_at.error());
         }
-        auto vertex_write = device->write_buffer(
-            vertex_arena_.buffer,
-            *vertex_at,
-            std::as_bytes(span<const GeometryVertex>{mesh.vertices.data(), mesh.vertices.size()}));
-        if (!vertex_write) {
+        // Both ranges are allocated first and written together: a device-local arena stages its writes through the GPU, and one batch is
+        // one submission and one wait instead of one each for the vertices and the indices.
+        std::optional<u64> index_at;
+        if (!mesh.indices.empty()) {
+            const Core::RendererExpected<u64> allocated = allocate_geometry(true, index_bytes, "renderer index arena");
+            if (!allocated.has_value()) {
+                retire_range_now(false, *vertex_at, vertex_bytes);
+                if (allocated.error().code == Core::GraphicsBackendErrorCode::Unsupported) {
+                    return {};
+                }
+                return unexpected(allocated.error());
+            }
+            index_at = *allocated;
+        }
+        const auto vertex_data = std::as_bytes(span<const GeometryVertex>{mesh.vertices.data(), mesh.vertices.size()});
+        const auto index_data = std::as_bytes(span<const u32>{mesh.indices.data(), mesh.indices.size()});
+        const RHI::BufferWrite writes[] = {
+            {.buffer = vertex_arena_.buffer, .offset = *vertex_at, .data = vertex_data},
+            {.buffer = index_arena_.buffer, .offset = index_at.value_or(0), .data = index_data},
+        };
+        auto geometry_write = device->write_buffers(span<const RHI::BufferWrite>{writes, index_at ? 2u : 1u});
+        if (!geometry_write) {
             retire_range_now(false, *vertex_at, vertex_bytes);
-            if (vertex_write.error().code == RHI::RhiErrorCode::Unsupported) {
+            if (index_at) {
+                retire_range_now(true, *index_at, index_bytes);
+            }
+            if (geometry_write.error().code == RHI::RhiErrorCode::Unsupported) {
                 return {};
             }
-            return unexpected(graphics_error_from_rhi(vertex_write.error(), "upload vertex buffer"));
+            return unexpected(graphics_error_from_rhi(geometry_write.error(), "upload geometry buffers"));
         }
         mesh.vertex_offset = static_cast<u32>(*vertex_at / sizeof(GeometryVertex));
-
-        if (!mesh.indices.empty()) {
-            const Core::RendererExpected<u64> index_at = allocate_geometry(true, index_bytes, "renderer index arena");
-            if (!index_at.has_value()) {
-                retire_range_now(false, *vertex_at, vertex_bytes);
-                if (index_at.error().code == Core::GraphicsBackendErrorCode::Unsupported) {
-                    return {};
-                }
-                return unexpected(index_at.error());
-            }
-            auto index_write = device->write_buffer(
-                index_arena_.buffer,
-                *index_at,
-                std::as_bytes(span<const u32>{mesh.indices.data(), mesh.indices.size()}));
-            if (!index_write) {
-                retire_range_now(false, *vertex_at, vertex_bytes);
-                retire_range_now(true, *index_at, index_bytes);
-                if (index_write.error().code == RHI::RhiErrorCode::Unsupported) {
-                    return {};
-                }
-                return unexpected(graphics_error_from_rhi(index_write.error(), "upload index buffer"));
-            }
+        if (index_at) {
             mesh.index_offset = static_cast<u32>(*index_at / sizeof(u32));
         }
 
@@ -610,7 +612,7 @@ namespace SFT::Renderer {
             MeshResource &mesh = *mesh_resource;
             mesh.lens_variant_tried = true;
             // Edges are cut relative to the mesh's own size: local units say nothing about world scale (Sponza's
-            // are not metres), and the error the split bounds is proportional to how much of the screen an edge spans.
+            // are not meters), and the error the split bounds is proportional to how much of the screen an edge spans.
             const f32 lens_edge = std::max(mesh.bounds_radius / kLensEdgesPerMeshRadius, 1.0e-4f);
             const usize lens_triangle_budget = std::max<usize>(mesh.indices.size() / 3 * 6, 50'000);
             const LensTessellatedMesh lens = lens_tessellate(mesh.vertices, mesh.indices, lens_edge, lens_triangle_budget);
@@ -628,13 +630,13 @@ namespace SFT::Renderer {
                 retire_range_now(false, *vertex_at, lens_vertex_bytes);
                 continue;
             }
-            const bool written =
-                device->write_buffer(vertex_arena_.buffer, *vertex_at,
-                                     std::as_bytes(span<const GeometryVertex>{lens.vertices.data(), lens.vertices.size()}))
-                    .has_value() &&
-                device->write_buffer(index_arena_.buffer, *index_at,
-                                     std::as_bytes(span<const u32>{lens.indices.data(), lens.indices.size()}))
-                    .has_value();
+            const RHI::BufferWrite lens_writes[] = {
+                {.buffer = vertex_arena_.buffer, .offset = *vertex_at,
+                 .data = std::as_bytes(span<const GeometryVertex>{lens.vertices.data(), lens.vertices.size()})},
+                {.buffer = index_arena_.buffer, .offset = *index_at,
+                 .data = std::as_bytes(span<const u32>{lens.indices.data(), lens.indices.size()})},
+            };
+            const bool written = device->write_buffers(span<const RHI::BufferWrite>{lens_writes, 2}).has_value();
             if (!written) {
                 retire_range_now(false, *vertex_at, lens_vertex_bytes);
                 retire_range_now(true, *index_at, lens_index_bytes);

@@ -131,7 +131,7 @@ namespace SFT::Renderer {
         const RenderGraphSettings &settings) {
         if (!description.source) {
             return std::unexpected(Core::GraphicsBackendError{
-                Core::GraphicsBackendErrorCode::OperationFailed, "Auto exposure requires a scene colour render-graph texture."});
+                Core::GraphicsBackendErrorCode::OperationFailed, "Auto exposure requires a scene color render-graph texture."});
         }
         if (description.output_format == RHI::Format::Undefined) {
             return std::unexpected(Core::GraphicsBackendError{

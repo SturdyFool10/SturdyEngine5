@@ -1,19 +1,19 @@
 // A gradient fill for UI effect groups (UI::Effects::linear_gradient / radial_gradient / conic_gradient in UI/UiEffectLibrary.hpp).
 // The widget's own drawing (any opaque background, including its rounded or bevelled corner shape) is only the *mask*: the gradient
-// replaces its colour wherever the widget is drawn, so a gradient fills exactly the shape the element has.
+// replaces its color wherever the widget is drawn, so a gradient fills exactly the shape the element has.
 //
-// Colours are mixed with CSS colour interpolation (color_spaces.slang): each of the two segments between three stops has its own space
+// Colors are mixed with CSS color interpolation (color_spaces.slang): each of the two segments between three stops has its own space
 // (oklab, oklch, display-p3, hsl, ...) and, for a polar space, its own hue method, so a gradient can run through oklch for one stretch and
 // plain sRGB for the next.
 //
-// Parameters (80 bytes): up to three colour stops.
-//   c0, c1, c2 = stop colours in linear sRGB, straight alpha (out-of-gamut values are kept until the final write)
+// Parameters (80 bytes): up to three color stops.
+//   c0, c1, c2 = stop colors in linear sRGB, straight alpha (out-of-gamut values are kept until the final write)
 //   stops      = (position 0, position 1, position 2, kind)  with positions ascending in 0..1; kind 0 linear, 1 radial, 2 conic
 //   geometry   = linear: (unused, unused, angle in radians, packed)  0 = left to right, increasing clockwise (y is down)
-//                radial: (centre x, centre y in 0..1 of the element, radius as a fraction of the element's longer side, packed)
-//                conic:  (centre x, centre y, start angle in radians, packed)
+//                radial: (center x, center y in 0..1 of the element, radius as a fraction of the element's longer side, packed)
+//                conic:  (center x, center y, start angle in radians, packed)
 //   packed     = geometry.w reinterpreted as a uint: segment 0's space in bits 0-7 and hue method in 8-15, segment 1's in 16-23 and 24-31
-// A gradient with fewer stops repeats its last colour in the spare slots.
+// A gradient with fewer stops repeats its last color in the spare slots.
 
 import sturdy_common;
 import color_spaces;

@@ -104,7 +104,7 @@ int main() {
         EffectSpec spec(EffectKind::NoiseReduction);
         spec.set("reduction", 24.0f);
         auto effect = make_effect(spec);
-        check(effect.has_value() && (*effect)->latency_frames() == 2047, "the effect is in the catalogue and reports its latency");
+        check(effect.has_value() && (*effect)->latency_frames() == 2047, "the effect is in the catalog and reports its latency");
         const auto stereo = noisy(2);
         std::unique_ptr<AudioEffect> chain[] = {std::move(*effect)};
         auto cleaned = apply_effects(*stereo, chain, false);

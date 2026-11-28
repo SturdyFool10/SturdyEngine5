@@ -23,7 +23,7 @@ namespace SFT::Physics {
         f32 mass = 1.0f;
         f32 radius = 0.05f;
         f32 length = 0.2f;                   // tip-to-tip segment length (capsule core, excluding caps)
-        glm::vec3 center_offset{0.0f};       // capsule centre relative to the joint, in the joint's frame
+        glm::vec3 center_offset{0.0f};       // capsule center relative to the joint, in the joint's frame
         glm::vec3 axis{1.0f, 0.0f, 0.0f};    // capsule axis in the joint's frame (unit)
         glm::vec3 rest_position{0.0f};       // joint position in model space at rest
         glm::quat rest_rotation{1.0f, 0.0f, 0.0f, 0.0f}; // joint orientation in model space at rest

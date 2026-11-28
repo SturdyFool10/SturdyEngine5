@@ -1,6 +1,6 @@
 // Body-camera / camcorder look, one fullscreen pass on the scene-linear HDR image (after bloom and
 // exposure, before tone mapping -- the sensor sees light before any display curve): barrel distortion,
-// radial chromatic aberration, local-contrast sharpening, contrast about middle grey, saturation and a
+// radial chromatic aberration, local-contrast sharpening, contrast about middle gray, saturation and a
 // white-balance tint, shot/read-noise style sensor noise, vignette and an optional rounded-rectangle
 // "housing" frame. Everything is per-pixel ALU plus a handful of texture taps, so the whole stack costs a
 // fraction of a millisecond.
@@ -8,7 +8,7 @@
 // Pixel-perfect fisheye: the frame is rendered *overscanned* -- the engine widens the projection by
 // `overscan` and renders `overscan` times more pixels per axis -- and this pass maps the output back
 // through the barrel curve. With src = centered * (1 + k r^2) / overscan, the source resolves exactly
-// one texel per output pixel at the centre of the image and only ever *more* than one toward the edges
+// one texel per output pixel at the center of the image and only ever *more* than one toward the edges
 // (the image is minified, never stretched), and the corners land exactly on the source edge, so there is
 // no crop and no empty border. Where the source has more than one texel per pixel the pass integrates
 // them along the radial direction instead of point-sampling, so the compressed edges do not alias.
@@ -66,7 +66,7 @@ float3 sampleSource(float2 uv) {
     return sourceTexture.SampleLevel(sourceSampler, clamp(uv, float2(0.0), float2(1.0)), 0.0).rgb;
 }
 
-// Averages the source along `radialStep` (source-uv per texel, pointing away from the centre) over
+// Averages the source along `radialStep` (source-uv per texel, pointing away from the center) over
 // `footprintTexels` texels, so a region the barrel curve compresses is integrated instead of skipped.
 float3 sampleSourceFiltered(float2 uv, float2 radialStep, float footprintTexels) {
     if (footprintTexels <= 1.05) return sampleSource(uv);
@@ -95,7 +95,7 @@ float4 fragmentMain(VertexOutput input) : SV_Target {
     float2 centered = (uv - 0.5) * 2.0;
     float2 aspectScaled = float2(centered.x * camera.aspect, centered.y);
     float cornerRadiusSquared = camera.aspect * camera.aspect + 1.0;
-    // Normalised so the corner is r^2 = 1 whatever the aspect ratio.
+    // Normalized so the corner is r^2 = 1 whatever the aspect ratio.
     float radiusSquared = dot(aspectScaled, aspectScaled) / cornerRadiusSquared;
 
     // Barrel distortion: an output point at r samples the source at r * (1 + k r^2) / overscan.
@@ -130,7 +130,7 @@ float4 fragmentMain(VertexOutput input) : SV_Target {
 
     float luma = dot(color, float3(0.2126, 0.7152, 0.0722));
     color = lerp(float3(luma), color, camera.saturation);
-    // Contrast about middle grey (0.18) as a power curve, which keeps black at black and never goes negative.
+    // Contrast about middle gray (0.18) as a power curve, which keeps black at black and never goes negative.
     color = 0.18 * pow(max(color, float3(0.0)) / 0.18, float3(camera.contrast));
     color *= float3(camera.tintR, camera.tintG, camera.tintB);
 

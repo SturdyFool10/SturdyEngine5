@@ -113,12 +113,12 @@ namespace {
         assert(groups[0].position.y == 20.0f && groups[0].size.x == 200.0f && groups[0].size.y == 120.0f);
         assert(groups[1].size.x == 60.0f && groups[1].size.y == 30.0f);
         assert(groups[1].position.x == 10.0f && groups[1].position.y == 20.0f + 10.0f + 20.0f + 10.0f);
-        // The ranges nest and do not overlap the neighbours.
+        // The ranges nest and do not overlap the neighbors.
         assert(groups[0].paint.order < groups[1].paint.order);
         assert(groups[1].paint.order < groups[1].last_order);
         assert(groups[1].last_order < groups[0].last_order);
 
-        // Which quads fall inside which group, by colour: red before, magenta after, the other three inside the outer group, and
+        // Which quads fall inside which group, by color: red before, magenta after, the other three inside the outer group, and
         // only yellow inside the inner one.
         const auto inside = [&](const UI::EffectGroupDraw &group, const UI::QuadDraw &quad) {
             return quad.paint.order > group.paint.order && quad.paint.order < group.last_order;

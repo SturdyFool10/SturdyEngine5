@@ -7,7 +7,7 @@ namespace SFT::Engine::Detail {
 
     namespace {
 
-        /// The Bradford cone response matrix (XYZ to the "LMS"-like space adaptation is modelled
+        /// The Bradford cone response matrix (XYZ to the "LMS"-like space adaptation is modeled
         /// in), from the CIECAM97s-derived form that ICC profiles and every color-management
         /// library use. Its inverse is computed rather than tabulated so the two cannot drift.
         constexpr ColorMatrix3 kBradford{{
@@ -136,7 +136,7 @@ namespace SFT::Engine::Detail {
         }};
     }
 
-    /// Maps an ITU-T H.273 `colour_primaries` code point to its chromaticities.
+    /// Maps an ITU-T H.273 `color_primaries` code point to its chromaticities.
     ///
     /// @param code `code` value used by the operation.
     ///
@@ -159,7 +159,7 @@ namespace SFT::Engine::Detail {
             case 6: // BT.601 525-line / SMPTE 170M.
             case 7: // SMPTE 240M -- identical primaries to 170M; only its transfer curve differs.
                 return ColorPrimaries{{0.630f, 0.340f}, {0.310f, 0.595f}, {0.155f, 0.070f}, kD65};
-            case 8: // Generic film (colour filters using illuminant C).
+            case 8: // Generic film (color filters using illuminant C).
                 return ColorPrimaries{
                     {0.681f, 0.319f}, {0.243f, 0.692f}, {0.145f, 0.049f}, {0.3100f, 0.3160f}};
             case 9: // BT.2020, and BT.2100 -- the HDR gamut PQ/HLG content is graded in.

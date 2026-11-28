@@ -65,7 +65,7 @@ namespace SFT::UI {
         /// when the GPU objects cannot be created.
         [[nodiscard]] bool ensure_ready(RHI::RhiDevice &device, RHI::Format color_format);
         [[nodiscard]] bool ready() const;
-        /// The colour format the renderer was built for, or `Undefined` before there is one.
+        /// The color format the renderer was built for, or `Undefined` before there is one.
         [[nodiscard]] RHI::Format renderer_format() const noexcept { return renderer_state_->format.load(); }
 
         /// Creates the layout context only (no GPU objects), so a UI can be laid out before a device exists or with
@@ -75,6 +75,10 @@ namespace SFT::UI {
         [[nodiscard]] Context &context() noexcept { return context_; }
         [[nodiscard]] UiInput &input() noexcept { return input_; }
         [[nodiscard]] const UiInput &input() const noexcept { return input_; }
+        /// The pointer exactly as the frame in progress (or the last one, between frames) saw it: its press, release, cancel, click count
+        /// and scroll edges are intact. `input().pointer()` has already had them cleared by the time `begin_frame` returns, which is why an
+        /// application that read "pressed this frame" from there never saw it.
+        [[nodiscard]] const PointerState &frame_pointer() const noexcept { return frame_pointer_; }
 
         /// Sets the display's content scale (1.0 = 100%). `Engine::ScreenUi` feeds this from the window snapshot;
         /// other owners should do the same for on-screen surfaces. Ignored in `UiScaleMode::RawPixels`.
@@ -148,7 +152,7 @@ namespace SFT::UI {
       private:
         struct RendererState {
             Async::Mutex<std::optional<UiRenderer>> renderer;
-            /// Colour format the renderer's pipelines were built for; the overlay's pass must draw into the same one.
+            /// Color format the renderer's pipelines were built for; the overlay's pass must draw into the same one.
             std::atomic<RHI::Format> format{RHI::Format::Undefined};
             /// `UiQuadPipeline::bindless_preferred()` when the renderer was built; a change rebuilds it.
             std::atomic<bool> bindless_preferred{true};
@@ -156,6 +160,7 @@ namespace SFT::UI {
 
         Context context_{};
         UiInput input_{};
+        PointerState frame_pointer_{};
         std::shared_ptr<RendererState> renderer_state_ = std::make_shared<RendererState>();
         /// Renderers of the layers above the first (index 0 is layer piece 1), built when their overlay is first prepared.
         std::vector<std::shared_ptr<RendererState>> layer_states_;

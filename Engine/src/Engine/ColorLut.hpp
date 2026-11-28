@@ -11,7 +11,7 @@
 #include <Renderer/Handles.hpp>
 #include <Renderer/RendererModule.hpp>
 
-/// 3D colour lookup tables for the colour grade (`RenderSettings::ColorGradeSettings::lut_texture`).
+/// 3D color lookup tables for the color grade (`RenderSettings::ColorGradeSettings::lut_texture`).
 ///
 /// A `ColorLut` is `size` x `size` x `size` RGB values, red varying fastest (the `.cube` order). The grade reads it in a *log*
 /// domain: input = log2(scene-linear / 0.18) mapped from -8..+8 stops to 0..1, output decoded the same way, so an identity LUT
@@ -34,7 +34,7 @@ namespace SFT::Engine {
         [[nodiscard]] bool valid() const noexcept { return size >= 2 && rgb.size() == static_cast<usize>(size) * size * size * 3u; }
     };
 
-    /// The LUT that changes nothing (each entry is its own normalised coordinate).
+    /// The LUT that changes nothing (each entry is its own normalized coordinate).
     [[nodiscard]] ColorLut make_identity_color_lut(u32 size);
 
     /// Parses an Adobe/Iridas `.cube` 3D LUT. Fails (with a message) on a missing or 1D `LUT_*_SIZE`, a size outside 2..256, or a

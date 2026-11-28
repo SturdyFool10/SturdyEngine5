@@ -286,7 +286,7 @@ int main() {
         if (loaded) {
             check((*loaded)->channels == 2 && (*loaded)->sample_rate == 22050 && (*loaded)->frames() == 1000, "format preserved");
             check((*loaded)->markers.size() == 2 && (*loaded)->markers[0].name == UString{"intro"} && (*loaded)->markers[1].frame == 500, "cue points survive a WAV round trip");
-            check(near((*(*loaded)->samples)[400], (*samples)[400], 1e-3f), "samples survive 16-bit quantisation");
+            check(near((*(*loaded)->samples)[400], (*samples)[400], 1e-3f), "samples survive 16-bit quantization");
         }
         std::filesystem::remove(path);
 

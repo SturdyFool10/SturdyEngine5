@@ -74,7 +74,7 @@ int main() {
     check(kind_diff.find("f32") != std::string::npos && kind_diff.find("u32") != std::string::npos, "the message quotes both field kinds");
     check(describe_layout_difference(12, 4, {}, 16, 4, {}).find("size") != std::string::npos, "the message reports a size difference");
 
-    // ---- registry behaviour ----
+    // ---- registry behavior ----
     {
         ComponentRegistry registry;
         const auto first = registry.register_component(make_info("game.position", 12, 4, position_schema("position")));

@@ -71,7 +71,7 @@ namespace SFT::Engine::Detail {
     /// @note This function does not throw exceptions.
     [[nodiscard]] std::optional<ColorMatrix3> inverse(const ColorMatrix3 &matrix) noexcept;
 
-    /// Maps an ITU-T H.273 `colour_primaries` code point to its chromaticities.
+    /// Maps an ITU-T H.273 `color_primaries` code point to its chromaticities.
     ///
     /// H.273 is the numbering `cICP`, AVIF's `colorPrimaries`, and JPEG XL all use, so this one
     /// function covers every format in this engine that reports its primaries at all. Codes with

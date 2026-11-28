@@ -85,6 +85,9 @@ namespace SFT::UI {
             });
         }
         context_.begin_layout(extent, input_.pointer(), delta_seconds);
+        // The edges are spent below, but the widgets built after this call (and the application, through `frame_pointer`) still need to
+        // know a press or release happened in this frame: reading them from `input()` here would always find them already cleared.
+        frame_pointer_ = input_.pointer();
         input_.set_pointer_consumed(context_.pointer_over_any() || context_.pointer_captured());
         // Only the pointer's one-frame edges are spent here. Typed text and edit keys are read by the widgets that are
         // built *after* this call, so they are cleared once the frame is finished (see finish_overlay/overlay_for_snapshot).

@@ -11,20 +11,20 @@
 //! Widgets do not own your data: a slider takes the current `value` and reports the new one, a
 //! checkbox takes `checked` and reports `clicked`. Apply the change yourself.
 //!
-//! Colours are `glam::Vec4` RGBA; the `Default` styles are the engine's own.
+//! Colors are `glam::Vec4` RGBA; the `Default` styles are the engine's own.
 
 use core::pin::Pin;
 
 use cxx::UniquePtr;
 use glam::Vec4;
 use sturdy_sys::ui::EngineView;
-use sturdy_sys::ui_widgets::{ffi, MasonryContent, ScrollContent};
+use sturdy_sys::ui_widgets::{ffi, HighlightCallback, MasonryContent, ScrollContent};
 
 use crate::ui::{ElementDesc, ElementScope, Ui};
 
 // -- Styles ------------------------------------------------------------------------------------
 
-/// Colours and timing for [`Ui::button`] (and a dropdown's trigger).
+/// Colors and timing for [`Ui::button`] (and a dropdown's trigger).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ButtonStyle {
     pub idle: Vec4,
@@ -61,7 +61,7 @@ impl ButtonStyle {
     }
 }
 
-/// Colours and timing for checkboxes, radio buttons and switches.
+/// Colors and timing for checkboxes, radio buttons and switches.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ToggleStyle {
     pub idle: Vec4,
@@ -98,7 +98,7 @@ impl ToggleStyle {
     }
 }
 
-/// Range and behaviour of a [`Ui::slider`].
+/// Range and behavior of a [`Ui::slider`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct SliderConfig {
     pub min: f64,
@@ -208,6 +208,13 @@ pub struct TextInputStyle {
     /// The width to wrap to before the widget has been laid out once (its first frame); 0 = unknown. A host that knows its column width
     /// avoids a first frame drawn unwrapped.
     pub wrap_width_hint: f32,
+    /// What may be typed or pasted; a character that would make the text an invalid beginning of a value is dropped.
+    pub input_filter: InputFilter,
+    /// A text area as tall as its wrapped text needs, at least this many rows (0 = no minimum). The height is computed from this
+    /// frame's text, so it is right the frame the text changes. Applies when the element's height is `Fit`.
+    pub min_lines: u16,
+    /// At most this many rows; beyond that the area scrolls inside (0 = no maximum).
+    pub max_lines: u16,
     /// Selectable and copyable but not editable: drag-select, double-click a word, Ctrl+A/C. Use it for
     /// selectable labels (changelogs, log lines, error messages).
     pub read_only: bool,
@@ -235,6 +242,9 @@ impl Default for TextInputStyle {
             letter_spacing: 0,
             line_height: 0,
             wrap_width_hint: 0.0,
+            input_filter: InputFilter::Any,
+            min_lines: 0,
+            max_lines: 0,
             read_only: false,
         }
     }
@@ -263,6 +273,9 @@ impl TextInputStyle {
             letter_spacing: self.letter_spacing,
             line_height: self.line_height,
             wrap_width_hint: self.wrap_width_hint,
+            input_filter: self.input_filter as u8,
+            min_lines: self.min_lines,
+            max_lines: self.max_lines,
         }
     }
 }
@@ -391,7 +404,7 @@ pub struct SliderResult {
 pub struct RichSpan {
     pub start: usize,
     pub len: usize,
-    /// `None` keeps the block's text colour.
+    /// `None` keeps the block's text color.
     pub color: Option<Vec4>,
     /// `None` keeps the block's font (bold/italic/monospace runs use their own registered font ids).
     pub font_id: Option<u16>,
@@ -406,11 +419,15 @@ pub struct RichSpan {
     pub line_style: LineStyle,
     /// Thickness in pixels of the underline and strikethrough; 0 picks one from the font size.
     pub line_thickness: f32,
-    /// Colour of the underline and strikethrough; `None` uses the run's own colour.
+    /// Color of the underline and strikethrough; `None` uses the run's own color.
     pub line_color: Option<Vec4>,
     /// Takes no room and draws nothing, but the characters stay in the text (selection, caret and copy still see them): a live-preview editor
     /// hides the markup (`**`, `#`) of the blocks the caret is not in.
     pub hidden: bool,
+    /// Thickened glyphs, for a face with no bold of its own (a real bold face is picked with `font_id`).
+    pub bold: bool,
+    /// Slanted glyphs, for a face with no italic of its own.
+    pub italic: bool,
 }
 
 /// How a text underline or strikethrough is drawn.
@@ -442,6 +459,8 @@ impl RichSpan {
             has_line_color: self.line_color.is_some(),
             line_color: self.line_color.unwrap_or(Vec4::ONE).into(),
             hidden: self.hidden,
+            bold: self.bold,
+            italic: self.italic,
         }
     }
 }
@@ -452,7 +471,7 @@ pub struct RichTextResult {
     pub focused: bool,
     /// The char index a click landed on this frame (find the link span containing it).
     pub clicked_char: Option<usize>,
-    /// The char index the pointer is over this frame (`None` when it is not over text of this block). Use it for link hover, hover colours and
+    /// The char index the pointer is over this frame (`None` when it is not over text of this block). Use it for link hover, hover colors and
     /// tooltips.
     pub hovered_char: Option<usize>,
 }
@@ -500,7 +519,7 @@ macro_rules! state_object {
 }
 
 state_object!(
-    /// Hover/press colour animation state of one button.
+    /// Hover/press color animation state of one button.
     ButtonState, ButtonStateBox, button_state_new
 );
 state_object!(
@@ -627,7 +646,7 @@ impl Default for MasonryConfig {
     }
 }
 
-/// How UI glyphs are rasterised into their atlases. Colour glyphs (emoji) always use their own format.
+/// How UI glyphs are rasterized into their atlases. Color glyphs (emoji) always use their own format.
 ///
 /// There is no plain alpha-mask atlas: `Sdf` is the single-channel equivalent (sharp at small sizes, smooth when
 /// scaled), so an app that offers "Alpha Mask" should map it to `Sdf`.
@@ -662,7 +681,7 @@ impl<'a> Ui<'a> {
     }
 }
 
-/// Scroll behaviour of the UI context.
+/// Scroll behavior of the UI context.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ScrollSettings {
     pub click_and_drag_scroll: bool,
@@ -671,14 +690,14 @@ pub struct ScrollSettings {
     pub wheel_multiplier: f32,
 }
 
-// -- Colour picker and easing ----------------------------------------------------------------
+// -- Color picker and easing ----------------------------------------------------------------
 
 state_object!(
-    /// Hue/saturation/value, colour space and drag state of one colour picker.
+    /// Hue/saturation/value, color space and drag state of one color picker.
     ColorPickerState, ColorPickerStateBox, color_picker_state_new
 );
 
-/// Colour spaces a picker can present its component sliders in.
+/// Color spaces a picker can present its component sliders in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[repr(u8)]
 pub enum ColorPickerSpace {
@@ -763,7 +782,7 @@ impl Default for ColorPickerStyle {
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct ColorPickerResult {
-    /// The colour after this frame's interaction, straight-alpha sRGB RGBA.
+    /// The color after this frame's interaction, straight-alpha sRGB RGBA.
     pub color: Vec4,
     pub changed: bool,
     pub committed: bool,
@@ -773,8 +792,28 @@ pub struct ColorPickerResult {
     pub color_space: ColorPickerSpace,
 }
 
-/// Keyboard actions for a colour picker's focused control.
+/// Keyboard actions for a color picker's focused control.
 pub use ffi::SliderKeyKind as ColorPickerKey;
+
+/// What a text field accepts as it is typed or pasted (`SFT::UI::TextInputFilter`). The text so far is always a valid beginning of a
+/// value, so `-` and `1.` are accepted on the way to `-1.5`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[repr(u8)]
+pub enum InputFilter {
+    /// Anything.
+    #[default]
+    Any = 0,
+    /// Optional leading `-`, then digits.
+    Integer,
+    /// Digits only.
+    UnsignedInteger,
+    /// Optional leading `-`, digits, at most one `.`.
+    Decimal,
+    /// Digits, at most one `.`.
+    UnsignedDecimal,
+    /// Hexadecimal digits.
+    Hex,
+}
 
 /// The engine's easing curves (`SFT::UI::Easing`), for animating anything you like.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -971,7 +1010,7 @@ impl Ui<'_> {
         self.rich_text_wrapping(desc, &TextInputStyle { wrap_lines: true, ..*style }, scrollbar, state, scroll_state, spans)
     }
 
-    /// [`Ui::rich_text`] that honours `style.wrap_lines`: with it off a line stays on one row and a wide block scrolls sideways (code).
+    /// [`Ui::rich_text`] that honors `style.wrap_lines`: with it off a line stays on one row and a wide block scrolls sideways (code).
     pub fn rich_text_wrapping(
         &mut self,
         desc: &ElementDesc,
@@ -1045,6 +1084,42 @@ impl Ui<'_> {
         TextInputResult { changed: o.changed, submitted: false, focused: o.focused }
     }
 
+    /// [`Ui::rich_text_edit`], with the styling computed *this frame*. `highlighter` gets the text as it stands after this frame's
+    /// typing was applied and returns its spans, so the colors never trail what was typed by a frame (the list form of
+    /// [`Ui::rich_text_edit`] has to be built before the engine has seen the keystrokes). It runs only when the text or `revision` changed;
+    /// bump `revision` when something it depends on besides the text (a theme, a hover) changes.
+    pub fn rich_text_edit_live(
+        &mut self,
+        desc: &ElementDesc,
+        style: &TextInputStyle,
+        scrollbar: &ScrollbarStyle,
+        state: &mut TextEditState,
+        scroll_state: &mut ScrollAreaState,
+        highlighter: impl FnMut(&str) -> Vec<RichSpan> + 'static,
+        revision: u64,
+        placeholder: &str,
+        enabled: bool,
+    ) -> TextInputResult {
+        let mut highlighter = highlighter;
+        let callback = HighlightCallback(Box::new(move |text: &str| highlighter(text).iter().map(RichSpan::to_ffi).collect()));
+        let o = ffi::ui_rich_text_edit_live(
+            self.view_pin(),
+            &desc.to_ffi(),
+            &style.to_ffi(),
+            &scrollbar.to_ffi(),
+            state.0.pin_mut(),
+            scroll_state.0.pin_mut(),
+            Box::new(callback),
+            revision,
+            placeholder,
+            enabled,
+        );
+        if o.relayout {
+            self.engine().request_redraw();
+        }
+        TextInputResult { changed: o.changed, submitted: false, focused: o.focused }
+    }
+
     /// A scrollable region: `content` builds the scrolled elements through the [`Ui`] it is given.
     /// `id` names the scroll container (usable with [`Ui::scroll_metrics`]/[`Ui::set_scroll_offset`]).
     pub fn scroll_area(
@@ -1072,8 +1147,8 @@ impl Ui<'_> {
         ScrollAreaResult { vertical_dragging: o.vertical_dragging, horizontal_dragging: o.horizontal_dragging }
     }
 
-    /// A colour picker (saturation/value plane, hue bar, optional alpha bar, preview and colour
-    /// space dropdown); store [`ColorPickerResult::color`] as the new colour each frame.
+    /// A color picker (saturation/value plane, hue bar, optional alpha bar, preview and color
+    /// space dropdown); store [`ColorPickerResult::color`] as the new color each frame.
     /// `requested_space` switches the picker's component space this frame.
     #[allow(clippy::too_many_arguments)]
     pub fn color_picker(
@@ -1151,7 +1226,7 @@ impl Ui<'_> {
         ffi::ui_masonry(self.view_pin(), &desc.to_ffi(), &config, &extents, Box::new(MasonryContent(builders)))
     }
 
-    /// The UI context's scroll behaviour.
+    /// The UI context's scroll behavior.
     pub fn scroll_settings(&self) -> ScrollSettings {
         let s = ffi::ui_scroll_settings(self.view_shared());
         ScrollSettings {

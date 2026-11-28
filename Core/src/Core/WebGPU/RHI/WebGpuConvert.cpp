@@ -310,9 +310,9 @@ namespace SFT::Core::WebGpu {
             case RHI::AddressMode::Repeat: return WGPUAddressMode_Repeat;
             case RHI::AddressMode::MirroredRepeat: return WGPUAddressMode_MirrorRepeat;
             case RHI::AddressMode::ClampToEdge: return WGPUAddressMode_ClampToEdge;
-            // WebGPU has no border-colour addressing at all. Clamping to edge is the closest
-            // behaviour and the substitution every WebGPU port makes; it differs only outside
-            // [0, 1], where a border sampler would have returned the border colour.
+            // WebGPU has no border-color addressing at all. Clamping to edge is the closest
+            // behavior and the substitution every WebGPU port makes; it differs only outside
+            // [0, 1], where a border sampler would have returned the border color.
             case RHI::AddressMode::ClampToBorder: return WGPUAddressMode_ClampToEdge;
         }
         return WGPUAddressMode_Repeat;

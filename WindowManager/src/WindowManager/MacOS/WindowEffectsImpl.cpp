@@ -169,7 +169,7 @@ namespace SFT::WindowManager::Detail {
                     send<void>(layer, "setCornerRadius:", radius);
                     send<void>(layer, "setMasksToBounds:", static_cast<signed char>(radius > 0.0 ? 1 : 0));
                     if (radius > 0.0) {
-                        // The clipped-away corners must show the desktop, not the window's background colour.
+                        // The clipped-away corners must show the desktop, not the window's background color.
                         make_window_see_through(window);
                     }
                     // The shadow is computed from the window's opaque shape, so it has to follow the new outline.

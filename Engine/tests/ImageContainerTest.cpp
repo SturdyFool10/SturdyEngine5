@@ -65,12 +65,12 @@ int main() {
         Bytes block; raw(block, {0x00, 0xF8, 0x1F, 0x00, 0, 0, 0, 0});
         auto image = decode(dds(4, 4, "DXT1", 0, 0, block), "a.dds");
         check(image && image->width == 4 && image->height == 4, "DXT1 size");
-        if (image) check(px(*image, 2, 2)[0] >= 248 && px(*image, 2, 2)[2] <= 8 && px(*image, 3, 3)[3] == 255, "DXT1 colour");
+        if (image) check(px(*image, 2, 2)[0] >= 248 && px(*image, 2, 2)[2] <= 8 && px(*image, 3, 3)[3] == 255, "DXT1 color");
     }
-    {   // BC3: alpha endpoints 0 and 255, index 0 -> alpha 0; colour solid red
+    {   // BC3: alpha endpoints 0 and 255, index 0 -> alpha 0; color solid red
         Bytes block; raw(block, {0, 255, 0, 0, 0, 0, 0, 0, 0x00, 0xF8, 0x1F, 0x00, 0, 0, 0, 0});
         auto image = decode(dds(4, 4, "DXT5", 0, 0, block), "b.dds");
-        if (image) check(px(*image, 0, 0)[3] == 0 && px(*image, 0, 0)[0] >= 248, "DXT5 colour and alpha");
+        if (image) check(px(*image, 0, 0)[3] == 0 && px(*image, 0, 0)[0] >= 248, "DXT5 color and alpha");
         else check(false, "DXT5 decodes");
     }
     {   // BC2: explicit alpha nibble 0xF everywhere

@@ -15,7 +15,7 @@
 //    two faces meeting in a corner are within a texel of each other in depth, and blurring the
 //    corner's contact darkening across them is exactly the artifact that makes AO look painted on.
 //
-// The 8x8 group stages a 12x12 neighbourhood in group-shared memory: the 5x5 footprint means every
+// The 8x8 group stages a 12x12 neighborhood in group-shared memory: the 5x5 footprint means every
 // texel is read up to 25 times, and doing that through LDS instead of the texture cache is the
 // single biggest bandwidth saving available here.
 import sturdy_common;

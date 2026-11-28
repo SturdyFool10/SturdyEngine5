@@ -96,7 +96,7 @@ int main() {
     input.poll_gamepads();
     check(input.gamepad(0xFFFF'FFF0u) == nullptr, "an unknown gamepad has no frame");
     check(!input.gamepad_button_down(0xFFFF'FFF0u, Gamepads::Button::South), "an unknown gamepad has no buttons down");
-    check(input.gamepad_axis(0xFFFF'FFF0u, Gamepads::Axis::LeftX) == 0.0f, "an unknown gamepad has centred axes");
+    check(input.gamepad_axis(0xFFFF'FFF0u, Gamepads::Axis::LeftX) == 0.0f, "an unknown gamepad has centered axes");
 
     if (failures == 0) {
         std::printf("InputDevicesTest: passed.\n");

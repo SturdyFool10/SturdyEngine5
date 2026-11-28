@@ -32,14 +32,45 @@ int main() {
         input.add_scroll({0.0f, 3.0f});
         check(input.pointer().scroll_delta.y == 5.0f, "scroll accumulates within a frame");
         input.end_frame();
-        check(input.pointer().down && !input.pointer().pressed && !input.pointer().press_position, "end_frame clears the edge but keeps the button held");
+        check(input.pointer().down && !input.pointer().pressed && input.pointer().press_position && input.pointer().press_position->x == 10.0f,
+              "end_frame clears the edge but keeps the button held and where it went down");
         check(input.pointer().scroll_delta == glm::vec2{0.0f}, "end_frame clears scroll");
         check(input.pointer().position.x == 50.0f, "the pointer position persists across frames");
         input.set_pointer_down(false);
         check(!input.pointer().down && input.pointer().released, "a release sets the released edge");
+        check(input.pointer().press_position.has_value(), "a release keeps the press position for the frame it lands in");
+        input.end_frame();
+        check(!input.pointer().press_position, "the press position goes once the button is up and the frame is over");
         input.set_pointer_down(true);
         input.cancel_pointer();
         check(!input.pointer().down && input.pointer().cancelled, "cancel drops the button and flags cancellation");
+    }
+    {
+        // Multi-click counting: close in time and space continues a run; either far away or late starts a new one.
+        UI::UiInput input;
+        input.move_pointer({100.0f, 100.0f});
+        input.set_pointer_down(true, 10.0);
+        check(input.pointer().click_count == 1, "the first press is a single click");
+        input.end_frame();
+        check(input.pointer().click_count == 0, "the count is only set on the frame of the press");
+        input.set_pointer_down(false, 10.05);
+        input.end_frame();
+        input.move_pointer({102.0f, 101.0f});
+        input.set_pointer_down(true, 10.3);
+        check(input.pointer().click_count == 2, "a second press nearby and soon after is a double click");
+        input.end_frame();
+        input.set_pointer_down(false, 10.35);
+        input.set_pointer_down(true, 10.5);
+        check(input.pointer().click_count == 3, "a third continues the run");
+        input.set_pointer_down(false, 10.55);
+        input.end_frame();
+        input.set_pointer_down(true, 11.5);
+        check(input.pointer().click_count == 1, "a press after the interval starts a new run");
+        input.set_pointer_down(false, 11.55);
+        input.end_frame();
+        input.move_pointer({300.0f, 100.0f});
+        input.set_pointer_down(true, 11.6);
+        check(input.pointer().click_count == 1, "a press far from the last starts a new run");
     }
     {
         UI::UiInput input;
@@ -83,7 +114,7 @@ int main() {
         auto corner = UI::ui_uv_at_ray(plane, eye, glm::vec3{-1.0f, 0.5f, 0.0f} - eye);
         check(corner && near(corner->x, 0.0f) && near(corner->y, 0.0f), "a ray at the top-left corner lands at uv (0, 0)");
         auto scaled = UI::ui_uv_at_ray(plane, eye, (glm::vec3{0.5f, -0.25f, 0.0f} - eye) * 3.0f);
-        check(scaled && near(scaled->x, 0.75f) && near(scaled->y, 0.75f), "the ray direction need not be normalised");
+        check(scaled && near(scaled->x, 0.75f) && near(scaled->y, 0.75f), "the ray direction need not be normalized");
         check(!UI::ui_uv_at_ray(plane, eye, glm::vec3{3.0f, 0.0f, 0.0f} - eye), "a ray past the panel's edge misses");
         auto outside = UI::ui_uv_at_ray(plane, eye, glm::vec3{3.0f, 0.0f, 0.0f} - eye, true);
         check(outside && outside->x > 1.0f, "allow_outside reports the coordinate beyond the edge (for drags that leave the panel)");

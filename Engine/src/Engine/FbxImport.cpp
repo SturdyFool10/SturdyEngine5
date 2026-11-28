@@ -179,7 +179,7 @@ namespace SFT::Engine {
                     if (loaded) break;
                 }
             }
-            if (!loaded) return std::nullopt; // a missing texture degrades to the material's colour factor
+            if (!loaded) return std::nullopt; // a missing texture degrades to the material's color factor
             texture_cache.emplace(key, *loaded);
             return *loaded;
         };

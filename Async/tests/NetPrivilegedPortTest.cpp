@@ -1,5 +1,5 @@
 /// Binding a port below the operating system's unprivileged range must fail with an error that says why and how to get around it,
-/// and that a program can recognise (`IoErrorReason::PrivilegedPort`). Runs only where the failure can happen: Linux, as an
+/// and that a program can recognize (`IoErrorReason::PrivilegedPort`). Runs only where the failure can happen: Linux, as an
 /// unprivileged user, with the default port threshold. Elsewhere (root, a lowered threshold, other systems) it passes without checking.
 
 #include <Async/Net.hpp>

@@ -53,7 +53,7 @@ namespace SFT::Renderer {
         std::vector<RHI::BindGroupHandle> &transient_bind_groups, const ScreenSpaceGiDescription &description,
         const RenderGraphSettings &settings);
 
-    /// Adds the pass that stores this frame's lit colour (`scene_color`, scene-linear, multiplied by `exposure`) into
+    /// Adds the pass that stores this frame's lit color (`scene_color`, scene-linear, multiplied by `exposure`) into
     /// `radiance_history` for the next frame.
     [[nodiscard]] Core::RendererResult add_screen_space_gi_history_pass(
         Renderer &renderer, RHI::RhiDevice &device, HistoryTextureCache &histories, RenderGraph &graph,
@@ -64,7 +64,7 @@ namespace SFT::Renderer {
     /// The engine's `screen_space_gi` feature (Scene stage, after `global_illumination`): publishes SurfelIrradiance
     /// and ScreenSpaceGiRadianceHistory when `screen_space_gi_active`.
     [[nodiscard]] Core::RendererResult build_screen_space_gi_feature(FrameBuildContext &frame);
-    /// The engine's `screen_space_gi_history` feature (Scene stage, after the scene colour is final).
+    /// The engine's `screen_space_gi_history` feature (Scene stage, after the scene color is final).
     [[nodiscard]] Core::RendererResult build_screen_space_gi_history_feature(FrameBuildContext &frame);
 
 } // namespace SFT::Renderer

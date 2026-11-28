@@ -3,11 +3,11 @@
 //
 // Parameters (80 bytes):
 //   header = (mode, point count, corner radius in pixels, unused)   mode: 0 inset, 1 circle, 2 ellipse, 3 polygon
-//   a      = inset: (top, right, bottom, left) pixels;  circle: (centre x, centre y as box fractions, radius px, unused);
-//            ellipse: (centre x, centre y fractions, radius x px, radius y px)
+//   a      = inset: (top, right, bottom, left) pixels;  circle: (center x, center y as box fractions, radius px, unused);
+//            ellipse: (center x, center y fractions, radius x px, radius y px)
 //   points = polygon: up to six (x, y) points as box fractions, two per row (x0 y0 x1 y1 / x2 y2 x3 y3 / x4 y4 x5 y5)
 //
-// The content is premultiplied, so scaling the whole colour by the coverage keeps it premultiplied.
+// The content is premultiplied, so scaling the whole color by the coverage keeps it premultiplied.
 
 import sturdy_common;
 
@@ -45,7 +45,7 @@ float roundedRectSdf(float2 p, float2 center, float2 halfSize, float radius) {
 }
 
 float ellipseSdf(float2 p, float2 radii) {
-    // First-order distance estimate to an axis-aligned ellipse centred at the origin.
+    // First-order distance estimate to an axis-aligned ellipse centered at the origin.
     float2 r = max(radii, float2(0.001, 0.001));
     float k0 = length(p / r);
     float k1 = length(p / (r * r));

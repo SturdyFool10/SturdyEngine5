@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <deque>
 #include <functional>
+#include <utility>
 #include <memory>
 #include <source_location>
 #include <glm/vec2.hpp>
@@ -24,6 +25,7 @@
 #include <Renderer/Text/Text.hpp>
 
 #include <Renderer/UI/CustomElement.hpp>
+#include <Renderer/UI/IdTable.hpp>
 #include <Renderer/UI/UiEffect.hpp>
 #include <Renderer/UI/Style.hpp>
 #include <Renderer/UI/UiDiagnostics.hpp>
@@ -49,7 +51,7 @@ namespace SFT::UI {
     enum class ImageSampling : u8 {
         /// Bilinear (photos, scaled thumbnails).
         Linear,
-        /// Nearest-neighbour: crisp pixels when scaled up (pixel art, Minecraft skins and item icons).
+        /// Nearest-neighbor: crisp pixels when scaled up (pixel art, Minecraft skins and item icons).
         Nearest,
     };
 
@@ -70,7 +72,7 @@ namespace SFT::UI {
     /// `object-fit` and `object-position` for an image.
     struct ImageFitOptions {
         ImageFit fit = ImageFit::Fill;
-        /// Where the image sits in the box when it does not fill it, 0..1 on each axis from the top-left (0.5, 0.5 = centred, the CSS default).
+        /// Where the image sits in the box when it does not fill it, 0..1 on each axis from the top-left (0.5, 0.5 = centered, the CSS default).
         glm::vec2 position{0.5f, 0.5f};
         /// The image's size in layout units (its texel size at 1x). Zero (unknown) means `Fill`.
         glm::vec2 intrinsic_size{0.0f};
@@ -89,12 +91,29 @@ namespace SFT::UI {
         bool pressed = false;
 
 
+        /// Where the button went down. Set from the press until the release or cancel, so a drag can measure from it.
         std::optional<glm::vec2> press_position;
         bool released = false;
         bool cancelled = false;
+        /// Which press of a run this is, on the frame of the press edge: 1 for a single click, 2 for a double click, 3 for a triple.
+        /// 0 on every other frame. `UiInput` counts them (same spot, close in time); a source that builds a `PointerState` itself may
+        /// leave it at 0, and the UI then treats every press as a single click.
+        u8 click_count = 0;
 
 
         glm::vec2 scroll_delta{0.0f};
+
+        /// The same pointer with everything that happens once removed: no press, release, cancel, click count or scroll. Position and
+        /// the held button stay.
+        [[nodiscard]] PointerState without_edges() const noexcept {
+            PointerState held = *this;
+            held.pressed = false;
+            held.released = false;
+            held.cancelled = false;
+            held.click_count = 0;
+            held.scroll_delta = glm::vec2{0.0f};
+            return held;
+        }
     };
 
 
@@ -119,8 +138,12 @@ namespace SFT::UI {
     struct ZFrame {
         i32 z = 0;
         i32 record = -1;
+        /// The floating z (`FloatingConfig::z_index`) of the nearest floating ancestor-or-self that is attached to its parent chain: a
+        /// floating child is sorted above the floating panel it belongs to, not under it just because its own z_index is 0.
+        i16 float_z = 0;
         constexpr ZFrame() noexcept = default;
         constexpr ZFrame(i32 value) noexcept : z(value) {} // NOLINT: a plain z converts
+        constexpr ZFrame(i32 value, i16 floating) noexcept : z(value), float_z(floating) {}
         constexpr operator i32() const noexcept { return z; } // NOLINT: used where only the z matters
     };
 
@@ -347,7 +370,7 @@ namespace SFT::UI {
     };
 
 
-    /// The colours of the layout engine's debug view (see `Context::set_debug_view_theme`). Straight-alpha sRGB like every colour here.
+    /// The colors of the layout engine's debug view (see `Context::set_debug_view_theme`). Straight-alpha sRGB like every color here.
     /// The defaults are the view's own dark theme; an application sets these from its own palette so the inspector matches it.
     struct DebugViewTheme {
         /// The element list's background (alternating rows with `surface_alt`) and the panels.
@@ -364,7 +387,7 @@ namespace SFT::UI {
         /// Notes about an element (offscreen, duplicate id).
         Color warning{0.9529, 0.5255, 0.1882, 1.0};
         /// The tags naming what an element has: a border, a floating placement, scrolling, an aspect ratio, an image, text, a custom
-        /// element, shared settings (colour, radius, ...).
+        /// element, shared settings (color, radius, ...).
         Color tag_border{0.4235, 0.3569, 0.4824, 1.0};
         Color tag_floating{0.9804, 0.4118, 0.0, 1.0};
         Color tag_scroll{0.949, 0.7686, 0.3529, 1.0};
@@ -447,7 +470,7 @@ namespace SFT::UI {
         /// Width in layout units of the strip the view takes from the right of the layout while it is on (the layout area, `viewport_size()`
         /// less this, is what is left for the application's own UI).
         [[nodiscard]] static u32 debug_view_width() noexcept;
-        /// Sets the debug view's colours for every context in the process; they apply from the next layout. Call it from the thread that
+        /// Sets the debug view's colors for every context in the process; they apply from the next layout. Call it from the thread that
         /// builds the UI, between layouts.
         static void set_debug_view_theme(const DebugViewTheme &theme) noexcept;
         [[nodiscard]] static DebugViewTheme debug_view_theme() noexcept;
@@ -495,7 +518,7 @@ namespace SFT::UI {
         /// OpenType features for all text in `font_id` (`kern,liga,-calt,onum`); see `TextBridge::set_font_features`.
         void set_font_features(FontId font_id, string_view comma_separated_features);
 
-        /// Forces SDF or MSDF glyph rasterisation for all non-colour UI text, or lets the size decide (`Auto`). Takes
+        /// Forces SDF or MSDF glyph rasterization for all non-color UI text, or lets the size decide (`Auto`). Takes
         /// effect from the next frame; the formats have separate atlases so nothing is invalidated.
         void set_text_raster_preference(Text::RasterPreference preference) noexcept { text_raster_preference_ = preference; }
         [[nodiscard]] Text::RasterPreference text_raster_preference() const noexcept { return text_raster_preference_; }
@@ -852,6 +875,101 @@ namespace SFT::UI {
         /// @note This function does not throw exceptions.
         [[nodiscard]] bool clicked_outside(const UString &id) const noexcept;
 
+        /// How many presses are in the run the last press edge belonged to (1 single, 2 double, ...). Only meaningful on the frame
+        /// `pointer_pressed_this_frame()` is true. 1 when the pointer source does not count (`PointerState::click_count` is 0).
+        [[nodiscard]] u8 click_count() const noexcept { return click_count_; }
+        /// The press that began this frame landed on `id` and is the second (or later) press of a run: a double click.
+        [[nodiscard]] bool double_clicked(const UString &id) const noexcept { return click_count_ >= 2 && clicked(id); }
+
+        // ---- drag and drop ----------------------------------------------------------------------------------------------------------
+        //
+        // A drag source arms when the press lands on it and becomes a drag once the pointer has moved `drag_threshold()` away with the
+        // button held. The drag ends on release (`DragInfo::dropped`, the frame a drop target acts on it) or on cancel (nothing drops).
+        // The application draws the ghost and any drop marker itself, at `drag().position` and from `drop_target(id)`; give the ghost
+        // `capture_pointer = false` so it does not take the pointer from the target under it.
+
+        struct DragInfo {
+            /// A drag is in progress, or ended this frame.
+            bool active = false;
+            /// The button was released this frame: this frame, and only this one, is when a drop target acts.
+            bool dropped = false;
+            /// What the source handed to `drag_source`: an index, a handle, an entity id.
+            u64 payload = 0;
+            /// The press position, the pointer, and the way from one to the other.
+            glm::vec2 start{0.0f};
+            glm::vec2 position{0.0f};
+            glm::vec2 delta{0.0f};
+        };
+        struct DropInfo {
+            /// A drag is in progress and the pointer is over this target.
+            bool over = false;
+            /// The drag was released over this target this frame.
+            bool dropped = false;
+            u64 payload = 0;
+            /// The pointer in the target's own space, and as a 0..1 fraction of its size: `fraction.y < 0.5` is "before", for a list.
+            glm::vec2 local{0.0f};
+            glm::vec2 fraction{0.0f};
+        };
+        /// Declares `id` (an element drawn this frame) as something that can be dragged, carrying `payload`. Call it every frame the
+        /// source is visible, after drawing it.
+        void drag_source(const UString &id, u64 payload = 0) noexcept;
+        /// `id` is the source of the drag in progress, past the threshold.
+        [[nodiscard]] bool dragging(const UString &id) const noexcept;
+        [[nodiscard]] DragInfo drag() const noexcept;
+        /// What a drag means for the element `id`. Call it after drawing the target.
+        [[nodiscard]] DropInfo drop_target(const UString &id) const noexcept;
+        /// How far, in layout units, the pointer travels with the button held before a press on a source becomes a drag. Default 4.
+        void set_drag_threshold(f32 distance) noexcept { drag_threshold_ = distance; }
+        [[nodiscard]] f32 drag_threshold() const noexcept { return drag_threshold_; }
+
+        // ---- lifecycle and measuring ------------------------------------------------------------------------------------------------
+
+        /// The element `id` was not laid out last frame: it is appearing (a popup opening, a row added), or coming back after a frame it was
+        /// not drawn. Ask while declaring it; use it to restart an animation or to skip the outside click that opened it. An element
+        /// declared again with the same id the next frame is no longer new.
+        [[nodiscard]] bool is_new(const UString &id) const noexcept;
+        /// Where an element is relative to what can be seen, for lazy work (decoding an image only once its tile is about to scroll in).
+        enum class Proximity : u8 {
+            /// The element was not laid out last frame, so there is nothing to judge by (ask again next frame, or use `layout_twice`).
+            Unknown,
+            /// Within `margin` of the viewport, and of the container when one was given.
+            Near,
+            /// Farther than that.
+            Far,
+        };
+        /// How close `id` is to being seen: within `margin` layout units of the viewport and, when `container_id` names a scroll container
+        /// (or any clipping element), of that container's own bounds, from last frame's layout. A gallery tile asks this with its list's id
+        /// and a margin of a screen's worth, and starts loading only the tiles that are `Near`.
+        [[nodiscard]] Proximity proximity(const UString &id, f32 margin = 0.0f, const UString &container_id = {}) const noexcept;
+
+        /// The size `utf8_content` takes when wrapped to `max_width` the way the layout would wrap it (`style.wrap_mode`; `Anywhere` also
+        /// breaks long words), available this very frame: no layout pass needed. Sizing a tooltip or a fitted label starts here.
+        [[nodiscard]] glm::vec2 measure_text_wrapped(const TextStyle &style, string_view utf8_content, f32 max_width);
+        /// `utf8_content` cut to fit `max_width` with an ellipsis at the end when it does not (whole characters; unchanged when it fits).
+        [[nodiscard]] string ellipsize(const TextStyle &style, string_view utf8_content, f32 max_width);
+
+        /// Keeps the scroll container `id` pinned to its end while its content grows (a chat log, a console), until the user scrolls
+        /// away from the end; scrolling back to the end re-attaches it. Replaces counting frames and retrying a jump to the bottom.
+        /// The pin lands in the layout after the one that grew: `take_relayout_request` says when to draw one more frame.
+        void set_scroll_follow_end(const UString &id, bool follow);
+        /// A pin moved a scroll offset since this was last asked: the host should lay out one more frame. Clears itself.
+        [[nodiscard]] bool take_relayout_request() noexcept { return std::exchange(relayout_requested_, false); }
+
+        // ---- tweens -----------------------------------------------------------------------------------------------------------------
+        //
+        // A value that eases toward a target instead of jumping to it: hover fades, expanding panels, sliding indicators. State is kept
+        // per `id` by the context and advances by the frame's `delta_seconds`, so the application keeps no timers. A tween that is not
+        // asked for during a frame is dropped, and the next ask starts from its target (no stale animation resumes).
+
+        /// The value of tween `id` this frame, easing toward `target` over `duration` seconds with `easing` (`Easing::cubic_out` when null).
+        /// The first call returns `target` itself: nothing animates in from nowhere. Changing `target` restarts from the current value.
+        [[nodiscard]] f32 tween(const UString &id, f32 target, f32 duration, EasingFn easing = nullptr) noexcept;
+        /// Four lanes at once, for colors and rectangles; they share one clock.
+        [[nodiscard]] glm::vec4 tween(const UString &id, glm::vec4 target, f32 duration, EasingFn easing = nullptr) noexcept;
+        /// Whether tween `id` has not reached its target yet (the frame still needs to be redrawn to see it move).
+        [[nodiscard]] bool tween_active(const UString &id) const noexcept;
+        /// Any tween is still moving: the application can keep requesting frames while this holds and stop when it does not.
+        [[nodiscard]] bool any_tween_active() const noexcept { return active_tweens_ != 0; }
 
         /// Scrolls into view using the supplied arguments and current state.
         ///
@@ -897,6 +1015,28 @@ namespace SFT::UI {
         /// @return Returns the current finish frame value.
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
         [[nodiscard]] FrameSnapshot finish_frame(std::source_location site = std::source_location::current());
+        /// Ends the layout like `finish_frame` (bounds, scroll offsets, tweens, focus are recorded) but builds no draw data. The first
+        /// half of a two-pass frame: see `layout_twice`.
+        void discard_frame(std::source_location site = std::source_location::current());
+
+        /// Builds a frame in two layout passes so that what a widget asks about *other* elements' sizes (`element_bounds`,
+        /// `place_popover`, `is_new`, a fitted label, a flip direction, a focus ring) is this frame's, not last frame's. `build` declares the
+        /// whole UI; it runs twice: once to measure, then again against that layout. The pointer's one-frame edges (press, release,
+        /// scroll) belong to the first run only, and time advances once, so a click handled in the first run is not handled twice.
+        /// Anything else `build` does that is not idempotent (appending to a list, consuming typed text) is the caller's to guard: take
+        /// input in the first run (`pass == 0`) and leave it alone in the second.
+        ///
+        /// Costs one extra layout and declaration run per frame; leave single pass for UIs that do not need it.
+        template <class Build>
+        [[nodiscard]] FrameSnapshot layout_twice(glm::vec2 viewport_size, const PointerState &pointer, f32 delta_seconds, Build &&build,
+                                                 std::source_location site = std::source_location::current()) {
+            begin_layout(viewport_size, pointer, delta_seconds, site);
+            build(0);
+            discard_frame(site);
+            begin_layout(viewport_size, pointer.without_edges(), 0.0f, site);
+            build(1);
+            return finish_frame(site);
+        }
 
 
         /// Performs the finish frame operation for `Context` using the supplied arguments.
@@ -915,6 +1055,7 @@ namespace SFT::UI {
         ///
         /// @note This function does not throw exceptions.
         void set_current() const noexcept;
+        [[nodiscard]] FrameSnapshot finish_frame_impl(std::source_location site, bool build_snapshot);
 
         /// Updates desired cursor from the supplied values.
         ///
@@ -1006,13 +1147,38 @@ namespace SFT::UI {
         string focused_id_;
 
 
-        vector<string> current_frame_ids_;
+        /// The ids declared this frame: a flat array of hash keys with their names packed in one buffer (the names only feed diagnostics),
+        /// instead of one heap string per element per frame. Both keep their capacity from frame to frame.
+        struct FrameIds {
+            struct Entry {
+                u32 key = 0;
+                u32 name_offset = 0;
+                u32 name_length = 0;
+            };
+            vector<Entry> entries;
+            string names;
+            void add(u32 key, string_view name) {
+                entries.push_back(Entry{key, static_cast<u32>(names.size()), static_cast<u32>(name.size())});
+                names.append(name);
+            }
+            [[nodiscard]] string_view name_of(const Entry &entry) const noexcept {
+                return string_view{names}.substr(entry.name_offset, entry.name_length);
+            }
+            [[nodiscard]] usize size() const noexcept { return entries.size(); }
+            void clear() noexcept {
+                entries.clear();
+                names.clear();
+            }
+        };
+        FrameIds current_frame_ids_;
         /// Per-edge border descriptions of this frame's elements, by SEClay element id (a Border command is matched to its element here).
         vector<std::shared_ptr<const BorderEdges>> border_edges_storage_;
         /// Decoration and shadow of the text elements declared this frame; a text command finds its entry through the high bits of its user data.
         struct TextExtras {
             TextDecoration decoration;
             TextShadow shadow;
+            bool synthetic_bold = false;
+            bool synthetic_italic = false;
         };
         vector<TextExtras> text_extras_;
         /// Hit testing through transforms and clip shapes. Every element declared this frame is recorded (its place in the tree, its z, whether it
@@ -1038,9 +1204,9 @@ namespace SFT::UI {
             bool shaped_ancestry = false; // this element or an ancestor has a transform or a clip shape
         };
         vector<HitRecord> hit_records_;
-        unordered_map<string, i32> hit_record_by_id_;
+        IdTable<i32> hit_record_by_id_;
         vector<HitLaidOut> last_frame_hits_;
-        unordered_map<string, i32> last_frame_hit_by_id_;
+        IdTable<i32> last_frame_hit_by_id_;
         /// Whether the element `index` of the last frame is under the point `point` (layout units), through its ancestors' transforms and clips.
         [[nodiscard]] bool hit_laid_out(i32 index, glm::vec2 point) const noexcept;
         [[nodiscard]] f32 mask_value_at(const UiMaskShape &mask, const ElementBounds &box, glm::vec2 point) const noexcept;
@@ -1059,6 +1225,8 @@ namespace SFT::UI {
         [[nodiscard]] std::shared_ptr<const UiEffect> shaped_clip_effect(const ElementDecl &decl);
         /// An element that draws something of its own and has no children (an image, a custom shader element, strokes, a chart).
         void record_leaf(const ElementDecl &decl, const UiEffect *effect = nullptr);
+        /// The floating z `decl` is sorted by: its own, plus (when attached to its parent) that of the floating panel it sits in.
+        [[nodiscard]] i16 floating_z(const ElementDecl &decl) const noexcept;
         /// The effect `decl` is drawn with (its declared one under its shaped clip), kept alive for the frame, or null when it has none or it is
         /// invalid. Every element kind (containers, images, strokes, fills, custom shaders) goes through this, so an effect always applies.
         [[nodiscard]] std::shared_ptr<const UiEffect> resolve_effect(const ElementDecl &decl);
@@ -1066,11 +1234,20 @@ namespace SFT::UI {
         void record_text_hit();
         HitTestMode hit_test_mode_ = HitTestMode::Css;
         MaskAlphaSampler mask_alpha_sampler_;
-        unordered_map<string, ElementBounds> last_frame_bounds_;
+        /// What the last finished frame laid out, by element id hash: the box, and the press serial at the frame the element first
+        /// appeared (so a click that was already underway when it opened is not "outside" it).
+        struct LaidOutElement {
+            ElementBounds box;
+            u32 born_press = 0;
+        };
+        IdTable<LaidOutElement> last_frame_bounds_;
+        /// The table finished two frames ago, kept to be rebuilt into: the per-frame rebuild allocates nothing once it has settled.
+        IdTable<LaidOutElement> spare_bounds_;
 
 
-        vector<string> current_frame_clip_ids_;
-        unordered_map<string, glm::vec2> last_frame_scroll_offsets_;
+        vector<u32> current_frame_clip_ids_;
+        IdTable<glm::vec2> last_frame_scroll_offsets_;
+        IdTable<glm::vec2> spare_scroll_offsets_;
 
 
         ScrollSettings scroll_settings_{};
@@ -1082,6 +1259,42 @@ namespace SFT::UI {
 
 
         vector<ZFrame> z_stack_{ZFrame{}};
+
+        /// Counts press edges. An element remembers the count it was born under; a press with a higher one is a fresh click.
+        u32 press_serial_ = 0;
+        u8 click_count_ = 1;
+
+        enum class DragPhase : u8 { None, Armed, Active };
+        DragPhase drag_phase_ = DragPhase::None;
+        /// The frame the button came up over an active drag: its info stays readable for this one frame, then clears.
+        bool drag_ended_ = false;
+        bool drag_dropped_ = false;
+        f32 drag_threshold_ = 4.0f;
+        u32 drag_source_key_ = 0;
+        u64 drag_payload_ = 0;
+        glm::vec2 drag_start_{0.0f};
+
+        /// One tween, 53 bytes of state padded to a cache line so a lookup is one line and neighbors never share one.
+        struct alignas(64) TweenState {
+            glm::vec4 from{0.0f};
+            glm::vec4 target{0.0f};
+            EasingFn easing = nullptr;
+            f32 elapsed = 0.0f;
+            f32 duration = 0.0f;
+            u32 touched_frame = 0;
+            bool active = false;
+        };
+        IdTable<TweenState> tweens_;
+        struct FollowEnd {
+            f32 last_min = 0.0f; // the container's end (most negative offset) as of the last finished frame
+            bool active = false;
+        };
+        IdTable<FollowEnd> follow_end_;
+        bool relayout_requested_ = false;
+        f32 delta_seconds_ = 0.0f;
+        u32 frame_counter_ = 0;
+        u32 active_tweens_ = 0;
+        [[nodiscard]] glm::vec4 tween_lane(u32 key, glm::vec4 target, f32 duration, EasingFn easing) noexcept;
     };
 
 } // namespace SFT::UI

@@ -1,5 +1,5 @@
 /// The atmosphere module of the render graph can be turned off: pixels where nothing is drawn then take the scene's
-/// background colour *and its alpha* exactly, with no sky and no aerial perspective, so a UI viewer or preview can be
+/// background color *and its alpha* exactly, with no sky and no aerial perspective, so a UI viewer or preview can be
 /// transparent and show what its materials say. With it on (the default) the sky is painted instead.
 /// Needs a real Vulkan device; prints SKIP and succeeds without one.
 
@@ -33,7 +33,7 @@ namespace {
         return condition;
     }
 
-    /// The target's centre texel as linear RGBA (a half-float target).
+    /// The target's center texel as linear RGBA (a half-float target).
     std::optional<std::array<f32, 4>> read_center(Engine::Engine &engine, Engine::RenderTargetHandle target) {
         RHI::RhiDevice *device = engine.rhi_device();
         const Renderer::TextureResource *resource = engine.renderer()->texture(engine.offscreen_render_target_texture(target));
@@ -159,7 +159,7 @@ int main() {
     check(render_empty_scene(*engine, *surface, *target, 1, false, background), "a frame with the atmosphere off must render");
     const auto off = read_center(*engine, *target);
     check(off && std::abs((*off)[0] - 0.25f) < 0.01f && std::abs((*off)[1] - 0.5f) < 0.01f && std::abs((*off)[2] - 0.75f) < 0.01f,
-          std::format("with the atmosphere off, empty pixels are exactly the background colour (got {})", describe(off)));
+          std::format("with the atmosphere off, empty pixels are exactly the background color (got {})", describe(off)));
     check(off && std::abs((*off)[3] - 0.5f) < 0.01f,
           std::format("with the atmosphere off, empty pixels keep the background's alpha (got {})", describe(off)));
 
@@ -172,7 +172,7 @@ int main() {
     check(render_empty_scene(*engine, *surface, *target, 3, true, background), "a frame with the atmosphere on must render");
     const auto on = read_center(*engine, *target);
     check(on && (std::abs((*on)[0] - 0.25f) > 0.02f || std::abs((*on)[1] - 0.5f) > 0.02f || std::abs((*on)[2] - 0.75f) > 0.02f),
-          std::format("with the atmosphere on, the sky replaces the background colour (got {})", describe(on)));
+          std::format("with the atmosphere on, the sky replaces the background color (got {})", describe(on)));
     check(on && std::abs((*on)[3] - 1.0f) < 0.01f, std::format("the sky is opaque (got {})", describe(on)));
 
     // ---- a resized off-screen target is a new image: its texture's revision moves, so caches keyed on the view notice ----

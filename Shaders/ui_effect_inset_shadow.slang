@@ -6,7 +6,7 @@
 //   color = (r, g, b, a) of the shadow in linear light, straight alpha
 //   shape = (offset x, offset y in surface pixels, strength, unused)
 //
-// The blurred alpha is how much of the neighbourhood is covered, so 1 minus it is how close the edge is: that is the shadow's density.
+// The blurred alpha is how much of the neighborhood is covered, so 1 minus it is how close the edge is: that is the shadow's density.
 // Moving the sample by `offset` slides the shadow towards one side, as an inset shadow with an offset does.
 
 import sturdy_common;

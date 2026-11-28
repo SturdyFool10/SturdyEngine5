@@ -49,7 +49,7 @@ namespace SFT::Audio {
         std::vector<u32> goodbyes;                   ///< SSRCs that said BYE
     };
 
-    /// Serialises a compound packet: a report first (SR or RR), then SDES with the CNAME, as the RFC requires.
+    /// Serializes a compound packet: a report first (SR or RR), then SDES with the CNAME, as the RFC requires.
     [[nodiscard]] std::vector<u8> build_sender_report_packet(const RtcpSenderReport &report, const UString &cname);
     [[nodiscard]] std::vector<u8> build_receiver_report_packet(const RtcpReceiverReport &report, const UString &cname);
     [[nodiscard]] std::vector<u8> build_goodbye_packet(u32 ssrc);

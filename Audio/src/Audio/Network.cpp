@@ -834,7 +834,7 @@ namespace SFT::Audio {
                 return;
             }
         } else if (delta >= static_cast<i16>(Impl::kSlots / 2)) {
-            // A jump far ahead: resynchronise rather than conceal hundreds of packets.
+            // A jump far ahead: resynchronize rather than conceal hundreds of packets.
             for (auto &slot : m.slots) slot.valid = false;
             m.expected = sequence;
         }

@@ -20,7 +20,7 @@ namespace SFT::Audio {
 
         using Microsoft::WRL::ComPtr;
 
-        // COM and Media Foundation are initialised once for the process (decoders may be created on any thread).
+        // COM and Media Foundation are initialized once for the process (decoders may be created on any thread).
         bool ensure_media_foundation() {
             static const bool ready = [] {
                 const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);

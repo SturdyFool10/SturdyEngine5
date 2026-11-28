@@ -1,12 +1,12 @@
-// Colour grading on the scene-linear image, just before tone mapping (Renderer/ColorGrade.cpp).
+// Color grading on the scene-linear image, just before tone mapping (Renderer/ColorGrade.cpp).
 //
 // Everything runs in scene-linear light with no clamping above 1, so the tone mapper's curve still shapes the result:
 //   1. white balance and exposure offset (per-channel gains, computed on the CPU, luminance-preserving),
-//   2. contrast, hue-preserving (the colour is scaled by a power of its luminance around middle grey 0.18),
-//   3. lift / gamma / gain per channel (lift fades out towards highlights; gamma pivots at middle grey, so it is HDR-safe),
+//   2. contrast, hue-preserving (the color is scaled by a power of its luminance around middle gray 0.18),
+//   3. lift / gamma / gain per channel (lift fades out towards highlights; gamma pivots at middle gray, so it is HDR-safe),
 //   4. split toning (shadow and highlight tints weighted by luminance in stops),
 //   5. saturation,
-//   6. an optional 3D LUT in a *log* domain (the film-grading convention): the input is log2(colour / 0.18) mapped from
+//   6. an optional 3D LUT in a *log* domain (the film-grading convention): the input is log2(color / 0.18) mapped from
 //      -8..+8 stops to 0..1 per channel, and the output is decoded the same way, so the LUT covers the whole dynamic range.
 //      Channels outside the LUT's range pass through unchanged (an identity LUT is then exactly the identity).
 //
@@ -31,14 +31,14 @@ struct GradeConstants {
 
 ConstantBuffer<GradeConstants> grade;
 Texture2D<float4> sceneColor;
-// Bound to the scene colour itself when there is no LUT (never sampled then).
+// Bound to the scene color itself when there is no LUT (never sampled then).
 Texture2D<float4> gradeLut;
 SamplerState linearSampler;
 [format("rgba16f")]
 WTexture2D<float4> colorOut;
 
-static const float kMidGrey = 0.18;
-static const float kLutStops = 8.0; // the LUT covers -8..+8 stops around middle grey
+static const float kMidGray = 0.18;
+static const float kLutStops = 8.0; // the LUT covers -8..+8 stops around middle gray
 
 float3 sampleLut(float3 uvw, uint size) {
     float n = float(size);
@@ -46,7 +46,7 @@ float3 sampleLut(float3 uvw, uint size) {
     float z0 = floor(z);
     float z1 = min(z0 + 1.0, n - 1.0);
     float blend = z - z0;
-    // Texel centres: slice texel i sits at (i + 0.5) / N inside its slice.
+    // Texel centers: slice texel i sits at (i + 0.5) / N inside its slice.
     float2 inSlice = uvw.xy * (n - 1.0) + 0.5;
     float2 uv0 = float2((z0 * n + inSlice.x) / (n * n), inSlice.y / n);
     float2 uv1 = float2((z1 * n + inSlice.x) / (n * n), inSlice.y / n);
@@ -66,16 +66,16 @@ void gradeMain(uint3 id : SV_DispatchThreadID) {
     // 1. White balance and exposure.
     c *= grade.whiteBalance.rgb * grade.whiteBalance.w;
 
-    // 2. Contrast around middle grey, scaling the colour by its luminance so hue and saturation hold.
+    // 2. Contrast around middle gray, scaling the color by its luminance so hue and saturation hold.
     float luma = max(luminance(c), 1.0e-5);
-    c *= pow(luma / kMidGrey, grade.look.x - 1.0);
+    c *= pow(luma / kMidGray, grade.look.x - 1.0);
 
     // 3. Lift / gamma / gain.
     c = c * grade.gain.rgb + grade.lift.rgb * (1.0 - saturate(c / 0.5));
-    c = kMidGrey * pow(max(c, float3(0.0, 0.0, 0.0)) / kMidGrey, grade.inverseGamma.rgb);
+    c = kMidGray * pow(max(c, float3(0.0, 0.0, 0.0)) / kMidGray, grade.inverseGamma.rgb);
 
-    // 4. Split toning: shadows weighted towards -4 stops, highlights towards +4, around middle grey.
-    float stops = log2(max(luminance(c), 1.0e-5) / kMidGrey);
+    // 4. Split toning: shadows weighted towards -4 stops, highlights towards +4, around middle gray.
+    float stops = log2(max(luminance(c), 1.0e-5) / kMidGray);
     float highlightWeight = saturate((stops + 4.0) / 8.0);
     c *= lerp(float3(1.0, 1.0, 1.0), grade.shadowTint.rgb, (1.0 - highlightWeight) * grade.look.z);
     c *= lerp(float3(1.0, 1.0, 1.0), grade.highlightTint.rgb, highlightWeight * grade.look.z);
@@ -86,9 +86,9 @@ void gradeMain(uint3 id : SV_DispatchThreadID) {
 
     // 6. 3D LUT in the log domain.
     if (grade.extent.z > 0u && grade.look.w > 0.0) {
-        float3 logColor = log2(max(c, float3(1.0e-6, 1.0e-6, 1.0e-6)) / kMidGrey);
+        float3 logColor = log2(max(c, float3(1.0e-6, 1.0e-6, 1.0e-6)) / kMidGray);
         float3 uvw = saturate((logColor + kLutStops) / (2.0 * kLutStops));
-        float3 graded = kMidGrey * exp2(sampleLut(uvw, grade.extent.z) * (2.0 * kLutStops) - kLutStops);
+        float3 graded = kMidGray * exp2(sampleLut(uvw, grade.extent.z) * (2.0 * kLutStops) - kLutStops);
         float3 inRange = float3(abs(logColor.x) < kLutStops ? 1.0 : 0.0, abs(logColor.y) < kLutStops ? 1.0 : 0.0,
                                 abs(logColor.z) < kLutStops ? 1.0 : 0.0);
         c = lerp(c, graded, grade.look.w * inRange);

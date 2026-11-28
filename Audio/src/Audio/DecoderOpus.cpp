@@ -55,7 +55,7 @@ namespace SFT::Audio {
             return offset + page.size <= size;
         }
 
-        /// The first page that starts at or after `from` (resynchronising on the capture pattern).
+        /// The first page that starts at or after `from` (resynchronizing on the capture pattern).
         bool find_page(const std::byte *data, u64 size, u64 from, PageInfo &page) {
             const u64 limit = std::min(size, from + kMaxPageBytes * 2);
             for (u64 i = from; i + 27 <= limit; ++i) {
@@ -210,7 +210,7 @@ namespace SFT::Audio {
                     if (!stream_ready) {
                         ogg_stream_init(&stream_, ogg_page_serialno(&page));
                         stream_ready = true;
-                        stream_initialised_ = true;
+                        stream_initialized_ = true;
                     }
                     ogg_stream_pagein(&stream_, &page);
                     while (ogg_stream_packetout(&stream_, &packet) > 0) {
@@ -319,7 +319,7 @@ namespace SFT::Audio {
             /// Starts reading pages at byte `offset`, whose first packet begins at decoder sample `position`.
             void start_decoding(u64 offset, u64 position) {
                 ogg_sync_reset(&sync_);
-                if (stream_initialised_) {
+                if (stream_initialized_) {
                     ogg_stream_reset_serialno(&stream_, serial_);
                 }
                 fed_ = offset;
@@ -395,7 +395,7 @@ namespace SFT::Audio {
             u64 size_ = 0;
             ogg_sync_state sync_{};
             ogg_stream_state stream_{};
-            bool stream_initialised_ = false;
+            bool stream_initialized_ = false;
             u32 serial_ = 0;
             u64 data_begin_ = 0, fed_ = 0;
             std::unique_ptr<OpusDecoderHandle> decoder_;

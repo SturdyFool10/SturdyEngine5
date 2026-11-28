@@ -41,7 +41,7 @@ int main() {
     const auto third = frame_with_camera_at(2.0f);
     check(third.camera.previous_view_projection == current(third), "after a reset the history is gone");
 
-    // Default behaviour is untouched: without the flag the engine keeps nothing.
+    // Default behavior is untouched: without the flag the engine keeps nothing.
     Engine::RenderFrameParameters unmanaged;
     unmanaged.camera.set_position({5.0f, 0.0f, 0.0f});
     const auto plain = engine.prepare_render_frame(surface, Core::FrameInput{}, unmanaged);

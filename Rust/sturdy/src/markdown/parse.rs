@@ -20,7 +20,7 @@ pub(super) enum Script {
 /// Inline formatting active over a range of a run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(super) struct InlineFormat {
-    /// Packed 0xRRGGBBAA colour override (code colouring).
+    /// Packed 0xRRGGBBAA color override (code coloring).
     pub color: Option<u32>,
     pub bold: bool,
     pub italic: bool,

@@ -37,7 +37,7 @@ if(WIN32)
 endif()
 if(MSVC)
     # The MSVC STL refuses std::aligned_storage with an alignment above max_align_t unless asked; the other standard
-    # libraries the engine builds against honour it (C++ "extended alignment") without being asked.
+    # libraries the engine builds against honor it (C++ "extended alignment") without being asked.
     add_compile_definitions(_ENABLE_EXTENDED_ALIGNED_STORAGE)
 endif()
 if(APPLE)
@@ -124,6 +124,11 @@ option(SFT_USE_WINMAIN "Always use the Windows WinMain entry point, regardless o
 # configure-and-build. The backend itself is complete when enabled; turning this off only removes
 # it from the backend registry, leaving Vulkan/D3D12 exactly as they were.
 option(STURDY_ENABLE_WEBGPU "Build the WebGPU (Dawn) RHI backend." OFF)
+
+# Builds the Metal RHI backend (macOS only). Off by default because it was written without access to a Mac and has never been compiled
+# or run: opting in is how testers find out what is wrong with it, and an opt-out default keeps a compile error in it from breaking every
+# other macOS build. See plans/metal-backend.md.
+option(STURDY_ENABLE_METAL "Build the experimental, untested Metal RHI backend (macOS only)." OFF)
 if(STURDY_OS STREQUAL "Web")
     # Web reaches WebGPU through Emscripten's own emdawnwebgpu port (see sturdy_configure_webgpu()
     # in SturdyDependencies.cmake), not the Dawn/Abseil/SPIRV-Tools/Tint FetchContent checkout the
@@ -184,6 +189,11 @@ if(APPLE)
     # (CMAKE_OBJC_COMPILE_OBJECT, ...) in the calling scope, so they are gone once that function returns and the
     # generator fails with "required internal CMake variable not set". Enable it here, at directory scope.
     enable_language(OBJC)
+    # The Metal RHI backend (Core/src/Core/Metal) is Objective-C++, compiled with ARC.
+    enable_language(OBJCXX)
+    set(CMAKE_OBJCXX_STANDARD 23)
+    set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
+    add_compile_options("$<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>")
 endif()
 
 set(

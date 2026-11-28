@@ -1,10 +1,10 @@
-// Depth of field, pass 1 of 4: half-resolution colour and circle of confusion.
+// Depth of field, pass 1 of 4: half-resolution color and circle of confusion.
 //
-// Each half-resolution texel takes its 2x2 full-resolution block: the colour is a firefly-resistant average (weighted by
+// Each half-resolution texel takes its 2x2 full-resolution block: the color is a firefly-resistant average (weighted by
 // 1 / (1 + luminance), so one very bright pixel cannot dominate the bokeh), and the circle of confusion keeps the *largest*
 // far and near diameters separately, so a thin in-focus object in front of a blurred background still blurs its surroundings.
 //
-// Outputs: colour (rgb), and (x = far diameter, y = near diameter) in full-resolution pixels, both >= 0.
+// Outputs: color (rgb), and (x = far diameter, y = near diameter) in full-resolution pixels, both >= 0.
 import sturdy_common;
 import dof_common;
 

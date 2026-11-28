@@ -12,7 +12,7 @@
 // the bitmask's point: light still passes behind thin objects. Sectors are spaced by the *cosine-weighted*
 // measure of the slice (the same weight GTAO's arc integral uses), so each bit is an equal share of irradiance
 // and a tap's contribution is simply (newly covered bits / 32) * its radiance. Radiance comes from last frame's
-// lit scene colour, reprojected through the motion vectors -- which also makes bounces accumulate over frames.
+// lit scene color, reprojected through the motion vectors -- which also makes bounces accumulate over frames.
 //
 // Output (rgba16f, half resolution): rgb = irradiance / pi (demodulated: the lighting pass multiplies by the
 // diffuse albedo, exactly like the ray-traced GI it stands in for), a = the shaded pixel's linear view depth.
@@ -30,7 +30,7 @@ struct TraceConstants {
     float4 viewRow0;
     float4 viewRow1;
     float4 viewRow2;
-    // x, y = depth linearisation (viewZ = x / (y - deviceDepth)), z = camera lens strength, w = radius (world units).
+    // x, y = depth linearization (viewZ = x / (y - deviceDepth)), z = camera lens strength, w = radius (world units).
     float4 depthLensRadius;
     // x = thickness (world units), y = slice count, z = steps per slice, w = frame index.
     float4 thicknessSlicesStepsFrame;
@@ -51,7 +51,7 @@ struct TraceConstants {
 DepthTexture2D sceneDepth;
 Texture2D<float2> gbufferNormal;
 Texture2D<float2> gbufferMotion;
-// Last frame's lit scene colour, half resolution, exposure removed (ssgi_history.slang).
+// Last frame's lit scene color, half resolution, exposure removed (ssgi_history.slang).
 Texture2D<float4> radianceHistory;
 SamplerState radianceSampler;
 [format("rgba16f")]

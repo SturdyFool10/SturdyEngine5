@@ -73,6 +73,11 @@ namespace SFT::UI {
             }
         }
 
+        if (state.focused()) {
+            ctx.focus(decl.id);
+        } else {
+            ctx.clear_focus(decl.id);
+        }
         state.update_visual(is_hovered, enabled, style, delta_seconds);
 
         bool up_pressed = false;
@@ -129,6 +134,18 @@ namespace SFT::UI {
         styled.corner_radius = style.corner_radius;
         styled.border = state.focused() ? style.border_focused : style.border_idle;
         styled.direction = LayoutDirection::TopToBottom;
+        if ((style.min_lines != 0 || style.max_lines != 0) && decl.sizing.height.kind == SizingKind::Fit) {
+            // Sized from this frame's text (typed input was applied above), so the box is right the frame the text changes.
+            usize rows = Detail::visual_row_count(ctx, style, state, decl.id, paragraphs);
+            rows = std::max<usize>(rows, std::max<usize>(style.min_lines, 1));
+            if (style.max_lines != 0) {
+                rows = std::min<usize>(rows, style.max_lines);
+            }
+            const BorderWidth &border = styled.border.width;
+            const f32 chrome = static_cast<f32>(decl.padding.top + decl.padding.bottom + border.top + border.bottom);
+            const f32 height = static_cast<f32>(rows) * Detail::text_row_height(style) + chrome;
+            styled.sizing.height = SizingAxis::fixed(height);
+        }
         styled.clip = ClipConfig{.horizontal = style.features.horizontal_scroll, .vertical = style.features.vertical_scroll};
         if (styled.cursor == CursorIcon::Auto) {
             styled.cursor = enabled ? CursorIcon::Text : CursorIcon::NotAllowed;

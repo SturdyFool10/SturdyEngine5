@@ -18,13 +18,13 @@ namespace {
         }
     }
 
-    // A flat rectangle of `cells` x `cells` squares (two triangles each), centred at `centre`, spanned by half-axes `u` and `v`.
-    void add_quad(TriangleBvh &bvh, glm::vec3 centre, glm::vec3 u, glm::vec3 v, AcousticMaterialId material, u32 cells = 1) {
+    // A flat rectangle of `cells` x `cells` squares (two triangles each), centered at `center`, spanned by half-axes `u` and `v`.
+    void add_quad(TriangleBvh &bvh, glm::vec3 center, glm::vec3 u, glm::vec3 v, AcousticMaterialId material, u32 cells = 1) {
         std::vector<glm::vec3> positions;
         std::vector<u32> indices;
         for (u32 j = 0; j <= cells; ++j)
             for (u32 i = 0; i <= cells; ++i)
-                positions.push_back(centre + u * (2.0f * static_cast<float>(i) / static_cast<float>(cells) - 1.0f) + v * (2.0f * static_cast<float>(j) / static_cast<float>(cells) - 1.0f));
+                positions.push_back(center + u * (2.0f * static_cast<float>(i) / static_cast<float>(cells) - 1.0f) + v * (2.0f * static_cast<float>(j) / static_cast<float>(cells) - 1.0f));
         for (u32 j = 0; j < cells; ++j)
             for (u32 i = 0; i < cells; ++i) {
                 const u32 a = j * (cells + 1) + i, b = a + 1, c = a + cells + 1, d = c + 1;
@@ -33,13 +33,13 @@ namespace {
         bvh.add_mesh(positions, indices, material);
     }
 
-    void add_box(TriangleBvh &bvh, glm::vec3 centre, glm::vec3 half, AcousticMaterialId material) {
-        add_quad(bvh, centre + glm::vec3(half.x, 0, 0), {0, half.y, 0}, {0, 0, half.z}, material);
-        add_quad(bvh, centre - glm::vec3(half.x, 0, 0), {0, half.y, 0}, {0, 0, half.z}, material);
-        add_quad(bvh, centre + glm::vec3(0, half.y, 0), {half.x, 0, 0}, {0, 0, half.z}, material);
-        add_quad(bvh, centre - glm::vec3(0, half.y, 0), {half.x, 0, 0}, {0, 0, half.z}, material);
-        add_quad(bvh, centre + glm::vec3(0, 0, half.z), {half.x, 0, 0}, {0, half.y, 0}, material);
-        add_quad(bvh, centre - glm::vec3(0, 0, half.z), {half.x, 0, 0}, {0, half.y, 0}, material);
+    void add_box(TriangleBvh &bvh, glm::vec3 center, glm::vec3 half, AcousticMaterialId material) {
+        add_quad(bvh, center + glm::vec3(half.x, 0, 0), {0, half.y, 0}, {0, 0, half.z}, material);
+        add_quad(bvh, center - glm::vec3(half.x, 0, 0), {0, half.y, 0}, {0, 0, half.z}, material);
+        add_quad(bvh, center + glm::vec3(0, half.y, 0), {half.x, 0, 0}, {0, 0, half.z}, material);
+        add_quad(bvh, center - glm::vec3(0, half.y, 0), {half.x, 0, 0}, {0, 0, half.z}, material);
+        add_quad(bvh, center + glm::vec3(0, 0, half.z), {half.x, 0, 0}, {0, half.y, 0}, material);
+        add_quad(bvh, center - glm::vec3(0, 0, half.z), {half.x, 0, 0}, {0, half.y, 0}, material);
     }
 
     AcousticsResult evaluate(RaycastAcoustics &a, AcousticsQuery q) {
@@ -77,7 +77,7 @@ int main() {
         const auto limited = make(budget);
         check(full->triangle_count() == 12802, "full resolution keeps every triangle");
         check(coarse->triangle_count() < full->triangle_count() / 3 && coarse->triangles_removed() > 5000, "a lower resolution merges a tessellated floor into a few quads");
-        check(limited->triangle_count() == 500, "a triangle budget is honoured");
+        check(limited->triangle_count() == 500, "a triangle budget is honored");
         AudioRayHit hit;
         check(full->closest_hit({3, 5, 4}, {0, -1, 0}, 100.0f, hit) && std::fabs(hit.distance - 5.0f) < 1e-3f, "the full tree finds the floor");
         check(coarse->closest_hit({3, 5, 4}, {0, -1, 0}, 100.0f, hit) && std::fabs(hit.distance - 5.0f) < 0.05f, "and so does the coarse one");
@@ -134,7 +134,7 @@ int main() {
         relaxed.muffling.no_path_cutoff_hz = 20000.0f;
         relaxed.muffling.no_path_gain = 1.0f;
         closed.set_settings(relaxed);
-        check(evaluate(closed, inside).lowpass_cutoff > shut.lowpass_cutoff, "the no-path behaviour is configurable");
+        check(evaluate(closed, inside).lowpass_cutoff > shut.lowpass_cutoff, "the no-path behavior is configurable");
     }
 
     // ---- directionality: line of sight averaged with the last bounce -------------------------------------------------------------------

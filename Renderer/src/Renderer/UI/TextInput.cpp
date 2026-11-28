@@ -65,6 +65,13 @@ namespace SFT::UI {
             }
         }
 
+        // One focus model: a focused field is the context's focused element too, so `Context::has_focus(id)` is true while its caret is
+        // blinking and an application's keyboard navigation can tell the keys belong to the field.
+        if (state.focused()) {
+            ctx.focus(decl.id);
+        } else {
+            ctx.clear_focus(decl.id);
+        }
         state.update_visual(is_hovered, enabled, style, delta_seconds);
         const TextEditState::ApplyResult apply_result =
             enabled ? state.apply_input(input,               false, style.features, style.bindings) : TextEditState::ApplyResult{};
@@ -79,6 +86,8 @@ namespace SFT::UI {
         styled.corner_radius = style.corner_radius;
         styled.border = state.focused() ? style.border_focused : style.border_idle;
         styled.clip = ClipConfig{.horizontal = style.features.horizontal_scroll};
+        // A single row of text sits in the middle of a field taller than it.
+        styled.child_alignment.y = AlignY::Center;
         if (styled.cursor == CursorIcon::Auto) {
             styled.cursor = enabled ? CursorIcon::Text : CursorIcon::NotAllowed;
         }

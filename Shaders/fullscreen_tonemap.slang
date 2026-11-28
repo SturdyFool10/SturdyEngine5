@@ -191,7 +191,7 @@ float4 fragmentMain(VertexOutput input) : SV_Target {
         return float4(straightOutput ? encoded : encoded * alpha, alpha);
     }
     if (straightOutput) {
-        // The attachment is *Srgb: its fixed-function encode turns this linear value into the straight sRGB colour.
+        // The attachment is *Srgb: its fixed-function encode turns this linear value into the straight sRGB color.
         return float4(saturate(mapped), alpha);
     }
     if (tonemap.preserveAlpha != 0u) {

@@ -54,7 +54,7 @@ int2 fogAtlasTexel(FogConstants fog, uint3 froxel) {
     return int2(froxel.x + (froxel.z % columns) * fog.grid.x, froxel.y + (froxel.z / columns) * fog.grid.y);
 }
 
-// Bilinear in x/y inside one slice, clamped so it never bleeds into the neighbouring slice's tile. `gridUv` spans the
+// Bilinear in x/y inside one slice, clamped so it never bleeds into the neighboring slice's tile. `gridUv` spans the
 // froxel grid in [0, 1].
 float4 fogSampleSlice(Texture2D<float4> atlas, SamplerState linearSampler, FogConstants fog, float2 gridUv, uint slice) {
     float2 grid = float2(fog.grid.xy);
@@ -64,7 +64,7 @@ float4 fogSampleSlice(Texture2D<float4> atlas, SamplerState linearSampler, FogCo
     return atlas.SampleLevel(linearSampler, atlasTexel / float2(fogAtlasSize(fog)), 0.0);
 }
 
-// Linear in depth between slice centres as well: `sliceCoord` is a continuous slice coordinate (centre of slice s at
+// Linear in depth between slice centers as well: `sliceCoord` is a continuous slice coordinate (center of slice s at
 // s + 0.5).
 float4 fogSampleVolume(Texture2D<float4> atlas, SamplerState linearSampler, FogConstants fog, float2 gridUv, float sliceCoord) {
     float lastSlice = float(max(fog.grid.z, 1u) - 1u);

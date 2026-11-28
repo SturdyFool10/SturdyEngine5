@@ -20,7 +20,7 @@
 /// many threads at once, and an accelerator hook where Core plugs in io_uring / DirectStorage for bulk loads.
 namespace SFT::Foundation::Io {
 
-    /// How a file is about to be used; picks the kernel's read-ahead and caching behaviour.
+    /// How a file is about to be used; picks the kernel's read-ahead and caching behavior.
     enum class AccessHint : u8 {
         Normal,     ///< No advice.
         Sequential, ///< Read front to back (a streaming decode, a whole-file load): aggressive read-ahead.

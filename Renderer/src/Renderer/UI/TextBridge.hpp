@@ -112,7 +112,7 @@ namespace SFT::UI {
         struct FontEntry {
             FontId id = 0;
             /// Bumped whenever a re-registration changes the fonts behind `id`. It is folded into the 64-bit font ids the
-            /// glyph/outline caches key on, so glyphs rasterised from the old font can never be served for the new one.
+            /// glyph/outline caches key on, so glyphs rasterized from the old font can never be served for the new one.
             u16 generation = 0;
             /// See `set_font_features`.
             string features;

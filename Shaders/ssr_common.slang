@@ -12,7 +12,7 @@ static const uint SSR_PYRAMID_LEVELS = 6;
 struct SsrConstants {
     // full width, full height, half width, half height
     uint4 extents;
-    // max steps, colour mip levels, 1 = lit-colour history valid, unused
+    // max steps, color mip levels, 1 = lit-color history valid, unused
     uint4 params;
     // max perceptual roughness, thickness (fraction of view depth), glossy blur scale, unused
     float4 tuning;

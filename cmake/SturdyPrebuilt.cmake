@@ -146,7 +146,7 @@ function(sturdy_prebuilt_license name root url sha256)
 endfunction()
 
 # True when a prebuilt library built against the dynamic, non-debug C runtime can be linked here. Always true off Windows. On Windows the
-# engine uses the dynamic runtime, and a Debug configuration links the debug flavour of it (and a different iterator-debug level), which a
+# engine uses the dynamic runtime, and a Debug configuration links the debug flavor of it (and a different iterator-debug level), which a
 # release-built C++ library does not match; so Debug builds (single- or multi-config) stay on source there.
 function(sturdy_prebuilt_crt_compatible out_var)
     set(_ok TRUE)
@@ -364,7 +364,7 @@ endfunction()
 # ---- Dawn ----------------------------------------------------------------------------------------------------------------------------
 # Official Release archives from google/dawn's GitHub releases (one per working day, cut from main; the hashes equal the digests GitHub publishes).
 # Each is one monolithic static libwebgpu_dawn plus Dawn's own exported CMake package, which is used as is (it carries the platform system
-# libraries and frameworks). Pinned to a release whose Vulkan swapchain already honours the surface's alpha mode natively, so the engine's
+# libraries and frameworks). Pinned to a release whose Vulkan swapchain already honors the surface's alpha mode natively, so the engine's
 # STURDY_PATCH_COMPOSITE_ALPHA source patch is not needed (it applies to the source build only).
 #
 # Differences from the source build the engine otherwise gets, all handled or checked:

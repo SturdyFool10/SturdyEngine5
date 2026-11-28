@@ -199,6 +199,9 @@ pub struct ElementDesc {
     pub floating: Option<Floating>,
     /// Paint-order tiebreaker among overlapping elements; higher draws on top.
     pub z: i32,
+    /// The element's width divided by its height; 0 leaves the shape to the sizing. With a width (a `Grow` column) the height follows,
+    /// so a tile holds its shape before its image has loaded and nothing jumps when it does.
+    pub aspect_ratio: f32,
     /// Cursor shown while hovering this element.
     pub cursor: Cursor,
     /// Shown in the engine's UI debug views; no effect on layout.
@@ -208,7 +211,7 @@ pub struct ElementDesc {
     pub effect: Option<crate::ui_effects::UiEffect>,
     /// The profile of each corner; the corner's size is `corner_radius`. Round by default.
     pub corner_shape: crate::ui_effects::CornerShapes,
-    /// A colour and style per border edge (CSS `border-left-color`, `border-top-style`, ...); the widths come from `border`. `None`
+    /// A color and style per border edge (CSS `border-left-color`, `border-top-style`, ...); the widths come from `border`. `None`
     /// draws the single `border.color` solid border.
     pub border_edges: Option<crate::ui_effects::BorderEdges>,
     /// Edge-aware layout: grows the padding so children stay inside the element's rounded, bevelled, scooped or notched corners (the
@@ -301,14 +304,17 @@ pub struct Floating {
     pub z_index: i16,
     /// Whether it blocks pointer input to what's underneath.
     pub capture_pointer: bool,
-    /// Clip to the target element's bounds instead of drawing over everything.
+    /// Clip to the target element's clip instead of drawing over everything. On by default for
+    /// [`FloatTarget::Parent`], off for [`FloatTarget::Root`] and [`FloatTarget::Element`] (popups).
     pub clip_to_target: bool,
 }
 
 impl Floating {
     /// Defaults match `SFT::UI::FloatingConfig`: this element's top-left on the target's
-    /// bottom-left (the "dropdown below its button" layout), capturing pointer input, unclipped.
+    /// bottom-left (the "dropdown below its button" layout), capturing pointer input. A floating child attached to its
+    /// parent is clipped to it like any other child; attached to the root or another element it is not.
     pub fn new(attach_to: FloatTarget) -> Self {
+        let clip_to_target = matches!(attach_to, FloatTarget::Parent);
         Self {
             attach_to,
             element_attach_point: AttachPoint::LeftTop,
@@ -316,7 +322,7 @@ impl Floating {
             offset: glam::Vec2::ZERO,
             z_index: 0,
             capture_pointer: true,
-            clip_to_target: false,
+            clip_to_target,
         }
     }
 
@@ -415,6 +421,7 @@ impl ElementDesc {
             border_edge_styles: self.border_edges.map_or([0; 4], |e| e.styles()),
             floating: Floating::to_ffi(self.floating.as_ref()),
             z: self.z,
+            aspect_ratio: self.aspect_ratio,
             cursor: self.cursor,
             debug_label: self.debug_label.clone(),
         }
@@ -439,6 +446,10 @@ pub struct TextStyle {
     pub decoration: TextDecoration,
     /// A hard shadow under the text (CSS `text-shadow` without the blur). For a blurred one put the text in an element with a drop-shadow effect.
     pub shadow: Option<TextShadow>,
+    /// Thickened glyphs, for a face with no bold of its own (a real bold face is picked with `font_id`).
+    pub synthetic_bold: bool,
+    /// Slanted glyphs, for a face with no italic of its own.
+    pub synthetic_italic: bool,
 }
 
 /// CSS `text-decoration`.
@@ -447,7 +458,7 @@ pub struct TextDecoration {
     pub underline: bool,
     pub overline: bool,
     pub line_through: bool,
-    /// The line's colour; the text's own when `None`.
+    /// The line's color; the text's own when `None`.
     pub color: Option<glam::Vec4>,
     pub style: crate::ui_effects::BorderLineStyle,
     /// Pixels; 0 picks one from the font size.
@@ -467,6 +478,17 @@ impl Default for TextShadow {
     }
 }
 
+/// Where an element is relative to what can be seen. See [`Ui::proximity`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Proximity {
+    /// Not laid out last frame, so there is nothing to judge by.
+    Unknown,
+    /// Within the margin of the viewport (and container).
+    Near,
+    /// Farther than that.
+    Far,
+}
+
 /// How a text leaf wraps.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum TextWrap {
@@ -475,8 +497,10 @@ pub enum TextWrap {
     Words,
     /// Only at explicit newlines.
     Newlines,
-    /// Never.
+    /// Never: one line, however narrow its box.
     None,
+    /// At word boundaries, and a word wider than the line (a URL, a path) is broken between characters so it fits.
+    Anywhere,
 }
 
 /// Horizontal alignment of wrapped text within its element.
@@ -500,6 +524,8 @@ impl Default for TextStyle {
             align: TextAlign::Left,
             decoration: TextDecoration::default(),
             shadow: None,
+            synthetic_bold: false,
+            synthetic_italic: false,
         }
     }
 }
@@ -524,6 +550,8 @@ impl TextStyle {
             shadow_enabled: self.shadow.is_some(),
             shadow_offset: self.shadow.map_or([0.0; 2], |s| s.offset.into()),
             shadow_color: self.shadow.map_or([0.0; 4], |s| s.color.into()),
+            synthetic_bold: self.synthetic_bold,
+            synthetic_italic: self.synthetic_italic,
         }
     }
 }
@@ -539,10 +567,30 @@ pub struct PointerState {
     pub cancelled_this_frame: bool,
     /// Where the pointer went down, if a press is in progress (cleared on release/cancel).
     pub press_position: Option<glam::Vec2>,
+    /// Which press of a run the press edge of this frame is (1 single, 2 double, 3 triple); 0 on any other frame. The engine
+    /// counts presses that land close together in time and space, so an app needs no timer of its own for a double click.
+    pub click_count: u8,
     pub scroll_delta: glam::Vec2,
     /// Something in the UI tree claimed the pointer this frame -- a game should not also react to
     /// it as world input.
     pub consumed: bool,
+}
+
+impl PointerState {
+    /// The button went down this frame, however briefly: a press and release inside one frame still counts.
+    pub fn pressed(&self) -> bool {
+        self.pressed_this_frame
+    }
+
+    /// The press edge of this frame was a double (or later) click.
+    pub fn double_clicked(&self) -> bool {
+        self.pressed_this_frame && self.click_count >= 2
+    }
+
+    /// How far the pointer is from where the button went down, while it is held; `None` otherwise.
+    pub fn drag_offset(&self) -> Option<glam::Vec2> {
+        self.down.then_some(self.press_position).flatten().map(|start| self.position - start)
+    }
 }
 
 impl From<ffi::UiPointerSnapshot> for PointerState {
@@ -554,6 +602,7 @@ impl From<ffi::UiPointerSnapshot> for PointerState {
             released_this_frame: value.released_this_frame,
             cancelled_this_frame: value.cancelled_this_frame,
             press_position: value.has_press_position.then_some(value.press_position.into()),
+            click_count: value.click_count,
             scroll_delta: value.scroll_delta.into(),
             consumed: value.consumed,
         }
@@ -738,7 +787,7 @@ impl<'a> Ui<'a> {
     /// [`crate::assets::Assets`].
     ///
     /// `desc.corner_radius` clips the image to rounded corners. A non-transparent `desc.background` tints it
-    /// (multiplies the pixels, so a white SVG icon takes any colour), and the tint's alpha scales the image's opacity.
+    /// (multiplies the pixels, so a white SVG icon takes any color), and the tint's alpha scales the image's opacity.
     pub fn image(&mut self, desc: &ElementDesc, texture: RendererTextureHandle) {
         ffi::ui_image(&desc.to_ffi(), ffi::UiTexture { value: texture.0 });
     }
@@ -772,7 +821,7 @@ impl<'a> Ui<'a> {
 
     /// Loads an SVG file for drawing, rendered at `target_px` (its largest dimension, in logical UI pixels). The handle
     /// belongs to an SVG texture asset ([`crate::assets::Assets::load_svg`]) that is the same for a file whatever size is
-    /// asked for and never becomes invalid: asking for a larger `target_px` re-rasterises it in place, so handles already
+    /// asked for and never becomes invalid: asking for a larger `target_px` re-rasterizes it in place, so handles already
     /// in use start showing the sharper raster. Pass the result to [`Ui::svg`] to draw it.
     pub fn load_svg(&mut self, path: &str, target_px: f32) -> Result<RendererTextureHandle, String> {
         let out = ffi::ui_load_svg(self.view.as_mut(), path, target_px);
@@ -795,9 +844,16 @@ impl<'a> Ui<'a> {
         }
     }
 
+    /// Sets what SVG sizes are multiplied by before they are rasterized: the UI scale times any anti-aliasing supersampling. Call it
+    /// whenever either changes (or every frame; an unchanged value is free) and rasters re-size once to the new value, so no manual
+    /// [`Ui::clear_svg_cache`] is needed. With the default of 1 the caller multiplies the scale into the sizes it asks for.
+    pub fn set_svg_raster_scale(&mut self, scale: f32) {
+        ffi::ui_set_svg_raster_scale(self.view.as_mut(), scale);
+    }
+
     /// Starts a new sizing epoch for SVGs: the next [`Ui::load_svg`] of each file sets its raster to exactly the size
     /// then asked for, shrinking it if need be, instead of only ever growing. Use it when the sizes you draw icons at
-    /// changed for good (a UI-scale or anti-aliasing setting): anti-aliasing is just rasterising at a multiple of the
+    /// changed for good (a UI-scale or anti-aliasing setting): anti-aliasing is just rasterizing at a multiple of the
     /// drawn size, so pass `target_px * supersample` to [`Ui::load_svg`] and draw it at `target_px`. Nothing is
     /// unloaded and no handle becomes invalid; icons are never missing for a frame.
     pub fn clear_svg_cache(&mut self) {
@@ -811,7 +867,7 @@ impl<'a> Ui<'a> {
     }
 
     /// [`Ui::image`] for a texture *asset*: the asset is resolved to its renderer texture as the element is added, so
-    /// whatever the asset manager does behind it (a progressive load sharpening, an SVG re-rasterised, the pixels
+    /// whatever the asset manager does behind it (a progressive load sharpening, an SVG re-rasterized, the pixels
     /// replaced) shows up without the caller doing anything. A stale or non-texture asset leaves an empty element of the
     /// same size, so the layout does not move.
     pub fn image_asset(&mut self, desc: &ElementDesc, asset: Asset) {
@@ -837,6 +893,54 @@ impl<'a> Ui<'a> {
         }
     }
 
+    /// Size of `content` wrapped to `max_width` the way the layout will wrap it (`style.wrap`, `TextWrap::Anywhere` included), known
+    /// this frame: size a tooltip or a fitted label without waiting a frame for its layout.
+    pub fn measure_text_wrapped(&self, style: &TextStyle, content: &str, max_width: f32) -> glam::Vec2 {
+        ffi::ui_measure_text_wrapped(&style.to_ffi(), content, max_width).into()
+    }
+
+    /// The element `id` was not laid out last frame: it is appearing, or coming back after a frame it was not drawn. Ask while
+    /// declaring it, to restart an animation or to treat the opening click as already handled.
+    pub fn is_new(&self, id: &str) -> bool {
+        ffi::ui_is_new(id)
+    }
+
+    /// How close the element `id` is to being seen, for lazy work: within `margin` layout pixels of the viewport and, when
+    /// `container_id` is `Some` (a scroll area or any clipping element), of that container's bounds, from last frame's layout. A gallery
+    /// tile asks with its list's id and a margin of a screen's worth, and loads only the tiles that are [`Proximity::Near`].
+    pub fn proximity(&self, id: &str, margin: f32, container_id: Option<&str>) -> Proximity {
+        match ffi::ui_proximity(id, margin, container_id.unwrap_or("")) {
+            1 => Proximity::Near,
+            2 => Proximity::Far,
+            _ => Proximity::Unknown,
+        }
+    }
+
+    /// Keeps the scroll container `id` pinned to its end while its content grows (a chat log, a console), until the user scrolls
+    /// away from the end; scrolling back to the end pins it again. Replaces counting frames and retrying a jump to the bottom. When
+    /// the pin moved something, [`Ui::take_relayout_request`] says one more frame is worth drawing.
+    pub fn set_scroll_follow_end(&self, id: &str, follow: bool) {
+        ffi::ui_set_scroll_follow_end(id, follow);
+    }
+
+    /// A scroll pin moved an offset since this was last asked: draw one more frame. Clears itself.
+    pub fn take_relayout_request(&self) -> bool {
+        ffi::ui_take_relayout_request()
+    }
+
+    /// Runs the draw hook twice per frame when `passes` is 2 (the default is 1): once to measure, once against that layout, so
+    /// [`Ui::element_bounds`], [`Ui::place_popover`], [`Ui::is_new`] and fitted labels are this frame's rather than last frame's. The
+    /// hook must then be safe to run twice: take input (typed text, one-shot events) only when [`Ui::layout_pass`] is 0. The pointer's
+    /// press/release/scroll edges and typed text already belong to run 0; time advances once.
+    pub fn set_layout_passes(&self, passes: u8) {
+        ffi::ui_set_layout_passes(passes);
+    }
+
+    /// Which run of the draw hook this is: 0 the first (or the only), 1 the second of a two-pass frame.
+    pub fn layout_pass(&self) -> u8 {
+        ffi::ui_layout_pass()
+    }
+
     /// Natural single-line size (width, height) of `content` drawn with `style`, in layout pixels, before any
     /// wrapping. Works at any point inside the draw hook, so a widget can size itself or decide to truncate before
     /// laying out. Zero for empty text.
@@ -847,7 +951,8 @@ impl<'a> Ui<'a> {
     /// `content` shortened with an ellipsis (`…`) so it is no wider than `max_width` pixels when drawn with `style`;
     /// unchanged when it already fits. Cuts on character boundaries.
     pub fn ellipsize(&self, style: &TextStyle, content: &str, max_width: f32) -> String {
-        ellipsize_with(content, max_width, |candidate| self.measure_text(style, candidate).x)
+        // One call into the engine, which searches on its side, instead of a round trip per candidate length.
+        ffi::ui_ellipsize(&style.to_ffi(), content, max_width)
     }
 
     /// Byte offset into `content` of the character boundary nearest `local_x` pixels from the left
@@ -1458,7 +1563,7 @@ impl FontSource {
     }
 }
 
-/// A UI font: the primary face, an optional colour emoji face, and fallbacks tried in order for codepoints the
+/// A UI font: the primary face, an optional color emoji face, and fallbacks tried in order for codepoints the
 /// primary lacks (CJK, symbols). Register it under a font id with [`Engine::register_ui_font_stack`]; registering a
 /// different stack under an id that is on screen is a live font change (text re-shapes on the next frame).
 #[derive(Debug, Clone, PartialEq)]
@@ -1632,7 +1737,7 @@ pub fn debug_view() -> bool {
     ffi::ui_debug_view()
 }
 
-/// The colours of the layout inspector ([`set_debug_view`]), straight-alpha sRGB. The defaults are the inspector's own dark theme; set these
+/// The colors of the layout inspector ([`set_debug_view`]), straight-alpha sRGB. The defaults are the inspector's own dark theme; set these
 /// from the application's palette so it matches.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DebugViewTheme {
@@ -1702,7 +1807,7 @@ impl DebugViewTheme {
     }
 }
 
-/// Sets the layout inspector's colours (see [`DebugViewTheme`]); they apply from the next layout. Call it from game logic, between layouts.
+/// Sets the layout inspector's colors (see [`DebugViewTheme`]); they apply from the next layout. Call it from game logic, between layouts.
 pub fn set_debug_view_theme(theme: &DebugViewTheme) {
     let mut colors = [0.0_f32; 64];
     for (i, color) in theme.colors().iter().enumerate() {
@@ -1711,7 +1816,7 @@ pub fn set_debug_view_theme(theme: &DebugViewTheme) {
     ffi::ui_set_debug_view_theme(&ffi::UiDebugViewTheme { colors });
 }
 
-/// The colours the inspector is using now.
+/// The colors the inspector is using now.
 pub fn debug_view_theme() -> DebugViewTheme {
     let native = ffi::ui_debug_view_theme();
     let mut colors = [glam::Vec4::ZERO; 16];

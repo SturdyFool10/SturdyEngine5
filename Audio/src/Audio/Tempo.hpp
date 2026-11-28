@@ -38,7 +38,7 @@ namespace SFT::Audio {
         /// The first beat (or bar line) strictly after `beat`, with a hair of tolerance so standing on a line counts as being at it.
         [[nodiscard]] f64 next_beat(f64 beat) const;
         [[nodiscard]] f64 next_bar(f64 beat) const;
-        /// `beat` itself when it is on a beat (or bar) line, else the next one: what a quantised start waits for.
+        /// `beat` itself when it is on a beat (or bar) line, else the next one: what a quantized start waits for.
         [[nodiscard]] f64 beat_at_or_after(f64 beat) const;
         [[nodiscard]] f64 bar_at_or_after(f64 beat) const;
         /// Beat within the bar (0 = the downbeat) and the bar number (0 for the first bar).

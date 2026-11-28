@@ -8,7 +8,7 @@
 // Depth: debug lines are drawn after tone mapping, onto the display target, which has no depth attachment. Occlusion is
 // therefore decided here, by comparing the line's own depth with the scene's depth buffer (`SFT_DEBUG_LINES_DEPTH` = 1). A
 // hidden stretch is not removed but dimmed by `xrayAlpha` (0 = hidden lines vanish), the usual "see through walls, faintly"
-// behaviour. Frames without a scene have no depth, so the renderer compiles the variant with SFT_DEBUG_LINES_DEPTH = 0.
+// behavior. Frames without a scene have no depth, so the renderer compiles the variant with SFT_DEBUG_LINES_DEPTH = 0.
 
 import sturdy_common;
 

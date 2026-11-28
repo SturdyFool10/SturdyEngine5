@@ -92,6 +92,8 @@ namespace sturdy_rs::ui {
         std::atomic<float> g_hdr_paper_white_nits{0.0f};
         std::atomic<bool> g_raw_pixel_layout{false};
         std::atomic<bool> g_hit_test_fixed{false};
+        std::atomic<int> g_layout_passes{1}; // 2: run the draw hook twice per frame (measure, then draw)
+        std::atomic<int> g_layout_pass{0};   // which run of the hook is in progress
         std::atomic<bool> g_debug_view{false};
 
         /// A font loaded through `ui_register_font`, kept alongside the id it was registered under.
@@ -104,7 +106,7 @@ namespace sturdy_rs::ui {
             std::unique_ptr<SFT::Text::Font> font;
             /// A font owned by the text registry (`ui_register_text_font`); must outlive the UI.
             const SFT::Text::Font *borrowed = nullptr;
-            /// Colour emoji font consulted for emoji codepoints (`ui_register_font_stack`).
+            /// Color emoji font consulted for emoji codepoints (`ui_register_font_stack`).
             std::unique_ptr<SFT::Text::Font> emoji;
             /// Tried in order for codepoints the primary font lacks (CJK, symbols, ...).
             std::vector<std::unique_ptr<SFT::Text::Font>> fallbacks;
@@ -133,7 +135,7 @@ namespace sturdy_rs::ui {
             const std::lock_guard<std::mutex> lock{g_font_mutex};
             // The embedded default is only the fallback for id 0. Registering it on every replay while the caller has its
             // own id 0 turned each frame into two font changes (default, then the caller's again): every change starts a
-            // new glyph-cache generation, so the text caches were thrown away twice a frame, every glyph was re-rasterised
+            // new glyph-cache generation, so the text caches were thrown away twice a frame, every glyph was re-rasterized
             // and re-uploaded each frame, and glyph keys from the two generations raced in the atlas (stale rects, solid
             // boxes in place of glyphs). Re-registering an unchanged font is a no-op; a different one is not.
             const bool caller_owns_default = std::ranges::any_of(g_fonts, [](const FontRegistration &entry) { return entry.font_id == 0; });
@@ -336,6 +338,7 @@ namespace sturdy_rs::ui {
                 decl.effect = SFT::Engine::find_foreign_ui_effect(desc.effect);
             }
             decl.z = desc.z;
+            decl.aspect_ratio = desc.aspect_ratio;
             decl.cursor = static_cast<SFT::UI::CursorIcon>(static_cast<std::uint8_t>(desc.cursor));
             if (!desc.debug_label.empty()) {
                 decl.debug_label = SFT::UString{std::string_view{desc.debug_label.data(), desc.debug_label.size()}};
@@ -543,7 +546,7 @@ namespace sturdy_rs::ui {
             const SFT::RHI::Format color_format =
                 hdr_output ? SFT::RHI::Format::RGBA16Float : SFT::RHI::Format::BGRA8UnormSrgb;
             SFT::Engine::ScreenUi &ui = screen(engine);
-            // The renderer is built for one colour format; when the surface's HDR state flips, drop it (the layout
+            // The renderer is built for one color format; when the surface's HDR state flips, drop it (the layout
             // context and fonts stay) and let `ensure_ready` rebuild it in the new format.
             static std::optional<SFT::RHI::Format> g_ui_color_format;
             if (g_ui_color_format && *g_ui_color_format != color_format) {
@@ -580,7 +583,19 @@ namespace sturdy_rs::ui {
             g_session.context = &ui.context();
             g_session.viewport = viewport;
 
+            g_layout_pass.store(0);
             ui_invoke_draw_hook(**g_draw_hook, engine);
+            if (g_layout_passes.load() >= 2) {
+                // A second run of the hook against the layout the first one produced: what it asks about other elements' sizes
+                // (`element_bounds`, popover placement, `is_new`) is this frame's. The pointer's edges and the typed text were taken by the
+                // first run (the surface cleared them as it began), and time does not advance again.
+                ui.context().discard_frame();
+                ui.surface().input().end_text_frame();
+                g_session.declared_ids.clear();
+                g_layout_pass.store(1);
+                ui.begin_frame(viewport, 0.0f);
+                ui_invoke_draw_hook(**g_draw_hook, engine);
+            }
 
             reset_session();
 
@@ -663,6 +678,55 @@ namespace sturdy_rs::ui {
         return {size.x, size.y};
     }
 
+    namespace {
+        /// The layout-relevant part of a Rust `TextStyle`: face, size, spacing, line height and how it wraps.
+        SFT::UI::TextStyle measuring_style(const UiTextStyle &style) {
+            SFT::UI::TextStyle engine_style{};
+            engine_style.font_id = static_cast<SFT::UI::FontId>(style.font_id);
+            engine_style.font_size = style.font_size;
+            engine_style.letter_spacing = style.letter_spacing;
+            engine_style.line_height = style.line_height;
+            engine_style.wrap_mode = style.wrap_mode == 1   ? SFT::UI::TextWrapMode::Newlines
+                                     : style.wrap_mode == 2 ? SFT::UI::TextWrapMode::None
+                                     : style.wrap_mode == 3 ? SFT::UI::TextWrapMode::Anywhere
+                                                            : SFT::UI::TextWrapMode::Words;
+            return engine_style;
+        }
+    } // namespace
+
+    std::array<float, 2> ui_measure_text_wrapped(const UiTextStyle &style, rust::Str content, float max_width) {
+        if (!g_session.open) {
+            return {0.0f, 0.0f};
+        }
+        const glm::vec2 size = g_session.context->measure_text_wrapped(measuring_style(style), std::string_view{content.data(), content.size()}, max_width);
+        return {size.x, size.y};
+    }
+
+    rust::String ui_ellipsize(const UiTextStyle &style, rust::Str content, float max_width) {
+        if (!g_session.open) {
+            return rust::String(std::string(content.data(), content.size()));
+        }
+        const std::string cut = g_session.context->ellipsize(measuring_style(style), std::string_view{content.data(), content.size()}, max_width);
+        return rust::String::lossy(cut.data(), cut.size());
+    }
+
+    bool ui_is_new(rust::Str id) { return g_session.open && g_session.context->is_new(id_of(id)); }
+
+    std::uint8_t ui_proximity(rust::Str id, float margin, rust::Str container_id) {
+        if (!g_session.open) {
+            return 0;
+        }
+        return static_cast<std::uint8_t>(g_session.context->proximity(id_of(id), margin, id_of(container_id)));
+    }
+
+    void ui_set_scroll_follow_end(rust::Str id, bool follow) {
+        if (g_session.open) {
+            g_session.context->set_scroll_follow_end(id_of(id), follow);
+        }
+    }
+
+    bool ui_take_relayout_request() { return g_session.open && g_session.context->take_relayout_request(); }
+
     std::size_t ui_hit_test_text(const UiTextStyle &style, rust::Str content, float local_x) {
         if (!g_session.open) {
             return 0;
@@ -679,6 +743,8 @@ namespace sturdy_rs::ui {
     void ui_set_hdr_paper_white_nits(float nits) noexcept { g_hdr_paper_white_nits.store(nits > 0.0f ? nits : 0.0f); }
     void ui_set_raw_pixel_layout(bool raw) noexcept { g_raw_pixel_layout.store(raw); }
     void ui_set_hit_test_fixed(bool fixed) noexcept { g_hit_test_fixed.store(fixed); }
+    void ui_set_layout_passes(std::uint8_t passes) noexcept { g_layout_passes.store(passes >= 2 ? 2 : 1); }
+    std::uint8_t ui_layout_pass() noexcept { return static_cast<std::uint8_t>(g_layout_pass.load()); }
     void ui_set_debug_view(bool enabled) noexcept { g_debug_view.store(enabled); }
     bool ui_debug_view() noexcept { return g_debug_view.load(); }
 
@@ -888,6 +954,7 @@ namespace sturdy_rs::ui {
             engine_style.line_height = style.line_height;
             engine_style.wrap_mode = style.wrap_mode == 1   ? SFT::UI::TextWrapMode::Newlines
                                      : style.wrap_mode == 2 ? SFT::UI::TextWrapMode::None
+                                     : style.wrap_mode == 3 ? SFT::UI::TextWrapMode::Anywhere
                                                             : SFT::UI::TextWrapMode::Words;
             engine_style.alignment = style.alignment == 1   ? SFT::UI::TextAlign::Center
                                      : style.alignment == 2 ? SFT::UI::TextAlign::Right
@@ -903,6 +970,8 @@ namespace sturdy_rs::ui {
             engine_style.shadow.enabled = style.shadow_enabled;
             engine_style.shadow.offset = glm::vec2{style.shadow_offset[0], style.shadow_offset[1]};
             engine_style.shadow.color = to_engine_color(style.shadow_color);
+            engine_style.synthetic_bold = style.synthetic_bold;
+            engine_style.synthetic_italic = style.synthetic_italic;
             return engine_style;
         }
 
@@ -1395,6 +1464,7 @@ namespace sturdy_rs::ui {
     }
 
     void ui_clear_svg_cache(EngineView &engine) { engine.ui_svg_cache().clear_and_unload(engine.assets()); }
+    void ui_set_svg_raster_scale(EngineView &engine, float scale) { engine.ui_svg_cache().set_raster_scale(scale); }
 
     UiSvgOutcome ui_load_svg(EngineView &engine, rust::Str path, float target_px) {
         UiSvgOutcome outcome{};
@@ -1490,7 +1560,9 @@ namespace sturdy_rs::ui {
 
     UiPointerSnapshot ui_pointer_state(const EngineView &engine) noexcept {
         const SFT::UI::UiInput &input = screen(engine).input();
-        const SFT::UI::PointerState &state = input.pointer();
+        // While a frame is open the edges it was laid out with (`frame_pointer`); `input.pointer()` has had them cleared by then, so a
+        // press read from it inside the draw hook was never visible. Between frames the pending input is what the next frame will see.
+        const SFT::UI::PointerState &state = g_session.open ? screen(engine).surface().frame_pointer() : input.pointer();
         UiPointerSnapshot snapshot{};
         snapshot.position = {state.position.x, state.position.y};
         snapshot.down = state.down;
@@ -1503,6 +1575,7 @@ namespace sturdy_rs::ui {
         } else {
             snapshot.press_position = {0.0f, 0.0f};
         }
+        snapshot.click_count = state.click_count;
         snapshot.scroll_delta = {state.scroll_delta.x, state.scroll_delta.y};
         snapshot.consumed = input.pointer_consumed();
         return snapshot;

@@ -32,7 +32,7 @@ namespace SFT::Audio {
         StopOldest, // make room by fading out the oldest instance
     };
 
-    /// A designer-facing sound: several variations, randomised volume and pitch, instance limits and a cooldown, so a hundred
+    /// A designer-facing sound: several variations, randomized volume and pitch, instance limits and a cooldown, so a hundred
     /// footsteps do not sound like one sample played a hundred times.
     struct SoundCue {
         UString name;
@@ -49,7 +49,7 @@ namespace SFT::Audio {
         CueLimit limit = CueLimit::StopOldest;
         /// Minimum time between two starts of this cue.
         f32 cooldown_seconds = 0.0f;
-        /// Base playback settings (bus, distance model, spatialisation, priority, ...); `source`, `volume` and `pitch` are
+        /// Base playback settings (bus, distance model, spatialization, priority, ...); `source`, `volume` and `pitch` are
         /// filled in by the player.
         PlayParams base;
     };

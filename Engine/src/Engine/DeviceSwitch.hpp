@@ -126,7 +126,7 @@ namespace SFT::Engine {
         /// Index into the inventory's `gpus`; valid when `ok`.
         usize gpu_index = 0;
         RHI::BackendType backend = RHI::BackendType::Vulkan;
-        /// Non-empty when the exact request could not be honoured and a fallback was chosen.
+        /// Non-empty when the exact request could not be honored and a fallback was chosen.
         string fallback_reason;
         /// Non-empty when `!ok`.
         string error;

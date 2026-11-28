@@ -620,7 +620,7 @@ namespace SFT::Async::Detail {
 
     Result<std::shared_ptr<QuicEndpoint>> QuicEndpoint::create(QuicEndpointConfig config, const udp::endpoint &bind_to) {
         std::call_once(crypto_once, [] { crypto_ready = ngtcp2_crypto_ossl_init() == 0; });
-        if (!crypto_ready) return std::unexpected(IoError{IoErrorCode::Unsupported, "ngtcp2 could not initialise its OpenSSL backend"});
+        if (!crypto_ready) return std::unexpected(IoError{IoErrorCode::Unsupported, "ngtcp2 could not initialize its OpenSSL backend"});
         std::shared_ptr<QuicEndpoint> endpoint(new QuicEndpoint(std::move(config)));
         ErrorCode ec;
         endpoint->socket_.open(bind_to.protocol(), ec);

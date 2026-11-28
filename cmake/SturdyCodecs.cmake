@@ -5,7 +5,7 @@
 #                                                                  with the master left ON to drop individual codecs)
 #
 # Effective values are plain (non-cache) variables so the cache keeps what the user typed. A file in a disabled format is
-# still recognised and fails with an error that names the missing codec instead of a generic decode failure.
+# still recognized and fails with an error that names the missing codec instead of a generic decode failure.
 
 option(STURDY_IMAGE_CODECS "Build the optional image codecs (WebP, AVIF, JPEG XL, JPEG 2000, TIFF, OpenEXR). PNG/JPEG/GIF/BMP/TGA/PSD/HDR/PNM stay in stb_image." ON)
 set(STURDY_IMAGE_CODEC_LIST WEBP AVIF JXL JP2 TIFF EXR)

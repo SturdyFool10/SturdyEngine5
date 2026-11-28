@@ -26,7 +26,7 @@ function(sturdy_apply_engine_optimized_profile target_name)
   endforeach()
 endfunction()
 
-# file(GLOB) honouring STURDY_GLOB_CONFIGURE_DEPENDS, so every glob in the build re-checks (or does
+# file(GLOB) honoring STURDY_GLOB_CONFIGURE_DEPENDS, so every glob in the build re-checks (or does
 # not) on the same switch. Results are sorted. Usage: sturdy_glob(<out> [RECURSE] <pattern>...)
 function(sturdy_glob out_var)
   cmake_parse_arguments(GLOB "RECURSE" "" "" ${ARGN})
@@ -136,6 +136,10 @@ function(sturdy_add_package package_name)
         "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/*.cxx"
     )
+  if(APPLE)
+    # Objective-C++ (the Metal RHI backend), compiled with ARC; see the OBJCXX language enabled in the root CMakeLists.txt.
+    list(APPEND _sturdy_source_globs "${CMAKE_CURRENT_SOURCE_DIR}/*.mm")
+  endif()
   if(STURDY_INCLUDE_HEADERS_IN_TARGETS)
     list(APPEND _sturdy_source_globs
         "${CMAKE_CURRENT_SOURCE_DIR}/*.h"

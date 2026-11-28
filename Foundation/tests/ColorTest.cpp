@@ -46,7 +46,7 @@ int main() {
         ok &= round_trips<Oklch>("Oklch", c);
     }
 
-    // An sRGB colour is inside the P3 gamut, so it must come out with a *smaller* red than in sRGB.
+    // An sRGB color is inside the P3 gamut, so it must come out with a *smaller* red than in sRGB.
     const DisplayP3 p3 = DisplayP3::from_linear(Srgb{0.8, 0.35, 0.1, 1.0}.to_linear());
     if (std::abs(p3.r - 0.745) > 0.005 || std::abs(p3.g - 0.377) > 0.005 || std::abs(p3.b - 0.178) > 0.005) {
         std::cerr << "DisplayP3 of sRGB (0.8, 0.35, 0.1) is (" << p3.r << ", " << p3.g << ", " << p3.b << ")\n";

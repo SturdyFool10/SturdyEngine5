@@ -41,9 +41,9 @@ namespace SFT::Async {
 
     namespace Detail {
         /// Reduction kernels for contiguous arithmetic data. IEEE addition is not associative, so the compiler may not
-        /// vectorise the naive loop for floating point; independent accumulators make the lanes explicit (about 10x faster on
+        /// vectorize the naive loop for floating point; independent accumulators make the lanes explicit (about 10x faster on
         /// AVX2/AVX-512 in measurements). The summation order is fixed by the data size alone, so results are repeatable.
-        /// Integers are left to the compiler, which already vectorises them.
+        /// Integers are left to the compiler, which already vectorizes them.
         template <typename T>
         [[nodiscard]] inline T sum_span(std::span<const T> values) {
             if constexpr (std::is_floating_point_v<T>) {
@@ -701,7 +701,7 @@ namespace SFT::Async {
             return true;
         }
 
-        /// For contiguous numeric sources: the leaf's elements as a span, so reductions can use vectorised kernels.
+        /// For contiguous numeric sources: the leaf's elements as a span, so reductions can use vectorized kernels.
         [[nodiscard]] auto contiguous_leaf(usize b, usize e) const
             requires requires(const Src &s, usize i) { s.contiguous(i, i); }
         {

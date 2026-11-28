@@ -27,11 +27,11 @@ for event in view.show_with(ui, "message-17", &style, &resources) { /* see Event
 | Definition lists | `Term` / `: definition` | term in `bold_font`, details indented `definition_indent` |
 | Math | `$x$` `$$x$$` | LaTeX subset (see Math below). Inline math becomes Unicode text; display math is laid out as boxes (`math_mode`). `math_hook` can replace it with text or (display only) an image |
 | Smart punctuation | `"q"` `--` `...` | **opt-in** `smart_punctuation` |
-| Alerts | `> [!NOTE]` `TIP` `IMPORTANT` `WARNING` `CAUTION` | quote with a bar in `alert_colours` and a coloured title line |
+| Alerts | `> [!NOTE]` `TIP` `IMPORTANT` `WARNING` `CAUTION` | quote with a bar in `alert_colors` and a colored title line |
 | Block quotes | `> a` `> > b` | one bar and one `quote_padding` indent per level, bars continuous through the gaps |
 | Lists | `-` `*` `+` `1.` | bullet per level from `bullets`; numbers via `number_format`/`number_suffix`; markers right-aligned in a column as wide as the list's widest |
 | Task lists | `- [ ]` `- [x]` | real check boxes (`task_glyphs` for the old ☑/☐ characters); `task_read_only`; `TaskToggled` |
-| Tables | pipes, `:---` `:---:` `---:` | per-column alignment; header background, zebra rows, padding, border colour |
+| Tables | pipes, `:---` `:---:` `---:` | per-column alignment; header background, zebra rows, padding, border color |
 | Code blocks | fenced or indented | optional built-in highlighter (languages below), language label, copy button, line numbers, max height with scroll |
 | Rules | `---` | |
 | Images | `![alt](url "title")` | the app supplies the texture (below); alt text until it arrives or on failure; an image inside a link reports the link. Inside table cells or headings an image stays its alt text |
@@ -103,13 +103,13 @@ Lists: `bullets` (`["•"]`, cycled per level), `number_format` (`Decimal`, `Low
 Tables: `table_header_background` (None = `code_background`), `table_zebra` (transparent), `table_border` (None = `rule`),
 `table_cell_padding_x` (8), `table_cell_padding_y` (4).
 
-Code: `code_padding` (10), `code_corner_radius` (6), `code_colours` (`CodeColours { keyword, string, comment, number, ty, function,
+Code: `code_padding` (10), `code_corner_radius` (6), `code_colors` (`CodeColors { keyword, string, comment, number, ty, function,
 punctuation }`), `highlight_code` (false; uses the built-in highlighter when `code_colorizer` is None), `code_language_label`,
 `code_copy_button`, `code_line_numbers`, `code_max_height` (all off/None).
 
 Scripts: `script_scale` (0.7), `superscript_shift` (0.35), `subscript_shift` (-0.15).
 
-Other: `alert_colours` (`AlertColours { note, tip, important, warning, caution }`), `script_scale` (0.7), `math_colour`, `task_read_only`,
+Other: `alert_colors` (`AlertColors { note, tip, important, warning, caution }`), `script_scale` (0.7), `math_color`, `task_read_only`,
 `task_accent`, `task_box_size` (16), `image_max_height` (400), `image_upscale` (false).
 
 ## Using it anywhere
@@ -146,8 +146,8 @@ overbar, limits above and below `\sum`/`\lim`, matrices in columns, delimiters s
 operators and relations, arrows, `^ _ '`, `\frac \dfrac \tfrac \binom`, `\sqrt[n]{}`, big operators, named functions, `\hat \bar \vec \dot \ddot \tilde
 \overline \underline`, `\left..\right`, `\text`, `\mathbb \mathcal \mathfrak \mathbf \mathrm \mathsf \mathtt \mathit`, spacing, `matrix pmatrix bmatrix
 Bmatrix vmatrix Vmatrix cases aligned align array`. Unknown commands show as written; a formula that does not parse shows its source. Nesting
-is capped at 48 levels. `tex::to_runs` is the inline form for text that can shift runs from the baseline (`e^{i\pi}` is `e` plus a raised `iπ`). `MathMode::{Source, Unicode, Layout}` picks the Markdown behaviour (`Layout` default: inline as text with raised/lowered runs, display as boxes; `Unicode`: one line of Unicode text). The box layout
-places nested boxes by centred alignment, an approximation of TeX's baseline rules.
+is capped at 48 levels. `tex::to_runs` is the inline form for text that can shift runs from the baseline (`e^{i\pi}` is `e` plus a raised `iπ`). `MathMode::{Source, Unicode, Layout}` picks the Markdown behavior (`Layout` default: inline as text with raised/lowered runs, display as boxes; `Unicode`: one line of Unicode text). The box layout
+places nested boxes by centered alignment, an approximation of TeX's baseline rules.
 
 ## Text layout (superscript, subscript, wrapping)
 
@@ -162,7 +162,7 @@ a resize shows the old wrapping for one frame. Breaks are cached per paragraph (
 
 ## Links, selection and text metrics
 
-* **Hover, pressed, tooltips, context menu.** `link_hover` and `link_pressed` colour the link under the pointer (`link_pressed` while the button is
+* **Hover, pressed, tooltips, context menu.** `link_hover` and `link_pressed` color the link under the pointer (`link_pressed` while the button is
   down), `link_underline` can be `OnHover`, `link_underline_style` (`Solid`, `Dashed`, `Dotted`, `Double`), `link_underline_thickness` and
   `link_underline_color` shape the line, and `link_tooltips` shows a link's title after the pointer rests on it. Events: `LinkHovered(Option<url>)`
   when the pointer moves onto or off a link and `LinkContext { url, x, y }` on a right-click (position in layout pixels, for your menu).
@@ -171,19 +171,19 @@ a resize shows the old wrapping for one frame. Breaks are cached per paragraph (
   start of the last; `selected_text()` returns it (blocks separated by a blank line, table cells by a newline) and Ctrl+C with such a selection
   reports `CopySelection(text)` for the app to put on the clipboard (a selection inside one block is copied by the block). `clear_selection()` clears.
 * **Text metrics.** `line_height`/`code_line_height` (pixels, 0 = the font's own; a heading's line scales with its text) and `letter_spacing`
-  (pixels after every glyph, honoured by measuring, wrapping and hit-testing) are engine text features: `TextEditStyle::{line_height,
+  (pixels after every glyph, honored by measuring, wrapping and hit-testing) are engine text features: `TextEditStyle::{line_height,
   letter_spacing}`. The engine used to ignore `letter_spacing` in shaping.
 * **Code that does not wrap.** `code_wrap: false` keeps a line of code on one row; the block scrolls sideways (scrollbar when needed) and the
   line-number gutter stays in step. (With wrapping on, the gutter still drifts on wrapped lines.)
 * **Wrap points** follow the Unicode line-breaking rules (UAX #14), so CJK text and hyphens break where they should, not only at spaces.
-* The engine caches a text block's spans per text; a changed colour for the same text (a hover, a theme switch) used to be ignored.
+* The engine caches a text block's spans per text; a changed color for the same text (a hover, a theme switch) used to be ignored.
   `TextEditStyle::highlighter_revision` (the FFI fingerprints the spans) now invalidates the cache.
 
 ## Live preview, culling and layout details
 
 * **Live preview editor** (`MarkdownEditor::show_live`): the whole document is one editable text drawn with spans from `markdown::live_spans(source,
-  &style, reveal_ranges, reveal_all)`: headings large, bold/italic runs, coloured links, code in the mono font with the built-in highlighter's
-  colours, quotes muted, scripts raised. The markup characters (`#`, `**`, `[`, `](url)`, fences, `>`, `$`) are `RichSpan::hidden`
+  &style, reveal_ranges, reveal_all)`: headings large, bold/italic runs, colored links, code in the mono font with the built-in highlighter's
+  colors, quotes muted, scripts raised. The markup characters (`#`, `**`, `[`, `](url)`, fences, `>`, `$`) are `RichSpan::hidden`
   (no room, no drawing, still in the text, so caret, selection, clipboard and undo work on the source) except in the ranges the app reveals, where they
   are dimmed. `RevealPolicy` decides: `ActiveBlock` (default), `ActiveLine`, `All`, `Nothing`, or `Custom(|view, caret_byte| ranges)`; a selection
   always reveals the lines it touches. Images, tables and display math show as source in this mode (`show` is the block-by-block mode that renders them).
@@ -210,4 +210,4 @@ a resize shows the old wrapping for one frame. Breaks are cached per paragraph (
   runs, and the live editor shows both as source. An "inline object" span (reserve a size, emit an element) is the engine change that would allow it.
 * **Text blocks do not flow together.** Each block is its own text area, so selection across blocks is simulated (above).
 
-`Ui::rich_text` always word-wraps; use `Ui::rich_text_wrapping` (which honours `TextInputStyle::wrap_lines`) for text that must stay on one row, as non-wrapping code does.
+`Ui::rich_text` always word-wraps; use `Ui::rich_text_wrapping` (which honors `TextInputStyle::wrap_lines`) for text that must stay on one row, as non-wrapping code does.

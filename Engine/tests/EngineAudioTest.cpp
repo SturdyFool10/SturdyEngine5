@@ -128,7 +128,7 @@ int main() {
         source.loop = true;
         source.spatial = false;
         const Heard heard = frame(world, source, glm::mat4{1.0f}, listener);
-        check(heard.left > 0.0 && std::fabs(heard.left - heard.right) < heard.left * 0.05, "a 2D sound is centred");
+        check(heard.left > 0.0 && std::fabs(heard.left - heard.right) < heard.left * 0.05, "a 2D sound is centered");
     }
 
     // Acoustics run on a worker: a slow provider must not stretch the frame, and its answer must still arrive.

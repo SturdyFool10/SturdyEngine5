@@ -30,7 +30,7 @@ namespace SFT::WindowManager {
         BackdropNone,
         /// Windows 10+: `SetWindowCompositionAttribute` accent policy, blur-behind (`ACCENT_ENABLE_BLURBEHIND`).
         AccentBlur,
-        /// Windows 10 1803+: accent policy acrylic (`ACCENT_ENABLE_ACRYLICBLURBEHIND`) with a tint colour. The
+        /// Windows 10 1803+: accent policy acrylic (`ACCENT_ENABLE_ACRYLICBLURBEHIND`) with a tint color. The
         /// fallback for Windows versions that predate system backdrops.
         AccentAcrylic,
         /// Windows 11: window corner rounding (`DWMWA_WINDOW_CORNER_PREFERENCE`).
@@ -40,7 +40,7 @@ namespace SFT::WindowManager {
         /// Whole-window opacity (`WindowEffectOptions::opacity`): `SetLayeredWindowAttributes` on Windows,
         /// `NSWindow.alphaValue` on macOS, `_NET_WM_WINDOW_OPACITY` on X11, `wp_alpha_modifier_v1` on Wayland.
         Opacity,
-        /// Windows: turn off DWM's minimise/maximise/restore animations for this window
+        /// Windows: turn off DWM's minimize/maximize/restore animations for this window
         /// (`DWMWA_TRANSITIONS_FORCEDISABLED`).
         TransitionsDisabled,
         /// macOS: the title bar draws no background of its own (`titlebarAppearsTransparent`).
@@ -218,7 +218,7 @@ namespace SFT::WindowManager {
         /// Physical pixels per logical pixel (X11 blur regions are in device pixels).
         f32 pixel_scale = 1.0f;
 
-        /// `AccentBlur` / `AccentAcrylic`: tint colour, ARGB (`AccentAcrylic` honours the alpha channel as its
+        /// `AccentBlur` / `AccentAcrylic`: tint color, ARGB (`AccentAcrylic` honors the alpha channel as its
         /// tint opacity; `AccentBlur` ignores it).
         u32 tint_argb = 0;
         /// `AccentBlur` / `AccentAcrylic`: draw the window border on these sides (accent-policy flag bits).
@@ -300,6 +300,22 @@ namespace SFT::WindowManager {
             return WindowEffect{WindowEffectKind::Blur, enabled, 0, LinuxBlurProtocol::KdeBlur};
         }
 
+        /// macOS: a vibrancy view with a fixed light or dark look whatever the system theme is (a "light" or "dark" material). AppKit's
+        /// semantic materials all follow the appearance, so this is `WindowBackground` with the appearance forced to the vibrant light or
+        /// vibrant dark one, which is what the deprecated Light/Dark materials amounted to. Not built or run on macOS from here.
+        [[nodiscard]] static constexpr WindowEffect mac_light(bool enabled = true) noexcept {
+            WindowEffect effect{WindowEffectKind::VisualEffect, enabled, 0, LinuxBlurProtocol::Automatic};
+            effect.options.mac_material = MacVisualEffectMaterial::WindowBackground;
+            effect.options.mac_appearance = MacAppearance::VibrantLight;
+            return effect;
+        }
+        /// The dark counterpart of `mac_light`.
+        [[nodiscard]] static constexpr WindowEffect mac_dark(bool enabled = true) noexcept {
+            WindowEffect effect{WindowEffectKind::VisualEffect, enabled, 0, LinuxBlurProtocol::Automatic};
+            effect.options.mac_material = MacVisualEffectMaterial::WindowBackground;
+            effect.options.mac_appearance = MacAppearance::VibrantDark;
+            return effect;
+        }
         /// Performs the acrylic operation for `WindowEffect` using the supplied arguments.
         ///
         /// @param enabled Whether the associated behavior is enabled.
@@ -489,5 +505,10 @@ namespace SFT::WindowManager {
             return succeeded();
         }
     };
+
+    static_assert(WindowEffect::mac_light().options.mac_appearance == MacAppearance::VibrantLight &&
+                      WindowEffect::mac_dark().options.mac_appearance == MacAppearance::VibrantDark &&
+                      WindowEffect::mac_dark().kind == WindowEffectKind::VisualEffect,
+                  "the fixed light and dark materials are vibrancy views with a forced appearance");
 
 } // namespace SFT::WindowManager

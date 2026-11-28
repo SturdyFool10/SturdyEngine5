@@ -213,7 +213,7 @@ namespace {
             check(get("/static/index.html", {}).value().status == 200, "plain file lookup still works");
         }
 
-        // ---- client behaviour ----
+        // ---- client behavior ----
         {
             auto followed = get("/redirect/3").value();
             check(followed.body == "arrived" && followed.final_url == base + "/redirect/0", "redirects are followed");

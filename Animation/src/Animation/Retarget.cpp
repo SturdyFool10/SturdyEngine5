@@ -32,7 +32,7 @@ namespace SFT::Animation {
         return true;
     }
 
-    // ---- name normalisation ----------------------------------------------------------------
+    // ---- name normalization ----------------------------------------------------------------
 
     namespace {
 

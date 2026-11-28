@@ -119,7 +119,7 @@ int main() {
             results[k] = rig.position();
         }
         // The springs are solved in closed form, so a constant aim gives the same answer however the time is sliced.
-        check(near(results[0], results[1], 1e-3f) && near(results[1], results[2], 1e-3f), "0.5 s of motion agrees to a millimetre across 30 / 60 / 240 Hz frames");
+        check(near(results[0], results[1], 1e-3f) && near(results[1], results[2], 1e-3f), "0.5 s of motion agrees to a millimeter across 30 / 60 / 240 Hz frames");
     }
 
     // Determinism: identical inputs, identical pose (including the wander).
@@ -202,7 +202,7 @@ int main() {
             previous = rig.orientation();
         }
         check(max_angle > glm::radians(0.05f) && max_angle < glm::radians(1.2f), "the wander moves the camera a fraction of a degree");
-        check(max_offset > 0.0005f && max_offset < 0.03f, "...and a few millimetres");
+        check(max_offset > 0.0005f && max_offset < 0.03f, "...and a few millimeters");
         check(max_step < glm::radians(0.05f), "...smoothly (no frame-to-frame jumps)");
         BodyCameraRigSettings other = s;
         other.seed = 7;

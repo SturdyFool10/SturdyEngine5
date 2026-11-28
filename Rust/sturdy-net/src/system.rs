@@ -727,7 +727,7 @@ impl ThreadPool {
         check(unsafe { ffi::sturdy_pool_par_for(self.object.raw(), count, min_chunk, Some(par_trampoline::<F>), &body as *const F as *mut c_void) })
     }
 
-    /// Runs `task` on the pool and waits for it (anything it parallelises stays on the pool).
+    /// Runs `task` on the pool and waits for it (anything it parallelizes stays on the pool).
     pub fn install<F: FnOnce() + Send>(&self, task: F) -> Result<()> {
         let mut slot = Some(task);
         check(unsafe { ffi::sturdy_pool_run(self.object.raw(), Some(task_trampoline::<F>), &mut slot as *mut Option<F> as *mut c_void) })

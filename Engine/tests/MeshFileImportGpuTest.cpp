@@ -72,7 +72,7 @@ int main() {
     auto shader = engine->assets().load_shader("Shaders/gbuffer_geometry.slang", UString{std::string_view{"mesh import shader"}});
     if (!check(shader.has_value(), "the shader must load")) return 1;
 
-    // ASCII PLY: a quad (two triangles via one 4-gon) with vertex colours and no normals.
+    // ASCII PLY: a quad (two triangles via one 4-gon) with vertex colors and no normals.
     {
         const auto ply = bytes_of(
             "ply\nformat ascii 1.0\nelement vertex 4\nproperty float x\nproperty float y\nproperty float z\n"

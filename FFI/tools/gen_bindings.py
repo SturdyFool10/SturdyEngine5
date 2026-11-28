@@ -125,7 +125,7 @@ def emit_python(api: Api) -> str:
     w(BANNER)
     w("")
     w("    import sturdy")
-    w("    lib = sturdy.load()                      # or sturdy.load('/path/to/libsturdy.so'); honours $STURDY_LIBRARY")
+    w("    lib = sturdy.load()                      # or sturdy.load('/path/to/libsturdy.so'); honors $STURDY_LIBRARY")
     w("    sturdy.check(lib, lib.sturdy_ecs_register_component(engine, b'game.health', 8, 4, ctypes.byref(out)))")
     w('"""')
     w("")

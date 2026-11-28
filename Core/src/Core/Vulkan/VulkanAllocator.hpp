@@ -133,6 +133,10 @@ namespace SFT::Core::Vulkan {
 
       private:
         VmaAllocator allocator_ = VK_NULL_HANDLE;
+        /// The allocator was created with `VMA_ALLOCATOR_CREATE_EXT_MEMORY_PRIORITY_BIT` (the device enabled `VK_EXT_memory_priority`): large
+        /// render targets get their own allocation at the highest priority, so under memory pressure the OS evicts textures and buffers
+        /// before the targets every frame draws into.
+        bool memory_priority_ = false;
     };
 
 } // namespace SFT::Core::Vulkan

@@ -11,7 +11,7 @@ pub use crate::widgets::LineStyle;
 /// A texture the application loaded for an image the document asked for (see [`MarkdownEvent::ImageRequested`](super::MarkdownEvent)).
 pub type ImageHandle = RendererTextureHandle;
 
-/// One coloured range of a code block (character offsets into the block's text).
+/// One colored range of a code block (character offsets into the block's text).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CodeSpan {
     pub start: usize,
@@ -19,8 +19,8 @@ pub struct CodeSpan {
     pub color: Vec4,
 }
 
-/// Colours the code in fenced code blocks: called with the fence's language (may be empty) and the code, returns the
-/// coloured ranges. [`MarkdownHighlighter`](super::MarkdownHighlighter) is a ready-made one; plug in `syntect` (or anything) here:
+/// Colors the code in fenced code blocks: called with the fence's language (may be empty) and the code, returns the
+/// colored ranges. [`MarkdownHighlighter`](super::MarkdownHighlighter) is a ready-made one; plug in `syntect` (or anything) here:
 ///
 /// ```ignore
 /// style.code_colorizer = Some(CodeColorizer::new(|language, code| my_syntect_spans(language, code)));
@@ -263,9 +263,9 @@ pub enum LinkUnderline {
     OnHover,
 }
 
-/// Colours of the token kinds the built-in highlighter distinguishes.
+/// Colors of the token kinds the built-in highlighter distinguishes.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct CodeColours {
+pub struct CodeColors {
     pub keyword: Vec4,
     pub string: Vec4,
     pub comment: Vec4,
@@ -276,7 +276,7 @@ pub struct CodeColours {
     pub punctuation: Vec4,
 }
 
-impl Default for CodeColours {
+impl Default for CodeColors {
     fn default() -> Self {
         Self {
             keyword: Vec4::new(0.78, 0.52, 0.92, 1.0),
@@ -290,9 +290,9 @@ impl Default for CodeColours {
     }
 }
 
-/// The accent colour of each GitHub-style alert (`> [!NOTE]`).
+/// The accent color of each GitHub-style alert (`> [!NOTE]`).
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct AlertColours {
+pub struct AlertColors {
     pub note: Vec4,
     pub tip: Vec4,
     pub important: Vec4,
@@ -300,7 +300,7 @@ pub struct AlertColours {
     pub caution: Vec4,
 }
 
-impl Default for AlertColours {
+impl Default for AlertColors {
     fn default() -> Self {
         Self {
             note: Vec4::new(0.35, 0.60, 0.98, 1.0),
@@ -345,16 +345,16 @@ impl Default for MarkdownResources {
     }
 }
 
-/// Fonts, colours and spacing of a [`MarkdownView`](super::MarkdownView). Every field added after the first release defaults to the
+/// Fonts, colors and spacing of a [`MarkdownView`](super::MarkdownView). Every field added after the first release defaults to the
 /// original look (or is a feature that is opt-in).
 #[derive(Debug, Clone, PartialEq)]
 pub struct MarkdownStyle {
     // -- Original fields -------------------------------------------------------------------------------------------------------------
-    /// Colours fenced code blocks; `None` draws them in the plain text colour (or with the built-in highlighter, see `highlight_code`).
+    /// Colors fenced code blocks; `None` draws them in the plain text color (or with the built-in highlighter, see `highlight_code`).
     pub code_colorizer: Option<CodeColorizer>,
     pub text: Vec4,
     pub muted: Vec4,
-    /// Normal link colour.
+    /// Normal link color.
     pub link: Vec4,
     pub code_background: Vec4,
     pub quote_bar: Vec4,
@@ -413,18 +413,18 @@ pub struct MarkdownStyle {
     pub list_marker_font: Option<u16>,
 
     // -- Links -----------------------------------------------------------------------------------------------------------------------
-    /// Colour of a link whose URL was already clicked in this view; `None` keeps `link`.
+    /// Color of a link whose URL was already clicked in this view; `None` keeps `link`.
     pub link_visited: Option<Vec4>,
     pub link_underline: LinkUnderline,
-    /// Colour of a link under the pointer; `None` keeps `link`.
+    /// Color of a link under the pointer; `None` keeps `link`.
     pub link_hover: Option<Vec4>,
-    /// Colour of a link while the pointer is held down on it; `None` keeps `link_hover`.
+    /// Color of a link while the pointer is held down on it; `None` keeps `link_hover`.
     pub link_pressed: Option<Vec4>,
     /// Solid, dashed, dotted or double.
     pub link_underline_style: LineStyle,
     /// Underline thickness in pixels; 0 picks one from the font size.
     pub link_underline_thickness: f32,
-    /// Underline colour; `None` uses the link's own colour.
+    /// Underline color; `None` uses the link's own color.
     pub link_underline_color: Option<Vec4>,
     /// Show a link's title (`[a](url "title")`) in a tooltip after the pointer rests on it.
     pub link_tooltips: bool,
@@ -456,7 +456,7 @@ pub struct MarkdownStyle {
     pub table_header_background: Option<Vec4>,
     /// Background of every second body row; transparent for none.
     pub table_zebra: Vec4,
-    /// Border colour; `None` keeps `rule`.
+    /// Border color; `None` keeps `rule`.
     pub table_border: Option<Vec4>,
     pub table_cell_padding_x: u16,
     pub table_cell_padding_y: u16,
@@ -464,9 +464,9 @@ pub struct MarkdownStyle {
     // -- Code ------------------------------------------------------------------------------------------------------------------------
     pub code_padding: u16,
     pub code_corner_radius: f32,
-    /// Colours of the built-in highlighter.
-    pub code_colours: CodeColours,
-    /// Colours fenced code with [`MarkdownHighlighter`](super::MarkdownHighlighter) when `code_colorizer` is `None`.
+    /// Colors of the built-in highlighter.
+    pub code_colors: CodeColors,
+    /// Colors fenced code with [`MarkdownHighlighter`](super::MarkdownHighlighter) when `code_colorizer` is `None`.
     pub highlight_code: bool,
     pub code_language_label: bool,
     pub code_copy_button: bool,
@@ -480,18 +480,18 @@ pub struct MarkdownStyle {
     pub code_max_height: Option<f32>,
 
     // -- Alerts, scripts, tasks, images -----------------------------------------------------------------------------------------------
-    pub alert_colours: AlertColours,
+    pub alert_colors: AlertColors,
     /// Size multiplier of `^sup^`/`~sub~` runs.
     pub script_scale: f32,
     /// How far a `^superscript^` run is raised from the baseline, as a fraction of the font size.
     pub superscript_shift: f32,
     /// How far a `~subscript~` run is lowered below the baseline (negative), as a fraction of the font size.
     pub subscript_shift: f32,
-    /// Colour of inline math; `None` keeps the text colour.
-    pub math_colour: Option<Vec4>,
+    /// Color of inline math; `None` keeps the text color.
+    pub math_color: Option<Vec4>,
     /// Check boxes cannot be toggled.
     pub task_read_only: bool,
-    /// Fill colour of a checked box.
+    /// Fill color of a checked box.
     pub task_accent: Vec4,
     pub task_box_size: f32,
     pub image_max_height: f32,
@@ -505,7 +505,7 @@ pub struct MarkdownStyle {
 
 impl MarkdownStyle {
     /// Chat messages: only the inline constructs plus code blocks, quotes and lists are interpreted, newlines are kept, check boxes and links
-    /// are read-only/hover-underlined, code gets syntax colours, a language label and a copy button, and the gaps are tight.
+    /// are read-only/hover-underlined, code gets syntax colors, a language label and a copy button, and the gaps are tight.
     pub fn chat() -> Self {
         Self {
             features: MarkdownFeatures::chat(),
@@ -590,7 +590,7 @@ impl Default for MarkdownStyle {
             table_cell_padding_y: 4,
             code_padding: 10,
             code_corner_radius: 6.0,
-            code_colours: CodeColours::default(),
+            code_colors: CodeColors::default(),
             highlight_code: false,
             code_language_label: false,
             code_copy_button: false,
@@ -598,11 +598,11 @@ impl Default for MarkdownStyle {
             code_wrap: true,
             code_line_height: 0,
             code_max_height: None,
-            alert_colours: AlertColours::default(),
+            alert_colors: AlertColors::default(),
             script_scale: 0.7,
             superscript_shift: 0.35,
             subscript_shift: -0.15,
-            math_colour: None,
+            math_color: None,
             task_read_only: false,
             task_accent: link,
             task_box_size: 16.0,

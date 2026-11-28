@@ -371,6 +371,8 @@ namespace SFT::Core::Vulkan {
         /// @return Returns the successful result/status when the operation completes; the type-specific error state describes a failure.
         /// @note Normal failures are returned through the type-specific error/status state; invalid input/state and underlying backend or resource failures are reported there when detected.
         [[nodiscard]] rhi::RhiResult write_buffer(rhi::BufferHandle buffer, u64 offset, span<const std::byte> data) override;
+        /// Several writes with one staging buffer, one submission and one wait for all that need staging.
+        [[nodiscard]] rhi::RhiResult write_buffers(span<const rhi::BufferWrite> writes) override;
         /// Maps buffer for access.
         ///
         /// @param buffer Buffer used or affected by the operation.
@@ -669,6 +671,25 @@ namespace SFT::Core::Vulkan {
             VulkanFence fence;
         };
 
+        /// A device-local upload that has been submitted and not yet seen to finish: what keeps it alive (its staging buffer and the command
+        /// pool its commands were recorded from) until the upload timeline reaches `value`, and where it writes (so destroying one of those
+        /// buffers can wait for it).
+        struct PendingUpload {
+            u64 value = 0;
+            UploadResources resources;
+            VulkanBuffer staging;
+            VulkanCommandBuffer command_buffer; // freed only once the GPU is done with it
+            vector<VkBuffer> destinations;
+        };
+        /// Uploads to device-local buffers do not make the CPU wait. Each is submitted signalling the next value of one timeline semaphore;
+        /// every later queue submission (`submit`) waits for the latest value, which orders the copy before whatever uses its result on any
+        /// queue, and finished uploads are reclaimed by polling the semaphore.
+        struct UploadState {
+            VulkanSemaphore timeline;
+            u64 issued = 0;
+            vector<PendingUpload> pending;
+        };
+
         struct RenderBundleRecord {
             VulkanCommandPool pool;
             VulkanCommandBuffer command_buffer;
@@ -858,6 +879,18 @@ namespace SFT::Core::Vulkan {
         /// @return Returns the successful result/status when the operation completes; the type-specific error state describes a failure.
         /// @note Normal failures are returned through the type-specific error/status state; invalid input/state and underlying backend or resource failures are reported there when detected.
         [[nodiscard]] rhi::RhiResult upload_via_staging(VulkanBuffer &destination, u64 offset, span<const std::byte> data);
+        /// One destination range of `upload_regions_via_staging`.
+        struct StagedRegion {
+            VulkanBuffer *destination = nullptr;
+            u64 offset = 0;
+            span<const std::byte> data{};
+        };
+        /// Copies every region through a single staging buffer in one submission and waits once.
+        [[nodiscard]] rhi::RhiResult upload_regions_via_staging(span<const StagedRegion> regions);
+        /// Recycles the uploads the GPU has finished (polls the timeline). Cheap when none are pending.
+        void reclaim_completed_uploads() noexcept;
+        /// Blocks until every pending upload that writes `buffer` has finished; a no-op when none does.
+        void settle_uploads_to(VkBuffer buffer) noexcept;
 
 
         /// Acquires upload resources.
@@ -946,6 +979,12 @@ namespace SFT::Core::Vulkan {
 
 
         Async::Mutex<vector<UploadResources>> upload_pool_;
+        Async::Mutex<UploadState> upload_state_;
+        /// Last timeline value issued, and the last one known to have finished: lock-free reads for `submit`, which only has to look at the
+        /// semaphore when uploads are outstanding.
+        std::atomic<u64> upload_issued_{0};
+        std::atomic<u64> upload_completed_{0};
+        std::atomic<VkSemaphore> upload_timeline_handle_{VK_NULL_HANDLE};
 
 
         Async::Mutex<std::unordered_map<u32, vector<CommandBufferRecord>>> command_buffer_free_list_;

@@ -9,7 +9,7 @@ import sturdy_common;
 struct DofConstants {
     // full width, full height, half width, half height
     uint4 extents;
-    // depth linearisation a, b (view depth = a / (b - device depth)), focus distance, blur scale (pixels)
+    // depth linearization a, b (view depth = a / (b - device depth)), focus distance, blur scale (pixels)
     float4 depth;
     // max blur diameter (full-resolution pixels), blade count, blade rotation (radians), near field enabled (1 / 0)
     float4 lens;

@@ -62,7 +62,7 @@ namespace SFT::Audio {
 
         // ---- PCM family
         SampleFormat sample_format = SampleFormat::Int16;
-        /// Add triangular dither when reducing to 16 bits or fewer (hides quantisation distortion at low levels).
+        /// Add triangular dither when reducing to 16 bits or fewer (hides quantization distortion at low levels).
         bool dither = true;
 
         // ---- lossy and compressed
@@ -111,7 +111,7 @@ namespace SFT::Audio {
         [[nodiscard]] virtual u64 frames_written() const = 0;
     };
 
-    /// What a backend gets once the front end has normalised options (rate/channel conversion is done by the front end).
+    /// What a backend gets once the front end has normalized options (rate/channel conversion is done by the front end).
     struct EncoderConfig {
         std::filesystem::path path;
         u32 channels = 2;

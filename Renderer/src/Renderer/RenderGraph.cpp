@@ -27,7 +27,7 @@ namespace SFT::Renderer {
         const UString render_graph_blit_label{"render graph blit"_ustr};
         const UString render_graph_copy_label{"render graph copy"_ustr};
 
-        /// Renders graph labelled error using the current rendering state.
+        /// Renders graph labeled error using the current rendering state.
         ///
         /// @param operation `operation` value used by the operation.
         /// @param label `label` value used by the operation.
@@ -35,7 +35,7 @@ namespace SFT::Renderer {
         ///
         /// @return Returns the value produced by the operation.
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
-        [[nodiscard]] string render_graph_labelled_error(
+        [[nodiscard]] string render_graph_labeled_error(
             const ustr &operation, const UString &label, const string &error) {
             UString message{operation};
             message.append(" '"_ustr);
@@ -1809,7 +1809,7 @@ void RenderGraph::reset() noexcept {
             if (!render_pass) {
                 return Core::graphics_backend_error(
                     Core::GraphicsBackendErrorCode::OperationFailed,
-                    render_graph_labelled_error("begin render graph pass"_ustr, pass.label_, render_pass.error().message));
+                    render_graph_labeled_error("begin render graph pass"_ustr, pass.label_, render_pass.error().message));
             }
 
             if (pass.execute_) {
@@ -1927,7 +1927,7 @@ void RenderGraph::reset() noexcept {
             if (!compute_pass) {
                 return Core::graphics_backend_error(
                     Core::GraphicsBackendErrorCode::OperationFailed,
-                    render_graph_labelled_error("begin render graph compute pass"_ustr, pass.label_, compute_pass.error().message));
+                    render_graph_labeled_error("begin render graph compute pass"_ustr, pass.label_, compute_pass.error().message));
             }
 
             if (pass.execute_) {
@@ -2117,7 +2117,7 @@ void RenderGraph::reset() noexcept {
                 if (!texture_handle) {
                     return Core::graphics_backend_error(
                         Core::GraphicsBackendErrorCode::OperationFailed,
-                        render_graph_labelled_error("create render graph transient texture"_ustr,
+                        render_graph_labeled_error("create render graph transient texture"_ustr,
                                                     pending_slot.label, texture_handle.error().message));
                 }
 
@@ -2132,7 +2132,7 @@ void RenderGraph::reset() noexcept {
                     device.destroy_texture(*texture_handle);
                     return Core::graphics_backend_error(
                         Core::GraphicsBackendErrorCode::OperationFailed,
-                        render_graph_labelled_error("create render graph transient texture view"_ustr,
+                        render_graph_labeled_error("create render graph transient texture view"_ustr,
                                                     pending_slot.label, view_handle.error().message));
                 }
 

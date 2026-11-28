@@ -341,6 +341,7 @@ namespace SFT::UI {
             if (!multiline) {
                 typed = Detail::strip_newlines(typed);
             }
+            typed = Detail::filter_typed(features.input_filter, text_, selection_min(), selection_max(), caret_, typed);
             if (!typed.empty()) {
                 insert(typed);
                 result.changed = true;
@@ -439,6 +440,7 @@ namespace SFT::UI {
                     if (!multiline) {
                         pasted = Detail::strip_newlines(pasted);
                     }
+                    pasted = Detail::filter_typed(features.input_filter, text_, selection_min(), selection_max(), caret_, pasted);
                     if (!pasted.empty()) {
                         insert(pasted);
                         result.changed = true;
@@ -539,6 +541,69 @@ namespace SFT::UI {
         return phase < blink_seconds;
     }
 
+    namespace Detail {
+        bool filter_accepts(TextInputFilter filter, std::string_view text) noexcept {
+            if (filter == TextInputFilter::Any) {
+                return true;
+            }
+            usize i = 0;
+            const bool signed_value = filter == TextInputFilter::Integer || filter == TextInputFilter::Decimal;
+            if (signed_value && i < text.size() && text[i] == '-') {
+                ++i;
+            }
+            bool seen_point = false;
+            for (; i < text.size(); ++i) {
+                const char c = text[i];
+                const bool digit = c >= '0' && c <= '9';
+                switch (filter) {
+                    case TextInputFilter::Integer:
+                    case TextInputFilter::UnsignedInteger:
+                        if (!digit) return false;
+                        break;
+                    case TextInputFilter::Decimal:
+                    case TextInputFilter::UnsignedDecimal:
+                        if (c == '.' && !seen_point) {
+                            seen_point = true;
+                        } else if (!digit) {
+                            return false;
+                        }
+                        break;
+                    case TextInputFilter::Hex:
+                        if (!(digit || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))) return false;
+                        break;
+                    case TextInputFilter::Any: break;
+                }
+            }
+            return true;
+        }
+
+        UString filter_typed(TextInputFilter filter, const UString &current, usize selection_begin, usize selection_end, usize caret,
+                             const UString &typed) {
+            if (filter == TextInputFilter::Any) {
+                return typed;
+            }
+            // The text with the selection removed, and where the caret then sits.
+            const usize begin = std::min(selection_begin, current.size());
+            const usize end = std::min(std::max(selection_end, begin), current.size());
+            std::string kept = current.substr(0, begin).cpp_string() + current.substr(end, current.size() - end).cpp_string();
+            usize at = end > begin ? begin : std::min(caret, current.size());
+            std::string accepted;
+            for (usize k = 0; k < typed.size(); ++k) {
+                const std::string one = typed.substr(k, 1).cpp_string();
+                // Candidate: the text so far with this character inserted at the caret (scalar position `at`).
+                const UString head = UString{kept}.substr(0, at);
+                const UString tail = UString{kept}.substr(at, UString{kept}.size() - at);
+                const std::string candidate = head.cpp_string() + one + tail.cpp_string();
+                if (filter_accepts(filter, candidate)) {
+                    kept = candidate;
+                    accepted += one;
+                    ++at;
+                }
+            }
+            return UString{accepted};
+        }
+    } // namespace Detail
+
     /// Performs the highlighted spans operation for `UI` using the supplied arguments.
     ///
     /// @param highlighter `highlighter` value used by the operation.
@@ -560,12 +625,21 @@ namespace SFT::UI {
     }
 
     void TextEditState::store_visual_layout(usize paragraph_start, VisualLayout layout) const {
-        visual_layouts_[paragraph_start] = std::move(layout);
+        // A flat vector sorted by paragraph start: the paragraphs of one text are visited in order every frame, so the lookups walk
+        // memory forward instead of chasing the nodes of a tree. A reference returned by `visual_layout` is valid until the next store.
+        const auto at = std::lower_bound(visual_layouts_.begin(), visual_layouts_.end(), paragraph_start,
+                                         [](const auto &entry, usize start) { return entry.first < start; });
+        if (at != visual_layouts_.end() && at->first == paragraph_start) {
+            at->second = std::move(layout);
+        } else {
+            visual_layouts_.insert(at, {paragraph_start, std::move(layout)});
+        }
     }
 
     const TextEditState::VisualLayout *TextEditState::visual_layout(usize paragraph_start) const {
-        const auto found = visual_layouts_.find(paragraph_start);
-        return found == visual_layouts_.end() ? nullptr : &found->second;
+        const auto at = std::lower_bound(visual_layouts_.begin(), visual_layouts_.end(), paragraph_start,
+                                         [](const auto &entry, usize start) { return entry.first < start; });
+        return at != visual_layouts_.end() && at->first == paragraph_start ? &at->second : nullptr;
     }
 
     /// Performs the word boundary before operation for `UI` using the supplied arguments.
@@ -694,7 +768,7 @@ namespace SFT::UI::Detail {
         return UString{widget_id.cpp_string() + "#vl" + std::to_string(paragraph_offset) + "." + std::to_string(row)};
     }
 
-    /// The font, size and colour a run draws with: the widget's own, overridden by the span covering it.
+    /// The font, size and color a run draws with: the widget's own, overridden by the span covering it.
     TextStyle run_text_style(const TextEditStyle &style, const RichTextSpan *span, TextWrapMode wrap) {
         const f32 font_scale = span != nullptr ? span->font_size_scale : 1.0f;
         TextStyle out{
@@ -706,6 +780,10 @@ namespace SFT::UI::Detail {
             .line_height = style.line_height,
             .wrap_mode = wrap,
         };
+        if (span != nullptr) {
+            out.synthetic_bold = span->bold;
+            out.synthetic_italic = span->italic;
+        }
         if (span != nullptr && (span->underline || span->strikethrough)) {
             TextDecorationLine lines = TextDecorationLine::None;
             if (span->underline) {
@@ -760,7 +838,7 @@ namespace SFT::UI::Detail {
         return scalars;
     }
 
-    /// One span-style piece of a paragraph: a range drawn in one font, size and colour.
+    /// One span-style piece of a paragraph: a range drawn in one font, size and color.
     struct StylePiece {
         usize start = 0;
         usize end = 0;
@@ -1154,6 +1232,50 @@ namespace SFT::UI::Detail {
             ctx.text(placeholder.as_ustr(), TextStyle{.color = style.placeholder_color, .font_id = style.font_id,
                                                       .font_size = style.font_size});
         }
+    }
+
+    f32 text_row_height(const TextEditStyle &style) noexcept {
+        return std::max(static_cast<f32>(style.font_size) * 1.2f, static_cast<f32>(style.line_height));
+    }
+
+    usize visual_row_count(Context &ctx, const TextEditStyle &style, const TextEditState &state, const UString &widget_id,
+                           const vector<std::pair<usize, usize>> &paragraphs) {
+        usize rows = 0;
+        const vector<RichTextSpan> &spans = state.highlighted_spans(style.highlighter, style.highlighter_revision);
+        // The width render_line wraps to: the viewport as of last frame, else the hint, else last frame's width of the first paragraph.
+        const Context::ScrollMetrics viewport = ctx.scroll_metrics(widget_id);
+        f32 available = viewport.found ? viewport.container_size.x : 0.0f;
+        if (available <= 0.0f) {
+            available = style.wrap_width_hint;
+        }
+        for (const auto &[start, length] : paragraphs) {
+            if (!style.wrap_lines || style.mask_characters || length == 0) {
+                rows += 1;
+                continue;
+            }
+            f32 width = available;
+            if (width <= 0.0f) {
+                if (const std::optional<ElementBounds> previous = ctx.element_bounds(line_element_id(widget_id, start))) {
+                    width = previous->size.x;
+                }
+            }
+            if (width <= 0.0f) {
+                rows += 1; // not laid out yet: one row now, the real count once it has a width
+                continue;
+            }
+            const UString text = state.text().substr(start, length);
+            const vector<StylePiece> pieces = style_pieces(style, spans, start, length);
+            const u64 key = layout_key(text, pieces, width);
+            const TextEditState::VisualLayout *cached = state.visual_layout(start);
+            if (cached != nullptr && cached->key == key) {
+                rows += std::max<usize>(cached->line_starts.size(), 1);
+            } else {
+                vector<usize> starts = break_lines(ctx, text, pieces, width);
+                rows += std::max<usize>(starts.size(), 1);
+                state.store_visual_layout(start, TextEditState::VisualLayout{key, std::move(starts)});
+            }
+        }
+        return rows;
     }
 
     /// Performs the hit test line scalar operation for `Detail` using the supplied arguments.

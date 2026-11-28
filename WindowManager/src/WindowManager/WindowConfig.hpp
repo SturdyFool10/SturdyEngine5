@@ -84,12 +84,12 @@ namespace SFT::WindowManager {
         WindowMode mode = WindowMode::Windowed;
         WindowGraphicsApi graphics_api = WindowGraphicsApi::None;
         /// Reverse-DNS application id (`org.example.App`): the Wayland `app_id`, X11 `WM_CLASS` and what desktop
-        /// files / Flatpak match the window to. Process-wide and read when the window system is first initialised, so
+        /// files / Flatpak match the window to. Process-wide and read when the window system is first initialized, so
         /// set it on the first window. Null = the window system's default.
         const char *app_id = nullptr;
 
-        // -- Creation-time window behaviour (the union surface; each is applied through the matching `Window` setter
-        //    right after the window exists, and one a provider cannot honour is skipped with a warning). --
+        // -- Creation-time window behavior (the union surface; each is applied through the matching `Window` setter
+        //    right after the window exists, and one a provider cannot honor is skipped with a warning). --
         bool always_on_top = false;
         bool maximized = false;
         bool minimized = false;
@@ -97,7 +97,7 @@ namespace SFT::WindowManager {
         bool focusable = true;
         /// Mouse clicks fall through the window.
         bool mouse_passthrough = false;
-        /// Unset leaves the provider's default (fullscreen windows minimise on focus loss on most systems).
+        /// Unset leaves the provider's default (fullscreen windows minimize on focus loss on most systems).
         std::optional<bool> auto_minimize_on_focus_loss;
         WindowType window_type = WindowType::Normal;
         /// A child of this window (it must outlive the child's creation, not the child); null for a top-level window.

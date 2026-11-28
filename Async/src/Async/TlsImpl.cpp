@@ -251,7 +251,7 @@ namespace SFT::Async::Detail {
         ///
         /// OpenSSL's `set_default_verify_paths()` looks where the library was *built* to look (its OPENSSLDIR), which is right for a
         /// distribution's own package and wrong for a statically linked copy that runs on any machine: there the directory does not exist
-        /// and every HTTPS request would fail verification. It still honours SSL_CERT_FILE / SSL_CERT_DIR, so those stay the override;
+        /// and every HTTPS request would fail verification. It still honors SSL_CERT_FILE / SSL_CERT_DIR, so those stay the override;
         /// after that the places distributions actually keep their bundle are tried, first hit wins.
         void load_system_trust_store(SSL_CTX *context) {
             ERR_set_mark();

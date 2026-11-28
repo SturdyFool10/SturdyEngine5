@@ -53,7 +53,7 @@ pub struct InlineLink {
 pub struct InlineText {
     /// The text without markup (`**bold**` is `bold`).
     pub text: String,
-    /// Fonts, colours, underline and strikethrough per run, in the style's terms.
+    /// Fonts, colors, underline and strikethrough per run, in the style's terms.
     pub spans: Vec<RichSpan>,
     pub links: Vec<InlineLink>,
 }

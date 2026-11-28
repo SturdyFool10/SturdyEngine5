@@ -37,18 +37,18 @@ namespace SFT::Engine {
         /// 1 = critically damped (no overshoot); below 1 the camera overshoots slightly and wobbles.
         f32 damping_ratio = 1.0f;
 
-        /// Stride length in metres: the stride rate is speed / stride_length.
+        /// Stride length in meters: the stride rate is speed / stride_length.
         f32 stride_length = 1.5f;
         /// Speed (m/s) at which the gait is at its nominal amplitude; it scales linearly up to 1.5x beyond that.
         f32 gait_reference_speed = 1.6f;
-        f32 bob_amplitude = 0.035f;  // metres, vertical, twice per stride
-        f32 sway_amplitude = 0.02f;  // metres, lateral, once per stride
+        f32 bob_amplitude = 0.035f;  // meters, vertical, twice per stride
+        f32 sway_amplitude = 0.02f;  // meters, lateral, once per stride
         f32 roll_amplitude_degrees = 0.7f;
         f32 pitch_amplitude_degrees = 0.45f;
         /// How quickly the gait fades in and out when speed changes, per second.
         f32 gait_blend_rate = 6.0f;
 
-        /// Handheld wander: rotation (degrees, about each axis) and position (metres), and how fast it drifts (hertz).
+        /// Handheld wander: rotation (degrees, about each axis) and position (meters), and how fast it drifts (hertz).
         f32 handheld_rotation_degrees = 0.18f;
         f32 handheld_position = 0.004f;
         f32 handheld_frequency_hz = 0.8f;
@@ -70,7 +70,7 @@ namespace SFT::Engine {
         /// inputs are ignored for that call.
         void update(f64 dt, const glm::vec3 &target_position, const glm::quat &target_orientation, f32 speed) noexcept;
 
-        /// Kicks the position spring (metres per second) / the rotation spring (radians per second, about the world axes).
+        /// Kicks the position spring (meters per second) / the rotation spring (radians per second, about the world axes).
         void add_translation_impulse(const glm::vec3 &velocity) noexcept;
         void add_rotation_impulse(const glm::vec3 &angular_velocity) noexcept;
 

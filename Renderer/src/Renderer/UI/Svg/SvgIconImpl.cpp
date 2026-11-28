@@ -22,14 +22,14 @@ namespace SFT::UI::Svg {
     /// @return Returns an engaged optional containing the result on success; returns `std::nullopt` when no result can be produced.
     /// @note Normal inability to produce a value is represented by an empty optional.
     namespace {
-        /// Gives every fully transparent texel the colour of the nearest covered texel (a few texels deep), so the edge
-        /// of a shape is anti-aliased by alpha alone. The rasteriser leaves transparent texels black; bilinear and mip
+        /// Gives every fully transparent texel the color of the nearest covered texel (a few texels deep), so the edge
+        /// of a shape is anti-aliased by alpha alone. The rasterizer leaves transparent texels black; bilinear and mip
         /// filtering blend those into the edge and darken (or fringe) it, which reads as a jagged, dirty outline.
-        void bleed_colour_into_transparent(std::vector<std::byte> &pixels, u32 width, u32 height) {
+        void bleed_color_into_transparent(std::vector<std::byte> &pixels, u32 width, u32 height) {
             auto *const base = reinterpret_cast<u8 *>(pixels.data());
             std::vector<u8> rgba(base, base + pixels.size());
             const auto index = [width](u32 x, u32 y) { return (static_cast<usize>(y) * width + x) * 4; };
-            // 1 where the texel holds real colour: covered ones at first, then each pass adds the ring it filled.
+            // 1 where the texel holds real color: covered ones at first, then each pass adds the ring it filled.
             std::vector<u8> known(static_cast<usize>(width) * height);
             for (usize i = 0; i < known.size(); ++i) {
                 known[i] = rgba[i * 4 + 3] != 0 ? 1 : 0;
@@ -120,7 +120,7 @@ namespace SFT::UI::Svg {
                 std::memcpy(result.rgba.data() + static_cast<usize>(row) * row_bytes,
                             src + static_cast<usize>(row) * stride, row_bytes);
             }
-            bleed_colour_into_transparent(result.rgba, width, height);
+            bleed_color_into_transparent(result.rgba, width, height);
             return result;
         }
     } // namespace

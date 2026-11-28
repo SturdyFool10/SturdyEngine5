@@ -1497,6 +1497,12 @@ namespace SFT::D3D12 {
             return;
         }
         auto &pending = parent_->graphics_bindings_.groups[index];
+        // The same group with the same dynamic offsets as already pending: nothing changes. (If it was dirty it still is and is applied at the
+        // next draw; if it was clean its descriptors are already in place. A layout change re-dirties every group on its own.) This keeps a
+        // draw loop that rebinds the frame and material groups for every object from copying their descriptors again each time.
+        if (pending.handle == group && std::equal(pending.dynamic_offsets.begin(), pending.dynamic_offsets.end(), offsets.begin(), offsets.end())) {
+            return;
+        }
         pending.handle = group;
         pending.dynamic_offsets.assign(offsets.begin(), offsets.end());
         pending.dirty = true;
@@ -2047,6 +2053,12 @@ namespace SFT::D3D12 {
             return;
         }
         auto &pending = parent_->compute_bindings_.groups[index];
+        // The same group with the same dynamic offsets as already pending: nothing changes. (If it was dirty it still is and is applied at the
+        // next draw; if it was clean its descriptors are already in place. A layout change re-dirties every group on its own.) This keeps a
+        // draw loop that rebinds the frame and material groups for every object from copying their descriptors again each time.
+        if (pending.handle == group && std::equal(pending.dynamic_offsets.begin(), pending.dynamic_offsets.end(), offsets.begin(), offsets.end())) {
+            return;
+        }
         pending.handle = group;
         pending.dynamic_offsets.assign(offsets.begin(), offsets.end());
         pending.dirty = true;

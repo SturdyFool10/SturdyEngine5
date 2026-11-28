@@ -46,7 +46,7 @@ namespace SFT::Physics {
         }
 
         // Per-bone tuning: mass fraction, the bone that continues the segment, candidate parents (first present wins),
-        // and the joint behaviour.
+        // and the joint behavior.
         struct BoneSpec {
             HumanoidBone bone;
             f32 mass_fraction;

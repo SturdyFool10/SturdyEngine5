@@ -111,9 +111,9 @@ namespace SFT::Renderer {
                                                 "Camera emulation needs the SceneHdrColor texture, but no earlier feature published it.");
         }
         // The frame was rendered `overscan` times wider than what is shown; this pass maps it back down to the
-        // un-overscanned size, which is the resolution the centre of the image keeps 1:1.
+        // un-overscanned size, which is the resolution the center of the image keeps 1:1.
         const f32 overscan = std::max(frame.settings.frame.camera_emulation.overscan, 1.0f);
-        // After a temporal upscaler the scene colour is already at the output size; only a render-sized (overscanned)
+        // After a temporal upscaler the scene color is already at the output size; only a render-sized (overscanned)
         // image is mapped back down.
         const Core::Extent2D input_extent = scene_color_extent(frame);
         const bool render_sized = input_extent == frame.module.render_extent;

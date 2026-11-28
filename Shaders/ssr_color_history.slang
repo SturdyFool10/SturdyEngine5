@@ -1,12 +1,12 @@
-// Screen-space reflections: level 0 of the lit-colour chain, written at the end of every frame for the next frame's trace.
+// Screen-space reflections: level 0 of the lit-color chain, written at the end of every frame for the next frame's trace.
 //
 // Half resolution (box-downsampled 2x), exposure divided back out (the lighting pass applies it, and reflected radiance
 // must be scene-linear), non-finite values dropped, the brightest texels clamped so one glint cannot light a room.
 //
 // The alpha channel is the *view depth of the nearest surface in the texel* (0 for sky). Next frame the trace compares it with
 // the depth of the surface a reflection ray hit, reprojected here through the motion vector: if they disagree, the hit
-// surface was not on screen at that spot last frame (it was hidden, or off-screen), so the colour stored here is not its
-// colour and the reflection is culled instead of showing something else.
+// surface was not on screen at that spot last frame (it was hidden, or off-screen), so the color stored here is not its
+// color and the reflection is culled instead of showing something else.
 import sturdy_common;
 import sturdy_lighting_data;
 import ssr_common;

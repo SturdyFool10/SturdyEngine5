@@ -1,5 +1,6 @@
 #pragma once
 
+#include <Renderer/FrameUpload.hpp>
 #include <Foundation/Foundation.hpp>
 
 #include <vector>
@@ -18,7 +19,7 @@ namespace SFT::Renderer {
 
     /// Froxel volumetric fog (`Shaders/volumetric_fog_{inject,integrate,apply}.slang`): exponential height fog with
     /// optional wind-driven noise, lit by the sun (cascaded shadows), the ambient term and every clustered local light
-    /// (spot/point shadows), temporally reprojected and composited onto the scene colour.
+    /// (spot/point shadows), temporally reprojected and composited onto the scene color.
     ///
     /// Written only against public services -- `Renderer::prepare_compute_kernel`/`record_compute_kernel`, the graph
     /// blackboard and a `HistoryTextureCache` -- so it can be fed other inputs, replaced or copied. It lights with the
@@ -54,10 +55,10 @@ namespace SFT::Renderer {
     /// The froxel grid for a render extent: tiles x, tiles y, slices, atlas columns (slices per atlas row).
     [[nodiscard]] glm::uvec4 volumetric_fog_grid(Core::Extent2D extent, const RenderSettings::VolumetricFogSettings &fog) noexcept;
 
-    /// Adds the inject, integrate and apply passes and returns the fogged scene colour. Reads `settings.frame.volumetric_fog`.
+    /// Adds the inject, integrate and apply passes and returns the fogged scene color. Reads `settings.frame.volumetric_fog`.
     [[nodiscard]] Core::RendererExpected<RenderGraphTextureHandle> add_volumetric_fog_passes(
         Renderer &renderer, RHI::RhiDevice &device, HistoryTextureCache &histories, RenderGraph &graph,
-        std::vector<RHI::BindGroupHandle> &transient_bind_groups, std::vector<RHI::BufferHandle> &transient_buffers,
+        std::vector<RHI::BindGroupHandle> &transient_bind_groups, TransientBuffers &transient_buffers,
         const VolumetricFogDescription &description, const RenderGraphSettings &settings);
 
     /// The engine's `volumetric_fog` feature (Post stage, after `scene_background`): consumes and republishes

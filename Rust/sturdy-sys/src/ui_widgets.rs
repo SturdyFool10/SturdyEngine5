@@ -7,7 +7,7 @@
 //! caret and selection, scrollbar fade, dropdown open/closed) lives in opaque C++ objects owned by
 //! Rust through `UniquePtr`; keep one per widget instance across frames.
 //!
-//! Styles cross as plain colour/number structs holding the engine's own defaults; fields the engine
+//! Styles cross as plain color/number structs holding the engine's own defaults; fields the engine
 //! has but this layer omits (composition slots, custom easing functions, highlighters) keep their
 //! defaults.
 
@@ -130,8 +130,58 @@ pub mod ffi {
         letter_spacing: u16,
         /// Height of a line of text in pixels; 0 uses the font's own.
         line_height: u16,
+        /// What may be typed or pasted: 0 anything, 1 integer, 2 unsigned integer, 3 decimal, 4 unsigned decimal, 5 hex.
+        input_filter: u8,
+        /// A text area as tall as its wrapped text needs, at least this many rows (0 = no minimum) ...
+        min_lines: u16,
+        /// ... and at most this many, scrolling inside beyond that (0 = no maximum). Both 0 leaves the height to the element.
+        max_lines: u16,
         /// The width to wrap to before the widget has been laid out once; 0 = unknown.
         wrap_width_hint: f32,
+    }
+
+    /// `SFT::UI::Context::DragInfo`: the drag in progress (or the one that ended this frame).
+    #[derive(Debug, Clone, Copy, Default)]
+    struct DragSnapshot {
+        active: bool,
+        /// The button was released this frame: the frame a drop target acts on.
+        dropped: bool,
+        payload: u64,
+        start: [f32; 2],
+        position: [f32; 2],
+        delta: [f32; 2],
+    }
+
+    /// `SFT::UI::Context::DropInfo`: what the drag in progress means for one target.
+    #[derive(Debug, Clone, Copy, Default)]
+    struct DropSnapshot {
+        over: bool,
+        dropped: bool,
+        payload: u64,
+        local: [f32; 2],
+        fraction: [f32; 2],
+    }
+
+    /// `SFT::UI::PopoverOptions`.
+    #[derive(Debug, Clone, Copy)]
+    struct PopoverOptionsDesc {
+        /// 0 bottom, 1 top, 2 right, 3 left.
+        side: u8,
+        /// 0 start, 1 center, 2 end.
+        align: u8,
+        flip: bool,
+        shift: bool,
+        gap: f32,
+        margin: f32,
+    }
+
+    /// `SFT::UI::PopoverPlacement`.
+    #[derive(Debug, Clone, Copy, Default)]
+    struct PopoverPlacementDesc {
+        position: [f32; 2],
+        side: u8,
+        flipped: bool,
+        anchored: bool,
     }
 
     /// `SFT::UI::TextInputResult` / `TextAreaResult`.
@@ -167,6 +217,9 @@ pub mod ffi {
         line_color: [f32; 4],
         /// Takes no room and draws nothing; the characters stay in the text.
         hidden: bool,
+        /// Thickened / slanted glyphs for a face with no bold / italic of its own.
+        bold: bool,
+        italic: bool,
     }
 
     /// What a `ui_rich_text` block did this frame.
@@ -289,6 +342,12 @@ pub mod ffi {
 
         type MasonryContent;
 
+        type HighlightCallback;
+
+        /// Called by `ui_rich_text_edit_live` with the text as it stands *after* this frame's typing was applied, and before the text is
+        /// laid out: the spans come back in the same frame, so the styling never trails what was typed.
+        fn highlight_run(callback: &mut HighlightCallback, text: &str) -> Vec<RichSpanDesc>;
+
         /// Called by `ui_masonry` once per item, with the item's index, while its slot is open.
         fn masonry_item_run(content: &mut MasonryContent, index: usize, engine: Pin<&mut EngineView>);
     }
@@ -321,7 +380,7 @@ pub mod ffi {
         /// `SFT::UI::ColorPickerColorSpace` as its numeric value (0 = sRGB .. 13 = OKLCH).
         fn color_picker_state_color_space(state: &ColorPickerStateBox) -> u8;
         fn color_picker_state_set_color_space(state: Pin<&mut ColorPickerStateBox>, color_space: u8);
-        /// Name of a colour space value, e.g. "sRGB".
+        /// Name of a color space value, e.g. "sRGB".
         fn color_space_name(color_space: u8) -> String;
         /// Evaluates the engine's easing curve number `kind` (see `sturdy::widgets::Easing`) at `t`.
         fn ease(kind: u8, t: f32) -> f32;
@@ -335,7 +394,7 @@ pub mod ffi {
             extents: &[f32],
             content: Box<MasonryContent>,
         ) -> bool;
-        /// Scroll behaviour of the whole UI context (wheel speed, smoothing, drag-to-scroll).
+        /// Scroll behavior of the whole UI context (wheel speed, smoothing, drag-to-scroll).
         fn ui_scroll_settings(engine: &EngineView) -> ScrollSettingsDesc;
         fn ui_set_scroll_settings(engine: Pin<&mut EngineView>, settings: &ScrollSettingsDesc);
         /// 0 = Auto (size-based), 1 = SDF, 2 = MSDF. Applies from the next frame.
@@ -446,7 +505,7 @@ pub mod ffi {
             placeholder: &str,
             enabled: bool,
         ) -> TextEditOutcome;
-        /// A read-only, wrapping, selectable block of rich text: the text in `state` drawn with `spans` (colour, font,
+        /// A read-only, wrapping, selectable block of rich text: the text in `state` drawn with `spans` (color, font,
         /// size, underline, strikethrough). Reports the character a click landed on (link hit-testing).
         fn ui_rich_text(
             engine: Pin<&mut EngineView>,
@@ -486,6 +545,35 @@ pub mod ffi {
             placeholder: &str,
             enabled: bool,
         ) -> TextEditOutcome;
+        /// `ui_rich_text_edit`, but the spans come from `highlighter` (called with the text as it is this frame, after typed input is
+        /// applied, only when the text or `revision` changed) instead of a list made before the frame's input was known.
+        fn ui_rich_text_edit_live(
+            engine: Pin<&mut EngineView>,
+            desc: &UiElementDesc,
+            style: &TextEditStyleDesc,
+            scrollbar: &ScrollbarStyleDesc,
+            state: Pin<&mut TextEditStateBox>,
+            scroll_state: Pin<&mut ScrollAreaStateBox>,
+            highlighter: Box<HighlightCallback>,
+            revision: u64,
+            placeholder: &str,
+            enabled: bool,
+        ) -> TextEditOutcome;
+        // ---- interaction (see `SFT::UI::Context`): double clicks, drag and drop, tweens, popovers ----
+        fn ui_double_clicked(id: &str) -> bool;
+        fn ui_drag_source(id: &str, payload: u64);
+        fn ui_dragging(id: &str) -> bool;
+        fn ui_drag() -> DragSnapshot;
+        fn ui_drop_target(id: &str) -> DropSnapshot;
+        fn ui_set_drag_threshold(distance: f32);
+        /// `easing` is the `Easing` enum's value.
+        fn ui_tween(id: &str, target: f32, duration: f32, easing: u8) -> f32;
+        fn ui_tween_vec4(id: &str, target: [f32; 4], duration: f32, easing: u8) -> [f32; 4];
+        fn ui_tween_active(id: &str) -> bool;
+        fn ui_any_tween_active() -> bool;
+        /// Where a popover of `size` goes against the element `anchor_id` (or the pointer when it has no bounds yet), flipped and shifted
+        /// to stay inside the layout.
+        fn ui_place_popover(anchor_id: &str, size: [f32; 2], options: &PopoverOptionsDesc) -> PopoverPlacementDesc;
         fn ui_scroll_area(
             engine: Pin<&mut EngineView>,
             id: &str,
@@ -522,6 +610,15 @@ fn masonry_item_run(content: &mut MasonryContent, index: usize, engine: Pin<&mut
     if let Some(build) = content.0.get_mut(index) {
         guard("ui masonry item", move || build(engine));
     }
+}
+
+/// Holds the closure that styles an editable text from its current text; see `highlight_run`.
+pub struct HighlightCallback(pub Box<dyn FnMut(&str) -> Vec<ffi::RichSpanDesc>>);
+
+fn highlight_run(callback: &mut HighlightCallback, text: &str) -> Vec<ffi::RichSpanDesc> {
+    let mut spans = Vec::new();
+    guard("ui text highlighter", || spans = (callback.0)(text));
+    spans
 }
 
 /// Holds the closure that builds a scroll area's content, consumed by `ui_scroll_area`.

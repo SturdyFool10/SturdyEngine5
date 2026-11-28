@@ -252,7 +252,19 @@ impl PrimaryWindow<'_, '_> {
         }
     }
 
-    /// Every connected monitor.
+    /// The UI scale (1.0 = 100%) of the monitor the window is on. Kept current by the window system's events: free to ask every frame.
+    pub fn content_scale(&mut self) -> f32 {
+        ffi::window_content_scale(self.engine.view_mut())
+    }
+
+    /// The UI scale of the monitor a desktop rectangle (its center, else its biggest overlap) is on, e.g. where a window is about to be
+    /// placed. Read from the engine's cached monitor list, so it is cheap enough to ask every frame, unlike [`PrimaryWindow::displays`] on
+    /// older builds, which re-enumerated every display mode each call.
+    pub fn display_scale_at(&mut self, rect: WindowRect) -> f32 {
+        ffi::window_display_scale_at(self.engine.view_mut(), rect.x, rect.y, rect.width, rect.height)
+    }
+
+    /// Every connected monitor (from the engine's cached list, refreshed when the window system reports a change).
     pub fn displays(&mut self) -> Vec<DisplayInfo> {
         ffi::window_displays(self.engine.view_mut())
             .into_iter()
@@ -357,7 +369,7 @@ pub struct DisplayInfo {
     pub current_mode: DisplayMode,
     /// Every mode a fullscreen window may ask for on this display.
     pub modes: Vec<DisplayMode>,
-    /// Panel size in millimetres; `(0, 0)` when the provider cannot tell.
+    /// Panel size in millimeters; `(0, 0)` when the provider cannot tell.
     pub physical_size_mm: (u32, u32),
     pub orientation: DisplayOrientation,
 }
@@ -860,7 +872,7 @@ fn target_to_ffi(target: &FullscreenTarget) -> ffi::FullscreenTargetInfo {
     }
 }
 
-/// The union surface of the primary window: behaviour the providers share or back each other up on. Every method
+/// The union surface of the primary window: behavior the providers share or back each other up on. Every method
 /// reports `Err` with the provider's reason when it cannot (use [`feature`](Self::feature) to ask first).
 impl PrimaryWindow<'_, '_> {
     /// Whether, and how fully, this window supports `feature`.
@@ -999,7 +1011,7 @@ impl PrimaryWindow<'_, '_> {
         ffi::window_key_down(self.engine.view_mut(), key)
     }
 
-    /// The colour profile (ICC bytes) of the display the window is on.
+    /// The color profile (ICC bytes) of the display the window is on.
     pub fn icc_profile(&mut self) -> Result<Vec<u8>, Error> {
         let r = ffi::window_icc_profile(self.engine.view_mut());
         if r.ok { Ok(r.bytes) } else { Err(Error::new(r.error)) }

@@ -127,7 +127,7 @@ namespace SFT::Engine {
                 offer.driver_version = api.adapter.driver_version;
                 offer.api_version = api.adapter.api_version;
                 // WebGPU reports no physical device id (see WebGpuAdapter.cpp), so without one the running device
-                // is recognised by its backend, name and PCI ids.
+                // is recognized by its backend, name and PCI ids.
                 const bool matches_by_identity =
                     active_backend.has_value() && active_physical_device_id.empty() && active_adapter != nullptr &&
                     api.adapter.backend == *active_backend && api.adapter.name == active_adapter->name &&

@@ -357,7 +357,7 @@ fn configure(
     }
     if target_is_msvc() && crt_static() {
         // The static runtime (/MT) for the engine and every dependency, so the executable needs no Visual C++ runtime DLLs. The policy default makes
-        // third-party projects that ask for an old CMake version honour the variable too. Prebuilt libraries are built against the dynamic runtime;
+        // third-party projects that ask for an old CMake version honor the variable too. Prebuilt libraries are built against the dynamic runtime;
         // `sturdy_prebuilt_crt_compatible` sees this variable and builds them from source instead.
         cmd.arg("-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded").arg("-DCMAKE_POLICY_DEFAULT_CMP0091=NEW");
         // Dawn's bundled Abseil overrides the variable above with the dynamic runtime unless told otherwise (its own switch for this).

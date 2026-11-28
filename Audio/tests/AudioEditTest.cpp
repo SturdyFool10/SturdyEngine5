@@ -94,7 +94,7 @@ int main() {
         check(mixed->frames() == 48000 + 24000, "mix extends to the longer of the two");
     }
 
-    // ---- loudness and normalisation -----------------------------------------------------------------------------------------------
+    // ---- loudness and normalization -----------------------------------------------------------------------------------------------
     {
         auto quiet = tone(2, 48000, 5.0, 1000.0, 0.05f);
         auto louder = edit::gain(*quiet, 6.0f);
@@ -103,13 +103,13 @@ int main() {
         edit::NormalizeOptions options;
         options.target_lufs = -23.0f;
         const auto leveled = edit::normalize(*quiet, options);
-        check(leveled && near(measure_loudness(**leveled).integrated, -23.0, 0.1), "normalising to -23 LUFS lands on -23 LUFS");
+        check(leveled && near(measure_loudness(**leveled).integrated, -23.0, 0.1), "normalizing to -23 LUFS lands on -23 LUFS");
         const LoudnessResult m = measure_loudness(*tone(2, 48000, 3.0, 1000.0, 1.0f));
         check(m.true_peak_db >= m.sample_peak_db - 1e-6 && near(m.sample_peak_db, 0.0, 0.05), "peak readings");
         edit::NormalizeOptions peak;
         peak.target_peak_db = -3.0f;
         const auto peaked = edit::normalize(*quiet, peak);
-        check(peaked && near(measure_loudness(**peaked).sample_peak_db, -3.0, 0.05), "peak normalisation hits its target");
+        check(peaked && near(measure_loudness(**peaked).sample_peak_db, -3.0, 0.05), "peak normalization hits its target");
     }
 
     // ---- silence ------------------------------------------------------------------------------------------------------------------------
@@ -131,7 +131,7 @@ int main() {
         surround->sample_rate = 48000;
         surround->layout = ChannelLayoutInfo::from_speakers(SpeakerLayout::surround_5_1());
         surround->samples = std::make_shared<std::vector<float>>(6 * 1000, 0.0f);
-        for (usize i = 0; i < 1000; ++i) const_cast<std::vector<float> &>(*surround->samples)[i * 6 + 2] = 0.5f; // centre
+        for (usize i = 0; i < 1000; ++i) const_cast<std::vector<float> &>(*surround->samples)[i * 6 + 2] = 0.5f; // center
         const auto stereo = edit::convert_channels(*surround, 2);
         check(stereo->channels == 2 && near((*stereo->samples)[0], 0.3536, 1e-3) && near((*stereo->samples)[1], 0.3536, 1e-3), "5.1 folds to stereo by role");
         const auto picked = edit::extract_channels(*surround, std::vector<u32>{2, 0});
@@ -154,7 +154,7 @@ int main() {
         std::vector<float> levels(*crushed->samples);
         std::sort(levels.begin(), levels.end());
         levels.erase(std::unique(levels.begin(), levels.end()), levels.end());
-        check(levels.size() <= 18, "a 4-bit quantiser leaves a few distinct levels");
+        check(levels.size() <= 18, "a 4-bit quantizer leaves a few distinct levels");
     }
 
     // ---- waveform data and images -----------------------------------------------------------------------------------------------------
@@ -191,7 +191,7 @@ int main() {
 
         const Image image = render_waveform(pyramid, 0, 192000, 400, 120, WaveformStyle{}, stereo->markers);
         check(image.width == 400 && image.height == 120 && image.rgba.size() == 400 * 120 * 4, "the waveform image has the requested size");
-        // Stacked lanes of 59 px: the first lane's centre column has wave colour above the middle line.
+        // Stacked lanes of 59 px: the first lane's center column has wave color above the middle line.
         const auto pixel = [&](u32 x, u32 y) { return std::array<int, 3>{image.rgba[(y * 400 + x) * 4], image.rgba[(y * 400 + x) * 4 + 1], image.rgba[(y * 400 + x) * 4 + 2]}; };
         check(pixel(10, 8) != pixel(10, 30) || pixel(10, 20) != pixel(10, 3), "pixels differ between the wave and the background");
         const Image deep = render_waveform(*stereo, 5000, 5300, 300, 80, WaveformStyle{.mode = WaveformMode::Line});

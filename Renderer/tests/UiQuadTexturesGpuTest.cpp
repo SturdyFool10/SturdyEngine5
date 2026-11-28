@@ -15,7 +15,7 @@
 
 // Headless GPU test for the UI quad pipeline's texture handling: four image quads, each with its own texture, are drawn
 // into an off-screen target and the pixels are read back. When the device binds textures as one array (bindless) the
-// four quads must also share one batch and one table; either way each cell must show its own texture's colour.
+// four quads must also share one batch and one table; either way each cell must show its own texture's color.
 // It needs a real Vulkan device: otherwise it prints SKIP and succeeds.
 
 namespace {
@@ -204,7 +204,7 @@ int main() {
         return 1;
     }
 
-    // Four 4x4 solid-colour textures.
+    // Four 4x4 solid-color textures.
     const std::array<std::array<u8, 4>, 4> colors{{{255, 0, 0, 255}, {0, 255, 0, 255}, {0, 0, 255, 255}, {255, 255, 0, 255}}};
     std::array<TextureHandle, 4> textures{};
     for (usize i = 0; i < textures.size(); ++i) {
@@ -325,7 +325,7 @@ int main() {
         const u8 *yellow = scene.at(232, 32);
         // Its green channel is a quarter: half floats carry fractions, not just 0 and 1.
         check(red[0] > 200 && red[1] > 58 && red[1] < 70 && red[2] < 10,
-              "scene 1: the orange quad must keep its colour through the half-float record (got " + std::to_string(red[0]) + "," +
+              "scene 1: the orange quad must keep its color through the half-float record (got " + std::to_string(red[0]) + "," +
                   std::to_string(red[1]) + "," + std::to_string(red[2]) + ")");
         check(green[1] > 200 && green[0] < 60 && green[2] < 60, "scene 1: the stroke must be green");
         check(yellow[0] > 200 && yellow[1] > 200 && yellow[2] < 60, "scene 1: the yellow quad must be yellow");

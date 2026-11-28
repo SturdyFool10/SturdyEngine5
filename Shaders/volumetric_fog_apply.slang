@@ -1,7 +1,7 @@
-// Volumetric fog, pass 3 of 3: composite onto the scene colour.
+// Volumetric fog, pass 3 of 3: composite onto the scene color.
 //
 // Looks up the integrated volume at each pixel's depth (sky pixels use the fog's maximum distance) and applies
-// `colour * transmittance + in-scattered light`.
+// `color * transmittance + in-scattered light`.
 import sturdy_common;
 import sturdy_lighting_data;
 import volumetric_fog_common;

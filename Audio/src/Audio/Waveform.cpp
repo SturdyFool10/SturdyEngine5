@@ -567,9 +567,9 @@ namespace SFT::Audio {
             work.im.resize(n / 2 + 1);
             work.fft_scratch.resize(fft.real_scratch_size());
             work.magnitude_db.resize(n / 2 + 1);
-            const i64 centre = static_cast<i64>(start + static_cast<u64>(col) * hop + hop / 2);
+            const i64 center = static_cast<i64>(start + static_cast<u64>(col) * hop + hop / 2);
             for (const auto [i, windowed] : std::views::zip(std::views::iota(u32{0}), work.frame)) {
-                const i64 f = centre - static_cast<i64>(n / 2) + static_cast<i64>(i);
+                const i64 f = center - static_cast<i64>(n / 2) + static_cast<i64>(i);
                 f32 v = 0.0f;
                 if (f >= 0 && static_cast<u64>(f) < total) {
                     const std::span<const f32> frame_samples = std::span<const f32>{data}.subspan(static_cast<usize>(f) * channels, channels);
@@ -589,7 +589,7 @@ namespace SFT::Audio {
                 const f32 b0 = f0 * static_cast<f32>(n) / static_cast<f32>(buffer.sample_rate), b1 = f1 * static_cast<f32>(n) / static_cast<f32>(buffer.sample_rate);
                 f32 db;
                 if (b1 - b0 <= 1.0f) {
-                    // Finer than the FFT's resolution: interpolate between the neighbouring bins.
+                    // Finer than the FFT's resolution: interpolate between the neighboring bins.
                     const f32 b = 0.5f * (b0 + b1);
                     const u32 lo = std::min<u32>(static_cast<u32>(b), n / 2 - 1);
                     const f32 t = b - static_cast<f32>(lo);

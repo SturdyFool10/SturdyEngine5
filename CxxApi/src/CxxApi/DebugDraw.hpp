@@ -8,7 +8,7 @@
 #include <Engine/Engine.hpp>
 
 /// Debug drawing (`Engine/DebugDraw.hpp`): lines, boxes, spheres, arrows and friends drawn over the frame, from game logic.
-/// Colours are rgba in 0..1. `seconds` is how long a shape stays: 0 shows it until the next update (call it every update for a
+/// Colors are rgba in 0..1. `seconds` is how long a shape stays: 0 shows it until the next update (call it every update for a
 /// steady image), a positive value keeps it that long. Matrices are column-major.
 namespace SFT::CxxApi {
 

@@ -47,12 +47,12 @@ namespace SFT::Renderer {
     };
 
     /// The engine's histogram auto-exposure: a per-tile luminance histogram, a reduction that meters the
-    /// clipped histogram and adapts the exposure over time, and a pass that applies it to the scene colour
+    /// clipped histogram and adapts the exposure over time, and a pass that applies it to the scene color
     /// (three passes, `Shaders/auto_exposure_*.slang`). Written only against `Renderer::prepare_compute_kernel`,
     /// `record_compute_kernel`, `prepare_fullscreen_effect` and graph textures, so an application can use it as
-    /// is, feed it its own colour, or copy it.
+    /// is, feed it its own color, or copy it.
     struct AutoExposureDescription {
-        /// Scene-linear colour to meter and expose.
+        /// Scene-linear color to meter and expose.
         RenderGraphTextureHandle source{};
         Core::Extent2D extent{};
         RHI::Extent3D output_extent{};
@@ -77,7 +77,7 @@ namespace SFT::Renderer {
         std::vector<RHI::BindGroupHandle> &transient_bind_groups, const AutoExposureDescription &description,
         const RenderGraphSettings &settings);
 
-    /// The engine's `auto_exposure` frame feature: meters `SceneHdrColor` and republishes the exposed colour.
+    /// The engine's `auto_exposure` frame feature: meters `SceneHdrColor` and republishes the exposed color.
     /// Register it (or your own) with `FramePipeline::add` / `replace`.
     [[nodiscard]] Core::RendererResult build_auto_exposure_feature(FrameBuildContext &frame);
 

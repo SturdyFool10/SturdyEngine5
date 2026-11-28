@@ -19,7 +19,7 @@ namespace SFT::WindowManager {
 
 // Desktop services that belong to the process rather than to one window: file dialogs, message boxes and the screen
 // saver. GLFW has none of them and SDL3 has all, so they are provided here once, on SDL's implementation, for an
-// application whichever window provider its windows use. A window passed as `parent` is honoured when it is an SDL3
+// application whichever window provider its windows use. A window passed as `parent` is honored when it is an SDL3
 // window; a window from another provider simply gets an unparented dialog.
 namespace SFT::WindowManager::Desktop {
 

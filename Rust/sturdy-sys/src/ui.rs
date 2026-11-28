@@ -216,6 +216,8 @@ pub mod ffi {
         floating: UiFloating,
         /// Paint-order tiebreaker among overlapping elements; higher draws on top.
         z: i32,
+        /// Width divided by height; 0 leaves the shape to the sizing.
+        aspect_ratio: f32,
         cursor: UiCursor,
         /// Shown in the engine's UI debug views; no effect on layout.
         debug_label: String,
@@ -224,7 +226,7 @@ pub mod ffi {
         /// Profile of each corner in the order of `corner_radius`: 1 round, 2 squircle, 0 bevel, -1 scoop, +inf square, -inf notch, or
         /// any CSS `superellipse(k)`.
         corner_shape: [f32; 4],
-        /// Per-edge border colours and styles (left, right, top, bottom; `border_width` gives the widths) when set.
+        /// Per-edge border colors and styles (left, right, top, bottom; `border_width` gives the widths) when set.
         /// Edge-aware layout: pad so children stay inside rounded/bevelled/scooped/notched corners.
         inset_for_corners: bool,
         has_border_edges: bool,
@@ -234,7 +236,7 @@ pub mod ffi {
         border_edge_styles: [u32; 4],
     }
 
-    /// One colour stop of a gradient effect. `space`/`toward_*` are `UI::ColorSpace` / `UI::HueInterpolation` values.
+    /// One color stop of a gradient effect. `space`/`toward_*` are `UI::ColorSpace` / `UI::HueInterpolation` values.
     #[derive(Debug, Clone, Default)]
     struct UiEffectStop {
         color: [f32; 4],
@@ -318,7 +320,7 @@ pub mod ffi {
         parent_generation: u32,
     }
 
-    /// The debug view's colours (`SFT::UI::DebugViewTheme`), sixteen straight-alpha sRGB colours of four floats each, in this order: surface,
+    /// The debug view's colors (`SFT::UI::DebugViewTheme`), sixteen straight-alpha sRGB colors of four floats each, in this order: surface,
     /// surface_alt, muted, text, selected_row, highlight, close, warning, then the tags: border, floating, scroll, aspect, image, text,
     /// custom, shared.
     #[derive(Debug, Clone)]
@@ -693,6 +695,9 @@ pub mod ffi {
         shadow_enabled: bool,
         shadow_offset: [f32; 2],
         shadow_color: [f32; 4],
+        /// Thickened / slanted glyphs for a face with no bold / italic of its own.
+        synthetic_bold: bool,
+        synthetic_italic: bool,
     }
 
     /// Read-only snapshot of `Engine::UiPointerState` (`UI::PointerState` plus the `consumed` flag),
@@ -708,6 +713,8 @@ pub mod ffi {
         /// recently became true and cleared on release/cancel).
         has_press_position: bool,
         press_position: [f32; 2],
+        /// Which press of a run the press edge of this frame is: 1 single, 2 double, 3 triple; 0 on any other frame.
+        click_count: u8,
         scroll_delta: [f32; 2],
         /// Something in the UI tree claimed the pointer this frame -- a game should not also react
         /// to it as world input.
@@ -775,7 +782,7 @@ pub mod ffi {
         /// without copying it. The font must stay loaded while the UI runs.
         fn ui_register_text_font(registry_font_id: u64, font_id: u16) -> bool;
         fn ui_register_font(engine: Pin<&mut EngineView>, path: &str, font_id: u16) -> bool;
-        /// Registers (or replaces, live) UI font `font_id` as a stack: a primary font, an optional colour emoji
+        /// Registers (or replaces, live) UI font `font_id` as a stack: a primary font, an optional color emoji
         /// font (`kind == 255` = none) and fallbacks tried in order for missing codepoints. Returns an empty string
         /// on success, else the reason. Text using the id re-shapes on the next frame.
         fn ui_register_font_stack(
@@ -886,7 +893,7 @@ pub mod ffi {
         /// the currently open element, sized/positioned by `desc` same as `ui_begin_element`.
         /// Mirrors `SFT::UI::Context::image`. Returns `false` if there is no open frame.
         fn ui_image(desc: &UiElementDesc, texture: UiTexture) -> bool;
-        /// `ui_image` with nearest-neighbour sampling when `nearest` (pixel art scales crisply).
+        /// `ui_image` with nearest-neighbor sampling when `nearest` (pixel art scales crisply).
         fn ui_image_sampled(desc: &UiElementDesc, texture: UiTexture, nearest: bool) -> bool;
         /// An image with CSS `object-fit` / `object-position`: `fit` is 0 fill, 1 contain, 2 cover, 3 none, 4 scale-down; `position` is 0..1
         /// from the top-left on each axis; `intrinsic_size` is the image's own size in layout units (zero = unknown, which means fill).
@@ -913,10 +920,12 @@ pub mod ffi {
         /// identifies the icon (the same name is the same asset; the text of the first call is kept).
         fn ui_load_svg_data(engine: Pin<&mut EngineView>, name: &str, svg: &[u8], target_px: f32) -> UiSvgOutcome;
 
-        /// Drops every cached SVG rasterisation and unloads its texture (`UiSvgCache::clear_and_unload`). Call it when
+        /// Drops every cached SVG rasterization and unloads its texture (`UiSvgCache::clear_and_unload`). Call it when
         /// the raster size inputs change for good (UI scale, anti-aliasing mode) so stale sizes do not pile up; handles
         /// returned earlier are invalid, so re-run `ui_load_svg` the next time a frame draws an icon.
         fn ui_clear_svg_cache(engine: Pin<&mut EngineView>);
+        /// What SVG sizes are multiplied by before rasterizing (UI scale times anti-aliasing supersampling); a change re-sizes the rasters once.
+        fn ui_set_svg_raster_scale(engine: Pin<&mut EngineView>, scale: f32);
 
         /// Adds an SVG leaf (from [`ui_load_svg`]) as a child of the currently open element, same
         /// shape as `ui_image`. Mirrors `SFT::UI::Context::svg`. Returns `false` if there is no open
@@ -965,6 +974,18 @@ pub mod ffi {
         fn ui_hit_test_text(style: &UiTextStyle, content: &str, local_x: f32) -> usize;
         /// Natural single-line size (width, height) in layout pixels of `content` drawn with `style`.
         fn ui_measure_text(style: &UiTextStyle, content: &str) -> [f32; 2];
+        /// Size of `content` wrapped to `max_width` the way the layout would wrap it (`style.wrap_mode`), known this frame.
+        fn ui_measure_text_wrapped(style: &UiTextStyle, content: &str, max_width: f32) -> [f32; 2];
+        /// `content` cut to fit `max_width` with an ellipsis at the end (whole characters); unchanged when it fits.
+        fn ui_ellipsize(style: &UiTextStyle, content: &str, max_width: f32) -> String;
+        /// The element was not laid out last frame (appearing, or back after a frame it was not drawn).
+        fn ui_is_new(id: &str) -> bool;
+        /// 0 unknown (not laid out last frame), 1 near, 2 far: within `margin` of the viewport and, when `container_id` is not empty, of that container.
+        fn ui_proximity(id: &str, margin: f32, container_id: &str) -> u8;
+        /// Keeps a scroll container pinned to its end while its content grows, until the user scrolls away from the end.
+        fn ui_set_scroll_follow_end(id: &str, follow: bool);
+        /// A scroll pin moved an offset since this was last asked: lay out one more frame. Clears itself.
+        fn ui_take_relayout_request() -> bool;
         /// HDR displays: scales the reference white the UI is composed at (1.0 = the display's SDR white).
         fn ui_set_hdr_reference_white(scale: f32);
         /// HDR displays: the reference white in nits the UI is composed at; 0 uses the compositor's SDR white.
@@ -974,11 +995,16 @@ pub mod ffi {
         fn ui_set_raw_pixel_layout(raw: bool);
         /// Chooses what decides where elements react to the pointer: `false` CSS-like (the default), `true` fixed to the layout.
         fn ui_set_hit_test_fixed(fixed: bool);
+        /// 2 runs the draw hook twice per frame (measure, then draw), so what it asks about other elements' sizes is this frame's;
+        /// 1 (the default) runs it once.
+        fn ui_set_layout_passes(passes: u8);
+        /// Which run of the draw hook is in progress: 0 the first, 1 the second. The pointer's edges and typed text belong to run 0.
+        fn ui_layout_pass() -> u8;
         /// Shows or hides the layout engine's inspector over the UI (element tree, sizes, configs). Takes effect at the next frame.
         fn ui_set_debug_view(enabled: bool);
         /// Whether the inspector is requested: false again once the user closes it with its own close button.
         fn ui_debug_view() -> bool;
-        /// Sets the debug view's colours; they apply from the next layout.
+        /// Sets the debug view's colors; they apply from the next layout.
         fn ui_set_debug_view_theme(theme: &UiDebugViewTheme);
         fn ui_debug_view_theme() -> UiDebugViewTheme;
         /// Bounds (position and size, in layout pixels) of the element with this id as of the last

@@ -10,7 +10,7 @@
 #include <CxxApi/Types/Ui.hpp>
 
 /// The immediate-mode UI, drawn from inside `GameLogicCallbacks::request_render_frame` (shared with the C ABI through
-/// `Engine/ForeignUi.hpp`, so every language gets the same behaviour). There is no draw callback: the frame callback *is* the draw
+/// `Engine/ForeignUi.hpp`, so every language gets the same behavior). There is no draw callback: the frame callback *is* the draw
 /// call. Open a UI frame, describe elements and text, close the frame, and the layout is attached to the frame as an overlay.
 ///
 ///     ui_begin(frame);

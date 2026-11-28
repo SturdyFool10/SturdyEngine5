@@ -895,7 +895,7 @@ namespace SFT::Engine {
 
                     if (!material->has_pbr_metallic_roughness && material->has_pbr_specular_glossiness) {
                         // KHR_materials_pbrSpecularGlossiness (deprecated, but still exported): approximated as a dielectric,
-                        // diffuse colour as base colour and glossiness as smoothness. The specular colour and the
+                        // diffuse color as base color and glossiness as smoothness. The specular color and the
                         // glossiness texture are not carried over.
                         const cgltf_pbr_specular_glossiness &sg = material->pbr_specular_glossiness;
                         material_values.base_color_factor = glm::vec4{sg.diffuse_factor[0], sg.diffuse_factor[1],
@@ -1014,20 +1014,20 @@ namespace SFT::Engine {
                     if (material->has_ior) {
                         material_values.ior = material->ior.ior;
                     }
-                    // The spectral path tracer's glass model: how much light passes through, how much each colour bends
+                    // The spectral path tracer's glass model: how much light passes through, how much each color bends
                     // differently, and how fast it is absorbed along the way.
                     if (material->has_transmission) {
                         material_values.transmission_factor = material->transmission.transmission_factor;
                     }
                     if (material->has_dispersion) {
                         // glTF stores dispersion as 20 / Abbe number; for a Cauchy medium n = A + B / lambda^2 (lambda in
-                        // micrometres) the Abbe number is (n - 1) / (1.91 * B), which gives B from the two.
+                        // micrometers) the Abbe number is (n - 1) / (1.91 * B), which gives B from the two.
                         material_values.dispersion_cauchy_b =
                             (material_values.ior - 1.0f) * material->dispersion.dispersion / (20.0f * 1.91f);
                     }
                     if (material->has_volume && material->volume.attenuation_distance > 0.0f &&
                         material->volume.attenuation_distance < 1.0e30f) {
-                        // Beer-Lambert: transmitted colour c after distance d means absorption -ln(c) / d per channel. The
+                        // Beer-Lambert: transmitted color c after distance d means absorption -ln(c) / d per channel. The
                         // material has a single coefficient, so the channels are averaged.
                         f32 sum = 0.0f;
                         for (const f32 channel : material->volume.attenuation_color) {

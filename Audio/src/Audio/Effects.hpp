@@ -66,7 +66,7 @@ namespace SFT::Audio {
     /// The mixer's historical name for an effect on a bus.
     using BusEffect = AudioEffect;
 
-    // ---- the catalogue ---------------------------------------------------------------------------------------------------
+    // ---- the catalog ---------------------------------------------------------------------------------------------------
 
     enum class EffectKind : u8 {
         Filter,       ///< low/high/band-pass, notch, all-pass, peak, shelves; Butterworth slopes up to 48 dB/oct for low/high-pass

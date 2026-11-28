@@ -28,8 +28,9 @@ struct GlyphInstance {
     // Radians, counter-clockwise, rotates the quad's size axes around `position` — text-on-a-spline
     // (Renderer/Spline.cppm) and ordinary rotated 2D labels both feed this.
     float rotation;
-    // 0 = SDF, 1 = MSDF, 2 = Color — see Renderer::format_kind_value (Renderer/TextInstance.cppm).
-    float formatKind;
+    // Low 8 bits: 0 = SDF, 1 = MSDF, 2 = Color — see Renderer::format_kind_value. High 16 bits: the synthetic slant (the tangent of the
+    // lean) as signed fixed point in 1/8192 — see Renderer::pack_format_and_slant. One word, so the record stays 64 bytes.
+    uint formatAndSlant;
     // Encoded distance-band width in atlas texels. Converted to screen pixels from UV derivatives
     // in fragmentMain, so non-uniform transforms remain correctly antialiased.
     float distancePixelRange;
@@ -95,14 +96,17 @@ VertexOutput vertexMain(uint vertexId : SV_VertexID, uint instanceId : SV_Instan
     float sinR = sin(inst.rotation);
     float2 right = float2(cosR, sinR) * inst.size.x;
     float2 up = float2(-sinR, cosR) * inst.size.y;
-    float2 pixelPos = inst.position + corner.x * right + corner.y * up;
+    // Synthetic italic: shear the quad along its right axis about its vertical middle (the CPU already moved the quad so the baseline
+    // stays put). The glyph's texels ride the sheared corners, so nothing is clipped.
+    float slant = float(asint(inst.formatAndSlant) >> 16) * (1.0 / 8192.0);
+    float2 pixelPos = inst.position + corner.x * right + corner.y * up + float2(cosR, sinR) * (slant * inst.size.y * (0.5 - corner.y));
     float2 pixelUv = pixelPos * safeRcp(viewConstants.viewportSize);
 
     VertexOutput output;
     output.position = float4(uvToNdc(pixelUv), 0.0, 1.0);
     output.uv = lerp(inst.uvMin, inst.uvMax, corner);
     output.color = inst.color;
-    output.formatKind = inst.formatKind;
+    output.formatKind = float(inst.formatAndSlant & 0xFFu);
     output.distancePixelRange = inst.distancePixelRange;
     output.stemDarkeningPx = inst.stemDarkeningPx;
     return output;

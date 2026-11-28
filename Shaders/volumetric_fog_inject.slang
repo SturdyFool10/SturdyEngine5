@@ -122,10 +122,10 @@ void injectMain(uint3 id : SV_DispatchThreadID) {
 
     float4 result = current;
     if (fog.flags.z != 0u) {
-        // Where this froxel's centre was last frame. Perspective clip w is the view depth.
-        float centreDepth = fogSliceDepth(fog, float(id.z) + 0.5);
-        float3 centre = lightingData.cameraPositionNear.xyz + rayDirection * (centreDepth / depthPerDistance);
-        float4 previousClip = mul(float4(centre, 1.0), fog.previousViewProjection);
+        // Where this froxel's center was last frame. Perspective clip w is the view depth.
+        float centerDepth = fogSliceDepth(fog, float(id.z) + 0.5);
+        float3 center = lightingData.cameraPositionNear.xyz + rayDirection * (centerDepth / depthPerDistance);
+        float4 previousClip = mul(float4(center, 1.0), fog.previousViewProjection);
         if (previousClip.w > SFT_EPSILON && previousClip.w < fog.depthParams.y) {
             float2 previousUv = ndcToUv(previousClip.xy / previousClip.w);
             if (all(previousUv >= 0.0) && all(previousUv <= 1.0)) {

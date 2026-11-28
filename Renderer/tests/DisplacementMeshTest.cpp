@@ -340,7 +340,7 @@ namespace {
     struct Coverage {
         usize holes = 0;
         usize extra = 0;
-        usize legacy_interior_holes = 0; // uncovered pixels inside the legacy surface (shading/geometry artefacts common to both)
+        usize legacy_interior_holes = 0; // uncovered pixels inside the legacy surface (shading/geometry artifacts common to both)
     };
     bool covered(const Image &img, usize p) {
         return std::min({img.rgb[p * 3], img.rgb[p * 3 + 1], img.rgb[p * 3 + 2]}) >= 235;
@@ -458,7 +458,7 @@ int main() {
     const Scene scenes[] = {
         // Every triangle at the level ceiling: mesh lattice = 4 * 8 = 32 = legacy lattice.
         {"matched", 1.0f, 4, 32, 0.05f, 0.3f, false, {{0.0f, 1.1f, 2.0f}, {0.0f, 0.0f, 0.1f}, 50.0f}},
-        // Camera-dependent LOD across a large plane seen at a grazing angle: neighbouring triangles land on
+        // Camera-dependent LOD across a large plane seen at a grazing angle: neighboring triangles land on
         // different levels, which is exactly where cracks would open.
         {"varying", 3.0f, 8, 64, 10.0f, 0.3f, false, {{0.0f, 0.7f, 3.4f}, {0.0f, 0.0f, -0.5f}, 70.0f}},
         // Every triangle at level 8 again, but tall relief under a low sun: the shadow atlas (drawn through the

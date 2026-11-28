@@ -136,6 +136,9 @@ namespace SFT::Core::WebGpu {
     }
 
     void WebGpuRenderPassEncoder::set_pipeline(rhi::RenderPipelineHandle pipeline) {
+        if (!bindings_.pipeline_changed(pipeline.value)) {
+            return;
+        }
         if (WGPURenderPipeline p = device_.lookup_render_pipeline(pipeline); p != nullptr) {
             wgpuRenderPassEncoderSetPipeline(pass_, p);
         }
@@ -143,6 +146,9 @@ namespace SFT::Core::WebGpu {
 
     void WebGpuRenderPassEncoder::set_bind_group(u32 index, rhi::BindGroupHandle bind_group,
                                                  span<const u32> dynamic_offsets) {
+        if (!bindings_.group_changed(index, bind_group.value, dynamic_offsets)) {
+            return;
+        }
         if (WGPUBindGroup group = device_.lookup_bind_group(bind_group); group != nullptr) {
             wgpuRenderPassEncoderSetBindGroup(pass_, index, group, dynamic_offsets.size(),
                                               dynamic_offsets.data());
@@ -296,6 +302,8 @@ namespace SFT::Core::WebGpu {
         }
         if (!resolved.empty()) {
             wgpuRenderPassEncoderExecuteBundles(pass_, resolved.size(), resolved.data());
+            // Executing bundles resets the pass's pipeline and bind groups to unset.
+            bindings_.forget();
         }
     }
 
@@ -329,6 +337,9 @@ namespace SFT::Core::WebGpu {
     }
 
     void WebGpuComputePassEncoder::set_pipeline(rhi::ComputePipelineHandle pipeline) {
+        if (!bindings_.pipeline_changed(pipeline.value)) {
+            return;
+        }
         if (WGPUComputePipeline p = device_.lookup_compute_pipeline(pipeline); p != nullptr) {
             wgpuComputePassEncoderSetPipeline(pass_, p);
         }
@@ -336,6 +347,9 @@ namespace SFT::Core::WebGpu {
 
     void WebGpuComputePassEncoder::set_bind_group(u32 index, rhi::BindGroupHandle bind_group,
                                                   span<const u32> dynamic_offsets) {
+        if (!bindings_.group_changed(index, bind_group.value, dynamic_offsets)) {
+            return;
+        }
         if (WGPUBindGroup group = device_.lookup_bind_group(bind_group); group != nullptr) {
             wgpuComputePassEncoderSetBindGroup(pass_, index, group, dynamic_offsets.size(),
                                                dynamic_offsets.data());
@@ -391,6 +405,9 @@ namespace SFT::Core::WebGpu {
     }
 
     void WebGpuRenderBundleEncoder::set_pipeline(rhi::RenderPipelineHandle pipeline) {
+        if (!bindings_.pipeline_changed(pipeline.value)) {
+            return;
+        }
         if (WGPURenderPipeline p = device_.lookup_render_pipeline(pipeline); p != nullptr) {
             wgpuRenderBundleEncoderSetPipeline(encoder_, p);
         }
@@ -398,6 +415,9 @@ namespace SFT::Core::WebGpu {
 
     void WebGpuRenderBundleEncoder::set_bind_group(u32 index, rhi::BindGroupHandle bind_group,
                                                    span<const u32> dynamic_offsets) {
+        if (!bindings_.group_changed(index, bind_group.value, dynamic_offsets)) {
+            return;
+        }
         if (WGPUBindGroup group = device_.lookup_bind_group(bind_group); group != nullptr) {
             wgpuRenderBundleEncoderSetBindGroup(encoder_, index, group, dynamic_offsets.size(),
                                                 dynamic_offsets.data());
@@ -940,7 +960,7 @@ namespace SFT::Core::WebGpu {
                                                  rhi::BufferHandle dst, u64 dst_offset, u64 stride,
                                                  rhi::QueryResultFlags flags) {
         // WebGPU always resolves to tightly packed 64-bit values, so an explicit stride or a
-        // 32-bit result request cannot be honoured.
+        // 32-bit result request cannot be honored.
         (void)stride;
         (void)flags;
         WGPUQuerySet set = device_.lookup_query_set(query_set);

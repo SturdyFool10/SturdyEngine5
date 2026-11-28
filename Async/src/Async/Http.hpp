@@ -25,7 +25,7 @@ namespace SFT::Async {
         std::uint32_t version = 11;
         std::vector<HttpHeader> headers;
         std::string body;
-        /// Server side: the client's IP address (IPv4-mapped IPv6 addresses are normalised), e.g. for rate limiting.
+        /// Server side: the client's IP address (IPv4-mapped IPv6 addresses are normalized), e.g. for rate limiting.
         std::string remote_address;
         /// Server side, only when `HttpServerOptions::spool_requests_above` is set and the body was larger: the body lives
         /// in this temporary file (and `body` is empty). The file is deleted after the response is sent -- move it if you

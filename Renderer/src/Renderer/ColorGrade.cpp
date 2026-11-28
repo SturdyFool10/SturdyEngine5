@@ -40,7 +40,7 @@ namespace SFT::Renderer {
         const f32 g = std::clamp(finite_or(tint, 0.0f), -1.0f, 1.0f);
         // Half a stop either way at the extremes: warm lifts red and lowers blue, magenta lowers green.
         glm::vec3 gain{std::exp2(0.5f * t), std::exp2(-0.25f * g), std::exp2(-0.5f * t)};
-        // Keep a neutral grey's luminance (Rec. 709 weights), so white balance shifts colour, not brightness.
+        // Keep a neutral gray's luminance (Rec. 709 weights), so white balance shifts color, not brightness.
         const f32 luminance = glm::dot(gain, glm::vec3{0.2126f, 0.7152f, 0.0722f});
         return gain / std::max(luminance, 1.0e-4f);
     }
@@ -69,11 +69,11 @@ namespace SFT::Renderer {
 
     Core::RendererExpected<RenderGraphTextureHandle> add_color_grade_pass(
         Renderer &renderer, RenderGraph &graph, std::vector<RHI::BindGroupHandle> &transient_bind_groups,
-        std::vector<RHI::BufferHandle> &transient_buffers, RHI::RhiDevice &device, RenderGraphTextureHandle scene_color,
+        TransientBuffers &transient_buffers, RHI::RhiDevice &device, RenderGraphTextureHandle scene_color,
         Core::Extent2D extent, RHI::Extent3D output_extent, RHI::Format output_format, const RenderGraphSettings &settings) {
         if (!scene_color || output_format == RHI::Format::Undefined) {
             return std::unexpected(Core::GraphicsBackendError{Core::GraphicsBackendErrorCode::OperationFailed,
-                                                              "Colour grading needs the scene colour and the output format."});
+                                                              "Color grading needs the scene color and the output format."});
         }
         const auto kernel = renderer.prepare_compute_kernel(grade_kernel());
         if (!kernel) return std::unexpected(kernel.error());
@@ -92,7 +92,7 @@ namespace SFT::Renderer {
 
         const ColorGradeConstants constants = make_color_grade_constants(grade, extent.x, extent.y, lut_size);
         auto constants_buffer = upload_transient_buffer(device, transient_buffers, RHI::BufferUsage::Uniform,
-                                                        std::as_bytes(std::span<const ColorGradeConstants>{&constants, 1}), "colour grade constants");
+                                                        std::as_bytes(std::span<const ColorGradeConstants>{&constants, 1}), "color grade constants");
         if (!constants_buffer) return std::unexpected(constants_buffer.error());
         const RHI::BufferHandle grade_buffer = *constants_buffer;
 
@@ -101,9 +101,9 @@ namespace SFT::Renderer {
             .extent = output_extent,
             .usage = RHI::TextureUsage::ColorAttachment | RHI::TextureUsage::Sampled | RHI::TextureUsage::Storage |
                      RHI::TextureUsage::TransferSrc | RHI::TextureUsage::TransferDst,
-            .label = "colour graded scene colour"});
+            .label = "color graded scene color"});
 
-        graph.add_compute_pass("colour grade"_ustr)
+        graph.add_compute_pass("color grade"_ustr)
             .add_sampled_texture(scene_color)
             .add_storage_texture(RenderGraphStorageTextureAccessDesc{.texture = destination, .read = false, .write = true})
             .set_execute([&renderer, &transient_bind_groups, kernel = *kernel, grade_buffer, scene_color, destination, lut_view,
@@ -111,7 +111,7 @@ namespace SFT::Renderer {
                 const RHI::TextureViewHandle scene_view = context.texture(scene_color).default_view;
                 const ComputeBufferBinding buffers[] = {{.name = "grade", .buffer = grade_buffer, .size = sizeof(ColorGradeConstants)}};
                 const ComputeBinding bindings[] = {{"sceneColor", scene_view},
-                                                   // Without a LUT the scene colour stands in for it; the shader never samples it then.
+                                                   // Without a LUT the scene color stands in for it; the shader never samples it then.
                                                    {"gradeLut", lut_view ? lut_view : scene_view},
                                                    {"colorOut", context.texture(destination).default_view}};
                 return renderer.record_compute_kernel(context.compute_pass(), kernel, bindings, {},

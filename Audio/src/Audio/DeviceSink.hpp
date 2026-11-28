@@ -85,7 +85,7 @@ namespace SFT::Audio {
         /// The jitter cushion: how much audio is held back so the device's bursts never underrun the mixer. Latency is
         /// roughly this plus the device's own period.
         f32 cushion_seconds = 0.02f;
-        /// What the channels are. Unlabelled captures are mono, stereo, or discrete; say `ChannelLayoutInfo::ambisonic(1)` for
+        /// What the channels are. Unlabeled captures are mono, stereo, or discrete; say `ChannelLayoutInfo::ambisonic(1)` for
         /// a B-format mic or a speaker layout for a surround rig.
         std::optional<ChannelLayoutInfo> layout;
     };

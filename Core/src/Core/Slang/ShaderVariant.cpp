@@ -41,7 +41,7 @@ namespace {
 
     /// The names, sizes and times of every `.slang` file beside `file`, hashed. A shader on disk can `import` its siblings, and the per-shader
     /// key only sees the shader's own text, so without this an edit to a shared module served the old bytecode of everything that imports
-    /// it. Memoised for a second: it is asked once per variant, and a directory scan per variant would cost more than it saves.
+    /// it. Memoized for a second: it is asked once per variant, and a directory scan per variant would cost more than it saves.
     [[nodiscard]] string sibling_modules_fingerprint(const std::filesystem::path &file) {
         struct Memo {
             std::filesystem::path directory;

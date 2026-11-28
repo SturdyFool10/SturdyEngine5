@@ -1,6 +1,6 @@
 //! Composite widgets for application UIs, built only from the engine's element primitives (see [`crate::ui`]) and
 //! stateful widgets ([`crate::widgets`]): progress bars, tooltips, popups and context menus that stay inside the
-//! window, modal dialogs, tabs, and virtualised lists for very long content.
+//! window, modal dialogs, tabs, and virtualized lists for very long content.
 //!
 //! Everything here is immediate mode and keeps its per-widget state in small structs you own, like the engine's own
 //! widgets. Positions that depend on an element's size (a popup's, a tooltip's) are taken from the previous frame's
@@ -51,7 +51,7 @@ fn root_floating(position: Vec2, z_index: i16) -> Floating {
 
 // -- Progress bar -----------------------------------------------------------------------------------------------
 
-/// Colours of a [`progress_bar`].
+/// Colors of a [`progress_bar`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ProgressStyle {
     pub track: Vec4,
@@ -409,7 +409,7 @@ pub struct ModalResponse {
     pub dismissed: bool,
 }
 
-/// A modal dialog: a full-window scrim that swallows pointer input to everything behind it, with a centred panel
+/// A modal dialog: a full-window scrim that swallows pointer input to everything behind it, with a centered panel
 /// built by `content`. Escape or a click on the scrim reports `dismissed` when `dismissible`. Keyboard focus is the
 /// caller's: focus the dialog's first field when it opens (`Ui::focus`) so typing goes there.
 pub fn modal(ui: &mut Ui<'_>, modal_id: &str, style: &ModalStyle, dismissible: bool, content: impl FnOnce(&mut Ui<'_>)) -> ModalResponse {
@@ -519,7 +519,7 @@ pub fn tabs(ui: &mut Ui<'_>, strip_id: &str, labels: &[&str], selected: usize, v
     selected
 }
 
-// -- Virtualised list -------------------------------------------------------------------------------------------
+// -- Virtualized list -------------------------------------------------------------------------------------------
 
 /// Which rows of a long, fixed-row-height list are visible, so only those are built. Use it inside a vertically
 /// clipped container with id `container_id`:
@@ -569,7 +569,7 @@ pub fn visible_rows_for(scrolled: f32, viewport: f32, row_height: f32, row_count
 /// Row heights for a long list whose rows differ in height (wrapped text, mixed content). The app keeps one across
 /// frames: rows start at an `estimate`, and each row that gets built reports its real height with
 /// [`VariableRows::measure`], so offsets converge to the truth as the user scrolls. A scrollbar over unmeasured rows
-/// is therefore approximate until they have been seen once, which is inherent to virtualising without laying out
+/// is therefore approximate until they have been seen once, which is inherent to virtualizing without laying out
 /// everything.
 ///
 /// ```ignore
@@ -718,7 +718,7 @@ impl VariableRows {
     }
 }
 
-/// An empty element of `height` pixels (the before/after padding of a virtualised list).
+/// An empty element of `height` pixels (the before/after padding of a virtualized list).
 pub fn spacer(ui: &mut Ui<'_>, height: f32) {
     if height > 0.0 {
         let _spacer: ElementScope = ui.element(&ElementDesc::new().width(Sizing::Grow).height(Sizing::Fixed(height)));
@@ -834,7 +834,7 @@ pub enum NavDirection {
     /// Tab order (declaration order).
     Next,
     Previous,
-    /// Spatial: the nearest focusable whose centre lies in that direction.
+    /// Spatial: the nearest focusable whose center lies in that direction.
     Up,
     Down,
     Left,
@@ -1007,11 +1007,11 @@ impl FocusNavigator {
 }
 
 /// Index into `candidates` (position, size) of the best target for moving focus from `from` in `direction`: the
-/// candidate whose centre lies in that direction, scoring distance along the direction plus twice the sideways
+/// candidate whose center lies in that direction, scoring distance along the direction plus twice the sideways
 /// offset (so a target straight ahead beats a closer diagonal one). Pure.
 pub fn nearest_in_direction(from: (Vec2, Vec2), candidates: &[(Vec2, Vec2)], direction: NavDirection) -> Option<usize> {
-    let centre = |(pos, size): (Vec2, Vec2)| pos + size * 0.5;
-    let origin = centre(from);
+    let center = |(pos, size): (Vec2, Vec2)| pos + size * 0.5;
+    let origin = center(from);
     let axis = match direction {
         NavDirection::Up => Vec2::new(0.0, -1.0),
         NavDirection::Down => Vec2::new(0.0, 1.0),
@@ -1023,7 +1023,7 @@ pub fn nearest_in_direction(from: (Vec2, Vec2), candidates: &[(Vec2, Vec2)], dir
         .iter()
         .enumerate()
         .filter_map(|(i, rect)| {
-            let delta = centre(*rect) - origin;
+            let delta = center(*rect) - origin;
             let along = delta.dot(axis);
             if along <= 0.5 {
                 return None;

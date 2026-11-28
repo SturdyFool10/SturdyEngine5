@@ -293,12 +293,12 @@ namespace SFT::RHI {
         /// unless `present_timing_capabilities(swapchain).present_id`.
         u64 present_id = 0;
         /// Ask for this present to reach the display no earlier than this `std::chrono::steady_clock` time, in
-        /// nanoseconds since that clock's epoch. `0` = as soon as possible. Honoured only when
+        /// nanoseconds since that clock's epoch. `0` = as soon as possible. Honored only when
         /// `present_timing_capabilities(swapchain).target_display_time`.
         u64 target_display_time_ns = 0;
         /// Ask for the *previous* image to stay on screen at least this long before this one replaces it, in
         /// nanoseconds (e.g. `n * refresh` to show every frame for exactly `n` refreshes). `0` = no request.
-        /// Honoured only when `present_timing_capabilities(swapchain).minimum_display_duration`.
+        /// Honored only when `present_timing_capabilities(swapchain).minimum_display_duration`.
         u64 minimum_display_duration_ns = 0;
         const char *label = nullptr;
     };
@@ -312,9 +312,9 @@ namespace SFT::RHI {
         bool present_wait = false;
         /// `RhiDevice::drain_past_presentation_timings` reports when frames actually reached the display.
         bool display_timing_feedback = false;
-        /// `PresentDesc::target_display_time_ns` is honoured.
+        /// `PresentDesc::target_display_time_ns` is honored.
         bool target_display_time = false;
-        /// `PresentDesc::minimum_display_duration_ns` is honoured.
+        /// `PresentDesc::minimum_display_duration_ns` is honored.
         bool minimum_display_duration = false;
     };
 

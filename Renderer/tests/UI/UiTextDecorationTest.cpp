@@ -38,7 +38,7 @@ int main() {
     assert(base_glyphs > 0);
     assert(layout(ui, plain).quads().empty());
 
-    // Underline: one solid quad as wide as the text, 1-2 px thick, in the text's colour.
+    // Underline: one solid quad as wide as the text, 1-2 px thick, in the text's color.
     UI::TextStyle underlined = plain;
     underlined.decoration.lines = UI::TextDecorationLine::Underline;
     {
@@ -50,7 +50,7 @@ int main() {
         assert(line.fill_color.a > 0.9f);
     }
 
-    // Underline + line-through + overline in a colour of their own, double style: three double lines = six quads.
+    // Underline + line-through + overline in a color of their own, double style: three double lines = six quads.
     UI::TextStyle all = plain;
     all.decoration.lines = UI::TextDecorationLine::Underline | UI::TextDecorationLine::Overline | UI::TextDecorationLine::LineThrough;
     all.decoration.color = UI::Color{1.0, 0.0, 0.0, 1.0};
@@ -70,7 +70,7 @@ int main() {
     dotted.decoration.style = UI::BorderLineStyle::Dotted;
     assert(layout(ui, dotted).quads().size() > layout(ui, dashed).quads().size());
 
-    // A shadow is a second run of glyphs, moved by its offset, in its colour, drawn first.
+    // A shadow is a second run of glyphs, moved by its offset, in its color, drawn first.
     UI::TextStyle shadowed = plain;
     shadowed.shadow.enabled = true;
     shadowed.shadow.offset = glm::vec2{3.0f, 2.0f};

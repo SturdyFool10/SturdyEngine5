@@ -523,6 +523,8 @@ namespace SFT::Core::Vulkan {
         if (logical_device_ != nullptr) {
             logical_device_->wait_idle();
         }
+        // Everything submitted has finished, so every pending upload has too: reclaim them all.
+        reclaim_completed_uploads();
     }
 
     /// Performs the queue for lane operation for `Vulkan` using the supplied arguments.

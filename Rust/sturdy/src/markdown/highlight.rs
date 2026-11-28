@@ -1,17 +1,17 @@
 //! A small built-in syntax highlighter for fenced code blocks: keywords, strings, comments, numbers, types, calls and punctuation, for the
 //! languages a README or chat message is likely to quote. It is a lexer, not a parser, so it is cheap and never fails: unknown languages
-//! simply come back uncoloured.
+//! simply come back uncolored.
 
 use glam::Vec4;
 
-use super::style::{CodeColorizer, CodeColours, CodeSpan};
+use super::style::{CodeColorizer, CodeColors, CodeSpan};
 
-/// Colours code with the engine's built-in lexer. Use [`MarkdownHighlighter::colorizer`] to plug it into
+/// Colors code with the engine's built-in lexer. Use [`MarkdownHighlighter::colorizer`] to plug it into
 /// [`MarkdownStyle::code_colorizer`](super::MarkdownStyle::code_colorizer), or set
-/// [`MarkdownStyle::highlight_code`](super::MarkdownStyle::highlight_code) to use it with the style's own `code_colours`.
+/// [`MarkdownStyle::highlight_code`](super::MarkdownStyle::highlight_code) to use it with the style's own `code_colors`.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct MarkdownHighlighter {
-    pub colours: CodeColours,
+    pub colors: CodeColors,
 }
 
 /// The languages [`MarkdownHighlighter`] knows (the first name of each is canonical; the rest are fence aliases).
@@ -36,8 +36,8 @@ pub const LANGUAGES: &[&[&str]] = &[
 ];
 
 impl MarkdownHighlighter {
-    pub fn new(colours: CodeColours) -> Self {
-        Self { colours }
+    pub fn new(colors: CodeColors) -> Self {
+        Self { colors }
     }
 
     /// Whether `language` (a fence info string such as `rust,no_run`) is one this highlighter knows.
@@ -45,7 +45,7 @@ impl MarkdownHighlighter {
         canonical(language).is_some()
     }
 
-    /// The coloured ranges of `code`, character offsets, sorted and non-overlapping.
+    /// The colored ranges of `code`, character offsets, sorted and non-overlapping.
     pub fn spans(&self, language: &str, code: &str) -> Vec<CodeSpan> {
         let Some(language) = canonical(language) else { return Vec::new() };
         let chars: Vec<char> = code.chars().collect();
@@ -54,7 +54,7 @@ impl MarkdownHighlighter {
             "markdown" => lex_markdown(&chars),
             other => lex(&profile(other), &chars),
         };
-        merge(tokens, &self.colours)
+        merge(tokens, &self.colors)
     }
 
     /// This highlighter as the hook [`MarkdownStyle::code_colorizer`](super::MarkdownStyle::code_colorizer) takes.
@@ -96,7 +96,7 @@ struct Profile {
     raw_strings: bool,
     ignore_case: bool,
     /// An upper-case-initial identifier with a lower-case letter is a type.
-    capitalised_types: bool,
+    capitalized_types: bool,
     /// `ident:` is a key.
     key_colon: bool,
     /// `ident =` is a key.
@@ -110,7 +110,7 @@ struct Profile {
     /// `@media`, `@Override`, `@decorator`.
     at_words: bool,
     /// `#rrggbb`.
-    hash_colours: bool,
+    hash_colors: bool,
     /// `name!(` is a call.
     macros: bool,
 }
@@ -150,7 +150,7 @@ fn profile(language: &str) -> Profile {
             quotes: &['"'],
             char_literals: true,
             raw_strings: true,
-            capitalised_types: true,
+            capitalized_types: true,
             macros: true,
             ..Profile::default()
         },
@@ -170,7 +170,7 @@ fn profile(language: &str) -> Profile {
             block_comment: Some(("/*", "*/")),
             quotes: &['"', '\''],
             raw_strings: false,
-            capitalised_types: true,
+            capitalized_types: true,
             directives: true,
             ..Profile::default()
         },
@@ -180,7 +180,7 @@ fn profile(language: &str) -> Profile {
             line_comments: &["//"],
             block_comment: Some(("/*", "*/")),
             quotes: &['"', '\''],
-            capitalised_types: true,
+            capitalized_types: true,
             directives: true,
             ..Profile::default()
         },
@@ -190,7 +190,7 @@ fn profile(language: &str) -> Profile {
             line_comments: &["//"],
             block_comment: Some(("/*", "*/")),
             quotes: &['"', '\''],
-            capitalised_types: true,
+            capitalized_types: true,
             at_words: true,
             ..Profile::default()
         },
@@ -199,7 +199,7 @@ fn profile(language: &str) -> Profile {
             line_comments: &["//"],
             block_comment: Some(("/*", "*/")),
             quotes: &['"', '\'', '`'],
-            capitalised_types: true,
+            capitalized_types: true,
             ..Profile::default()
         },
         "typescript" => Profile {
@@ -208,7 +208,7 @@ fn profile(language: &str) -> Profile {
             line_comments: &["//"],
             block_comment: Some(("/*", "*/")),
             quotes: &['"', '\'', '`'],
-            capitalised_types: true,
+            capitalized_types: true,
             at_words: true,
             ..Profile::default()
         },
@@ -218,7 +218,7 @@ fn profile(language: &str) -> Profile {
             line_comments: &["#"],
             quotes: &['"', '\''],
             triple_quotes: true,
-            capitalised_types: true,
+            capitalized_types: true,
             at_words: true,
             ..Profile::default()
         },
@@ -228,7 +228,7 @@ fn profile(language: &str) -> Profile {
             line_comments: &["//"],
             block_comment: Some(("/*", "*/")),
             quotes: &['"', '\'', '`'],
-            capitalised_types: true,
+            capitalized_types: true,
             ..Profile::default()
         },
         "json" => Profile {
@@ -279,7 +279,7 @@ fn profile(language: &str) -> Profile {
             quotes: &['"', '\''],
             key_colon: true,
             at_words: true,
-            hash_colours: true,
+            hash_colors: true,
             ..Profile::default()
         },
     }
@@ -467,7 +467,7 @@ fn lex(profile: &Profile, chars: &[char]) -> Vec<(usize, usize, Token)> {
             out.push((start, i, Token::Number));
             continue;
         }
-        if profile.hash_colours && c == '#' && at(chars, i + 1).is_ascii_hexdigit() {
+        if profile.hash_colors && c == '#' && at(chars, i + 1).is_ascii_hexdigit() {
             i += 1;
             while at(chars, i).is_ascii_hexdigit() {
                 i += 1;
@@ -507,7 +507,7 @@ fn lex(profile: &Profile, chars: &[char]) -> Vec<(usize, usize, Token)> {
             let token = if has_word(profile.keywords, &word, profile.ignore_case) {
                 Some(Token::Keyword)
             } else if has_word(profile.types, &word, profile.ignore_case)
-                || (profile.capitalised_types
+                || (profile.capitalized_types
                     && word.chars().next().is_some_and(char::is_uppercase)
                     && word.chars().any(char::is_lowercase))
                 || (profile.key_colon && at(chars, next) == ':' && at(chars, next + 1) != ':')
@@ -647,18 +647,18 @@ fn lex_markdown(chars: &[char]) -> Vec<(usize, usize, Token)> {
     out
 }
 
-/// Colours the tokens and merges neighbours of one colour into one span; sorted, non-overlapping.
-fn merge(mut tokens: Vec<(usize, usize, Token)>, colours: &CodeColours) -> Vec<CodeSpan> {
+/// Colors the tokens and merges neighbors of one color into one span; sorted, non-overlapping.
+fn merge(mut tokens: Vec<(usize, usize, Token)>, colors: &CodeColors) -> Vec<CodeSpan> {
     tokens.sort_by_key(|(start, _, _)| *start);
-    let colour = |token: Token| -> Vec4 {
+    let color = |token: Token| -> Vec4 {
         match token {
-            Token::Keyword => colours.keyword,
-            Token::Str => colours.string,
-            Token::Comment => colours.comment,
-            Token::Number => colours.number,
-            Token::Type => colours.ty,
-            Token::Function => colours.function,
-            Token::Punct => colours.punctuation,
+            Token::Keyword => colors.keyword,
+            Token::Str => colors.string,
+            Token::Comment => colors.comment,
+            Token::Number => colors.number,
+            Token::Type => colors.ty,
+            Token::Function => colors.function,
+            Token::Punct => colors.punctuation,
         }
     };
     let mut spans: Vec<CodeSpan> = Vec::new();
@@ -669,7 +669,7 @@ fn merge(mut tokens: Vec<(usize, usize, Token)>, colours: &CodeColours) -> Vec<C
             continue;
         }
         covered = end;
-        let color = colour(token);
+        let color = color(token);
         match spans.last_mut() {
             Some(last) if last.start + last.len == start && last.color == color => last.len += end - start,
             _ => spans.push(CodeSpan { start, len: end - start, color }),

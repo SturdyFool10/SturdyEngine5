@@ -1,6 +1,6 @@
 /// Exercises the engine-control C ABI (frame mode, redraw, synthetic input, drag-and-drop, render health, device enumeration and
 /// switching) against a headless `Engine`: no window or graphics device, so everything that needs a GPU is checked for its
-/// argument validation and its "nothing to report" behaviour only.
+/// argument validation and its "nothing to report" behavior only.
 
 #include <cstdio>
 #include <cstring>
@@ -103,11 +103,11 @@ int main() {
     }
 
     SturdyDeviceRequest request{};
-    check(sturdy_device_request_init(&request) == STURDY_OK && request.struct_size == sizeof(request), "a device request initialises");
+    check(sturdy_device_request_init(&request) == STURDY_OK && request.struct_size == sizeof(request), "a device request initializes");
     SturdyDeviceSwitchResult result{};
     request.struct_size = 1;
     check(sturdy_engine_switch_device(engine, &request, &result) == STURDY_ERROR_UNSUPPORTED_STRUCT_SIZE, "a wrong request size is refused");
-    check(sturdy_device_request_init(&request) == STURDY_OK, "the request re-initialises");
+    check(sturdy_device_request_init(&request) == STURDY_OK, "the request re-initializes");
     request.backend = STURDY_BACKEND_FORCE_U32;
     check(sturdy_engine_switch_device(engine, &request, &result) == STURDY_ERROR_INVALID_ARGUMENT, "an unknown backend is refused");
     SturdyDeviceChangeEvent change{};
@@ -132,7 +132,7 @@ int main() {
     check(sturdy_debug_draw_line(engine, {0, 0, 0}, {1, 1, 1}, red, -1.0f) == STURDY_ERROR_INVALID_ARGUMENT, "a negative lifetime is refused");
     check(sturdy_debug_draw_grid(engine, {0, 0, 0}, {1, 0, 0}, {0, 0, 1}, 100000, 1.0f, red, 0.0f) == STURDY_ERROR_INVALID_ARGUMENT, "an enormous grid is refused");
     SturdyDebugDrawSettings draw_settings{};
-    check(sturdy_debug_draw_settings_init(&draw_settings) == STURDY_OK, "draw settings initialise");
+    check(sturdy_debug_draw_settings_init(&draw_settings) == STURDY_OK, "draw settings initialize");
     draw_settings.occluded_alpha = 0.5f;
     check(sturdy_debug_draw_set_settings(engine, &draw_settings) == STURDY_OK, "draw settings can be set");
     SturdyDebugDrawSettings read_back{};
@@ -181,7 +181,7 @@ int main() {
         SturdyResult element_result = STURDY_OK;
     } tree_state;
     SturdyUiTreeDesc tree_desc{};
-    check(sturdy_ui_tree_desc_init(&tree_desc) == STURDY_OK && tree_desc.struct_size == sizeof(tree_desc), "a tree description initialises");
+    check(sturdy_ui_tree_desc_init(&tree_desc) == STURDY_OK && tree_desc.struct_size == sizeof(tree_desc), "a tree description initializes");
     tree_desc.name = "test";
     tree_desc.target.kind = STURDY_UI_TREE_TARGET_HEADLESS;
     tree_desc.target.headless_width = 320;
@@ -236,7 +236,7 @@ int main() {
         SturdyResult limited_result = STURDY_OK;
     } dirty_state;
     SturdyUiTreeDesc dirty_desc{};
-    check(sturdy_ui_tree_desc_init(&dirty_desc) == STURDY_OK, "a second tree description initialises");
+    check(sturdy_ui_tree_desc_init(&dirty_desc) == STURDY_OK, "a second tree description initializes");
     dirty_desc.name = "dirty";
     dirty_desc.target.kind = STURDY_UI_TREE_TARGET_HEADLESS;
     dirty_desc.target.headless_width = 200;
@@ -271,7 +271,7 @@ int main() {
     // Without a graphics device: render targets and settings report cleanly rather than crash.
     SturdyRenderTargetDesc target_desc{};
     check(sturdy_render_target_desc_init(&target_desc) == STURDY_OK && target_desc.struct_size == sizeof(target_desc) && target_desc.mip_levels == STURDY_RENDER_TARGET_AUTO_MIPS,
-          "a render target description initialises with auto mips");
+          "a render target description initializes with auto mips");
     SturdyRenderTarget render_target{};
     target_desc.width = 64;
     target_desc.height = 64;

@@ -11,15 +11,15 @@
 
 namespace SFT::UI {
 
-    /// `ImagePremultiplied` is an image whose colour is already multiplied by its alpha (what a UI effect group renders): the shader
+    /// `ImagePremultiplied` is an image whose color is already multiplied by its alpha (what a UI effect group renders): the shader
     /// divides it back out before the pipeline's straight-alpha blend, so the result composites as premultiplied source-over.
     ///
-    /// `ImagePremultipliedOut` is the same input but written out premultiplied (colour already times alpha, which is what an additive or
+    /// `ImagePremultipliedOut` is the same input but written out premultiplied (color already times alpha, which is what an additive or
     /// multiply blend wants); an effect group uses it for those two composites, and `ImagePremultiplied` for normal and replace.
     enum class UiQuadKind : u32 { Rect = 0, Image = 1, ImageNearest = 2, ImagePremultiplied = 3, ImagePremultipliedOut = 4 };
 
     /// How a quad is laid over what is already drawn. A property of the pipeline, so a quad with anything but `Normal` is drawn in a
-    /// batch of its own. `Additive` adds its (premultiplied) colour; `Multiply` multiplies the destination by it (`dst * (1 - a + a * c)`);
+    /// batch of its own. `Additive` adds its (premultiplied) color; `Multiply` multiplies the destination by it (`dst * (1 - a + a * c)`);
     /// `Replace` overwrites the destination, alpha included.
     enum class UiQuadBlend : u8 { Normal, Additive, Multiply, Replace };
 
@@ -59,7 +59,7 @@ namespace SFT::UI {
         f32 _pad1 = 0.0f;
     };
 
-    /// The record `UiQuadPipeline` uploads for one quad: `UiQuadInstance` with its radii, widths and colours stored as
+    /// The record `UiQuadPipeline` uploads for one quad: `UiQuadInstance` with its radii, widths and colors stored as
     /// half floats and the quad's kind and texture index packed in one word (72 bytes instead of 112). The field order
     /// matches `UiQuadInstance` in `Shaders/ui_quad.slang`. The pipeline fills it in; nothing else builds one.
     struct UiQuadInstanceGpu {

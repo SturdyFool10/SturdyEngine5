@@ -77,8 +77,8 @@ enum class ContainerCodec : u8 { Rgba8, Bgra8, R8, Rg8, Rgba16F, Rgba32F, Bc1, B
     }
 
     image.format = PixelFormat::Rgba8;
-    // The bytes are passed through as stored, whatever the file calls them (normal maps and masks are UNORM, colour is
-    // sRGB): the caller's colour-space choice on load decides how the GPU reads them, as for a PNG.
+    // The bytes are passed through as stored, whatever the file calls them (normal maps and masks are UNORM, color is
+    // sRGB): the caller's color-space choice on load decides how the GPU reads them, as for a PNG.
     image.transfer_function = 13;
     (void)srgb;
     frame.pixels.resize(pixels * 4);

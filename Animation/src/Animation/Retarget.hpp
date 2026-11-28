@@ -46,7 +46,7 @@ namespace SFT::Animation {
         f32 sample_rate = 30.0f;
         /// Scale applied to the hips' movement; negative = derive from the two rigs' hip heights.
         f32 hips_translation_scale = -1.0f;
-        /// Also copy channels of bones that are not humanoid slots but have the same normalised name in both rigs
+        /// Also copy channels of bones that are not humanoid slots but have the same normalized name in both rigs
         /// (fingers, tail, face bones).
         bool copy_matching_bones = true;
     };
@@ -59,13 +59,13 @@ namespace SFT::Animation {
                                      const Skeleton &target, const HumanoidMap &target_map,
                                      const RetargetOptions &options = {});
 
-    /// Rebinds a clip to `target` purely by joint name (after normalising prefixes such as `mixamorig:`).
+    /// Rebinds a clip to `target` purely by joint name (after normalizing prefixes such as `mixamorig:`).
     /// Joints the clip does not know keep their rest value; clip joints the target lacks are dropped.
     /// Use when both rigs share a skeleton layout (e.g. an animation-only file for the same character).
     [[nodiscard]] Clip remap_clip_by_name(const Clip &clip, const Skeleton &target);
 
     /// Picks the right strategy for moving `clip` (authored for `source`) onto `target`: the rigs share their
-    /// layout (most bone names match) -> `remap_clip_by_name`; both are recognisable humanoids -> `retarget_clip`;
+    /// layout (most bone names match) -> `remap_clip_by_name`; both are recognizable humanoids -> `retarget_clip`;
     /// otherwise a best-effort name remap.
     [[nodiscard]] Clip adapt_clip(const Clip &clip, const Skeleton &source, const Skeleton &target,
                                   const RetargetOptions &options = {});

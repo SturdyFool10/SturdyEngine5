@@ -1,4 +1,4 @@
-/// C ABI for cancellation, channels and synchronisation primitives, tasks, the runtime, streams and the extra data-parallel operations.
+/// C ABI for cancellation, channels and synchronization primitives, tasks, the runtime, streams and the extra data-parallel operations.
 /// A thin translation of the matching parts of `Async/Binding.hpp`.
 
 #include <FFI/AsyncNetSupport.hpp>

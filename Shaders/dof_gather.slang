@@ -1,14 +1,14 @@
 // Depth of field, pass 3 of 4: the bokeh gather, at half resolution, far and near fields separately.
 //
 // "Scatter as gather" (Jimenez, "Next Generation Post Processing in Call of Duty: Advanced Warfare", 2014; Abadie, "A Life of
-// a Bokeh", 2018): instead of splatting each bright pixel as a polygon, every pixel looks around it and accepts a neighbour only
-// if that neighbour's own blur disc reaches back to it. Same picture as splatting, but a gather: no atomics, no overdraw, and it
+// a Bokeh", 2018): instead of splatting each bright pixel as a polygon, every pixel looks around it and accepts a neighbor only
+// if that neighbor's own blur disc reaches back to it. Same picture as splatting, but a gather: no atomics, no overdraw, and it
 // runs identically on every backend.
 //
 //   * Samples lie on a Vogel spiral warped into the aperture polygon (`blades` sides), so highlights bloom into the
 //     lens's actual bokeh shape. The rotation is fixed per pixel (not per frame): a stable pattern, never temporal noise.
-//   * The search radius is the largest blur in the pixel's 3x3 tile neighbourhood (`dof_tile_max`), so a pixel only looks as far as
-//     something that could reach it, and entirely sharp neighbourhoods exit at once.
+//   * The search radius is the largest blur in the pixel's 3x3 tile neighborhood (`dof_tile_max`), so a pixel only looks as far as
+//     something that could reach it, and entirely sharp neighborhoods exit at once.
 //   * Each sample is weighted by how softly its disc covers this pixel (1 pixel feather) divided by the area of that disc, so a
 //     blurred sample spreads its energy instead of adding it (no brightening of defocused areas).
 //   * Far field: what lies behind the focus blurs into whatever is behind; the composite keeps an in-focus foreground pixel
@@ -16,7 +16,7 @@
 //   * Near field: what lies in front of the focus blurs and bleeds *over* the sharp surface behind it. Its alpha is the fraction
 //     of the search disc covered by near-blurred samples, which gives the soft translucent edge a real foreground blur has.
 //
-// Outputs (rgba16f, half resolution): farOut = (colour, 1 if anything reached this pixel), nearOut = (colour, coverage).
+// Outputs (rgba16f, half resolution): farOut = (color, 1 if anything reached this pixel), nearOut = (color, coverage).
 import sturdy_common;
 import dof_common;
 

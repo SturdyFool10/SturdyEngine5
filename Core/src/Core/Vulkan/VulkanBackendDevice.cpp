@@ -318,6 +318,18 @@ namespace SFT::Core::Vulkan {
             RHI::Feature::RenderBundles,
             RHI::Feature::BufferDeviceAddress,
         });
+        // Subgroup (wave) operations are core in Vulkan 1.1 and need no feature to enable: what matters is whether compute shaders may use
+        // the basic and ballot operations (wave-aggregated atomics, prefix counts), which is what the renderer's shaders ask for.
+        {
+            VkPhysicalDeviceSubgroupProperties subgroup{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_PROPERTIES};
+            VkPhysicalDeviceProperties2 properties2{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &subgroup};
+            vkGetPhysicalDeviceProperties2(this->physicalDevice.vk_handle(), &properties2);
+            constexpr VkSubgroupFeatureFlags needed = VK_SUBGROUP_FEATURE_BASIC_BIT | VK_SUBGROUP_FEATURE_BALLOT_BIT;
+            if ((subgroup.supportedStages & VK_SHADER_STAGE_COMPUTE_BIT) != 0 && (subgroup.supportedOperations & needed) == needed &&
+                subgroup.subgroupSize >= 4) {
+                supported_rhi_features.set(RHI::Feature::SubgroupOperations);
+            }
+        }
         if (supportedFeatures.features.imageCubeArray) {
             supported_rhi_features.set(RHI::Feature::ImageCubeArray);
         }
@@ -568,6 +580,7 @@ namespace SFT::Core::Vulkan {
         // Descriptor indexing is asked for on every device (optional: one without it just does not get it). The UI draws
         // all of a frame's textures through one table when it is there, instead of one bind group per texture.
         optional_rhi_features.set(RHI::Feature::BindlessResources);
+        optional_rhi_features.set(RHI::Feature::SubgroupOperations); // enabled when the device has it; nothing to turn on
         close_ray_tracing_dependencies(required_rhi_features);
         close_ray_tracing_dependencies(optional_rhi_features);
         close_bindless_dependencies(required_rhi_features);
@@ -1006,6 +1019,30 @@ namespace SFT::Core::Vulkan {
             extensions.push_back(PORTABILITY_SUBSET_EXTENSION_NAME);
         }
 
+        // Memory management extensions the allocator can use. The budget one lets VMA keep to what the OS says this process may use
+        // (instead of over-committing and being evicted, or failing late); the priority one lets large render targets outrank textures and
+        // buffers when the OS has to evict. Both are cheap to enable, and ignored where absent.
+        vma_extension_flags_ = 0;
+        if (this->physicalDevice.supports_extension(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME)) {
+            extensions.push_back(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
+            vma_extension_flags_ |= VMA_ALLOCATOR_CREATE_EXT_MEMORY_BUDGET_BIT;
+        }
+        VkPhysicalDeviceMemoryPriorityFeaturesEXT memory_priority_features{
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PRIORITY_FEATURES_EXT,
+            .memoryPriority = VK_TRUE,
+        };
+        if (this->physicalDevice.supports_extension(VK_EXT_MEMORY_PRIORITY_EXTENSION_NAME)) {
+            VkPhysicalDeviceMemoryPriorityFeaturesEXT queried{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PRIORITY_FEATURES_EXT};
+            VkPhysicalDeviceFeatures2 query{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &queried};
+            vkGetPhysicalDeviceFeatures2(this->physicalDevice.vk_handle(), &query);
+            if (queried.memoryPriority == VK_TRUE) {
+                extensions.push_back(VK_EXT_MEMORY_PRIORITY_EXTENSION_NAME);
+                memory_priority_features.pNext = features.pNext;
+                features.pNext = &memory_priority_features;
+                vma_extension_flags_ |= VMA_ALLOCATOR_CREATE_EXT_MEMORY_PRIORITY_BIT;
+            }
+        }
+
 
         const u32 graphics_queue_count = preferred_lane_count(this->physicalDevice, gfx_family);
         const u32 present_queue_index = gfx_family.has_value() && present_family.has_value() &&
@@ -1095,7 +1132,7 @@ namespace SFT::Core::Vulkan {
             .device = this->logicalDevice.vk_handle(),
             .instance = this->vulkan_instance,
             .api_version = VULKAN_API_VERSION,
-            .flags = VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT,
+            .flags = VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT | vma_extension_flags_,
         };
 
         auto allocator_result = VulkanAllocator::create(desc);
@@ -1105,6 +1142,9 @@ namespace SFT::Core::Vulkan {
         }
 
         this->vmaAllocator = std::move(*allocator_result);
+        Foundation::log_info("Vulkan memory allocator: budget tracking={}, allocation priorities={}",
+                             (vma_extension_flags_ & VMA_ALLOCATOR_CREATE_EXT_MEMORY_BUDGET_BIT) != 0,
+                             (vma_extension_flags_ & VMA_ALLOCATOR_CREATE_EXT_MEMORY_PRIORITY_BIT) != 0);
 
         // Diagnostic only — see rebar_heap_size_bytes's own doc comment for why nothing here needs to
         // gate or configure anything; VMA already opportunistically uses whatever it finds.

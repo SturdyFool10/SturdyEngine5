@@ -38,7 +38,7 @@ namespace SFT::UI {
 
     /// Where a ray meets the plane, as (u, v) in [0, 1] across the panel (0,0 = top-left, 1,1 = bottom-right).
     /// Returns nothing when the ray is parallel to the panel, points away from it, or - unless
-    /// `allow_outside` - lands outside the panel's edges. `direction` need not be normalised.
+    /// `allow_outside` - lands outside the panel's edges. `direction` need not be normalized.
     [[nodiscard]] std::optional<glm::vec2> ui_uv_at_ray(const UiWorldPlane &plane, glm::vec3 ray_origin, glm::vec3 ray_direction,
                                                         bool allow_outside = false) noexcept;
 

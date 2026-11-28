@@ -67,7 +67,7 @@ namespace SFT::Audio {
     /// Per-object metadata for an Objects output, valid for the block it was rendered in.
     struct ObjectMetadata {
         VoiceId voice = 0;
-        /// Position in listener space (metres): +X right, +Y up, -Z forward.
+        /// Position in listener space (meters): +X right, +Y up, -Z forward.
         glm::vec3 position{0.0f};
         /// 0 = point source, 1 = fully diffuse (size/spread).
         f32 spread = 0.0f;
@@ -214,7 +214,7 @@ namespace SFT::Audio {
         /// Fade the voice in from silence over this long once it actually starts (after any delay).
         f32 fade_in_seconds = 0.0f;
 
-        /// Effects applied to this voice alone, in order, before it is spatialised or mixed (a low-pass on a muffled voice, a
+        /// Effects applied to this voice alone, in order, before it is spatialized or mixed (a low-pass on a muffled voice, a
         /// noise gate on a microphone, a de-esser on dialogue). Built on the game thread; the audio thread only runs them.
         std::vector<EffectSpec> effects;
         /// What the source's channels are; by default the source says (files report their speaker mask, mics are discrete).
@@ -269,7 +269,7 @@ namespace SFT::Audio {
     struct AudioStats {
         u32 voices = 0;
         u32 physical = 0;
-        u32 virtualised = 0;
+        u32 virtualized = 0;
         u32 dropped_commands = 0;
         f32 master_peak = 0.0f;
         /// Threads taking part in mixing (the audio thread plus helpers) and the instruction set the kernels run on.

@@ -98,7 +98,7 @@ namespace SFT::UI {
         /// The engine trace at the first occurrence: foreign call site, engine scopes and (per the trace detail) the native stack.
         /// Addresses only until resolved; see `trace_frames`.
         Foundation::TraceCapture trace;
-        /// Identity of the failing check inside the layout engine (static string pointer + line); lets repeats be recognised without
+        /// Identity of the failing check inside the layout engine (static string pointer + line); lets repeats be recognized without
         /// building a new report. Not meaningful outside this process.
         const char *source_key_file = nullptr;
         i32 source_key_line = 0;

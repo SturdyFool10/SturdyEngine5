@@ -21,7 +21,7 @@ namespace SFT::Renderer {
     /// Hands out byte ranges of a geometry arena and takes them back, so the space of a destroyed mesh is used again.
     ///
     /// The arena is a bump region (`used`, the high-water mark) with the ranges below it that were released kept in two ordered
-    /// indexes: by offset (to merge a released range with its neighbours) and by size (to find the smallest range that fits). Every
+    /// indexes: by offset (to merge a released range with its neighbors) and by size (to find the smallest range that fits). Every
     /// operation is logarithmic in the number of free ranges, so millions of meshes coming and going cost no more per mesh than a few.
     ///
     /// Not thread safe: the renderer guards it.
@@ -57,7 +57,7 @@ namespace SFT::Renderer {
             return offset;
         }
 
-        /// Gives a range back. A range that touches a free neighbour is merged with it; one that reaches the high-water mark `used`
+        /// Gives a range back. A range that touches a free neighbor is merged with it; one that reaches the high-water mark `used`
         /// lowers it instead (and swallows a free range that then touches it), so a mostly empty arena is not left looking full.
         void release(u64 offset, u64 bytes, u64 &used) {
             if (bytes == 0) {

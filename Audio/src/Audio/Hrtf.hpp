@@ -9,13 +9,13 @@
 #include <vector>
 
 /// Measured head-related transfer functions for headphone rendering. A `HrtfSet` holds impulse-response pairs measured (or
-/// modelled) on a grid of directions around a head, loaded from a SOFA file (`SimpleFreeFieldHRIR`, the format of the MIT KEMAR,
+/// modeled) on a grid of directions around a head, loaded from a SOFA file (`SimpleFreeFieldHRIR`, the format of the MIT KEMAR,
 /// CIPIC, ARI, LISTEN and most other public databases). Plug it into a Binaural output with `make_hrtf_filter_factory`:
 ///
 ///     OutputDesc out{.kind = OutputDesc::Kind::Binaural, .name = "headphones"};
 ///     out.binaural = make_hrtf_filter_factory(*HrtfSet::from_sofa_file("kemar.sofa", engine_rate));
 ///
-/// Each ear's response is split into an onset delay and a delay-free impulse response, so blending neighbouring directions does
+/// Each ear's response is split into an onset delay and a delay-free impulse response, so blending neighboring directions does
 /// not smear the interaural time difference: the responses are interpolated, the delays are interpolated separately and applied
 /// as a fractional delay.
 namespace SFT::Audio {
@@ -30,7 +30,7 @@ namespace SFT::Audio {
         };
 
         /// Loads a SOFA file's impulse responses, converted to `sample_rate` and cut to `max_taps` taps (256 is plenty for
-        /// localisation; each tap costs one multiply-add per sample per binaural voice).
+        /// localization; each tap costs one multiply-add per sample per binaural voice).
         [[nodiscard]] static std::expected<std::shared_ptr<const HrtfSet>, UString> from_sofa(std::span<const std::byte> file, u32 sample_rate, u32 max_taps = 256);
         [[nodiscard]] static std::expected<std::shared_ptr<const HrtfSet>, UString> from_sofa_file(const std::filesystem::path &path, u32 sample_rate, u32 max_taps = 256);
         /// Builds a set from raw responses: `directions[m]` is the unit direction (listener space: +X right, +Y up, -Z forward) of

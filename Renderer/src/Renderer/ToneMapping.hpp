@@ -11,13 +11,13 @@
 namespace SFT::Renderer {
 
     /// The engine's tone mapping / display encode, expressed as an ordinary fullscreen effect: the
-    /// `Shaders/fullscreen_tonemap.slang` shader plus the operator, exposure, HDR and colour-space settings
+    /// `Shaders/fullscreen_tonemap.slang` shader plus the operator, exposure, HDR and color-space settings
     /// packed into its push-constant block. Nothing here is private to the renderer, so an application can
     /// use it as-is, call it with modified settings, or copy it as the starting point of its own tone mapper.
     ///
     /// @param settings Supplies the operator and its parameters; `tone_mapping == false` selects a plain
     ///        display encode (no curve).
-    /// @param preserve_alpha Treat the source as premultiplied and encode the unassociated colour (used for
+    /// @param preserve_alpha Treat the source as premultiplied and encode the unassociated color (used for
     ///        composited UI).
     [[nodiscard]] CustomPostProcessEffect tone_mapping_effect(const RenderGraphSettings &settings, bool preserve_alpha = false);
 

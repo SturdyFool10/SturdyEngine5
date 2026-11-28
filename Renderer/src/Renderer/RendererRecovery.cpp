@@ -86,7 +86,7 @@ namespace SFT::Renderer {
         }
 
         // Every failure that tore the old device down leaves `initialized_` false; a refusal before any teardown
-        // (nothing initialised, no window) leaves the old device running and needs no rollback.
+        // (nothing initialized, no window) leaves the old device running and needs no rollback.
         const bool can_roll_back = was_initialized && !initialized_ && previous.window != nullptr &&
                                    !window_surfaces_.lock()->empty();
         if (can_roll_back) {

@@ -48,7 +48,7 @@ namespace SFT::Audio {
 
         [[nodiscard]] bool valid() const noexcept { return manager_ != nullptr && id_ != 0; }
         [[nodiscard]] VoiceId voice() const noexcept { return id_; }
-        /// Pending (waiting for its delayed start), playing, paused or virtualised; false once finished.
+        /// Pending (waiting for its delayed start), playing, paused or virtualized; false once finished.
         [[nodiscard]] bool alive() const noexcept;
         [[nodiscard]] bool playing() const noexcept;
         [[nodiscard]] bool paused() const noexcept;

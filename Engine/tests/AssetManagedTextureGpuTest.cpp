@@ -40,7 +40,7 @@ namespace {
         png.insert(png.end(), body.begin(), body.end());
         be32(png, crc32(png.data() + start, png.size() - start));
     }
-    /// A solid-colour RGBA PNG (stored deflate), `size` x `size`.
+    /// A solid-color RGBA PNG (stored deflate), `size` x `size`.
     void write_png(const std::filesystem::path &path, std::uint32_t size, std::uint8_t r, std::uint8_t g, std::uint8_t b) {
         std::vector<std::uint8_t> png = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
         std::vector<std::uint8_t> ihdr;

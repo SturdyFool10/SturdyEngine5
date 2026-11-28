@@ -88,7 +88,7 @@ int main() {
         const auto audio = signal(2, 48000);
         auto packets = packetize(stream, audio);
         check(packets.size() == 1000, "one second is 1000 packets");
-        // Swap neighbours (reordering) and drop packet 500.
+        // Swap neighbors (reordering) and drop packet 500.
         for (usize i = 100; i + 1 < 300; i += 2) std::swap(packets[i], packets[i + 1]);
         packets.erase(packets.begin() + 500);
         RtpDecoderOptions options;
@@ -317,7 +317,7 @@ int main() {
                     std::this_thread::sleep_for(std::chrono::milliseconds(2));
                 }
                 for (int i = 0; i < 100 && (*receiver)->source()->buffered_frames() < 9000; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(5));
-                check((*sink)->packets_sent() > 100, "the output was packetised as the engine produced it");
+                check((*sink)->packets_sent() > 100, "the output was packetized as the engine produced it");
                 check((*receiver)->source()->buffered_frames() > 9000, "and a receiver got it");
                 check((*sink)->sdp().contains(std::string_view{"L24/48000/6"}), "the sink publishes an SDP for its 5.1 stream");
                 AudioBuffer block(6, 2048);

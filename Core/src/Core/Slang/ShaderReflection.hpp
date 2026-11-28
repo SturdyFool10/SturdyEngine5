@@ -348,6 +348,9 @@ namespace SFT::Core::Slang {
         u32 global_constant_buffer_binding = 0;
         u64 global_constant_buffer_size = 0;
         i32 bindless_space_index = -1;
+        /// True when this reflection was taken from a Metal compile. Metal numbers buffers, textures and samplers in three independent
+        /// argument tables shared by every descriptor set, so binding generation has to assign slots per table (see ReflectionBinding.cpp).
+        b8 metal_slots = false;
     };
 
 } // namespace SFT::Core::Slang

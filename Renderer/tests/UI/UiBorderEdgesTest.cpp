@@ -1,5 +1,5 @@
 // Per-edge borders (CSS `border-left-color`, `border-top-style`, ...), CPU side: a border whose edges differ becomes one border-shader quad
-// per solid edge (with only that edge's width set, in that edge's colour) and straight segment quads for dashed, dotted and double edges.
+// per solid edge (with only that edge's width set, in that edge's color) and straight segment quads for dashed, dotted and double edges.
 
 #include <Renderer/UI/UI.hpp>
 
@@ -51,7 +51,7 @@ int main() {
     assert(created.has_value());
     UI::Context &ui = *created;
 
-    // Four solid edges in four colours: four border quads, each with exactly one non-zero width.
+    // Four solid edges in four colors: four border quads, each with exactly one non-zero width.
     {
         auto edges = std::make_shared<UI::BorderEdges>();
         edges->left = BorderEdge{Color{1.0, 0.0, 0.0, 1.0}, BorderLineStyle::Solid};
@@ -69,7 +69,7 @@ int main() {
             }
         }
         assert(bordered == 4);
-        // The left edge's quad carries the left width and the red colour (linear red stays 1 in the red channel).
+        // The left edge's quad carries the left width and the red color (linear red stays 1 in the red channel).
         bool found_left_red = false;
         for (const UI::QuadDraw &quad : snapshot.quads()) {
             const auto &i = quad.instance;

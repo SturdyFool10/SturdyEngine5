@@ -4,6 +4,7 @@
 #pragma clang diagnostic ignored "-Wmissing-designated-field-initializers"
 #endif
 #include "volk.h"
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <memory>
@@ -351,12 +352,49 @@ namespace SFT::Core::Vulkan {
         ///
         /// @note This function does not throw exceptions.
         void bind_group_impl(VkPipelineBindPoint bind_point, u32 index, rhi::BindGroupHandle bind_group,
-                             span<const u32> dynamic_offsets) const noexcept {
+                             span<const u32> dynamic_offsets) noexcept {
             const VkDescriptorSet set = descriptor_set(bind_group);
             if (set == VK_NULL_HANDLE || current_layout_ == VK_NULL_HANDLE) {
                 return;
             }
+            // The same set with the same dynamic offsets already bound at this index under this layout: nothing to do. Draw loops rebind
+            // the shared frame and material sets for every object; the driver may or may not notice, so do not make it.
+            if (index < kTrackedSets && dynamic_offsets.size() <= kTrackedOffsets) {
+                BoundSet &bound = bound_sets_[index];
+                if (bound.set == set && bound.offset_count == dynamic_offsets.size() &&
+                    std::equal(dynamic_offsets.begin(), dynamic_offsets.end(), bound.offsets.begin())) {
+                    return;
+                }
+                bound.set = set;
+                bound.offset_count = static_cast<u32>(dynamic_offsets.size());
+                std::copy(dynamic_offsets.begin(), dynamic_offsets.end(), bound.offsets.begin());
+            }
             command_buffer_.bind_descriptor_sets(bind_point, current_layout_, index, span{&set, 1}, dynamic_offsets);
+        }
+
+        /// Binds `pipeline` unless it is the one already bound (and says so, so the caller can skip work that only a change needs). A
+        /// different pipeline *layout* disturbs the sets bound under the old one (Vulkan's layout compatibility rules), so the set
+        /// cache is dropped when the layout handle changes; a pipeline that shares its layout keeps them.
+        void bind_pipeline_impl(VkPipelineBindPoint bind_point, VkPipeline pipeline, VkPipelineLayout layout) noexcept {
+            if (layout != current_layout_) {
+                for (BoundSet &bound : bound_sets_) {
+                    bound = BoundSet{};
+                }
+            }
+            current_layout_ = layout;
+            if (pipeline == bound_pipeline_) {
+                return;
+            }
+            bound_pipeline_ = pipeline;
+            command_buffer_.bind_pipeline(bind_point, pipeline);
+        }
+
+        /// Forget what is bound: after something that leaves the command buffer's state undefined (executing secondary command buffers).
+        void forget_bindings() noexcept {
+            bound_pipeline_ = VK_NULL_HANDLE;
+            for (BoundSet &bound : bound_sets_) {
+                bound = BoundSet{};
+            }
         }
 
         /// Sets the vertex buffer impl for this `VulkanRhiEncoderCommon`.
@@ -593,9 +631,21 @@ namespace SFT::Core::Vulkan {
             }
         }
 
+        /// What this encoder has bound, so a repeat can be skipped. Sized for the sets and dynamic offsets a pipeline layout uses in practice;
+        /// anything beyond is simply always bound.
+        static constexpr u32 kTrackedSets = 8;
+        static constexpr usize kTrackedOffsets = 4;
+        struct BoundSet {
+            VkDescriptorSet set = VK_NULL_HANDLE;
+            u32 offset_count = 0;
+            std::array<u32, kTrackedOffsets> offsets{};
+        };
+
         VulkanRhiDeviceBridge &bridge_;
         VulkanCommandBuffer &command_buffer_;
         VkPipelineLayout current_layout_ = VK_NULL_HANDLE;
+        VkPipeline bound_pipeline_ = VK_NULL_HANDLE;
+        std::array<BoundSet, kTrackedSets> bound_sets_{};
     };
 
     class VulkanRhiRenderPassEncoder final : public rhi::RenderPassEncoder, private VulkanRhiEncoderCommon {
@@ -619,8 +669,7 @@ namespace SFT::Core::Vulkan {
             if (record == nullptr) {
                 return;
             }
-            current_layout_ = pipeline_layout(record->layout);
-            command_buffer_.bind_pipeline(VK_PIPELINE_BIND_POINT_GRAPHICS, record->pipeline.vk_handle());
+            bind_pipeline_impl(VK_PIPELINE_BIND_POINT_GRAPHICS, record->pipeline.vk_handle(), pipeline_layout(record->layout));
         }
         void set_bind_group(u32 index, rhi::BindGroupHandle bind_group, span<const u32> dynamic_offsets = {}) override {
             bind_group_impl(VK_PIPELINE_BIND_POINT_GRAPHICS, index, bind_group, dynamic_offsets);
@@ -814,6 +863,8 @@ namespace SFT::Core::Vulkan {
             }
             if (!commands.empty()) {
                 command_buffer_.execute_commands(commands);
+                // Vulkan leaves the primary command buffer's bound state undefined after secondary command buffers ran.
+                forget_bindings();
             }
         }
         /// Performs the begin occlusion query operation for `VulkanRhiRenderPassEncoder` using the supplied arguments.
@@ -873,8 +924,7 @@ namespace SFT::Core::Vulkan {
             if (pipeline_record == nullptr) {
                 return;
             }
-            current_layout_ = pipeline_layout(pipeline_record->layout);
-            command_buffer_.bind_pipeline(VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline_record->pipeline.vk_handle());
+            bind_pipeline_impl(VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline_record->pipeline.vk_handle(), pipeline_layout(pipeline_record->layout));
         }
         void set_bind_group(u32 index, rhi::BindGroupHandle bind_group, span<const u32> dynamic_offsets = {}) override { bind_group_impl(VK_PIPELINE_BIND_POINT_GRAPHICS, index, bind_group, dynamic_offsets); }
         /// Sets the vertex buffer for this `VulkanRhiRenderBundleEncoder`.
@@ -1070,8 +1120,7 @@ namespace SFT::Core::Vulkan {
             if (record == nullptr) {
                 return;
             }
-            current_layout_ = pipeline_layout(record->layout);
-            command_buffer_.bind_pipeline(VK_PIPELINE_BIND_POINT_COMPUTE, record->pipeline.vk_handle());
+            bind_pipeline_impl(VK_PIPELINE_BIND_POINT_COMPUTE, record->pipeline.vk_handle(), pipeline_layout(record->layout));
         }
         void set_bind_group(u32 index, rhi::BindGroupHandle bind_group, span<const u32> dynamic_offsets = {}) override { bind_group_impl(VK_PIPELINE_BIND_POINT_COMPUTE, index, bind_group, dynamic_offsets); }
         /// Sets the push constants for this `VulkanRhiComputePassEncoder`.
@@ -1585,8 +1634,7 @@ namespace SFT::Core::Vulkan {
             if (record == nullptr) {
                 return;
             }
-            current_layout_ = pipeline_layout(record->layout);
-            command_buffer_.bind_pipeline(VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR, record->pipeline.vk_handle());
+            bind_pipeline_impl(VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR, record->pipeline.vk_handle(), pipeline_layout(record->layout));
         }
         /// Traces rays using the supplied arguments and current state.
         ///

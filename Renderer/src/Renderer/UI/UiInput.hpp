@@ -2,6 +2,7 @@
 
 #include <Foundation/Foundation.hpp>
 
+#include <chrono>
 #include <functional>
 #include <glm/vec2.hpp>
 #include <optional>
@@ -29,8 +30,15 @@ namespace SFT::UI {
       public:
         // ---- pointer ----
         void move_pointer(glm::vec2 position) noexcept;
-        /// Press or release the primary button. A press remembers where it started (drag detection).
-        void set_pointer_down(bool down) noexcept;
+        /// Press or release the primary button. A press remembers where it started (drag detection) and counts toward a double click
+        /// when it lands near and soon after the one before. `time_seconds` is the event's own timestamp on any monotonic clock; left
+        /// out, the clock reads now.
+        void set_pointer_down(bool down, f64 time_seconds = -1.0) noexcept;
+        /// How close in time and space presses must be to count as one run (a double click). Defaults: 0.5 s, 6 pixels.
+        void set_multi_click(f64 interval_seconds, f32 radius_pixels) noexcept {
+            multi_click_interval_ = interval_seconds;
+            multi_click_radius_ = radius_pixels;
+        }
         /// Cancels an in-progress press (the pointer left the surface, focus was lost).
         void cancel_pointer() noexcept;
         void add_scroll(glm::vec2 delta) noexcept;
@@ -70,6 +78,11 @@ namespace SFT::UI {
 
       private:
         PointerState pointer_{};
+        f64 last_press_time_ = -1.0e9;
+        f64 multi_click_interval_ = 0.5;
+        glm::vec2 last_press_position_{0.0f};
+        f32 multi_click_radius_ = 6.0f;
+        u8 click_run_ = 0;
         bool pointer_consumed_ = false;
         std::string typed_text_;
         std::string composition_text_;

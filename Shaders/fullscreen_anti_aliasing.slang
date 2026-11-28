@@ -46,9 +46,9 @@ struct AntiAliasingConstants {
 [[push_constant]] ConstantBuffer<AntiAliasingConstants> antiAliasing;
 
 #endif
-// The scene is filtered as RGBA. With `preserveAlpha` (SceneSettings::preserve_alpha) the colour is premultiplied and the
+// The scene is filtered as RGBA. With `preserveAlpha` (SceneSettings::preserve_alpha) the color is premultiplied and the
 // alpha is a coverage that edges can be detected on too, so a silhouette against a transparent background is smoothed;
-// without it alpha is carried through the same filter and ignored by the edge test, exactly as the colour-only filter
+// without it alpha is carried through the same filter and ignored by the edge test, exactly as the color-only filter
 // behaved before.
 float4 sampleScene(float2 uv) {
     float4 value = sourceTexture.SampleLevel(sourceSampler, uv, 0.0);
@@ -60,7 +60,7 @@ float antiAliasingLuma(float3 hdr) {
     return dot(proxy, float3(0.2126, 0.7152, 0.0722));
 }
 
-// What edges are detected on: the colour's luma plus half the coverage when alpha is kept.
+// What edges are detected on: the color's luma plus half the coverage when alpha is kept.
 float edgeLuma(float4 value) {
     return antiAliasingLuma(value.rgb) + (antiAliasing.preserveAlpha != 0u ? 0.5 * saturate(value.a) : 0.0);
 }
@@ -82,7 +82,7 @@ float4 applyFxaa(float2 uv, float2 texelSize) {
     float lumaMaximum = max(lumaCenter, max(max(lumaNorthWest, lumaNorthEast),
                                             max(lumaSouthWest, lumaSouthEast)));
     float lumaRange = lumaMaximum - lumaMinimum;
-    // The threshold scales with the colour's brightness only, so keeping alpha does not change how interior edges are
+    // The threshold scales with the color's brightness only, so keeping alpha does not change how interior edges are
     // judged.
     float colorLumaMaximum = max(antiAliasingLuma(center.rgb), max(max(antiAliasingLuma(northWest.rgb), antiAliasingLuma(northEast.rgb)),
                                                                    max(antiAliasingLuma(southWest.rgb), antiAliasingLuma(southEast.rgb))));

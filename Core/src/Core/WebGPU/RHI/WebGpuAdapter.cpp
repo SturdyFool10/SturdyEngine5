@@ -356,10 +356,10 @@ namespace SFT::Core::WebGpu {
             }
 
           private:
-            /// Records the RHI features this adapter can actually honour.
+            /// Records the RHI features this adapter can actually honor.
             ///
             /// WebGPU's own optional-feature list is short and mostly does not line up with the
-            /// RHI's, which is modelled on Vulkan's. Only the ones with a genuine WebGPU
+            /// RHI's, which is modeled on Vulkan's. Only the ones with a genuine WebGPU
             /// counterpart are claimed here; everything else stays unset, which is the honest
             /// answer rather than an omission -- WebGPU has no ray tracing, mesh shaders, bindless
             /// descriptors or timeline semaphores to report in the first place.
@@ -646,7 +646,7 @@ namespace SFT::Core::WebGpu {
 
         /// A `dawn::platform::Platform` whose only customization is the disk-backed caching interface above;
         /// every other hook (tracing, histograms, worker pools, feature flags) keeps Dawn's own default
-        /// behaviour, which the base class already provides.
+        /// behavior, which the base class already provides.
         class WebGpuDiskCachePlatform final : public dawn::platform::Platform {
           public:
             dawn::platform::CachingInterface *GetCachingInterface() override { return &caching_interface_; }

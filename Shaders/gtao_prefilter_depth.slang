@@ -5,8 +5,8 @@
 //  * Nonlinear device depth is useless for horizon math. Every tap would have to be linearized
 //    anyway, and doing it once per texel instead of once per tap is strictly cheaper.
 //  * Far taps along a slice can read a coarser mip. The main pass's cost is dominated by texture
-//    cache behaviour, not arithmetic, and a tap 60 pixels away pulling from mip 3 touches a cache
-//    line that its neighbouring pixels already pulled in.
+//    cache behavior, not arithmetic, and a tap 60 pixels away pulling from mip 3 touches a cache
+//    line that its neighboring pixels already pulled in.
 //
 // The reduction is depth-aware (see gtaoDepthMipFilter) so mip texels never straddle a silhouette.
 //

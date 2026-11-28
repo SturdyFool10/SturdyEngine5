@@ -220,8 +220,8 @@ impl MarkdownEditor {
         }
     }
 
-    /// Draws the whole document as one editable text, styled like the rendered Markdown: headings large, bold and italic runs, coloured
-    /// links, code in the mono font with syntax colours, quotes muted. The markup characters (`#`, `**`, `[`, `](url)`, fences, `>`) are
+    /// Draws the whole document as one editable text, styled like the rendered Markdown: headings large, bold and italic runs, colored
+    /// links, code in the mono font with syntax colors, quotes muted. The markup characters (`#`, `**`, `[`, `](url)`, fences, `>`) are
     /// hidden except where [`RevealPolicy`] says to show them (by default the block the caret is in). It is real text editing: caret,
     /// selection, clipboard and undo work on the source. Images, tables and display math show as their source here (use
     /// [`MarkdownEditor::show`] for the block-by-block mode that renders them).

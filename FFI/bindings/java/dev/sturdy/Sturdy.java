@@ -1322,7 +1322,7 @@ public final class Sturdy {
         public static final int STURDY_TRY_CLOSED = 2;
     }
 
-    /** CSS colour spaces (CSS Color Module 4). Colours are straight-alpha with components in the space's own reference ranges: sRGB-style spaces 0..1, HSL/HWB saturation, lightness, whiteness and blackness 0..100, hue in degrees, Lab L 0..100, Oklab L 0..1. */
+    /** CSS color spaces (CSS Color Module 4). Colors are straight-alpha with components in the space's own reference ranges: sRGB-style spaces 0..1, HSL/HWB saturation, lightness, whiteness and blackness 0..100, hue in degrees, Lab L 0..100, Oklab L 0..1. */
     public static final class SturdyUiColorSpace {
         private SturdyUiColorSpace() {}
         public static final int STURDY_UI_COLOR_SPACE_SRGB = 0;
@@ -1424,7 +1424,7 @@ public final class Sturdy {
         public static final int STURDY_UI_HIT_TEST_FIXED = 1;
     }
 
-    /** How the hue travels between two colours in a polar space (HSL, HWB, LCH, OKLCH). */
+    /** How the hue travels between two colors in a polar space (HSL, HWB, LCH, OKLCH). */
     public static final class SturdyUiHueMethod {
         private SturdyUiHueMethod() {}
         public static final int STURDY_UI_HUE_SHORTER = 0;
@@ -2011,11 +2011,11 @@ public final class Sturdy {
     public static final MemoryLayout LAYOUT_SturdyAudioStats = MemoryLayout.structLayout(
             ValueLayout.JAVA_INT.withName("voices"),
             ValueLayout.JAVA_INT.withName("audible"),
-            ValueLayout.JAVA_INT.withName("virtualised"),
+            ValueLayout.JAVA_INT.withName("virtualized"),
             ValueLayout.JAVA_FLOAT.withName("master_peak")).withName("SturdyAudioStats");
     public static final long OFFSET_SturdyAudioStats_voices = 0L;
     public static final long OFFSET_SturdyAudioStats_audible = 4L;
-    public static final long OFFSET_SturdyAudioStats_virtualised = 8L;
+    public static final long OFFSET_SturdyAudioStats_virtualized = 8L;
     public static final long OFFSET_SturdyAudioStats_master_peak = 12L;
     public static final long SIZE_SturdyAudioStats = 16L;
 
@@ -2342,7 +2342,7 @@ public final class Sturdy {
     public static final long OFFSET_SturdyColorAttachment_clear_color = 24L;
     public static final long SIZE_SturdyColorAttachment = 40L;
 
-    /** Colour grading (since 0.34), on the scene-linear image just before tone mapping: white balance, exposure offset, contrast, lift / gamma / gain, split toning, saturation and an optional log-domain 3D LUT. Every control is neutral at its default. (size 112, alignment 8) */
+    /** Color grading (since 0.34), on the scene-linear image just before tone mapping: white balance, exposure offset, contrast, lift / gamma / gain, split toning, saturation and an optional log-domain 3D LUT. Every control is neutral at its default. (size 112, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyColorGradeSettings = MemoryLayout.structLayout(
             ValueLayout.JAVA_INT.withName("struct_size"),
             ValueLayout.JAVA_BYTE.withName("enabled"),
@@ -6238,7 +6238,7 @@ public final class Sturdy {
     public static final long OFFSET_SturdyUiElementExtras_clip_path = 136L;
     public static final long SIZE_SturdyUiElementExtras = 144L;
 
-    /** One colour stop of a gradient. A gradient takes up to three stops, in ascending position. (size 36, alignment 4) */
+    /** One color stop of a gradient. A gradient takes up to three stops, in ascending position. (size 36, alignment 4) */
     public static final MemoryLayout LAYOUT_SturdyUiGradientStop = MemoryLayout.structLayout(
             MemoryLayout.sequenceLayout(4, ValueLayout.JAVA_FLOAT).withName("color"),
             ValueLayout.JAVA_FLOAT.withName("position"),
@@ -6838,7 +6838,7 @@ public final class Sturdy {
     public static final long OFFSET_SturdyWindowConfig_mode = 40L;
     public static final long SIZE_SturdyWindowConfig = 48L;
 
-    /** Creation-time window behaviour, for `sturdy_window_spawn_ex`. Populate with `sturdy_window_creation_options_init`. (size 88, alignment 8) */
+    /** Creation-time window behavior, for `sturdy_window_spawn_ex`. Populate with `sturdy_window_creation_options_init`. (size 88, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyWindowCreationOptions = MemoryLayout.structLayout(
             ValueLayout.JAVA_INT.withName("struct_size"),
             ValueLayout.JAVA_BYTE.withName("always_on_top"),
@@ -7387,7 +7387,7 @@ public final class Sturdy {
         return (int) h.invokeExact(out_count);
     }
 
-    // Reads the catalogue name of effect `index`. See the string-output convention above.
+    // Reads the catalog name of effect `index`. See the string-output convention above.
     public static int sturdy_audio_effect_name(int index, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
         MethodHandle h = handle("sturdy_audio_effect_name", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
         return (int) h.invokeExact(index, buffer, capacity, out_length);
@@ -7405,7 +7405,7 @@ public final class Sturdy {
         return (int) h.invokeExact(engine, entity, priority);
     }
 
-    // Appends an effect to the master bus by catalogue name ("filter", "equalizer", "noise_reduction", "compressor", "limiter", ...; see `sturdy_audio_effect_name`) with named parameters (`count` pairs of `names[i]`/`values[i]`).
+    // Appends an effect to the master bus by catalog name ("filter", "equalizer", "noise_reduction", "compressor", "limiter", ...; see `sturdy_audio_effect_name`) with named parameters (`count` pairs of `names[i]`/`values[i]`).
     public static int sturdy_audio_master_effect_add(MemorySegment engine, MemorySegment kind, MemorySegment names, MemorySegment values, int count) throws Throwable {
         MethodHandle h = handle("sturdy_audio_master_effect_add", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
         return (int) h.invokeExact(engine, kind, names, values, count);
@@ -8828,7 +8828,7 @@ public final class Sturdy {
         return (int) h.invokeExact(frame, width, height);
     }
 
-    // Replaces the colour-grade settings for the frame being built.
+    // Replaces the color-grade settings for the frame being built.
     public static int sturdy_frame_set_color_grade_settings(MemorySegment frame, MemorySegment settings) throws Throwable {
         MethodHandle h = handle("sturdy_frame_set_color_grade_settings", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyFrame, ValueLayout.ADDRESS));
         return (int) h.invokeExact(frame, settings);
@@ -10589,7 +10589,7 @@ public final class Sturdy {
         return (int) h.invokeExact(pool, count, min_chunk, body, user_data);
     }
 
-    // Runs `task` on the pool and waits for it (anything it parallelises stays on the pool).
+    // Runs `task` on the pool and waits for it (anything it parallelizes stays on the pool).
     public static int sturdy_pool_run(MemorySegment pool, MemorySegment task, MemorySegment user_data) throws Throwable {
         MethodHandle h = handle("sturdy_pool_run", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAsyncObject, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
         return (int) h.invokeExact(pool, task, user_data);
@@ -13994,7 +13994,7 @@ public final class Sturdy {
         return (int) h.invokeExact(engine, surface, kind, enabled);
     }
 
-    // `sturdy_window_set_effect` with every per-effect setting: colours, tint, corner preference, opacity, the macOS material and glass options, and the Linux blur protocol. `options` may be null for the defaults. Queued the same way.
+    // `sturdy_window_set_effect` with every per-effect setting: colors, tint, corner preference, opacity, the macOS material and glass options, and the Linux blur protocol. `options` may be null for the defaults. Queued the same way.
     public static int sturdy_window_set_effect_ex(MemorySegment engine, MemorySegment surface, int kind, byte enabled, MemorySegment options) throws Throwable {
         MethodHandle h = handle("sturdy_window_set_effect_ex", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdySurface, ValueLayout.JAVA_INT, ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS));
         return (int) h.invokeExact(engine, surface, kind, enabled, options);
@@ -14176,7 +14176,7 @@ public final class Sturdy {
         return (int) h.invokeExact(engine, config, out_request_id);
     }
 
-    // `sturdy_window_spawn` with creation-time behaviour. `options` may be null for the defaults.
+    // `sturdy_window_spawn` with creation-time behavior. `options` may be null for the defaults.
     public static int sturdy_window_spawn_ex(MemorySegment engine, MemorySegment config, MemorySegment options, MemorySegment out_request_id) throws Throwable {
         MethodHandle h = handle("sturdy_window_spawn_ex", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
         return (int) h.invokeExact(engine, config, options, out_request_id);

@@ -1,7 +1,7 @@
 #pragma once
 
 // One byte-stream vocabulary for everything that moves bytes (tokio::io: AsyncRead / AsyncWrite / copy / BufReader /
-// Framed). A type joins by specialising `IoTraits<T>`; TcpConnection, File, the child-process pipes and in-memory pipes
+// Framed). A type joins by specializing `IoTraits<T>`; TcpConnection, File, the child-process pipes and in-memory pipes
 // already do. Algorithms are written once and work on all of them:
 //
 //   co_await copy(socket, file);                         // download to disk, read and write overlapped
@@ -45,7 +45,7 @@ namespace SFT::Async {
         [[nodiscard]] inline std::string to_string(const Bytes &bytes) { return std::string(reinterpret_cast<const char *>(bytes.data()), bytes.size()); }
     } // namespace Io
 
-    /// Specialise for your type: `read_some(T&, max, token) -> TaskHandle<Result<Bytes>>` (empty at end of stream),
+    /// Specialize for your type: `read_some(T&, max, token) -> TaskHandle<Result<Bytes>>` (empty at end of stream),
     /// `write_all(T&, Bytes, token) -> TaskHandle<Result<void>>` and `shutdown(T&) -> TaskHandle<Result<void>>`
     /// (half-close / flush). Provide only the halves the type has.
     template <typename T>

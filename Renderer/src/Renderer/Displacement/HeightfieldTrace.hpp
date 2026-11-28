@@ -98,7 +98,7 @@ namespace SFT::Renderer::Displacement {
     [[nodiscard]] HeightfieldRay make_view_ray(const glm::vec2 &uv, const glm::vec3 &view_ts, f32 height_scale,
                                                const glm::vec2 &tile_size, f32 reference_height) noexcept;
 
-    /// Pass as `start_level` to begin at the hierarchy's top level (the original behaviour).
+    /// Pass as `start_level` to begin at the hierarchy's top level (the original behavior).
     inline constexpr u32 kStartAtTopLevel = 0xFFFFFFFFu;
 
     /// Hierarchical cell-exact traversal — the "best" block. `hierarchy` must have been built from

@@ -25,7 +25,7 @@ namespace SFT::Renderer {
         }
 
         /// Everything a target needs from its format whatever it is used for: drawn into (with blending, for overlays), sampled with
-        /// filtering (materials, and the mip filter's texel-centre taps).
+        /// filtering (materials, and the mip filter's texel-center taps).
         [[nodiscard]] bool usable_as_target(const RHI::FormatCapabilities &capabilities) noexcept {
             return capabilities.sampled && capabilities.filterable && capabilities.color_attachment && capabilities.blendable;
         }

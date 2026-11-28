@@ -76,7 +76,7 @@ namespace SFT::CxxApi {
     void window_request_mouse_locked(Engine::Engine &engine, std::uint64_t window, bool locked);
     void window_request_cursor_grabbed(Engine::Engine &engine, std::uint64_t window, bool grabbed);
     void window_request_effect(Engine::Engine &engine, std::uint64_t window, WindowEffect effect, bool enabled);
-    /// `window_request_effect` with every per-effect setting (colours, tint, opacity, corner preference, macOS options).
+    /// `window_request_effect` with every per-effect setting (colors, tint, opacity, corner preference, macOS options).
     void window_request_effect_ex(Engine::Engine &engine, std::uint64_t window, WindowEffect effect, bool enabled,
                                   const WindowEffectOptions &options);
     // ---- the union surface, for any window (queued; read outcomes with `window_operation_status`) ----

@@ -250,7 +250,7 @@ TransmittanceSurfaceSample loadSpectralSurfaceForTransmittance(
 }
 
 // `lowDetail` (a compile-time constant at every call site) is for diffuse-only secondary hits such as
-// ReSTIR GI bounces: base colour and emissive come from a coarse mip, and the metallic-roughness,
+// ReSTIR GI bounces: base color and emissive come from a coarse mip, and the metallic-roughness,
 // occlusion, normal-map and tangent-frame work is skipped (the geometric-interpolated normal is used,
 // metallic/roughness fall back to the material factors).
 SurfaceSample loadSpectralSurfaceDetail(SpectralRayHit hit, float3 rayOrigin, float3 rayDirection, bool lowDetail) {

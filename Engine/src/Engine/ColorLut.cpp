@@ -155,7 +155,7 @@ namespace SFT::Engine {
         }
         const std::vector<u16> atlas = color_lut_to_half_atlas(lut);
         return renderer.create_texture(lut.size * lut.size, lut.size, RHI::Format::RGBA16Float,
-                                       std::as_bytes(std::span<const u16>{atlas.data(), atlas.size()}), "colour grade LUT");
+                                       std::as_bytes(std::span<const u16>{atlas.data(), atlas.size()}), "color grade LUT");
     }
 
 } // namespace SFT::Engine

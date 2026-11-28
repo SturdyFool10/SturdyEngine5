@@ -1,7 +1,7 @@
-// Histogram auto-exposure, pass 3 of 3: multiplies the scene-linear colour by the metered exposure.
+// Histogram auto-exposure, pass 3 of 3: multiplies the scene-linear color by the metered exposure.
 // A plain custom post-process fullscreen effect (sourceTexture + extraTexture0 = the 1x1 exposure
 // texture), so it can be swapped or reused like any other; a replacement metering feature only has to
-// publish a scene colour that is already exposed.
+// publish a scene color that is already exposed.
 import sturdy_common;
 
 struct VertexOutput {

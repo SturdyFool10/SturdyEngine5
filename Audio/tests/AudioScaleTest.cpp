@@ -264,7 +264,7 @@ int main() {
 
     // ---- multichannel sources ---------------------------------------------------------------------------------------------------
     {
-        // A 6-channel 5.1 file played on stereo is folded down by role: centre at -3 dB to both sides, LFE dropped.
+        // A 6-channel 5.1 file played on stereo is folded down by role: center at -3 dB to both sides, LFE dropped.
         AudioEngineConfig c;
         c.outputs = {OutputDesc{OutputDesc::Kind::Speakers, "main", SpeakerLayout::stereo()}};
         AudioEngine engine(c);
@@ -272,7 +272,7 @@ int main() {
         six->channels = 6;
         six->sample_rate = 48000;
         auto samples = std::make_shared<std::vector<float>>(6 * 4800, 0.0f);
-        for (size_t i = 0; i < 4800; ++i) (*samples)[i * 6 + 2] = 0.5f; // centre only
+        for (size_t i = 0; i < 4800; ++i) (*samples)[i * 6 + 2] = 0.5f; // center only
         six->samples = samples;
         six->layout = ChannelLayoutInfo::from_speakers(SpeakerLayout::surround_5_1());
         PlayParams p;
@@ -282,7 +282,7 @@ int main() {
         engine.play(std::move(p));
         engine.render_block();
         engine.render_block();
-        check(std::fabs(engine.bed(0).data(0)[100] - 0.3535f) < 0.01f && std::fabs(engine.bed(0).data(1)[100] - 0.3535f) < 0.01f, "5.1 centre folds into both stereo channels at -3 dB");
+        check(std::fabs(engine.bed(0).data(0)[100] - 0.3535f) < 0.01f && std::fabs(engine.bed(0).data(1)[100] - 0.3535f) < 0.01f, "5.1 center folds into both stereo channels at -3 dB");
 
         // A 32-channel discrete source reaches the first two outputs and nothing explodes.
         AudioEngine wide(c);
@@ -323,7 +323,7 @@ int main() {
         engine.play(std::move(p));
         for (int b = 0; b < 4; ++b) engine.render_block();
         const float front_left = engine.bed(0).data(0)[100], front_right = engine.bed(0).data(1)[100];
-        check(front_left > 0.05f && std::fabs(front_left - front_right) < 0.02f, "an ambisonic source straight ahead is centred (quad: front pair equal)");
+        check(front_left > 0.05f && std::fabs(front_left - front_right) < 0.02f, "an ambisonic source straight ahead is centered (quad: front pair equal)");
         // Turn the listener 90 degrees to the left: the field's front is now on their right.
         ListenerState turned;
         turned.rotation = glm::angleAxis(glm::radians(90.0f), glm::vec3(0, 1, 0));

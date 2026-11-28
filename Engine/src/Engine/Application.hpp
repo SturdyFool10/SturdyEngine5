@@ -38,6 +38,13 @@ namespace SFT::Engine {
 
 
         bool enable_runtime_window_management = false;
+
+        /// Seconds without the main loop making progress before the engine logs a warning naming the stage it was last in (a call into the
+        /// window system or the graphics driver that never returned, as a resize or move drag can do on Windows). 0 turns it off. The
+        /// environment variable `STURDY_WATCHDOG_SECONDS` overrides it. Only a warning: see `stall_abort_seconds` to end the process.
+        f64 stall_warning_seconds = 10.0;
+        /// Ends the process after the loop has been stuck this long, so a supervisor can restart it; 0 (the default) never does.
+        f64 stall_abort_seconds = 0.0;
     };
 
     struct ApplicationFrameStats {
@@ -331,6 +338,7 @@ namespace SFT::Engine {
         /// Whether the window manager's low-power polling is on (tracks `FrameMode::OnDemand`).
         bool low_power_polling_ = false;
         u32 max_frames_in_flight_ = 2;
+        std::unique_ptr<Foundation::Watchdog> watchdog_;
         u32 consecutive_render_errors_ = 0;
     };
 

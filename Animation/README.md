@@ -11,12 +11,12 @@ the motion from a file.
 | You use | Export | Notes |
 |---|---|---|
 | **Blender** | File > Export > glTF 2.0 (`.glb`). Enable *Animation* (all actions / NLA tracks), *Skinning*, *Shape Keys*. | Y-up is the default. Constraints/drivers are baked by the exporter. 4 influences per vertex. |
-| **Maya / 3ds Max / Cinema 4D / Houdini** | FBX 2020 binary, *Y up*, *Bake animation*, *Skins*, *Blend shapes*. | Units and axes are converted on import (metres, right-handed Y-up). One FBX *take* becomes one clip. |
+| **Maya / 3ds Max / Cinema 4D / Houdini** | FBX 2020 binary, *Y up*, *Bake animation*, *Skins*, *Blend shapes*. | Units and axes are converted on import (meters, right-handed Y-up). One FBX *take* becomes one clip. |
 | **Mixamo** | FBX binary. "With Skin" for the character, "Without Skin" for extra animations. | Load animation-only files with `import_animations` and `adapt_clips` onto the character. |
 | **Unity / Unreal / Godot** | Their glTF or FBX exporters. | |
-| **VRM / Sketchfab / marketplace** | `.glb` or `.fbx`. | Humanoid bones are recognised by name for retargeting. |
+| **VRM / Sketchfab / marketplace** | `.glb` or `.fbx`. | Humanoid bones are recognized by name for retargeting. |
 | **Blockbench** | Export glTF. | |
-| **Mocap (CMU, Rokoko, Xsens, Perception Neuron)** | `.bvh` | Centimetres are converted to metres automatically; `BvhOptions::z_up` for Z-up files. |
+| **Mocap (CMU, Rokoko, Xsens, Perception Neuron)** | `.bvh` | Centimeters are converted to meters automatically; `BvhOptions::z_up` for Z-up files. |
 | **Wavefront** | `.obj` (+`.mtl`) | Static meshes. |
 
 Supported content: skinned meshes (4 influences/vertex), blend shapes / morph targets (sparse, with weight
@@ -52,7 +52,7 @@ Engine::animation_play(world, hero.animators[0], "mixamo_walk");
 ```
 
 `Animation::adapt_clip` chooses by-name remapping when the rigs share a layout and a humanoid retarget otherwise
-(Mixamo, Unreal, 3ds Max Biped, Rigify, VRM bone names are recognised; hips travel is scaled by body size; T-pose vs
+(Mixamo, Unreal, 3ds Max Biped, Rigify, VRM bone names are recognized; hips travel is scaled by body size; T-pose vs
 A-pose differences are handled through world-space rotation deltas).
 
 ## 4. Animation graphs

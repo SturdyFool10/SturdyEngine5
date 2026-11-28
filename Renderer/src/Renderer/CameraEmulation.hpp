@@ -9,7 +9,7 @@
 namespace SFT::Renderer {
 
     /// The body-camera look as an ordinary fullscreen effect: `Shaders/camera_emulation.slang` plus the settings
-    /// packed into its push-constant block. It works on scene-linear HDR colour, so it belongs between exposure
+    /// packed into its push-constant block. It works on scene-linear HDR color, so it belongs between exposure
     /// and tone mapping. Nothing here is private to the renderer.
     ///
     /// @param aspect Width / height of the image the effect runs on (the distortion is aspect-corrected).
@@ -22,7 +22,7 @@ namespace SFT::Renderer {
                                                                  RenderGraphTextureHandle destination, Core::Extent2D extent,
                                                                  RHI::Format format, const RenderGraphSettings &settings);
 
-    /// The engine's `camera_emulation` frame feature: reads `SceneHdrColor` and republishes the processed colour.
+    /// The engine's `camera_emulation` frame feature: reads `SceneHdrColor` and republishes the processed color.
     /// A no-op unless `settings.frame.camera_emulation.enabled`. Register it (or your own) with `FramePipeline::add`.
     [[nodiscard]] Core::RendererResult build_camera_emulation_feature(FrameBuildContext &frame);
 

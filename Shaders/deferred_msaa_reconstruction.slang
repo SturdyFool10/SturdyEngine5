@@ -27,7 +27,7 @@ struct ReconstructionConstants {
     float depthFalloff;
     float spatialFalloff;
     float sameSurfaceThreshold;
-    // 1 when the frame keeps its alpha: the alpha is reconstructed with the colour, so silhouettes get partial coverage.
+    // 1 when the frame keeps its alpha: the alpha is reconstructed with the color, so silhouettes get partial coverage.
     uint preserveAlpha;
 };
 

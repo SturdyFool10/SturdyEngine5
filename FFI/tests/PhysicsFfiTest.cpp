@@ -98,11 +98,11 @@ namespace {
               "a downward sweep hits the floor");
 
         SturdyPhysicsCharacterSettings settings{};
-        check(sturdy_physics_character_settings_init(&settings) == STURDY_OK && settings.struct_size == sizeof(settings), "settings initialise");
+        check(sturdy_physics_character_settings_init(&settings) == STURDY_OK && settings.struct_size == sizeof(settings), "settings initialize");
         SturdyPhysicsCharacter character{};
         settings.struct_size = 1;
         check(sturdy_physics_character_create(&settings, {0, 2, 0}, &character) == STURDY_ERROR_UNSUPPORTED_STRUCT_SIZE, "a wrong struct size is refused");
-        check(sturdy_physics_character_settings_init(&settings) == STURDY_OK, "settings re-initialise");
+        check(sturdy_physics_character_settings_init(&settings) == STURDY_OK, "settings re-initialize");
         check(sturdy_physics_character_create(&settings, {0, 2, 0}, &character) == STURDY_OK, "a character is created");
 
         SturdyPhysicsMoveResult moved{};
@@ -131,7 +131,7 @@ namespace {
 
     void test_contacts() {
         SturdyPhysicsContactConfig config{};
-        check(sturdy_physics_contact_config_init(&config) == STURDY_OK, "contact config initialises");
+        check(sturdy_physics_contact_config_init(&config) == STURDY_OK, "contact config initializes");
         config.max_events_per_frame = 4;
         SturdyPhysicsContactFilter filter{};
         check(sturdy_physics_contact_filter_create(&config, &filter) == STURDY_OK, "a filter is created");
@@ -188,7 +188,7 @@ namespace {
         SturdyPhysicsSurfaces surfaces{};
         check(sturdy_physics_surfaces_create(&surfaces) == STURDY_OK, "a surface table is created");
         SturdyPhysicsSurfaceMaterial drywall{};
-        check(sturdy_physics_surface_material_init(&drywall) == STURDY_OK && drywall.struct_size == sizeof(drywall), "a material initialises");
+        check(sturdy_physics_surface_material_init(&drywall) == STURDY_OK && drywall.struct_size == sizeof(drywall), "a material initializes");
         drywall.name = "drywall";
         drywall.penetration_resistance = 400.0f;
         uint32_t id = 99;
@@ -208,7 +208,7 @@ namespace {
 
         SturdyPhysicsProjectile bullet{{0, 0, 0}, {0, 0, -1}, 3000.0f};
         SturdyPhysicsShotOptions options{};
-        check(sturdy_physics_shot_options_init(&options) == STURDY_OK, "shot options initialise");
+        check(sturdy_physics_shot_options_init(&options) == STURDY_OK, "shot options initialize");
         SturdyPhysicsShotImpact impacts[8] = {};
         uint32_t count = 0;
         check(sturdy_physics_trace_shot(surfaces, &bullet, &options, wall_query, &id, impacts, 8, &count) == STURDY_OK && count >= 1 &&
@@ -248,7 +248,7 @@ namespace {
         uint32_t count = 0;
         check(sturdy_physics_cloth_positions(cloth, before.data(), 25, &count) == STURDY_OK && count == 25, "positions are copied");
         SturdyPhysicsClothParams params{};
-        check(sturdy_physics_cloth_params_init(&params) == STURDY_OK, "cloth params initialise");
+        check(sturdy_physics_cloth_params_init(&params) == STURDY_OK, "cloth params initialize");
         for (int i = 0; i < 60; ++i) {
             check(sturdy_physics_cloth_step(cloth, 1.0f / 60.0f, &params, nullptr) == STURDY_OK, "cloth steps");
         }

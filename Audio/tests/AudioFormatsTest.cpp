@@ -51,7 +51,7 @@ namespace {
         return end > begin ? static_cast<float>(std::sqrt(sum / static_cast<double>(end - begin))) : 0.0f;
     }
 
-    /// Normalised correlation of one channel of two buffers, best over a small lag window (codecs add delay).
+    /// Normalized correlation of one channel of two buffers, best over a small lag window (codecs add delay).
     float correlation(const SampleBuffer &a, const SampleBuffer &b, u32 channel, int max_lag = 0) {
         float best = -1.0f;
         for (int lag = -max_lag; lag <= max_lag; ++lag) {
@@ -178,7 +178,7 @@ int main() {
         auto five_one = ChannelLayoutInfo::from_speakers(SpeakerLayout::surround_5_1());
         const ChannelMatrix down = make_channel_matrix(five_one, stereo);
         const auto dense = down.dense(); // rows: output L, R; columns: FL FR C LFE SL SR
-        check(near(dense[2], 0.7071f, 1e-3f) && near(dense[6 + 2], 0.7071f, 1e-3f), "5.1 centre folds to both fronts at -3 dB");
+        check(near(dense[2], 0.7071f, 1e-3f) && near(dense[6 + 2], 0.7071f, 1e-3f), "5.1 center folds to both fronts at -3 dB");
         check(near(dense[0], 1.0f) && near(dense[3], 0.0f), "front left passes through, LFE is dropped");
         check(near(dense[4], 0.7071f, 1e-3f) && near(dense[6 + 5], 0.7071f, 1e-3f), "surrounds fold to their side");
         check(near(dense[1], 0.0f) && near(dense[6 + 4], 0.0f), "and not to the opposite side");
@@ -193,7 +193,7 @@ int main() {
         const auto round_trip = layout_from_wave_mask(mask, 8);
         check(round_trip.kind == ChannelKind::Speakers && round_trip.speakers.channel_count() == 8 && round_trip.speakers.speakers[3].role == ChannelRole::Lfe,
               "wave masks round trip");
-        check(layout_from_wave_mask(0, 6).speakers.speakers[3].role == ChannelRole::Lfe, "an unlabelled 6-channel file is 5.1");
+        check(layout_from_wave_mask(0, 6).speakers.speakers[3].role == ChannelRole::Lfe, "an unlabeled 6-channel file is 5.1");
 
         // A WAVE-order 5.1 layout reordered for Vorbis: FL C FR RL RR LFE.
         const auto permutation = vorbis_channel_permutation(ChannelLayoutInfo::from_speakers(SpeakerLayout::surround_5_1()));
@@ -357,7 +357,7 @@ int main() {
         check(ambi_back && ambi_back->layout.kind == ChannelKind::Ambisonic && ambi_back->layout.ambisonic_order == 1, "and reports the ambisonic order");
 #endif
 
-        // Streaming transcode keeps tags and markers and honours the conversion options.
+        // Streaming transcode keeps tags and markers and honors the conversion options.
         EncodeOptions mono_down;
         mono_down.format = AudioFormat::Wav;
         mono_down.channels = 1;
@@ -460,7 +460,7 @@ int main() {
         check(spec.has_value() && (*spec)->parameter((*spec)->find_parameter("threshold")) == -30.0f, "effects are built from specs by parameter name");
         auto typo = make_effect(EffectSpec(EffectKind::Compressor, {{"thresold", -30.0f}}));
         check(!typo.has_value() && typo.error().find(std::string_view{"valid:"}) != std::string::npos, "an unknown parameter name is reported with the valid ones");
-        check(effect_parameters(EffectKind::Equalizer).size() == 32 && all_effect_kinds().size() == 15, "the catalogue lists every kind and its parameters");
+        check(effect_parameters(EffectKind::Equalizer).size() == 32 && all_effect_kinds().size() == 15, "the catalog lists every kind and its parameters");
 
         // Offline application keeps the length and removes look-ahead delay.
         auto sine = make_buffer(2, rate, 0.5, {300.0, 300.0}, 0.9f);

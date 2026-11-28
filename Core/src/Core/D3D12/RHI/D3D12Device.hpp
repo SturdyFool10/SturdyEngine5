@@ -938,7 +938,7 @@ namespace SFT::D3D12 {
         /// A reusable, persistently-mapped `D3D12_HEAP_TYPE_UPLOAD` buffer for `upload_via_staging`'s
         /// synchronous copy path. `upload_via_staging` always waits for the GPU to finish reading one of these
         /// (via `execute_and_wait`) before it is returned to the pool, so reusing one for the next call is exactly
-        /// as safe as the previous behaviour of destroying it and creating a fresh one -- only the allocation
+        /// as safe as the previous behavior of destroying it and creating a fresh one -- only the allocation
         /// and per-call `Map`/`Unmap` are saved, not any synchronization.
         struct UploadStagingBuffer {
             ComPtr<ID3D12Resource> resource;

@@ -40,7 +40,7 @@ namespace SFT::Animation {
     /// One local transform per joint.
     using Pose = std::vector<JointTransform>;
 
-    /// Shortest-arc rotation taking direction `from` to `to` (neither needs to be normalised; identity when either is
+    /// Shortest-arc rotation taking direction `from` to `to` (neither needs to be normalized; identity when either is
     /// zero-length, a half turn about a perpendicular axis when they are opposite).
     [[nodiscard]] glm::quat shortest_arc(glm::vec3 from, glm::vec3 to);
 

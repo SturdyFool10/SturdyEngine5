@@ -156,7 +156,7 @@ int main(void) {
     printf("SturdyAudioStats %zu %zu", sizeof(SturdyAudioStats), _Alignof(SturdyAudioStats));
     printf(" voices=%zu", offsetof(SturdyAudioStats, voices));
     printf(" audible=%zu", offsetof(SturdyAudioStats, audible));
-    printf(" virtualised=%zu", offsetof(SturdyAudioStats, virtualised));
+    printf(" virtualized=%zu", offsetof(SturdyAudioStats, virtualized));
     printf(" master_peak=%zu", offsetof(SturdyAudioStats, master_peak));
     printf("\n");
     printf("SturdyAudioStream %zu %zu", sizeof(SturdyAudioStream), _Alignof(SturdyAudioStream));

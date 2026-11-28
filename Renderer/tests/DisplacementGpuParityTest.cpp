@@ -15,7 +15,7 @@
 // driver, or (WebGPU build) no Dawn adapter.
 //
 // Backends:  DisplacementGpuParityTest [vulkan|webgpu]     (default vulkan)
-//   The WebGPU flavour is only built with STURDY_ENABLE_WEBGPU (see Renderer/CMakeLists.txt), as
+//   The WebGPU flavor is only built with STURDY_ENABLE_WEBGPU (see Renderer/CMakeLists.txt), as
 //   RendererDisplacementGpuParityWebGpuTest.
 //
 // ---------------------------------------------------------------------------------------------------
@@ -107,7 +107,7 @@ namespace {
         /// GPU step counts must equal the CPU's (only meaningful when the hierarchy is bit-exact).
         bool exact_steps = true;
         /// Hierarchy level the hierarchical walk starts at (needs SFT_HF_START_LEVEL_FROM_FOOTPRINT in `macros`);
-        /// also handed to the CPU reference. Default = top level (original behaviour).
+        /// also handed to the CPU reference. Default = top level (original behavior).
         u32 start_level = disp::kStartAtTopLevel;
     };
 

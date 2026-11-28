@@ -24,7 +24,7 @@ namespace SFT::Renderer {
         constexpr u32 kPrefilterSamples = 48;
         // Must match SSR_PYRAMID_LEVELS in Shaders/ssr_common.slang.
         constexpr u32 kPyramidLevels = 6;
-        // Blurred levels of last frame's lit colour (level 0 at half resolution, each next level half the size again).
+        // Blurred levels of last frame's lit color (level 0 at half resolution, each next level half the size again).
         constexpr u32 kColorLevels = 5;
         // Radiance kept in the history is clamped so one super-bright texel cannot flare into every later frame.
         constexpr f32 kHistoryMaxRadiance = 64.0f;
@@ -112,7 +112,7 @@ namespace SFT::Renderer {
         [[nodiscard]] HistoryTextureCache::Desc color_level_desc(glm::uvec2 half, u32 level) {
             return HistoryTextureCache::Desc{
                 .extent = RHI::Extent3D{.width = level_extent(half.x, level), .height = level_extent(half.y, level), .depth_or_layers = 1},
-                .label = "reflection colour chain"};
+                .label = "reflection color chain"};
         }
 
     } // namespace
@@ -152,7 +152,7 @@ namespace SFT::Renderer {
 
     Core::RendererExpected<ReflectionResult> add_reflection_passes(
         Renderer &renderer, RHI::RhiDevice &device, HistoryTextureCache &histories, RenderGraph &graph,
-        std::vector<RHI::BindGroupHandle> &transient_bind_groups, std::vector<RHI::BufferHandle> &transient_buffers,
+        std::vector<RHI::BindGroupHandle> &transient_bind_groups, TransientBuffers &transient_buffers,
         const ReflectionDescription &description, const RenderGraphSettings &settings) {
         if (!description.sky_view_lut || !description.atmosphere_constants) {
             return std::unexpected(reflection_error("Reflections need the atmosphere sky-view LUT and its constants."));
@@ -217,7 +217,7 @@ namespace SFT::Renderer {
         const Core::Extent2D full = description.extent;
         const glm::uvec2 half = half_of(full);
 
-        // Last frame's lit colour and its blurred levels (written by `reflections_history` at the end of the previous frame).
+        // Last frame's lit color and its blurred levels (written by `reflections_history` at the end of the previous frame).
         // Level 0 stands for the whole chain: every level is stamped in the same frame.
         std::array<RenderGraphTextureHandle, kColorLevels> chain{};
         bool history_valid = false;
@@ -226,7 +226,7 @@ namespace SFT::Renderer {
                                            color_level_desc(half, level));
             if (!lease) return std::unexpected(lease.error());
             if (level == 0) history_valid = lease->written_in_previous_frame(frame);
-            chain[level] = import_history_texture(graph, *lease, lease->ever_written(), "reflection colour chain");
+            chain[level] = import_history_texture(graph, *lease, lease->ever_written(), "reflection color chain");
             publish_color_level(description.resources, level, chain[level]);
         }
 
@@ -337,9 +337,9 @@ namespace SFT::Renderer {
         RenderGraphTextureHandle scene_color, Core::Extent2D extent, f32 exposure, u64 history_key, u64 frame_index) {
         if (!scene_color) {
             return Core::graphics_backend_error(Core::GraphicsBackendErrorCode::OperationFailed,
-                                                "The reflection history pass needs the scene colour.");
+                                                "The reflection history pass needs the scene color.");
         }
-        // Level 0 is the exposure-free half-resolution lit colour plus the nearest view depth per texel (what the trace
+        // Level 0 is the exposure-free half-resolution lit color plus the nearest view depth per texel (what the trace
         // validates a hit against); the blurred levels come from the dual-filter downsample.
         const RenderGraphTextureHandle depth = resources.texture<RenderGraphSemantics::ResolvedSceneDepth>();
         const RenderGraphBufferHandle lighting_constants = resources.buffer<RenderGraphSemantics::LightingConstants>();
@@ -369,7 +369,7 @@ namespace SFT::Renderer {
         const HistoryConstants constants{.inverse_exposure = exposure > 1.0e-6f && std::isfinite(exposure) ? 1.0f / exposure : 1.0f,
                                          .max_luminance = kHistoryMaxRadiance,
                                          .output_extent = half};
-        graph.add_compute_pass("reflection colour chain 0"_ustr)
+        graph.add_compute_pass("reflection color chain 0"_ustr)
             .add_sampled_texture(scene_color)
             .add_sampled_texture(depth)
             .add_storage_texture(RenderGraphStorageTextureAccessDesc{.texture = chain[0], .read = false, .write = true})
@@ -388,8 +388,8 @@ namespace SFT::Renderer {
                                                       glm::uvec3{(half.x + 7u) / 8u, (half.y + 7u) / 8u, 1u}, transient_bind_groups,
                                                       buffers);
             });
-        const ustr downsample_labels[kColorLevels - 1] = {"reflection colour chain 1"_ustr, "reflection colour chain 2"_ustr,
-                                                          "reflection colour chain 3"_ustr, "reflection colour chain 4"_ustr};
+        const ustr downsample_labels[kColorLevels - 1] = {"reflection color chain 1"_ustr, "reflection color chain 2"_ustr,
+                                                          "reflection color chain 3"_ustr, "reflection color chain 4"_ustr};
         for (u32 level = 1; level < kColorLevels; ++level) {
             const glm::uvec2 size = reflection_color_level_extent(half, level);
             const DownsampleConstants downsample{.output_extent = size};
@@ -446,7 +446,7 @@ namespace SFT::Renderer {
     }
 
     Core::RendererResult build_reflections_history_feature(FrameBuildContext &frame) {
-        // Only when this frame traced reflections (the trace published the colour chain this pass writes).
+        // Only when this frame traced reflections (the trace published the color chain this pass writes).
         if (!frame.resources.texture<RenderGraphSemantics::ScreenSpaceReflections>()) {
             return {};
         }

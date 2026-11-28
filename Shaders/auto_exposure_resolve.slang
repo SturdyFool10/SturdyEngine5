@@ -5,7 +5,7 @@
 // discarding the darkest `lowPercent` and brightest `highPercent` of the weighted pixel mass (so tiny
 // specular highlights and pure-black regions do not steer the exposure), takes the mean log2 luminance
 // of what remains, and converts it to the exposure that maps that luminance to `keyValue` (middle
-// grey). The result is blended toward the previous exposure in log space with separate speeds for
+// gray). The result is blended toward the previous exposure in log space with separate speeds for
 // brightening (adapting to a darker scene) and darkening, and stored in the persistent 1x1
 // `exposureState` texture that pass 3 (and any other feature) reads.
 import sturdy_common;

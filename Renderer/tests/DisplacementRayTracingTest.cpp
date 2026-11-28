@@ -89,13 +89,13 @@ namespace {
         const glm::vec3 a = rng.unit_vector();
         glm::vec3 b = glm::normalize(glm::cross(a, rng.unit_vector()));
         const glm::vec3 c = glm::cross(a, b);
-        // Corners of a triangle in the plane spanned by b, c around a random centre.
-        const glm::vec3 centre(rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1));
+        // Corners of a triangle in the plane spanned by b, c around a random center.
+        const glm::vec3 center(rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1));
         const glm::vec2 local[3] = {{rng.uniform(0.6f, 1.0f), 0.0f},
                                     {rng.uniform(-0.6f, -0.2f), rng.uniform(0.5f, 0.9f)},
                                     {rng.uniform(-0.6f, -0.2f), -rng.uniform(0.5f, 0.9f)}};
         for (int i = 0; i < 3; ++i) {
-            tri.position[i] = centre + b * local[i].x + c * local[i].y;
+            tri.position[i] = center + b * local[i].x + c * local[i].y;
         }
         glm::vec3 face = glm::normalize(glm::cross(tri.position[1] - tri.position[0], tri.position[2] - tri.position[0]));
         for (int i = 0; i < 3; ++i) {
@@ -104,7 +104,7 @@ namespace {
         // UVs: an affine function of the corners so the mapping is non-degenerate, plus a random offset.
         const glm::vec2 offset(rng.uniform(0.0f, 4.0f), rng.uniform(0.0f, 4.0f));
         for (int i = 0; i < 3; ++i) {
-            tri.uv[i] = offset + uv_scale * glm::vec2(glm::dot(tri.position[i] - centre, b), glm::dot(tri.position[i] - centre, c));
+            tri.uv[i] = offset + uv_scale * glm::vec2(glm::dot(tri.position[i] - center, b), glm::dot(tri.position[i] - center, c));
         }
         return tri;
     }
@@ -128,7 +128,7 @@ namespace {
         for (u32 i = 0; i <= samples; ++i) {
             const f32 t = t_max * static_cast<f32>(i) / static_cast<f32>(samples);
             const glm::vec3 x = o + d * t;
-            // Newton solve, restarted from the centre when it diverges.
+            // Newton solve, restarted from the center when it diverges.
             bool converged = false;
             for (int attempt = 0; attempt < 2 && !converged; ++attempt) {
                 glm::vec3 st = attempt == 0 ? state : glm::vec3(1.0f / 3.0f, 1.0f / 3.0f, 0.0f);

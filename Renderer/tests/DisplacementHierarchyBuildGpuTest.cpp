@@ -60,7 +60,7 @@ namespace {
     using SFT::usize;
 
     /// WebGPU has no non-zero fill_buffer, so the 0xDEADBEEF poison pass is skipped there (fresh WebGPU buffers are
-    /// zero-initialised, so an unwritten word still reads as 0 rather than as poison -- a weaker unwritten-word check).
+    /// zero-initialized, so an unwritten word still reads as 0 rather than as poison -- a weaker unwritten-word check).
     bool g_no_poison_fill = false;
 
     int g_failures = 0;

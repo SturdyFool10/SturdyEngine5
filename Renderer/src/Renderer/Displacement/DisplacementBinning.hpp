@@ -15,7 +15,7 @@ using std::vector;
 // Draw binning by displacement shader variant (plans/displacement-system.md section 7, item 3).
 //
 // The per-pixel algorithm is a compile-time shader choice, but select_algorithm_for_view picks a
-// (possibly different) rung per object per frame. Submitted in scene order, neighbouring draws would
+// (possibly different) rung per object per frame. Submitted in scene order, neighboring draws would
 // alternate between, say, ParallaxOcclusion and HierarchicalCellExact pipelines: pipeline thrash, and
 // — more importantly on the GPU — a wave that straddles two draws' pixels never mixes their
 // traversal costs *within* one draw, but interleaved draws of very different cost defeat overlap of

@@ -29,7 +29,7 @@ using std::vector;
 namespace SFT::Renderer::Displacement {
 
     /// Coarse hardware/quality class a user or preset picks. It bounds *how much* the planner may
-    /// spend; DisplacementCapabilities bounds what the device can do at all. The planner honours both.
+    /// spend; DisplacementCapabilities bounds what the device can do at all. The planner honors both.
     enum class HardwareTier : u8 {
         Low,
         Medium,
@@ -174,7 +174,7 @@ namespace SFT::Renderer::Displacement {
         /// capability query yet (see the XeGTAO note about forced R32Float), so this defaults to
         /// false and the planner falls back to the CPU build.
         b8 compute_hierarchy_build = false;
-        /// SV_Depth writes are portable everywhere, but callers on a backend that cannot honour them
+        /// SV_Depth writes are portable everywhere, but callers on a backend that cannot honor them
         /// can veto DepthPolicy::DisplacedDepth here.
         b8 fragment_depth_write = true;
         /// Compute shaders. Universal on any post-2019 device (WebGPU included), so it defaults true and

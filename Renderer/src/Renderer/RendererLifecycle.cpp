@@ -170,7 +170,7 @@ namespace SFT::Renderer {
         /// @return Returns the value produced by the operation.
         /// @note This function does not throw exceptions.
         [[nodiscard]] RHI::Format hdr_presentation_format(const Core::PresentationSettings &presentation, bool webgpu_backend) noexcept {
-            // Dawn's native surfaces take 8-bit formats only unless colour management is chained at surface creation, which
+            // Dawn's native surfaces take 8-bit formats only unless color management is chained at surface creation, which
             // this backend does not do yet: asking for RGB10A2/RGBA16F here would give a swapchain the display path cannot
             // encode for, so HDR is unavailable on WebGPU and the frame stays SDR.
             if (webgpu_backend || !static_cast<bool>(presentation.hdr_enabled)) {
@@ -1261,7 +1261,7 @@ namespace SFT::Renderer {
             }
         }
         // A presentation engine that cannot say fixed-vs-variable refresh (Mesa's Wayland WSI reports "unknown")
-        // is still recognisable from its results: on a fixed-refresh display every frame stays up a whole number
+        // is still recognizable from its results: on a fixed-refresh display every frame stays up a whole number
         // of refresh cycles, so intervals cluster on multiples of the cycle; under VRR they follow the app's cadence.
         if (!state.variable_refresh_reported && refresh > 0.0 && state.intervals.size() >= 120) {
             usize on_grid = 0;
@@ -2546,6 +2546,9 @@ namespace SFT::Renderer {
             }
         } prepare_command_buffers{.device = device};
 
+        // Per-frame constant buffers come from (and go back to) the renderer's pool.
+        submission.transient_buffers.pool = &transient_buffer_pool_;
+        submission.transient_buffers.device_generation = device_generation_;
         FrameBuildContext frame_context{
             .renderer = *this,
             .graph = graph,
@@ -2717,9 +2720,7 @@ namespace SFT::Renderer {
                     }
                 }
                 for (RHI::BufferHandle buffer : submission.transient_buffers) {
-                    if (buffer) {
-                        device->destroy_buffer(buffer);
-                    }
+                    release_transient_buffer(*device, &transient_buffer_pool_, buffer);
                 }
                 for (RHI::RenderBundleHandle bundle : submission.transient_render_bundles) {
                     if (bundle) {
@@ -3200,9 +3201,7 @@ namespace SFT::Renderer {
                 }
             }
             for (RHI::BufferHandle buffer : slot.transient_buffers) {
-                if (buffer) {
-                    device->destroy_buffer(buffer);
-                }
+                release_transient_buffer(*device, &transient_buffer_pool_, buffer);
             }
             for (RHI::RenderBundleHandle bundle : slot.transient_render_bundles) {
                 if (bundle) {

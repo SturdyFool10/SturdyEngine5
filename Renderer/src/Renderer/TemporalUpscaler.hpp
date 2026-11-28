@@ -17,7 +17,7 @@ namespace SFT::Renderer {
     /// The engine's temporal anti-aliasing / upscaler (`Shaders/temporal_upscale.slang`): reconstructs an output-
     /// resolution image from the jittered render-resolution frame and the previous output. It is the renderer's single
     /// "temporal upscaler" slot: a vendor upscaler (FSR, DLSS, XeSS) is integrated by replacing the `temporal_upscale`
-    /// frame feature with one that honours the same contract -- consume SceneHdrColor, ResolvedSceneDepth and
+    /// frame feature with one that honors the same contract -- consume SceneHdrColor, ResolvedSceneDepth and
     /// GBufferMotion at render resolution plus `TemporalUpscalerSettings::jitter_uv`, publish an output-resolution
     /// SceneHdrColor.
     struct TemporalUpscaleDescription {
@@ -31,7 +31,7 @@ namespace SFT::Renderer {
         u64 history_key = 0;
     };
 
-    /// Adds the pass and returns the output-resolution colour. Reads `settings.frame.temporal_upscaler`.
+    /// Adds the pass and returns the output-resolution color. Reads `settings.frame.temporal_upscaler`.
     [[nodiscard]] Core::RendererExpected<RenderGraphTextureHandle> add_temporal_upscale_pass(
         Renderer &renderer, RHI::RhiDevice &device, HistoryTextureCache &histories, RenderGraph &graph,
         std::vector<RHI::BindGroupHandle> &transient_bind_groups, const TemporalUpscaleDescription &description,

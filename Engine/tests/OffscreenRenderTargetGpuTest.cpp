@@ -144,7 +144,7 @@ namespace {
         return rgb ? std::format("{},{},{}", (*rgb)[0], (*rgb)[1], (*rgb)[2]) : std::string{"none"};
     }
 
-    /// Renders a frame whose scene colour is a background brighter than paper white into `target`: no scene (so nothing draws over the
+    /// Renders a frame whose scene color is a background brighter than paper white into `target`: no scene (so nothing draws over the
     /// clear), tone mapping off (the display transform still runs, with the identity operator) and bloom off. What lands in the target is
     /// that value as the target's format stores it.
     bool render_bright_background(Engine::Engine &engine, Core::RenderSurfaceHandle surface, Engine::RenderTargetHandle target, u64 index) {

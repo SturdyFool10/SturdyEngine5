@@ -35,8 +35,8 @@ namespace SFT::Text {
     [[nodiscard]] RasterFormat select_raster_format(f32 long_side_px, RasterFormat previous = RasterFormat::SDF) noexcept;
 
 
-    /// A user-facing override for glyph rasterisation. `Auto` picks SDF or MSDF by size; the others force one format
-    /// for every non-colour glyph. Each format has its own atlas, so changing it at any time takes effect next frame.
+    /// A user-facing override for glyph rasterization. `Auto` picks SDF or MSDF by size; the others force one format
+    /// for every non-color glyph. Each format has its own atlas, so changing it at any time takes effect next frame.
     enum class RasterPreference {
         Auto,
         Sdf,

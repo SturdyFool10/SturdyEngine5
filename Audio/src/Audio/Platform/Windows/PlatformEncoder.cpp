@@ -125,7 +125,7 @@ namespace SFT::Audio {
                 const HRESULT result = writer_->Finalize();
                 writer_.Reset();
                 if (FAILED(result)) {
-                    return std::unexpected("audio: could not finalise the M4A file");
+                    return std::unexpected("audio: could not finalize the M4A file");
                 }
                 std::error_code ec;
                 std::filesystem::rename(temp_path_, config_.path, ec);

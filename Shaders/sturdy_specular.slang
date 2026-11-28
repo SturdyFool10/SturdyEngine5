@@ -31,13 +31,13 @@ float3 sampleEnvironmentLevel(Texture2D<float4> atlas, SamplerState linearSample
     uint2 origin;
     uint size;
     environmentLevelRect(level, origin, size);
-    // Half a texel in from the edge so the bilinear footprint never reaches the neighbouring level.
+    // Half a texel in from the edge so the bilinear footprint never reaches the neighboring level.
     float2 texel = clamp(encodeOctahedralNormal(direction) * float(size), float2(0.5, 0.5), float2(float(size) - 0.5, float(size) - 0.5));
     return atlas.SampleLevel(linearSampler, (float2(origin) + texel) / float2(SFT_ENV_ATLAS_SIZE), 0.0).rgb;
 }
 
 // Radiance reflected towards a direction by a surface of the given perceptual roughness (split-sum: the lobe is assumed
-// to be centred on `direction` and seen head-on).
+// to be centered on `direction` and seen head-on).
 float3 sampleEnvironment(Texture2D<float4> atlas, SamplerState linearSampler, float3 direction, float perceptualRoughness) {
     float level = saturate(perceptualRoughness) * float(SFT_ENV_LEVELS - 1);
     uint lower = min((uint)floor(level), SFT_ENV_LEVELS - 1);

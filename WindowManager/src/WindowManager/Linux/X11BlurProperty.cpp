@@ -33,7 +33,7 @@ namespace SFT::WindowManager::Detail {
             int (*change_property)(XDisplay *, XId, XId, XId, int, int, const unsigned char *, int) = nullptr;
             int (*delete_property)(XDisplay *, XId, XId) = nullptr;
             int (*flush)(XDisplay *) = nullptr;
-            // Optional: only the window-behaviour features below need these, so their absence does not make Xlib unusable.
+            // Optional: only the window-behavior features below need these, so their absence does not make Xlib unusable.
             int (*set_transient_for_hint)(XDisplay *, XId, XId) = nullptr;
             void *(*get_wm_hints)(XDisplay *, XId) = nullptr;
             int (*set_wm_hints)(XDisplay *, XId, void *) = nullptr;
@@ -355,7 +355,7 @@ namespace SFT::WindowManager::Detail {
         hints.input = focusable ? 1 : 0;
         api.set_wm_hints(display, x11_window(handle), &hints);
         api.flush(display);
-        return WindowEffectResult::success("X11 WM_HINTS input flag set; it takes effect if the window manager honours it.");
+        return WindowEffectResult::success("X11 WM_HINTS input flag set; it takes effect if the window manager honors it.");
     }
 
     WindowEffectResult set_x11_keyboard_grab(NativeWindowHandle handle, bool enabled) noexcept {

@@ -513,7 +513,7 @@ namespace {
         const std::string words = "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma";
         TextEditState state;
         state.set_text(UString{words});
-        // Bold-ish colour run, a superscript and a subscript in the middle: more than one style, so the text element alone could not wrap.
+        // Bold-ish color run, a superscript and a subscript in the middle: more than one style, so the text element alone could not wrap.
         TextEditStyle style{};
         style.wrap_lines = true;
         style.font_size = 16;
@@ -590,6 +590,67 @@ namespace {
 
 
 
+    /// A text area with `min_lines`/`max_lines` is as tall as its wrapped text needs, between the two, and gets that height in the very
+    /// frame the text changes: the application does not count rows from last frame and force another redraw.
+    void text_area_sizes_itself_between_min_and_max_lines() {
+        auto font = Font::load(SFT::Text::embedded_default_font_bytes());
+        assert(font.has_value());
+        Context context = make_context();
+        context.register_font(0, *font);
+
+        TextEditState state;
+        state.set_focused(true);
+        TextEditStyle style{};
+        style.wrap_lines = true;
+        style.font_size = 16;
+        style.min_lines = 2;
+        style.max_lines = 5;
+        const ScrollbarStyle scrollbar_style{};
+        ScrollAreaState scroll_state;
+        const ElementDecl decl{
+            .sizing = {SizingAxis::fixed(220.0f), SizingAxis::fit()},
+            .id = UString{"composer"},
+        };
+        const f32 row = 16.0f * 1.2f;
+        const f32 chrome = 2.0f; // the default border, one pixel a side
+        const auto frame = [&](const std::string &typed = {}) {
+            context.begin_layout({400.0f, 600.0f}, PointerState{}, 0.016f);
+            TextEditInput input{};
+            input.typed_text = typed;
+            (void)text_area(context, decl, style, state, input, 0.016f, scrollbar_style, scroll_state, UString{}, true);
+            (void)context.finish_frame();
+            return context.element_bounds(decl.id)->size.y;
+        };
+        frame();
+        frame();
+        // Empty: the minimum.
+        assert(near(frame(), 2.0f * row + chrome, 0.51f));
+        // A short line is still the minimum.
+        (void)frame("hello");
+        assert(near(frame(), 2.0f * row + chrome, 0.51f));
+        // Text that wraps to several rows: that many rows tall (capped at max_lines), in the frame it was typed (not the next one).
+        const std::string long_text = " alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon";
+        const f32 typed_frame_height = frame(long_text);
+        const usize rows = state.visual_layout(0) != nullptr ? state.visual_layout(0)->line_starts.size() : 0;
+        assert(rows >= 3);
+        assert(near(typed_frame_height, static_cast<f32>(std::min<usize>(rows, 5)) * row + chrome, 0.51f));
+        // Far more text: capped at max_lines, and the rest scrolls.
+        for (int i = 0; i < 6; ++i) {
+            (void)frame(long_text);
+        }
+        assert(near(frame(), 5.0f * row + chrome, 0.51f));
+        assert(context.scroll_metrics(decl.id).vertical);
+        // Deleting it all comes straight back to the minimum.
+        state.set_text(UString{});
+        assert(near(frame(), 2.0f * row + chrome, 0.51f));
+        // A caller that fixes the height keeps it.
+        const ElementDecl fixed{.sizing = {SizingAxis::fixed(220.0f), SizingAxis::fixed(300.0f)}, .id = UString{"composer"}};
+        context.begin_layout({400.0f, 600.0f}, PointerState{}, 0.016f);
+        (void)text_area(context, fixed, style, state, TextEditInput{}, 0.016f, scrollbar_style, scroll_state, UString{}, true);
+        (void)context.finish_frame();
+        assert(near(context.element_bounds(fixed.id)->size.y, 300.0f, 0.51f));
+    }
+
     /// A hidden span takes no room (a live-preview editor hides its markup); runs of different sizes share a baseline.
     void hidden_spans_take_no_room_and_runs_share_a_baseline() {
         auto font = Font::load(SFT::Text::embedded_default_font_bytes());
@@ -660,7 +721,7 @@ namespace {
         assert(context.text_ascent(SFT::UI::TextStyle{.font_size = 24}) > context.text_ascent(SFT::UI::TextStyle{.font_size = 12}));
     }
 
-    /// The spans a highlighter returns are cached per text; a new revision recomputes them (hover colours, themes).
+    /// The spans a highlighter returns are cached per text; a new revision recomputes them (hover colors, themes).
     void highlighted_spans_follow_the_revision() {
         TextEditState state;
         state.set_text(UString{"hello"});
@@ -1544,6 +1605,7 @@ int main() {
     text_caret_has_no_layout_footprint();
     text_area_line_heights_ignore_caret();
     rich_text_wraps_across_styled_runs_and_places_clicks_on_rows();
+    text_area_sizes_itself_between_min_and_max_lines();
     highlighted_spans_follow_the_revision();
     hidden_spans_take_no_room_and_runs_share_a_baseline();
     rich_text_metrics_and_character_under_pointer();

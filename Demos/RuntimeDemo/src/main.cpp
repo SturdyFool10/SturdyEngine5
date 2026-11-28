@@ -40,7 +40,7 @@ namespace {
         config.application.primary_window_title_update_interval_seconds = 0.25;
         config.primary_window_title = UString{"SturdyEngine 5 Runtime Demo"};
 #if !defined(STURDY_PLATFORM_WEB)
-        // Development override, same as the UI workbench's: reproduce a backend's behaviour from the first frame.
+        // Development override, same as the UI workbench's: reproduce a backend's behavior from the first frame.
         // Unset in normal use.
         if (const char *requested = std::getenv("STURDY_GRAPHICS_BACKEND"); requested != nullptr) {
             const std::string_view name{requested};

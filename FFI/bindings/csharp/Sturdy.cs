@@ -1260,7 +1260,7 @@ namespace Sturdy
         STURDY_TRY_CLOSED = 2,
     }
 
-    /// CSS colour spaces (CSS Color Module 4). Colours are straight-alpha with components in the space's own reference ranges: sRGB-style spaces 0..1, HSL/HWB saturation, lightness, whiteness and blackness 0..100, hue in degrees, Lab L 0..100, Oklab L 0..1.
+    /// CSS color spaces (CSS Color Module 4). Colors are straight-alpha with components in the space's own reference ranges: sRGB-style spaces 0..1, HSL/HWB saturation, lightness, whiteness and blackness 0..100, hue in degrees, Lab L 0..100, Oklab L 0..1.
     public enum SturdyUiColorSpace : int
     {
         STURDY_UI_COLOR_SPACE_SRGB = 0,
@@ -1361,7 +1361,7 @@ namespace Sturdy
         STURDY_UI_HIT_TEST_FIXED = 1,
     }
 
-    /// How the hue travels between two colours in a polar space (HSL, HWB, LCH, OKLCH).
+    /// How the hue travels between two colors in a polar space (HSL, HWB, LCH, OKLCH).
     public enum SturdyUiHueMethod : int
     {
         STURDY_UI_HUE_SHORTER = 0,
@@ -1876,7 +1876,7 @@ namespace Sturdy
     {
         public uint voices;
         public uint audible;
-        public uint virtualised;
+        public uint virtualized;
         public float master_peak;
     }
 
@@ -2122,7 +2122,7 @@ namespace Sturdy
         public fixed float clear_color[4];
     }
 
-    /// Colour grading (since 0.34), on the scene-linear image just before tone mapping: white balance, exposure offset, contrast, lift / gamma / gain, split toning, saturation and an optional log-domain 3D LUT. Every control is neutral at its default.
+    /// Color grading (since 0.34), on the scene-linear image just before tone mapping: white balance, exposure offset, contrast, lift / gamma / gain, split toning, saturation and an optional log-domain 3D LUT. Every control is neutral at its default.
     [StructLayout(LayoutKind.Sequential)]
     public unsafe struct SturdyColorGradeSettings
     {
@@ -4877,7 +4877,7 @@ namespace Sturdy
         public SturdyUiEffect clip_path;
     }
 
-    /// One colour stop of a gradient. A gradient takes up to three stops, in ascending position.
+    /// One color stop of a gradient. A gradient takes up to three stops, in ascending position.
     [StructLayout(LayoutKind.Sequential)]
     public unsafe struct SturdyUiGradientStop
     {
@@ -5258,7 +5258,7 @@ namespace Sturdy
         public SturdyWindowMode mode;
     }
 
-    /// Creation-time window behaviour, for `sturdy_window_spawn_ex`. Populate with `sturdy_window_creation_options_init`.
+    /// Creation-time window behavior, for `sturdy_window_spawn_ex`. Populate with `sturdy_window_creation_options_init`.
     [StructLayout(LayoutKind.Sequential)]
     public unsafe struct SturdyWindowCreationOptions
     {
@@ -5575,7 +5575,7 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_effect_count(uint* out_count);
 
-        /// Reads the catalogue name of effect `index`. See the string-output convention above.
+        /// Reads the catalog name of effect `index`. See the string-output convention above.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_effect_name(uint index, byte* buffer, ulong capacity, ulong* out_length);
 
@@ -5587,7 +5587,7 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_listener_attach(SturdyEngine engine, SturdyEntity entity, float priority);
 
-        /// Appends an effect to the master bus by catalogue name ("filter", "equalizer", "noise_reduction", "compressor", "limiter", ...; see `sturdy_audio_effect_name`) with named parameters (`count` pairs of `names[i]`/`values[i]`).
+        /// Appends an effect to the master bus by catalog name ("filter", "equalizer", "noise_reduction", "compressor", "limiter", ...; see `sturdy_audio_effect_name`) with named parameters (`count` pairs of `names[i]`/`values[i]`).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_master_effect_add(SturdyEngine engine, byte* kind, byte** names, float* values, uint count);
 
@@ -6522,7 +6522,7 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_frame_set_camera_viewport(SturdyFrame frame, uint width, uint height);
 
-        /// Replaces the colour-grade settings for the frame being built.
+        /// Replaces the color-grade settings for the frame being built.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_frame_set_color_grade_settings(SturdyFrame frame, SturdyColorGradeSettings* settings);
 
@@ -7673,7 +7673,7 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_pool_par_for(SturdyAsyncObject pool, ulong count, ulong min_chunk, delegate* unmanaged[Cdecl]<void*, ulong, void> body, void* user_data);
 
-        /// Runs `task` on the pool and waits for it (anything it parallelises stays on the pool).
+        /// Runs `task` on the pool and waits for it (anything it parallelizes stays on the pool).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_pool_run(SturdyAsyncObject pool, delegate* unmanaged[Cdecl]<void*, void> task, void* user_data);
 
@@ -9906,7 +9906,7 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_window_set_effect(SturdyEngine engine, SturdySurface surface, SturdyWindowEffectKind kind, byte enabled);
 
-        /// `sturdy_window_set_effect` with every per-effect setting: colours, tint, corner preference, opacity, the macOS material and glass options, and the Linux blur protocol. `options` may be null for the defaults. Queued the same way.
+        /// `sturdy_window_set_effect` with every per-effect setting: colors, tint, corner preference, opacity, the macOS material and glass options, and the Linux blur protocol. `options` may be null for the defaults. Queued the same way.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_window_set_effect_ex(SturdyEngine engine, SturdySurface surface, SturdyWindowEffectKind kind, byte enabled, SturdyWindowEffectOptions* options);
 
@@ -10022,7 +10022,7 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_window_spawn(SturdyEngine engine, SturdyWindowConfig* config, ulong* out_request_id);
 
-        /// `sturdy_window_spawn` with creation-time behaviour. `options` may be null for the defaults.
+        /// `sturdy_window_spawn` with creation-time behavior. `options` may be null for the defaults.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_window_spawn_ex(SturdyEngine engine, SturdyWindowConfig* config, SturdyWindowCreationOptions* options, ulong* out_request_id);
 

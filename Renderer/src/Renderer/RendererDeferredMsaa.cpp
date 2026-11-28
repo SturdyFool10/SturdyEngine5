@@ -263,7 +263,7 @@ namespace SFT::Renderer {
     /// @param samples `samples` value used by the operation.
     /// @param near_plane `near_plane` value used by the operation.
     /// @param far_plane `far_plane` value used by the operation.
-    /// @param preserve_alpha Reconstruct the alpha (coverage) along with the colour instead of keeping the centre pixel's.
+    /// @param preserve_alpha Reconstruct the alpha (coverage) along with the color instead of keeping the center pixel's.
     /// @param transient_bind_groups `transient_bind_groups` value used by the operation.
     ///
     /// @return Returns the successful result/status when the operation completes; the type-specific error state describes a failure.

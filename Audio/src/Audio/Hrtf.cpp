@@ -85,7 +85,7 @@ namespace SFT::Audio {
             const auto type = h.string_attribute("/SourcePosition", "Type");
             return type && *type == "cartesian"_ustr;
         }();
-        // Positions: spherical (azimuth, elevation in degrees, radius) or cartesian (x front, y left, z up; metres). SOFA's default listener
+        // Positions: spherical (azimuth, elevation in degrees, radius) or cartesian (x front, y left, z up; meters). SOFA's default listener
         // looks along +x with +y to the left, which is exactly `direction_from_angles`' convention (azimuth positive to the left).
         std::vector<glm::vec3> directions(measurements);
         for (usize m = 0; m < measurements; ++m) {
@@ -192,7 +192,7 @@ namespace SFT::Audio {
                 if (frames == 0) return;
                 // Re-blend only when the direction has moved enough to matter.
                 const glm::vec3 d = glm::length(direction) > 1e-9f ? glm::normalize(direction) : glm::vec3(0.0f, 0.0f, -1.0f);
-                const bool moved = !initialised_ || glm::dot(d, last_direction_) < 0.99999f;
+                const bool moved = !initialized_ || glm::dot(d, last_direction_) < 0.99999f;
                 bool crossfade = false;
                 if (moved) {
                     const HrtfSet::Blend blend = set_->nearest(d);
@@ -210,10 +210,10 @@ namespace SFT::Audio {
                     // The nearer ear (smaller onset) plays undelayed; the other is late by the interaural difference.
                     const f32 common = std::min(onset_[0], onset_[1]);
                     for (f32 &o : onset_) o -= common;
-                    crossfade = initialised_;
-                    if (!initialised_) {
+                    crossfade = initialized_;
+                    if (!initialized_) {
                         previous_onset_ = onset_;
-                        initialised_ = true;
+                        initialized_ = true;
                     } else {
                         const f32 previous_common = std::min(previous_onset_[0], previous_onset_[1]);
                         for (f32 &o : previous_onset_) o -= previous_common;
@@ -261,7 +261,7 @@ namespace SFT::Audio {
             std::array<f32, 2> onset_{}, previous_onset_{};
             std::array<DelayLine, 2> delay_;
             glm::vec3 last_direction_{0.0f, 0.0f, -1.0f};
-            bool initialised_ = false;
+            bool initialized_ = false;
         };
     } // namespace
 

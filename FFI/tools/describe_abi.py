@@ -9,7 +9,7 @@ Adding an entry point to the header and re-running the tools gives every languag
 
 The type model is deliberately small: integers and floats by name and width, `pointer`, `array`, `enum`, `struct`, `callback` (a
 named function-pointer type), and `function_pointer` (an unnamed one, as in a struct field). Typedef aliases of primitives keep their
-alias name (`SturdyBool` is a `uint8_t` called `SturdyBool`) so a generator can choose to honour it.
+alias name (`SturdyBool` is a `uint8_t` called `SturdyBool`) so a generator can choose to honor it.
 """
 
 import argparse

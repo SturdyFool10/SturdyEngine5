@@ -76,7 +76,7 @@ namespace SFT::Engine {
             return resolved && *resolved == window;
         }
 
-        /// The colour format a window tree's UI renderer is first created for. A guess (the display may refuse HDR): the overlay rebuilds
+        /// The color format a window tree's UI renderer is first created for. A guess (the display may refuse HDR): the overlay rebuilds
         /// its pipelines when the pass it lands in turns out to be another format (`UiSurface::make_overlay`).
         [[nodiscard]] RHI::Format initial_color_format(Engine &engine) {
             return engine.config().features.presentation.hdr_enabled ? RHI::Format::RGBA16Float : RHI::Format::BGRA8UnormSrgb;

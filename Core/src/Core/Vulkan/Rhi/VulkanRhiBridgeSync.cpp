@@ -92,6 +92,21 @@ namespace SFT::Core::Vulkan {
             waits.push_back(semaphore->submit_info(to_vk(wait.stages), wait.value));
         }
 
+        // Device-local uploads made without waiting (see UploadState) finish before anything submitted after them runs, on whichever queue.
+        if (const u64 issued = upload_issued_.load(std::memory_order_acquire); issued != 0) {
+            if (upload_completed_.load(std::memory_order_relaxed) < issued) {
+                reclaim_completed_uploads();
+            }
+            if (upload_completed_.load(std::memory_order_relaxed) < issued) {
+                waits.push_back(VkSemaphoreSubmitInfo{
+                    .sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO,
+                    .semaphore = upload_timeline_handle_.load(std::memory_order_acquire),
+                    .value = issued,
+                    .stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+                });
+            }
+        }
+
         thread_local vector<VkSemaphoreSubmitInfo> signals;
         signals.clear();
         signals.reserve(desc.signals.size() + desc.presented_textures.size());

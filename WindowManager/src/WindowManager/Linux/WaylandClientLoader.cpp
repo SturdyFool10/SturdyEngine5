@@ -8,7 +8,7 @@
 //     (not a C++ forwarding function) because wl_proxy_marshal_flags is variadic: a jump leaves the caller's arguments untouched;
 //   * each core interface is a weak `wl_interface` object whose contents are copied from the library's own once it is loaded (unless the
 //     link already holds SDL3's definition, which is complete). The scanner's
-//     generated code takes their addresses in static initialisers, so the symbols have to exist at link time.
+//     generated code takes their addresses in static initializers, so the symbols have to exist at link time.
 #include <WindowManager/Linux/WaylandClientLoader.hpp>
 
 #include <atomic>
@@ -102,7 +102,7 @@ namespace SFT::WindowManager::Detail {
 #undef STURDY_WL_BIND
 #define STURDY_WL_COPY(symbol_name)                                                \
     if (void *symbol = dlsym(library, #symbol_name)) {                             \
-        if (symbol_name.name == nullptr) { /* ours, still empty: fill; SDL3's are initialised (and read-only) */ \
+        if (symbol_name.name == nullptr) { /* ours, still empty: fill; SDL3's are initialized (and read-only) */ \
             std::memcpy(static_cast<void *>(&symbol_name), symbol, sizeof(wl_interface)); \
         }                                                                   \
     } else {                                                                \

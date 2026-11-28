@@ -214,13 +214,27 @@ namespace sturdy_rs::window {
         return w != nullptr ? static_cast<std::uint8_t>(w->system_theme()) : 0;
     }
 
+    float window_display_scale_at(EngineView &e, std::int32_t x, std::int32_t y, std::int32_t width, std::int32_t height) noexcept {
+        return e.window_state().display_scale_at(W::WindowRect{x, y, width, height});
+    }
+
+    float window_content_scale(EngineView &e) noexcept {
+        const auto *snapshot = e.window_state().primary();
+        return snapshot != nullptr && snapshot->content_scale > 0.0f ? snapshot->content_scale : 1.0f;
+    }
+
     rust::Vec<DisplayInfoBridge> window_displays(EngineView &e) {
         rust::Vec<DisplayInfoBridge> out;
         W::Window *w = primary(e);
         if (w == nullptr) {
             return out;
         }
-        for (const W::DisplayInfo &display : w->displays()) {
+        // The engine's cached list (refreshed when the window system reports a change). Asking the window for it re-reads every display mode
+        // of every monitor, which is a visible stall when done on a timer.
+        const std::span<const W::DisplayInfo> cached = e.window_state().displays();
+        const std::vector<W::DisplayInfo> fresh = cached.empty() ? w->displays() : std::vector<W::DisplayInfo>{};
+        const std::span<const W::DisplayInfo> listed = cached.empty() ? std::span<const W::DisplayInfo>{fresh} : cached;
+        for (const W::DisplayInfo &display : listed) {
             DisplayInfoBridge info{};
             info.id = display.id;
             info.name = rust::String::lossy(display.name);

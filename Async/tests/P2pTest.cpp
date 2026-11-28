@@ -281,7 +281,7 @@ namespace {
         const auto start_time = std::chrono::steady_clock::now();
         auto timed_out = stun_query("127.0.0.1", silent.local_port().value(), 800ms).wait();
         check(!timed_out.has_value() && timed_out.error().code == IoErrorCode::TimedOut, "an unresponsive STUN server times out");
-        check(std::chrono::steady_clock::now() - start_time < 3s, "the timeout is honoured");
+        check(std::chrono::steady_clock::now() - start_time < 3s, "the timeout is honored");
         silent.close();
         silent_loop.wait();
     }

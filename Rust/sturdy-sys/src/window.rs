@@ -338,9 +338,13 @@ pub mod ffi {
         /// 0 unknown, 1 light, 2 dark.
         fn window_system_theme(engine: Pin<&mut EngineView>) -> u8;
         fn window_displays(engine: Pin<&mut EngineView>) -> Vec<DisplayInfoBridge>;
+        /// The UI scale (1.0 = 100%) of the monitor a desktop rectangle is on, from the engine's cached monitor list: cheap enough for every frame.
+        fn window_display_scale_at(engine: Pin<&mut EngineView>, x: i32, y: i32, width: i32, height: i32) -> f32;
+        /// The UI scale of the monitor the primary window is on, kept current by the window system's events.
+        fn window_content_scale(engine: Pin<&mut EngineView>) -> f32;
         fn take_drop_events(engine: Pin<&mut EngineView>) -> Vec<DropEventInfo>;
 
-        // -- The union surface: what the window provider can do, and the behaviour built on it --
+        // -- The union surface: what the window provider can do, and the behavior built on it --
         /// `WindowFeature` ordinal -> its answer.
         fn window_feature(engine: Pin<&mut EngineView>, feature: u32) -> FeatureInfo;
         fn window_geometry(engine: Pin<&mut EngineView>) -> WindowGeometryInfo;

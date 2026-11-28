@@ -78,7 +78,7 @@ namespace SFT::Engine {
         f32 corner_shape[4] = {1.0f, 1.0f, 1.0f, 1.0f};
         /// A `ForeignUiEffectId` from `ForeignUiEffects.hpp`, or 0 for none. The element and everything inside it is drawn through it.
         u64 effect = 0;
-        /// Per-edge border colours and styles (left, right, top, bottom), when `has_border_edges`: straight-alpha sRGB colour and a
+        /// Per-edge border colors and styles (left, right, top, bottom), when `has_border_edges`: straight-alpha sRGB color and a
         /// style (0 solid, 1 dashed, 2 dotted, 3 double) for each. The widths still come from where the element's border is declared.
         /// Edge-aware layout: pad the element so children stay inside its rounded/bevelled/scooped/notched corners.
         bool inset_for_corners = false;
@@ -154,7 +154,7 @@ namespace SFT::Engine {
     /// frame ends with `end_foreign_ui_frame`. Does nothing when no frame is open.
     void discard_foreign_ui_frame() noexcept;
 
-    /// The engine declaration for `element` (sizing, padding, colours, corner radii and shapes, effect, id). Fails for an unrecognised
+    /// The engine declaration for `element` (sizing, padding, colors, corner radii and shapes, effect, id). Fails for an unrecognized
     /// sizing mode or an unknown effect id. No frame needs to be open.
     [[nodiscard]] ForeignUiResult<UI::ElementDecl> make_foreign_ui_decl(const ForeignUiElement &element);
     [[nodiscard]] ForeignUiResult<void> begin_foreign_ui_element(const ForeignUiElement &element);

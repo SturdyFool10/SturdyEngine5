@@ -1,5 +1,7 @@
 #include <Engine/WindowState.hpp>
 
+#include <algorithm>
+
 
 namespace SFT::Engine {
 
@@ -24,6 +26,41 @@ namespace SFT::Engine {
     void WindowState::set_displays(std::vector<WindowManager::DisplayInfo> displays) noexcept { displays_ = std::move(displays); }
 
     std::span<const WindowManager::DisplayInfo> WindowState::displays() const noexcept { return displays_; }
+
+    const WindowManager::DisplayInfo *WindowState::display_at(WindowManager::WindowRect rect) const noexcept {
+        if (displays_.empty()) {
+            return nullptr;
+        }
+        const i32 center_x = rect.x + rect.width / 2;
+        const i32 center_y = rect.y + rect.height / 2;
+        const WindowManager::DisplayInfo *best = nullptr;
+        i64 best_overlap = -1;
+        for (const WindowManager::DisplayInfo &display : displays_) {
+            if (display.bounds.contains(center_x, center_y)) {
+                return &display;
+            }
+            const i64 overlap_w = std::max<i64>(0, std::min<i64>(rect.x + rect.width, display.bounds.x + display.bounds.width) - std::max<i64>(rect.x, display.bounds.x));
+            const i64 overlap_h = std::max<i64>(0, std::min<i64>(rect.y + rect.height, display.bounds.y + display.bounds.height) - std::max<i64>(rect.y, display.bounds.y));
+            if (overlap_w * overlap_h > best_overlap) {
+                best_overlap = overlap_w * overlap_h;
+                best = &display;
+            }
+        }
+        if (best != nullptr && best_overlap > 0) {
+            return best;
+        }
+        for (const WindowManager::DisplayInfo &display : displays_) {
+            if (display.primary) {
+                return &display;
+            }
+        }
+        return &displays_.front();
+    }
+
+    f32 WindowState::display_scale_at(WindowManager::WindowRect rect) const noexcept {
+        const WindowManager::DisplayInfo *display = display_at(rect);
+        return display != nullptr && display->content_scale > 0.0f ? display->content_scale : 1.0f;
+    }
 
     /// Finds the requested entry in the available state.
     ///

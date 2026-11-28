@@ -225,7 +225,7 @@ namespace SFT::Async {
     using namespace Detail;
 
     namespace {
-        /// The pending exit watch keeps the core alive for as long as the child runs, so "drop" behaviour must be acted on
+        /// The pending exit watch keeps the core alive for as long as the child runs, so "drop" behavior must be acted on
         /// by the owning `Process` object, not by the core's destructor.
         void drop_process(const std::shared_ptr<ProcessCore> &core) noexcept {
             if (!core || !core->kill_on_drop) return;

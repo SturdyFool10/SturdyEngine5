@@ -372,7 +372,7 @@ int main() {
         }
     }
 
-    // Creation-time behaviour in the config is applied by `create` for every provider.
+    // Creation-time behavior in the config is applied by `create` for every provider.
     {
         WindowConfig creation = config;
         creation.always_on_top = true;
@@ -383,9 +383,9 @@ int main() {
         creation.aspect_max = 4.0f / 3.0f;
         creation.window_type = WindowType::Utility;
         auto sdl = Window::create<SDL3::SDL3Window>(creation);
-        check(sdl.has_value(), "SDL3", "a window with creation-time behaviour is created");
+        check(sdl.has_value(), "SDL3", "a window with creation-time behavior is created");
         auto glfw = GLFW::create_window(creation);
-        check(glfw.has_value(), "GLFW", "a window with creation-time behaviour is created");
+        check(glfw.has_value(), "GLFW", "a window with creation-time behavior is created");
     }
 
     // Desktop services are provider-neutral: a program using only GLFW windows still reaches them.

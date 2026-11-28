@@ -41,6 +41,11 @@ namespace sturdy_rs::ui_widgets {
     struct DropdownOutcome;
     struct ScrollContent;
     struct MasonryContent;
+    struct DragSnapshot;
+    struct DropSnapshot;
+    struct PopoverOptionsDesc;
+    struct PopoverPlacementDesc;
+    struct HighlightCallback;
     struct MasonryConfigDesc;
     struct ScrollSettingsDesc;
     struct ColorPickerConfigDesc;
@@ -127,6 +132,21 @@ namespace sturdy_rs::ui_widgets {
                                       const ScrollbarStyleDesc &scrollbar, TextEditStateBox &state,
                                       ScrollAreaStateBox &scroll_state, const rust::Vec<RichSpanDesc> &spans,
                                       rust::Str placeholder, bool enabled);
+    TextEditOutcome ui_rich_text_edit_live(EngineView &engine, const UiElementDesc &desc, const TextEditStyleDesc &style,
+                                           const ScrollbarStyleDesc &scrollbar, TextEditStateBox &state,
+                                           ScrollAreaStateBox &scroll_state, rust::Box<HighlightCallback> highlighter,
+                                           std::uint64_t revision, rust::Str placeholder, bool enabled);
+    bool ui_double_clicked(rust::Str id);
+    void ui_drag_source(rust::Str id, std::uint64_t payload);
+    bool ui_dragging(rust::Str id);
+    DragSnapshot ui_drag();
+    DropSnapshot ui_drop_target(rust::Str id);
+    void ui_set_drag_threshold(float distance);
+    float ui_tween(rust::Str id, float target, float duration, std::uint8_t easing);
+    std::array<float, 4> ui_tween_vec4(rust::Str id, std::array<float, 4> target, float duration, std::uint8_t easing);
+    bool ui_tween_active(rust::Str id);
+    bool ui_any_tween_active();
+    PopoverPlacementDesc ui_place_popover(rust::Str anchor_id, std::array<float, 2> size, const PopoverOptionsDesc &options);
     ScrollAreaOutcome ui_scroll_area(EngineView &engine, rust::Str id, const UiElementDesc &desc,
                                      const ScrollbarStyleDesc &style, ScrollAreaStateBox &state, bool enabled,
                                      rust::Box<ScrollContent> content);

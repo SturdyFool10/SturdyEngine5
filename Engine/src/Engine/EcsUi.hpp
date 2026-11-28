@@ -131,7 +131,7 @@ namespace SFT::Engine {
     class UiSvgCache {
       public:
         /// Resolves an SVG file to the texture handle it is drawn through. The handle belongs to a texture asset
-        /// (`AssetManager::load_svg`) and never changes for a file: asking for a larger `target_px` re-rasterises the
+        /// (`AssetManager::load_svg`) and never changes for a file: asking for a larger `target_px` re-rasterizes the
         /// asset in place, so handles already handed out keep working and now show the sharper raster.
         ///
         /// @param assets Asset manager that owns the texture.
@@ -158,6 +158,12 @@ namespace SFT::Engine {
         /// for good (a UI-scale or anti-aliasing setting). Nothing is unloaded and no handle becomes invalid.
         void clear_and_unload(AssetManager &assets) noexcept;
 
+        /// What `target_px` is multiplied by before rasterizing: the UI scale times any anti-aliasing supersampling. Set it every frame (or
+        /// whenever it changes) instead of calling `clear_and_unload` by hand: a change starts a new sizing epoch, so rasters shrink or grow
+        /// to the new size once, and an unchanged value costs nothing. Starts at 1 (callers that multiply in the scale themselves keep working).
+        void set_raster_scale(f32 scale) noexcept;
+        [[nodiscard]] f32 raster_scale() const noexcept { return raster_scale_; }
+
       private:
         struct Entry {
             Asset asset{};
@@ -167,6 +173,7 @@ namespace SFT::Engine {
         /// (path, requested size) -> handle, so a repeat request costs one lookup.
         std::unordered_map<std::string, Renderer::TextureHandle> by_key_;
         u64 epoch_ = 1;
+        f32 raster_scale_ = 1.0f;
     };
 
 } // namespace SFT::Engine

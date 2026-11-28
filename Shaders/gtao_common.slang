@@ -114,7 +114,7 @@ float gtaoDepthMipFilter(float d0, float d1, float d2, float d3, GtaoConstants g
 //
 // XeGTAO feeds this into an R2 low-discrepancy sequence to pick each pixel's slice rotation and
 // sample offset. The Hilbert ordering is what makes the result well distributed *spatially*: any
-// small neighbourhood of pixels receives a well-spread set of sequence indices, so the residual
+// small neighborhood of pixels receives a well-spread set of sequence indices, so the residual
 // error the denoiser has to remove is high frequency rather than a large-scale blotch. A 64x64 tile
 // is large enough that the repeat is not visible as structure, unlike a 4x4 dither.
 uint gtaoHilbertIndex(uint2 position) {

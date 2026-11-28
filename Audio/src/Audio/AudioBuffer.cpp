@@ -54,7 +54,7 @@ namespace SFT::Audio {
         const usize n = std::min<usize>(interleaved.size() / stride, frames_ - offset);
         const u32 shared = std::min(channels_, stride);
         if (shared == stride) {
-            // Whole frames go straight into planes: the vectorised path.
+            // Whole frames go straight into planes: the vectorized path.
             std::array<f32 *, max_source_channels> planes{};
             for (const u32 c : std::views::iota(u32{0}, stride)) {
                 planes[c] = data(c) + offset;

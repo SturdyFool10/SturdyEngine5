@@ -1,7 +1,7 @@
 // Depth of field, pass 4 of 4: combine the sharp frame with the far and near fields at full resolution.
 //
 // The half-resolution fields are filtered with a 3x3 tent (which also hides the gather's fixed per-pixel pattern), then:
-//   * far: the sharp colour blends towards the far field as this pixel's own far blur grows past a pixel or two -- so an in-focus
+//   * far: the sharp color blends towards the far field as this pixel's own far blur grows past a pixel or two -- so an in-focus
 //     foreground pixel stays sharp even where the far field behind it is wide;
 //   * near: the near field is laid *over* the result by its coverage, which is how a blurred foreground object bleeds across the
 //     sharp surface behind it.
@@ -46,7 +46,7 @@ void compositeMain(uint3 id : SV_DispatchThreadID) {
             float4 near = nearField.SampleLevel(linearSampler, tapUv, 0.0);
             farColor += far.rgb * far.a * weight;
             farAlpha += far.a * weight;
-            // Colour is averaged over the taps that actually hold near-field coverage.
+            // Color is averaged over the taps that actually hold near-field coverage.
             nearColor += near.rgb * near.a * weight;
             nearAlpha += near.a * weight;
             nearWeight += weight;

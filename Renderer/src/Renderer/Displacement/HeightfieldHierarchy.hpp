@@ -15,9 +15,9 @@ using std::vector;
 namespace SFT::Renderer::Displacement {
 
     /// Read-only view of a single-channel heightfield, values normalized to [0, 1]. Texel (x, y)
-    /// holds the height at the *centre* of that texel, which is also where hardware bilinear
+    /// holds the height at the *center* of that texel, which is also where hardware bilinear
     /// filtering places its sample points, so a "cell" here — the bilinear patch between four
-    /// neighbouring texel centres — is exactly the surface a filtered texture fetch would trace out.
+    /// neighboring texel centers — is exactly the surface a filtered texture fetch would trace out.
     /// That equivalence is what lets the exact-intersection shader agree with ordinary sampling.
     struct HeightfieldView {
         span<const f32> heights;
@@ -59,7 +59,7 @@ namespace SFT::Renderer::Displacement {
 
     /// Min/max bounds over bilinear cells, as an implicit quadtree (plans/displacement.md §10-11).
     ///
-    /// Level 0 has one node per *cell* (width x height of them: cell (i, j) spans texel centres
+    /// Level 0 has one node per *cell* (width x height of them: cell (i, j) spans texel centers
     /// (i, j)..(i+1, j+1), wrapping or clamping at the edge). Level L+1 merges 2x2 nodes of level L, so
     /// a node bounds every height its whole region can reach: min <= H(u, v) <= max. Because a
     /// bilinear patch has no interior extremum (it is a saddle at worst), a cell's four corners are

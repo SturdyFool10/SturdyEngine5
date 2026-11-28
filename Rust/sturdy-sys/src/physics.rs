@@ -2,7 +2,7 @@
 //! collision world with its character controller, contact-event filtering, surface materials with ballistics, XPBD cloth, and swing/twist joint
 //! maths. Everything here is CPU-side and independent of any `Engine`.
 //!
-//! Vectors are `[x, y, z]`, quaternions `[x, y, z, w]`, in metres and a right-handed world. The safe wrappers live in `sturdy::physics`.
+//! Vectors are `[x, y, z]`, quaternions `[x, y, z, w]`, in meters and a right-handed world. The safe wrappers live in `sturdy::physics`.
 
 #[cxx::bridge(namespace = "sturdy_rs::physics")]
 pub mod ffi {

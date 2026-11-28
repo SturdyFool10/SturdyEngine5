@@ -8,7 +8,7 @@ when sorted by descending alignment. Only structs where reordering saves bytes a
     struct_padding_report.py --compile-commands build/dpi-glfw/compile_commands.json --output /tmp/padding.json
 
 Skipped: unions, bitfield-bearing records, classes with bases or virtual members (their layout is not a free reordering), anything
-with a dependent type. The tool only reports; whether a given struct may be reordered (ABI mirrors, aggregate initialisers, hand-declared
+with a dependent type. The tool only reports; whether a given struct may be reordered (ABI mirrors, aggregate initializers, hand-declared
 layouts) is a human decision.
 """
 import argparse, json, os, shlex, sys
@@ -54,7 +54,7 @@ def scan(entry):
             if f is not None and not ours(f.name):
                 continue
             if ch.kind in (K.STRUCT_DECL, K.CLASS_DECL) and ch.is_definition():
-                rec = analyse(ch)
+                rec = analyze(ch)
                 if rec:
                     found.append(rec)
             if ch.kind in (K.NAMESPACE, K.STRUCT_DECL, K.CLASS_DECL, K.UNEXPOSED_DECL, K.LINKAGE_SPEC):
@@ -62,7 +62,7 @@ def scan(entry):
     return found
 
 
-def analyse(c):
+def analyze(c):
     t = c.type
     size = t.get_size()
     if size <= 0 or t.get_align() <= 0:

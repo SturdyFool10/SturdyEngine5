@@ -3,7 +3,7 @@
 //
 // Inputs: `sourceTexture` is the backdrop (UiEffectInputKind::Backdrop); `extraTexture0` is the group's content (premultiplied RGBA).
 // Parameters (32 bytes):
-//   tint = (r, g, b, strength): the backdrop is mixed toward this colour by `strength`
+//   tint = (r, g, b, strength): the backdrop is mixed toward this color by `strength`
 //   blur = (radius in pixels, saturation, unused, unused)
 //
 // The blur is a golden-angle disc of taps whose radius is `blur.x`; the element's coverage is the mask, so corner shapes and partial fills

@@ -8,7 +8,7 @@
 namespace SFT::Audio {
 
     /// Radix-2 FFT on split real/imaginary arrays with precomputed twiddles (computed in double, stored as float), so the
-    /// butterfly loops are contiguous and vectorise. One `Fft` is immutable after construction and may be shared by any
+    /// butterfly loops are contiguous and vectorize. One `Fft` is immutable after construction and may be shared by any
     /// number of threads; callers bring their own scratch memory.
     ///
     /// Used by convolution reverb, spectrograms/analysis, and the phase-vocoder time stretcher.

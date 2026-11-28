@@ -263,6 +263,8 @@ namespace SFT::Core::Vulkan {
         RHI::FeatureNegotiationReport feature_report_{};
         bool hdr_swapchain_colorspace_enabled_ = false;
         bool hdr_metadata_enabled_ = false;
+        /// `VMA_ALLOCATOR_CREATE_EXT_MEMORY_BUDGET_BIT` / `..._PRIORITY_BIT` for the device extensions that were actually enabled.
+        u32 vma_extension_flags_ = 0;
 
 
         bool surface_capabilities2_enabled_ = false;

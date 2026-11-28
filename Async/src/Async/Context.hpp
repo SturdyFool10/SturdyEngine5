@@ -79,7 +79,7 @@ namespace SFT::Async {
 
     /// A set of tasks that all run on one thread -- the one that drives it with `run_until` / `block_on` -- for work that
     /// is not thread-safe (UI toolkits, scripting engines, GL contexts, `thread_local` caches). Tasks never run in parallel
-    /// with each other, so they can share unsynchronised state.
+    /// with each other, so they can share unsynchronized state.
     ///
     ///   LocalSet local;
     ///   auto result = local.block_on(local.spawn_local([&] { return use_non_thread_safe_thing(); }));

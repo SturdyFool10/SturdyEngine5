@@ -39,7 +39,7 @@ pub use highlight::{MarkdownHighlighter, LANGUAGES};
 pub use live::{live_spans, shift_spans_for_insertion};
 pub use inline::{inline_text, InlineLink, InlineText, MarkdownLinkKind, MarkdownViews};
 pub use style::{
-    AlertColours, CodeColorizer, CodeColours, CodeSpan, ImageHandle, LineStyle, LinkUnderline, MarkdownFeatures, MarkdownImage, MarkdownResources,
+    AlertColors, CodeColorizer, CodeColors, CodeSpan, ImageHandle, LineStyle, LinkUnderline, MarkdownFeatures, MarkdownImage, MarkdownResources,
     MarkdownStyle, MathHook, MathMode, MathRender, NumberFormat, SoftBreak,
 };
 pub use view::MarkdownView;

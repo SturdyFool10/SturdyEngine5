@@ -14,7 +14,7 @@ namespace SFT::Renderer {
     class Renderer;
 
     /// The engine's bloom, expressed as ordinary fullscreen effects: a Karis-weighted 13-tap prefilter, a
-    /// progressive downsample pyramid, a tent-filter upsample chain accumulated with constant-colour
+    /// progressive downsample pyramid, a tent-filter upsample chain accumulated with constant-color
     /// blending, and a composite back onto the source. Shaders are `Shaders/fullscreen_bloom.slang` and
     /// `Shaders/fullscreen_bloom_composite.slang`. Nothing here is private to the renderer, so an
     /// application can use it as-is, call it on any texture (the UI's glow does), or copy it.

@@ -9,9 +9,9 @@ namespace SFT::Core::WebGpu {
     // fences, and no barriers in the API at all — the implementation infers every dependency from
     // resource usage and inserts whatever the underlying driver needs.
     //
-    // So the RHI's synchronisation primitives are *satisfied* here rather than emulated: a caller
+    // So the RHI's synchronization primitives are *satisfied* here rather than emulated: a caller
     // that waits on a semaphore in the right order gets the ordering it asked for, because the queue
-    // already provides it. Semaphores are modelled as plain counters the submit path advances, which
+    // already provides it. Semaphores are modeled as plain counters the submit path advances, which
     // is exactly what they mean on a single in-order queue; a wait for a value not yet submitted
     // falls through to a device wait, since ordering alone can't tell it that. Fences, unlike
     // semaphores, need to answer "has the GPU actually finished this submission yet", which ordering

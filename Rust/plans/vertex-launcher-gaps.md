@@ -41,7 +41,7 @@ Legend: **exists** (path), **partial**, **missing**. "Rust" = reachable from `Ru
 | window icon, application id (`app_id` / `WM_CLASS`) | **missing** (not in `WindowDesc`/`WindowConfig`) |
 | `set_title` cost | **exists**; not benchmarked |
 | taskbar/dock progress, attention request | **missing** *(search only)* |
-| system theme / accent colour query + change event | **missing** *(search only; the only "dark mode" hits are per-window DWM caption effects)* |
+| system theme / accent color query + change event | **missing** *(search only; the only "dark mode" hits are per-window DWM caption effects)* |
 | monitor list with scale/refresh/HDR | **partial**: per-window `refresh_rate_hz()`, `content_scale()`, `hdr_properties()`; no monitor enumeration. `ContentScaleChanged` exists in C++ (`WindowEvent.hpp:38`); Rust exposure **not verified** |
 
 ### P1: on-demand rendering and frame limiter
@@ -58,18 +58,18 @@ Legend: **exists** (path), **partial**, **missing**. "Rust" = reachable from `Ru
 | variable font axes | **missing**: no `fvar`/`FT_Set_Var`/`hb_font_set_variations` in `Renderer/src/Renderer/Text` |
 | OpenType features per run | **exists** in `Text/Features.cpp`, `text_render::TextStyle::features`; reaching `UI::Context` text **not verified** |
 | raster mode switch (alpha/SDF/MSDF/auto) | **partial**: `RasterFormat::{SDF, MSDF}` with auto size-based selection (`Text/Raster.hpp`); a live user switch not verified |
-| colour emoji | **partial**: `Text/ColorGlyph.cpp` exists; UI-text path not verified |
+| color emoji | **partial**: `Text/ColorGlyph.cpp` exists; UI-text path not verified |
 | typography roles, rich spans/markdown widget, selectable static text, ellipsis | **missing** *(search only; markdown only in a demo)* |
 | text-input parity | **partial**: IME, selection, undo, multi-line, clipboard exist (`UI/TextInput`, `TextEdit`, `DocumentTextArea`); password masking and context menu not verified |
 | measured text queries before layout | **exists**: `text_render::measure` |
 
 ### P1: UI widgets
 
-Present in `Renderer/src/Renderer/UI`: Button, ColorPicker, Dropdown, Graph, Masonry, ScrollArea, Slider, TextArea/TextInput, Toggle, Docking, custom elements, SVG (`UI/Svg`). Rust (`widgets.rs`): button, checkbox, radio, switch, slider, text field/area, scroll area, color picker, masonry, dropdown. **Missing** *(search only)*: virtualised scroll with visible range, popups/tooltips/context menus with edge clamping, modal layers, progress bar, date picker, tabs/sidebar as widgets, animated GIF/WebP playback in UI (the image decoders do decode animation, `Engine/ImageDecode`), gamepad focus traversal (`UiInput` has no gamepad focus API), **file drag-and-drop** (no drop event in any provider — verified in `WindowEventKind`), image/file-list clipboard. Per-frame CPU RGBA upload, offscreen target embedding: **partial**, not verified.
+Present in `Renderer/src/Renderer/UI`: Button, ColorPicker, Dropdown, Graph, Masonry, ScrollArea, Slider, TextArea/TextInput, Toggle, Docking, custom elements, SVG (`UI/Svg`). Rust (`widgets.rs`): button, checkbox, radio, switch, slider, text field/area, scroll area, color picker, masonry, dropdown. **Missing** *(search only)*: virtualized scroll with visible range, popups/tooltips/context menus with edge clamping, modal layers, progress bar, date picker, tabs/sidebar as widgets, animated GIF/WebP playback in UI (the image decoders do decode animation, `Engine/ImageDecode`), gamepad focus traversal (`UiInput` has no gamepad focus API), **file drag-and-drop** (no drop event in any provider — verified in `WindowEventKind`), image/file-list clipboard. Per-frame CPU RGBA upload, offscreen target embedding: **partial**, not verified.
 
 ### P2: 3D skin viewer
 
-Not verified in depth this pass. MSAA is `RenderSettings` (deferred MSAA exists), motion blur exists (`MotionBlurSettings`), BC compression exists; per-offscreen-target live MSAA and nearest-neighbour sampling selection not checked.
+Not verified in depth this pass. MSAA is `RenderSettings` (deferred MSAA exists), motion blur exists (`MotionBlurSettings`), BC compression exists; per-offscreen-target live MSAA and nearest-neighbor sampling selection not checked.
 
 ### P2: out-of-process items / threading
 
@@ -133,7 +133,7 @@ what `hello`'s scene exercises; if a feature misbehaves after a switch, look at
 
 * `Engine::set_window_effect_with(surface, kind, enabled, LinuxBlurProtocol, color_argb)` (Rust) /
   `WindowRequests::set_effect(window, WindowEffect)` (C++): reaches the existing Linux `Automatic` /
-  `ExtBackgroundEffect` / `KdeBlur` selection and the colour effects.
+  `ExtBackgroundEffect` / `KdeBlur` selection and the color effects.
 * `Engine::window_effect_status(surface, kind) -> Option<WindowEffectStatus{requested_enabled, outcome: Applied|Degraded|Failed, details}>`:
   the platform's verdict, recorded on the window thread when the request runs (so read it a frame later; `None`
   until then). Before this, `Window::enable_window_effect`'s result was thrown away.
@@ -169,7 +169,7 @@ protocol appear: see the caveat below.)
 |---|---|---|
 | Linux Wayland | `ext-background-effect-v1`, then `org_kde_kwin_blur` (Automatic), or either forced | blur region (up to 8 rects), corner radius (region follows window resize) |
 | Linux X11 | `_KDE_NET_WM_BLUR_BEHIND_REGION` (Xlib loaded at run time, no link dependency) | same region and radius, in device pixels |
-| Windows | `DWMWA_SYSTEMBACKDROP_TYPE` Auto / None / Acrylic(Transient) / Mica / Tabbed; accent policy Blur and Acrylic; legacy `DwmEnableBlurBehindWindow`; corner preference; dark mode; border/caption/text colour | accent tint (ARGB, alpha = acrylic opacity), per-side border bits, region and radius for legacy blur, corner preference |
+| Windows | `DWMWA_SYSTEMBACKDROP_TYPE` Auto / None / Acrylic(Transient) / Mica / Tabbed; accent policy Blur and Acrylic; legacy `DwmEnableBlurBehindWindow`; corner preference; dark mode; border/caption/text color | accent tint (ARGB, alpha = acrylic opacity), per-side border bits, region and radius for legacy blur, corner preference |
 | macOS | `NSVisualEffectView` (and window transparency) | material (14), blending mode, state, emphasized, appearance override |
 
 New kinds (appended, Rust mirrors the order): `BackdropAuto`, `BackdropNone`, `AccentBlur`, `AccentAcrylic`,
@@ -181,7 +181,7 @@ DWM blur; a Windows backdrop that the OS lacks falls back to accent acrylic, the
 `Engine::window_effect_support(window, kind)` (Rust `Engine::window_effect_support(surface, kind)`) returns, route by
 route, `Available` / `Unavailable` (with the reason) / `Unknown`, without creating an effect. Linux Wayland reads what
 the compositor advertises (including the `blur` capability bit of `ext-background-effect-v1`); Windows compares the OS
-build number to when each facility shipped (backdrops 22621, accent acrylic 17134, dark mode 19041, colours/corners
+build number to when each facility shipped (backdrops 22621, accent acrylic 17134, dark mode 19041, colors/corners
 22000); macOS checks the AppKit class. X11 is always `Unknown` at best: X11 cannot tell whether the window manager reads
 the property. `Engine::set_window_effect_with(surface, kind, enabled, &WindowEffectParams{protocol, color_argb, options})`
 requests; `window_effect_status` reads the verdict back a frame later.
@@ -241,9 +241,9 @@ requests; `window_effect_status` reads the verdict back a frame later.
 | Text measuring, ellipsis | `Ui::measure_text`, `Ui::ellipsize(style, text, max_width)` | |
 | Selectable static text | `TextInputStyle { read_only: true, .. }` | Drag-select, double-click word, Ctrl+A/C. |
 | Undo/redo in text fields | engine `TextEditState` now keeps history (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y), typing coalesced per word | |
-| Rich text + links | `Ui::rich_text(.., &[RichSpan])`; `markdown::MarkdownView` (headings, lists, quotes, tables, code, strikethrough, task lists, links with click events) | Code colouring is a hook: `MarkdownStyle::code_colorizer` (Vertex already depends on `syntect`). Images show alt text; HTML is dropped. |
+| Rich text + links | `Ui::rich_text(.., &[RichSpan])`; `markdown::MarkdownView` (headings, lists, quotes, tables, code, strikethrough, task lists, links with click events) | Code coloring is a hook: `MarkdownStyle::code_colorizer` (Vertex already depends on `syntect`). Images show alt text; HTML is dropped. |
 | Popups, tooltips, context menus, modals, tabs, progress bars | `ui_kit::{popup, context_menu, tooltip, modal, tabs, progress_bar}` | Positions are clamped to the window using last frame's bounds (one-frame lag the first time). |
-| Virtualised lists | `ui_kit::visible_rows` / `visible_rows_for` + `spacer` | Fixed row height. |
+| Virtualized lists | `ui_kit::visible_rows` / `visible_rows_for` + `spacer` | Fixed row height. |
 | Gamepad / keyboard focus | `ui_kit::FocusNavigator` + `NavInput` (D-pad/arrows/tab → focus, A → `activated`, stick → scroll) | The engine does not read gamepads (Vertex's `gilrs` layer fills `NavInput`). |
 | Images | `Assets::update_texture` (per-frame pixel updates, e.g. GIF), `ui_kit::AnimatedImage`, `Ui::image_sampled(.., ImageSampling::Nearest)`, rounded-corner clip and tint/opacity via the element | Nearest sampling adds a second sampler to the UI quad shader. |
 | Skin viewer target | `Engine::resize_offscreen_target(handle, size)` | In place; the handle and its UI texture stay valid. **Still missing:** MSAA on offscreen targets, motion blur on an offscreen path, nearest-filtered target sampler. |
@@ -266,7 +266,7 @@ requests; `window_effect_status` reads the verdict back a frame later.
 * Cross-API device switching and rollback after a failed replacement: untested (only Vulkan on the dev machine).
 * Adapter presentability (per surface); D3D12 transparent swapchain; Linux opaque→transparent without recreating the
   window; macOS/Windows effects have never run.
-* Per-widget semantics: virtualised list with variable row heights; date picker (Vertex does not use one); image /
+* Per-widget semantics: virtualized list with variable row heights; date picker (Vertex does not use one); image /
   accessibility. (Image / file-list clipboard: **written, uncompiled** — `Window::{clipboard_has_mime, clipboard_data,
   set_clipboard_data}` with an SDL3 implementation, Rust `Window::{clipboard_has, clipboard_data, set_clipboard_data,
   clipboard_files, set_clipboard_files}`; the URI-list helpers are unit-tested standalone. Image bytes are whatever the
@@ -283,7 +283,7 @@ Everything in this pass compiles. Rust unit tests for the new code pass: `ui_kit
 failures are pre-existing and unrelated (`RendererUIWidgetTest` shift-click assertion — A/B verified against HEAD,
 `EngineStaticAggregateUnusedTest`, `EngineKitStaticUnusedTest`). The Rust test
 `path_tracing_scene_settings_reach_engine_validation` failed too; it was a real binding bug (the shim never set
-`use_background_color`, so a Rust background colour was silently ignored) and is fixed, all 26 Rust tests pass. `ui_idle`, `hello` and
+`use_background_color`, so a Rust background color was silently ignored) and is fixed, all 26 Rust tests pass. `ui_idle`, `hello` and
 `shell_demo` run in a nested Xwayland and render. Still not exercised live: modal, context menu, tooltip, file drops,
 title-bar hit-test drag, live font change, window-look dropdown, taskbar progress, animated images, and all
 Windows/macOS paths. The `examples/ui_idle` example exercises
@@ -303,7 +303,7 @@ size, theme). Run it under a nested display after the first build; it is also th
 third-pass APIs.
 
 Also added in this stretch: `ui::set_hdr_reference_white`, `ui::set_raw_pixel_layout`, `ui_kit::{pressed, Shortcut,
-AnimationKeepAlive}`, and a fix for a latent bug found by reading the shim: the UI renderer's colour format came from the
+AnimationKeepAlive}`, and a fix for a latent bug found by reading the shim: the UI renderer's color format came from the
 *startup* config, so a live HDR toggle left it in the wrong format; it now follows the surface's current HDR state and
 rebuilds when that flips. Differences from UI Workbench worth knowing: the Rust UI is a single engine-owned context (no
 per-window contexts / tear-off windows), and dock workspaces are available but not used by the demo.
@@ -326,7 +326,7 @@ calibration (Vertex keeps `gilrs` and feeds `ui_kit::FocusNavigator` and `Ui::ad
 |---|---|---|
 | Parent `rfd` dialogs / `wry` webview to the engine window | `NativeWindowHandle: HasWindowHandle + HasDisplayHandle`, Cargo feature `raw-window-handle` | Win32, X11, Wayland. Cocoa reports `NotSupported` (engine stores `NSWindow*`; AppKit handles want the content `NSView*`). Compiled standalone against raw-window-handle 0.6.2. |
 | Live "text rendering path" setting (Auto/Alpha/SDF/MSDF) | `Ui::set_text_raster_mode(TextRasterMode::{Auto,Sdf,Msdf})` | Per-format atlases, so it takes effect next frame. There is no plain alpha-mask atlas: map "Alpha Mask" to `Sdf`. |
-| Live SVG anti-aliasing / UI-scale change without leaking textures | `Ui::clear_svg_cache()` | AA = rasterise at `target_px * supersample`, draw at `target_px`. The cache used to keep every size's texture forever. |
+| Live SVG anti-aliasing / UI-scale change without leaking textures | `Ui::clear_svg_cache()` | AA = rasterize at `target_px * supersample`, draw at `target_px`. The cache used to keep every size's texture forever. |
 | Typed clipboard (images, file lists) | `Window::{clipboard_has, clipboard_data, set_clipboard_data, clipboard_files, set_clipboard_files}` | SDL3 only; GLFW reports none. |
 | Engine log level / duplicate console lines with `tracing` | `diagnostics::{set_log_level, set_console_logging}` | Effective immediately from any thread. Pair with `add_log_sink` to forward engine logs into `tracing`. |
 | **3D skin viewer in the UI** | `Engine::render_offscreen_view(handle, &FrameDescription)` | There was *no* way to render a 3D scene into an offscreen target from Rust (only the window frame). Per-view camera, lighting, render-graph settings (MSAA, FXAA, motion blur, ...) and stages. Scene separation by `ModelRenderer::visibility_mask` vs `Camera::culling_mask`. Synchronous, call from the frame callback / draw hook. Not run on a GPU; thread-safety against the window's render thread relies on the Renderer's own locking (the offscreen path is exercised by C++ GPU tests, the concurrent case is not). |

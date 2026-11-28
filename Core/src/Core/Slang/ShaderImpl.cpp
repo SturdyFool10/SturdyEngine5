@@ -25,6 +25,8 @@
 #include <Core/Slang/EmbeddedShaders.hpp>
 #include <Core/Slang/ShaderPath.hpp>
 #include <Core/Slang/Shader.hpp>
+
+#include <cstdlib>
 #include <Core/Slang/ShaderError.hpp>
 #include <Core/Slang/ShaderSource.hpp>
 #include <Core/Slang/ShaderTypes.hpp>
@@ -373,7 +375,7 @@ namespace SFT::Core::Slang {
                 case ShaderTargetFormat::Glsl:
                     return "GLSL_460";
                 case ShaderTargetFormat::Metal:
-                    return "metal";
+                    return "";
                 case ShaderTargetFormat::Wgsl:
                     return "";
             }
@@ -400,6 +402,25 @@ namespace SFT::Core::Slang {
             }
 
             return SLANG_OPTIMIZATION_LEVEL_DEFAULT;
+        }
+
+        /// The level a compile really runs at. Asking for `Default` means "the engine's choice": `High` for SPIR-V and DXIL, which makes the
+        /// generated code noticeably smaller (about a sixth for the screen-space reflection shader: more inlining and dead code removed
+        /// than at the old default) at no cost in features, and `Default` when WGSL is a target, whose uniformity analysis is sensitive to how
+        /// the shader is shaped. `STURDY_SHADER_OPTIMIZATION` (none, default, high, maximal) overrides that choice for a run, e.g. to compare
+        /// or to rule the optimizer out when chasing a miscompile; a level asked for explicitly is never overridden.
+        [[nodiscard]] ShaderOptimizationLevel effective_optimization(ShaderOptimizationLevel requested, bool targets_wgsl) noexcept {
+            if (requested != ShaderOptimizationLevel::Default) {
+                return requested;
+            }
+            if (const char *value = std::getenv("STURDY_SHADER_OPTIMIZATION"); value != nullptr) {
+                const std::string_view name{value};
+                if (name == "none") return ShaderOptimizationLevel::None;
+                if (name == "default") return ShaderOptimizationLevel::Default;
+                if (name == "high") return ShaderOptimizationLevel::High;
+                if (name == "maximal") return ShaderOptimizationLevel::Maximal;
+            }
+            return targets_wgsl ? ShaderOptimizationLevel::Default : ShaderOptimizationLevel::High;
         }
 
         /// Converts the value to slang stage representation.
@@ -1509,7 +1530,7 @@ namespace SFT::Core::Slang {
                     slang::CompilerOptionName::Optimization,
                     slang::CompilerOptionValue{
                         slang::CompilerOptionValueKind::Int,
-                        static_cast<std::int32_t>(to_slang_optimization_level(options.optimization)),
+                        static_cast<std::int32_t>(to_slang_optimization_level(effective_optimization(options.optimization, targets_wgsl))),
                         0,
                         nullptr,
                         nullptr,
@@ -1727,6 +1748,19 @@ namespace SFT::Core::Slang {
         bytecode.bytes.resize(size);
         if (size > 0) {
             memcpy(bytecode.bytes.data(), code->getBufferPointer(), size);
+        }
+
+        // Metal takes the threadgroup size at dispatch time, not from the shader, and MSL carries no `numthreads`. The Metal backend reads
+        // it back from this trailer comment, written from the entry point's reflection, when it builds a compute pipeline.
+        if (bytecode.target == ShaderTargetFormat::Metal) {
+            const ShaderEntryPointReflection &entry = state_->reflection.entry_points[entry_point_index];
+            if (entry.stage == ShaderStage::Compute) {
+                const string trailer = "\n// sturdy:numthreads " + std::to_string(entry.compute_thread_group_size[0]) + " " +
+                                       std::to_string(entry.compute_thread_group_size[1]) + " " +
+                                       std::to_string(entry.compute_thread_group_size[2]) + "\n";
+                const auto *begin = reinterpret_cast<const byte *>(trailer.data());
+                bytecode.bytes.insert(bytecode.bytes.end(), begin, begin + trailer.size());
+            }
         }
 
         return bytecode;
@@ -2053,6 +2087,7 @@ namespace SFT::Core::Slang {
             if (!reflection) {
                 return unexpected(reflection.error());
             }
+            reflection->metal_slots = !options.targets.empty() && options.targets.front().format == ShaderTargetFormat::Metal;
 
 
             const auto spirv_target = std::ranges::find_if(

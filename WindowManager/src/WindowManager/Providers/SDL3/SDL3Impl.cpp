@@ -1276,7 +1276,7 @@ namespace SFT::WindowManager::SDL3 {
                 }
             } else if (event.type == SDL_EVENT_FINGER_DOWN || event.type == SDL_EVENT_FINGER_UP || event.type == SDL_EVENT_FINGER_MOTION ||
                        event.type == SDL_EVENT_FINGER_CANCELED) {
-                // SDL reports fingers normalised to the window they are over; the engine works in window coordinates.
+                // SDL reports fingers normalized to the window they are over; the engine works in window coordinates.
                 if (auto found = sdl_window_registry().find(event.tfinger.windowID); found != sdl_window_registry().end() && found->second) {
                     int width = 0;
                     int height = 0;
@@ -2705,7 +2705,7 @@ namespace SFT::WindowManager::SDL3 {
 
     expected<void, WindowError> SDL3Window::set_auto_minimize_on_focus_loss(bool enabled) noexcept {
         return sdl_bool_result(SDL_SetHint(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, enabled ? "1" : "0"), WindowErrorCode::OperationFailed,
-                               "SDL3 could not set the minimise-on-focus-loss hint.");
+                               "SDL3 could not set the minimize-on-focus-loss hint.");
     }
 
     expected<void, WindowError> SDL3Window::set_parent(Window *parent, bool modal) noexcept {

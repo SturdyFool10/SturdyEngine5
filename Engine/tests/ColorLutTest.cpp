@@ -1,4 +1,4 @@
-// `.cube` parsing, the identity LUT, and the atlas layout the colour grade samples (Engine/ColorLut.cpp). All CPU.
+// `.cube` parsing, the identity LUT, and the atlas layout the color grade samples (Engine/ColorLut.cpp). All CPU.
 
 #include <Engine/ColorLut.hpp>
 
@@ -21,7 +21,7 @@ namespace {
 int main() {
     using namespace SFT::Engine;
 
-    // Identity: every entry is its own normalised coordinate, red fastest.
+    // Identity: every entry is its own normalized coordinate, red fastest.
     {
         const ColorLut identity = make_identity_color_lut(4);
         check(identity.valid() && identity.size == 4 && identity.rgb.size() == 4 * 4 * 4 * 3, "a 4^3 identity LUT has 64 triples");
@@ -65,7 +65,7 @@ int main() {
     // Atlas layout: (N * N) wide, N tall, slice b at columns [b * N, (b + 1) * N), red along x, green along y, RGBA16F.
     {
         ColorLut lut = make_identity_color_lut(3);
-        // Mark one entry (r=2, g=1, b=0) with a distinctive colour.
+        // Mark one entry (r=2, g=1, b=0) with a distinctive color.
         const size_t i = ((0 * 3 + 1) * 3 + 2) * 3;
         lut.rgb[i] = 0.25f;
         lut.rgb[i + 1] = 0.5f;

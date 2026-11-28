@@ -20,7 +20,7 @@ namespace SFT::WindowManager::Detail {
     /// rectangle. The edges are hard (the shape is a 1-bit mask).
     [[nodiscard]] WindowEffectResult set_x11_corner_radius(NativeWindowHandle handle, WindowEffect effect) noexcept;
 
-    /// Window behaviours built on X properties and requests; each is a no-op request the window manager may ignore.
+    /// Window behaviors built on X properties and requests; each is a no-op request the window manager may ignore.
     /// Click-through: an empty (or restored) X Shape input region.
     [[nodiscard]] WindowEffectResult set_x11_mouse_passthrough(NativeWindowHandle handle, bool enabled) noexcept;
     /// The ICCCM `WM_HINTS` input flag: false asks the window manager never to focus the window.

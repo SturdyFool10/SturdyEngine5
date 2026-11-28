@@ -67,7 +67,7 @@ int main() {
         check(sturdy_ui_effect_release(effect) == STURDY_ERROR_INVALID_ARGUMENT, "releasing twice is refused");
     }
 
-    // -- Gradients: stops are required, colour spaces are checked, per-stop interpolation is accepted. --
+    // -- Gradients: stops are required, color spaces are checked, per-stop interpolation is accepted. --
     {
         SturdyUiEffectDesc desc;
         (void)sturdy_ui_effect_desc_init(&desc);
@@ -84,7 +84,7 @@ int main() {
         check(sturdy_ui_effect_create(&desc, nullptr, &effect) == STURDY_OK, "a two-stop gradient in a polar space is accepted");
         check(sturdy_ui_effect_release(effect) == STURDY_OK, "release the gradient");
         desc.interpolation_space = static_cast<SturdyUiColorSpace>(99);
-        check(sturdy_ui_effect_create(&desc, nullptr, &effect) == STURDY_ERROR_INVALID_ARGUMENT, "an unknown colour space is refused");
+        check(sturdy_ui_effect_create(&desc, nullptr, &effect) == STURDY_ERROR_INVALID_ARGUMENT, "an unknown color space is refused");
         desc.interpolation_space = STURDY_UI_COLOR_SPACE_OKLAB;
         desc.stops = nullptr;
         check(sturdy_ui_effect_create(&desc, nullptr, &effect) == STURDY_ERROR_INVALID_ARGUMENT, "stop_count with null stops is refused");

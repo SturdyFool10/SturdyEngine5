@@ -1,5 +1,5 @@
 // The engine's model of space: how a mesh vertex becomes a world position and a world position becomes a clip
-// position. The built-in geometry shaders (G-buffer, history, instanced, colour) call only these functions, so a
+// position. The built-in geometry shaders (G-buffer, history, instanced, color) call only these functions, so a
 // game whose space is not the usual Euclidean one (hyperbolic, spherical, portals, ...) replaces this module with
 // its own -- `Renderer::set_space_model(SpaceModel{.shader_source = ...})` -- and every built-in geometry pass
 // follows without a fork of the shader set.
@@ -23,7 +23,7 @@ float4 sturdySpaceWorldToClip(float3 worldPosition, float4x4 viewProjection)
     return mul(float4(worldPosition, 1.0), viewProjection);
 }
 
-/// Local direction (normal, tangent) -> world direction, normalised. Uses the model's linear part.
+/// Local direction (normal, tangent) -> world direction, normalized. Uses the model's linear part.
 float3 sturdySpaceTransformDirection(float3 localDirection, float4x4 model)
 {
     return normalize(mul(localDirection, (float3x3)model));

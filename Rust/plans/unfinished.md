@@ -453,7 +453,7 @@ were excluded. All of it is now bound and checked against the live engine in `ex
 ## Fourth sweep: camera, UI widgets, misc (Engine/Renderer/UI headers)
 
 - [x] `Engine::Camera` full model -> `sturdy::camera::{Camera, CameraRig}`: physical lens/exposure,
-      jitter, lens shift, reverse-Z, custom projection, culling mask, priority, clear colour, render
+      jitter, lens shift, reverse-Z, custom projection, culling mask, priority, clear color, render
       scale, normalized viewport, camera cuts; live-object math (orbit/pan/dolly/frame, matrices,
       project/unproject, screen rays, frustum queries). The shim now keeps one persistent camera per
       surface and commits it each frame, so temporal history (previous view-projection) works — the
@@ -461,7 +461,7 @@ were excluded. All of it is now bound and checked against the live engine in `ex
 - [x] `RHI::CommandEncoder::copy_texture_to_texture` (`TextureCopy`). Verified by pixel readback.
 - [x] `InputState::modifiers` -> `Input::modifiers()`.
 - [x] UI widgets -> `sturdy::widgets`: button, checkbox/radio/switch, slider, text field, text area,
-      scroll area, dropdown, colour picker, masonry, easing curves, plus UI-context extras
+      scroll area, dropdown, color picker, masonry, easing curves, plus UI-context extras
       (`element_bounds`, `clicked_outside`, pointer capture, `scroll_into_view`, scroll settings,
       cursor management, text hit-testing, full `TextStyle`). Verified live, including a real click
       on the checkbox from injected pointer input aimed with `element_bounds` (`[widgets]`).
@@ -560,4 +560,4 @@ Details and the full API table: `Rust/plans/vertex-launcher-gaps.md` ("Third pas
 - [ ] Packaging: `STURDY_RS_DEPS_DIR`, `STURDY_RS_OFFLINE`, `tools/prefetch-deps.sh`, Windows `.lib` branch in `build.rs` (untested; macOS link handling absent).
 - [ ] Still absent: MSAA/motion blur on offscreen targets, variable-height virtual lists, clipboard images/files, raster-mode (SDF/MSDF) user switch, Linux live opaque→transparent.
 
-- [ ] `examples/shell_demo` (reference immediate-mode app), `ui_kit::{pressed, Shortcut, AnimationKeepAlive}`, `ui::{set_hdr_reference_white, set_raw_pixel_layout}`, UI colour format follows the surface's live HDR state — written, not compiled.
+- [ ] `examples/shell_demo` (reference immediate-mode app), `ui_kit::{pressed, Shortcut, AnimationKeepAlive}`, `ui::{set_hdr_reference_white, set_raw_pixel_layout}`, UI color format follows the surface's live HDR state — written, not compiled.

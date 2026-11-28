@@ -17,6 +17,9 @@
 #if defined(STURDY_ENABLE_WEBGPU)
 #include <Core/WebGPU/RHI/WebGpuAdapter.hpp>
 #endif
+#if defined(STURDY_ENABLE_METAL)
+#include <Core/Metal/RHI/MetalAdapter.hpp>
+#endif
 
 namespace SFT::Core {
 
@@ -27,6 +30,9 @@ namespace SFT::Core {
 #endif
 #if defined(STURDY_PLATFORM_WINDOWS)
         backends.register_backend(::SFT::D3D12::d3d12_backend_registration());
+#endif
+#if defined(STURDY_ENABLE_METAL)
+        backends.register_backend(Metal::metal_backend_registration());
 #endif
 #if defined(STURDY_ENABLE_WEBGPU)
         // Registered last, and last in default_backend_priority too: WebGPU here is a second path

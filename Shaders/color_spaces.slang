@@ -1,5 +1,5 @@
-// CSS colour spaces on the GPU: the same conversions and the same interpolation as Renderer/src/Renderer/UI/UiColor.hpp (CSS Color Module
-// Level 4), so a shader and the CPU agree on what a colour in `oklch` or `display-p3` is and how two of them mix. Import it:
+// CSS color spaces on the GPU: the same conversions and the same interpolation as Renderer/src/Renderer/UI/UiColor.hpp (CSS Color Module
+// Level 4), so a shader and the CPU agree on what a color in `oklch` or `display-p3` is and how two of them mix. Import it:
 //
 //     import color_spaces;
 //     float4 c = cssMix(a, b, t, CSS_SRGB_LINEAR, CSS_OKLAB, CSS_HUE_SHORTER, CSS_SRGB_LINEAR);
@@ -174,8 +174,8 @@ float3 cssHwbToSrgb(float3 hwb) {
     float w = hwb.y / 100.0;
     float b = hwb.z / 100.0;
     if (w + b >= 1.0) {
-        float grey = w / (w + b);
-        return float3(grey, grey, grey);
+        float gray = w / (w + b);
+        return float3(gray, gray, gray);
     }
     return cssHslToSrgb(float3(hwb.x, 100.0, 50.0)) * (1.0 - w - b) + float3(w, w, w);
 }
@@ -285,7 +285,7 @@ bool cssIsPolar(uint space) { return space >= CSS_HSL; }
 // Which component of a polar space is the hue: 0 for hsl and hwb, 2 for lch and oklch.
 uint cssHueComponent(uint space) { return (space == CSS_LCH || space == CSS_OKLCH) ? 2u : 0u; }
 
-// A polar colour's hue is powerless (CSS: "missing") when its colourfulness is negligible.
+// A polar color's hue is powerless (CSS: "missing") when its colorfulness is negligible.
 bool cssHuePowerless(float3 c, uint space) {
     switch (space) {
         case CSS_HSL: return c.y <= 0.001;
@@ -300,7 +300,7 @@ float cssWrapDegrees(float h) { return h - 360.0 * floor(h / 360.0); }
 
 // CSS interpolation of `a` and `b` (straight alpha, components in `sourceSpace`) in `space` with `hueMethod`, `t` the weight of `b`;
 // the result is in `resultSpace`. Premultiplied, with the hue fix-up of CSS Color 4 section 13.6 and a powerless hue taking the other
-// colour's.
+// color's.
 float4 cssMix(float4 a, float4 b, float t, uint sourceSpace, uint space, uint hueMethod, uint resultSpace) {
     float3 ca = cssConvert(a.xyz, sourceSpace, space);
     float3 cb = cssConvert(b.xyz, sourceSpace, space);

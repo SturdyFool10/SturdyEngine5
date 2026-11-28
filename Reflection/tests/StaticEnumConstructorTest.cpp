@@ -180,7 +180,7 @@ int main() {
     check(registry.find_enum(unload_enum_key) != nullptr, "the re-registered enum must be findable again");
 
     // Registering a *different* definition under an already-registered name must be reported, not
-    // silently dropped in favour of the first one.
+    // silently dropped in favor of the first one.
     EnumInfo conflicting = registry.enum_type<Color>();
     conflicting.enumerators.pop_back();
     check(!registry.register_enum(conflicting).has_value(), "re-registering an enum with different enumerators must fail");

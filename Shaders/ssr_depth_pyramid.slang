@@ -1,7 +1,7 @@
 // Screen-space reflections, pass 1 of 4: the min-depth pyramid, all levels in one dispatch.
 //
 // Each 16x16 group reduces a 64x64 full-resolution tile: every thread takes a 4x4 block down to a 2x2 of level 0 and one
-// texel of level 1, then the group halves its shared tile four more times (levels 2..5). No global synchronisation is
+// texel of level 1, then the group halves its shared tile four more times (levels 2..5). No global synchronization is
 // needed because no level coarser than the group's tile is built -- the idea of AMD's single-pass downsampler, stopped
 // where SSR traversal stops gaining (a level-5 cell spans 64 screen pixels). Min (nearest) depth, because the trace must
 // never step over geometry; this engine's depth is 0 at the near plane.

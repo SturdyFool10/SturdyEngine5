@@ -12,7 +12,7 @@
 
 namespace SFT::Renderer {
 
-    /// Textures that live from one frame to the next (temporal histories, previous-frame colour), created on
+    /// Textures that live from one frame to the next (temporal histories, previous-frame color), created on
     /// demand and recreated when their size or format changes. The engine's temporal effects keep theirs here;
     /// nothing about it is private, so an application's own temporal feature can use `Renderer::history_textures()`
     /// or its own instance.

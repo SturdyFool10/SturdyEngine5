@@ -1,5 +1,6 @@
 #pragma once
 
+#include <Renderer/FrameUpload.hpp>
 #include <Foundation/Foundation.hpp>
 
 #include <vector>
@@ -16,7 +17,7 @@ namespace SFT::Renderer {
 
     class Renderer;
 
-    /// Colour grading (`Shaders/color_grade.slang`): white balance, contrast, lift / gamma / gain, split toning, saturation and an
+    /// Color grading (`Shaders/color_grade.slang`): white balance, contrast, lift / gamma / gain, split toning, saturation and an
     /// optional log-domain 3D LUT, in one compute pass on the scene-linear image just before tone mapping. Written only against
     /// public services (the compute-kernel service, the blackboard, `Renderer::texture` for the LUT), so it can be replaced or
     /// copied. See `RenderSettings::ColorGradeSettings` for the order of operations and the LUT's domain.
@@ -39,17 +40,17 @@ namespace SFT::Renderer {
     [[nodiscard]] bool color_grade_active(const RenderGraphSettings &settings) noexcept;
 
     /// Per-channel gains for a white balance: `temperature` (-1 cool .. 1 warm) trades blue for red, `tint` (-1 green .. 1 magenta)
-    /// moves green. Normalised so a neutral grey keeps its luminance; (1, 1, 1) at (0, 0).
+    /// moves green. Normalized so a neutral gray keeps its luminance; (1, 1, 1) at (0, 0).
     [[nodiscard]] glm::vec3 white_balance_gain(f32 temperature, f32 tint) noexcept;
 
     /// The shader constants for `settings` and a frame of `width` x `height`; `lut_size` is 0 when there is no usable LUT.
     [[nodiscard]] ColorGradeConstants make_color_grade_constants(const RenderSettings::ColorGradeSettings &settings, u32 width, u32 height,
                                                                  u32 lut_size) noexcept;
 
-    /// Adds the pass and returns the graded scene colour. Reads `settings.frame.color_grade`.
+    /// Adds the pass and returns the graded scene color. Reads `settings.frame.color_grade`.
     [[nodiscard]] Core::RendererExpected<RenderGraphTextureHandle> add_color_grade_pass(
         Renderer &renderer, RenderGraph &graph, std::vector<RHI::BindGroupHandle> &transient_bind_groups,
-        std::vector<RHI::BufferHandle> &transient_buffers, RHI::RhiDevice &device, RenderGraphTextureHandle scene_color,
+        TransientBuffers &transient_buffers, RHI::RhiDevice &device, RenderGraphTextureHandle scene_color,
         Core::Extent2D extent, RHI::Extent3D output_extent, RHI::Format output_format, const RenderGraphSettings &settings);
 
     /// The engine's `color_grade` feature (Post stage, after `effects_after_bloom`): consumes and republishes SceneHdrColor.

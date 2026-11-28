@@ -651,7 +651,7 @@ namespace SFT::WindowManager {
             }
             owner = static_cast<HWND>(parent->window);
         }
-        // For a top-level window GWLP_HWNDPARENT sets the *owner*: the child stays above it, minimises with it and
+        // For a top-level window GWLP_HWNDPARENT sets the *owner*: the child stays above it, minimizes with it and
         // closes with it, which is what "child window" means for a dialog.
         SetLastError(0);
         if (SetWindowLongPtrW(static_cast<HWND>(child.window), GWLP_HWNDPARENT, reinterpret_cast<LONG_PTR>(owner)) == 0 && GetLastError() != 0) {
@@ -749,7 +749,7 @@ namespace SFT::WindowManager {
                 return set_mouse_passthrough(hwnd, effect.enabled);
             case WindowEffectKind::Focusable:
                 // Disabled focus is the NOACTIVATE bit: clicks no longer activate the window.
-                return set_ex_style(hwnd, WS_EX_NOACTIVATE, !effect.enabled, "Windows activation behaviour set.");
+                return set_ex_style(hwnd, WS_EX_NOACTIVATE, !effect.enabled, "Windows activation behavior set.");
             case WindowEffectKind::KeyboardGrab:
                 return WindowEffectResult::failed("Windows has no per-window keyboard grab for applications.");
             case WindowEffectKind::Opacity:

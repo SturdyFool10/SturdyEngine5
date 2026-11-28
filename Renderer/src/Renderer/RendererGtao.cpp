@@ -680,7 +680,7 @@ namespace SFT::Renderer {
             .ndc_to_view_mul_add = glm::vec4{2.0f / focal_x, -2.0f / focal_y, -1.0f / focal_x, 1.0f / focal_y},
             .radius_falloff_power_thin = glm::vec4{radius, falloff_range, final_value_power, thin_occluder},
             // .y is XeGTAO's DepthMIPSamplingOffset: how far a tap must travel before it drops to a
-            // coarser depth mip. Fixed rather than exposed - it trades cache behaviour against
+            // coarser depth mip. Fixed rather than exposed - it trades cache behavior against
             // horizon accuracy, and 3.3 is the value XeGTAO tuned for full-resolution AO.
             .sample_params = glm::vec4{distribution_power, 3.3f, static_cast<f32>(quality.slice_count),
                                        static_cast<f32>(quality.steps_per_slice)},
@@ -696,20 +696,14 @@ namespace SFT::Renderer {
             .lens = glm::vec4{std::max(submission.render_graph.frame.camera_emulation.lens_strength, 0.0f), 0.0f, 0.0f, 0.0f},
         };
 
-        auto constant_buffer = device->create_buffer(RHI::BufferDesc{
-            .size = sizeof(constants),
-            .usage = RHI::BufferUsage::Uniform,
-            .memory = RHI::MemoryLocation::HostUpload,
-            .label = "GTAO frame constants",
-        });
+        // Recycled from the renderer's pool (and handed back when the frame retires) instead of created and destroyed every frame.
+        slot.transient_buffers.pool = &transient_buffer_pool_;
+        slot.transient_buffers.device_generation = device_generation_;
+        auto constant_buffer = upload_transient_buffer(*device, slot.transient_buffers, RHI::BufferUsage::Uniform,
+                                                       std::as_bytes(span{&constants, 1}), "GTAO frame constants");
         if (!constant_buffer) {
-            return unexpected(graphics_error_from_rhi(constant_buffer.error(), "create GTAO frame constants"));
+            return unexpected(constant_buffer.error());
         }
-        if (auto written = device->write_buffer(*constant_buffer, 0, std::as_bytes(span{&constants, 1})); !written) {
-            device->destroy_buffer(*constant_buffer);
-            return unexpected(graphics_error_from_rhi(written.error(), "write GTAO frame constants"));
-        }
-        slot.transient_buffers.push_back(*constant_buffer);
         const RHI::BufferHandle constants_buffer = *constant_buffer;
 
         const RenderGraphTextureHandle depth_pyramid = context.graph.import_texture(RenderGraphImportedTextureDesc{

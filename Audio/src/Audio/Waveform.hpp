@@ -28,7 +28,7 @@ namespace SFT::Audio {
     /// Min/max/RMS summaries of audio at several zoom levels (each level halves the resolution of the one below), built in one
     /// streaming pass. Asking for any view costs time proportional to the number of columns, not the length of the audio, so a
     /// ten-hour recording scrolls as smoothly as a gunshot. Can be filled incrementally while recording, and saved to disk next to
-    /// the source file so a big file is only analysed once.
+    /// the source file so a big file is only analyzed once.
     class PeakPyramid {
       public:
         PeakPyramid() = default;
@@ -165,7 +165,7 @@ namespace SFT::Audio {
         /// Level range mapped to 0..1, in dB relative to a full-scale sine.
         f32 db_floor = -90.0f;
         f32 db_ceiling = 0.0f;
-        /// Channel to analyse; ~0u mixes all channels to mono.
+        /// Channel to analyze; ~0u mixes all channels to mono.
         u32 channel = ~0u;
     };
 
@@ -181,14 +181,14 @@ namespace SFT::Audio {
         /// Row-major, row 0 = lowest frequency, values 0..1.
         std::vector<f32> values;
         [[nodiscard]] f32 at(u32 row, u32 column) const { return values[static_cast<usize>(row) * columns + column]; }
-        /// Centre frequency of a row.
+        /// Center frequency of a row.
         [[nodiscard]] f32 frequency_of_row(u32 row) const;
     };
 
     [[nodiscard]] Spectrogram compute_spectrogram(const SampleBuffer &buffer, u64 start, u64 end, const SpectrogramOptions &options = {});
-    /// Colours a spectrogram into `width` x `height` pixels (nearest-neighbour scaling, low frequencies at the bottom).
+    /// Colors a spectrogram into `width` x `height` pixels (nearest-neighbor scaling, low frequencies at the bottom).
     [[nodiscard]] Image render_spectrogram(const Spectrogram &spectrogram, u32 width, u32 height, ColorMap map = ColorMap::Magma);
-    /// A colour from a map for a value in 0..1 (for legends and custom drawing).
+    /// A color from a map for a value in 0..1 (for legends and custom drawing).
     [[nodiscard]] Color colormap_color(ColorMap map, f32 value);
 
     // ---- scopes and meters ------------------------------------------------------------------------------------------------------------------
@@ -197,7 +197,7 @@ namespace SFT::Audio {
     [[nodiscard]] Image render_oscilloscope(std::span<const f32> samples, u32 width, u32 height, Color trace = 0x6BE675FF, Color background = 0x0B120DFF, bool trigger = true);
     /// Goniometer / vectorscope of a stereo pair: M/S Lissajous plot of the samples, brighter where they pile up.
     [[nodiscard]] Image render_goniometer(std::span<const f32> left, std::span<const f32> right, u32 size, Color trace = 0x6BE675FF, Color background = 0x0B120DFF);
-    /// Bars for 0..1 values (spectrum analyser style), one per entry.
+    /// Bars for 0..1 values (spectrum analyzer style), one per entry.
     [[nodiscard]] Image render_bars(std::span<const f32> values, u32 width, u32 height, Color bar = 0x4FA3D8FF, Color peak = 0xFFFFFFFF, Color background = 0x11161BFF, u32 gap = 1);
     /// Phase correlation of a stereo pair: +1 mono-compatible, 0 unrelated, -1 out of phase.
     [[nodiscard]] f32 stereo_correlation(std::span<const f32> left, std::span<const f32> right);

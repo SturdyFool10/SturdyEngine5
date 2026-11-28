@@ -213,7 +213,7 @@ namespace SFT::Renderer {
         const RenderGraphSettings &settings) {
         if (!scene_color || !radiance_history) {
             return Core::graphics_backend_error(Core::GraphicsBackendErrorCode::OperationFailed,
-                                                "The screen-space GI history pass needs the scene colour and the radiance history.");
+                                                "The screen-space GI history pass needs the scene color and the radiance history.");
         }
         const auto kernel = renderer.prepare_compute_kernel(kernel_description("ssgi_history", "historyMain"));
         if (!kernel) return std::unexpected(kernel.error());

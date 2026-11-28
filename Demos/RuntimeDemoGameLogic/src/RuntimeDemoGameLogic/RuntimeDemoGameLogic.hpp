@@ -255,7 +255,7 @@ namespace SFT::Runtime {
         bool debug_wireframes_ = true;
         bool debug_wireframes_env_applied_ = false;
         UI::ToggleState debug_wireframes_toggle_state_{};
-        /// `TextureHandle::value` of the demo's colour-grade LUT (STURDY_DEMO_GRADE=2), created on first use.
+        /// `TextureHandle::value` of the demo's color-grade LUT (STURDY_DEMO_GRADE=2), created on first use.
         u64 demo_grade_lut_ = 0;
     };
 

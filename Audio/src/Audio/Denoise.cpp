@@ -109,8 +109,8 @@ namespace SFT::Audio {
                 ch.noise_seeded = true;
                 for (u32 k = 0; k < kBins; ++k) {
                     // Smooth across three bins to break up isolated bins that would sound like chirps, then across time on the way down.
-                    const f32 neighbours = 0.25f * ch.raw_gain[k == 0 ? 0 : k - 1] + 0.5f * ch.raw_gain[k] + 0.25f * ch.raw_gain[std::min(k + 1, kBins - 1)];
-                    const f32 target = std::max(neighbours, s.floor_gain);
+                    const f32 neighbors = 0.25f * ch.raw_gain[k == 0 ? 0 : k - 1] + 0.5f * ch.raw_gain[k] + 0.25f * ch.raw_gain[std::min(k + 1, kBins - 1)];
+                    const f32 target = std::max(neighbors, s.floor_gain);
                     ch.gain[k] = target > ch.gain[k] ? target : s.smoothing * ch.gain[k] + (1.0f - s.smoothing) * target;
                     const f32 power = ch.re[k] * ch.re[k] + ch.im[k] * ch.im[k];
                     ch.clean[k] = ch.gain[k] * ch.gain[k] * power;

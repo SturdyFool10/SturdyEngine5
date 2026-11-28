@@ -368,7 +368,7 @@ namespace SFT::UI {
         pipeline.additive_pipeline_ = *rhi_additive_pipeline;
 
         // Multiply and replace, for effect groups composited with those blends (UI/UiEffect.hpp). Multiply takes a premultiplied source:
-        // dst * (1 - a) + dst * src = dst * (1 - a + a * colour). Replace writes straight over the destination, alpha included.
+        // dst * (1 - a) + dst * src = dst * (1 - a + a * color). Replace writes straight over the destination, alpha included.
         const auto make_variant = [&](const RHI::ColorTargetState &target, const char *label, RHI::RenderPipelineHandle &out) -> Core::RendererResult {
             const RHI::RenderPipelineDesc variant{
                 .layout = pipeline.pipeline_layout_,

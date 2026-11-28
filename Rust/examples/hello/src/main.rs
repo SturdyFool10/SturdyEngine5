@@ -3734,7 +3734,7 @@ fn demonstrate_camera_rig() {
     near_vec(rig.forward(), vec3(0.0, 0.0, -1.0), "look_at forward");
     close(rig.distance_to(Vec3::ZERO), 5.0, 1e-4, "distance_to");
 
-    // World <-> screen round trip, and the picking ray through the centre of the screen.
+    // World <-> screen round trip, and the picking ray through the center of the screen.
     let viewport = vec2(1600.0, 900.0);
     let center = rig.project(Vec3::ZERO, viewport).expect("origin projects");
     close(center.x, 800.0, 0.5, "projected x");

@@ -17,7 +17,7 @@ namespace SFT::Audio {
 
     enum class FilterType : u8 { LowPass, HighPass, BandPass, Notch, AllPass, Peak, LowShelf, HighShelf };
 
-    /// Normalised biquad coefficients (a0 == 1), as the RBJ cookbook designs them.
+    /// Normalized biquad coefficients (a0 == 1), as the RBJ cookbook designs them.
     struct BiquadCoefficients {
         f32 b0 = 1.0f, b1 = 0.0f, b2 = 0.0f, a1 = 0.0f, a2 = 0.0f;
     };

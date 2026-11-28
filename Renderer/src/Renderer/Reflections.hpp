@@ -1,5 +1,6 @@
 #pragma once
 
+#include <Renderer/FrameUpload.hpp>
 #include <Foundation/Foundation.hpp>
 
 #include <vector>
@@ -22,7 +23,7 @@ namespace SFT::Renderer {
     ///   roughness level, refreshed a level per frame (the sky moves slowly), so every surface reflects something and
     ///   metals are never black;
     /// * **screen-space reflections**: one deterministic ray per pixel along the specular direction, walked through a min-depth
-    ///   pyramid built in a single dispatch. Roughness is *filtered*, not sampled: last frame's lit colour is kept as a chain of
+    ///   pyramid built in a single dispatch. Roughness is *filtered*, not sampled: last frame's lit color is kept as a chain of
     ///   five blurred half-resolution levels (dual-filter downsample) and the trace reads the level the specular cone has
     ///   widened to at the hit (cone tracing). With nothing random there is nothing to denoise or accumulate: no noise, no
     ///   temporal smear, no ghosting. Misses and off-screen reflections fall back to the environment through the
@@ -40,7 +41,7 @@ namespace SFT::Renderer {
         RenderGraphTextureHandle sky_view_lut{};
         RenderGraphBufferHandle atmosphere_constants{};
         RenderGraphBufferHandle lighting_constants{};
-        /// Where the colour chain levels are published (`RenderGraphSemantics::ReflectionColorLevel*`) for the history pass.
+        /// Where the color chain levels are published (`RenderGraphSemantics::ReflectionColorLevel*`) for the history pass.
         RenderGraphBlackboard &resources;
         Core::Extent2D extent{};
         CameraView camera{};
@@ -72,13 +73,13 @@ namespace SFT::Renderer {
     /// Adds the environment prefilter and, when active, the pyramid / trace / resolve / temporal passes.
     [[nodiscard]] Core::RendererExpected<ReflectionResult> add_reflection_passes(
         Renderer &renderer, RHI::RhiDevice &device, HistoryTextureCache &histories, RenderGraph &graph,
-        std::vector<RHI::BindGroupHandle> &transient_bind_groups, std::vector<RHI::BufferHandle> &transient_buffers,
+        std::vector<RHI::BindGroupHandle> &transient_bind_groups, TransientBuffers &transient_buffers,
         const ReflectionDescription &description, const RenderGraphSettings &settings);
 
-    /// Size of one level of the blurred colour chain (level 0 is the half-resolution extent).
+    /// Size of one level of the blurred color chain (level 0 is the half-resolution extent).
     [[nodiscard]] glm::uvec2 reflection_color_level_extent(glm::uvec2 half_extent, u32 level) noexcept;
 
-    /// Adds the passes that store this frame's lit colour (scene-linear, multiplied by `exposure`) as the blurred colour chain
+    /// Adds the passes that store this frame's lit color (scene-linear, multiplied by `exposure`) as the blurred color chain
     /// for the next frame's trace. Writes through the handles `add_reflection_passes` published on `resources`.
     [[nodiscard]] Core::RendererResult add_reflection_history_pass(
         Renderer &renderer, RHI::RhiDevice &device, HistoryTextureCache &histories, RenderGraph &graph,
@@ -88,7 +89,7 @@ namespace SFT::Renderer {
     /// The engine's `reflections` feature (Scene stage, before `lighting`): publishes ReflectionEnvironment,
     /// ScreenSpaceReflections and the ReflectionColorLevel* chain.
     [[nodiscard]] Core::RendererResult build_reflections_feature(FrameBuildContext &frame);
-    /// The engine's `reflections_history` feature (Scene stage, once the lit scene colour is final).
+    /// The engine's `reflections_history` feature (Scene stage, once the lit scene color is final).
     [[nodiscard]] Core::RendererResult build_reflections_history_feature(FrameBuildContext &frame);
 
 } // namespace SFT::Renderer

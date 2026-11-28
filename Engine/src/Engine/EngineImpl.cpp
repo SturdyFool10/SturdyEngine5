@@ -231,7 +231,7 @@ namespace SFT::Engine {
         ecs_world_.bind_resource(ui_image_cache_);
         ecs_world_.bind_resource(ui_svg_cache_);
 
-        // ECS -> renderer extraction is engine behaviour, not something each game-logic layer has to
+        // ECS -> renderer extraction is engine behavior, not something each game-logic layer has to
         // remember to re-register (forgetting rendered no models or lights, silently).
         ecs_world_.bind_resource(render_frame_requests_);
         ecs_world_.bind_resource(light_frame_requests_);
@@ -912,7 +912,7 @@ namespace SFT::Engine {
     PreparedRenderFrame Engine::prepare_render_frame(Core::RenderSurfaceHandle surface,
                                                      const Core::FrameInput &frame,
                                                      const RenderFrameParameters &parameters) {
-        // Progressive texture loads and SVG re-rasterisations land here, so an application that loads an image just
+        // Progressive texture loads and SVG re-rasterizations land here, so an application that loads an image just
         // draws it and watches it get better; nothing has to be pumped.
         assets_.pump_texture_streaming();
         render_frame_requests_.begin_frame();

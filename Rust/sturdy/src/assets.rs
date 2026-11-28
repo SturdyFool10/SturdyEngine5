@@ -1005,9 +1005,9 @@ impl<'a> Assets<'a> {
         if error.is_empty() { Ok(()) } else { Err(error) }
     }
 
-    /// Loads an SVG file as a texture asset: a vector source whose raster the asset manager looks after. It is rasterised
+    /// Loads an SVG file as a texture asset: a vector source whose raster the asset manager looks after. It is rasterized
     /// at `target_px` (the largest dimension, rounded up to a multiple of 4) with a mip chain, so drawing it smaller stays
-    /// clean. Asking again for the same file returns the same asset, and a larger `target_px` re-rasterises it in place
+    /// clean. Asking again for the same file returns the same asset, and a larger `target_px` re-rasterizes it in place
     /// (the asset never shrinks by being asked for less; see [`set_svg_size`](Self::set_svg_size)). Draw it with
     /// [`crate::ui::Ui::svg`] using [`texture_handle`](Self::texture_handle).
     pub fn load_svg(&mut self, source: impl AsRef<str>, target_px: f32, label: impl AsRef<str>) -> AssetResult<Asset> {
@@ -1025,7 +1025,7 @@ impl<'a> Assets<'a> {
         if error.is_empty() { Ok(()) } else { Err(error) }
     }
 
-    /// Advances streamed-texture residency and applies progressive loads and SVG re-rasterisations. The engine already
+    /// Advances streamed-texture residency and applies progressive loads and SVG re-rasterizations. The engine already
     /// does this once per rendered frame, so calling it is only needed outside a frame loop. A no-op if there is nothing
     /// to do; cheap enough to call every tick unconditionally.
     pub fn pump_texture_streaming(&mut self) {

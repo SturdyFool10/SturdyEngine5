@@ -151,7 +151,7 @@ impl Camera {
         self
     }
 
-    /// Physical lens: focal length in millimetres (overrides the FOV).
+    /// Physical lens: focal length in millimeters (overrides the FOV).
     #[must_use]
     pub const fn focal_length_mm(mut self, millimeters: f32) -> Self {
         self.focal_length_mm = Some(millimeters);
@@ -179,7 +179,7 @@ impl Camera {
         self
     }
 
-    /// Depth-of-field controls: focus distance in metres and aperture blade count.
+    /// Depth-of-field controls: focus distance in meters and aperture blade count.
     #[must_use]
     pub const fn focus(mut self, distance: f32, aperture_blades: u32) -> Self {
         self.focus_distance = distance;

@@ -1,4 +1,4 @@
-// Reactor TCP/UDP behaviour and TLS: verification, pinning, mutual TLS, framing helpers, cancellation, scale.
+// Reactor TCP/UDP behavior and TLS: verification, pinning, mutual TLS, framing helpers, cancellation, scale.
 #include <Async/Async.hpp>
 #include <Foundation/Log.hpp>
 

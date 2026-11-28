@@ -27,7 +27,7 @@ int main() {
     const auto in_front = camera.project({0.0f, 0.0f, -5.0f}, {800.0f, 600.0f});
     check(in_front.has_value(), "a point in front of the camera must project");
     if (in_front) {
-        check(std::abs(in_front->x - 400.0f) < 1.0f && std::abs(in_front->y - 300.0f) < 1.0f, "the view axis must project to the viewport centre");
+        check(std::abs(in_front->x - 400.0f) < 1.0f && std::abs(in_front->y - 300.0f) < 1.0f, "the view axis must project to the viewport center");
     }
     check(!camera.project({0.0f, 0.0f, 5.0f}, {800.0f, 600.0f}).has_value(), "a point behind the camera must not project");
     check(!camera.project({1.0f, 1.0f, 5.0f}, {800.0f, 600.0f}).has_value(), "an off-axis point behind the camera must not project");

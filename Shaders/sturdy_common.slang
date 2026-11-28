@@ -266,8 +266,8 @@ float superellipseCornerSDF(float2 p, float n) {
 // order as `cornerRadius` (top left, top right, bottom left, bottom right). With every k = 1 this is exactly roundedBoxSDF.
 //
 // In corner-square coordinates a = (|p| - halfSize + r) / r the box corner is at (1,1) and the square spans [0,1]^2.
-//   k >= 0  convex: the corner is cut by the superellipse of exponent n = 2^k, centred on a = 0 (n = 2 round, 1 bevel, big square).
-//   k <  0  concave: the corner square is carved out by the superellipse of exponent 2^-k centred on the box corner (a = (1,1)),
+//   k >= 0  convex: the corner is cut by the superellipse of exponent n = 2^k, centered on a = 0 (n = 2 round, 1 bevel, big square).
+//   k <  0  concave: the corner square is carved out by the superellipse of exponent 2^-k centered on the box corner (a = (1,1)),
 //           i.e. the convex profile mirrored through the square: k = -1 is a circular scoop, k -> -inf a square notch.
 float shapedBoxSDF(float2 centerPos, float2 halfSize, float4 cornerRadius, float4 cornerK) {
     bool left = centerPos.x <= 0.0;

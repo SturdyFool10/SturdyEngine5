@@ -139,7 +139,7 @@ namespace SFT::Renderer {
         /// `forward` is the direction the light travels (increasing light-space depth). `right` and
         /// `up` span the plane the shadow map rasterizes. Because the basis depends only on the sun
         /// direction, every cascade shares one light-space lattice, which is what lets texel
-        /// snapping be expressed as a plain quantization of the cascade centre.
+        /// snapping be expressed as a plain quantization of the cascade center.
         struct LightBasis {
             glm::vec3 right{1.0f, 0.0f, 0.0f};
             glm::vec3 up{0.0f, 1.0f, 0.0f};
@@ -924,7 +924,7 @@ namespace SFT::Renderer {
                                          submission.render_graph.frame.scene.background_intensity,
                                          1.0f};
         if (submission.render_graph.frame.scene.preserve_alpha) {
-            // The scene colour is carried premultiplied while the frame renders, so antialiasing and post effects
+            // The scene color is carried premultiplied while the frame renders, so antialiasing and post effects
             // average coverage correctly; the tone-mapping pass un-premultiplies it for the output.
             gpu.background_color.r *= gpu.background_color.a;
             gpu.background_color.g *= gpu.background_color.a;
@@ -1147,7 +1147,7 @@ namespace SFT::Renderer {
 
                 // --- Texel snapping -----------------------------------------------------------
                 // `world_texel` is constant while `extent` sits on the same ladder rung, so
-                // quantizing the cascade centre onto multiples of it in light space locks the
+                // quantizing the cascade center onto multiples of it in light space locks the
                 // shadow-map lattice to the world. Camera translation below one texel produces a
                 // bit-identical projection matrix, which is exactly the no-swimming condition.
                 const f32 world_texel = extent / usable_resolution;

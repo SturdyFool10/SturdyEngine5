@@ -1,5 +1,6 @@
 #pragma once
 
+#include <RHI/HandlePool.hpp>
 #include <Foundation/Foundation.hpp>
 
 #pragma region Imports
@@ -83,84 +84,9 @@ namespace SFT::Core::WebGpu {
 
     /// Maps RHI handles to the WebGPU objects behind them.
     ///
-    /// The same shape as the Vulkan and D3D12 backends' pools: RHI handles are opaque integers, so
-    /// each backend keeps its own table. Guarded by an `Async::Mutex` because the renderer records
-    /// command buffers from several threads and every one of them resolves handles.
+    /// The same table every backend uses (`RHI/HandlePool.hpp`): RHI handles are opaque integers, and the renderer records command buffers
+    /// from several threads that all resolve handles, so a lookup takes no lock (inserts and erases serialize among themselves).
     template <typename HandleT, typename Stored>
-    class WebGpuResourcePool {
-      public:
-        /// Inserts `object` and returns the handle that now names it.
-        ///
-        /// @param object `object` value used by the operation.
-        ///
-        /// @return Returns the value produced by the operation.
-        /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
-        [[nodiscard]] HandleT insert(Stored &&object) {
-            const u64 id = next_id_.fetch_add(1, std::memory_order_relaxed);
-            auto storage = storage_.lock();
-            storage->emplace(id, std::move(object));
-            return HandleT{id};
-        }
-
-        /// Finds the entry `handle` names.
-        ///
-        /// @param handle Handle identifying the target object or resource.
-        ///
-        /// @return Returns a pointer to the requested object/resource, or `nullptr` when it is unavailable.
-        /// @note This function does not throw exceptions.
-        [[nodiscard]] Stored *find(HandleT handle) noexcept {
-            auto storage = storage_.lock();
-            auto it = storage->find(handle.value);
-            return it != storage->end() ? &it->second : nullptr;
-        }
-
-        /// Finds the entry `handle` names.
-        ///
-        /// @param handle Handle identifying the target object or resource.
-        ///
-        /// @return Returns a pointer to the requested object/resource, or `nullptr` when it is unavailable.
-        /// @note This function does not throw exceptions.
-        [[nodiscard]] const Stored *find(HandleT handle) const noexcept {
-            auto storage = storage_.lock();
-            auto it = storage->find(handle.value);
-            return it != storage->end() ? &it->second : nullptr;
-        }
-
-        /// Removes the entry `handle` names, running `destroy` on it first.
-        ///
-        /// @param handle Handle identifying the target object or resource.
-        /// @param destroy Callable invoked with the stored object before it is erased.
-        ///
-        /// @note This function does not throw exceptions.
-        template <typename Destroy>
-        void erase(HandleT handle, Destroy &&destroy) noexcept {
-            auto storage = storage_.lock();
-            auto it = storage->find(handle.value);
-            if (it == storage->end()) {
-                return;
-            }
-            destroy(it->second);
-            storage->erase(it);
-        }
-
-        /// Runs `destroy` on every entry and empties the pool.
-        ///
-        /// @param destroy Callable invoked with each stored object.
-        ///
-        /// @note This function does not throw exceptions.
-        template <typename Destroy>
-        void drain(Destroy &&destroy) noexcept {
-            auto storage = storage_.lock();
-            for (auto &entry : *storage) {
-                destroy(entry.second);
-            }
-            storage->clear();
-        }
-
-      private:
-        // Starts at 1 so a default-constructed (zero) handle is never a live entry.
-        std::atomic<u64> next_id_{1};
-        mutable Async::Mutex<std::unordered_map<u64, Stored>> storage_;
-    };
+    using WebGpuResourcePool = RHI::HandlePool<HandleT, Stored>;
 
 } // namespace SFT::Core::WebGpu

@@ -20,7 +20,7 @@
 
 // Headless GPU test for the UI quad pipeline's texture handling: four image quads, each with its own texture, are drawn
 // into an off-screen target and the pixels are read back. When the device binds textures as one array (bindless) the
-// four quads must also share one batch and one table; either way each cell must show its own texture's colour.
+// four quads must also share one batch and one table; either way each cell must show its own texture's color.
 // It needs a real Vulkan device: otherwise it prints SKIP and succeeds.
 
 namespace {
@@ -157,7 +157,7 @@ namespace {
         return true;
     }
 
-    /// True when the pixel is clearly drawn (the box is white on a dark clear colour).
+    /// True when the pixel is clearly drawn (the box is white on a dark clear color).
     bool filled(const Image &image, u32 x, u32 y) {
         const u8 *p = image.at(x, y);
         return p[0] > 170 && p[1] > 170 && p[2] > 170;

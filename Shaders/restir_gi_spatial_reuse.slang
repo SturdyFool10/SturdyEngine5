@@ -107,7 +107,7 @@ void spatialReuseMain(uint3 dispatchThreadId : SV_DispatchThreadID) {
         int2 neighborCell = int2(dispatchThreadId.xy) + offset;
         if (any(neighborCell < int2(0, 0)) || any(neighborCell >= int2(giExtent))) continue;
 
-        // Read the (cheap, 8-byte) neighbour reservoir first: empty cells skip all G-buffer traffic.
+        // Read the (cheap, 8-byte) neighbor reservoir first: empty cells skip all G-buffer traffic.
         uint neighborIndex = (uint)neighborCell.y * giExtent.x + (uint)neighborCell.x;
         ReservoirGpuData neighbor = reservoirCurrent[neighborIndex];
         if (!restirIsValid(neighbor)) continue;

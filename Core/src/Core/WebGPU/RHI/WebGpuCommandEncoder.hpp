@@ -26,6 +26,48 @@ namespace SFT::Core::WebGpu {
     /// two from drifting apart.
     inline constexpr usize push_constant_shadow_size = 256;
 
+    /// What a pass or bundle encoder has set, so a repeat is not sent: every `wgpu...Set...` call crosses Dawn's validation layer (and, in
+    /// a browser, the wire), so a draw loop that rebinds the same pipeline and the same frame and material groups for every object pays
+    /// for it every time. Unlike Vulkan, WebGPU keeps bound groups across a pipeline change (compatibility is checked at draw), so only
+    /// executing bundles, which resets the pass's state, makes the encoder forget.
+    class BindingCache {
+      public:
+        /// Whether `pipeline` is not the one already set; records it as set when it is not.
+        [[nodiscard]] bool pipeline_changed(u64 pipeline) noexcept {
+            if (pipeline == pipeline_) {
+                return false;
+            }
+            pipeline_ = pipeline;
+            return true;
+        }
+        /// Whether group `index` is not already this `group` with these dynamic offsets; records it when it is not.
+        [[nodiscard]] bool group_changed(u32 index, u64 group, span<const u32> offsets) noexcept {
+            if (index >= kGroups || offsets.size() > kOffsets) {
+                return true;
+            }
+            Entry &entry = groups_[index];
+            if (entry.group == group && entry.count == offsets.size() && std::equal(offsets.begin(), offsets.end(), entry.offsets.begin())) {
+                return false;
+            }
+            entry.group = group;
+            entry.count = static_cast<u32>(offsets.size());
+            std::copy(offsets.begin(), offsets.end(), entry.offsets.begin());
+            return true;
+        }
+        void forget() noexcept { *this = BindingCache{}; }
+
+      private:
+        static constexpr u32 kGroups = 8;
+        static constexpr usize kOffsets = 4;
+        struct Entry {
+            u64 group = 0;
+            u32 count = 0;
+            std::array<u32, kOffsets> offsets{};
+        };
+        u64 pipeline_ = 0;
+        std::array<Entry, kGroups> groups_{};
+    };
+
     /// Records draw calls into a WebGPU render pass.
     ///
     /// WebGPU's render pass is closer to the RHI's than Vulkan's is: attachments, load/store
@@ -89,6 +131,7 @@ namespace SFT::Core::WebGpu {
         std::array<std::byte, push_constant_shadow_size> push_constants_{};
         // True when push_constants_ has been written since the last flush_push_constants() call.
         bool push_constants_dirty_ = false;
+        BindingCache bindings_;
     };
 
     /// Records draw calls into a reusable WebGPU render bundle.
@@ -143,6 +186,7 @@ namespace SFT::Core::WebGpu {
         std::array<std::byte, push_constant_shadow_size> push_constants_{};
         // True when push_constants_ has been written since the last flush_push_constants() call.
         bool push_constants_dirty_ = false;
+        BindingCache bindings_;
     };
 
     /// Records dispatches into a WebGPU compute pass.
@@ -180,6 +224,7 @@ namespace SFT::Core::WebGpu {
         std::array<std::byte, push_constant_shadow_size> push_constants_{};
         // True when push_constants_ has been written since the last flush_push_constants() call.
         bool push_constants_dirty_ = false;
+        BindingCache bindings_;
     };
 
     /// Records copies, passes, and queries into a WebGPU command encoder.

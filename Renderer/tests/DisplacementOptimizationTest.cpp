@@ -560,7 +560,7 @@ namespace {
         pair[0].position = {0, 0, 0};
         pair[1].position = {5.0e-6f, 0, 0};
         ok &= check(position_weld_groups(pair, 1.0e-5f)[1] == 0 && position_weld_groups(pair, 1.0e-7f)[1] == 1,
-                    "weld epsilon is honoured");
+                    "weld epsilon is honored");
         return ok;
     }
 

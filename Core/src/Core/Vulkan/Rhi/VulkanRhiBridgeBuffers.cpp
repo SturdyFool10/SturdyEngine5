@@ -31,6 +31,9 @@
 #include <Core/Vulkan/VulkanDevice.hpp>
 #include <Core/Vulkan/VulkanQueue.hpp>
 #include <Core/Vulkan/Rhi/VulkanRhiBridge.hpp>
+
+#include <algorithm>
+#include <cstdlib>
 #include <Core/Vulkan/VulkanRhiConvert.hpp>
 #include <Core/Vulkan/VulkanSync.hpp>
 #include <RHI/RHI.hpp>
@@ -75,7 +78,13 @@ namespace SFT::Core::Vulkan {
         // Queried once here (rather than on every write_buffer()/map_buffer() call) — see
         // BufferRecord::host_visible's own doc comment for why a DeviceLocal buffer's placement isn't
         // knowable ahead of time (opportunistic Resizable BAR vs. plain device-local fallback).
-        const bool host_visible = buffer->is_host_visible();
+        // STURDY_RHI_FORCE_STAGED_UPLOADS=1 treats every device-local buffer as unmappable, so the staging path (the only one on a GPU
+        // without resizable BAR) can be exercised and tested on a machine that has it.
+        static const bool force_staged_uploads = [] {
+            const char *value = std::getenv("STURDY_RHI_FORCE_STAGED_UPLOADS");
+            return value != nullptr && value[0] != '\0' && value[0] != '0';
+        }();
+        const bool host_visible = buffer->is_host_visible() && !(force_staged_uploads && desc.memory == rhi::MemoryLocation::DeviceLocal);
         return buffers_.insert(BufferRecord{std::move(*buffer), desc.memory, host_visible});
     }
 
@@ -87,6 +96,10 @@ namespace SFT::Core::Vulkan {
     /// @note This function does not throw exceptions.
     void VulkanRhiDeviceBridge::destroy_buffer(rhi::BufferHandle handle) noexcept {
         ZoneScopedN("VulkanRhiDeviceBridge::destroy_buffer");
+        // A staged upload may still be writing this buffer on the GPU.
+        if (const BufferRecord *record = buffers_.find(handle)) {
+            settle_uploads_to(record->buffer.vk_handle());
+        }
         buffers_.erase(handle);
     }
 
@@ -209,28 +222,119 @@ namespace SFT::Core::Vulkan {
     /// @note Normal failures are returned through the type-specific error/status state; invalid input/state and underlying backend or resource failures are reported there when detected.
     /// @note Error/status alternatives explicitly produced by this implementation include `RhiErrorCode::OperationFailed`.
     rhi::RhiResult VulkanRhiDeviceBridge::upload_via_staging(VulkanBuffer &destination, u64 offset, span<const std::byte> data) {
-        ZoneScopedN("VulkanRhiDeviceBridge::upload_via_staging");
+        const StagedRegion region{&destination, offset, data};
+        return upload_regions_via_staging(span<const StagedRegion>{&region, 1});
+    }
+
+    rhi::RhiResult VulkanRhiDeviceBridge::write_buffers(span<const rhi::BufferWrite> writes) {
+        ZoneScopedN("VulkanRhiDeviceBridge::write_buffers");
+        vector<StagedRegion> staged;
+        for (const rhi::BufferWrite &write : writes) {
+            BufferRecord *record = buffers_.find(write.buffer);
+            if (record == nullptr) {
+                return rhi::rhi_error(rhi::RhiErrorCode::InvalidArgument, "write_buffers: unknown buffer handle.");
+            }
+            if (write.data.empty()) {
+                continue;
+            }
+            if (record->memory == rhi::MemoryLocation::DeviceLocal && !record->host_visible) {
+                staged.push_back(StagedRegion{&record->buffer, write.offset, write.data});
+            } else if (auto uploaded = record->buffer.upload(write.data.data(), write.data.size(), write.offset); !uploaded) {
+                return rhi_error_from_graphics(uploaded.error());
+            }
+        }
+        if (staged.empty()) {
+            return {};
+        }
+        return upload_regions_via_staging(staged);
+    }
+
+    void VulkanRhiDeviceBridge::reclaim_completed_uploads() noexcept {
+        if (upload_completed_.load(std::memory_order_relaxed) >= upload_issued_.load(std::memory_order_acquire)) {
+            return; // nothing outstanding
+        }
+        auto state = upload_state_.lock();
+        if (state->pending.empty() || !state->timeline.is_valid()) {
+            return;
+        }
+        auto counter = state->timeline.counter_value();
+        if (!counter) {
+            return;
+        }
+        upload_completed_.store(*counter, std::memory_order_relaxed);
+        for (usize i = 0; i < state->pending.size();) {
+            PendingUpload &pending = state->pending[i];
+            if (pending.value > *counter) {
+                ++i;
+                continue;
+            }
+            pending.command_buffer = VulkanCommandBuffer{}; // free it, then recycle the pool it came from
+            if (pending.resources.command_pool.is_valid()) {
+                (void)pending.resources.command_pool.reset();
+            }
+            release_upload_resources(std::move(pending.resources));
+            state->pending.erase(state->pending.begin() + static_cast<std::ptrdiff_t>(i)); // staging buffer is destroyed with it
+        }
+    }
+
+    void VulkanRhiDeviceBridge::settle_uploads_to(VkBuffer buffer) noexcept {
+        if (upload_completed_.load(std::memory_order_relaxed) >= upload_issued_.load(std::memory_order_acquire)) {
+            return;
+        }
+        u64 wait_for = 0;
+        {
+            auto state = upload_state_.lock();
+            for (const PendingUpload &pending : state->pending) {
+                if (std::ranges::find(pending.destinations, buffer) != pending.destinations.end()) {
+                    wait_for = std::max(wait_for, pending.value);
+                }
+            }
+            if (wait_for == 0) {
+                return;
+            }
+            (void)state->timeline.wait(wait_for);
+        }
+        reclaim_completed_uploads();
+    }
+
+    rhi::RhiResult VulkanRhiDeviceBridge::upload_regions_via_staging(span<const StagedRegion> regions) {
+        ZoneScopedN("VulkanRhiDeviceBridge::upload_regions_via_staging");
         if (allocator_ == nullptr || logical_device_ == nullptr || graphics_queue_ == nullptr) {
             return rhi::rhi_error(rhi::RhiErrorCode::OperationFailed,
-                                  "Vulkan RHI bridge cannot run upload_via_staging: device resources are not ready.");
+                                  "Vulkan RHI bridge cannot stage an upload: device resources are not ready.");
         }
+        // Each region starts on a 16-byte boundary of the staging buffer.
+        constexpr u64 kStagingAlignment = 16;
+        u64 total = 0;
+        for (const StagedRegion &region : regions) {
+            total += (region.data.size() + kStagingAlignment - 1) / kStagingAlignment * kStagingAlignment;
+        }
+        if (total == 0) {
+            return {};
+        }
+        reclaim_completed_uploads();
 
         UploadResources upload = acquire_upload_resources();
-        if (!upload.command_pool.is_valid() || !upload.fence.is_valid()) {
-            return rhi::rhi_error(rhi::RhiErrorCode::OperationFailed,
-                                  "upload_via_staging: failed to create a staging command pool/fence.");
+        if (!upload.command_pool.is_valid()) {
+            return rhi::rhi_error(rhi::RhiErrorCode::OperationFailed, "staged upload: failed to create a staging command pool.");
         }
-
-
+        // Until the submission succeeds the resources go straight back to the pool; afterwards they belong to the pending upload.
+        bool submitted_to_gpu = false;
         struct ReleaseGuard {
             VulkanRhiDeviceBridge &bridge;
             UploadResources &resources;
-            ~ReleaseGuard() { bridge.release_upload_resources(std::move(resources)); }
-        } release_guard{*this, upload};
+            bool &submitted;
+            ~ReleaseGuard() {
+                if (!submitted) {
+                    (void)resources.command_pool.reset();
+                    bridge.release_upload_resources(std::move(resources));
+                }
+            }
+        } release_guard{*this, upload, submitted_to_gpu};
 
         const VkBufferCreateInfo staging_info{
             .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
-            .size = static_cast<VkDeviceSize>(data.size()),
+            .size = static_cast<VkDeviceSize>(total),
             .usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
             .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
         };
@@ -242,8 +346,12 @@ namespace SFT::Core::Vulkan {
         if (!staging) {
             return rhi_error_from_graphics(staging.error());
         }
-        if (auto uploaded = staging->upload(data.data(), data.size()); !uploaded) {
-            return rhi_error_from_graphics(uploaded.error());
+        u64 cursor = 0;
+        for (const StagedRegion &region : regions) {
+            if (auto uploaded = staging->upload(region.data.data(), region.data.size(), cursor); !uploaded) {
+                return rhi_error_from_graphics(uploaded.error());
+            }
+            cursor += (region.data.size() + kStagingAlignment - 1) / kStagingAlignment * kStagingAlignment;
         }
 
         auto command_buffer = VulkanCommandBuffer::allocate(logical_device_->vk_handle(), upload.command_pool.vk_handle());
@@ -253,24 +361,40 @@ namespace SFT::Core::Vulkan {
         if (auto began = command_buffer->begin(VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT); !began) {
             return rhi_error_from_graphics(began.error());
         }
-        command_buffer->copy_buffer(staging->vk_handle(), destination.vk_handle(), data.size(), 0, offset);
+        cursor = 0;
+        vector<VkBuffer> destinations;
+        destinations.reserve(regions.size());
+        for (const StagedRegion &region : regions) {
+            command_buffer->copy_buffer(staging->vk_handle(), region.destination->vk_handle(), region.data.size(), cursor, region.offset);
+            destinations.push_back(region.destination->vk_handle());
+            cursor += (region.data.size() + kStagingAlignment - 1) / kStagingAlignment * kStagingAlignment;
+        }
         if (auto ended = command_buffer->end(); !ended) {
             return rhi_error_from_graphics(ended.error());
         }
 
-        if (auto reset = upload.fence.reset(); !reset) {
-            return rhi_error_from_graphics(reset.error());
-        }
-        if (auto submitted = graphics_queue_->submit(command_buffer->submit_info(), {}, {}, upload.fence.vk_handle());
-            !submitted) {
-            return rhi_error_from_graphics(submitted.error());
-        }
-        if (auto waited = upload.fence.wait(); !waited) {
-            return rhi_error_from_graphics(waited.error());
-        }
-
-        if (auto pool_reset = upload.command_pool.reset(); !pool_reset) {
-            return rhi_error_from_graphics(pool_reset.error());
+        // Submit signalling the next upload value. The value is issued and the submission made under one lock so values reach the
+        // semaphore in increasing order whatever the threads do.
+        {
+            auto state = upload_state_.lock();
+            if (!state->timeline.is_valid()) {
+                auto created = VulkanSemaphore::create_timeline(logical_device_->vk_handle(), 0);
+                if (!created) {
+                    return rhi_error_from_graphics(created.error());
+                }
+                state->timeline = std::move(*created);
+                upload_timeline_handle_.store(state->timeline.vk_handle(), std::memory_order_release);
+            }
+            const u64 value = state->issued + 1;
+            const VkSemaphoreSubmitInfo signal = state->timeline.submit_info(VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, value);
+            if (auto submitted = graphics_queue_->submit(command_buffer->submit_info(), {}, span<const VkSemaphoreSubmitInfo>{&signal, 1});
+                !submitted) {
+                return rhi_error_from_graphics(submitted.error());
+            }
+            state->issued = value;
+            upload_issued_.store(value, std::memory_order_release);
+            submitted_to_gpu = true;
+            state->pending.push_back(PendingUpload{value, std::move(upload), std::move(*staging), std::move(*command_buffer), std::move(destinations)});
         }
         return {};
     }

@@ -161,7 +161,7 @@ namespace SFT::Core {
         Custom,
 
         /// Cap dispatch to the display's current refresh rate (queried per frame, since a window can move
-        /// between displays with different rates). Falls back to `Unlimited`'s behaviour if the platform
+        /// between displays with different rates). Falls back to `Unlimited`'s behavior if the platform
         /// or window can't report one.
         MatchDisplayRefresh,
     };

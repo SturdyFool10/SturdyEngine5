@@ -23,7 +23,7 @@ namespace SFT::Engine {
     enum class ForeignUiEffectKind : u32 {
         /// values: brightness, contrast, saturation, grayscale, sepia, invert, hue (radians), opacity. Defaults change nothing.
         ColorAdjust = 0,
-        /// color: multiplies the element's colour and alpha.
+        /// color: multiplies the element's color and alpha.
         Tint = 1,
         /// values[0]: sigma in pixels.
         Blur = 2,
@@ -52,9 +52,9 @@ namespace SFT::Engine {
         Transform = 13,
         /// values: top, right, bottom, left (pixels), corner radius (pixels).
         ClipInset = 14,
-        /// values: radius (pixels), centre x, centre y (0..1 across the box).
+        /// values: radius (pixels), center x, center y (0..1 across the box).
         ClipCircle = 15,
-        /// values: radius x, radius y (pixels), centre x, centre y (0..1).
+        /// values: radius x, radius y (pixels), center x, center y (0..1).
         ClipEllipse = 16,
         /// values: up to six points as x, y pairs (0..1 across the box); `value_count` says how many numbers are set (6..12).
         ClipPolygon = 17,
@@ -85,7 +85,7 @@ namespace SFT::Engine {
         /// Straight alpha, components in `color_space` (a `UI::ColorSpace` value; 0 = sRGB).
         f32 color[4] = {1.0f, 1.0f, 1.0f, 1.0f};
         u32 color_space = 0;
-        /// How a gradient mixes its colours: a `UI::ColorSpace` (10 = Oklab, the default) and a `UI::HueInterpolation`.
+        /// How a gradient mixes its colors: a `UI::ColorSpace` (10 = Oklab, the default) and a `UI::HueInterpolation`.
         u32 interpolation_space = 10;
         u32 interpolation_hue = 0;
         std::vector<ForeignUiGradientStop> stops;

@@ -28,6 +28,7 @@
 #include <Foundation/Utils.hpp>
 #include <Foundation/CacheDirectory.hpp>
 #include <Foundation/Stopwatch.hpp>
+#include <Foundation/Watchdog.hpp>
 #include <Foundation/FramePacer.hpp>
 #include <Foundation/Cli.hpp>
 

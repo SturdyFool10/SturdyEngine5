@@ -1,6 +1,6 @@
 /// C ABI for `Engine::DebugDraw`: lines, shapes and arrows drawn over the world from foreign code.
 ///
-/// Every function resolves the engine and forwards one call. Colours arrive as RGBA floats, matrices as 16 column-major floats.
+/// Every function resolves the engine and forwards one call. Colors arrive as RGBA floats, matrices as 16 column-major floats.
 
 #include <Foundation/Foundation.hpp>
 

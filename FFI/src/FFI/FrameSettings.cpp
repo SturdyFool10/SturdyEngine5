@@ -965,7 +965,7 @@ SturdyResult STURDY_ABI_CALL sturdy_frame_set_depth_of_field_settings(SturdyFram
     });
 }
 
-// ─── Colour grade ───────────────────────────────────────────────────────────
+// ─── Color grade ───────────────────────────────────────────────────────────
 
 SturdyResult STURDY_ABI_CALL sturdy_color_grade_settings_init(SturdyColorGradeSettings *settings) {
     return guarded([&]() -> SturdyResult {
@@ -1003,7 +1003,7 @@ SturdyResult STURDY_ABI_CALL sturdy_frame_set_color_grade_settings(SturdyFrame f
                          s.lift[0], s.lift[1], s.lift[2], s.gamma[0], s.gamma[1], s.gamma[2], s.gain[0], s.gain[1], s.gain[2],
                          s.shadow_tint[0], s.shadow_tint[1], s.shadow_tint[2], s.highlight_tint[0], s.highlight_tint[1],
                          s.highlight_tint[2]})) {
-            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "colour grade settings must be finite");
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "color grade settings must be finite");
         }
         SFT::Engine::RenderFrameParameters *parameters = nullptr;
         const SturdyResult resolved = resolve_frame(frame, &parameters);

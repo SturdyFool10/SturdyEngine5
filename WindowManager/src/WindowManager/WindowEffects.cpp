@@ -74,7 +74,7 @@ std::vector<EffectRect> resolve_blur_region(const WindowEffectOptions &options) 
                 continue;
             }
             // One rectangle per scanline in the corner bands, one for the straight middle. The inset of scanline `row`
-            // (counted from the edge) is how far the circle of `radius` is from the edge at that row's centre.
+            // (counted from the edge) is how far the circle of `radius` is from the edge at that row's center.
             for (i32 row = 0; row < radius; ++row) {
                 const f32 dy = static_cast<f32>(radius - row) - 0.5f;
                 const f32 dx = std::sqrt(std::max(0.0f, static_cast<f32>(radius * radius) - dy * dy));

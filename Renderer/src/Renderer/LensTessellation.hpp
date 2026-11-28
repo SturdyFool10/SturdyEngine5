@@ -26,9 +26,9 @@ namespace SFT::Renderer {
     ///
     /// The vertex-warp camera lens (see `Shaders/sturdy_space.slang`) only moves vertices: the GPU still draws straight
     /// lines between them, so a large triangle near the screen edge bends the wrong way. Splitting long edges bounds
-    /// that error. Splits are decided per *edge* (by its endpoint indices), so neighbouring triangles always agree on
+    /// that error. Splits are decided per *edge* (by its endpoint indices), so neighboring triangles always agree on
     /// where an edge is cut and the result has no T-junction cracks. Attributes are interpolated linearly (normals and
-    /// tangents renormalised).
+    /// tangents renormalized).
     [[nodiscard]] LensTessellatedMesh lens_tessellate(std::span<const GeometryVertex> vertices, std::span<const u32> indices,
                                                       f32 max_edge_length = kDefaultLensMaxEdgeLength,
                                                       usize max_triangles = 1'000'000);

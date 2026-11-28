@@ -98,11 +98,11 @@ on_finished`. `VoiceStatus` (`handle.position_seconds()`, `playing()`, ...) is a
 
 - **Sound cues** (`SoundCue`/`CuePlayer`): variations with weights, round-robin/no-repeat/layered selection, random volume and pitch,
   instance limits (reject or steal the oldest), cooldowns. A hundred footsteps stop sounding like one sample.
-- **Music** (`MusicPlayer`): crossfades, beat/bar-quantised switches, gapless queued tracks (the successor is scheduled on the engine
+- **Music** (`MusicPlayer`): crossfades, beat/bar-quantized switches, gapless queued tracks (the successor is scheduled on the engine
   clock before the current one ends), stingers on the next beat, `beat_position()` for rhythm gameplay.
 - **Ducking** (`add_ducking`): dialogue pulls music down and releases it, per bus, with attack and release.
 - **Scheduling**: `start_at_seconds` / `start_delay_seconds` start any sound at an exact sample of the engine clock.
-- **Metering and visualisers**: `bus_levels`, `copy_output_tap`, `SpectrumAnalyzer` (FFT, log bands, centroid).
+- **Metering and visualizers**: `bus_levels`, `copy_output_tap`, `SpectrumAnalyzer` (FFT, log bands, centroid).
 - **Capture**: `CaptureDevice` turns a microphone into a source (voice chat, recording); `RingSource` feeds PCM from any thread.
 - **Offline rendering**: `render_offline`/`render_offline_to_wav` render an engine faster than real time, scripted by clock time.
 - **In ECS**: `AudioSource` has `markers`, `loop_region`, `start_seconds`, a `handle` for gameplay control, and sends `AudioSourceEvent`
@@ -138,19 +138,19 @@ receiver reports with loss and jitter, round-trip time from LSR/DLSR (`RtpSender
 
 ## Editing, loudness and display
 
-`audio::edit` has slice/remove/insert/concat (with crossfades), reverse, repeat, mix, fades, gain envelopes, normalise (peak or LUFS), DC removal,
-silence detection and trimming, channel and rate conversion, mid/side, varispeed, WSOLA time stretch, pitch shift and quantise, all keeping
+`audio::edit` has slice/remove/insert/concat (with crossfades), reverse, repeat, mix, fades, gain envelopes, normalize (peak or LUFS), DC removal,
+silence detection and trimming, channel and rate conversion, mid/side, varispeed, WSOLA time stretch, pitch shift and quantize, all keeping
 markers aligned. `measure_loudness`/`LoudnessMeter` give BS.1770/R128 loudness, range and true peak. For display, `PeakPyramid` summarises
 any length of audio at every zoom (build it while recording, from a file in one streaming pass, cached on disk), and the renderers draw waveforms
 (envelope, RMS core, line, bars; stacked/overlaid channels, dB scale, markers, selection, playhead), spectrograms (linear/log/mel, six
-colour maps), oscilloscopes, goniometers and bar meters into RGBA images (`write_png` for files).
+color maps), oscilloscopes, goniometers and bar meters into RGBA images (`write_png` for files).
 
 ## Scale and hardware
 
-Thousands of simultaneous voices are normal: 3000 playing 2D sounds mix in about 0.3 ms per 256-frame block on one thread, 3000 spatialised ones in
+Thousands of simultaneous voices are normal: 3000 playing 2D sounds mix in about 0.3 ms per 256-frame block on one thread, 3000 spatialized ones in
 3.5 ms (1 ms with helper threads). Voices are slots with generations (stale commands cannot hit a successor) and are recycled; mixing
 spreads over helper threads once enough voices are audible; voices too quiet to hear cost nothing. Inner loops run on AVX2+FMA (x86-64), NEON
-(ARM64) or the compiler's RVV vectorisation (RISC-V builds with the V extension), chosen at start-up; denormals are flushed and the audio
+(ARM64) or the compiler's RVV vectorization (RISC-V builds with the V extension), chosen at start-up; denormals are flushed and the audio
 threads ask the OS for audio scheduling (MMCSS, SCHED_FIFO, time-constraint policy).
 
 Beyond the SIMD kernels and helper threads, the mixer avoids work wherever it can: positions the game sets go straight into a seqlock table (no command),
@@ -196,7 +196,7 @@ this build bundles none.
 
 `HrtfSet::from_sofa_file` (`Hrtf.hpp`) loads SOFA `SimpleFreeFieldHRIR` sets (MIT KEMAR, CIPIC, ARI, LISTEN ...) through a small read-only HDF5 reader (`Hdf5.hpp`:
 superblock 0-3, object headers 1-2, old and new groups incl. dense storage, chunked data with deflate/shuffle/fletcher32), resamples them to the engine rate and
-splits each response into a delay-free impulse response and an onset delay, so blending neighbouring directions keeps the interaural time difference clean.
+splits each response into a delay-free impulse response and an onset delay, so blending neighboring directions keeps the interaural time difference clean.
 `OutputDesc::binaural = make_hrtf_filter_factory(set)` plugs it into a Binaural output. Checked against the MIT KEMAR set (710 directions): the far ear is
 about 8 dB down and 0.85 ms late for a source at 90 degrees. Each tap costs a multiply-add per sample per binaural voice (256 by default).
 
@@ -204,7 +204,7 @@ about 8 dB down and 0.85 ms late for a source at 90 degrees. Each tap costs a mu
 
 `FFI/src/FFI/Sturdy.h` (ABI 0.31) exposes audio to Rust, C# and C: `sturdy_audio_enable` (any layout up to 32 channels), sounds and voices, entity-attached sources
 (world, entity-following, listener-locked), user-fed streams for voice chat and video, microphones, custom sinks (a callback receiving the mixed output) and effects by
-catalogue name. `FfiAudioTest` covers it headless.
+catalog name. `FfiAudioTest` covers it headless.
 
 ## Audio for video
 
@@ -229,14 +229,14 @@ settings struct and an on/off switch, globally (`RaycastAcousticsSettings`, chan
 | Doppler | pitch shift from the speeds along the path the sound arrives by | `mode` (Off, Pitch = resample, Delay = let the changing delay bend it), `factor`, `min/max_ratio` |
 
 Materials (`AcousticMaterial`) have absorption and transmission per band (low, mid, high) and `scattering` (0 mirror, 1 diffuse); `with_defaults()` has concrete, brick,
-wood, glass, drywall, carpet, metal, fabric and foliage. The geometry is a `TriangleBvh` with `BvhSettings`: `voxel_size` is the resolution, in metres per voxel: triangles smaller than a voxel are merged into larger quads by
+wood, glass, drywall, carpet, metal, fabric and foliage. The geometry is a `TriangleBvh` with `BvhSettings`: `voxel_size` is the resolution, in meters per voxel: triangles smaller than a voxel are merged into larger quads by
 material and facing (0 keeps every triangle; 0.05 furniture detail, 0.25 cluttered rooms, 1.0 buildings), `max_triangles` is a hard budget, and the tree builds with a median or
 binned-SAH split and configurable leaf size. Any other ray source plugs in through `AudioRayScene`. With pitch Doppler the delay carries only a detour's excess, so the pitch is not bent twice.
 
 ### Baked fields and background evaluation
 
 `AcousticField::bake(acoustics, {min, max, cell_size})` measures the reverberant character of a space ahead of time (in parallel, one room survey per grid cell),
-`RaycastAcoustics::set_baked_field` makes the provider read the listener's room from it by trilinear lookup instead of tracing room rays, and the field serialises to
+`RaycastAcoustics::set_baked_field` makes the provider read the listener's room from it by trilinear lookup instead of tracing room rays, and the field serializes to
 bytes to ship with the level. In the engine the acoustics evaluation itself runs on a scheduler worker (`AudioWorld::set_acoustics_async`, on by default): a frame never waits
 for rays, results are applied at the next `end_frame` after the job finishes, and `AudioWorld::edit_acoustics(fn)` is the safe way to change a provider's settings or scene.
 
@@ -244,7 +244,7 @@ for rays, results are applied at the next `end_frame` after the job finishes, an
 
 `AudioData.hpp` loads synthesis patches, sound cues, effect chains and tempo maps from JSON (comments allowed; errors name the offending node, parameter or file).
 `TempoMap` (`Tempo.hpp`) handles music whose tempo or time signature changes: beats and seconds convert both ways across changes, bar lines restart at a new signature, and
-`beat_markers` lays named waypoints on the grid. `MusicTrack::tempo` replaces the single `bpm` for quantised transitions, stingers and `beat_position()`.
+`beat_markers` lays named waypoints on the grid. `MusicTrack::tempo` replaces the single `bpm` for quantized transitions, stingers and `beat_position()`.
 
 ## Not done yet
 

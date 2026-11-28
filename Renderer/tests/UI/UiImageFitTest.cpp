@@ -49,7 +49,7 @@ int main() {
     auto quad = quad_for(ui, ImageFit::Fill, {40.0f, 40.0f});
     assert(near(quad.size.x, 100.0f) && near(quad.size.y, 50.0f) && near(quad.uv_min.x, 0.0f) && near(quad.uv_max.x, 1.0f));
 
-    // Contain: a square 40x40 image in a 100x50 box is 50x50, centred, uv untouched.
+    // Contain: a square 40x40 image in a 100x50 box is 50x50, centered, uv untouched.
     quad = quad_for(ui, ImageFit::Contain, {40.0f, 40.0f});
     assert(near(quad.size.x, 50.0f) && near(quad.size.y, 50.0f) && near(quad.position.x, 25.0f) && near(quad.position.y, 0.0f));
     assert(near(quad.uv_min.x, 0.0f) && near(quad.uv_max.x, 1.0f) && near(quad.uv_min.y, 0.0f) && near(quad.uv_max.y, 1.0f));
@@ -63,7 +63,7 @@ int main() {
     assert(near(quad.size.x, 100.0f) && near(quad.size.y, 50.0f) && near(quad.uv_min.x, 0.0f) && near(quad.uv_max.x, 1.0f));
     assert(near(quad.uv_min.y, 0.25f) && near(quad.uv_max.y, 0.75f));
 
-    // None: a 40x20 image keeps its size and is centred; a 200x100 one is cropped to the box.
+    // None: a 40x20 image keeps its size and is centered; a 200x100 one is cropped to the box.
     quad = quad_for(ui, ImageFit::None, {40.0f, 20.0f});
     assert(near(quad.size.x, 40.0f) && near(quad.size.y, 20.0f) && near(quad.position.x, 30.0f) && near(quad.position.y, 15.0f));
     quad = quad_for(ui, ImageFit::None, {200.0f, 100.0f});

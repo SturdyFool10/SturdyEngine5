@@ -32,7 +32,7 @@ namespace SFT::Audio {
                 : sample_rate_(sample_rate), size_(size), values_{rt60, damping, 1.0f} {
                 reverb_.set(sample_rate, rt60, size, damping);
                 for (const Speaker &s : layout.speakers) {
-                    // Wet left feeds speakers on the left, wet right the ones on the right, the centre both; LFE none.
+                    // Wet left feeds speakers on the left, wet right the ones on the right, the center both; LFE none.
                     if (is_lfe(s.role)) {
                         left_.push_back(0.0f);
                         right_.push_back(0.0f);
@@ -160,7 +160,7 @@ namespace SFT::Audio {
         struct VoiceOutputState {
             std::array<f32, max_channels> previous_gains{};
             f32 previous_gain = 0.0f;
-            bool initialised = false;
+            bool initialized = false;
             std::unique_ptr<BinauralFilter> binaural;
             i32 object_slot = -1;
             /// Source channels onto this output's bed (non-spatial voices, and ambisonic sources on outputs without a decoder).
@@ -242,7 +242,7 @@ namespace SFT::Audio {
             DelayLine delay;
             bool delay_active = false;
             f32 aux_previous = 0.0f;
-            bool aux_initialised = false;
+            bool aux_initialized = false;
 
             AudioBuffer src;
             Frame frame;
@@ -335,7 +335,7 @@ namespace SFT::Audio {
             std::vector<f32> fifo_carry;
             usize fifo_carry_position = 0;
             std::vector<f32> staged;
-            // Recent mono output for visualisers.
+            // Recent mono output for visualizers.
             std::vector<f32> tap;
             std::unique_ptr<std::atomic<u32>> tap_write = std::make_unique<std::atomic<u32>>(0);
         };
@@ -377,7 +377,7 @@ namespace SFT::Audio {
             std::vector<u8> bus_dirty;
             std::vector<u8> ambi_dirty;
             std::vector<VoiceEvent> events;
-            u32 virtualised = 0;
+            u32 virtualized = 0;
         };
 
     } // namespace
@@ -1194,7 +1194,7 @@ namespace SFT::Audio {
         AudioStats s;
         s.voices = impl_->stat_voices.load(std::memory_order_relaxed);
         s.physical = impl_->stat_physical.load(std::memory_order_relaxed);
-        s.virtualised = impl_->stat_virtual.load(std::memory_order_relaxed);
+        s.virtualized = impl_->stat_virtual.load(std::memory_order_relaxed);
         s.dropped_commands = impl_->stat_dropped.load(std::memory_order_relaxed);
         s.master_peak = std::bit_cast<f32>(impl_->stat_peak_bits.load(std::memory_order_relaxed));
         s.mix_threads = static_cast<u32>(impl_->workers.size());
@@ -1605,7 +1605,7 @@ namespace SFT::Audio {
         return true;
     }
 
-    // Reads one block of a voice's source into `v.src`, honouring the start delay and splitting the block at every waypoint
+    // Reads one block of a voice's source into `v.src`, honoring the start delay and splitting the block at every waypoint
     // so jumps, loops and stops land on the exact sample. Returns the number of frames of the block that carry audio
     // (0 when the voice is still waiting to start).
     u32 AudioEngine::Impl::fill_source(Voice &v, u32 frames, Worker &worker) {
@@ -1795,7 +1795,7 @@ namespace SFT::Audio {
             }
             OutputState &out = outputs[bus->output];
             VoiceOutputState &state = v.states[k];
-            const f32 from = state.initialised ? state.previous_gain : gain;
+            const f32 from = state.initialized ? state.previous_gain : gain;
             if (!v.spatial) {
                 for (const MatrixTap &t : state.matrix.taps) {
                     if (t.destination < bus->buffer.channels() && t.source < channels) {
@@ -1808,7 +1808,7 @@ namespace SFT::Audio {
                 const u32 layout_channels = out.desc.layout.channel_count();
                 for (u32 c = 0; c < layout_channels && c < bus->buffer.channels(); ++c) {
                     const f32 target = gain * scratch[c];
-                    const f32 start = state.initialised ? state.previous_gains[c] : target;
+                    const f32 start = state.initialized ? state.previous_gains[c] : target;
                     if (target != 0.0f || start != 0.0f) {
                         add_tap(record.first_signal, *bus, c, start, target);
                     }
@@ -1816,7 +1816,7 @@ namespace SFT::Audio {
                 }
             }
             state.previous_gain = gain;
-            state.initialised = true;
+            state.initialized = true;
         }
         return true;
     }
@@ -1918,7 +1918,7 @@ namespace SFT::Audio {
             }
             OutputState &out = outputs[bus->output];
             VoiceOutputState &state = v.states[k];
-            const f32 from = state.initialised ? state.previous_gain : gain;
+            const f32 from = state.initialized ? state.previous_gain : gain;
             if (out.desc.kind != OutputDesc::Kind::Binaural && out.ambi.channels() > 0) {
                 AudioBuffer &target = ambi_target(bus->output, w);
                 const u32 count = std::min(field->channels(), target.channels());
@@ -1929,7 +1929,7 @@ namespace SFT::Audio {
                 state.matrix.apply_ramped(*field, bus_target(*bus, w), frames, from, gain);
             }
             state.previous_gain = gain;
-            state.initialised = true;
+            state.initialized = true;
         }
     }
 
@@ -1967,7 +1967,7 @@ namespace SFT::Audio {
         }
 
         const u32 channels = v.src.channels();
-        // The mono mix is only needed to spatialise a voice or to feed an aux send.
+        // The mono mix is only needed to spatialize a voice or to feed an aux send.
         const bool needs_mono = v.spatial || v.aux_bus != no_bus;
         if (needs_mono) {
             f32 *mono = w.mono.data();
@@ -2006,13 +2006,13 @@ namespace SFT::Audio {
             const f32 gain = f.gain;
 
             if (!v.spatial) {
-                const f32 from = state.initialised ? state.previous_gain : gain;
+                const f32 from = state.initialized ? state.previous_gain : gain;
                 state.matrix.apply_ramped(v.src, bus_target(*bus, w), frames, from, gain);
                 state.previous_gain = gain;
-                state.initialised = true;
+                state.initialized = true;
                 continue;
             }
-            const f32 from = state.initialised ? state.previous_gain : gain;
+            const f32 from = state.initialized ? state.previous_gain : gain;
 
             if (out.desc.kind == OutputDesc::Kind::Binaural) {
                 // Gain-ramped mono through the per-voice binaural filter, added to the headphone bus.
@@ -2044,12 +2044,12 @@ namespace SFT::Audio {
                     // Objects carry the bus chain's volume themselves (they bypass the bed's bus mix).
                     const f32 chain = bus_chain_gain(*bus);
                     const f32 target = gain * chain;
-                    const f32 start = state.initialised ? state.previous_gain : target;
+                    const f32 start = state.initialized ? state.previous_gain : target;
                     const u32 slot = static_cast<u32>(state.object_slot);
                     Kernels::add_ramp(out.objects.samples.data(slot), mono, frames, start, target);
                     out.objects.metadata[slot] = ObjectMetadata{v.id, f.direction * f.distance, f.spread, target};
                     state.previous_gain = target;
-                    state.initialised = true;
+                    state.initialized = true;
                     continue;
                 }
                 if (v.panner == Panner::Ambisonic && out.ambi.channels() > 0) {
@@ -2058,7 +2058,7 @@ namespace SFT::Audio {
                     AudioBuffer &ambi = ambi_target(bus->output, w);
                     for (u32 acn = 0; acn < ambisonic_channels(order); ++acn) {
                         const f32 target = gain * w.ambi_scratch[acn];
-                        const f32 start = state.initialised ? state.previous_gains[acn] : target;
+                        const f32 start = state.initialized ? state.previous_gains[acn] : target;
                         Kernels::add_ramp(ambi.data(acn), mono, frames, start, target);
                         state.previous_gains[acn] = target;
                     }
@@ -2068,7 +2068,7 @@ namespace SFT::Audio {
                     AudioBuffer &target_buffer = bus_target(*bus, w);
                     for (u32 c = 0; c < layout_channels && c < target_buffer.channels(); ++c) {
                         const f32 target = gain * w.gain_scratch[c];
-                        const f32 start = state.initialised ? state.previous_gains[c] : target;
+                        const f32 start = state.initialized ? state.previous_gains[c] : target;
                         if (target != 0.0f || start != 0.0f) {
                             Kernels::add_ramp(target_buffer.data(c), mono, frames, start, target);
                         }
@@ -2077,7 +2077,7 @@ namespace SFT::Audio {
                 }
             }
             state.previous_gain = gain;
-            state.initialised = true;
+            state.initialized = true;
         }
 
         // Aux send (reverb): pre-pan, into channel 0 of the aux bus (the reverb sums its channels).
@@ -2087,10 +2087,10 @@ namespace SFT::Audio {
                 send = std::max(send, v.acoustics.reverb_send * v.aux_send);
             }
             const f32 level = f.gain * send * std::sqrt(std::max(0.0f, f.distance > 0.0f ? distance_gain(v.distance, f.distance) : 1.0f));
-            const f32 start = v.aux_initialised ? v.aux_previous : level;
+            const f32 start = v.aux_initialized ? v.aux_previous : level;
             Kernels::add_ramp(bus_target(*buses[v.aux_bus], w).data(0), mono, frames, start, level);
             v.aux_previous = level;
-            v.aux_initialised = true;
+            v.aux_initialized = true;
         }
     }
 
@@ -2321,11 +2321,11 @@ namespace SFT::Audio {
                 m.physical_list.push_back(&v);
             }
         }
-        u32 virtualised = 0;
+        u32 virtualized = 0;
         for (auto &voice : m.voices) {
             Voice &v = *voice;
             if (!v.paused && !v.physical) {
-                ++virtualised;
+                ++virtualized;
                 if (v.delay_frames > 0) {
                     v.delay_frames -= std::min<u64>(v.delay_frames, frames);
                 } else {
@@ -2348,7 +2348,7 @@ namespace SFT::Audio {
 
         m.process_buses();
 
-        // Recent output for visualisers (mono mix of each output's master bed).
+        // Recent output for visualizers (mono mix of each output's master bed).
         for (OutputId o = 0; o < m.outputs.size(); ++o) {
             OutputState &out = m.outputs[o];
             const AudioBuffer &bed = m.buses[o]->buffer;
@@ -2375,7 +2375,7 @@ namespace SFT::Audio {
         }
         m.stat_voices.store(static_cast<u32>(m.voices.size()), std::memory_order_relaxed);
         m.stat_physical.store(static_cast<u32>(m.physical_list.size()), std::memory_order_relaxed);
-        m.stat_virtual.store(virtualised, std::memory_order_relaxed);
+        m.stat_virtual.store(virtualized, std::memory_order_relaxed);
         m.stat_peak_bits.store(std::bit_cast<u32>(m.buses[0]->buffer.peak()), std::memory_order_relaxed);
 
         m.clock_local += frames;

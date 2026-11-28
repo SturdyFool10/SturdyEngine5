@@ -343,7 +343,7 @@ namespace SFT::Core::WebGpu {
     rhi::RhiExpected<rhi::SurfaceHdrCapabilityQuery> WebGpuDevice::query_hdr_capabilities(
         rhi::SurfaceHandle handle) const {
         (void)handle;
-        // WebGPU has no equivalent of VK_EXT_hdr_metadata or DXGI's colour-space queries; a
+        // WebGPU has no equivalent of VK_EXT_hdr_metadata or DXGI's color-space queries; a
         // surface reports supported formats but nothing about display luminance.
         return std::unexpected(unsupported_by_webgpu("HDR display capability queries"));
     }

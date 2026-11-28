@@ -1,7 +1,7 @@
 #pragma once
 
 // Plain-data records for the physics surface (`CxxApi/Physics.hpp`). bindgen-safe (see plans/cxx-api.md): `<cstdint>` only, C arrays,
-// trivially copyable. Vectors are x, y, z; quaternions x, y, z, w; metres, right-handed.
+// trivially copyable. Vectors are x, y, z; quaternions x, y, z, w; meters, right-handed.
 
 #include <cstddef>
 #include <cstdint>

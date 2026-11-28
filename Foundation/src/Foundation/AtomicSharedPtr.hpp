@@ -39,7 +39,7 @@ namespace SFT::Foundation {
 #if defined(__cpp_lib_atomic_shared_ptr)
         std::atomic<std::shared_ptr<T>> ptr_{};
 #else
-        // The free functions are deprecated in C++20 in favour of the atomic specialization this branch cannot use.
+        // The free functions are deprecated in C++20 in favor of the atomic specialization this branch cannot use.
         mutable std::shared_ptr<T> ptr_{};
 #endif
     };

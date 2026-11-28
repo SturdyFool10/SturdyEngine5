@@ -27,7 +27,7 @@ use crate::Engine;
 /// One node's data.
 #[derive(Debug, Clone, PartialEq)]
 pub struct UiNodeDesc {
-    /// The element: sizing, padding, colours, corner radii and shapes, effect, and so on. A node with an `id` reports hover and click.
+    /// The element: sizing, padding, colors, corner radii and shapes, effect, and so on. A node with an `id` reports hover and click.
     pub element: ElementDesc,
     /// Drawn inside the element after its child nodes.
     pub text: String,

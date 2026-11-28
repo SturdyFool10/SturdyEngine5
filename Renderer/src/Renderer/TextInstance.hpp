@@ -32,7 +32,9 @@ namespace SFT::Renderer {
         f32 rotation = 0.0f;
 
 
-        f32 format_kind = 0.0f;
+        /// Raster format in the low 8 bits (see `format_kind_value`) and the synthetic slant in the high 16 bits as a signed fixed-point
+        /// number of 1/8192 (see `pack_format_and_slant`): packed so the record stays 64 bytes, two cache-line-friendly instances per 128.
+        u32 format_and_slant = 0;
 
 
         f32 distance_pixel_range = 2.0f;
@@ -48,13 +50,21 @@ namespace SFT::Renderer {
     ///
     /// @return Returns the value produced by the operation.
     /// @note This function does not throw exceptions.
-    [[nodiscard]] constexpr f32 format_kind_value(Text::RasterFormat format) noexcept {
+    [[nodiscard]] constexpr u32 format_kind_value(Text::RasterFormat format) noexcept {
         switch (format) {
-            case Text::RasterFormat::SDF: return 0.0f;
-            case Text::RasterFormat::MSDF: return 1.0f;
-            case Text::RasterFormat::Color: return 2.0f;
+            case Text::RasterFormat::SDF: return 0u;
+            case Text::RasterFormat::MSDF: return 1u;
+            case Text::RasterFormat::Color: return 2u;
         }
-        return 0.0f;
+        return 0u;
+    }
+
+    /// The raster format and a slant (the tangent of the lean: 0.2 is about 11 degrees; positive leans right) in one word, as
+    /// `GlyphInstance::format_and_slant` holds them. The slant is clamped to +-3.99 and kept to 1/8192.
+    [[nodiscard]] constexpr u32 pack_format_and_slant(Text::RasterFormat format, f32 slant) noexcept {
+        const f32 clamped = slant < -3.99f ? -3.99f : (slant > 3.99f ? 3.99f : slant);
+        const i32 fixed = static_cast<i32>(clamped * 8192.0f + (clamped < 0.0f ? -0.5f : 0.5f));
+        return format_kind_value(format) | (static_cast<u32>(fixed) << 16u);
     }
 
 
@@ -77,6 +87,10 @@ namespace SFT::Renderer {
 
 
         bool stem_darkening = true;
+        /// Synthesized bold: extra embolden in screen pixels, added to the stem darkening, for a face that has no bold of its own.
+        f32 embolden_px = 0.0f;
+        /// Synthesized italic: the tangent of the lean, applied as a shear about the baseline (0.2 is about 11 degrees).
+        f32 oblique = 0.0f;
     };
 
 

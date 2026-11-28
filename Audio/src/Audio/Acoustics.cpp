@@ -124,17 +124,17 @@ namespace SFT::Audio {
                 const glm::vec3 n = c.normal_sum / length;
                 const glm::vec3 helper = std::fabs(n.y) < 0.9f ? glm::vec3(0, 1, 0) : glm::vec3(1, 0, 0);
                 const glm::vec3 u = glm::normalize(glm::cross(n, helper)), v = glm::cross(n, u);
-                glm::vec3 centre(0.0f);
-                for (const glm::vec3 &p : c.points) centre += p;
-                centre /= static_cast<f32>(c.points.size());
+                glm::vec3 center(0.0f);
+                for (const glm::vec3 &p : c.points) center += p;
+                center /= static_cast<f32>(c.points.size());
                 f32 umin = 1e30f, umax = -1e30f, vmin = 1e30f, vmax = -1e30f;
                 for (const glm::vec3 &p : c.points) {
-                    const f32 pu = glm::dot(p - centre, u), pv = glm::dot(p - centre, v);
+                    const f32 pu = glm::dot(p - center, u), pv = glm::dot(p - center, v);
                     umin = std::min(umin, pu); umax = std::max(umax, pu);
                     vmin = std::min(vmin, pv); vmax = std::max(vmax, pv);
                 }
-                const glm::vec3 p00 = centre + u * umin + v * vmin, p10 = centre + u * umax + v * vmin;
-                const glm::vec3 p11 = centre + u * umax + v * vmax, p01 = centre + u * umin + v * vmax;
+                const glm::vec3 p00 = center + u * umin + v * vmin, p10 = center + u * umax + v * vmin;
+                const glm::vec3 p11 = center + u * umax + v * vmax, p01 = center + u * umin + v * vmax;
                 kept.push_back({p00, p10, p11, c.material});
                 kept.push_back({p00, p11, p01, c.material});
             }
@@ -205,7 +205,7 @@ namespace SFT::Audio {
         u32 middle = first + count / 2;
         bool split_done = false;
         if (settings_.split == BvhSplit::Sah && settings_.sah_bins >= 2) {
-            // Binned SAH: choose the plane that minimises (left area * left count + right area * right count).
+            // Binned SAH: choose the plane that minimizes (left area * left count + right area * right count).
             const u32 bins = std::min(settings_.sah_bins, 64u);
             struct Bin { glm::vec3 lo{1e30f}, hi{-1e30f}; u32 n = 0; };
             std::vector<Bin> bin(bins);
@@ -725,7 +725,7 @@ namespace SFT::Audio {
                 }
             };
             if ((bounces_on || directional_on || delay_on) && !vertices.empty()) {
-                const f32 normalise = 2.0f / static_cast<f32>(ray_count);
+                const f32 normalize = 2.0f / static_cast<f32>(ray_count);
                 std::vector<std::array<i32, 4>> seen_planes;
                 for (const CachedVertex &p : vertices) {
                     const glm::vec3 to = q.source - p.position;
@@ -736,7 +736,7 @@ namespace SFT::Audio {
                     const f32 total = p.length + d;
                     if (facing > 0.0f && total <= cfg.max_distance && clear_between(p.position, q.source)) {
                         // Diffuse hand-off from the surface to the source: Lambert, spread over the rays that share the room.
-                        const f32 spread = (distance * distance) / (total * total) * facing * p.scattering * normalise;
+                        const f32 spread = (distance * distance) / (total * total) * facing * p.scattering * normalize;
                         std::array<f32, acoustic_bands> power{};
                         for (u32 b = 0; b < acoustic_bands; ++b) power[b] = p.energy[b] * spread;
                         add_path(power, total, p.first_direction);

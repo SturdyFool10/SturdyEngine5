@@ -123,9 +123,9 @@ int main() {
     check(static_cast<bool>(engine_object.ecs_world().get_component<SFT::Engine::AudioSource>(spawned)), "the source component exists");
     check(sturdy_audio_source_attach(engine, SturdyEntity{999, 1}, sound, STURDY_AUDIO_ATTACH_WORLD, nullptr, nullptr) == STURDY_ERROR_ENTITY_NOT_ALIVE, "a dead entity is reported");
 
-    // Effects by catalogue name.
+    // Effects by catalog name.
     uint32_t effects = 0;
-    check(sturdy_audio_effect_count(&effects) == STURDY_OK && effects >= 15, "the effect catalogue is listed");
+    check(sturdy_audio_effect_count(&effects) == STURDY_OK && effects >= 15, "the effect catalog is listed");
     char name[64] = {};
     bool has_noise_reduction = false;
     for (uint32_t i = 0; i < effects; ++i) {
@@ -133,7 +133,7 @@ int main() {
         check(sturdy_audio_effect_name(i, name, sizeof(name), &length) == STURDY_OK, "effect names are readable");
         has_noise_reduction |= std::strcmp(name, "noise_reduction") == 0;
     }
-    check(has_noise_reduction, "noise reduction is in the catalogue");
+    check(has_noise_reduction, "noise reduction is in the catalog");
     const char *names[] = {"reduction"};
     const float values[] = {18.0f};
     check(sturdy_audio_master_effect_add(engine, "noise_reduction", names, values, 1) == STURDY_OK, "an effect is added by name");

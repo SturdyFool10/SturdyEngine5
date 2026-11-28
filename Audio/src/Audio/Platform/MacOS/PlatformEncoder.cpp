@@ -97,7 +97,7 @@ namespace SFT::Audio {
                 const OSStatus status = ExtAudioFileDispose(file_);
                 file_ = nullptr;
                 if (status != noErr) {
-                    return std::unexpected("audio: could not finalise the M4A file");
+                    return std::unexpected("audio: could not finalize the M4A file");
                 }
                 std::error_code ec;
                 std::filesystem::rename(temp_path_, config_.path, ec);

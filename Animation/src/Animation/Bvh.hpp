@@ -9,8 +9,8 @@
 namespace SFT::Animation {
 
     struct BvhOptions {
-        /// Multiplier from file units to metres. Zero picks one automatically: skeletons taller than ten units are
-        /// assumed to be in centimetres.
+        /// Multiplier from file units to meters. Zero picks one automatically: skeletons taller than ten units are
+        /// assumed to be in centimeters.
         f32 scale = 0.0f;
         /// Convert a Z-up file to the engine's Y-up (rotate -90 degrees about X at the root).
         bool z_up = false;

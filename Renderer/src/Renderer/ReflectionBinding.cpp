@@ -308,7 +308,12 @@ namespace {
                 for (usize i = begin; i < end; ++i) {
                     const u32 old_binding = descriptors[i].binding;
                     descriptors[i].binding = next_binding++;
-                    descriptors[i].shader_register = next_register[register_class_index(descriptors[i].type)]++;
+                    // Metal's reflected index is already the final argument-table slot (Slang's Metal buffer/texture/sampler
+                    // categories alias the constant-buffer/shader-resource/sampler-state ones), and the three tables are shared
+                    // by every register class, so recounting per D3D12 class here would move a slot off the one the MSL declares.
+                    if (!reflection.metal_slots) {
+                        descriptors[i].shader_register = next_register[register_class_index(descriptors[i].type)]++;
+                    }
                     // Preserve the paired binding's offset relative to its own entry rather than
                     // leaving it pointing at the pre-renumbering slot. This does not guard against
                     // the paired slot colliding with another entry's newly assigned binding --

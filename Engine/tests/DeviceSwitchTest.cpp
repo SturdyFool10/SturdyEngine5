@@ -90,7 +90,7 @@ int main() {
         CHECK(!r.ok && r.error.find("Metal") != std::string::npos);
     }
 
-    // A saved adapter is found by stable id or by physical id, and honoured exactly.
+    // A saved adapter is found by stable id or by physical id, and honored exactly.
     {
         const std::string igpu = adapter_stable_id(inv.gpus[0]);
         const DeviceResolution by_stable = resolve_device_request(inv, {.adapter_id = igpu}, B::Vulkan);

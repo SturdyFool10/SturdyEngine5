@@ -93,7 +93,7 @@ namespace SFT::Engine::Detail {
             std::byte{'\r'}, std::byte{'\n'}, std::byte{0x1A}, std::byte{'\n'},
         };
 
-        /// The error for a file whose format is recognised but whose codec was compiled out
+        /// The error for a file whose format is recognized but whose codec was compiled out
         /// (`STURDY_IMAGE_<CODEC>=OFF`), so the failure names the cause instead of stb's generic one.
         [[maybe_unused]] [[nodiscard]] std::unexpected<AssetError> codec_disabled(
             const char *codec, const std::filesystem::path &source) {
@@ -684,7 +684,7 @@ namespace SFT::Engine::Detail {
             // TIFF is the format a Blender render or a scanner most often writes 16-bit or
             // 32-bit-float data into, and TIFFReadRGBAImageOriented always narrows to 8 bits. When
             // the caller asked for native precision and the file is in the straightforward layout
-            // this path can read directly (contiguous samples, grey or RGB, no palette, no
+            // this path can read directly (contiguous samples, gray or RGB, no palette, no
             // subsampled YCbCr), scanlines are read raw instead so those bits survive. Anything
             // else -- palette, CMYK, YCbCr, separate planes, odd bit depths -- still goes through
             // libtiff's own universal RGBA reader below, which handles them all correctly at 8 bits.
@@ -738,7 +738,7 @@ namespace SFT::Engine::Detail {
                     for (uint32_t x = 0; x < width; ++x) {
                         const usize src = (static_cast<usize>(x) * samples_per_pixel) * component_bytes;
                         const usize dest = (static_cast<usize>(y) * width + x) * bytes_per_pixel(pixel_format);
-                        // A greyscale source replicates its one sample across RGB; a source with
+                        // A grayscale source replicates its one sample across RGB; a source with
                         // no alpha channel gets a fully opaque one.
                         for (usize c = 0; c < 4; ++c) {
                             usize sample_index = c;
@@ -2354,7 +2354,7 @@ namespace SFT::Engine::Detail {
         }
 
         /// Decodes an SGI/Iris raster image (`.rgb`/`.rgba`/`.sgi`/`.bw`), storage mode VERBATIM
-        /// (raw) or RLE, 1 or 2 bytes per channel, 1 (greyscale), 3 (RGB), or 4 (RGBA) channels.
+        /// (raw) or RLE, 1 or 2 bytes per channel, 1 (grayscale), 3 (RGB), or 4 (RGBA) channels.
         /// Pixel data is stored channel-major (all of channel 0's scanlines, then channel 1's, ...)
         /// with each scanline bottom-up on disk; both are un-done here so `DecodedImage` comes out
         /// top-down and channel-interleaved like every other decoder in this file. 16-bit-per-
@@ -2957,7 +2957,7 @@ namespace SFT::Engine::Detail {
         return 4;
     }
 
-    /// Decodes any image format this engine supports, honouring `options`.
+    /// Decodes any image format this engine supports, honoring `options`.
     ///
     /// @param encoded `encoded` value used by the operation.
     /// @param options `options` value used by the operation.

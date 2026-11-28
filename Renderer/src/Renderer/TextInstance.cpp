@@ -27,16 +27,20 @@ namespace SFT::Renderer {
             bearing_offset.x * sine + bearing_offset.y * cosine,
         };
         const glm::vec2 raster_size = slot.raster_size_px * instance_scale;
+        // A slanted glyph leans about its baseline. The shader shears the quad about its vertical middle, so the quad is moved along its
+        // own right axis by how far the baseline lies below that middle.
+        const f32 baseline_below_middle = slot.bearing_top * instance_scale.y - raster_size.y * 0.5f;
+        const glm::vec2 slant_shift = glm::vec2{cosine, sine} * (placement.oblique * baseline_below_middle);
         return GlyphInstance{
-            .position = position + rotated_bearing,
+            .position = position + rotated_bearing + slant_shift,
             .size = raster_size,
             .uv_min = slot.uv_min,
             .uv_max = slot.uv_max,
             .color = placement.color,
             .rotation = placement.rotation,
-            .format_kind = format_kind_value(slot.format),
+            .format_and_slant = pack_format_and_slant(slot.format, placement.oblique),
             .distance_pixel_range = atlas_pixel_range,
-            .stem_darkening_px = placement.stem_darkening ? resolved_stem_darkening_px(placement.pixel_size) : 0.0f,
+            .stem_darkening_px = (placement.stem_darkening ? resolved_stem_darkening_px(placement.pixel_size) : 0.0f) + placement.embolden_px,
         };
     }
 

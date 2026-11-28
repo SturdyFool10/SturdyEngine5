@@ -25,7 +25,7 @@ namespace SFT::Audio::Kernels {
 
     namespace {
 
-        // One portable body per kernel, written so the compiler's vectoriser handles it at whatever vector width the
+        // One portable body per kernel, written so the compiler's vectorizer handles it at whatever vector width the
         // enclosing function is compiled for. The per-ISA wrappers below only differ in their `target` attribute.
         namespace body {
 
@@ -133,7 +133,7 @@ namespace SFT::Audio::Kernels {
             const char *isa = "portable";
         };
 
-        // ---- baseline: whatever the build's default target vectorises to (SSE2 on x86-64, NEON on ARM64, RVV when enabled)
+        // ---- baseline: whatever the build's default target vectorizes to (SSE2 on x86-64, NEON on ARM64, RVV when enabled)
         void add_base(f32 *dst, const f32 *src, usize n) noexcept { body::add(dst, src, n); }
         void add_gain_base(f32 *dst, const f32 *src, f32 gain, usize n) noexcept { body::add_gain(dst, src, gain, n); }
         void add_ramp_base(f32 *dst, const f32 *src, usize n, f32 from, f32 to) noexcept { body::add_ramp(dst, src, n, from, to); }

@@ -70,7 +70,7 @@ int main() {
         SurfaceTable table;
         const MaterialId wood_id = table.add(wood);
         check(table.find("wood") == wood_id && table.get(wood_id) != nullptr, "surface table lookup");
-        // Two wooden walls one metre apart, each 0.2 m thick; the shot goes through both.
+        // Two wooden walls one meter apart, each 0.2 m thick; the shot goes through both.
         const RayQuery query = [&](const glm::vec3 &origin, const glm::vec3 &direction, float max_distance, SurfaceHit &hit) {
             for (float wall_z : {-5.0f, -6.0f}) {
                 const float t = (wall_z - origin.z) / direction.z;
@@ -181,7 +181,7 @@ int main() {
         check(!filter.submit(hit), "the pair cooldown suppresses a repeat");
         filter.begin_frame(0.5);
         check(filter.submit(hit), "after the cooldown the pair can raise events again");
-        check(filter.events()[0].intensity > 0.0f && filter.events()[0].intensity <= 1.0f, "intensity is normalised");
+        check(filter.events()[0].intensity > 0.0f && filter.events()[0].intensity <= 1.0f, "intensity is normalized");
     }
 
     return failures == 0 ? 0 : 1;

@@ -37,7 +37,7 @@ namespace {
 int main() {
     using namespace SFT::Renderer;
 
-    // Colour packing: r in the low byte, channels clamped, non-finite treated as zero.
+    // Color packing: r in the low byte, channels clamped, non-finite treated as zero.
     check(pack_debug_color({1.0f, 0.0f, 0.0f, 1.0f}) == 0xff0000ffu, "red packs into the low byte, alpha into the high byte");
     check(pack_debug_color({0.0f, 1.0f, 0.0f, 0.0f}) == 0x0000ff00u, "green is the second byte");
     check(pack_debug_color({2.0f, -1.0f, NAN, 0.5f}) == (0x80000000u | 0xffu), "out-of-range and NaN channels are clamped");
@@ -93,7 +93,7 @@ int main() {
         for (const auto &line : list.lines()) {
             on_sphere = on_sphere && near(glm::length(line.a - glm::vec3{1, 2, 3}), 2.0f) && near(glm::length(line.b - glm::vec3{1, 2, 3}), 2.0f);
         }
-        check(on_sphere, "every sphere vertex is one radius from the centre");
+        check(on_sphere, "every sphere vertex is one radius from the center");
 
         DebugDrawList ring;
         ring.circle({0, 0, 0}, {0, 1, 0}, 1.0f, white, 20);
@@ -136,7 +136,7 @@ int main() {
         list.axes(glm::translate(glm::mat4{1.0f}, glm::vec3{1, 1, 1}), 2.0f);
         check(list.size() == 3 && near(list.lines()[0].b, {3, 1, 1}) && near(list.lines()[1].b, {1, 3, 1}) && near(list.lines()[2].b, {1, 1, 3}),
               "axes are the transform's X, Y and Z, `size` long");
-        check(list.lines()[0].color != list.lines()[1].color && list.lines()[1].color != list.lines()[2].color, "each axis has its own colour");
+        check(list.lines()[0].color != list.lines()[1].color && list.lines()[1].color != list.lines()[2].color, "each axis has its own color");
     }
 
     // Frustum: 12 edges whose near corners sit on the near plane and far corners on the far plane.

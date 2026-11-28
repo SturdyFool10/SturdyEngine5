@@ -166,7 +166,7 @@ namespace SFT::WindowManager {
         [[nodiscard]]
         static expected<unique_ptr<Backend>, WindowError> create(Args &&...args) noexcept {
             try {
-                // The creation-time behaviour in the config is applied once the window exists.
+                // The creation-time behavior in the config is applied once the window exists.
                 const WindowConfig *config = nullptr;
                 ((config = config != nullptr ? config : config_of(args)), ...);
                 auto created = Backend::construct(ConstructorKey{}, std::forward<Args>(args)...);
@@ -755,7 +755,7 @@ namespace SFT::WindowManager {
         virtual expected<void, WindowError> set_mouse_passthrough(bool enabled) noexcept;
         /// A non-focusable window never takes keyboard focus (palettes, overlays).
         virtual expected<void, WindowError> set_focusable(bool enabled) noexcept;
-        /// Fullscreen windows minimise when they lose focus (the default for exclusive fullscreen on most systems).
+        /// Fullscreen windows minimize when they lose focus (the default for exclusive fullscreen on most systems).
         virtual expected<void, WindowError> set_auto_minimize_on_focus_loss(bool enabled) noexcept;
         /// Makes this window a child of `parent` (null removes the relationship). A modal child blocks its parent.
         virtual expected<void, WindowError> set_parent(Window *parent, bool modal) noexcept;
@@ -797,7 +797,7 @@ namespace SFT::WindowManager {
         [[nodiscard]] virtual std::string key_name(KeyboardKey key) const noexcept;
         /// Whether a key is held right now.
         [[nodiscard]] virtual bool key_down(KeyboardKey key) const noexcept;
-        /// The colour profile of the display the window is on (ICC bytes).
+        /// The color profile of the display the window is on (ICC bytes).
         [[nodiscard]] virtual expected<std::vector<std::byte>, WindowError> icc_profile() const noexcept;
         /// Sets the display's gamma (1.0 = unchanged) for one display, or the window's display when unset.
         virtual expected<void, WindowError> set_display_gamma(std::optional<u32> display_id, f32 gamma) noexcept;
@@ -805,7 +805,7 @@ namespace SFT::WindowManager {
         [[nodiscard]] virtual std::optional<u32> current_display_id() const noexcept;
 
         /// Applies the creation-time `WindowConfig` fields (always-on-top, maximized, parent, size limits, ...) through
-        /// the setters above. A field a provider cannot honour is logged and skipped. Called by `create`.
+        /// the setters above. A field a provider cannot honor is logged and skipped. Called by `create`.
         void apply_creation_config(const WindowConfig &config) noexcept;
 
       private:

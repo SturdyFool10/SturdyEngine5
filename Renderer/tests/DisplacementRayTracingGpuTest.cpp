@@ -254,7 +254,7 @@ namespace {
     };
 
     /// A patch of a gently curved surface tessellated into triangles: a grid of vertices on a bump with
-    /// smooth normals, so neighbouring prisms genuinely overlap and share edges (which is what makes the
+    /// smooth normals, so neighboring prisms genuinely overlap and share edges (which is what makes the
     /// "closest of several prisms" part of the test meaningful).
     struct Mesh {
         std::vector<disp::DisplacedTriangle> triangles;

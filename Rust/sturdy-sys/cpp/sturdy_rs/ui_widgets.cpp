@@ -1,6 +1,7 @@
 #include "sturdy_rs/ui_widgets.hpp"
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cstdint>
 #include <exception>
@@ -11,6 +12,7 @@
 
 #include <Engine/EcsUi.hpp>
 #include <Engine/Engine.hpp>
+#include <Renderer/UI/Popover.hpp>
 #include <Renderer/UI/TextArea.hpp>
 #include <Renderer/UI/TextInput.hpp>
 
@@ -107,6 +109,9 @@ namespace sturdy_rs::ui_widgets {
             out.letter_spacing = s.letter_spacing;
             out.line_height = s.line_height;
             out.wrap_width_hint = s.wrap_width_hint;
+            out.features.input_filter = static_cast<U::TextInputFilter>(std::min<std::uint8_t>(s.input_filter, 5));
+            out.min_lines = s.min_lines;
+            out.max_lines = s.max_lines;
             return out;
         }
 
@@ -202,20 +207,124 @@ namespace sturdy_rs::ui_widgets {
         return rust::String(U::color_picker_space_name(static_cast<U::ColorPickerColorSpace>(space)));
     }
 
+    namespace {
+        /// The easing curve the Rust `Easing` enum's value names; null for an unknown value (the caller then uses the default).
+        U::EasingFn easing_fn(std::uint8_t kind) noexcept {
+            static constexpr U::EasingFn table[] = {
+                U::Easing::linear,      U::Easing::quad_in,      U::Easing::quad_out,     U::Easing::quad_in_out,
+                U::Easing::cubic_in,    U::Easing::cubic_out,    U::Easing::cubic_in_out, U::Easing::quart_in,
+                U::Easing::quart_out,   U::Easing::quart_in_out, U::Easing::quint_in,     U::Easing::quint_out,
+                U::Easing::quint_in_out, U::Easing::sine_in,     U::Easing::sine_out,     U::Easing::sine_in_out,
+                U::Easing::expo_in,     U::Easing::expo_out,     U::Easing::expo_in_out,  U::Easing::circ_in,
+                U::Easing::circ_out,    U::Easing::circ_in_out,  U::Easing::back_in,      U::Easing::back_out,
+                U::Easing::back_in_out, U::Easing::elastic_in,   U::Easing::elastic_out,  U::Easing::elastic_in_out,
+                U::Easing::bounce_in,   U::Easing::bounce_out,   U::Easing::bounce_in_out,
+            };
+            constexpr std::size_t count = sizeof(table) / sizeof(table[0]);
+            return kind < count ? table[kind] : nullptr;
+        }
+        SFT::UString interaction_id(rust::Str id) { return SFT::UString{std::string_view{id.data(), id.size()}}; }
+    } // namespace
+
     float ease(std::uint8_t kind, float t) noexcept {
-        using F = float (*)(float);
-        static constexpr F table[] = {
-            U::Easing::linear,      U::Easing::quad_in,      U::Easing::quad_out,     U::Easing::quad_in_out,
-            U::Easing::cubic_in,    U::Easing::cubic_out,    U::Easing::cubic_in_out, U::Easing::quart_in,
-            U::Easing::quart_out,   U::Easing::quart_in_out, U::Easing::quint_in,     U::Easing::quint_out,
-            U::Easing::quint_in_out, U::Easing::sine_in,     U::Easing::sine_out,     U::Easing::sine_in_out,
-            U::Easing::expo_in,     U::Easing::expo_out,     U::Easing::expo_in_out,  U::Easing::circ_in,
-            U::Easing::circ_out,    U::Easing::circ_in_out,  U::Easing::back_in,      U::Easing::back_out,
-            U::Easing::back_in_out, U::Easing::elastic_in,   U::Easing::elastic_out,  U::Easing::elastic_in_out,
-            U::Easing::bounce_in,   U::Easing::bounce_out,   U::Easing::bounce_in_out,
-        };
-        constexpr std::size_t count = sizeof(table) / sizeof(table[0]);
-        return kind < count ? table[kind](t) : t;
+        const U::EasingFn curve = easing_fn(kind);
+        return curve != nullptr ? curve(t) : t;
+    }
+
+    bool ui_double_clicked(rust::Str id) {
+        U::Context *ctx = ui::ui_session_context();
+        return ctx != nullptr && ctx->double_clicked(interaction_id(id));
+    }
+
+    void ui_drag_source(rust::Str id, std::uint64_t payload) {
+        if (U::Context *ctx = ui::ui_session_context()) {
+            ctx->drag_source(interaction_id(id), payload);
+        }
+    }
+
+    bool ui_dragging(rust::Str id) {
+        U::Context *ctx = ui::ui_session_context();
+        return ctx != nullptr && ctx->dragging(interaction_id(id));
+    }
+
+    DragSnapshot ui_drag() {
+        DragSnapshot out{};
+        if (U::Context *ctx = ui::ui_session_context()) {
+            const U::Context::DragInfo drag = ctx->drag();
+            out.active = drag.active;
+            out.dropped = drag.dropped;
+            out.payload = drag.payload;
+            out.start = {drag.start.x, drag.start.y};
+            out.position = {drag.position.x, drag.position.y};
+            out.delta = {drag.delta.x, drag.delta.y};
+        }
+        return out;
+    }
+
+    DropSnapshot ui_drop_target(rust::Str id) {
+        DropSnapshot out{};
+        if (U::Context *ctx = ui::ui_session_context()) {
+            const U::Context::DropInfo drop = ctx->drop_target(interaction_id(id));
+            out.over = drop.over;
+            out.dropped = drop.dropped;
+            out.payload = drop.payload;
+            out.local = {drop.local.x, drop.local.y};
+            out.fraction = {drop.fraction.x, drop.fraction.y};
+        }
+        return out;
+    }
+
+    void ui_set_drag_threshold(float distance) {
+        if (U::Context *ctx = ui::ui_session_context()) {
+            ctx->set_drag_threshold(distance);
+        }
+    }
+
+    float ui_tween(rust::Str id, float target, float duration, std::uint8_t easing) {
+        U::Context *ctx = ui::ui_session_context();
+        return ctx != nullptr ? ctx->tween(interaction_id(id), target, duration, easing_fn(easing)) : target;
+    }
+
+    std::array<float, 4> ui_tween_vec4(rust::Str id, std::array<float, 4> target, float duration, std::uint8_t easing) {
+        U::Context *ctx = ui::ui_session_context();
+        if (ctx == nullptr) {
+            return target;
+        }
+        const glm::vec4 value =
+            ctx->tween(interaction_id(id), glm::vec4{target[0], target[1], target[2], target[3]}, duration, easing_fn(easing));
+        return {value.x, value.y, value.z, value.w};
+    }
+
+    bool ui_tween_active(rust::Str id) {
+        U::Context *ctx = ui::ui_session_context();
+        return ctx != nullptr && ctx->tween_active(interaction_id(id));
+    }
+
+    bool ui_any_tween_active() {
+        U::Context *ctx = ui::ui_session_context();
+        return ctx != nullptr && ctx->any_tween_active();
+    }
+
+    PopoverPlacementDesc ui_place_popover(rust::Str anchor_id, std::array<float, 2> size, const PopoverOptionsDesc &options) {
+        PopoverPlacementDesc out{};
+        U::Context *ctx = ui::ui_session_context();
+        if (ctx == nullptr) {
+            return out;
+        }
+        U::PopoverOptions engine_options;
+        engine_options.side = static_cast<U::PopoverSide>(std::min<std::uint8_t>(options.side, 3));
+        engine_options.align = static_cast<U::PopoverAlign>(std::min<std::uint8_t>(options.align, 2));
+        engine_options.gap = options.gap;
+        engine_options.margin = options.margin;
+        engine_options.flip = options.flip;
+        engine_options.shift = options.shift;
+        const U::PopoverPlacement placement =
+            U::place_popover(*ctx, interaction_id(anchor_id), glm::vec2{size[0], size[1]}, engine_options);
+        out.position = {placement.position.x, placement.position.y};
+        out.side = static_cast<std::uint8_t>(placement.side);
+        out.flipped = placement.flipped;
+        out.anchored = placement.anchored;
+        return out;
     }
 
     bool ui_masonry(EngineView &engine, const UiElementDesc &desc, const MasonryConfigDesc &config,
@@ -520,7 +629,31 @@ namespace sturdy_rs::ui_widgets {
     }
 
     namespace {
-        /// The engine style of a rich text block: read-only text with the spans' colours, fonts, sizes, shifts and lines.
+        /// One span as the engine draws it. `fallback_color` is the text color a span with no color of its own keeps.
+        U::RichTextSpan rich_span_of(const RichSpanDesc &span, const U::Color &fallback_color) {
+            U::RichTextSpan converted{};
+            converted.scalar_start = span.start;
+            converted.scalar_length = span.length;
+            converted.color = span.has_color ? color_of(span.color) : fallback_color;
+            converted.font_id = static_cast<U::FontId>(span.font_id);
+            converted.use_font_id = span.has_font;
+            converted.font_size_scale = span.size_scale > 0.0f ? span.size_scale : 1.0f;
+            converted.underline = span.underline;
+            converted.strikethrough = span.strikethrough;
+            converted.baseline_shift = span.baseline_shift;
+            converted.line_style = static_cast<U::BorderLineStyle>(std::min<std::uint8_t>(span.line_style, 3));
+            converted.line_thickness = span.line_thickness;
+            converted.use_line_color = span.has_line_color;
+            converted.line_color = color_of(span.line_color);
+            converted.hidden = span.hidden;
+            converted.bold = span.bold;
+            converted.italic = span.italic;
+            return converted;
+        }
+    } // namespace
+
+    namespace {
+        /// The engine style of a rich text block: read-only text with the spans' colors, fonts, sizes, shifts and lines.
         U::TextEditStyle make_rich_style(const TextEditStyleDesc &style, const rust::Vec<RichSpanDesc> &spans, bool editable = false) {
             U::TextEditStyle engine_style = to_engine(style);
             // Read-only unless asked otherwise: selectable and copyable text, not an editor. Wrapping is the caller's choice (`wrap_lines`).
@@ -535,7 +668,7 @@ namespace sturdy_rs::ui_widgets {
             engine_style.line_height = style.line_height;
             std::vector<U::RichTextSpan> rich;
             rich.reserve(spans.size());
-            // The engine caches the spans per text; a fingerprint of the spans tells it when they changed (a hover colour, a new theme).
+            // The engine caches the spans per text; a fingerprint of the spans tells it when they changed (a hover color, a new theme).
             std::uint64_t revision = 1469598103934665603ULL;
             const auto mix = [&revision](std::uint64_t value) { revision = (revision ^ value) * 1099511628211ULL; };
             for (const RichSpanDesc &span : spans) {
@@ -551,30 +684,11 @@ namespace sturdy_rs::ui_widgets {
                 mix(static_cast<std::uint64_t>(span.underline) | (static_cast<std::uint64_t>(span.strikethrough) << 1) |
                     (static_cast<std::uint64_t>(span.line_style) << 2) | (static_cast<std::uint64_t>(span.has_line_color) << 8));
                 mix(std::bit_cast<std::uint32_t>(span.line_color[0]) ^ std::bit_cast<std::uint32_t>(span.line_color[1]));
-                mix(span.hidden ? 1 : 0);
+                mix((span.hidden ? 1 : 0) | (span.bold ? 2 : 0) | (span.italic ? 4 : 0));
             }
             engine_style.highlighter_revision = revision;
             for (const RichSpanDesc &span : spans) {
-                U::RichTextSpan converted{};
-                converted.scalar_start = span.start;
-                converted.scalar_length = span.length;
-                if (span.has_color) {
-                    converted.color = color_of(span.color);
-                } else {
-                    converted.color = engine_style.text_color;
-                }
-                converted.font_id = static_cast<U::FontId>(span.font_id);
-                converted.use_font_id = span.has_font;
-                converted.font_size_scale = span.size_scale > 0.0f ? span.size_scale : 1.0f;
-                converted.underline = span.underline;
-                converted.strikethrough = span.strikethrough;
-                converted.baseline_shift = span.baseline_shift;
-                converted.line_style = static_cast<U::BorderLineStyle>(std::min<std::uint8_t>(span.line_style, 3));
-                converted.line_thickness = span.line_thickness;
-                converted.use_line_color = span.has_line_color;
-                converted.line_color = color_of(span.line_color);
-                converted.hidden = span.hidden;
-                rich.push_back(converted);
+                rich.push_back(rich_span_of(span, engine_style.text_color));
             }
             engine_style.highlighter = [rich = std::move(rich)](const SFT::UString &) { return rich; };
             return engine_style;
@@ -661,6 +775,42 @@ namespace sturdy_rs::ui_widgets {
         }
         try {
             const U::TextEditStyle engine_style = make_rich_style(style, spans, true);
+            const U::TextEditInput input = frame_input(engine);
+            const U::TextAreaResult r = U::text_area(*ctx, ui::ui_session_element_decl(desc), engine_style, state, input,
+                                                     static_cast<float>(delta_seconds(engine)), to_engine(scrollbar),
+                                                     scroll_state, ustring_of(placeholder), enabled);
+            forward_text_focus(engine, rust::Str{desc.id.data(), desc.id.size()}, desc, r.focused, r.caret_bounds);
+            return TextEditOutcome{true, r.changed, false, r.focused, r.relayout};
+        } catch (...) {
+            log_swallowed_exception();
+            return TextEditOutcome{};
+        }
+    }
+
+    TextEditOutcome ui_rich_text_edit_live(EngineView &engine, const UiElementDesc &desc, const TextEditStyleDesc &style,
+                                           const ScrollbarStyleDesc &scrollbar, TextEditStateBox &state,
+                                           ScrollAreaStateBox &scroll_state, rust::Box<HighlightCallback> highlighter,
+                                           std::uint64_t revision, rust::Str placeholder, bool enabled) {
+        U::Context *ctx = ui::ui_session_context();
+        if (ctx == nullptr) {
+            return TextEditOutcome{};
+        }
+        try {
+            // The same style as the span-list form, minus the spans: the engine asks `highlighter` for them once the frame's typed input
+            // has been applied to the text, so the styling is for the text that is about to be drawn, not the text of the frame before.
+            U::TextEditStyle engine_style = make_rich_style(style, rust::Vec<RichSpanDesc>{}, true);
+            const U::Color fallback = engine_style.text_color;
+            auto callback = std::make_shared<rust::Box<HighlightCallback>>(std::move(highlighter));
+            engine_style.highlighter_revision = revision;
+            engine_style.highlighter = [callback, fallback](const SFT::UString &text) {
+                const rust::Vec<RichSpanDesc> described = highlight_run(**callback, rust::Str{text.cpp_string_view().data(), text.cpp_string_view().size()});
+                std::vector<U::RichTextSpan> spans;
+                spans.reserve(described.size());
+                for (const RichSpanDesc &span : described) {
+                    spans.push_back(rich_span_of(span, fallback));
+                }
+                return spans;
+            };
             const U::TextEditInput input = frame_input(engine);
             const U::TextAreaResult r = U::text_area(*ctx, ui::ui_session_element_decl(desc), engine_style, state, input,
                                                      static_cast<float>(delta_seconds(engine)), to_engine(scrollbar),

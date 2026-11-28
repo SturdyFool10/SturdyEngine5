@@ -1,7 +1,7 @@
 //! Live preview: the styling of Markdown *source* text, for an editor that shows the document rendered while it stays one editable text.
 //!
-//! [`live_spans`] reads the source and returns [`RichSpan`]s over its characters: headings large, `**bold**` bold, links coloured, code in
-//! the mono font (with the built-in highlighter's colours), quotes muted. The markup characters (`#`, `**`, `[`, `](url)`, fences, `>`, `$`)
+//! [`live_spans`] reads the source and returns [`RichSpan`]s over its characters: headings large, `**bold**` bold, links colored, code in
+//! the mono font (with the built-in highlighter's colors), quotes muted. The markup characters (`#`, `**`, `[`, `](url)`, fences, `>`, `$`)
 //! are hidden ([`RichSpan::hidden`]: no room, no drawing, still in the text) except where the app says to show them, in which case they are
 //! drawn dimmed. Which markup shows is the caller's decision: pass the byte ranges of the source it wants revealed (the block under the
 //! caret, the line, a selection, everything). Draw the result with [`Ui::rich_text_edit`](crate::ui::Ui::rich_text_edit).
@@ -122,7 +122,7 @@ pub fn live_spans(source: &str, style: &MarkdownStyle, reveal: &[Range<usize>], 
             options |= option;
         }
     }
-    let highlighter = MarkdownHighlighter::new(style.code_colours);
+    let highlighter = MarkdownHighlighter::new(style.code_colors);
     for (event, range) in Parser::new_ext(source, options).into_offset_iter() {
         match event {
             Event::Start(tag) => match tag {
@@ -275,7 +275,7 @@ pub fn live_spans(source: &str, style: &MarkdownStyle, reveal: &[Range<usize>], 
                 let (open, content, close) = ends(&range, width, width);
                 painter.paint(&content, |a| {
                     a.mono = true;
-                    a.color = style.math_colour.map(pack);
+                    a.color = style.math_color.map(pack);
                 });
                 painter.marker(open);
                 painter.marker(close);

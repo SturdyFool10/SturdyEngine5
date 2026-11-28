@@ -28,7 +28,7 @@ fn paragraph(blocks: &[Block]) -> &Prose {
         .unwrap_or_else(|| panic!("no paragraph in {blocks:?}"))
 }
 
-// -- The original behaviour ----------------------------------------------------------------------------------------------------------
+// -- The original behavior ----------------------------------------------------------------------------------------------------------
 
 #[test]
 fn parses_headings_paragraphs_and_inline_formatting() {
@@ -68,7 +68,7 @@ fn parses_lists_code_rules_and_tables() {
 }
 
 #[test]
-fn colour_packing_round_trips() {
+fn color_packing_round_trips() {
     let color = Vec4::new(1.0, 0.5, 0.0, 1.0);
     let back = unpack_color(pack_color(color));
     assert!((back - color).abs().max_element() < 0.01);
@@ -225,7 +225,7 @@ fn script_runs_are_smaller_and_shifted_from_the_baseline() {
     // The defaults put a superscript above and a subscript below the baseline.
     let defaults = MarkdownStyle::default();
     assert!(defaults.superscript_shift > 0.0 && defaults.subscript_shift < 0.0);
-    // Neighbouring runs with the same shift merge; different shifts do not.
+    // Neighboring runs with the same shift merge; different shifts do not.
     let merged = super::view::merge_spans(vec![
         crate::widgets::RichSpan { start: 0, len: 1, baseline_shift: 0.3, ..Default::default() },
         crate::widgets::RichSpan { start: 1, len: 1, baseline_shift: 0.3, ..Default::default() },
@@ -473,7 +473,7 @@ fn font_slots_apply_per_element_and_none_keeps_the_default() {
 }
 
 #[test]
-fn link_colours_underline_and_visited_state() {
+fn link_colors_underline_and_visited_state() {
     let mut style = MarkdownStyle { link: Vec4::new(0.0, 0.0, 1.0, 1.0), ..MarkdownStyle::default() };
     let source = "a [one](https://one.example) [two](https://two.example)";
     let links = |spans: Vec<crate::widgets::RichSpan>| spans.into_iter().filter(|s| s.color.is_some()).collect::<Vec<_>>();
@@ -492,12 +492,12 @@ fn link_colours_underline_and_visited_state() {
 }
 
 #[test]
-fn underline_runs_and_inline_math_colour() {
-    let style = MarkdownStyle { underline_syntax: true, math_colour: Some(Vec4::new(1.0, 0.0, 0.0, 1.0)), mono_font: 5, ..MarkdownStyle::default() };
+fn underline_runs_and_inline_math_color() {
+    let style = MarkdownStyle { underline_syntax: true, math_color: Some(Vec4::new(1.0, 0.0, 0.0, 1.0)), mono_font: 5, ..MarkdownStyle::default() };
     let spans = cell_spans("__u__ and $x$", &style, &[]);
     assert!(spans[0].underline && !spans[1].underline);
     let math = spans.last().unwrap();
-    assert_eq!((math.font_id, math.color), (Some(5), style.math_colour));
+    assert_eq!((math.font_id, math.color), (Some(5), style.math_color));
 }
 
 #[test]
@@ -536,7 +536,7 @@ fn tokens(language: &str, code: &str) -> Vec<(String, Vec4)> {
         .collect()
 }
 
-fn colour_of(language: &str, code: &str, word: &str) -> Option<Vec4> {
+fn color_of(language: &str, code: &str, word: &str) -> Option<Vec4> {
     tokens(language, code).into_iter().find(|(text, _)| text == word).map(|(_, color)| color)
 }
 
@@ -552,66 +552,66 @@ fn highlighter_knows_every_requested_language() {
 }
 
 #[test]
-fn highlighter_colours_each_token_kind() {
-    let c = super::CodeColours::default();
+fn highlighter_colors_each_token_kind() {
+    let c = super::CodeColors::default();
     let rust = "fn main() { let s: String = \"hi\"; // note\n let n = 42u8; }";
-    assert_eq!(colour_of("rust", rust, "fn"), Some(c.keyword));
-    assert_eq!(colour_of("rust", rust, "main"), Some(c.function));
-    assert_eq!(colour_of("rust", rust, "String"), Some(c.ty));
-    assert_eq!(colour_of("rust", rust, "\"hi\""), Some(c.string));
-    assert_eq!(colour_of("rust", rust, "// note"), Some(c.comment));
-    assert_eq!(colour_of("rust", rust, "42u8"), Some(c.number));
-    assert_eq!(colour_of("rust", "x = 'a' + 'b;", "'a'"), Some(c.string));
-    assert_eq!(colour_of("rust", "fn f<'a>(x: &'a str) {}", "'a"), Some(c.ty));
-    assert_eq!(colour_of("rust", "let r = r#\"raw \" text\"#;", "r#\"raw \" text\"#"), Some(c.string));
-    assert_eq!(colour_of("rust", "println!(\"x\");", "println"), Some(c.function));
-    assert_eq!(colour_of("rust", "/* a\nb */ x", "/* a\nb */"), Some(c.comment));
+    assert_eq!(color_of("rust", rust, "fn"), Some(c.keyword));
+    assert_eq!(color_of("rust", rust, "main"), Some(c.function));
+    assert_eq!(color_of("rust", rust, "String"), Some(c.ty));
+    assert_eq!(color_of("rust", rust, "\"hi\""), Some(c.string));
+    assert_eq!(color_of("rust", rust, "// note"), Some(c.comment));
+    assert_eq!(color_of("rust", rust, "42u8"), Some(c.number));
+    assert_eq!(color_of("rust", "x = 'a' + 'b;", "'a'"), Some(c.string));
+    assert_eq!(color_of("rust", "fn f<'a>(x: &'a str) {}", "'a"), Some(c.ty));
+    assert_eq!(color_of("rust", "let r = r#\"raw \" text\"#;", "r#\"raw \" text\"#"), Some(c.string));
+    assert_eq!(color_of("rust", "println!(\"x\");", "println"), Some(c.function));
+    assert_eq!(color_of("rust", "/* a\nb */ x", "/* a\nb */"), Some(c.comment));
 }
 
 #[test]
 fn highlighter_handles_the_other_languages() {
-    let c = super::CodeColours::default();
-    assert_eq!(colour_of("c", "#include <stdio.h>\nint x;", "#include"), Some(c.keyword));
-    assert_eq!(colour_of("c", "#include <stdio.h>\nint x;", "<stdio.h>"), Some(c.string));
-    assert_eq!(colour_of("c", "#include <stdio.h>\nint x;", "int"), Some(c.ty));
-    assert_eq!(colour_of("cpp", "template <class T> class Foo {};", "template"), Some(c.keyword));
-    assert_eq!(colour_of("cpp", "template <class T> class Foo {};", "Foo"), Some(c.ty));
-    assert_eq!(colour_of("csharp", "public static void Main() {}", "public"), Some(c.keyword));
-    assert_eq!(colour_of("java", "@Override public void run() {}", "@Override"), Some(c.keyword));
-    assert_eq!(colour_of("javascript", "const $el = `t`;", "`t`"), Some(c.string));
-    assert_eq!(colour_of("javascript", "const $el = 1;", "const"), Some(c.keyword));
-    assert_eq!(colour_of("typescript", "let x: number = 1;", "number"), Some(c.ty));
-    assert_eq!(colour_of("python", "def f(): \"\"\"doc\nmore\"\"\"", "\"\"\"doc\nmore\"\"\""), Some(c.string));
-    assert_eq!(colour_of("python", "x = 1  # c", "# c"), Some(c.comment));
-    assert_eq!(colour_of("python", "class Foo(Base): pass", "Foo"), Some(c.ty));
-    assert_eq!(colour_of("go", "func main() { x := 0x1F }", "func"), Some(c.keyword));
-    assert_eq!(colour_of("go", "func main() { x := 0x1F }", "0x1F"), Some(c.number));
-    assert_eq!(colour_of("json", "{\"a\": [true, 1.5e3, \"v\"]}", "\"a\""), Some(c.ty));
-    assert_eq!(colour_of("json", "{\"a\": [true, 1.5e3, \"v\"]}", "\"v\""), Some(c.string));
-    assert_eq!(colour_of("json", "{\"a\": [true, 1.5e3, \"v\"]}", "true"), Some(c.keyword));
-    assert_eq!(colour_of("json", "{\"a\": [true, 1.5e3, \"v\"]}", "1.5e3"), Some(c.number));
-    assert_eq!(colour_of("toml", "[package]\nname = \"x\"\n", "[package]"), Some(c.keyword));
-    assert_eq!(colour_of("toml", "[package]\nname = \"x\"\n", "name"), Some(c.ty));
-    assert_eq!(colour_of("yaml", "name: Bob # who\nok: true", "name"), Some(c.ty));
-    assert_eq!(colour_of("yaml", "name: Bob # who\nok: true", "# who"), Some(c.comment));
-    assert_eq!(colour_of("yaml", "name: Bob # who\nok: true", "true"), Some(c.keyword));
-    assert_eq!(colour_of("sh", "if [ -f \"$HOME/x\" ]; then echo $FOO; fi", "if"), Some(c.keyword));
-    assert_eq!(colour_of("sh", "echo $FOO", "$FOO"), Some(c.ty));
-    assert_eq!(colour_of("sql", "SELECT id FROM t WHERE x = 'a' -- c", "SELECT"), Some(c.keyword));
-    assert_eq!(colour_of("sql", "select 1", "select"), Some(c.keyword));
-    assert_eq!(colour_of("sql", "SELECT id FROM t WHERE x = 'a' -- c", "'a'"), Some(c.string));
-    assert_eq!(colour_of("html", "<!-- c --><a href=\"u\">x &amp; y</a>", "<!-- c -->"), Some(c.comment));
-    assert_eq!(colour_of("html", "<a href=\"u\">x</a>", "a"), Some(c.keyword));
-    assert_eq!(colour_of("html", "<a href=\"u\">x</a>", "href"), Some(c.ty));
-    assert_eq!(colour_of("html", "<a href=\"u\">x</a>", "\"u\""), Some(c.string));
-    assert_eq!(colour_of("html", "x &amp; y", "&amp;"), Some(c.number));
-    assert_eq!(colour_of("css", "a { color: #fff; margin: 10px; } /* c */", "color"), Some(c.ty));
-    assert_eq!(colour_of("css", "a { color: #fff; margin: 10px; } /* c */", "#fff"), Some(c.number));
-    assert_eq!(colour_of("css", "a { color: #fff; margin: 10px; } /* c */", "10px"), Some(c.number));
-    assert_eq!(colour_of("css", "@media screen {}", "@media"), Some(c.keyword));
-    assert_eq!(colour_of("markdown", "# Title\n> quote\n`code` and [t](http://u)", "# Title"), Some(c.keyword));
-    assert_eq!(colour_of("markdown", "# Title\n> quote\n`code` and [t](http://u)", "> quote"), Some(c.comment));
-    assert_eq!(colour_of("markdown", "# Title\n> quote\n`code` and [t](http://u)", "`code`"), Some(c.string));
+    let c = super::CodeColors::default();
+    assert_eq!(color_of("c", "#include <stdio.h>\nint x;", "#include"), Some(c.keyword));
+    assert_eq!(color_of("c", "#include <stdio.h>\nint x;", "<stdio.h>"), Some(c.string));
+    assert_eq!(color_of("c", "#include <stdio.h>\nint x;", "int"), Some(c.ty));
+    assert_eq!(color_of("cpp", "template <class T> class Foo {};", "template"), Some(c.keyword));
+    assert_eq!(color_of("cpp", "template <class T> class Foo {};", "Foo"), Some(c.ty));
+    assert_eq!(color_of("csharp", "public static void Main() {}", "public"), Some(c.keyword));
+    assert_eq!(color_of("java", "@Override public void run() {}", "@Override"), Some(c.keyword));
+    assert_eq!(color_of("javascript", "const $el = `t`;", "`t`"), Some(c.string));
+    assert_eq!(color_of("javascript", "const $el = 1;", "const"), Some(c.keyword));
+    assert_eq!(color_of("typescript", "let x: number = 1;", "number"), Some(c.ty));
+    assert_eq!(color_of("python", "def f(): \"\"\"doc\nmore\"\"\"", "\"\"\"doc\nmore\"\"\""), Some(c.string));
+    assert_eq!(color_of("python", "x = 1  # c", "# c"), Some(c.comment));
+    assert_eq!(color_of("python", "class Foo(Base): pass", "Foo"), Some(c.ty));
+    assert_eq!(color_of("go", "func main() { x := 0x1F }", "func"), Some(c.keyword));
+    assert_eq!(color_of("go", "func main() { x := 0x1F }", "0x1F"), Some(c.number));
+    assert_eq!(color_of("json", "{\"a\": [true, 1.5e3, \"v\"]}", "\"a\""), Some(c.ty));
+    assert_eq!(color_of("json", "{\"a\": [true, 1.5e3, \"v\"]}", "\"v\""), Some(c.string));
+    assert_eq!(color_of("json", "{\"a\": [true, 1.5e3, \"v\"]}", "true"), Some(c.keyword));
+    assert_eq!(color_of("json", "{\"a\": [true, 1.5e3, \"v\"]}", "1.5e3"), Some(c.number));
+    assert_eq!(color_of("toml", "[package]\nname = \"x\"\n", "[package]"), Some(c.keyword));
+    assert_eq!(color_of("toml", "[package]\nname = \"x\"\n", "name"), Some(c.ty));
+    assert_eq!(color_of("yaml", "name: Bob # who\nok: true", "name"), Some(c.ty));
+    assert_eq!(color_of("yaml", "name: Bob # who\nok: true", "# who"), Some(c.comment));
+    assert_eq!(color_of("yaml", "name: Bob # who\nok: true", "true"), Some(c.keyword));
+    assert_eq!(color_of("sh", "if [ -f \"$HOME/x\" ]; then echo $FOO; fi", "if"), Some(c.keyword));
+    assert_eq!(color_of("sh", "echo $FOO", "$FOO"), Some(c.ty));
+    assert_eq!(color_of("sql", "SELECT id FROM t WHERE x = 'a' -- c", "SELECT"), Some(c.keyword));
+    assert_eq!(color_of("sql", "select 1", "select"), Some(c.keyword));
+    assert_eq!(color_of("sql", "SELECT id FROM t WHERE x = 'a' -- c", "'a'"), Some(c.string));
+    assert_eq!(color_of("html", "<!-- c --><a href=\"u\">x &amp; y</a>", "<!-- c -->"), Some(c.comment));
+    assert_eq!(color_of("html", "<a href=\"u\">x</a>", "a"), Some(c.keyword));
+    assert_eq!(color_of("html", "<a href=\"u\">x</a>", "href"), Some(c.ty));
+    assert_eq!(color_of("html", "<a href=\"u\">x</a>", "\"u\""), Some(c.string));
+    assert_eq!(color_of("html", "x &amp; y", "&amp;"), Some(c.number));
+    assert_eq!(color_of("css", "a { color: #fff; margin: 10px; } /* c */", "color"), Some(c.ty));
+    assert_eq!(color_of("css", "a { color: #fff; margin: 10px; } /* c */", "#fff"), Some(c.number));
+    assert_eq!(color_of("css", "a { color: #fff; margin: 10px; } /* c */", "10px"), Some(c.number));
+    assert_eq!(color_of("css", "@media screen {}", "@media"), Some(c.keyword));
+    assert_eq!(color_of("markdown", "# Title\n> quote\n`code` and [t](http://u)", "# Title"), Some(c.keyword));
+    assert_eq!(color_of("markdown", "# Title\n> quote\n`code` and [t](http://u)", "> quote"), Some(c.comment));
+    assert_eq!(color_of("markdown", "# Title\n> quote\n`code` and [t](http://u)", "`code`"), Some(c.string));
 }
 
 #[test]
@@ -629,20 +629,20 @@ fn highlighter_spans_are_sorted_non_overlapping_and_in_range() {
 }
 
 #[test]
-fn highlighter_uses_the_style_colours_and_plugs_into_the_hook() {
+fn highlighter_uses_the_style_colors_and_plugs_into_the_hook() {
     let green = Vec4::new(0.0, 1.0, 0.0, 1.0);
-    let colours = CodeColours { keyword: green, ..CodeColours::default() };
-    let colorizer = MarkdownHighlighter::new(colours).colorizer();
+    let colors = CodeColors { keyword: green, ..CodeColors::default() };
+    let colorizer = MarkdownHighlighter::new(colors).colorizer();
     let spans = (colorizer.0)("rust", "fn x() {}");
     assert_eq!(spans[0], CodeSpan { start: 0, len: 2, color: green });
 
-    let mut style = MarkdownStyle { code_colours: colours, ..MarkdownStyle::default() };
+    let mut style = MarkdownStyle { code_colors: colors, ..MarkdownStyle::default() };
     let plain = code_prose("rust", "fn x() {}", &style);
     assert_eq!(plain.runs.len(), 1);
     style.highlight_code = true;
-    let coloured = code_prose("rust", "fn x() {}", &style);
-    assert_eq!(coloured.runs[0].2.color, Some(pack_color(green)));
-    assert_eq!(coloured.runs.iter().map(|(_, len, _)| len).sum::<usize>(), 9);
+    let colored = code_prose("rust", "fn x() {}", &style);
+    assert_eq!(colored.runs[0].2.color, Some(pack_color(green)));
+    assert_eq!(colored.runs.iter().map(|(_, len, _)| len).sum::<usize>(), 9);
     // An explicit colorizer wins over the built-in one.
     style.code_colorizer = Some(CodeColorizer::new(|_, code| vec![CodeSpan { start: 0, len: code.chars().count(), color: Vec4::ONE }]));
     assert_eq!(code_prose("rust", "fn x() {}", &style).runs.len(), 1);
@@ -670,7 +670,7 @@ fn code_prose_covers_every_char_even_with_wild_colorizer_output() {
     assert_eq!(at, 9);
 }
 
-// -- 5. Behaviour --------------------------------------------------------------------------------------------------------------------
+// -- 5. Behavior --------------------------------------------------------------------------------------------------------------------
 
 const DOCUMENT: &str = "# Intro {#start}\n\nHello **world** with [a link](https://a.example) and [[Wiki]].\n\n- one\n- [x] two\n\n| h1 | h2 |\n|----|----|\n| c1 | c2 |\n\n```rust\nlet x = 1;\n```\n\n![alt text](img.png)\n\n> [!NOTE]\n> Remember.\n\nTerm\n:   Detail\n\nFoot[^1].\n\n[^1]: The note.\n\n[![b](b.svg)](https://badge.example) and https://a.example again\n";
 
@@ -1185,7 +1185,7 @@ mod interaction {
     }
 
     #[test]
-    fn hover_and_pressed_colours_apply_to_the_hovered_link_only() {
+    fn hover_and_pressed_colors_apply_to_the_hovered_link_only() {
         let style = MarkdownStyle {
             link: Vec4::new(0.0, 0.0, 1.0, 1.0),
             link_hover: Some(Vec4::new(0.5, 0.5, 1.0, 1.0)),
@@ -1194,18 +1194,18 @@ mod interaction {
         };
         let blocks = parse_style("[a](https://a.io) and [b](https://b.io)", &style).blocks;
         let prose = paragraph(&blocks);
-        let colours = |spans: Vec<crate::widgets::RichSpan>| spans.into_iter().filter(|s| s.color.is_some()).map(|s| s.color).collect::<Vec<_>>();
-        assert_eq!(colours(test_hover_spans(prose, &style, 1, false)), vec![Some(style.link), style.link_hover]);
-        assert_eq!(colours(test_hover_spans(prose, &style, 0, true)), vec![style.link_pressed, Some(style.link)]);
-        // Without a pressed colour the hover colour is used; without either the link keeps its colour.
+        let colors = |spans: Vec<crate::widgets::RichSpan>| spans.into_iter().filter(|s| s.color.is_some()).map(|s| s.color).collect::<Vec<_>>();
+        assert_eq!(colors(test_hover_spans(prose, &style, 1, false)), vec![Some(style.link), style.link_hover]);
+        assert_eq!(colors(test_hover_spans(prose, &style, 0, true)), vec![style.link_pressed, Some(style.link)]);
+        // Without a pressed color the hover color is used; without either the link keeps its color.
         let hover_only = MarkdownStyle { link_pressed: None, ..style.clone() };
-        assert_eq!(colours(test_hover_spans(prose, &hover_only, 0, true))[0], style.link_hover);
+        assert_eq!(colors(test_hover_spans(prose, &hover_only, 0, true))[0], style.link_hover);
         let none = MarkdownStyle { link_hover: None, link_pressed: None, ..style.clone() };
-        assert_eq!(colours(test_hover_spans(prose, &none, 0, true)), vec![Some(style.link), Some(style.link)]);
+        assert_eq!(colors(test_hover_spans(prose, &none, 0, true)), vec![Some(style.link), Some(style.link)]);
     }
 
     #[test]
-    fn underline_on_hover_style_thickness_and_colour() {
+    fn underline_on_hover_style_thickness_and_color() {
         let style = MarkdownStyle {
             link_underline: LinkUnderline::OnHover,
             link_underline_style: LineStyle::Dotted,
@@ -1329,12 +1329,12 @@ mod live {
         assert!(d.iter().any(|(t, hidden, _)| t == "> " && *hidden));
         let quote = spans.iter().find(|x| source.chars().nth(x.start) == Some('q')).unwrap();
         assert_eq!((quote.font_id, quote.color), (Some(3), Some(s.muted)));
-        // Fenced code: fences are markup, the body is mono and coloured by the highlighter.
+        // Fenced code: fences are markup, the body is mono and colored by the highlighter.
         assert!(d.iter().any(|(t, hidden, _)| t.starts_with("```") && *hidden));
         let keyword = spans.iter().find(|x| source.chars().nth(x.start) == Some('f')).unwrap();
         assert_eq!(keyword.font_id, Some(4));
-        // Colours are carried as 8 bits per channel.
-        assert!((keyword.color.unwrap() - s.code_colours.keyword).abs().max_element() < 0.01);
+        // Colors are carried as 8 bits per channel.
+        assert!((keyword.color.unwrap() - s.code_colors.keyword).abs().max_element() < 0.01);
     }
 
     #[test]

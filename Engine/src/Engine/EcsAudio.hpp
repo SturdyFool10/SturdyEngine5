@@ -97,7 +97,7 @@ namespace SFT::Engine {
         f32 reverb_scale = 1.0f;
         f32 delay_scale = 1.0f;
         f32 doppler_scale = 1.0f;
-        /// Physical size of the source (metres): how much of it must be hidden before it counts as occluded.
+        /// Physical size of the source (meters): how much of it must be hidden before it counts as occluded.
         f32 acoustic_radius = 0.25f;
 
         // Timeline (decoded and streamed files): waypoints, a loop region and a start offset.

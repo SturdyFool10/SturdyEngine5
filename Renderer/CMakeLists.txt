@@ -42,7 +42,7 @@ sturdy_add_tests(Renderer
     KEEP_ASSERTS UI/WidgetTest)
 
 # The same GPU-parity test against Dawn (WGSL). Built only with WebGPU support; it needs the define to
-# compile its WebGPU bring-up in, which the glob-registered Vulkan flavour above does not get.
+# compile its WebGPU bring-up in, which the glob-registered Vulkan flavor above does not get.
 if(STURDY_ENABLE_WEBGPU)
     sturdy_add_test(Renderer tests/DisplacementGpuParityTest.cpp
         NAME RendererDisplacementGpuParityWebGpuTest

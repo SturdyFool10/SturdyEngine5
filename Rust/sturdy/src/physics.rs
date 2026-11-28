@@ -546,7 +546,7 @@ impl ContactEventFilter {
 #[derive(Debug, Clone, PartialEq)]
 pub struct SurfaceMaterial {
     pub name: String,
-    /// Energy a projectile spends per metre travelled through the material, in joules per metre (drywall ~400, timber ~2500, concrete ~25000,
+    /// Energy a projectile spends per meter traveled through the material, in joules per meter (drywall ~400, timber ~2500, concrete ~25000,
     /// steel plate ~90000 for a rifle round).
     pub penetration_resistance: f32,
     /// Impact angles measured from the surface (0 = skimming, 90 = square on) below which the projectile skips off instead of entering.
@@ -633,7 +633,7 @@ impl SurfaceTable {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Projectile {
     pub position: Vec3,
-    /// Travel direction (normalised for you).
+    /// Travel direction (normalized for you).
     pub direction: Vec3,
     /// Kinetic energy in joules.
     pub energy: f32,
@@ -657,7 +657,7 @@ pub struct ImpactResult {
     /// Travel direction afterwards (meaningless for `Stopped`).
     pub direction: Vec3,
     pub remaining_energy: f32,
-    /// Distance travelled inside the material.
+    /// Distance traveled inside the material.
     pub depth: f32,
 }
 
@@ -695,7 +695,7 @@ pub fn resolve_impact(projectile: &Projectile, material: &SurfaceMaterial, entry
 pub struct SurfaceHit {
     pub point: Vec3,
     pub normal: Vec3,
-    /// Distance along the ray, in metres, from its origin.
+    /// Distance along the ray, in meters, from its origin.
     pub distance: f32,
     /// Distance the straight ray stays inside the object after this point (from the matching exit hit).
     pub thickness: f32,
@@ -932,7 +932,7 @@ impl Cloth {
 /// Limits of a ball-and-socket joint (shoulder, hip, spine) in its local frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SwingTwistLimits {
-    /// Twist axis in the joint's frame (the bone direction); normalised for you.
+    /// Twist axis in the joint's frame (the bone direction); normalized for you.
     pub axis: Vec3,
     /// Half-angles of the elliptical swing cone, in radians. Zero locks that direction.
     pub swing_y: f32,

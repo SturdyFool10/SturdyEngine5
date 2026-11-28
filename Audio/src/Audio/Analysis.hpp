@@ -13,7 +13,7 @@ namespace SFT::Audio {
     /// `samples.size() / 2` linear values scaled so a full-scale sine reads about 1 at its bin.
     void compute_spectrum(std::span<const f32> samples, std::span<f32> magnitudes);
 
-    /// Spectrum and level readouts of what the engine is playing: for visualisers, VU meters and audio-reactive gameplay.
+    /// Spectrum and level readouts of what the engine is playing: for visualizers, VU meters and audio-reactive gameplay.
     class SpectrumAnalyzer {
       public:
         explicit SpectrumAnalyzer(u32 fft_size = 2048);
@@ -23,7 +23,7 @@ namespace SFT::Audio {
 
         [[nodiscard]] std::span<const f32> magnitudes() const noexcept { return magnitudes_; }
         [[nodiscard]] u32 fft_size() const noexcept { return size_; }
-        /// Centre frequency of an FFT bin.
+        /// Center frequency of an FFT bin.
         [[nodiscard]] static f32 bin_frequency(u32 bin, u32 fft_size, u32 sample_rate) noexcept {
             return static_cast<f32>(bin) * static_cast<f32>(sample_rate) / static_cast<f32>(fft_size);
         }

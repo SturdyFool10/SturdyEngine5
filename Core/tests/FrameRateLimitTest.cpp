@@ -147,7 +147,7 @@ int main() {
         const FramePacingPlan unsnapped = resolve_frame_pacing(settings, fixed(144.0, PresentMode::Fifo));
         check(nearly(unsnapped.cpu_target_fps, 60.0) && !unsnapped.snapped_to_refresh &&
                   unsnapped.refreshes_per_frame == 0,
-              "with snapping off the exact (uneven) limit is honoured");
+              "with snapping off the exact (uneven) limit is honored");
     }
 
     // An exact divisor is not reported as a snap.

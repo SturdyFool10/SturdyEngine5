@@ -87,7 +87,7 @@ namespace SFT::Animation {
         bool loop = true;
         u32 speed_param = no_param; // multiplies `speed` when set
 
-        // Blend1D / Blend2D (children are synchronised on a shared normalised phase)
+        // Blend1D / Blend2D (children are synchronized on a shared normalized phase)
         u32 param_x = no_param;
         u32 param_y = no_param;
         std::vector<BlendChild1D> children_1d;

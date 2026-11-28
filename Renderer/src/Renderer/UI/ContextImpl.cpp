@@ -15,12 +15,20 @@
 #pragma endregion
 
 #include <Renderer/UI/Context.hpp>
+#include <Renderer/UI/Easing.hpp>
 #include <Renderer/UI/UiEffectLibrary.hpp>
 
 using std::string_view;
 using std::unordered_map;
 
 namespace SFT::UI {
+
+    namespace {
+        /// The key the layout engine files an element under: the hash of its id string. Same function the engine uses, so a key taken here
+        /// matches `SEClay_ElementId::id` of the element, and no string is copied or allocated to look one up.
+        [[nodiscard]] u32 element_key(string_view id) noexcept { return SEClay_GetElementId(SEClay_String::from_view(id)).id; }
+        [[nodiscard]] u32 element_key(const UString &id) noexcept { return element_key(id.cpp_string_view()); }
+    } // namespace
     /// One horizontal text-decoration line of `thickness` starting at (`x`, `top`): solid, double (two thirds-thick lines), dashed or dotted.
     inline void append_text_decoration_line(vector<QuadDraw> &out, f32 x, f32 top, f32 length, f32 thickness, BorderLineStyle style,
                                             const glm::vec4 &color, const RHI::Rect2D &scissor, const PaintKey &paint) {
@@ -337,13 +345,16 @@ namespace SFT::UI {
         ///
         /// @return Returns the value converted to clay declaration representation.
         /// @note This function does not throw exceptions.
-        [[nodiscard]] SEClay_ElementDeclaration to_clay_declaration(const ElementDecl &decl, i32 z) noexcept {
+        [[nodiscard]] SEClay_ElementDeclaration to_clay_declaration(const ElementDecl &decl, i32 z, i16 floating_z) noexcept {
             SEClay_ElementDeclaration result{};
             result.layout.sizing = SEClay_Sizing{
                 .width = to_clay_sizing_axis(decl.sizing.width),
                 .height = to_clay_sizing_axis(decl.sizing.height),
             };
             result.layout.padding = SEClay_Padding{decl.padding.left, decl.padding.right, decl.padding.top, decl.padding.bottom};
+            if (decl.aspect_ratio > 0.0f) {
+                result.aspectRatio = SEClay_AspectRatioElementConfig{.aspectRatio = decl.aspect_ratio};
+            }
             if (decl.inset_for_corners) {
                 const f32 tl = corner_content_inset(decl.corner_radius.top_left, decl.corner_shapes.top_left);
                 const f32 tr = corner_content_inset(decl.corner_radius.top_right, decl.corner_shapes.top_right);
@@ -399,7 +410,7 @@ namespace SFT::UI {
                     .offset = SEClay_Vector2{.x = decl.floating.offset.x, .y = decl.floating.offset.y},
                     .expand = SEClay_Dimensions{},
                     .parentId = parent_id,
-                    .zIndex = decl.floating.z_index,
+                    .zIndex = floating_z,
                     .attachPoints = SEClay_FloatingAttachPoints{
                         .element = to_clay_attach_point(decl.floating.element_attach_point),
                         .parent = to_clay_attach_point(decl.floating.parent_attach_point),
@@ -407,7 +418,8 @@ namespace SFT::UI {
                     .pointerCaptureMode = decl.floating.capture_pointer ? SEClay_PointerCaptureMode::Capture
                                                                         : SEClay_PointerCaptureMode::Passthrough,
                     .attachTo = attach_to,
-                    .clipTo = decl.floating.clip_to == FloatingClipTo::AttachedParent
+                    .clipTo = (decl.floating.clip_to == FloatingClipTo::AttachedParent ||
+                               (decl.floating.clip_to == FloatingClipTo::Auto && attach_to == SEClay_FloatingAttachToElement::Parent))
                                  ? SEClay_FloatingClipToElement::AttachedParent
                                  : SEClay_FloatingClipToElement::None,
                 };
@@ -447,6 +459,7 @@ namespace SFT::UI {
                 case TextWrapMode::Words: return SEClay_TextElementConfigWrapMode::Words;
                 case TextWrapMode::Newlines: return SEClay_TextElementConfigWrapMode::Newlines;
                 case TextWrapMode::None: return SEClay_TextElementConfigWrapMode::None;
+                case TextWrapMode::Anywhere: return SEClay_TextElementConfigWrapMode::Anywhere;
             }
             return SEClay_TextElementConfigWrapMode::Words;
         }
@@ -940,10 +953,9 @@ namespace SFT::UI {
                     continue;
                 }
                 std::string label;
-                for (const string &name : current_frame_ids_) {
-                    const SEClay_ElementId candidate = SEClay_GetElementId(SEClay_String::from_view(name));
-                    if (candidate.id == entry.id) {
-                        label = name;
+                for (const FrameIds::Entry &candidate : current_frame_ids_.entries) {
+                    if (candidate.key == entry.id) {
+                        label = std::string{current_frame_ids_.name_of(candidate)};
                         break;
                     }
                 }
@@ -1039,6 +1051,36 @@ namespace SFT::UI {
         pointer_released_this_frame_ = pointer.released || (!pointer.down && was_down);
         pointer_cancelled_this_frame_ = pointer.cancelled;
         pointer_down_ = pointer.down;
+        click_count_ = pointer.click_count != 0 ? pointer.click_count : u8{1};
+        if (pointer_pressed_this_frame_) {
+            ++press_serial_;
+        }
+        delta_seconds_ = std::max(delta_seconds, 0.0f);
+        ++frame_counter_;
+
+        // A drag that ended last frame has been acted on by now.
+        if (drag_ended_) {
+            drag_phase_ = DragPhase::None;
+            drag_ended_ = false;
+            drag_dropped_ = false;
+        }
+        if (drag_phase_ != DragPhase::None) {
+            if (pointer_cancelled_this_frame_) {
+                drag_phase_ = DragPhase::None;
+            } else if (pointer_released_this_frame_ || !pointer_down_) {
+                if (drag_phase_ == DragPhase::Active) {
+                    drag_ended_ = true;
+                    drag_dropped_ = true;
+                } else {
+                    drag_phase_ = DragPhase::None;
+                }
+            } else if (drag_phase_ == DragPhase::Armed) {
+                const glm::vec2 moved = pointer_position_ - drag_start_;
+                if (glm::dot(moved, moved) > drag_threshold_ * drag_threshold_) {
+                    drag_phase_ = DragPhase::Active;
+                }
+            }
+        }
         SEClay_SetPointerState(SEClay_Vector2{.x = pointer_position_.x, .y = pointer_position_.y}, pointer.down);
 
 
@@ -1100,23 +1142,24 @@ namespace SFT::UI {
         note_call_site(site);
         set_current();
         if (!decl.id.empty()) {
-            current_frame_ids_.push_back(decl.id.cpp_string());
+            current_frame_ids_.add(element_key(decl.id), decl.id.cpp_string_view());
         }
         update_desired_cursor(decl);
 
 
         const i32 effective_z = decl.z != 0 ? decl.z : z_stack_.back().z;
-        z_stack_.push_back(ZFrame{effective_z});
+        const i16 element_floating_z = floating_z(decl); // before the push: the parent's frame is still on top
+        z_stack_.push_back(ZFrame{effective_z, element_floating_z});
         SEClay__OpenElement();
-        SEClay_ElementDeclaration declaration = to_clay_declaration(decl, effective_z);
+        SEClay_ElementDeclaration declaration = to_clay_declaration(decl, effective_z, element_floating_z);
         if (decl.clip.horizontal || decl.clip.vertical) {
 
 
             if (!decl.id.empty()) {
-                current_frame_clip_ids_.push_back(decl.id.cpp_string());
-                const auto cached = last_frame_scroll_offsets_.find(decl.id.cpp_string());
-                if (cached != last_frame_scroll_offsets_.end()) {
-                    declaration.clip.childOffset = SEClay_Vector2{.x = cached->second.x, .y = cached->second.y};
+                const u32 clip_key = element_key(decl.id);
+                current_frame_clip_ids_.push_back(clip_key);
+                if (const glm::vec2 *cached = last_frame_scroll_offsets_.find(clip_key)) {
+                    declaration.clip.childOffset = SEClay_Vector2{.x = cached->x, .y = cached->y};
                 }
             } else {
 
@@ -1127,7 +1170,7 @@ namespace SFT::UI {
         const std::shared_ptr<const UiEffect> effect = resolve_effect(decl);
         declaration.custom.effectData = const_cast<UiEffect *>(effect.get());
         if (decl.border_edges) {
-            // The edges are read when the frame is finished; storage keeps them alive until then. The single colour only has to be visible so the
+            // The edges are read when the frame is finished; storage keeps them alive until then. The single color only has to be visible so the
             // layout emits a Border command at all.
             border_edges_storage_.push_back(decl.border_edges);
             declaration.border.edgeData = decl.border_edges.get();
@@ -1136,6 +1179,18 @@ namespace SFT::UI {
         SEClay__ConfigureOpenElement(declaration);
         record_hit(decl, effect.get());
         return ElementScope{context_, &z_stack_};
+    }
+
+    i16 Context::floating_z(const ElementDecl &decl) const noexcept {
+        const i16 inherited = z_stack_.back().float_z;
+        if (decl.floating.attach_to == FloatingAttachTo::None) {
+            return inherited; // not floating itself: its floating children inherit the nearest floating ancestor's
+        }
+        if (decl.floating.attach_to != FloatingAttachTo::Parent) {
+            return decl.floating.z_index; // attached to the root or another element: the z is absolute
+        }
+        const i32 sum = static_cast<i32>(inherited) + static_cast<i32>(decl.floating.z_index);
+        return static_cast<i16>(std::clamp<i32>(sum, std::numeric_limits<i16>::min(), std::numeric_limits<i16>::max()));
     }
 
     /// Performs the text operation for `UI` using the supplied arguments.
@@ -1155,8 +1210,11 @@ namespace SFT::UI {
 
 
         SEClay_TextElementConfig text_config = to_clay_text_config(style, z_stack_.back());
-        if (style.decoration.lines != TextDecorationLine::None || style.shadow.enabled) {
-            text_extras_.push_back(TextExtras{.decoration = style.decoration, .shadow = style.shadow});
+        if (style.decoration.lines != TextDecorationLine::None || style.shadow.enabled || style.synthetic_bold || style.synthetic_italic) {
+            text_extras_.push_back(TextExtras{.decoration = style.decoration,
+                                              .shadow = style.shadow,
+                                              .synthetic_bold = style.synthetic_bold,
+                                              .synthetic_italic = style.synthetic_italic});
             text_config.userData = pack_text_user_data(z_stack_.back(), text_extras_.size());
         }
         SEClay_TextElementConfig *config = SEClay__StoreTextElementConfig(text_config);
@@ -1257,13 +1315,13 @@ namespace SFT::UI {
         note_call_site(site);
         set_current();
         if (!decl.id.empty()) {
-            current_frame_ids_.push_back(decl.id.cpp_string());
+            current_frame_ids_.add(element_key(decl.id), decl.id.cpp_string_view());
         }
         update_desired_cursor(decl);
         image_storage_.push_back(ImageRef{.texture = texture, .sampling = sampling, .fit = fit});
         ImageRef *stored = &image_storage_.back();
         const i32 effective_z = decl.z != 0 ? decl.z : z_stack_.back().z;
-        SEClay_ElementDeclaration declaration = to_clay_declaration(decl, effective_z);
+        SEClay_ElementDeclaration declaration = to_clay_declaration(decl, effective_z, floating_z(decl));
         const std::shared_ptr<const UiEffect> effect = resolve_effect(decl);
         declaration.custom.effectData = const_cast<UiEffect *>(effect.get());
         declaration.image = SEClay_ImageElementConfig{.imageData = stored};
@@ -1291,7 +1349,7 @@ namespace SFT::UI {
     void Context::stroke_paths(const ElementDecl &decl, std::span<const StrokePath> paths) {
         set_current();
         if (!decl.id.empty()) {
-            current_frame_ids_.push_back(decl.id.cpp_string());
+            current_frame_ids_.add(element_key(decl.id), decl.id.cpp_string_view());
         }
         update_desired_cursor(decl);
         stroke_storage_.push_back(StrokePolylineData{
@@ -1299,7 +1357,7 @@ namespace SFT::UI {
         });
         StrokePolylineData *stored = &stroke_storage_.back();
         const i32 effective_z = decl.z != 0 ? decl.z : z_stack_.back().z;
-        SEClay_ElementDeclaration declaration = to_clay_declaration(decl, effective_z);
+        SEClay_ElementDeclaration declaration = to_clay_declaration(decl, effective_z, floating_z(decl));
         const std::shared_ptr<const UiEffect> effect = resolve_effect(decl);
         declaration.custom.effectData = const_cast<UiEffect *>(effect.get());
         declaration.custom.customData = stored; // not `custom = {...}`: that would drop a declared effect
@@ -1330,7 +1388,7 @@ namespace SFT::UI {
     void Context::fill_quads(const ElementDecl &decl, std::span<const FillQuad> quads) {
         set_current();
         if (!decl.id.empty()) {
-            current_frame_ids_.push_back(decl.id.cpp_string());
+            current_frame_ids_.add(element_key(decl.id), decl.id.cpp_string_view());
         }
         update_desired_cursor(decl);
         fill_storage_.push_back(FillQuadListData{
@@ -1338,7 +1396,7 @@ namespace SFT::UI {
         });
         FillQuadListData *stored = &fill_storage_.back();
         const i32 effective_z = decl.z != 0 ? decl.z : z_stack_.back().z;
-        SEClay_ElementDeclaration declaration = to_clay_declaration(decl, effective_z);
+        SEClay_ElementDeclaration declaration = to_clay_declaration(decl, effective_z, floating_z(decl));
         const std::shared_ptr<const UiEffect> effect = resolve_effect(decl);
         declaration.custom.effectData = const_cast<UiEffect *>(effect.get());
         declaration.custom.customData = stored; // not `custom = {...}`: that would drop a declared effect
@@ -1357,7 +1415,7 @@ namespace SFT::UI {
     void Context::fill_sectors(const ElementDecl &decl, std::span<const Sector> sectors) {
         set_current();
         if (!decl.id.empty()) {
-            current_frame_ids_.push_back(decl.id.cpp_string());
+            current_frame_ids_.add(element_key(decl.id), decl.id.cpp_string_view());
         }
         update_desired_cursor(decl);
         sector_storage_.push_back(SectorListData{
@@ -1365,7 +1423,7 @@ namespace SFT::UI {
         });
         SectorListData *stored = &sector_storage_.back();
         const i32 effective_z = decl.z != 0 ? decl.z : z_stack_.back().z;
-        SEClay_ElementDeclaration declaration = to_clay_declaration(decl, effective_z);
+        SEClay_ElementDeclaration declaration = to_clay_declaration(decl, effective_z, floating_z(decl));
         const std::shared_ptr<const UiEffect> effect = resolve_effect(decl);
         declaration.custom.effectData = const_cast<UiEffect *>(effect.get());
         declaration.custom.customData = stored; // not `custom = {...}`: that would drop a declared effect
@@ -1388,7 +1446,7 @@ namespace SFT::UI {
                                 f32 feather_px, const CustomShaderRef &shader) {
         set_current();
         if (!decl.id.empty()) {
-            current_frame_ids_.push_back(decl.id.cpp_string());
+            current_frame_ids_.add(element_key(decl.id), decl.id.cpp_string_view());
         }
         update_desired_cursor(decl);
         custom_stroke_storage_.push_back(CustomStrokeElementData{
@@ -1399,7 +1457,7 @@ namespace SFT::UI {
         });
         CustomStrokeElementData *stored = &custom_stroke_storage_.back();
         const i32 effective_z = decl.z != 0 ? decl.z : z_stack_.back().z;
-        SEClay_ElementDeclaration declaration = to_clay_declaration(decl, effective_z);
+        SEClay_ElementDeclaration declaration = to_clay_declaration(decl, effective_z, floating_z(decl));
         const std::shared_ptr<const UiEffect> effect = resolve_effect(decl);
         declaration.custom.effectData = const_cast<UiEffect *>(effect.get());
         declaration.custom.customData = stored; // not `custom = {...}`: that would drop a declared effect
@@ -1420,21 +1478,22 @@ namespace SFT::UI {
         note_call_site(site);
         set_current();
         if (!decl.id.empty()) {
-            current_frame_ids_.push_back(decl.id.cpp_string());
+            current_frame_ids_.add(element_key(decl.id), decl.id.cpp_string_view());
         }
         update_desired_cursor(decl);
         custom_storage_.push_back(shader);
         CustomShaderRef *stored = &custom_storage_.back();
         const i32 effective_z = decl.z != 0 ? decl.z : z_stack_.back().z;
-        z_stack_.push_back(ZFrame{effective_z});
+        const i16 element_floating_z = floating_z(decl); // before the push: the parent's frame is still on top
+        z_stack_.push_back(ZFrame{effective_z, element_floating_z});
         SEClay__OpenElement();
-        SEClay_ElementDeclaration declaration = to_clay_declaration(decl, effective_z);
+        SEClay_ElementDeclaration declaration = to_clay_declaration(decl, effective_z, element_floating_z);
         if (decl.clip.horizontal || decl.clip.vertical) {
             declaration.clip.childOffset = SEClay_GetScrollOffset();
         }
         declaration.custom.customData = stored; // not `custom = {...}`: that would drop a declared effect
         if (decl.border_edges) {
-            // The edges are read when the frame is finished; storage keeps them alive until then. The single colour only has to be visible so the
+            // The edges are read when the frame is finished; storage keeps them alive until then. The single color only has to be visible so the
             // layout emits a Border command at all.
             border_edges_storage_.push_back(decl.border_edges);
             declaration.border.edgeData = decl.border_edges.get();
@@ -1461,7 +1520,7 @@ namespace SFT::UI {
                                          .solid = true,
                                          .effect = effect});
         if (!decl.id.empty()) {
-            hit_record_by_id_.insert_or_assign(decl.id.cpp_string(), index);
+            hit_record_by_id_.insert_or_assign(element_key(decl.id), index);
         }
     }
 
@@ -1540,7 +1599,7 @@ namespace SFT::UI {
                                                   effect != nullptr,
                                          .effect = effect});
         if (!decl.id.empty()) {
-            hit_record_by_id_.insert_or_assign(decl.id.cpp_string(), index);
+            hit_record_by_id_.insert_or_assign(element_key(decl.id), index);
         }
     }
 
@@ -1678,11 +1737,11 @@ namespace SFT::UI {
         if (last_frame_hits_.empty()) {
             return std::nullopt;
         }
-        const auto found = last_frame_hit_by_id_.find(id.cpp_string());
-        if (found == last_frame_hit_by_id_.end() || !last_frame_hits_[static_cast<usize>(found->second)].shaped_ancestry) {
+        const i32 *found = last_frame_hit_by_id_.find(element_key(id));
+        if (found == nullptr || !last_frame_hits_[static_cast<usize>(*found)].shaped_ancestry) {
             return std::nullopt;
         }
-        const i32 target = found->second;
+        const i32 target = *found;
         if (!hit_laid_out(target, point)) {
             return false;
         }
@@ -1765,8 +1824,8 @@ namespace SFT::UI {
         if (id.empty()) {
             return std::nullopt;
         }
-        const auto found = last_frame_bounds_.find(id.cpp_string());
-        return found != last_frame_bounds_.end() ? std::optional<ElementBounds>{found->second} : std::nullopt;
+        const LaidOutElement *found = last_frame_bounds_.find(element_key(id));
+        return found != nullptr ? std::optional<ElementBounds>{found->box} : std::nullopt;
     }
 
     /// Attempts to capture pointer without requiring normal failure to be exceptional.
@@ -1817,7 +1876,7 @@ namespace SFT::UI {
     /// @return Returns the value produced by the operation.
     /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
     void Context::focus(const UString &id) {
-        if (!id.empty()) {
+        if (!id.empty() && focused_id_ != id.cpp_string_view()) {
             focused_id_ = id.cpp_string();
         }
     }
@@ -1851,13 +1910,266 @@ namespace SFT::UI {
     bool Context::pointer_over_any() const noexcept {
 
 
-        for (const auto &[id, bounds] : last_frame_bounds_) {
-            (void)bounds;
-            if (hovered(UString{id})) {
-                return true;
+        // The layout engine already knows what the pointer is over; only the elements the application named (the ones with bounds
+        // here) count, and a shaped one (a transform, clip shape or mask) still answers to its own hit test.
+        set_current();
+        const SEClay_ElementIdArray over = SEClay_GetPointerOverIds();
+        for (i32 i = 0; i < over.length; ++i) {
+            const u32 key = over.internalArray[i].id;
+            if (!last_frame_bounds_.contains(key)) {
+                continue;
             }
+            if (!last_frame_hits_.empty()) {
+                const i32 *record = last_frame_hit_by_id_.find(key);
+                if (record != nullptr && last_frame_hits_[static_cast<usize>(*record)].shaped_ancestry &&
+                    !hit_laid_out(*record, pointer_position_)) {
+                    continue;
+                }
+            }
+            return true;
         }
         return false;
+    }
+
+    Context::Proximity Context::proximity(const UString &id, f32 margin, const UString &container_id) const noexcept {
+        const std::optional<ElementBounds> box = element_bounds(id);
+        if (!box.has_value()) {
+            return Proximity::Unknown;
+        }
+        const auto near_rect = [&](glm::vec2 position, glm::vec2 size) {
+            return box->position.x < position.x + size.x + margin && box->position.x + box->size.x > position.x - margin &&
+                   box->position.y < position.y + size.y + margin && box->position.y + box->size.y > position.y - margin;
+        };
+        if (!near_rect(glm::vec2{0.0f}, layout_size_)) {
+            return Proximity::Far;
+        }
+        if (!container_id.empty()) {
+            const std::optional<ElementBounds> container = element_bounds(container_id);
+            if (container.has_value() && !near_rect(container->position, container->size)) {
+                return Proximity::Far;
+            }
+        }
+        return Proximity::Near;
+    }
+
+    bool Context::is_new(const UString &id) const noexcept {
+        return !id.empty() && !last_frame_bounds_.contains(element_key(id));
+    }
+
+    glm::vec2 Context::measure_text_wrapped(const TextStyle &style, string_view utf8_content, f32 max_width) {
+        const f32 line_height = style.line_height > 0 ? static_cast<f32>(style.line_height) : std::max(measure_text(style, "Ag").y, 1.0f);
+        if (style.wrap_mode == TextWrapMode::None || !(max_width > 0.0f)) {
+            const glm::vec2 whole = measure_text(style, utf8_content);
+            return {whole.x, std::max(whole.y, line_height)};
+        }
+        const f32 space = measure_text(style, " ").x;
+        const bool at_width = style.wrap_mode != TextWrapMode::Newlines;
+        f32 widest = 0.0f;
+        u32 lines = 0;
+        usize paragraph_start = 0;
+        while (paragraph_start <= utf8_content.size()) {
+            const usize paragraph_end = std::min(utf8_content.find('\n', paragraph_start), utf8_content.size());
+            const string_view paragraph = utf8_content.substr(paragraph_start, paragraph_end - paragraph_start);
+            f32 line_width = 0.0f;
+            bool line_has_word = false;
+            usize at = 0;
+            const auto end_line = [&]() {
+                widest = std::max(widest, line_width);
+                ++lines;
+                line_width = 0.0f;
+                line_has_word = false;
+            };
+            while (at <= paragraph.size()) {
+                const usize word_end = std::min(paragraph.find(' ', at), paragraph.size());
+                string_view word = paragraph.substr(at, word_end - at);
+                f32 word_width = measure_text(style, word).x;
+                if (at_width && line_has_word && line_width + word_width > max_width) {
+                    end_line();
+                }
+                if (at_width && word_width > max_width && style.wrap_mode == TextWrapMode::Anywhere) {
+                    // A word wider than the line: whole characters per line until the rest fits.
+                    while (word_width > max_width && word.size() > 1) {
+                        usize take = 1;
+                        while (take < word.size() && (static_cast<unsigned char>(word[take]) & 0xC0) == 0x80) {
+                            ++take;
+                        }
+                        usize best = take;
+                        while (take < word.size()) {
+                            usize next = take + 1;
+                            while (next < word.size() && (static_cast<unsigned char>(word[next]) & 0xC0) == 0x80) {
+                                ++next;
+                            }
+                            if (measure_text(style, word.substr(0, next)).x > max_width) {
+                                break;
+                            }
+                            best = take = next;
+                        }
+                        if (line_has_word) {
+                            end_line();
+                        }
+                        line_width = measure_text(style, word.substr(0, best)).x;
+                        line_has_word = true;
+                        end_line();
+                        word = word.substr(best);
+                        word_width = measure_text(style, word).x;
+                    }
+                }
+                line_width += word_width + (word_end < paragraph.size() ? space : 0.0f);
+                line_has_word = true;
+                if (word_end >= paragraph.size()) {
+                    break;
+                }
+                at = word_end + 1;
+            }
+            end_line();
+            if (paragraph_end >= utf8_content.size()) {
+                break;
+            }
+            paragraph_start = paragraph_end + 1;
+        }
+        return {widest, line_height * static_cast<f32>(std::max(lines, 1u))};
+    }
+
+    string Context::ellipsize(const TextStyle &style, string_view utf8_content, f32 max_width) {
+        if (measure_text(style, utf8_content).x <= max_width) {
+            return string{utf8_content};
+        }
+        constexpr string_view mark = "\xE2\x80\xA6"; // U+2026
+        // The most whole characters that fit with the mark after them (binary search over character boundaries).
+        usize lo = 0;
+        usize hi = utf8_content.size();
+        const auto fits = [&](usize bytes) {
+            string candidate{utf8_content.substr(0, bytes)};
+            candidate.append(mark);
+            return measure_text(style, candidate).x <= max_width;
+        };
+        while (lo < hi) {
+            usize mid = (lo + hi + 1) / 2;
+            while (mid > lo && (static_cast<unsigned char>(utf8_content[mid]) & 0xC0) == 0x80) {
+                --mid;
+            }
+            if (mid <= lo) {
+                break;
+            }
+            if (fits(mid)) {
+                lo = mid;
+            } else {
+                hi = mid - 1;
+            }
+        }
+        string result{utf8_content.substr(0, lo)};
+        result.append(mark);
+        return result;
+    }
+
+    void Context::set_scroll_follow_end(const UString &id, bool follow) {
+        if (id.empty()) {
+            return;
+        }
+        const u32 key = element_key(id);
+        FollowEnd *existing = follow_end_.find(key);
+        if (existing != nullptr) {
+            existing->active = follow;
+        } else if (follow) {
+            follow_end_.insert_or_assign(key, FollowEnd{.last_min = 0.0f, .active = true});
+        }
+    }
+
+    void Context::drag_source(const UString &id, u64 payload) noexcept {
+        if (id.empty()) {
+            return;
+        }
+        const u32 key = element_key(id);
+        if (drag_phase_ == DragPhase::None && clicked(id)) {
+            drag_phase_ = DragPhase::Armed;
+            drag_source_key_ = key;
+            drag_start_ = pointer_press_position_;
+            drag_payload_ = payload;
+        } else if (drag_phase_ != DragPhase::None && drag_source_key_ == key) {
+            drag_payload_ = payload; // the source may update what it carries while the drag runs
+        }
+    }
+
+    bool Context::dragging(const UString &id) const noexcept {
+        return drag_phase_ == DragPhase::Active && !id.empty() && drag_source_key_ == element_key(id);
+    }
+
+    Context::DragInfo Context::drag() const noexcept {
+        if (drag_phase_ != DragPhase::Active) {
+            return DragInfo{};
+        }
+        return DragInfo{.active = true,
+                        .dropped = drag_dropped_,
+                        .payload = drag_payload_,
+                        .start = drag_start_,
+                        .position = pointer_position_,
+                        .delta = pointer_position_ - drag_start_};
+    }
+
+    Context::DropInfo Context::drop_target(const UString &id) const noexcept {
+        DropInfo info;
+        if (drag_phase_ != DragPhase::Active || id.empty()) {
+            return info;
+        }
+        const std::optional<ElementBounds> bounds = element_bounds(id);
+        if (!bounds.has_value() || !hovered(id)) {
+            return info;
+        }
+        info.over = true;
+        info.dropped = drag_dropped_;
+        info.payload = drag_payload_;
+        info.local = pointer_position_ - bounds->position;
+        info.fraction = glm::vec2{bounds->size.x > 0.0f ? info.local.x / bounds->size.x : 0.0f,
+                                  bounds->size.y > 0.0f ? info.local.y / bounds->size.y : 0.0f};
+        return info;
+    }
+
+    glm::vec4 Context::tween_lane(u32 key, glm::vec4 target, f32 duration, EasingFn easing) noexcept {
+        if (easing == nullptr) {
+            easing = &Easing::cubic_out;
+        }
+        TweenState *state = tweens_.find(key);
+        if (state == nullptr) {
+            // Nothing animates in from nowhere: the first value is the target.
+            state = &tweens_.insert_or_assign(key, TweenState{.from = target, .target = target, .easing = easing, .duration = duration});
+            state->touched_frame = frame_counter_;
+            return target;
+        }
+        const auto current = [&]() {
+            const f32 t = state->duration > 0.0f ? std::clamp(state->elapsed / state->duration, 0.0f, 1.0f) : 1.0f;
+            return state->from + (state->target - state->from) * state->easing(t);
+        };
+        // A tween not asked for last frame went stale: restart at the target instead of resuming a long-finished animation.
+        if (state->touched_frame + 1 < frame_counter_) {
+            *state = TweenState{.from = target, .target = target, .easing = easing, .duration = duration, .touched_frame = frame_counter_};
+            return target;
+        }
+        if (state->target != target) {
+            state->from = current();
+            state->target = target;
+            state->elapsed = 0.0f;
+            state->easing = easing;
+            state->duration = duration;
+        } else if (state->touched_frame != frame_counter_) {
+            state->elapsed += delta_seconds_;
+        }
+        // Several asks in one frame share the clock: only the first advances it.
+        state->touched_frame = frame_counter_;
+        state->active = state->elapsed < state->duration && state->from != state->target;
+        return state->elapsed >= state->duration ? state->target : current();
+    }
+
+    f32 Context::tween(const UString &id, f32 target, f32 duration, EasingFn easing) noexcept {
+        return tween_lane(element_key(id), glm::vec4{target, 0.0f, 0.0f, 0.0f}, duration, easing).x;
+    }
+
+    glm::vec4 Context::tween(const UString &id, glm::vec4 target, f32 duration, EasingFn easing) noexcept {
+        return tween_lane(element_key(id), target, duration, easing);
+    }
+
+    bool Context::tween_active(const UString &id) const noexcept {
+        const TweenState *state = tweens_.find(element_key(id));
+        return state != nullptr && state->active;
     }
 
     /// Performs the clicked outside operation for `UI` using the supplied arguments.
@@ -1867,7 +2179,20 @@ namespace SFT::UI {
     /// @return Returns the value produced by the operation.
     /// @note This function does not throw exceptions.
     bool Context::clicked_outside(const UString &id) const noexcept {
-        return pointer_pressed_this_frame_ && !clicked(id);
+        if (!pointer_pressed_this_frame_) {
+            return false;
+        }
+        // Not laid out yet: the element is being opened this very frame, by the click that is arriving. It cannot be "outside" of
+        // something that did not exist when the click began.
+        const LaidOutElement *known = last_frame_bounds_.find(element_key(id));
+        if (known == nullptr) {
+            return false;
+        }
+        // Born under this very press (it appeared a frame after the click that opened it, or later in the same press): same click.
+        if (known->born_press >= press_serial_) {
+            return false;
+        }
+        return !clicked(id);
     }
 
     namespace {
@@ -1984,8 +2309,8 @@ namespace SFT::UI {
         }
 
 
-        last_frame_scroll_offsets_.insert_or_assign(
-            container_id.cpp_string(), glm::vec2{scroll.scrollPosition->x, scroll.scrollPosition->y});
+        last_frame_scroll_offsets_.insert_or_assign(element_key(container_id),
+                                                    glm::vec2{scroll.scrollPosition->x, scroll.scrollPosition->y});
         return true;
     }
 
@@ -2070,7 +2395,11 @@ namespace SFT::UI {
                                      vector<PaintKey> &out_paint, const RHI::Rect2D &scissor, const PaintKey &paint,
                                      const CachedShape &shape, u16 font_size, glm::vec4 color, glm::vec2 origin,
                                      unordered_map<OutlineCacheKey, Text::GlyphOutline, OutlineCacheKeyHash> &outline_cache,
-                                     Text::RasterPreference raster_preference) {
+                                     Text::RasterPreference raster_preference, bool synthetic_bold = false, bool synthetic_italic = false) {
+            // Synthesized faces: bold thickens each glyph by about 3.5% of the size on a side (a real bold face is about 10-15% heavier in
+            // stem width, which is what the two edges together add up to); italic leans about 12 degrees, like a typical oblique.
+            const f32 embolden_px = synthetic_bold ? static_cast<f32>(font_size) * 0.035f : 0.0f;
+            const f32 oblique = synthetic_italic ? 0.21f : 0.0f;
             if (shape.fonts == nullptr || shape.fonts->primary == nullptr) {
                 return;
             }
@@ -2111,6 +2440,8 @@ namespace SFT::UI {
                         .format = glyph.is_color ? Text::RasterFormat::Color : Text::select_raster_format(static_cast<f32>(font_size), raster_preference),
                         .outline = outline,
                         .font = glyph_font,
+                        .embolden_px = embolden_px,
+                        .oblique = oblique,
                     });
                     out_scissors.push_back(scissor);
                     out_paint.push_back(paint);
@@ -2128,7 +2459,11 @@ namespace SFT::UI {
     ///
     /// @return Returns the current finish frame value.
     /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
-    FrameSnapshot Context::finish_frame(std::source_location site) {
+    FrameSnapshot Context::finish_frame(std::source_location site) { return finish_frame_impl(site, true); }
+
+    void Context::discard_frame(std::source_location site) { (void)finish_frame_impl(site, false); }
+
+    FrameSnapshot Context::finish_frame_impl(std::source_location site, bool build_snapshot) {
         note_call_site(site);
         set_current();
         FrameSnapshot snapshot;
@@ -2153,31 +2488,79 @@ namespace SFT::UI {
             }
         }
 
-        unordered_map<string, ElementBounds> completed_bounds;
+        // Rebuilt in place from the previous table's storage: ids that were laid out last frame keep the press serial they were born
+        // under; new ones are born under the current press, so the click that opened them is not "outside" of them.
+        IdTable<LaidOutElement> completed_bounds = std::move(spare_bounds_);
+        completed_bounds.clear();
         completed_bounds.reserve(current_frame_ids_.size());
-        for (const string &id : current_frame_ids_) {
-            const SEClay_ElementId element_id = SEClay_GetElementId(SEClay_String::from_view(id));
-            const SEClay_ElementData data = SEClay_GetElementData(element_id);
+        for (const FrameIds::Entry &id : current_frame_ids_.entries) {
+            const SEClay_ElementData data = SEClay_GetElementData(SEClay_ElementId{.id = id.key});
             if (data.found) {
-                completed_bounds.insert_or_assign(id, ElementBounds{
-                    .position = {data.boundingBox.x, data.boundingBox.y},
-                    .size = {data.boundingBox.width, data.boundingBox.height},
+                const LaidOutElement *before = last_frame_bounds_.find(id.key);
+                completed_bounds.insert_or_assign(id.key, LaidOutElement{
+                    .box = ElementBounds{
+                        .position = {data.boundingBox.x, data.boundingBox.y},
+                        .size = {data.boundingBox.width, data.boundingBox.height},
+                    },
+                    .born_press = before != nullptr ? before->born_press : press_serial_,
                 });
             }
         }
 
 
-        unordered_map<string, glm::vec2> completed_scroll_offsets;
+        // Pin followed containers to their end when they were at it and their content has grown since.
+        follow_end_.for_each([&](u32 key, FollowEnd &follow) {
+            if (!follow.active) {
+                return;
+            }
+            const SEClay_ScrollContainerData scroll = SEClay_GetScrollContainerData(SEClay_ElementId{.id = key});
+            if (!scroll.found || scroll.scrollPosition == nullptr || !scroll.config.vertical) {
+                return;
+            }
+            const f32 end = std::min(0.0f, scroll.scrollContainerDimensions.height - scroll.contentDimensions.height);
+            const bool was_at_end = scroll.scrollPosition->y <= follow.last_min + 1.0f;
+            if (was_at_end && std::abs(scroll.scrollPosition->y - end) > 0.5f) {
+                scroll.scrollPosition->y = end;
+                relayout_requested_ = true;
+            }
+            follow.last_min = end;
+        });
+
+        // The scroll offsets of the clip elements declared this frame, rebuilt in place.
+        IdTable<glm::vec2> completed_scroll_offsets = std::move(spare_scroll_offsets_);
+        completed_scroll_offsets.clear();
         completed_scroll_offsets.reserve(current_frame_clip_ids_.size());
-        for (const string &id : current_frame_clip_ids_) {
-            const SEClay_ElementId element_id = SEClay_GetElementId(SEClay_String::from_view(id));
-            const SEClay_ScrollContainerData scroll = SEClay_GetScrollContainerData(element_id);
+        for (const u32 key : current_frame_clip_ids_) {
+            const SEClay_ScrollContainerData scroll = SEClay_GetScrollContainerData(SEClay_ElementId{.id = key});
             if (scroll.found && scroll.scrollPosition != nullptr) {
-                completed_scroll_offsets.insert_or_assign(id, glm::vec2{scroll.scrollPosition->x, scroll.scrollPosition->y});
+                completed_scroll_offsets.insert_or_assign(key, glm::vec2{scroll.scrollPosition->x, scroll.scrollPosition->y});
             }
         }
+        spare_scroll_offsets_ = std::move(last_frame_scroll_offsets_);
         last_frame_scroll_offsets_ = std::move(completed_scroll_offsets);
+        spare_bounds_ = std::move(last_frame_bounds_);
         last_frame_bounds_ = std::move(completed_bounds);
+
+        // Tweens nobody asked for this frame are gone (their next ask starts at its target); the rest tell whether anything still moves.
+        {
+            bool stale = false;
+            u32 moving = 0;
+            tweens_.for_each([&](u32, const TweenState &state) {
+                stale = stale || state.touched_frame != frame_counter_;
+                moving += (state.touched_frame == frame_counter_ && state.active) ? 1u : 0u;
+            });
+            if (stale) {
+                IdTable<TweenState> kept;
+                kept.reserve(tweens_.size());
+                tweens_.for_each([&](u32 key, const TweenState &state) {
+                    if (state.touched_frame == frame_counter_) {
+                        kept.insert_or_assign(key, state);
+                    }
+                });
+                tweens_ = std::move(kept);
+            }
+            active_tweens_ = moving;
+        }
         last_frame_hits_.clear();
         last_frame_hit_by_id_.clear();
         const bool any_shape = std::ranges::any_of(hit_records_, [this](const HitRecord &record) {
@@ -2213,11 +2596,16 @@ namespace SFT::UI {
             }
             last_frame_hit_by_id_ = hit_record_by_id_;
         }
-        if (!focused_id_.empty() && !last_frame_bounds_.contains(focused_id_)) {
+        if (!focused_id_.empty() && !last_frame_bounds_.contains(element_key(string_view{focused_id_}))) {
             focused_id_.clear();
         }
-        if (!pointer_capture_id_.empty() && !last_frame_bounds_.contains(pointer_capture_id_)) {
+        if (!pointer_capture_id_.empty() && !last_frame_bounds_.contains(element_key(string_view{pointer_capture_id_}))) {
             pointer_capture_id_.clear();
+        }
+
+        if (!build_snapshot) {
+            // A layout-only pass (`discard_frame`): sizes, bounds, scroll offsets, tweens and focus are all recorded; nothing is drawn.
+            return snapshot;
         }
 
         vector<RHI::Rect2D> scissor_stack{snapshot.full_viewport_scissor_};
@@ -2329,7 +2717,7 @@ namespace SFT::UI {
                         const glm::vec2 text_origin{command.boundingBox.x, command.boundingBox.y};
                         const glm::vec4 text_color = clay_color_to_linear(data.textColor);
                         if (extras != nullptr && extras->shadow.enabled) {
-                            // Under the text: drawn first, moved by the shadow's offset (layout units), in its own colour.
+                            // Under the text: drawn first, moved by the shadow's offset (layout units), in its own color.
                             const f32 to_pixels = pixel_scale_;
                             const Foundation::Color::Linear shadow = extras->shadow.color.to_linear();
                             append_glyph_placements(snapshot.glyphs_, snapshot.glyph_scissors_, snapshot.glyph_paint_, active_scissor, paint,
@@ -2340,7 +2728,8 @@ namespace SFT::UI {
                         }
                         append_glyph_placements(snapshot.glyphs_, snapshot.glyph_scissors_, snapshot.glyph_paint_,
                                                active_scissor, paint, *shape, data.fontSize, text_color, text_origin, outline_cache_,
-                                               text_raster_preference_);
+                                               text_raster_preference_, extras != nullptr && extras->synthetic_bold,
+                                               extras != nullptr && extras->synthetic_italic);
                         if (extras != nullptr && extras->decoration.lines != TextDecorationLine::None && shape->fonts != nullptr &&
                             shape->fonts->primary != nullptr) {
                             const Text::Font &font = *shape->fonts->primary;
@@ -2636,6 +3025,9 @@ namespace SFT::UI {
         focused_id_.clear();
         current_frame_ids_.clear();
         last_frame_bounds_.clear();
+        spare_bounds_.clear();
+        tweens_.clear();
+        follow_end_.clear();
         current_frame_clip_ids_.clear();
         last_frame_scroll_offsets_.clear();
     }

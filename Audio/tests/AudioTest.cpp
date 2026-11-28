@@ -61,7 +61,7 @@ int main() {
         check(lp.magnitude_at(8000.0f, 48000.0f) < 0.05f, "low-pass rejects highs");
         Biquad notch;
         notch.set(FilterType::Notch, 48000.0f, 2000.0f, 4.0f);
-        check(notch.magnitude_at(2000.0f, 48000.0f) < 0.05f, "notch rejects its centre");
+        check(notch.magnitude_at(2000.0f, 48000.0f) < 0.05f, "notch rejects its center");
         Biquad peak;
         peak.set(FilterType::Peak, 48000.0f, 1000.0f, 1.0f, 12.0f);
         check(near(20.0f * std::log10(peak.magnitude_at(1000.0f, 48000.0f)), 12.0f, 0.3f), "peak filter reaches its gain");
@@ -137,11 +137,11 @@ int main() {
         stereo.gains(direction_from_angles(30.0f, 0.0f), 0.0f, g);
         check(g[0] > 0.99f && g[1] < 0.05f, "a source at the left speaker uses only it");
         stereo.gains(direction_from_angles(0.0f, 0.0f), 0.0f, g);
-        check(near(g[0], g[1], 0.01f) && near(g[0] * g[0] + g[1] * g[1], 1.0f, 0.01f), "centre pans equal power");
+        check(near(g[0], g[1], 0.01f) && near(g[0] * g[0] + g[1] * g[1], 1.0f, 0.01f), "center pans equal power");
 
         VbapPanner surround(five);
         surround.gains(direction_from_angles(0.0f, 0.0f), 0.0f, g);
-        check(g[2] > 0.95f && g[3] == 0.0f, "front centre goes to the centre speaker, never the LFE");
+        check(g[2] > 0.95f && g[3] == 0.0f, "front center goes to the center speaker, never the LFE");
         surround.gains(direction_from_angles(180.0f, 0.0f), 0.0f, g);
         check(g[4] > 0.5f && g[5] > 0.5f && near(g[4], g[5], 0.05f), "directly behind uses both surrounds");
 
@@ -153,7 +153,7 @@ int main() {
         check(top > 0.9f && ring < 0.1f, "straight up lands on the height speakers");
         float power = 0.0f;
         for (SFT::u32 c = 0; c < 12; ++c) power += g[c] * g[c];
-        check(near(power, 1.0f, 0.02f), "VBAP gains are power normalised");
+        check(near(power, 1.0f, 0.02f), "VBAP gains are power normalized");
     }
 
     // ---- ambisonics -------------------------------------------------------------------------------------------------
@@ -317,7 +317,7 @@ int main() {
         p.bus = music;
         engine.play(std::move(p));
         for (int i = 0; i < 6; ++i) engine.render_block();
-        check(near(std::fabs(engine.bed(0).data(0)[200]), 0.4f * 0.7071f * 0.5f, 0.02f), "2D mono centred at -3 dB, halved by the bus");
+        check(near(std::fabs(engine.bed(0).data(0)[200]), 0.4f * 0.7071f * 0.5f, 0.02f), "2D mono centered at -3 dB, halved by the bus");
     }
     {
         // Voice limit: with a single physical voice, the louder one is heard.
@@ -334,7 +334,7 @@ int main() {
         engine.play(std::move(quiet));
         engine.play(std::move(loud));
         for (int i = 0; i < 4; ++i) engine.render_block();
-        check(engine.stats().physical == 1 && engine.stats().virtualised == 1, "one voice is real, the other virtual");
+        check(engine.stats().physical == 1 && engine.stats().virtualized == 1, "one voice is real, the other virtual");
         check(std::fabs(engine.bed(0).data(0)[200]) > 0.3f, "the audible voice wins the slot");
     }
     {

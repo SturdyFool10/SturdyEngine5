@@ -16,7 +16,7 @@ namespace SFT::Audio {
 
     /// The one pull interface everything audible implements: decoded files, streaming decoders, ring sources fed from
     /// any thread, and procedural generators all look the same to the mixer, so a gunshot sample and a synthesised
-    /// engine hum share voices, buses and spatialisation.
+    /// engine hum share voices, buses and spatialization.
     class DataSource {
       public:
         virtual ~DataSource() = default;

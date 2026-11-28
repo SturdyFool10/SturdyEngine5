@@ -76,14 +76,14 @@ int main() {
     assert(hovered_at(ui, moved, {250.0f, 25.0f}));
     assert(!hovered_at(ui, moved, {50.0f, 25.0f}));
 
-    // A quarter turn about the centre (50, 25): the box now covers x 25..75, y -25..75.
+    // A quarter turn about the center (50, 25): the box now covers x 25..75, y -25..75.
     const auto rotated = UI::Effects::transform({0.0f, 0.0f}, 1.57079632679f);
     assert(hovered_at(ui, rotated, {50.0f, -10.0f}));
     assert(hovered_at(ui, rotated, {50.0f, 70.0f}));
     assert(!hovered_at(ui, rotated, {5.0f, 25.0f}));
     assert(!hovered_at(ui, rotated, {95.0f, 25.0f}));
 
-    // Scaled to double size about the centre: it covers x -50..150, y -25..75.
+    // Scaled to double size about the center: it covers x -50..150, y -25..75.
     const auto doubled = UI::Effects::transform({0.0f, 0.0f}, 0.0f, {2.0f, 2.0f});
     assert(hovered_at(ui, doubled, {-30.0f, 25.0f}));
     assert(!hovered_at(ui, doubled, {160.0f, 25.0f}));
@@ -93,10 +93,10 @@ int main() {
     assert(!inner_hovered_at(ui, moved, {5.0f, 5.0f}));
 
     // ---- Clip-path cuts the reactive area too (and its children's). ----
-    const auto circle = UI::Effects::clip_circle(20.0f, {0.5f, 0.5f}); // centred at (50, 25), 20 px radius
+    const auto circle = UI::Effects::clip_circle(20.0f, {0.5f, 0.5f}); // centered at (50, 25), 20 px radius
     assert(hovered_at(ui, circle, {50.0f, 25.0f}));
     assert(!hovered_at(ui, circle, {5.0f, 5.0f}));    // inside the box, outside the circle
-    assert(!hovered_at(ui, circle, {90.0f, 25.0f}));  // 40 px from the centre
+    assert(!hovered_at(ui, circle, {90.0f, 25.0f}));  // 40 px from the center
     // The 10x10 child sits at the box's top-left corner, outside the circle: it is cut away with it.
     assert(!inner_hovered_at(ui, circle, {5.0f, 5.0f}));
     const auto triangle_points = std::array<glm::vec2, 3>{glm::vec2{0.5f, 0.0f}, glm::vec2{1.0f, 1.0f}, glm::vec2{0.0f, 1.0f}};
@@ -127,7 +127,7 @@ int main() {
                 (probe_inside ? inside : outside) = answer;
             }
         }
-        assert(inside);    // the circle's centre, moved 200 px right
+        assert(inside);    // the circle's center, moved 200 px right
         assert(!outside);  // the old corner area, also moved: outside the circle
     }
 
@@ -241,11 +241,11 @@ int main() {
     // ---- Clipping to the element's own corners cuts the reactive area too. ----
     {
         bool corner_hovered = false;
-        bool centre_hovered = false;
+        bool center_hovered = false;
         for (int frame = 0; frame < 2; ++frame) {
-            for (const bool centre : {false, true}) {
+            for (const bool center : {false, true}) {
                 UI::PointerState state;
-                state.position = centre ? glm::vec2{50.0f, 25.0f} : glm::vec2{3.0f, 3.0f};
+                state.position = center ? glm::vec2{50.0f, 25.0f} : glm::vec2{3.0f, 3.0f};
                 ui.begin_layout(glm::vec2{400.0f, 300.0f}, state, 1.0f / 60.0f);
                 bool answer = false;
                 {
@@ -259,10 +259,10 @@ int main() {
                     answer = ui.hovered(UString{"rounded"});
                 }
                 (void)ui.finish_frame();
-                (centre ? centre_hovered : corner_hovered) = answer;
+                (center ? center_hovered : corner_hovered) = answer;
             }
         }
-        assert(centre_hovered);
+        assert(center_hovered);
         assert(!corner_hovered);
     }
 

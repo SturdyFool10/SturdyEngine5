@@ -61,7 +61,7 @@ namespace SFT::Renderer {
                                                      u32 render_width, u32 render_height, f32 near_plane,
                                                      const RenderSettings::LightingSettings &settings);
 
-    /// The sphere that bounds a light's lit volume (a spot's cone, a point's sphere): centre xyz, radius w.
+    /// The sphere that bounds a light's lit volume (a spot's cone, a point's sphere): center xyz, radius w.
     [[nodiscard]] glm::vec4 light_bounding_sphere(const ClusterLight &light) noexcept;
 
 } // namespace SFT::Renderer

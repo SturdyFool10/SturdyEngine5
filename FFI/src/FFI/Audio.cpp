@@ -227,7 +227,7 @@ SturdyResult STURDY_ABI_CALL sturdy_audio_stats(SturdyEngine engine, SturdyAudio
             return result;
         }
         const SFT::Audio::AudioStats stats = audio->engine()->stats();
-        *out_stats = SturdyAudioStats{stats.voices, stats.physical, stats.virtualised, stats.master_peak};
+        *out_stats = SturdyAudioStats{stats.voices, stats.physical, stats.virtualized, stats.master_peak};
         return STURDY_OK;
     });
 }

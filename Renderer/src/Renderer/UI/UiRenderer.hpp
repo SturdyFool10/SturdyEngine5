@@ -31,7 +31,7 @@ namespace SFT::UI {
 
 
     /// What the last `UiRenderer::prepare` built, for finding out what a UI costs (draw calls, descriptor traffic, bytes
-    /// uploaded) before deciding what to optimise.
+    /// uploaded) before deciding what to optimize.
     struct UiRenderStats {
         /// Quads, glyphs, stroke segments, sectors and custom-shader elements the frame drew after culling.
         u32 quads = 0;
@@ -190,7 +190,7 @@ namespace SFT::UI {
         static void assign_paint_groups(const FrameSnapshot &snapshot, Core::Extent2D viewport, vector<PaintEntry> &entries);
 
         /// Working vectors of `prepare`, kept so a frame reuses the memory of the last instead of allocating it all
-        /// again. Everything in it is cleared at the start of each `prepare`; `prepare` is serialised, so one set will do.
+        /// again. Everything in it is cleared at the start of each `prepare`; `prepare` is serialized, so one set will do.
         struct PrepareScratch {
             vector<PaintEntry> entries;
             vector<UiQuadInstance> quad_instances;

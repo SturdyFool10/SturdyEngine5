@@ -1,4 +1,4 @@
-// Screen-space indirect lighting, pass 3 of 3: keeps a half-resolution copy of this frame's lit scene colour for
+// Screen-space indirect lighting, pass 3 of 3: keeps a half-resolution copy of this frame's lit scene color for
 // next frame's trace to read radiance from. Box-downsampled 2x, exposure divided back out (the lighting pass
 // applies it, and the radiance feeding the bounce must be scene-linear), non-finite values dropped.
 struct HistoryConstants {

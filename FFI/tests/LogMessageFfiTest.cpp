@@ -1,5 +1,5 @@
 /// `sturdy_log_message`: foreign code writes into the engine's own log. A message reaches the registered sinks at the severity the
-/// engine would give it (informational levels all at the lowest, trace), honours the application's log level, and bad arguments are
+/// engine would give it (informational levels all at the lowest, trace), honors the application's log level, and bad arguments are
 /// rejected with a reason.
 
 #include <cstdio>

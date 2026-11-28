@@ -38,6 +38,7 @@ namespace SFT::Engine {
 
     AssetExpected<Renderer::TextureHandle> UiSvgCache::resolve(
         AssetManager &assets, const std::filesystem::path &path, f32 target_px) {
+        target_px *= raster_scale_;
         // The same key the asset manager rounds to, so two requests it would treat alike cost one lookup here.
         const u32 rounded = static_cast<u32>(std::ceil(std::clamp(target_px, 4.0f, 4096.0f) / 4.0f)) * 4u;
         const std::string key = path.string() + "|" + std::to_string(rounded);
@@ -68,6 +69,7 @@ namespace SFT::Engine {
 
     AssetExpected<Renderer::TextureHandle> UiSvgCache::resolve_data(
         AssetManager &assets, std::string_view name, std::string_view svg, f32 target_px) {
+        target_px *= raster_scale_;
         // The same key the asset manager rounds to, so two requests it would treat alike cost one lookup here.
         const u32 rounded = static_cast<u32>(std::ceil(std::clamp(target_px, 4.0f, 4096.0f) / 4.0f)) * 4u;
         const std::string key = "data|" + std::string{name} + "|" + std::to_string(rounded);
@@ -99,6 +101,15 @@ namespace SFT::Engine {
     void UiSvgCache::clear() noexcept {
         by_key_.clear();
         by_path_.clear();
+    }
+
+    void UiSvgCache::set_raster_scale(f32 scale) noexcept {
+        if (!(scale > 0.0f) || std::abs(scale - raster_scale_) < 1.0e-4f) {
+            return;
+        }
+        raster_scale_ = scale;
+        ++epoch_; // rasters take exactly the new size on their next request, shrinking if need be
+        by_key_.clear();
     }
 
     void UiSvgCache::clear_and_unload(AssetManager &) noexcept {

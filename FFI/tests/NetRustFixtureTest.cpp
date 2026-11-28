@@ -17,7 +17,7 @@ int main(int argc, char **argv) {
     // Referenced so a static build links the whole async/net ABI unit (and the error slot) into this executable.
     uint32_t features = 0;
     if (sturdy_async_features(&features) != STURDY_OK || sturdy_last_error_message() == nullptr) return 3;
-    // One function from each of the other translation units of the ABI (serving, file system / streams, synchronisation), for the same reason.
+    // One function from each of the other translation units of the ABI (serving, file system / streams, synchronization), for the same reason.
     static const void *volatile anchors[] = {reinterpret_cast<const void *>(&sturdy_http_server_create), reinterpret_cast<const void *>(&sturdy_fs_exists),
                                              reinterpret_cast<const void *>(&sturdy_channel_create), reinterpret_cast<const void *>(&sturdy_sync_mutex_create)};
     if (anchors[0] == nullptr || anchors[1] == nullptr || anchors[2] == nullptr || anchors[3] == nullptr) return 3;

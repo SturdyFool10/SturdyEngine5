@@ -56,7 +56,7 @@ FeatureSupport Window::feature_support(WindowFeature feature) const noexcept {
             return FeatureSupport::yes();
         }
         if (support.availability == EffectAvailability::Unknown) {
-            return FeatureSupport::yes("the window system does not confirm whether it honours this");
+            return FeatureSupport::yes("the window system does not confirm whether it honors this");
         }
         return FeatureSupport::no(support.route_count > 0 && !support.routes[0].reason.empty() ? support.routes[0].reason
                                                                                               : string_view{"not available on this platform"});
@@ -108,7 +108,7 @@ expected<void, WindowError> Window::set_focusable(bool enabled) noexcept {
                                 "This window system cannot make a window refuse focus.");
 }
 expected<void, WindowError> Window::set_auto_minimize_on_focus_loss(bool) noexcept {
-    return feature_unsupported("This window provider cannot control minimising on focus loss.");
+    return feature_unsupported("This window provider cannot control minimizing on focus loss.");
 }
 expected<void, WindowError> Window::set_parent(Window *parent, bool modal) noexcept {
     const auto child_handle = native_window_handle();
@@ -205,7 +205,7 @@ expected<void, WindowError> Window::set_mouse_capture(bool) noexcept {
 std::string Window::key_name(KeyboardKey) const noexcept { return {}; }
 bool Window::key_down(KeyboardKey) const noexcept { return false; }
 expected<std::vector<std::byte>, WindowError> Window::icc_profile() const noexcept {
-    return feature_unsupported("This window provider cannot read the display's colour profile.");
+    return feature_unsupported("This window provider cannot read the display's color profile.");
 }
 expected<void, WindowError> Window::set_display_gamma(std::optional<u32>, f32) noexcept {
     return feature_unsupported("This window provider cannot change a display's gamma.");
@@ -213,7 +213,7 @@ expected<void, WindowError> Window::set_display_gamma(std::optional<u32>, f32) n
 std::optional<u32> Window::current_display_id() const noexcept { return std::nullopt; }
 
 void Window::apply_creation_config(const WindowConfig &config) noexcept {
-    // Each field goes through its setter; one the provider or platform cannot honour is skipped, not fatal.
+    // Each field goes through its setter; one the provider or platform cannot honor is skipped, not fatal.
     const auto note = [](const char *what, const expected<void, WindowError> &result) {
         if (!result.has_value()) {
             Detail::window_warn("Window creation option '{}' was not applied: {}", what, result.error().message);

@@ -70,7 +70,7 @@ namespace SFT::Engine::Detail {
     };
 
     /// Knobs for `decode_image`. The defaults reproduce the historical
-    /// `decode_image_rgba8` behaviour exactly: first frame only, 8-bit sRGB, full resolution.
+    /// `decode_image_rgba8` behavior exactly: first frame only, 8-bit sRGB, full resolution.
     struct DecodeOptions {
         DecodePrecision precision = DecodePrecision::Rgba8Srgb;
         /// What to do with colors that fall outside the destination gamut when converting a
@@ -128,7 +128,7 @@ namespace SFT::Engine::Detail {
         PngHdrMetadata hdr;
 
         /// The first frame's pixels — the whole image, for the still images that are the common
-        /// case. Undefined behaviour when `frames` is empty, which a successful decode never
+        /// case. Undefined behavior when `frames` is empty, which a successful decode never
         /// leaves it.
         ///
         /// @return Returns the value produced by the operation.
@@ -137,7 +137,7 @@ namespace SFT::Engine::Detail {
         [[nodiscard]] const std::vector<std::byte> &pixels() const noexcept { return frames.front().pixels; }
     };
 
-    /// Decodes any image format this engine supports, honouring `options`.
+    /// Decodes any image format this engine supports, honoring `options`.
     ///
     /// @param encoded `encoded` value used by the operation.
     /// @param options `options` value used by the operation.
@@ -166,7 +166,7 @@ namespace SFT::Engine::Detail {
     /// with `is_final` last, before this returns the finished image.
     ///
     /// @param encoded The complete encoded file.
-    /// @param options Only the single-frame, 8-bit sRGB behaviour is supported here; other settings are ignored.
+    /// @param options Only the single-frame, 8-bit sRGB behavior is supported here; other settings are ignored.
     /// @param sink Called for each improvement; see `ProgressiveSink`.
     /// @param source Source value or resource, used only for error messages.
     [[nodiscard]] AssetExpected<DecodedImage> decode_image_progressive(

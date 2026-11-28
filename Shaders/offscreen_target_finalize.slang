@@ -10,7 +10,7 @@
 //
 // Follows the custom post-process contract (sourceTexture / sourceSampler, one push-constant block),
 // so it is built and bound by the same cross-backend code as every other fullscreen effect. The
-// sampler that contract supplies is linear/clamp-to-edge; every tap here lands on a texel centre, so
+// sampler that contract supplies is linear/clamp-to-edge; every tap here lands on a texel center, so
 // the filter returns exact texels and an odd-sized level clamps at its edge.
 
 import sturdy_common;

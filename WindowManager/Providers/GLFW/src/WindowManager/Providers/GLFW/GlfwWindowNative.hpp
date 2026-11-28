@@ -109,7 +109,7 @@ namespace SFT::WindowManager::GLFW::Detail {
     // -- Window chrome. GLFW has no API for these, so each platform file implements them on the native handle and
     //    returns false where it cannot. --
 
-    /// Makes the window honour `*regions` for dragging and edge resizing, reading it live (the pointer must outlive the
+    /// Makes the window honor `*regions` for dragging and edge resizing, reading it live (the pointer must outlive the
     /// hook). Windows answers `WM_NCHITTEST`; X11 and macOS are press-driven instead, through
     /// `begin_interactive_drag` from the mouse-button callback, so there this only reports that the route exists.
     /// False when the platform has no way to move/resize an undecorated GLFW window (Wayland).

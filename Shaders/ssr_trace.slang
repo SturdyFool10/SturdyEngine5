@@ -1,8 +1,8 @@
-// Screen-space reflections, pass 2 of 2: one deterministic mirror ray per pixel, glossiness from a prefiltered colour chain.
+// Screen-space reflections, pass 2 of 2: one deterministic mirror ray per pixel, glossiness from a prefiltered color chain.
 //
 // There is no random sampling anywhere, so there is nothing to denoise and nothing to ghost: the ray goes along the
 // specular-dominant reflection direction (the mirror direction leaned towards the normal on rough surfaces, so the visible
-// lobe centre is right), and is walked through the min-depth pyramid in screen space (the traversal of AMD FidelityFX
+// lobe center is right), and is walked through the min-depth pyramid in screen space (the traversal of AMD FidelityFX
 // SSSR). Cells the ray passes in front of are skipped a level coarser, cells it would enter go finer, and reaching below
 // level 0 is a hit. The hit is validated against full-resolution depth with a thickness, rejected on back faces and faded
 // at screen edges and towards the roughness cutoff.
@@ -27,7 +27,7 @@ Texture2D<float2> gbufferNormal;
 Texture2D<float4> gbufferMaterial;
 Texture2D<float2> gbufferMotion;
 Texture2D<float> depthPyramid;
-// Last frame's lit colour (exposure-free), level 0 at half resolution and each next level a blur at half the size.
+// Last frame's lit color (exposure-free), level 0 at half resolution and each next level a blur at half the size.
 Texture2D<float4> colorLevel0;
 Texture2D<float4> colorLevel1;
 Texture2D<float4> colorLevel2;
@@ -109,7 +109,7 @@ bool hierarchicalTrace(float3 origin, float3 direction, out float3 position) {
     if (level >= 0 || any(position.xy < 0.0) || any(position.xy > 1.0)) {
         return false;
     }
-    // The traversal lands on a half-resolution cell edge, which would quantise every hit to a 2-pixel grid (stair-stepped
+    // The traversal lands on a half-resolution cell edge, which would quantize every hit to a 2-pixel grid (stair-stepped
     // reflection boundaries). Bisect between the last clear point and that edge against the full-resolution depth to find the
     // surface crossing to sub-pixel accuracy.
     float tLow = tSafe;
@@ -157,7 +157,7 @@ void traceMain(uint3 id : SV_DispatchThreadID) {
     float3 viewVector = safeNormalizeOr(lightingData.cameraPositionNear.xyz - worldPosition, normal);
     float alphaRoughness = perceptualRoughness * perceptualRoughness;
     float3 reflected = safeNormalizeOr(reflect(-viewVector, normal), normal);
-    // Rough lobes lean towards the normal: the direction the visible reflection is centred on.
+    // Rough lobes lean towards the normal: the direction the visible reflection is centered on.
     reflected = specularDominantDirection(normal, reflected, alphaRoughness);
 
     // Start a pixel and a half off the surface (in world units at this depth) so the ray does not hit its own texel.
@@ -205,7 +205,7 @@ void traceMain(uint3 id : SV_DispatchThreadID) {
         return;
     }
 
-    // Cone footprint at the hit: the lobe's half-angle grows with roughness, the cone with distance travelled. Level 0
+    // Cone footprint at the hit: the lobe's half-angle grows with roughness, the cone with distance traveled. Level 0
     // texels are 2 full-resolution pixels wide and each level doubles that, so the level is log2 of the footprint radius
     // in full-resolution pixels at the hit's depth.
     float travel = length(hitWorld - worldPosition);
@@ -213,10 +213,10 @@ void traceMain(uint3 id : SV_DispatchThreadID) {
     float radiusPixels = travel * alphaRoughness * ssr.tuning.z / max(hitWorldPerPixel, 1.0e-5);
     float level = log2(max(radiusPixels, 1.0));
 
-    // Cull the reflection unless the hit surface was on screen where last frame's colour for it is stored. Reproject the hit
+    // Cull the reflection unless the hit surface was on screen where last frame's color for it is stored. Reproject the hit
     // through its motion vector; it must land inside the image (with a fade at the border), and the nearest-surface depth
     // `reflections_history` kept there (level 0's alpha) must match the depth of what we hit. A mismatch means last frame
-    // showed something else at that spot -- the surface was hidden or off-screen, so its colour is not available.
+    // showed something else at that spot -- the surface was hidden or off-screen, so its color is not available.
     float2 previousUv = hit.xy - motionToUvDelta(gbufferMotion.Load(int3(hitPixel, 0)));
     if (any(previousUv < 0.0) || any(previousUv > 1.0)) {
         reflectionOut.Store(pixel, none);
@@ -226,7 +226,7 @@ void traceMain(uint3 id : SV_DispatchThreadID) {
     confidence *= saturate(min(previousEdge.x, previousEdge.y) / 0.02);
     // Validate against the four history texels the bilinear footprint covers, each weighted by how well its stored depth matches
     // the hit's depth. A single-texel test flips whole 2-pixel blocks on and off along silhouettes (stair steps); weighting by
-    // the bilinear footprint makes the cull a smooth gradient, and the same weights pick the sharp colour so a texel from a
+    // the bilinear footprint makes the cull a smooth gradient, and the same weights pick the sharp color so a texel from a
     // different surface never bleeds in.
     float depthTolerance = max(0.08 * surfaceViewDepth, 4.0 * hitWorldPerPixel);
     float2 footprint = previousUv * float2(ssr.extents.zw) - 0.5;

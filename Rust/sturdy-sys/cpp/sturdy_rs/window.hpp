@@ -27,6 +27,8 @@ namespace sturdy_rs::window {
     WindowStatus window_set_taskbar_progress(EngineView &engine, std::uint8_t state, float value);
     std::uint8_t window_system_theme(EngineView &engine) noexcept;
     rust::Vec<DisplayInfoBridge> window_displays(EngineView &engine);
+    float window_display_scale_at(EngineView &engine, std::int32_t x, std::int32_t y, std::int32_t width, std::int32_t height) noexcept;
+    float window_content_scale(EngineView &engine) noexcept;
     rust::Vec<DropEventInfo> take_drop_events(EngineView &engine);
 
     struct FeatureInfo;

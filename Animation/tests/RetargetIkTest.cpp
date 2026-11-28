@@ -85,7 +85,7 @@ int main() {
         Pose limited = arm.rest_pose;
         solve_look_at(arm, limited, LookAtIk{.joint = 1, .forward_axis = {1, 0, 0}, .target = {0, 5, 0}, .max_angle_degrees = 30.0f});
         const glm::vec3 d = glm::normalize(joint_position(arm, limited, 3));
-        check(near(glm::degrees(std::acos(d.x)), 30.0f, 0.5f), "look-at honours the angle limit");
+        check(near(glm::degrees(std::acos(d.x)), 30.0f, 0.5f), "look-at honors the angle limit");
     }
 
     // ---- FABRIK ------------------------------------------------------------------------------

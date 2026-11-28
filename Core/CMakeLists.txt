@@ -22,6 +22,14 @@ elseif(NOT STURDY_OS STREQUAL "Web")
     list(APPEND _sturdy_core_excluded_source_dirs WebGPU)
 endif()
 
+# The Metal RHI backend is Objective-C++ and exists only on Apple platforms. Best effort: it has been written without access to a Mac, so it
+# has never been compiled or run (see plans/metal-backend.md). STURDY_ENABLE_METAL turns it off should it fail to build on a given SDK.
+if(APPLE AND STURDY_OS STREQUAL "MacOS" AND STURDY_ENABLE_METAL)
+    list(APPEND _sturdy_core_graphics_platform_definitions_extra STURDY_ENABLE_METAL=1)
+else()
+    list(APPEND _sturdy_core_excluded_source_dirs Metal)
+endif()
+
 if(NOT STURDY_OS STREQUAL "Windows")
     list(APPEND _sturdy_core_excluded_source_dirs DirectStorage Win32)
 endif()
@@ -58,6 +66,7 @@ else()
     set(_sturdy_core_arch_define RISCV64)
 endif()
 list(APPEND _sturdy_core_graphics_platform_definitions "STURDY_GRAPHICS_PLATFORM_ARCH_${_sturdy_core_arch_define}=1")
+list(APPEND _sturdy_core_graphics_platform_definitions ${_sturdy_core_graphics_platform_definitions_extra})
 list(APPEND _sturdy_core_excluded_source_dirs
     ${_sturdy_core_inactive_os_dirs}
     ${_sturdy_core_inactive_arch_dirs})
@@ -118,6 +127,12 @@ sturdy_add_package(Core
 if(WIN32 AND STURDY_OS STREQUAL "Windows")
     # GraphicsPlatform's composition-present path uses DXGI + DirectComposition + D3D11 + DWM.
     target_link_libraries(Core PRIVATE dxgi dcomp d3d11 dwmapi)
+endif()
+
+if(APPLE AND STURDY_OS STREQUAL "MacOS" AND STURDY_ENABLE_METAL)
+    # Apple's Foundation framework is linked by path: a bare "-framework Foundation" is mistaken for the engine's own Foundation library.
+    sturdy_apple_foundation_framework(_sturdy_apple_foundation)
+    target_link_libraries(Core PRIVATE "${_sturdy_apple_foundation}" "-framework Metal" "-framework QuartzCore" "-framework AppKit")
 endif()
 
 if(STURDY_ENABLE_WEBGPU AND NOT STURDY_OS STREQUAL "Web")

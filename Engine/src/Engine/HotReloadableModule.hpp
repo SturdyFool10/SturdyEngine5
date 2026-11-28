@@ -52,7 +52,7 @@ namespace SFT::Engine {
         void *registry;
         /// Starts describing a type. Returns an opaque builder, or null on failure.
         void *(*type_builder_create)(void *registry, const char *canonical_name, u32 size, u32 align);
-        /// Supplies construct/destroy behaviour. `move_construct` and `destroy` are required.
+        /// Supplies construct/destroy behavior. `move_construct` and `destroy` are required.
         void (*type_builder_set_constructors)(void *builder,
                                               void (*move_construct)(void *destination, void *source, void *user_data),
                                               void (*destroy)(void *object, void *user_data),

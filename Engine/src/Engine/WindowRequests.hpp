@@ -127,7 +127,7 @@ namespace SFT::Engine {
         bool enabled = false;
         /// Linux only: which compositor blur protocol to use (`Automatic` tries ext-background-effect, then KDE).
         WindowManager::LinuxBlurProtocol linux_blur_protocol = WindowManager::LinuxBlurProtocol::Automatic;
-        /// ARGB colour for the colour effects (`BorderColor`, `CaptionColor`, `TextColor`).
+        /// ARGB color for the color effects (`BorderColor`, `CaptionColor`, `TextColor`).
         u32 color_argb = 0;
         /// Per-effect settings (blur region, corner radius, accent tint, macOS material, ...).
         WindowManager::WindowEffectOptions options{};
@@ -327,7 +327,7 @@ namespace SFT::Engine {
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
         void set_decorated(WindowManager::WindowId window, bool decorated);
 
-        /// Queues a full window effect (kind, protocol, colour). The platform's verdict is read back with
+        /// Queues a full window effect (kind, protocol, color). The platform's verdict is read back with
         /// `effect_status` once the request has run.
         void set_effect(WindowManager::WindowId window, WindowManager::WindowEffect effect);
 

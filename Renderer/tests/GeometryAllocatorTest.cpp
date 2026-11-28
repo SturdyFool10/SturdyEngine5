@@ -1,5 +1,5 @@
 /// GeometryRangeSet hands out and takes back ranges of the mesh arenas. The renderer relies on it to reuse the space of destroyed
-/// meshes, so it must never hand out overlapping ranges, must merge neighbours, and must stay fast with millions of ranges.
+/// meshes, so it must never hand out overlapping ranges, must merge neighbors, and must stay fast with millions of ranges.
 
 #include <Renderer/GeometryAllocator.hpp>
 
@@ -42,7 +42,7 @@ namespace {
 
         set.release(b, 100, used);
         set.release(c, 100, used);
-        check(set.range_count() == 1 && set.free_bytes() == 200, "two neighbouring ranges merge into one");
+        check(set.range_count() == 1 && set.free_bytes() == 200, "two neighboring ranges merge into one");
         check(set.fits(200) && !set.fits(201), "the merged range holds exactly 200 bytes");
 
         const std::uint64_t e = take(set, used, 150);

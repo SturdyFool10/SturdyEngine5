@@ -102,7 +102,7 @@ namespace SFT::WindowManager {
         /// The mode the desktop is running in, and every mode a fullscreen window may ask for on this display.
         DisplayMode current_mode{};
         std::vector<DisplayMode> modes;
-        /// Physical size of the panel in millimetres; 0 when the provider cannot tell.
+        /// Physical size of the panel in millimeters; 0 when the provider cannot tell.
         u32 physical_width_mm = 0;
         u32 physical_height_mm = 0;
         DisplayOrientation orientation = DisplayOrientation::Unknown;

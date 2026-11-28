@@ -1,4 +1,6 @@
 #include <Core/Slang/ShaderCache.hpp>
+
+#include <cstdlib>
 #include <slang.h>
 #include <Core/Slang/ShaderLibrary.hpp>
 
@@ -36,14 +38,16 @@ namespace SFT::Core::Slang {
         // texture_multisampled_2d / texture_depth_2d vs texture_depth_multisampled_2d).
         // All of these change what is cached without changing the source, the target, or anything
         // else the cache key mixes in, so older entries would otherwise be served as fresh.
-        constexpr u32 shader_cache_format_version = 11;
+        // 12: the engine's default optimization level became High for SPIR-V/DXIL (see effective_optimization in ShaderImpl.cpp).
+        // 13: ShaderReflection::metal_slots.
+        constexpr u32 shader_cache_format_version = 13;
         constexpr u32 shader_cache_magic = 0x53484341u;
 
 
         // Bumped alongside shader_cache_format_version: this cache also stores
         // ShaderBindingRangeReflection (see write_binding_range/read_binding_range) and, from v10,
         // ShaderTypeReflection::element_type.
-        constexpr u32 shader_reflection_cache_format_version = 10;
+        constexpr u32 shader_reflection_cache_format_version = 11;
         constexpr u32 shader_reflection_cache_magic = 0x53484352u;
 
 
@@ -623,6 +627,7 @@ namespace SFT::Core::Slang {
             w.write(reflection.global_constant_buffer_binding);
             w.write(reflection.global_constant_buffer_size);
             w.write(reflection.bindless_space_index);
+            w.write(static_cast<u8>(reflection.metal_slots ? 1 : 0));
         }
 
         /// Reads reflection from the associated source.
@@ -650,6 +655,7 @@ namespace SFT::Core::Slang {
             reflection.global_constant_buffer_binding = r.read<u32>();
             reflection.global_constant_buffer_size = r.read<u64>();
             reflection.bindless_space_index = r.read<i32>();
+            reflection.metal_slots = r.read<u8>() != 0;
             return reflection;
         }
 
@@ -799,6 +805,10 @@ namespace SFT::Core::Slang {
 
 
         mix_u32(static_cast<u32>(options.optimization));
+        // The override that changes what `Default` means (see effective_optimization).
+        if (const char *override_level = std::getenv("STURDY_SHADER_OPTIMIZATION")) {
+            mix_text(override_level);
+        }
         // What is generated depends on the Slang that generates it and on the targets it is asked for; an entry made by another Slang (an
         // engine update) or for other targets must not be served as this one.
         mix_text(spGetBuildTagString());

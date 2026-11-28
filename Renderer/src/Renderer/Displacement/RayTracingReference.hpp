@@ -52,7 +52,7 @@ namespace SFT::Renderer::Displacement {
     struct DisplacedMaterialParams {
         /// World-space amplitude; displacement of normalized height h is (h - reference_height) * height_scale.
         f32 height_scale = 0.0f;
-        /// Normalized height at which the base mesh sits (1 = depth map, 0 = height map, 0.5 = centred).
+        /// Normalized height at which the base mesh sits (1 = depth map, 0 = height map, 0.5 = centered).
         f32 reference_height = 1.0f;
         /// World size one UV tile covers. Only needed for shading (the normal is computed from the exact
         /// surface derivative, which folds tile_size in through the uv basis), kept for contract parity.

@@ -30,7 +30,7 @@ namespace SFT::Audio {
         SideLeft, SideRight, RearLeft, RearRight,
         TopFrontLeft, TopFrontRight, TopMiddleLeft, TopMiddleRight, TopRearLeft, TopRearRight,
         Mono,
-        // Centre-line channels some formats carry (WAVE_FORMAT_EXTENSIBLE, 6.1/7.1 layouts); output layouts rarely have them.
+        // Center-line channels some formats carry (WAVE_FORMAT_EXTENSIBLE, 6.1/7.1 layouts); output layouts rarely have them.
         BackCenter, TopCenter, TopFrontCenter, TopRearCenter,
         // Floor-level and second-LFE positions of NHK 22.2.
         BottomFrontCenter, BottomFrontLeft, BottomFrontRight, Lfe2,
@@ -96,7 +96,7 @@ namespace SFT::Audio {
         explicit VbapPanner(const SpeakerLayout &layout) { build(layout); }
         void build(const SpeakerLayout &layout);
 
-        /// Power-normalised gains per layout channel (the LFE channel is always 0). `spread` in [0, 1] blends toward
+        /// Power-normalized gains per layout channel (the LFE channel is always 0). `spread` in [0, 1] blends toward
         /// an even spread over all speakers (a large or close source).
         void gains(const glm::vec3 &direction, f32 spread, std::array<f32, max_channels> &out) const noexcept;
 
@@ -128,11 +128,11 @@ namespace SFT::Audio {
     inline constexpr u32 max_ambisonic_order = 3;
     [[nodiscard]] constexpr u32 ambisonic_channels(u32 order) noexcept { return (order + 1) * (order + 1); }
 
-    /// Real spherical-harmonic coefficients (ACN channel order, SN3D normalisation: the AmbiX convention) of a unit
+    /// Real spherical-harmonic coefficients (ACN channel order, SN3D normalization: the AmbiX convention) of a unit
     /// direction in listener space, up to `order` (<= 3). `out` must hold `ambisonic_channels(order)` values.
     void encode_ambisonic(const glm::vec3 &direction, u32 order, f32 *out) noexcept;
 
-    /// Max-rE sampling decoder from an ambisonic bed to a speaker layout, normalised so a diffuse field keeps its level.
+    /// Max-rE sampling decoder from an ambisonic bed to a speaker layout, normalized so a diffuse field keeps its level.
     class AmbisonicDecoder {
       public:
         void build(const SpeakerLayout &layout, u32 order);
@@ -167,7 +167,7 @@ namespace SFT::Audio {
                                     const glm::vec3 &listener_position, const glm::vec3 &listener_velocity,
                                     f32 speed_of_sound = 343.0f, f32 factor = 1.0f) noexcept;
 
-    /// Low-pass cutoff (Hz) a source at `distance` metres picks up from air absorption (ISO 9613 flavour: highs go first).
+    /// Low-pass cutoff (Hz) a source at `distance` meters picks up from air absorption (ISO 9613 flavor: highs go first).
     [[nodiscard]] f32 air_absorption_cutoff(f32 distance, f32 humidity_factor = 1.0f) noexcept;
 
     // ---- binaural --------------------------------------------------------------------------------------------------
@@ -184,7 +184,7 @@ namespace SFT::Audio {
 
     /// Spherical-head model: Woodworth interaural time difference, a head-shadow low-pass on the far ear and a
     /// pinna-style darkening for sources behind. No data files, works everywhere; replace with a SOFA-backed filter for
-    /// personalised results.
+    /// personalized results.
     [[nodiscard]] std::unique_ptr<BinauralFilter> make_spherical_head_filter(f32 sample_rate, f32 head_radius_meters = 0.0875f);
 
 } // namespace SFT::Audio

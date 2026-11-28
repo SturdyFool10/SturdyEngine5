@@ -3,7 +3,7 @@
 //! An effect is made once, set on [`ElementDesc::effect`](crate::ui::ElementDesc::effect) and shared by any number of elements; the
 //! engine draws the element and everything inside it into its own image, runs it through the effect's passes and composites the
 //! result back where the element was. Library effects cover what a web developer reaches for (blur, drop and inset shadows, glow,
-//! outline, colour filters, gradients in any CSS colour space, frosted glass); [`UiEffect::custom`] builds arbitrary multi-pass effects
+//! outline, color filters, gradients in any CSS color space, frosted glass); [`UiEffect::custom`] builds arbitrary multi-pass effects
 //! out of your own Slang fragment shaders, with off-screen intermediates in any format and mip chains.
 //!
 //! ```no_run
@@ -28,7 +28,7 @@ use sturdy_sys::ui::ffi;
 
 use crate::ui::ElementDesc;
 
-/// CSS Color Module 4 colour spaces. Components are in the space's reference ranges: the sRGB-style spaces 0..1, HSL/HWB saturation,
+/// CSS Color Module 4 color spaces. Components are in the space's reference ranges: the sRGB-style spaces 0..1, HSL/HWB saturation,
 /// lightness, whiteness and blackness 0..100, hue in degrees, Lab L 0..100, Oklab L 0..1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[repr(u32)]
@@ -51,7 +51,7 @@ pub enum ColorSpace {
     Oklch = 14,
 }
 
-/// How the hue travels between two colours in a polar space (HSL, HWB, LCH, OKLCH).
+/// How the hue travels between two colors in a polar space (HSL, HWB, LCH, OKLCH).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[repr(u32)]
 pub enum HueMethod {
@@ -62,7 +62,7 @@ pub enum HueMethod {
     Decreasing = 3,
 }
 
-/// The space (and hue method) colours are mixed in. Oklab by default, as everywhere in the engine's UI.
+/// The space (and hue method) colors are mixed in. Oklab by default, as everywhere in the engine's UI.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Interpolation {
     pub space: ColorSpace,
@@ -126,7 +126,7 @@ impl EffectOptions {
     }
 }
 
-/// One colour stop of a gradient (two or three, ascending by position).
+/// One color stop of a gradient (two or three, ascending by position).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GradientStop {
     /// Straight alpha, components in `space`.
@@ -139,12 +139,12 @@ pub struct GradientStop {
 }
 
 impl GradientStop {
-    /// An sRGB stop, like a hex colour.
+    /// An sRGB stop, like a hex color.
     pub fn new(color: glam::Vec4, position: f32) -> Self {
         Self { color, position, space: ColorSpace::Srgb, toward_next: None }
     }
 
-    /// A stop written in another colour space (`ColorSpace::Oklch`, `DisplayP3`, ...).
+    /// A stop written in another color space (`ColorSpace::Oklch`, `DisplayP3`, ...).
     pub fn in_space(color: glam::Vec4, position: f32, space: ColorSpace) -> Self {
         Self { color, position, space, toward_next: None }
     }
@@ -169,7 +169,7 @@ impl GradientStop {
     }
 }
 
-/// Filters that change an element's colour as a whole. The defaults change nothing.
+/// Filters that change an element's color as a whole. The defaults change nothing.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ColorAdjust {
     pub brightness: f32,
@@ -413,7 +413,7 @@ impl UiEffect {
         )
     }
 
-    /// Multiplies the element's colour and alpha.
+    /// Multiplies the element's color and alpha.
     pub fn tint(color: glam::Vec4) -> Result<Self, String> {
         Self::library(1, &[], color, ColorSpace::Srgb)
     }
@@ -522,12 +522,12 @@ impl UiEffect {
         Self::shaped(14, &[top, right, bottom, left, radius], 0)
     }
 
-    /// CSS `clip-path: circle()`: radius in pixels, centre across the box (0..1).
+    /// CSS `clip-path: circle()`: radius in pixels, center across the box (0..1).
     pub fn clip_circle(radius_px: f32, center: glam::Vec2) -> Result<Self, String> {
         Self::shaped(15, &[radius_px, center.x, center.y], 0)
     }
 
-    /// CSS `clip-path: ellipse()`: radii in pixels, centre across the box (0..1).
+    /// CSS `clip-path: ellipse()`: radii in pixels, center across the box (0..1).
     pub fn clip_ellipse(radii_px: glam::Vec2, center: glam::Vec2) -> Result<Self, String> {
         Self::shaped(16, &[radii_px.x, radii_px.y, center.x, center.y], 0)
     }
@@ -622,7 +622,7 @@ pub enum BorderLineStyle {
     Double = 3,
 }
 
-/// One border edge: colour (straight-alpha sRGB) and style.
+/// One border edge: color (straight-alpha sRGB) and style.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct BorderEdge {
     pub color: glam::Vec4,
@@ -664,7 +664,7 @@ impl BorderEdges {
 }
 
 impl ElementDesc {
-    /// Per-edge border colours and styles.
+    /// Per-edge border colors and styles.
     #[must_use]
     pub fn border_edges(mut self, edges: Option<BorderEdges>) -> Self {
         self.border_edges = edges;

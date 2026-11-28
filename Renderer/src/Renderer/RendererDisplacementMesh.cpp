@@ -411,7 +411,7 @@ namespace SFT::Renderer {
         vector<RHI::ColorTargetState> color_targets;
         if (!depth_only) {
             if (color_formats.empty()) {
-                return unexpected(mesh_path_error("Cannot build a displacement mesh pipeline without a colour target."));
+                return unexpected(mesh_path_error("Cannot build a displacement mesh pipeline without a color target."));
             }
             for (RHI::Format format : color_formats) {
                 color_targets.push_back(RHI::ColorTargetState{.format = format, .blend_enable = false,
@@ -448,7 +448,7 @@ namespace SFT::Renderer {
         if (!pipeline) {
             return unexpected(graphics_error_from_rhi(pipeline.error(), "create displacement mesh pipeline"));
         }
-        Foundation::log_info("Displacement mesh path: created {} pipeline (task + mesh{}, {} colour target(s)).",
+        Foundation::log_info("Displacement mesh path: created {} pipeline (task + mesh{}, {} color target(s)).",
                              depth_only ? (shadow_map ? "shadow depth-only" : "depth-only") : "G-buffer",
                              depth_only ? "" : " + fragment", color_targets.size());
         state.variants.push_back(DisplacementMeshPipelineVariant{

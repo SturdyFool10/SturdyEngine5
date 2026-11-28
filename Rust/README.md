@@ -109,7 +109,7 @@ plain-array-based throughout (`cxx` shared structs can't carry a foreign crate's
   temporal history) and `CameraRig`, a live camera for orbit/pan/frame helpers, matrices,
   project/unproject, picking rays and frustum queries.
 - **`widgets`**: stateful UI widgets — button, checkbox/radio/switch, slider, text field/area,
-  scroll area, dropdown, colour picker, masonry — plus easing curves; UI text works out of the box
+  scroll area, dropdown, color picker, masonry — plus easing curves; UI text works out of the box
   (the engine's default font is registered as font 0).
 - **`geometry`**: Catmull-Rom splines (`Spline2`/`Spline3`, arc-length parameterization) and
   view-frustum sphere culling. `diagnostics` also has `run_on_main_thread` and CPU core ranking.

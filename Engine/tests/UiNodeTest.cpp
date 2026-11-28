@@ -101,7 +101,7 @@ int main() {
         check(builds() == 1, "an unchanged node tree is laid out once");
         world.get_component<Engine::UiNode>(c)->decl.background_color = UI::Color{1.0, 0.0, 0.0, 1.0};
         engine.update(1.0 / 60.0);
-        check(builds() == 2, "editing a node's colour lays the tree out again");
+        check(builds() == 2, "editing a node's color lays the tree out again");
         engine.update(1.0 / 60.0);
         check(builds() == 2, "and only once");
         const Ecs::Entity extra = world.spawn(box(8.0f), Engine::UiParent{b});

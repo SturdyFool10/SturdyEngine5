@@ -144,7 +144,7 @@ namespace SFT::Renderer {
         };
 
 
-        /// Deferred base colour (written by the `gbuffer` feature, read by lighting and the spectral paths).
+        /// Deferred base color (written by the `gbuffer` feature, read by lighting and the spectral paths).
         struct GBufferAlbedo {
             static constexpr std::string_view name = "sturdy.render.gbuffer-albedo";
         };
@@ -220,7 +220,7 @@ namespace SFT::Renderer {
             static constexpr std::string_view name = "sturdy.render.surfel-irradiance";
         };
 
-        /// Half-resolution, exposure-free copy of last frame's lit scene colour the screen-space GI reads radiance
+        /// Half-resolution, exposure-free copy of last frame's lit scene color the screen-space GI reads radiance
         /// from (published by `screen_space_gi`, rewritten by `screen_space_gi_history`).
         struct ScreenSpaceGiRadianceHistory {
             static constexpr std::string_view name = "sturdy.render.ssgi-radiance-history";
@@ -257,7 +257,7 @@ namespace SFT::Renderer {
             static constexpr std::string_view name = "sturdy.render.screen-space-reflections";
         };
 
-        /// Last frame's lit colour, exposure-free, as a chain of five progressively blurred half-resolution levels the reflection
+        /// Last frame's lit color, exposure-free, as a chain of five progressively blurred half-resolution levels the reflection
         /// trace reads its glossiness from (published by `reflections`, rewritten by `reflections_history`). Level 0 is the
         /// sharpest.
         struct ReflectionColorLevel0 {

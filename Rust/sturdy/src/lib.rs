@@ -58,6 +58,7 @@ pub mod text;
 pub mod text_render;
 pub mod time;
 pub mod trace;
+pub mod interaction;
 pub mod ui;
 pub mod ui_effects;
 pub mod ui_nodes;

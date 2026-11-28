@@ -440,11 +440,11 @@ namespace SFT::Async {
         response.body_file = file.string();
         response.status = 200;
         response.body_length = size;
-        bool honour_range = true;
+        bool honor_range = true;
         if (auto if_range = request.header("if-range")) {
-            honour_range = trim(*if_range) == etag || trim(*if_range) == last_modified;
+            honor_range = trim(*if_range) == etag || trim(*if_range) == last_modified;
         }
-        if (honour_range) {
+        if (honor_range) {
             if (auto range_header = request.header("range")) {
                 ByteRange range{};
                 switch (parse_range(std::string(*range_header), size, range)) {

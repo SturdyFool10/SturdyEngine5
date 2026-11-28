@@ -82,7 +82,7 @@ namespace SFT::Foundation {
     TraceDetail trace_detail() noexcept {
         u8 value = g_detail.load(std::memory_order_relaxed);
         if (value == k_detail_unset) {
-            // Racing initialisers compute the same value, so a plain store is fine.
+            // Racing initializers compute the same value, so a plain store is fine.
             value = default_detail();
             g_detail.store(value, std::memory_order_relaxed);
         }

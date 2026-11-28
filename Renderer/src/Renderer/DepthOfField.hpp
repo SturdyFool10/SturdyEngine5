@@ -1,5 +1,6 @@
 #pragma once
 
+#include <Renderer/FrameUpload.hpp>
 #include <Foundation/Foundation.hpp>
 
 #include <vector>
@@ -16,7 +17,7 @@ namespace SFT::Renderer {
     class Renderer;
 
     /// Depth of field (`Shaders/dof_*.slang`): the thin-lens blur of everything away from the focal plane, with the aperture's
-    /// own polygon as the bokeh. Four compute passes -- a half-resolution colour + circle-of-confusion prefilter, a tile-max of
+    /// own polygon as the bokeh. Four compute passes -- a half-resolution color + circle-of-confusion prefilter, a tile-max of
     /// the blur, a "scatter as gather" bokeh gather (far and near fields separately), and a full-resolution composite --
     /// written only against public services (`prepare_compute_kernel`/`record_compute_kernel`, the blackboard), so it can be
     /// fed other inputs, replaced or copied. Nothing is random across frames: no temporal state, no ghosting.
@@ -41,10 +42,10 @@ namespace SFT::Renderer {
     /// Samples per pixel the gather uses for a `quality` setting (0, 1, 2).
     [[nodiscard]] u32 depth_of_field_sample_count(u32 quality) noexcept;
 
-    /// Adds the four passes and returns the focused-and-blurred scene colour. Reads `settings.frame.depth_of_field`.
+    /// Adds the four passes and returns the focused-and-blurred scene color. Reads `settings.frame.depth_of_field`.
     [[nodiscard]] Core::RendererExpected<RenderGraphTextureHandle> add_depth_of_field_passes(
         Renderer &renderer, RenderGraph &graph, std::vector<RHI::BindGroupHandle> &transient_bind_groups,
-        std::vector<RHI::BufferHandle> &transient_buffers, RHI::RhiDevice &device, const DepthOfFieldDescription &description,
+        TransientBuffers &transient_buffers, RHI::RhiDevice &device, const DepthOfFieldDescription &description,
         const RenderGraphSettings &settings);
 
     /// The engine's `depth_of_field` feature (Post stage, after `volumetric_fog`): consumes and republishes SceneHdrColor.

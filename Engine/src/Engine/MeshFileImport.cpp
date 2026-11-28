@@ -251,7 +251,7 @@ namespace SFT::Engine {
                         return std::unexpected(fail(AssetErrorCode::DecodeFailure, "The PLY data is truncated.", name));
                     }
                     if (!is_vertex) continue;
-                    const bool byte_colour = property.type == PlyType::U8;
+                    const bool byte_color = property.type == PlyType::U8;
                     const f32 v = static_cast<f32>(value);
                     const std::string &n = property.name;
                     if (n == "x") vertex.position.x = v;
@@ -262,10 +262,10 @@ namespace SFT::Engine {
                     else if (n == "nz") vertex.normal.z = v;
                     else if (n == "s" || n == "u" || n == "texture_u" || n == "texture_s") { vertex.uv.x = v; geometry.has_uvs = true; }
                     else if (n == "t" || n == "v" || n == "texture_v" || n == "texture_t") vertex.uv.y = v;
-                    else if (n == "red" || n == "r") vertex.color.r = byte_colour ? v / 255.0f : v;
-                    else if (n == "green" || n == "g") vertex.color.g = byte_colour ? v / 255.0f : v;
-                    else if (n == "blue" || n == "b") vertex.color.b = byte_colour ? v / 255.0f : v;
-                    else if (n == "alpha" || n == "a") vertex.color.a = byte_colour ? v / 255.0f : v;
+                    else if (n == "red" || n == "r") vertex.color.r = byte_color ? v / 255.0f : v;
+                    else if (n == "green" || n == "g") vertex.color.g = byte_color ? v / 255.0f : v;
+                    else if (n == "blue" || n == "b") vertex.color.b = byte_color ? v / 255.0f : v;
+                    else if (n == "alpha" || n == "a") vertex.color.a = byte_color ? v / 255.0f : v;
                 }
                 if (is_vertex) {
                     geometry.vertices.push_back(vertex);

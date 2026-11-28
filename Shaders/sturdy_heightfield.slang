@@ -66,12 +66,12 @@ struct HeightfieldSettings {
     // The texture holds levels 1..levels-1 as mips 0..levels-2; 1 means "no hierarchy".
     uint hierarchyLevels;
     // World-space displacement amplitude, and the normalized height the base mesh sits at
-    // (1 = depth-map convention, 0 = height-map, 0.5 = centred).
+    // (1 = depth-map convention, 0 = height-map, 0.5 = centered).
     float heightScale;
     float referenceHeight;
     // World size one UV tile covers.
     float2 tileSize;
-    // 1 = repeat addressing; 0 = clamp (rays leaving the texel-centre rectangle miss).
+    // 1 = repeat addressing; 0 = clamp (rays leaving the texel-center rectangle miss).
     uint wrap;
     // POM: samples and bisection refinements.
     uint pomSteps;
@@ -142,7 +142,7 @@ HfBilinear hf_cell_loads(HfTexture heightTex, int2 cell, HeightfieldSettings s) 
 // x, y, z, w — j1 being the larger row — so h00 = w, h10 = z, h01 = x, h11 = y.
 //
 // The gather coordinate is the corner between texel (cx, cy) and (cx+1, cy+1), i.e. (cell + 1) / size: in
-// texel-centre space that is cell + 0.5, whose footprint origin floor(.) is unambiguously `cell` (half a texel
+// texel-center space that is cell + 0.5, whose footprint origin floor(.) is unambiguously `cell` (half a texel
 // from any rounding boundary). A gather applies the *sampler's* address mode, which this shader cannot know, so
 // it is used only where all four texels are in range and addressing is irrelevant; the border row/column
 // (where wrap and clamp differ) take the explicit path. No derivatives are involved, so the gather is fine
@@ -295,7 +295,7 @@ HeightfieldHit hf_trace_grid(HfTexture heightTex, HfTexture hierarchyTex, bool u
                              HeightfieldRay ray) {
     int2 size = s.texSize;
     float2 sizeF = float2(size);
-    // Cell space: one unit = one texel; texel centres on integers.
+    // Cell space: one unit = one texel; texel centers on integers.
     float3 o = float3(ray.origin.xy * sizeF - 0.5, ray.origin.z);
     float3 d = float3(ray.direction.xy * sizeF, ray.direction.z);
 
@@ -627,7 +627,7 @@ float3 hf_hit_offset_ts(HeightfieldHit hit, float2 baseUv, HeightfieldSettings s
 
 // Warped derivatives (plans/displacement.md section 13). Call from UNIFORM control flow after the
 // projector has returned — ddx/ddy of the hit uv, clamped against the base uv's own derivatives so a
-// discontinuity between neighbouring lanes' hits (a cliff, a miss) cannot blow the footprint up.
+// discontinuity between neighboring lanes' hits (a cliff, a miss) cannot blow the footprint up.
 void hf_resolve_derivatives(float2 hitUv, float2 baseDdx, float2 baseDdy, out float2 dUVdx, out float2 dUVdy) {
     float2 dx = ddx(hitUv);
     float2 dy = ddy(hitUv);

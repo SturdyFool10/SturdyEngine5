@@ -179,7 +179,7 @@ float linearShadowDepth(float depth, ShadowViewGpuData view) {
 //
 // The CPU already insets each cascade's receiver region by a guard band wide enough for the maximum
 // filter radius plus the maximum normal offset, so in correct operation this clamp is inert. It
-// stays as a backstop: reading one texel of a neighbouring allocation produces a completely wrong
+// stays as a backstop: reading one texel of a neighboring allocation produces a completely wrong
 // occlusion result, which is far worse than a clamped tap at the tile border.
 //
 // Half-texel size is derived per view from the tile's own scale/resolution, so it is correct for
@@ -229,7 +229,7 @@ float receiverDepthAtTap(float receiverDepth, float2 receiverGradient, float2 of
 //
 // `filterRadiusLocal` is in tile-local UV (0..1 across the cascade tile), so a caller that derives
 // it from texel counts gets the same perceived softness at every cascade resolution. Each tap
-// compares against the receiver *plane* evaluated at that tap rather than against the centre depth,
+// compares against the receiver *plane* evaluated at that tap rather than against the center depth,
 // which is what keeps sloped receivers from needing a large constant bias.
 float filteredShadowVisibility(DepthTexture2D atlas, ShadowViewGpuData view, float2 atlasUv,
                                float receiverDepth, float2 receiverGradient, float filterRadiusLocal,
@@ -564,7 +564,7 @@ float screenSpaceSunContactShadow(float3 worldPosition, float3 normal, float3 su
     float originOffset = worldSizePerPixel(viewDepth) * 2.0;
     float3 origin = worldPosition + geometricNormal * originOffset;
     // Sub-step offset. A march with a fixed step pattern quantizes into hard bands along the sun's
-    // screen-space direction; offsetting each receiver's ray start decorrelates neighbouring pixels
+    // screen-space direction; offsetting each receiver's ray start decorrelates neighboring pixels
     // so the quantization becomes a gradient instead of a stair.
     float dither = contactShadowDither(worldPosition);
 
@@ -805,7 +805,7 @@ bool directionalShadowDebug(uint mode, float3 worldPosition, float3 normal, floa
         return true;
     }
     if (mode == SFT_SHADOW_DEBUG_DEPTH_DELTA) {
-        // Neutral grey means the reconstructed receiver and stored caster agree. Red is occluded
+        // Neutral gray means the reconstructed receiver and stored caster agree. Red is occluded
         // (receiver behind caster); blue is lit. Scale by local derivatives to expose sub-texel
         // disagreement without requiring a scene-specific depth-range constant.
         float delta = receiver.depth - atlasDepth;
@@ -956,7 +956,7 @@ float4 fragmentMain(VertexOutput input) : SV_Target {
     // that is a render-graph change, not a shader one, and is out of scope here.
     bool isSky = depth >= 0.999999;
     // indirectSpecular.w: 1 when the atmosphere module is on. Off: no sky and no aerial perspective; background pixels take
-    // the scene's background colour and alpha, and the LUTs bound here are stand-ins.
+    // the scene's background color and alpha, and the LUTs bound here are stand-ins.
     uint lightingFlags = (uint)round(lightingData.indirectSpecular.w);
     bool atmosphereOn = (lightingFlags & 1u) != 0u;
     bool preserveAlpha = (lightingFlags & 2u) != 0u;
@@ -1012,7 +1012,7 @@ float4 fragmentMain(VertexOutput input) : SV_Target {
     // Ambient occlusion is a visibility term for *indirect* irradiance, so it multiplies the
     // environment ambient and the surfel GI bounce and nothing else. Applying it to the whole HDR
     // buffer - crushing sun lighting, punctual lights, and specular highlights alike - is what makes
-    // AO read as a smeared grey decal rather than as contact shading, and it is not what the term
+    // AO read as a smeared gray decal rather than as contact shading, and it is not what the term
     // means physically: a surface fully lit by a visible light source is not dark just because its
     // hemisphere is partly blocked. Emissive is added later and bypasses this entirely.
     float screenSpaceAmbientOcclusion = saturate(
@@ -1216,7 +1216,7 @@ float4 fragmentMain(VertexOutput input) : SV_Target {
     float3 aerialDir = pixelDistance > SFT_EPSILON ? toPixel / pixelDistance : float3(0.0, 0.0, 1.0);
     // includeGroundBounce=false: this ray already hit real, fully-lit scene geometry at
     // pixelDistance — the mathematical "ground" plane sits at very nearly the same height as a real
-    // floor/table for any downward-looking ray, so leaving it enabled here double-added a flat grey
+    // floor/table for any downward-looking ray, so leaving it enabled here double-added a flat gray
     // ground-albedo term on top of already-lit surfaces almost everywhere (visible as a fog/haze).
     if (atmosphereOn) {
         ScatteringResult aerial = integrateScatteredLuminance(

@@ -60,7 +60,7 @@ namespace SFT::Core::Slang {
         const ShaderCompileOptions &options) noexcept;
 
 
-    /// Why a cache read or write did not work. A cache is an optimisation, so none of these fails a compile; they are reported so that "the
+    /// Why a cache read or write did not work. A cache is an optimization, so none of these fails a compile; they are reported so that "the
     /// shaders recompile on every launch" has a stated cause instead of being a mystery.
     enum class ShaderCacheCode {
         /// No entry under that key. The normal first-time case.

@@ -172,7 +172,7 @@ RenderingInfo &RenderingInfo::add_color(ColorAttachment att) {
             ZoneScopedN("RenderingInfo::add_color");
             if (color_attachment_count_ >= kMaxColorAttachments) {
                 Foundation::log_error(
-                    "Vulkan: a render pass was asked for more than {} colour attachments, which no known Vulkan "
+                    "Vulkan: a render pass was asked for more than {} color attachments, which no known Vulkan "
                     "implementation supports; the extra attachment was dropped.",
                     kMaxColorAttachments);
                 return *this;
@@ -192,7 +192,7 @@ RenderingInfo &RenderingInfo::set_color(u32 location, ColorAttachment att) {
             ZoneScopedN("RenderingInfo::set_color");
             if (location >= kMaxColorAttachments) {
                 Foundation::log_error(
-                    "Vulkan: a render pass addressed colour attachment slot {}, which no known Vulkan "
+                    "Vulkan: a render pass addressed color attachment slot {}, which no known Vulkan "
                     "implementation supports (max {}); the write was dropped.",
                     location, kMaxColorAttachments);
                 return *this;
@@ -217,7 +217,7 @@ RenderingInfo &RenderingInfo::set_unused_color(u32 location) {
             ZoneScopedN("RenderingInfo::set_unused_color");
             if (location >= kMaxColorAttachments) {
                 Foundation::log_error(
-                    "Vulkan: a render pass addressed colour attachment slot {}, which no known Vulkan "
+                    "Vulkan: a render pass addressed color attachment slot {}, which no known Vulkan "
                     "implementation supports (max {}); the write was dropped.",
                     location, kMaxColorAttachments);
                 return *this;
@@ -243,7 +243,7 @@ RenderingInfo &RenderingInfo::set_colors(span<const ColorAttachment> attachments
             usize count = attachments.size();
             if (count > kMaxColorAttachments) {
                 Foundation::log_error(
-                    "Vulkan: a render pass was asked for {} colour attachments, which no known Vulkan "
+                    "Vulkan: a render pass was asked for {} color attachments, which no known Vulkan "
                     "implementation supports (max {}); the extra attachments were dropped.",
                     count, kMaxColorAttachments);
                 count = kMaxColorAttachments;

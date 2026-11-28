@@ -1,6 +1,6 @@
 // Screen-space indirect lighting, pass 2 of 3: upsample + temporal accumulation.
 //
-// For every full-resolution pixel, gathers the 3x3 neighbourhood of half-resolution trace cells with a depth-
+// For every full-resolution pixel, gathers the 3x3 neighborhood of half-resolution trace cells with a depth-
 // aware Gaussian (cells whose depth disagrees with this pixel are dropped, so light does not bleed across
 // silhouettes), then blends the result into last frame's accumulation reprojected through the motion vector. The
 // history is only reused when it was accumulated on the same surface (its stored depth matches), which is what

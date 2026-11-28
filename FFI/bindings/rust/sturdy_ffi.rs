@@ -1014,7 +1014,7 @@ pub const STURDY_TRY_OK: SturdyTryStatus = 0;
 pub const STURDY_TRY_WOULD_BLOCK: SturdyTryStatus = 1;
 pub const STURDY_TRY_CLOSED: SturdyTryStatus = 2;
 
-/// CSS colour spaces (CSS Color Module 4). Colours are straight-alpha with components in the space's own reference ranges: sRGB-style spaces 0..1, HSL/HWB saturation, lightness, whiteness and blackness 0..100, hue in degrees, Lab L 0..100, Oklab L 0..1.
+/// CSS color spaces (CSS Color Module 4). Colors are straight-alpha with components in the space's own reference ranges: sRGB-style spaces 0..1, HSL/HWB saturation, lightness, whiteness and blackness 0..100, hue in degrees, Lab L 0..100, Oklab L 0..1.
 pub type SturdyUiColorSpace = i32;
 pub const STURDY_UI_COLOR_SPACE_SRGB: SturdyUiColorSpace = 0;
 pub const STURDY_UI_COLOR_SPACE_SRGB_LINEAR: SturdyUiColorSpace = 1;
@@ -1097,7 +1097,7 @@ pub type SturdyUiHitTestMode = i32;
 pub const STURDY_UI_HIT_TEST_CSS: SturdyUiHitTestMode = 0;
 pub const STURDY_UI_HIT_TEST_FIXED: SturdyUiHitTestMode = 1;
 
-/// How the hue travels between two colours in a polar space (HSL, HWB, LCH, OKLCH).
+/// How the hue travels between two colors in a polar space (HSL, HWB, LCH, OKLCH).
 pub type SturdyUiHueMethod = i32;
 pub const STURDY_UI_HUE_SHORTER: SturdyUiHueMethod = 0;
 pub const STURDY_UI_HUE_LONGER: SturdyUiHueMethod = 1;
@@ -2003,7 +2003,7 @@ const _: () = assert!(core::mem::offset_of!(SturdyAudioSink, token) == 0);
 pub struct SturdyAudioStats {
     pub voices: u32,
     pub audible: u32,
-    pub virtualised: u32,
+    pub virtualized: u32,
     pub master_peak: f32,
 }
 impl Default for SturdyAudioStats {
@@ -2015,7 +2015,7 @@ impl Default for SturdyAudioStats {
 const _: () = assert!(core::mem::size_of::<SturdyAudioStats>() == 16 && core::mem::align_of::<SturdyAudioStats>() == 4);
 const _: () = assert!(core::mem::offset_of!(SturdyAudioStats, voices) == 0);
 const _: () = assert!(core::mem::offset_of!(SturdyAudioStats, audible) == 4);
-const _: () = assert!(core::mem::offset_of!(SturdyAudioStats, virtualised) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioStats, virtualized) == 8);
 const _: () = assert!(core::mem::offset_of!(SturdyAudioStats, master_peak) == 12);
 
 #[repr(C)]
@@ -2529,7 +2529,7 @@ const _: () = assert!(core::mem::offset_of!(SturdyColorAttachment, load_op) == 1
 const _: () = assert!(core::mem::offset_of!(SturdyColorAttachment, store_op) == 20);
 const _: () = assert!(core::mem::offset_of!(SturdyColorAttachment, clear_color) == 24);
 
-/// Colour grading (since 0.34), on the scene-linear image just before tone mapping: white balance, exposure offset, contrast, lift / gamma / gain, split toning, saturation and an optional log-domain 3D LUT. Every control is neutral at its default.
+/// Color grading (since 0.34), on the scene-linear image just before tone mapping: white balance, exposure offset, contrast, lift / gamma / gain, split toning, saturation and an optional log-domain 3D LUT. Every control is neutral at its default.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct SturdyColorGradeSettings {
@@ -8305,7 +8305,7 @@ const _: () = assert!(core::mem::offset_of!(SturdyUiElementExtras, clip_vertical
 const _: () = assert!(core::mem::offset_of!(SturdyUiElementExtras, clip_follow_corners) == 135);
 const _: () = assert!(core::mem::offset_of!(SturdyUiElementExtras, clip_path) == 136);
 
-/// One colour stop of a gradient. A gradient takes up to three stops, in ascending position.
+/// One color stop of a gradient. A gradient takes up to three stops, in ascending position.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct SturdyUiGradientStop {
@@ -9097,7 +9097,7 @@ const _: () = assert!(core::mem::offset_of!(SturdyWindowConfig, high_dpi) == 36)
 const _: () = assert!(core::mem::offset_of!(SturdyWindowConfig, transparent) == 37);
 const _: () = assert!(core::mem::offset_of!(SturdyWindowConfig, mode) == 40);
 
-/// Creation-time window behaviour, for `sturdy_window_spawn_ex`. Populate with `sturdy_window_creation_options_init`.
+/// Creation-time window behavior, for `sturdy_window_spawn_ex`. Populate with `sturdy_window_creation_options_init`.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct SturdyWindowCreationOptions {
@@ -9409,13 +9409,13 @@ unsafe extern "C" {
     pub fn sturdy_audio_capture_stop(capture: SturdyAudioCapture) -> i32;
     pub fn sturdy_audio_disable(engine: SturdyEngine) -> i32;
     pub fn sturdy_audio_effect_count(out_count: *mut u32) -> i32;
-    /// Reads the catalogue name of effect `index`. See the string-output convention above.
+    /// Reads the catalog name of effect `index`. See the string-output convention above.
     pub fn sturdy_audio_effect_name(index: u32, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
     /// Turns audio on (replacing any previous setup). Returns `STURDY_ERROR_NOT_AVAILABLE` when the playback device would not open; the mixer is then running silently anyway, so sinks, streams and offline use keep working.
     pub fn sturdy_audio_enable(engine: SturdyEngine, config: *const SturdyAudioConfig) -> i32;
     /// Makes `entity` the listener (the highest `priority` wins when several exist). The entity needs a world transform.
     pub fn sturdy_audio_listener_attach(engine: SturdyEngine, entity: SturdyEntity, priority: f32) -> i32;
-    /// Appends an effect to the master bus by catalogue name ("filter", "equalizer", "noise_reduction", "compressor", "limiter", ...; see `sturdy_audio_effect_name`) with named parameters (`count` pairs of `names[i]`/`values[i]`).
+    /// Appends an effect to the master bus by catalog name ("filter", "equalizer", "noise_reduction", "compressor", "limiter", ...; see `sturdy_audio_effect_name`) with named parameters (`count` pairs of `names[i]`/`values[i]`).
     pub fn sturdy_audio_master_effect_add(engine: SturdyEngine, kind: *const c_char, names: *const *const c_char, values: *const f32, count: u32) -> i32;
     /// Sends one engine output to `callback`. Output 0 is the primary output: the sink then drives the mix itself (real-time, or as fast as possible when `realtime` is false), so combine it with `open_device = false`.
     pub fn sturdy_audio_sink_start(engine: SturdyEngine, output: u32, callback: Option<SturdyAudioSinkCallback>, user_data: *mut c_void, block_frames: u32, realtime: u8, out_sink: *mut SturdyAudioSink) -> i32;
@@ -9862,7 +9862,7 @@ unsafe extern "C" {
     ///
     /// Pass the `framebuffer_width`/`framebuffer_height` from this frame's `SturdyFrameInput` unless you are deliberately rendering at a different aspect. Both must be nonzero.
     pub fn sturdy_frame_set_camera_viewport(frame: SturdyFrame, width: u32, height: u32) -> i32;
-    /// Replaces the colour-grade settings for the frame being built.
+    /// Replaces the color-grade settings for the frame being built.
     pub fn sturdy_frame_set_color_grade_settings(frame: SturdyFrame, settings: *const SturdyColorGradeSettings) -> i32;
     /// Attaches a debug label to this frame, surfaced in graphics debuggers and engine logs.
     pub fn sturdy_frame_set_debug_label(frame: SturdyFrame, label: *const c_char) -> i32;
@@ -10403,7 +10403,7 @@ unsafe extern "C" {
     pub fn sturdy_pool_create(threads: u32, name: *const c_char, out_pool: *mut SturdyAsyncObject) -> i32;
     /// `sturdy_par_for` on the pool's own threads.
     pub fn sturdy_pool_par_for(pool: SturdyAsyncObject, count: u64, min_chunk: u64, body: Option<SturdyParForFn>, user_data: *mut c_void) -> i32;
-    /// Runs `task` on the pool and waits for it (anything it parallelises stays on the pool).
+    /// Runs `task` on the pool and waits for it (anything it parallelizes stays on the pool).
     pub fn sturdy_pool_run(pool: SturdyAsyncObject, task: Option<SturdyTaskFn>, user_data: *mut c_void) -> i32;
     pub fn sturdy_pool_threads(pool: SturdyAsyncObject, out_threads: *mut u32) -> i32;
     /// Fills `settings` with `struct_size` and the engine's defaults (vsync on, no HDR, opaque composition, automatic image count).
@@ -11464,7 +11464,7 @@ unsafe extern "C" {
     ///
     /// Queued like every other request in this section: this call only reports a bad engine handle or argument. Whether the platform actually supports `kind` is decided when the request is applied, and (like every other queued window request) that outcome is not currently reported back.
     pub fn sturdy_window_set_effect(engine: SturdyEngine, surface: SturdySurface, kind: i32, enabled: u8) -> i32;
-    /// `sturdy_window_set_effect` with every per-effect setting: colours, tint, corner preference, opacity, the macOS material and glass options, and the Linux blur protocol. `options` may be null for the defaults. Queued the same way.
+    /// `sturdy_window_set_effect` with every per-effect setting: colors, tint, corner preference, opacity, the macOS material and glass options, and the Linux blur protocol. `options` may be null for the defaults. Queued the same way.
     pub fn sturdy_window_set_effect_ex(engine: SturdyEngine, surface: SturdySurface, kind: i32, enabled: u8, options: *const SturdyWindowEffectOptions) -> i32;
     pub fn sturdy_window_set_focusable(engine: SturdyEngine, surface: SturdySurface, enabled: u8) -> i32;
     pub fn sturdy_window_set_fullscreen_target(engine: SturdyEngine, surface: SturdySurface, target: *const SturdyFullscreenTarget) -> i32;
@@ -11514,7 +11514,7 @@ unsafe extern "C" {
     ///
     /// Queued like every other request in this section: this only reports a bad engine handle, argument, or struct-size mismatch. Whether the window was actually created is reported later through `sturdy_window_take_completions`, keyed by `*out_request_id`.
     pub fn sturdy_window_spawn(engine: SturdyEngine, config: *const SturdyWindowConfig, out_request_id: *mut u64) -> i32;
-    /// `sturdy_window_spawn` with creation-time behaviour. `options` may be null for the defaults.
+    /// `sturdy_window_spawn` with creation-time behavior. `options` may be null for the defaults.
     pub fn sturdy_window_spawn_ex(engine: SturdyEngine, config: *const SturdyWindowConfig, options: *const SturdyWindowCreationOptions, out_request_id: *mut u64) -> i32;
     pub fn sturdy_window_start_text_input_ex(engine: SturdyEngine, surface: SturdySurface, options: *const SturdyTextInputOptions) -> i32;
     /// Copies up to `capacity` completed window requests into `out_completions` and reports the true number available in `*out_count`, which may exceed `capacity` — completions beyond `capacity` are dropped, not held for a later call, since window lifecycle events are rare enough that a caller should simply pass a generously sized buffer (8 is enough for any realistic frame).

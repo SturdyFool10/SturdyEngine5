@@ -73,7 +73,7 @@ namespace SFT::Renderer {
                 .load_op = first && (frame.direct_overlay_presentation || frame.overlay_display_transform) ? RHI::LoadOp::Clear
                                                                                                            : RHI::LoadOp::Load,
                 .store_op = RHI::StoreOp::Store,
-                // The linear layer over a scene starts empty; over nothing, the frame's own clear colour.
+                // The linear layer over a scene starts empty; over nothing, the frame's own clear color.
                 .clear_color = frame.direct_overlay_presentation ? frame.overlay_clear_color : RHI::ClearColor{0.0f, 0.0f, 0.0f, 0.0f},
             });
             for (const RenderGraphTextureHandle sampled : sampled_textures) {

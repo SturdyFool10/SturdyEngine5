@@ -116,7 +116,7 @@ namespace SFT::Core::WebGpu {
         // negotiate -- no ray tracing, mesh shaders, bindless descriptor indexing, timeline
         // semaphores, variable-rate shading, or depth bounds -- so asking for them would only
         // produce a device request that cannot be satisfied. Anything the caller marked *required*
-        // is still honoured below, which is what makes a renderer that genuinely needs one of them
+        // is still honored below, which is what makes a renderer that genuinely needs one of them
         // fail here with a clear message rather than midway through a frame.
         //
         // Requested as optional rather than required, matching D3D12Backend.cpp's identical
@@ -312,10 +312,10 @@ namespace SFT::Core::WebGpu {
     /// @return Returns the value produced by the operation.
     /// @note This function does not throw exceptions.
     RHI::RenderThreadingCapabilities WebGpuBackend::render_threading_capabilities() const noexcept {
-        // A dedicated render thread is fine -- Dawn's objects are internally synchronised. Parallel
+        // A dedicated render thread is fine -- Dawn's objects are internally synchronized. Parallel
         // command *recording* is deliberately off: WebGPU has no secondary command buffers, and
         // every encoder here writes into one device-owned encoder, so recording several passes at
-        // once would serialise inside Dawn anyway while adding contention. It can be revisited once
+        // once would serialize inside Dawn anyway while adding contention. It can be revisited once
         // the backend is doing real frames and there is something to measure.
         const RHI::RenderThreadingCapabilities capabilities{
             .backend_allows_dedicated_render_thread = true,

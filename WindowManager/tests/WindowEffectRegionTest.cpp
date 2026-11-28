@@ -52,7 +52,7 @@ int main() {
         CHECK(region.size() == 1 && region[0].x == 10 && region[0].y == 20 && region[0].width == 30 && region[0].height == 40);
     }
 
-    // Rounded corners cut the corner pixels, keep the centre and the straight edges, and stay symmetric.
+    // Rounded corners cut the corner pixels, keep the center and the straight edges, and stay symmetric.
     {
         WindowEffectOptions options;
         options.window_width = 100;

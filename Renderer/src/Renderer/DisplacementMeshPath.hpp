@@ -102,7 +102,7 @@ namespace SFT::Renderer {
     };
 
     /// Per-frame, per-view-submission data the recording side needs (pointed at by RenderItem). Lives in
-    /// FrameSubmission, so it is per window and per frame and needs no cross-window synchronisation.
+    /// FrameSubmission, so it is per window and per frame and needs no cross-window synchronization.
     ///
     /// The Vulkan RHI bridge has no dynamic-offset descriptors, so per-view data gets its own uniform-buffer
     /// slot and its own bind group (created on first use, cached by view-projection matrix), while the small

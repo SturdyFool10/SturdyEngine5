@@ -21,7 +21,7 @@ namespace SFT::Engine {
     /// engine.spawn_ui_tree({.name = "inventory", .builder = Engine::ui_node_builder(root)});
     /// ```
     struct UiNode {
-        /// The element: sizing, padding, colours, corner radii and shapes, effect, layer, and so on. A node with an `id` gets a `UiNodeState`.
+        /// The element: sizing, padding, colors, corner radii and shapes, effect, layer, and so on. A node with an `id` gets a `UiNodeState`.
         UI::ElementDecl decl{};
         /// Text drawn inside the element, after any child nodes. Empty for none.
         UString text{};
@@ -52,7 +52,7 @@ namespace SFT::Engine {
     [[nodiscard]] UiTreeBuilder ui_node_builder(Ecs::Entity root);
 
     /// A fingerprint of everything under `root` that affects the layout: which nodes exist and how they are linked and ordered, their
-    /// visibility and text, and the common `decl` fields (sizing, padding, gap, direction, colours, corners, z, id, effect). Changes
+    /// visibility and text, and the common `decl` fields (sizing, padding, gap, direction, colors, corners, z, id, effect). Changes
     /// when any of that changes; equal otherwise. Fields it does not read (borders, clipping, floating, alignment, cursor) are covered by
     /// `touch_ui_nodes`.
     [[nodiscard]] u64 ui_node_signature(Ecs::World &world, Ecs::Entity root);

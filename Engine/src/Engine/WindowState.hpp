@@ -104,6 +104,13 @@ namespace SFT::Engine {
         void set_displays(std::vector<WindowManager::DisplayInfo> displays) noexcept;
         [[nodiscard]] std::span<const WindowManager::DisplayInfo> displays() const noexcept;
 
+        /// The monitor `rect` (desktop coordinates) is on: the one holding its center, else the one it overlaps most, else the primary.
+        /// Read from the cached list, so it is cheap enough to ask every frame (asking the window system for the list re-reads every
+        /// display mode of every monitor). Null when no monitor is known.
+        [[nodiscard]] const WindowManager::DisplayInfo *display_at(WindowManager::WindowRect rect) const noexcept;
+        /// The UI scale (1.0 = 100%) of the monitor `rect` is on; 1.0 when none is known.
+        [[nodiscard]] f32 display_scale_at(WindowManager::WindowRect rect) const noexcept;
+
       private:
         std::vector<WindowManager::DisplayInfo> displays_;
         std::vector<WindowSnapshot> windows_;

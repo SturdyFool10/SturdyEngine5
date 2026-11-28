@@ -131,7 +131,7 @@ namespace SFT::Core::WebGpu {
             // named it *runs*, and a frame's command buffers are recorded on several threads and submitted separately, so
             // there is no moment at which "nothing outstanding" is knowable while recording; wrapping would overwrite
             // slices that recorded-but-unsubmitted draws still read, which scrambled their constants (broken UI text,
-            // wrong colours and sizes). The old ring is only released, never destroyed: Dawn keeps it alive for as long
+            // wrong colors and sizes). The old ring is only released, never destroyed: Dawn keeps it alive for as long
             // as a recorded command buffer or in-flight submission names it.
             if (!grow_push_constant_ring(*state, layout, state->capacity)) {
                 return std::nullopt;

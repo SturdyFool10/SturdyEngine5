@@ -37,7 +37,7 @@ namespace SFT::Engine::WindowControl {
     void show(WindowRequests &requests, WindowId window);
     void hide(WindowRequests &requests, WindowId window);
 
-    // -- Behaviour --
+    // -- Behavior --
     void set_always_on_top(WindowRequests &requests, WindowId window, bool enabled);
     void set_aspect_ratio(WindowRequests &requests, WindowId window, f32 min_ratio, f32 max_ratio);
     void set_mouse_passthrough(WindowRequests &requests, WindowId window, bool enabled);

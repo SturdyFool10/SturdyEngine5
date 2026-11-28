@@ -1,9 +1,9 @@
-// A one-pass colour adjustment for UI effect groups (UI::Effects::color_adjust in UI/UiEffectLibrary.hpp): brightness, contrast,
+// A one-pass color adjustment for UI effect groups (UI::Effects::color_adjust in UI/UiEffectLibrary.hpp): brightness, contrast,
 // saturation, grayscale, sepia, hue rotation, invert and opacity, applied to a widget as a whole. Works in linear light on the
-// un-premultiplied colour and premultiplies again, so transparent edges stay clean.
+// un-premultiplied color and premultiplies again, so transparent edges stay clean.
 //
 // Parameters (32 bytes):
-//   adjust = (brightness, contrast, saturation, grayscale)  -- 1, 1, 1, 0 leaves the colour unchanged
+//   adjust = (brightness, contrast, saturation, grayscale)  -- 1, 1, 1, 0 leaves the color unchanged
 //   extra  = (sepia, invert, hue rotation in radians, opacity) -- 0, 0, 0, 1 leaves it unchanged
 
 import sturdy_common;
@@ -44,14 +44,14 @@ float4 fragmentMain(VertexOutput input) : SV_Target {
     rgb *= parameters.adjust.x;
     rgb = (rgb - 0.5) * parameters.adjust.y + 0.5;
     rgb = lerp(float3(lumaOf(rgb), lumaOf(rgb), lumaOf(rgb)), rgb, parameters.adjust.z);
-    float grey = lumaOf(rgb);
-    rgb = lerp(rgb, float3(grey, grey, grey), saturate(parameters.adjust.w));
+    float gray = lumaOf(rgb);
+    rgb = lerp(rgb, float3(gray, gray, gray), saturate(parameters.adjust.w));
 
     float3 sepia = float3(dot(rgb, float3(0.393, 0.769, 0.189)), dot(rgb, float3(0.349, 0.686, 0.168)),
                           dot(rgb, float3(0.272, 0.534, 0.131)));
     rgb = lerp(rgb, sepia, saturate(parameters.extra.x));
 
-    // Hue rotation: rotate around the grey axis (1,1,1)/sqrt(3) with Rodrigues' formula.
+    // Hue rotation: rotate around the gray axis (1,1,1)/sqrt(3) with Rodrigues' formula.
     float angle = parameters.extra.z;
     float3 axis = float3(0.57735027, 0.57735027, 0.57735027);
     rgb = rgb * cos(angle) + cross(axis, rgb) * sin(angle) + axis * dot(axis, rgb) * (1.0 - cos(angle));

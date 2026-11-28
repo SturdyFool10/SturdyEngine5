@@ -6,7 +6,7 @@
 //! * **Foreign** - the line of Rust you announced with [`announce_call_site`] or [`trace_here!`](crate::trace_here);
 //! * **Scope** - named engine scopes (`Renderer::submit_frame`), the engine's own logical stack. They need no debug
 //!   symbols, survive stripped builds, and exist on WebAssembly where a native stack cannot be walked;
-//! * **Unwound** - engine scopes a C++ exception travelled through, i.e. the logical stack at the throw;
+//! * **Unwound** - engine scopes a C++ exception traveled through, i.e. the logical stack at the throw;
 //! * **Native** - machine frames as module + offset (+ symbol when the platform has one). The offset is stable across
 //!   runs, so `addr2line -e <module> <offset>` or `llvm-symbolizer` resolves it offline.
 //!

@@ -44,7 +44,7 @@ int main() {
     check(run(pipeline) == "0a1bc", "inserted features land where asked");
     check(!pipeline.insert_after("nope", "q", mark('q')).has_value(), "inserting next to an unknown feature fails");
 
-    check(pipeline.replace("b", mark('B')).has_value() && run(pipeline) == "0a1Bc", "replace keeps position, swaps behaviour");
+    check(pipeline.replace("b", mark('B')).has_value() && run(pipeline) == "0a1Bc", "replace keeps position, swaps behavior");
     check(pipeline.set_enabled("a", false).has_value() && run(pipeline) == "01Bc" && !pipeline.enabled("a"), "a disabled feature is skipped");
     check(pipeline.set_enabled("a", true).has_value() && run(pipeline) == "0a1Bc", "re-enabling restores it");
 

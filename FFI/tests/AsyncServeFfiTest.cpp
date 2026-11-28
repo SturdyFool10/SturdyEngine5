@@ -1,5 +1,5 @@
 /// Drives the second half of the async C ABI through the public header only: the HTTP router, static files, streamed and SSE bodies,
-/// WebSocket upgrades on the HTTP server, the rate limiter and cookie jar, cancellation, channels and synchronisation primitives,
+/// WebSocket upgrades on the HTTP server, the rate limiter and cookie jar, cancellation, channels and synchronization primitives,
 /// tasks, streams, file-system helpers, generic byte streams and the extra data-parallel operations. Needs no engine session or GPU.
 
 #include <atomic>
@@ -340,7 +340,7 @@ int main() {
         (void)sturdy_op_release(r);
         const std::string range_path = root + "/range.bin";
         r = request("GET", b + "/file", {{"X-File", range_path.c_str()}});
-        check(op_bytes(r) == "23456", "a file body honours offset and length");
+        check(op_bytes(r) == "23456", "a file body honors offset and length");
         (void)sturdy_op_release(r);
 
         const std::string url = "ws://127.0.0.1:" + std::to_string(p) + "/ws?room=1";

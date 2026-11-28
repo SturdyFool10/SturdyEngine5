@@ -53,7 +53,7 @@ STURDY_PIN_LIBM(float, sinhf, (float x), (x))
 STURDY_PIN_LIBM(double, cosh, (double x), (x))
 STURDY_PIN_LIBM(double, sinh, (double x), (x))
 
-// C23 string-to-integer entry points (glibc 2.38). The only behavioural difference from the originals is the C23
+// C23 string-to-integer entry points (glibc 2.38). The only behavioral difference from the originals is the C23
 // "0b" binary prefix for base 0/2, which nothing in the engine or its dependencies parses.
 extern long strtol(const char *, char **, int);
 extern long long strtoll(const char *, char **, int);

@@ -230,7 +230,7 @@ int main() {
     check(green_inside && (*green_inside)[1] > 200 && (*green_inside)[0] < 60 && (*green_inside)[2] < 60,
           std::format("the green monitor's panel must be green: each tree draws only into its own target (got {})", describe(green_inside)));
     check(red_outside && (*red_outside)[2] > 200 && (*red_outside)[0] < 60,
-          std::format("outside the panel a monitor shows its clear colour (got {})", describe(red_outside)));
+          std::format("outside the panel a monitor shows its clear color (got {})", describe(red_outside)));
 
     // Nothing changed: neither monitor is laid out or rendered again.
     engine->update(1.0 / 60.0);
@@ -281,9 +281,9 @@ int main() {
                 return rgb ? std::format("{},{},{}", (*rgb)[0], (*rgb)[1], (*rgb)[2]) : std::string{"none"};
             };
             check(inside && (red_expected ? (*inside)[0] > 200 && (*inside)[1] < 60 : (*inside)[1] > 200 && (*inside)[0] < 60),
-                  std::format("the {} monitor shows its panel colour (got {})", extras[i].name, text(inside)));
+                  std::format("the {} monitor shows its panel color (got {})", extras[i].name, text(inside)));
             check(outside && (*outside)[2] > 200 && (*outside)[0] < 60,
-                  std::format("the {} monitor shows its clear colour outside the panel (got {})", extras[i].name, text(outside)));
+                  std::format("the {} monitor shows its clear color outside the panel (got {})", extras[i].name, text(outside)));
         }
         const auto plan = engine->renderer()->last_frame_execution_plan(*surface);
         usize encodes = 0;

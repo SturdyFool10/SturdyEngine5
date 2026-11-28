@@ -14,7 +14,7 @@
 #                                        jbig/lzma/zstd, OpenEXRCore -> openjph/deflate, WindowManager -> SDL3 + wayland-client).
 #   * `llvm-readelf -V` / `llvm-nm -D --undefined-only` showed the binary demanding GLIBC_2.43 (new libm symbol versions) and
 #                                        GLIBCXX_3.4.36: it would not start on any distribution older than a few months.
-#   * lld honours `.symver` on undefined references and libm still exports the old versions, which is what glibc_compat.c uses.
+#   * lld honors `.symver` on undefined references and libm still exports the old versions, which is what glibc_compat.c uses.
 #
 # Other findings, in the order they surfaced (details in the matching sections below):
 #   * The toolchain's own static runtime is not portable: on CachyOS' znver4 repositories libstdc++.a / libgcc.a / libc++.a contain

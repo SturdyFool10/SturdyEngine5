@@ -35,7 +35,7 @@ WTexture2D<float> ambientOcclusionOut;
 [format("rgba8")]
 WTexture2D<float4> edgesOut;
 
-// Per-axis depth discontinuity strength toward each of the four neighbours, in [0, 1]
+// Per-axis depth discontinuity strength toward each of the four neighbors, in [0, 1]
 // (1 = continuous surface, 0 = hard discontinuity the denoiser must not blur across).
 //
 // The slope-adjusted comparison is what keeps a steeply sloped but perfectly continuous floor from

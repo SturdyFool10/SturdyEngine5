@@ -1,4 +1,4 @@
-// CPU-only checks of the colour-grade setup (Renderer/ColorGrade.cpp): white balance, the constants the shader reads, gating.
+// CPU-only checks of the color-grade setup (Renderer/ColorGrade.cpp): white balance, the constants the shader reads, gating.
 
 #include <Renderer/ColorGrade.hpp>
 
@@ -80,7 +80,7 @@ int main() {
     // Gating.
     {
         RenderGraphSettings settings;
-        check(!color_grade_active(settings), "colour grading is off by default");
+        check(!color_grade_active(settings), "color grading is off by default");
         settings.frame.color_grade.enabled = true;
         settings.render_scene = false;
         check(!color_grade_active(settings), "it needs a scene");

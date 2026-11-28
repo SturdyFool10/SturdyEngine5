@@ -66,7 +66,7 @@ languages. A trace is a list of frames, innermost first:
 |---|---|---|
 | `FOREIGN` | the line of *your* code you announced with `sturdy_trace_set_foreign_call_site` | no |
 | `SCOPE` | a named engine scope (`Renderer::render_frame`, a render feature, a game-logic module) | no, and it works on WebAssembly |
-| `UNWOUND` | an engine scope a C++ exception travelled through: the logical stack at the throw | no |
+| `UNWOUND` | an engine scope a C++ exception traveled through: the logical stack at the throw | no |
 | `NATIVE` | a machine frame: module + offset (+ symbol, file, line when the platform has them) | optional; the offset symbolizes offline |
 
 Announce where you are, make calls, and on a failure read the trace (all of it is per thread, so read it on the thread that failed,

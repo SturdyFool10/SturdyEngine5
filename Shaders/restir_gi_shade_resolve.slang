@@ -83,7 +83,7 @@ void shadeResolveMain(uint3 dispatchThreadId : SV_DispatchThreadID) {
     float3 centerPosition = reconstructWorldPosition(dispatchThreadId.xy, fullExtent, depth);
     float sceneScale = max(length(centerPosition - frame.cameraPositionFrameIndex.xyz), 1.0);
 
-    // Grid-cell coordinates of this pixel, where cell c is centred at (c + 0.5) * gridScale pixels.
+    // Grid-cell coordinates of this pixel, where cell c is centered at (c + 0.5) * gridScale pixels.
     float2 cellPosition = (float2(dispatchThreadId.xy) + 0.5) / (float)gridScale - 0.5;
     int2 baseCell = (int2)floor(cellPosition);
     float2 blend = cellPosition - float2(baseCell);

@@ -773,7 +773,7 @@ namespace SFT::Reflection {
                                 existing.canonical_name.cpp_string_view(), info.canonical_name.cpp_string_view())));
             }
             // A repeat registration of the *same* definition is a no-op; a different one must not
-            // be silently dropped in favour of the first, or the caller keeps using an enum that
+            // be silently dropped in favor of the first, or the caller keeps using an enum that
             // doesn't match what it thinks it registered.
             const bool same_definition = existing.underlying_type == info.underlying_type && existing.size == info.size && existing.align == info.align &&
                                          existing.enumerators.size() == info.enumerators.size() &&

@@ -19,7 +19,7 @@ namespace SFT::Renderer {
     /// assumes; a game with another geometry supplies its own and the renderer follows:
     ///
     /// * **Vertex transform.** `shader_source` replaces the `sturdy_space` Slang module (see
-    ///   `Shaders/sturdy_space.slang`): the G-buffer, object-history, instanced, colour and displaced geometry
+    ///   `Shaders/sturdy_space.slang`): the G-buffer, object-history, instanced, color and displaced geometry
     ///   shaders call `sturdySpaceModelToWorld` / `sturdySpaceWorldToClip` / `sturdySpaceTransformDirection` and
     ///   nothing else, so replacing them bends every built-in geometry pass.
     /// * **Visibility.** `item_visible` replaces the frustum test used by the depth prepass, the G-buffer pass and

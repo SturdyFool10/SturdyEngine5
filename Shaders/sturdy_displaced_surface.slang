@@ -75,13 +75,13 @@ float4 emissive_factor;
 float emissive_strength;
 float metallic_roughness_channels_rg;
 
-// --- Displacement parameters (all zero-initialised until the application sets them; a zero
+// --- Displacement parameters (all zero-initialized until the application sets them; a zero
 // displacement_height_scale is a valid "no displacement" state, see fragmentMain) -----------------
 // World-space amplitude of the heightfield.
 float displacement_height_scale;
 // Normalized height the base mesh sits at: 1 = depth map (mesh is the top of the volume), 0 = height map.
 float displacement_reference_height;
-// World size one UV tile covers (uv -> metres).
+// World size one UV tile covers (uv -> meters).
 float2 displacement_tile_size;
 // Eye position in world space (w unused); set per frame.
 float4 displacement_camera_position;

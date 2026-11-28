@@ -1,6 +1,6 @@
 // A wide blur in one pass, for UI effects that ask for mips (UI::Effects::fast_blur in UI/UiEffectLibrary.hpp). The input has a mip chain
 // (UI::UiEffectContent::mip_levels or UI::UiEffectTarget::mip_levels), every level of which is already an average of the one above, so
-// reading a high level *is* a blur, at a cost that does not grow with its radius. Five taps (the centre and four diagonal neighbours at half
+// reading a high level *is* a blur, at a cost that does not grow with its radius. Five taps (the center and four diagonal neighbors at half
 // a texel of that level) smooth the blockiness a single trilinear read of a coarse level would show.
 //
 // Parameters (16 bytes): blur.x = the level to read (fractional: the sampler blends the two nearest levels); blur.y = how far apart the

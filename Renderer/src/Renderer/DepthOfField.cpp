@@ -70,11 +70,11 @@ namespace SFT::Renderer {
 
     Core::RendererExpected<RenderGraphTextureHandle> add_depth_of_field_passes(
         Renderer &renderer, RenderGraph &graph, std::vector<RHI::BindGroupHandle> &transient_bind_groups,
-        std::vector<RHI::BufferHandle> &transient_buffers, RHI::RhiDevice &device, const DepthOfFieldDescription &description,
+        TransientBuffers &transient_buffers, RHI::RhiDevice &device, const DepthOfFieldDescription &description,
         const RenderGraphSettings &settings) {
         if (!description.scene_color || !description.depth || description.output_format == RHI::Format::Undefined) {
             return std::unexpected(Core::GraphicsBackendError{Core::GraphicsBackendErrorCode::OperationFailed,
-                                                              "Depth of field needs the scene colour, the scene depth and the output format."});
+                                                              "Depth of field needs the scene color, the scene depth and the output format."});
         }
         const auto prefilter_kernel = renderer.prepare_compute_kernel(kernel_description("dof_prefilter", "prefilterMain"));
         if (!prefilter_kernel) return std::unexpected(prefilter_kernel.error());
@@ -114,7 +114,7 @@ namespace SFT::Renderer {
                 .usage = storage_sampled,
                 .label = label});
         };
-        const RenderGraphTextureHandle color_half = texture(RHI::Format::RGBA16Float, half, "dof half colour");
+        const RenderGraphTextureHandle color_half = texture(RHI::Format::RGBA16Float, half, "dof half color");
         const RenderGraphTextureHandle coc_half = texture(RHI::Format::RGBA16Float, half, "dof half circle of confusion");
         const RenderGraphTextureHandle tile_max = texture(RHI::Format::RGBA16Float, tiles, "dof tile max");
         const RenderGraphTextureHandle far_field = texture(RHI::Format::RGBA16Float, half, "dof far field");
@@ -123,7 +123,7 @@ namespace SFT::Renderer {
             .format = description.output_format,
             .extent = description.output_extent,
             .usage = RHI::TextureUsage::ColorAttachment | storage_sampled | RHI::TextureUsage::TransferSrc | RHI::TextureUsage::TransferDst,
-            .label = "depth of field scene colour"});
+            .label = "depth of field scene color"});
 
         const ComputeBufferBinding constants_binding{.name = "dof", .buffer = dof_buffer, .size = sizeof(DofConstants)};
 

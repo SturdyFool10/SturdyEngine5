@@ -11,7 +11,7 @@ namespace SFT::Engine {
 
     std::expected<std::shared_ptr<Audio::ComputeMixBackend>, UString> create_gpu_audio_mixer(RHI::RhiDevice *device, const AudioGpu::GpuMixerConfig &config) {
         if (device == nullptr) {
-            return std::unexpected("no graphics device (the renderer is not initialised)");
+            return std::unexpected("no graphics device (the renderer is not initialized)");
         }
         auto mixer = AudioGpu::GpuComputeMixer::create(*device, config);
         if (!mixer) {

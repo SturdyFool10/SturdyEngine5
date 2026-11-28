@@ -22,7 +22,7 @@
 //   * displacement visibly changes the image relative to NormalOnly (same plane, same light, same camera);
 //   * the exact per-pixel blocks agree with each other, i.e. the packed hierarchy the Renderer uploaded
 //     really is conservative (hierarchical == cell-exact, to float noise);
-//   * DisplacedDepth (fragment depth write, no prepass) draws the same colours as BaseSurface depth when the
+//   * DisplacedDepth (fragment depth write, no prepass) draws the same colors as BaseSurface depth when the
 //     plane is alone in the scene, and does not error;
 //   * the legacy geometry path (pre-tessellated mesh + vertexMainDisplaced) runs and changes the image.
 // It needs a real Vulkan device: with none it prints SKIP and succeeds, so CPU-only CI stays green. Vulkan
@@ -407,7 +407,7 @@ int run() {
         check(cell_vs_hier.fraction_over < 0.01 && cell_vs_hier.mean < 1.0,
               "hierarchical traversal matches cell-exact (the uploaded hierarchy is conservative)");
         check(depth_vs_hier.fraction_over < 0.02 && depth_vs_hier.mean < 1.5,
-              "DisplacedDepth colours match BaseSurface depth when the plane is alone");
+              "DisplacedDepth colors match BaseSurface depth when the plane is alone");
         check(legacy_vs_normal.fraction_over > 0.02, "legacy pre-tessellated geometry path changes the image");
 
         check(materials[4].writes_displaced_depth, "DisplacedDepth plan produced a depth-writing variant");

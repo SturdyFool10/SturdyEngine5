@@ -2,8 +2,8 @@
 //
 // Bind-pose vertices and per-vertex joint influences live in buffers owned by the skin; the posed
 // position/normal/tangent are written over the mesh's own GeometryVertex records in the arena
-// (uv and colour are never touched). Vertex records are 64 bytes (Renderer/Geometry.hpp):
-// position @0, normal @12, uv @24, colour @32, tangent @48.
+// (uv and color are never touched). Vertex records are 64 bytes (Renderer/Geometry.hpp):
+// position @0, normal @12, uv @24, color @32, tangent @48.
 //
 // Matrices arrive in the glm memory layout the rest of the renderer uses, hence mul(vector, matrix).
 

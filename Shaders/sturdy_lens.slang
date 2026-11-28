@@ -8,8 +8,8 @@ import sturdy_space;
 //
 // The frame's projection is widened by S = 1 + strength (the renderer does that), and the clip position the
 // *camera* passes output is then warped radially so the widened image is compressed back into the frame:
-//     u_out = S u / (1 + (S - 1) u^2),   u = |ndc| / sqrt(2)  (0 at the centre, 1 at the corners)
-// This is 1:1 with the un-widened projection at the centre (derivative S on a 1/S-wide image), squeezes the
+//     u_out = S u / (1 + (S - 1) u^2),   u = |ndc| / sqrt(2)  (0 at the center, 1 at the corners)
+// This is 1:1 with the un-widened projection at the center (derivative S on a 1/S-wide image), squeezes the
 // edges, and maps the corners exactly onto the frame corners. Beyond the corner radius the curve continues
 // linearly so geometry outside the widened frustum keeps moving outward instead of folding back in.
 // `sturdySpaceCameraClipToWorld*` undo it for every pass that reads depth back.

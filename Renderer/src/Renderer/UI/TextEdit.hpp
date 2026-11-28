@@ -52,6 +52,22 @@ namespace SFT::UI {
     };
 
 
+    /// What a field accepts, enforced as text is typed or pasted (a character that would make the text invalid is dropped; the text so far
+    /// is always a valid beginning of a value, so `-` and `1.` are allowed on the way to `-1.5`).
+    enum class TextInputFilter : u8 {
+        Any,
+        /// Optional leading `-`, then digits.
+        Integer,
+        /// Digits only.
+        UnsignedInteger,
+        /// Optional leading `-`, digits, at most one `.`.
+        Decimal,
+        /// Digits, at most one `.`.
+        UnsignedDecimal,
+        /// Hexadecimal digits.
+        Hex,
+    };
+
     struct TextEditFeatures {
         bool typing = true;
         bool navigation = true;
@@ -67,6 +83,8 @@ namespace SFT::UI {
 
 
         bool ime_enabled = true;
+        /// Restricts what can be typed or pasted; `Any` accepts everything.
+        TextInputFilter input_filter = TextInputFilter::Any;
     };
 
 
@@ -136,7 +154,7 @@ namespace SFT::UI {
         /// superscript is about +0.35 with `font_size_scale` 0.7, subscript about -0.15.
         f32 baseline_shift = 0.0f;
         /// How the underline and strikethrough are drawn: solid, dashed, dotted or double; thickness in pixels (0 picks one from the
-        /// font size); and a colour, when `use_line_color` (else the run's text colour).
+        /// font size); and a color, when `use_line_color` (else the run's text color).
         BorderLineStyle line_style = BorderLineStyle::Solid;
         f32 line_thickness = 0.0f;
         bool use_line_color = false;
@@ -144,6 +162,9 @@ namespace SFT::UI {
         /// Takes no room and draws nothing, but the characters stay in the text (and in the caret's reach): a live-preview editor
         /// hides the markup (`**`, `#`) of the blocks the caret is not in.
         bool hidden = false;
+        /// Synthesized bold / italic (thickened / slanted glyphs) for a face without its own; see `TextStyle::synthetic_bold`.
+        bool bold = false;
+        bool italic = false;
     };
 
 
@@ -190,9 +211,27 @@ namespace SFT::UI {
         /// The width to wrap to when the widget has not been laid out yet (its first frame): a host that knows its column width
         /// avoids drawing the first frame unwrapped. 0 = unknown.
         f32 wrap_width_hint = 0.0f;
+        /// A text area whose height follows its text, in the same frame the text changes: it is as tall as its (wrapped) lines need, no
+        /// shorter than `min_lines` rows and no taller than `max_lines`, and scrolls inside that once there is more. 0 leaves a bound off;
+        /// both 0 leaves the height to the caller. Only applies when the caller left the element's height as `Fit` (anything else is the
+        /// caller's decision), and it needs `wrap_lines` for the rows to be counted by width.
+        u16 min_lines = 0;
+        u16 max_lines = 0;
     };
 
+    class TextEditState;
+
     namespace Detail {
+
+        /// How many rows `paragraphs` (as `split_paragraphs` cuts them: offset and length in scalars) take once wrapped to the widget's
+        /// width, counting an empty paragraph as one. The wrapping is the one the widget draws with and is stored in `state`, so counting
+        /// first costs nothing extra: drawing finds it cached. The width is the widget's viewport as of the previous frame (it only moves
+        /// when the window or layout does); the text is this frame's.
+        [[nodiscard]] usize visual_row_count(Context &ctx, const TextEditStyle &style, const TextEditState &state, const UString &widget_id,
+                                             const std::vector<std::pair<usize, usize>> &paragraphs);
+
+        /// The height of one row of text in `style` (what a line's strut is): the larger of 1.2 em and the style's line height.
+        [[nodiscard]] f32 text_row_height(const TextEditStyle &style) noexcept;
 
         /// Performs the strip newlines operation using the supplied arguments.
         ///
@@ -201,6 +240,13 @@ namespace SFT::UI {
         /// @return Returns the value produced by the operation.
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
         [[nodiscard]] UString strip_newlines(const UString &text);
+
+        /// Whether `text` is a valid beginning of a value for `filter` (the empty text always is).
+        [[nodiscard]] bool filter_accepts(TextInputFilter filter, std::string_view text) noexcept;
+        /// `typed` with every character removed that would make `current` (with the selection `[selection_begin, selection_end)` replaced
+        /// at `caret` by what is kept so far) invalid for `filter`. Scalar positions.
+        [[nodiscard]] UString filter_typed(TextInputFilter filter, const UString &current, usize selection_begin, usize selection_end,
+                                           usize caret, const UString &typed);
 
     } // namespace Detail
 
@@ -409,7 +455,7 @@ namespace SFT::UI {
         ///
         /// @return Returns a read-only reference to the requested state; the reference is tied to the lifetime of its owning object.
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
-        /// `revision` changes whenever the highlighter would return different spans for the same text (a hover colour, a new theme):
+        /// `revision` changes whenever the highlighter would return different spans for the same text (a hover color, a new theme):
         /// the cached spans are recomputed when it differs from the revision they were computed for.
         [[nodiscard]] const vector<RichTextSpan> &highlighted_spans(const Highlighter &highlighter, u64 revision = 0) const;
 
@@ -462,7 +508,7 @@ namespace SFT::UI {
         mutable UString highlight_cache_key_;
         mutable u64 highlight_cache_revision_ = 0;
         mutable vector<RichTextSpan> highlight_cache_spans_;
-        mutable std::map<usize, VisualLayout> visual_layouts_;
+        mutable vector<std::pair<usize, VisualLayout>> visual_layouts_; // sorted by paragraph start
         mutable bool relayout_requested_ = false;
 
         /// Undo history. Consecutive typing coalesces into one step (broken by whitespace, a deletion, navigation, a

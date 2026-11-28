@@ -879,14 +879,14 @@ namespace SFT::Audio {
                         const f32 dry = buffer.data(c)[i];
                         f32 out = dry;
                         switch (kind) {
-                            case 0: { // chorus: ~20 ms centre, up to +-8 ms swing
+                            case 0: { // chorus: ~20 ms center, up to +-8 ms swing
                                 const f32 delay = (0.020f + 0.008f * depth * lfo) * sample_rate_;
                                 const f32 wet = lines_[c].read(delay);
                                 lines_[c].write(dry);
                                 out = dry * (1.0f - mix) + wet * mix;
                                 break;
                             }
-                            case 1: { // flanger: ~2.5 ms centre, resonant feedback
+                            case 1: { // flanger: ~2.5 ms center, resonant feedback
                                 const f32 delay = (0.0025f + 0.0020f * depth * lfo) * sample_rate_;
                                 const f32 wet = lines_[c].read(delay);
                                 lines_[c].write(dry + wet * feedback);
@@ -956,7 +956,7 @@ namespace SFT::Audio {
                 const u32 frames = buffer.frames();
                 const u32 kind = static_cast<u32>(value(0));
                 const f32 drive = db_to_linear(value(1)), output = db_to_linear(value(4)), mix = value(5);
-                const f32 step = std::ldexp(2.0f, -static_cast<int>(value(2))); // quantiser step for `bits` bits over [-1, 1]
+                const f32 step = std::ldexp(2.0f, -static_cast<int>(value(2))); // quantizer step for `bits` bits over [-1, 1]
                 const u32 hold = static_cast<u32>(value(3));
                 for (u32 i = 0; i < frames; ++i) {
                     const bool sample_now = counter_ % std::max(hold, 1u) == 0;

@@ -4,7 +4,7 @@
 // block, so the metering reads a quarter of the pixels) and bins the samples' log2 luminance into a
 // 64-bin histogram held in group-shared memory, which it writes as one 64-texel row segment of
 // `tileHistogramOut`. Bin 0 collects (near-)black pixels and is ignored by the resolve pass; bins 1..63
-// span [minLog2Luminance, minLog2Luminance + log2Range]. Counts are weighted (centre-weighted metering),
+// span [minLog2Luminance, minLog2Luminance + log2Range]. Counts are weighted (center-weighted metering),
 // stored as fixed point (weight * 256) in the group-shared bins.
 //
 // Deliberately avoids global atomics: WebGPU has no atomics on storage textures, so the per-tile results

@@ -29,7 +29,7 @@
 /// `engine.debug_draw().sphere(...)`.
 namespace SFT::Renderer {
 
-    /// Packs an rgba colour (0..1 per channel) into the line colour word (r in the low byte).
+    /// Packs an rgba color (0..1 per channel) into the line color word (r in the low byte).
     [[nodiscard]] u32 pack_debug_color(const glm::vec4 &rgba) noexcept;
 
     /// One segment as uploaded to the GPU (`DebugLineInstance` in Shaders/debug_lines.slang).

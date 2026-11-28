@@ -221,7 +221,7 @@ namespace SFT::WindowManager::GLFW {
             return monitors[display_id - 1];
         }
 
-        /// The monitor a window is on: the one containing the centre of the window, else the primary monitor.
+        /// The monitor a window is on: the one containing the center of the window, else the primary monitor.
         [[nodiscard]] GLFWmonitor *monitor_containing(GLFWwindow *window) noexcept {
             int x = 0;
             int y = 0;
@@ -534,7 +534,7 @@ namespace SFT::WindowManager::GLFW {
         }
     }
 
-    /// GLFW reports maximise and restore separately from iconify; both map onto the provider-neutral events.
+    /// GLFW reports maximize and restore separately from iconify; both map onto the provider-neutral events.
     void glfw_window_maximize_callback(GLFWwindow *window, int maximized) {
         ZoneScopedN("GLFW::glfw_window_maximize_callback");
         if (GLFWWindow *target = window_from_glfw(window)) [[likely]] {
@@ -2609,7 +2609,7 @@ namespace SFT::WindowManager::GLFW {
     optional<WindowHdrProperties> GLFWWindow::hdr_properties() const noexcept {
         ZoneScopedN("GLFWWindow::hdr_properties");
 #if defined(__linux__)
-        // GLFW has no HDR query of its own; a Wayland compositor's colour-management protocol still reports the
+        // GLFW has no HDR query of its own; a Wayland compositor's color-management protocol still reports the
         // reference white, the same source the SDL3 provider reads.
         auto lock = glfw_window_mutex().lock();
         if (window_ != nullptr) {
@@ -2706,7 +2706,7 @@ namespace SFT::WindowManager::GLFW {
                 return wayland ? FeatureSupport::no("Wayland does not let a client move the cursor") : FeatureSupport::yes();
             case WindowFeature::MouseCapture:
                 return windows || x11 ? FeatureSupport::yes() : FeatureSupport::no("Wayland and AppKit already deliver drags to the pressed window");
-            case WindowFeature::IccProfile: return FeatureSupport::no("GLFW cannot read a display's colour profile");
+            case WindowFeature::IccProfile: return FeatureSupport::no("GLFW cannot read a display's color profile");
             case WindowFeature::WaitForEvents: return FeatureSupport::no("GLFW's blocking wait would hold the window lock; the manager polls");
             default: return Window::feature_support(feature);
         }

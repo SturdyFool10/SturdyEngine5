@@ -41,7 +41,7 @@
 //         each other's "current context".
 //       * elementConfigs/wrappedTextLines/renderCommands get larger capacities (they legitimately hold
 //         several entries per element), and a full array no longer inflates per-element slice lengths past
-//         the real storage (previously an out-of-bounds read into neighbouring arena arrays).
+//         the real storage (previously an out-of-bounds read into neighboring arena arrays).
 //       * Wrapped-line construction bounds-checks measured-word offsets against the text and no longer
 //         reads text[-1]; the measure cache verifies text length (hash-collision safety), no longer leaks
 //         slots when a measure fails part way, derives its bucket count from the real table size, and
@@ -286,7 +286,7 @@ typedef struct
 // SEClay addition (not in upstream Clay): `shapeCodes` carries the CSS `corner-shape` of each corner, one byte per corner
 // (bits 0-7 topLeft, 8-15 topRight, 16-23 bottomLeft, 24-31 bottomRight). SEClay does not interpret the bytes; they ride along
 // with the radius into the RECTANGLE / BORDER / IMAGE render data for the renderer to shape the corner with. Zero in every byte
-// means "round" (a circular arc, upstream Clay's only corner), so a zero-initialised or SECLAY_CORNER_RADIUS()-built value
+// means "round" (a circular arc, upstream Clay's only corner), so a zero-initialized or SECLAY_CORNER_RADIUS()-built value
 // behaves exactly like upstream. The engine packs and unpacks the bytes (Renderer/UI/Style.hpp, pack_corner_shapes).
 typedef struct SEClay_CornerRadius {
     float topLeft;
@@ -414,7 +414,15 @@ enum class SEClay_TextElementConfigWrapMode : uint8_t {
     Newlines,
     // Disable text wrapping entirely.
     None,
+    // Like Words, and a single word wider than the line is broken between characters instead of overflowing (CSS overflow-wrap: anywhere).
+    Anywhere,
 };
+
+// Text that breaks lines to fit its width, so its element may be squeezed narrower than its text.
+static inline bool SEClay__TextCanWrapAtWidth(SEClay_TextElementConfigWrapMode mode) {
+    return mode == SEClay_TextElementConfigWrapMode::Words || mode == SEClay_TextElementConfigWrapMode::Anywhere;
+}
+
 
 // Controls how wrapped lines of text are horizontally aligned within the outer text bounding box.
 enum class SEClay_TextAlignment : uint8_t {
@@ -445,6 +453,7 @@ typedef struct SEClay_TextElementConfig {
     // SEClay_TextElementConfigWrapMode::Words (default) breaks on whitespace characters.
     // SEClay_TextElementConfigWrapMode::Newlines doesn't break on space characters, only on newlines.
     // SEClay_TextElementConfigWrapMode::None disables wrapping entirely.
+    // SEClay_TextElementConfigWrapMode::Anywhere is Words, and also breaks a word that is wider than the line.
     SEClay_TextElementConfigWrapMode wrapMode;
     // Controls how wrapped lines of text are horizontally aligned within the outer text bounding box.
     // SEClay_TextAlignment::Left (default) - Horizontally aligns wrapped lines of text to the left hand side of their bounding box.
@@ -608,7 +617,7 @@ typedef struct SEClay_BorderWidth {
 typedef struct SEClay_BorderElementConfig {
     SEClay_Color color; // Controls the color of all borders with width > 0. Conventionally represented as 0-255, but interpretation is up to the renderer.
     SEClay_BorderWidth width; // Controls the widths of individual borders. At least one of these should be > 0 for a BORDER render command to be generated.
-    const void *edgeData; // SEClay addition: opaque pointer handed through to the Border render command (per-edge colours and styles in the host).
+    const void *edgeData; // SEClay addition: opaque pointer handed through to the Border render command (per-edge colors and styles in the host).
 } SEClay_BorderElementConfig;
 
 SECLAY__WRAPPER_STRUCT(SEClay_BorderElementConfig);
@@ -1031,7 +1040,7 @@ SECLAY_DLL_EXPORT void SEClay_DestroyContext(SEClay_Context* context);
 // Replaces the error handler (function and user data) of the current context. For hosts that move a context's ownership around and need
 // errors to keep reaching the right place.
 SECLAY_DLL_EXPORT void SEClay_SetErrorHandler(SEClay_ErrorHandler errorHandler);
-// Memory and utilisation figures for the current context.
+// Memory and utilization figures for the current context.
 [[nodiscard]] SECLAY_DLL_EXPORT SEClay_MemoryStats SEClay_GetMemoryStats(void);
 // Copies the chain of currently open elements, outermost first, into `out` (up to `capacity` entries) and returns how many are open.
 // Meant for error handlers: it describes where in the layout tree the call that failed was made.
@@ -1101,7 +1110,7 @@ SECLAY_DLL_EXPORT SEClay_RenderCommand * SEClay_RenderCommandArray_Get(SEClay_Re
 // This state is retained and does not need to be set each frame.
 SECLAY_DLL_EXPORT void SEClay_SetDebugModeEnabled(bool enabled);
 
-// The colours the debug view is drawn in (straight-alpha sRGB, 0 to 1 like every colour in this engine). `tags` is indexed by element
+// The colors the debug view is drawn in (straight-alpha sRGB, 0 to 1 like every color in this engine). `tags` is indexed by element
 // configuration kind: none, border, floating, scroll, aspect, image, text, custom, shared.
 typedef struct SEClay_DebugViewTheme {
     SEClay_Color surface;      // the element list's background, on alternating rows with surfaceAlt
@@ -1115,7 +1124,7 @@ typedef struct SEClay_DebugViewTheme {
     SEClay_Color tags[9];
 } SEClay_DebugViewTheme;
 
-// Replaces the debug view's colours (process-wide). Takes effect at the next layout.
+// Replaces the debug view's colors (process-wide). Takes effect at the next layout.
 SECLAY_DLL_EXPORT void SEClay_SetDebugViewTheme(const SEClay_DebugViewTheme *theme);
 SECLAY_DLL_EXPORT SEClay_DebugViewTheme SEClay_GetDebugViewTheme(void);
 // Returns true if Clay's internal debug tools are currently enabled.
@@ -1697,7 +1706,7 @@ SEClay_ElementConfig SEClay__AttachElementConfig(SEClay_ElementConfigUnion confi
     }
     // HARDENING: the element's config slice length used to be bumped before (and regardless of whether) the config
     // was actually stored. With the shared config array full the slice then claimed entries beyond the end of the
-    // array, so later reads walked into the neighbouring arena allocation. Only count configs that were stored. A config that does
+    // array, so later reads walked into the neighboring arena allocation. Only count configs that were stored. A config that does
     // not fit is dropped (the element renders without, e.g., its border) and counted, so a growable context sizes up for next frame.
     context->usageElementConfigs++;
     if (context->elementConfigs.length >= context->elementConfigs.capacity) {
@@ -2437,8 +2446,12 @@ void SEClay__CloseElement(void) {
             SEClay__int32_tArray_Add(&context->layoutElementChildren, childIndex);
         }
         float childGap = (float)(SECLAY__MAX(openLayoutElement->childrenOrTextContent.children.length - 1, 0) * layoutConfig->childGap);
-        openLayoutElement->dimensions.width += childGap; // TODO this is technically a bug with childgap and scroll containers
-        openLayoutElement->minDimensions.width += childGap;
+        openLayoutElement->dimensions.width += childGap; // the content really is this wide, scrolling or not
+        // A scroll axis shrinks below its content, gaps included: counting them made a list's minimum grow with its row count until it ran
+        // past the window.
+        if (!elementHasScrollHorizontal) {
+            openLayoutElement->minDimensions.width += childGap;
+        }
     }
     else if (layoutConfig->layoutDirection == SEClay_LayoutDirection::TopToBottom) {
         openLayoutElement->dimensions.height = topBottomPadding;
@@ -2458,8 +2471,10 @@ void SEClay__CloseElement(void) {
             SEClay__int32_tArray_Add(&context->layoutElementChildren, childIndex);
         }
         float childGap = (float)(SECLAY__MAX(openLayoutElement->childrenOrTextContent.children.length - 1, 0) * layoutConfig->childGap);
-        openLayoutElement->dimensions.height += childGap; // TODO this is technically a bug with childgap and scroll containers
-        openLayoutElement->minDimensions.height += childGap;
+        openLayoutElement->dimensions.height += childGap; // the content really is this tall, scrolling or not
+        if (!elementHasScrollVertical) {
+            openLayoutElement->minDimensions.height += childGap;
+        }
     }
 
     context->layoutElementChildrenBuffer.length -= openLayoutElement->childrenOrTextContent.children.length;
@@ -2644,7 +2659,17 @@ void SEClay__OpenTextElement(SEClay_String text, SEClay_TextElementConfig *textC
     SEClay__StringArray_Add(&context->layoutElementIdStrings, elementId.stringId);
     SEClay_Dimensions textDimensions = { .width = textMeasured->unwrappedDimensions.width, .height = textConfig->lineHeight > 0 ? (float)textConfig->lineHeight : textMeasured->unwrappedDimensions.height };
     textElement->dimensions = textDimensions;
-    textElement->minDimensions = SEClay_Dimensions { .width = textMeasured->minWidth, .height = textDimensions.height };
+    float textMinWidth = textMeasured->minWidth;
+    if (textConfig->wrapMode == SEClay_TextElementConfigWrapMode::None || textConfig->wrapMode == SEClay_TextElementConfigWrapMode::Newlines) {
+        textMinWidth = textMeasured->unwrappedDimensions.width; // never narrower than the longest unbroken line
+    } else if (textConfig->wrapMode == SEClay_TextElementConfigWrapMode::Anywhere && text.length > 0) {
+        // Breakable between any two characters: as narrow as one character. (A wide first character stands in for the widest.)
+        int32_t first = 1;
+        while (first < text.length && (((unsigned char)text.chars[first]) & 0xC0) == 0x80) { first++; }
+        float firstWidth = SEClay__MeasureText(SEClay_StringSlice { .length = first, .chars = text.chars, .baseChars = text.chars }, textConfig, context->measureTextUserData).width;
+        textMinWidth = SECLAY__MIN(textMinWidth, firstWidth);
+    }
+    textElement->minDimensions = SEClay_Dimensions { .width = textMinWidth, .height = textDimensions.height };
     textElement->childrenOrTextContent.textElementData = SEClay__TextElementDataArray_Add(&context->textElementData, SEClay__TextElementData { .text = text, .preferredDimensions = textMeasured->unwrappedDimensions, .elementIndex = context->layoutElements.length - 1 });
     textElement->elementConfigs = SEClay__ElementConfigArraySlice {
             .length = 1,
@@ -3165,7 +3190,7 @@ static bool SEClay__ResizeGrowable(SEClay_Context *context, int32_t newElements,
 }
 
 // The ratio of what a buffer was asked for to what it holds.
-static double SEClay__Utilisation(int64_t used, int64_t capacity) {
+static double SEClay__Utilization(int64_t used, int64_t capacity) {
     return capacity > 0 ? (double)used / (double)capacity : 1.0;
 }
 
@@ -3183,22 +3208,22 @@ static void SEClay__AdjustMemoryForNextLayout(SEClay_Context *context) {
     if (context->generation < context->growthRetryAtGeneration) {
         return;
     }
-    double elementRatio = SEClay__Utilisation(context->lastUsageElements, context->layoutElements.capacity);
+    double elementRatio = SEClay__Utilization(context->lastUsageElements, context->layoutElements.capacity);
     double ratio = elementRatio;
     double r;
-    r = SEClay__Utilisation(context->lastUsageElementConfigs, context->elementConfigs.capacity); if (r > ratio) { ratio = r; }
-    r = SEClay__Utilisation(context->lastUsageWrappedLines, context->wrappedTextLines.capacity); if (r > ratio) { ratio = r; }
-    r = SEClay__Utilisation(context->lastUsageRenderCommands, context->renderCommands.capacity); if (r > ratio) { ratio = r; }
+    r = SEClay__Utilization(context->lastUsageElementConfigs, context->elementConfigs.capacity); if (r > ratio) { ratio = r; }
+    r = SEClay__Utilization(context->lastUsageWrappedLines, context->wrappedTextLines.capacity); if (r > ratio) { ratio = r; }
+    r = SEClay__Utilization(context->lastUsageRenderCommands, context->renderCommands.capacity); if (r > ratio) { ratio = r; }
     // Persistent tables: the id map holds one entry per live id, the measure cache one item per distinct string seen recently.
-    r = SEClay__Utilisation(context->layoutElementsHashMapInternal.length, context->layoutElementsHashMapInternal.capacity); if (r > ratio) { ratio = r; }
-    r = SEClay__Utilisation(context->measureTextHashMapInternal.length - context->measureTextHashMapInternalFreeList.length, context->measureTextHashMapInternal.capacity); if (r > ratio) { ratio = r; }
+    r = SEClay__Utilization(context->layoutElementsHashMapInternal.length, context->layoutElementsHashMapInternal.capacity); if (r > ratio) { ratio = r; }
+    r = SEClay__Utilization(context->measureTextHashMapInternal.length - context->measureTextHashMapInternalFreeList.length, context->measureTextHashMapInternal.capacity); if (r > ratio) { ratio = r; }
     // Strings that did not fit count as demand: the cache wanted that many more items than it holds.
-    r = SEClay__Utilisation((int64_t)context->measureTextHashMapInternal.length - context->measureTextHashMapInternalFreeList.length + context->usageMeasureItemFailures,
+    r = SEClay__Utilization((int64_t)context->measureTextHashMapInternal.length - context->measureTextHashMapInternalFreeList.length + context->usageMeasureItemFailures,
                           context->measureTextHashMapInternal.capacity);
     if (r > ratio) { ratio = r; }
     // Words are budgeted separately because their count is not proportional to the element count; the words that did not fit are
     // counted too, so one resize is enough.
-    double wordRatio = SEClay__Utilisation((int64_t)context->measuredWords.length - context->measuredWordsFreeList.length + context->usageMeasureWordShortfall,
+    double wordRatio = SEClay__Utilization((int64_t)context->measuredWords.length - context->measuredWordsFreeList.length + context->usageMeasureWordShortfall,
                                          context->measuredWords.capacity);
 
     int32_t newElements = context->maxElementCount;
@@ -3294,7 +3319,7 @@ void SEClay__SizeContainersAlongAxis(bool xAxis) {
 
                 if (childSizing.type != SEClay__SizingType::Percent
                     && childSizing.type != SEClay__SizingType::Fixed
-                    && (!SEClay__ElementHasConfig(childElement, SEClay__ElementConfigType::Text) || (SEClay__FindElementConfigWithType(childElement, SEClay__ElementConfigType::Text).textElementConfig->wrapMode == SEClay_TextElementConfigWrapMode::Words)) // todo too many loops
+                    && (!SEClay__ElementHasConfig(childElement, SEClay__ElementConfigType::Text) || SEClay__TextCanWrapAtWidth(SEClay__FindElementConfigWithType(childElement, SEClay__ElementConfigType::Text).textElementConfig->wrapMode)) // todo too many loops
 //                    && (xAxis || !SEClay__ElementHasConfig(childElement, SEClay__ElementConfigType::Aspect))
                 ) {
                     SEClay__int32_tArray_Add(&resizableContainerBuffer, childElementIndex);
@@ -3533,7 +3558,7 @@ static bool SEClay__PushTreeNode(SEClay_Context *context, SEClay__LayoutElementT
 
 // HARDENING: appends a wrapped line and counts it on the text element -- but only if it was really stored (the shared
 // array has a fixed capacity; the old code counted lines it had dropped, so the element's line slice then ran past the
-// end of the array into neighbouring arena memory when the commands were generated). Also validates that the line lies
+// end of the array into neighboring arena memory when the commands were generated). Also validates that the line lies
 // inside the element's own text, which is the invariant the renderer relies on when it reads the characters.
 static bool SEClay__PushWrappedLine(SEClay_Context *context, SEClay__TextElementData *textElementData, SEClay_Dimensions dimensions, int32_t startOffset, int32_t length) {
     if (startOffset < 0 || length < 0 || (int64_t)startOffset + (int64_t)length > (int64_t)textElementData->text.length) {
@@ -3553,6 +3578,25 @@ static bool SEClay__PushWrappedLine(SEClay_Context *context, SEClay__TextElement
     SEClay__WrappedTextLineArray_Add(&context->wrappedTextLines, SEClay__WrappedTextLine { dimensions, { .length = length, .chars = chars } });
     textElementData->wrappedLines.length++;
     return true;
+}
+
+// How many bytes from `offset` (at most `remaining`, at least one whole UTF-8 character) fit in `maxWidth`. Binary search over byte
+// lengths snapped back to character boundaries, so a long word costs a handful of measurements, not one per character.
+static int32_t SEClay__FitPrefixBytes(SEClay_Context *context, SEClay__TextElementData *textElementData, SEClay_TextElementConfig *textConfig,
+                                    int32_t offset, int32_t remaining, float maxWidth) {
+    const char *chars = textElementData->text.chars;
+    int32_t first = 1;
+    while (first < remaining && (((unsigned char)chars[offset + first]) & 0xC0) == 0x80) { first++; }
+    int32_t lo = first;
+    int32_t hi = remaining;
+    while (lo < hi) {
+        int32_t mid = (lo + hi + 1) / 2;
+        while (mid > lo && (((unsigned char)chars[offset + mid]) & 0xC0) == 0x80) { mid--; }
+        if (mid <= lo) { break; }
+        float width = SEClay__MeasureText(SEClay_StringSlice { .length = mid, .chars = &chars[offset], .baseChars = chars }, textConfig, context->measureTextUserData).width;
+        if (width <= maxWidth) { lo = mid; } else { hi = mid - 1; }
+    }
+    return lo;
 }
 
 void SEClay__CalculateFinalLayout(void) {
@@ -3578,6 +3622,14 @@ void SEClay__CalculateFinalLayout(void) {
             SEClay__PushWrappedLine(context, textElementData, containerElement->dimensions, 0, textElementData->text.length);
             continue;
         }
+        const SEClay_TextElementConfigWrapMode wrapMode = textConfig->wrapMode;
+        if (wrapMode == SEClay_TextElementConfigWrapMode::None) {
+            // No wrapping at all: one line, however narrow its container is (it overflows, or is clipped).
+            SEClay__PushWrappedLine(context, textElementData, SEClay_Dimensions { textElementData->preferredDimensions.width, lineHeight }, 0, textElementData->text.length);
+            containerElement->dimensions.height = lineHeight;
+            continue;
+        }
+        const bool breakAtWidth = wrapMode != SEClay_TextElementConfigWrapMode::Newlines; // Newlines: only a '\n' ends a line
         float spaceWidth = SEClay__MeasureText(SEClay_StringSlice { .length = 1, .chars = SECLAY__SPACECHAR.chars, .baseChars = SECLAY__SPACECHAR.chars }, textConfig, context->measureTextUserData).width;
         int32_t wordIndex = measureTextCacheItem->measuredWordsStartIndex;
         // HARDENING: every iteration either consumes a word or emits a line, but cap the work anyway so a corrupt
@@ -3588,8 +3640,34 @@ void SEClay__CalculateFinalLayout(void) {
             if (measuredWord == NULL) {
                 break;
             }
-            // Only word on the line is too large, just render it anyway
-            if (lineLengthChars == 0 && lineWidth + measuredWord->width > containerElement->dimensions.width) {
+            // Only word on the line is too large: broken between characters in Anywhere mode, otherwise just rendered anyway
+            if (breakAtWidth && wrapMode == SEClay_TextElementConfigWrapMode::Anywhere && lineLengthChars == 0 && measuredWord->length > 1 &&
+                containerElement->dimensions.width > 0 && lineWidth + measuredWord->width > containerElement->dimensions.width) {
+                int32_t offset = measuredWord->startOffset;
+                int32_t remaining = measuredWord->length;
+                bool carried = false;
+                while (remaining > 0) {
+                    int32_t fit = SEClay__FitPrefixBytes(context, textElementData, textConfig, offset, remaining, containerElement->dimensions.width);
+                    if (fit >= remaining) {
+                        // The rest fits: it stays as the start of the current line, so the next word can follow it.
+                        float restWidth = SEClay__MeasureText(SEClay_StringSlice { .length = remaining, .chars = &textElementData->text.chars[offset], .baseChars = textElementData->text.chars }, textConfig, context->measureTextUserData).width;
+                        lineWidth = restWidth + textConfig->letterSpacing;
+                        lineLengthChars = remaining;
+                        lineStartOffset = offset;
+                        carried = true;
+                        break;
+                    }
+                    float pieceWidth = SEClay__MeasureText(SEClay_StringSlice { .length = fit, .chars = &textElementData->text.chars[offset], .baseChars = textElementData->text.chars }, textConfig, context->measureTextUserData).width;
+                    (void)SEClay__PushWrappedLine(context, textElementData, SEClay_Dimensions { pieceWidth, lineHeight }, offset, fit);
+                    offset += fit;
+                    remaining -= fit;
+                }
+                if (!carried) {
+                    lineStartOffset = measuredWord->startOffset + measuredWord->length;
+                }
+                wordIndex = measuredWord->next;
+            }
+            else if (lineLengthChars == 0 && lineWidth + measuredWord->width > containerElement->dimensions.width) {
                 // A line that does not fit is dropped but still counted (the loop keeps going), so a growable context learns how many
                 // lines this frame really needed instead of only that it needed more than it had.
                 (void)SEClay__PushWrappedLine(context, textElementData, SEClay_Dimensions { measuredWord->width, lineHeight }, measuredWord->startOffset, measuredWord->length);
@@ -3597,7 +3675,7 @@ void SEClay__CalculateFinalLayout(void) {
                 lineStartOffset = measuredWord->startOffset + measuredWord->length;
             }
             // measuredWord->length == 0 means a newline character
-            else if (measuredWord->length == 0 || lineWidth + measuredWord->width > containerElement->dimensions.width) {
+            else if (measuredWord->length == 0 || (breakAtWidth && lineWidth + measuredWord->width > containerElement->dimensions.width)) {
                 // HARDENING: with nothing on the line yet (text that starts with a newline) this looked at text[-1].
                 int32_t lastCharOffset = lineStartOffset + lineLengthChars - 1;
                 bool finalCharIsSpace = lastCharOffset >= 0 && lastCharOffset < textElementData->text.length && textElementData->text.chars[lastCharOffset] == ' ';
@@ -4748,6 +4826,8 @@ void SEClay__RenderDebugView(void) {
                                     wrapMode = SECLAY_STRING("NONE");
                                 } else if (textConfig->wrapMode == SEClay_TextElementConfigWrapMode::Newlines) {
                                     wrapMode = SECLAY_STRING("NEWLINES");
+                                } else if (textConfig->wrapMode == SEClay_TextElementConfigWrapMode::Anywhere) {
+                                    wrapMode = SECLAY_STRING("ANYWHERE");
                                 }
                                 SECLAY_TEXT(wrapMode, infoTextConfig);
                                 // .textAlignment
@@ -5203,6 +5283,16 @@ void SEClay_SetPointerState(SEClay_Vector2 position, bool isPointerDown) {
         SEClay_LayoutElement *rootElement = SEClay_LayoutElementArray_Get(&context->layoutElements, root->layoutElementIndex);
         if (found && SEClay__ElementHasConfig(rootElement, SEClay__ElementConfigType::Floating) &&
                 SEClay__FindElementConfigWithType(rootElement, SEClay__ElementConfigType::Floating).floatingElementConfig->pointerCaptureMode == SEClay_PointerCaptureMode::Capture) {
+            // The float captures hover and clicks, but it still lives inside the clip (scroll) container it was attached under: the wheel
+            // over a button that floats in a list must scroll that list, not be swallowed by the button.
+            if (root->clipElementId != 0) {
+                SEClay_LayoutElementHashMapItem *clipOwner = SEClay__GetHashMapItem(root->clipElementId);
+                if (clipOwner != &SEClay_LayoutElementHashMapItem_DEFAULT && SEClay__PointIsInsideRect(position, clipOwner->boundingBox)) {
+                    SEClay_ElementId clipId = clipOwner->elementId;
+                    clipId.stringId = SECLAY__STRING_DEFAULT;
+                    SEClay_ElementIdArray_Add(&context->pointerOverIds, clipId);
+                }
+            }
             break;
         }
     }

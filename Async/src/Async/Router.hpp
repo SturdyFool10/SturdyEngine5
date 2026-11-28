@@ -80,7 +80,7 @@ namespace SFT::Async {
         Router &use(Middleware middleware);
         /// Serves files under `mount` (e.g. "/assets") from `options.root`, GET and HEAD only.
         Router &static_files(std::string mount, StaticFilesOptions options);
-        /// Replaces the default 404 body/behaviour.
+        /// Replaces the default 404 body/behavior.
         Router &not_found(Handler handler);
 
         /// A handler to give to `HttpServer`. HEAD requests reuse GET routes; unmatched methods on known paths

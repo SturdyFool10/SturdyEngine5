@@ -657,7 +657,7 @@ namespace SFT::Runtime {
             draw_panel_text(ctx, std::format("{}: {:.2f}", name, value), kTweakPanelTextPrimary, 12);
         }
 
-        /// A labelled slider bound to a float setting; `id` must be unique within the panel.
+        /// A labeled slider bound to a float setting; `id` must be unique within the panel.
         void tweak_slider(UI::Context &ctx, const char *label, std::string_view id, UI::SliderState &state, f32 &value,
                           f64 min, f64 max, f64 step) {
             draw_slider_label(ctx, label, static_cast<f64>(value));
@@ -1327,7 +1327,7 @@ namespace SFT::Runtime {
         if (threshold_view) {
             render_graph_.bloom().enabled = false;
         }
-        // Colour grade demo: STURDY_DEMO_GRADE=1 is a bodycam look (cool, contrasty, desaturated, teal shadows, warm highlights);
+        // Color grade demo: STURDY_DEMO_GRADE=1 is a bodycam look (cool, contrasty, desaturated, teal shadows, warm highlights);
         // =2 applies a LUT that swaps red and blue, which makes the LUT path unmistakable.
         if (const char *grade = std::getenv("STURDY_DEMO_GRADE"); grade != nullptr && (grade[0] == '1' || grade[0] == '2')) {
             Engine::ColorGradeSettings &look = render_graph_.color_grade();
@@ -1351,7 +1351,7 @@ namespace SFT::Runtime {
                     if (auto texture = Engine::create_color_lut(*engine.renderer(), lut)) {
                         demo_grade_lut_ = texture->value;
                     } else {
-                        Foundation::log_warn("Demo colour LUT: {}", texture.error().message);
+                        Foundation::log_warn("Demo color LUT: {}", texture.error().message);
                     }
                 }
                 look.lut_texture = demo_grade_lut_;

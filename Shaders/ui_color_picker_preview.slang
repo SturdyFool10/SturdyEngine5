@@ -1,6 +1,6 @@
 // Preview swatch for UI::color_picker() (UI/ColorPicker.hpp): the picked color composited at its
 // *actual* alpha over a checkerboard, so a transparent pick visibly reads as transparent instead of
-// being flattened against a single opaque grey (the old Clay-quad preview did exactly that —
+// being flattened against a single opaque gray (the old Clay-quad preview did exactly that —
 // composite_opaque() against one checker color — losing the transparency cue entirely). Same
 // push-constant packing, rounded-corner masking, and output-linearization rationale as
 // ui_color_picker_alpha_bar.slang; the only difference is alpha is a constant (the color's own)

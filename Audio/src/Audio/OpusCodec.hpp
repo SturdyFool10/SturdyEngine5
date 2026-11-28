@@ -20,7 +20,7 @@ namespace SFT::Audio {
     /// streams there are, how many of them are coupled stereo pairs, and which stream channel feeds each output channel.
     /// File muxers write this into `OpusHead`; network senders describe it in the session description.
     struct OpusStreamLayout {
-        int family = 0;  ///< 0 mono/stereo, 1 labelled surround up to 8 (Vorbis order), 2 ambisonics, 255 independent channels
+        int family = 0;  ///< 0 mono/stereo, 1 labeled surround up to 8 (Vorbis order), 2 ambisonics, 255 independent channels
         int streams = 1;
         int coupled = 0;
         std::array<u8, 255> mapping{};

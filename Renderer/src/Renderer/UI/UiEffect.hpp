@@ -26,7 +26,7 @@
 // An effect is a small graph: an ordered list of passes, each a Slang fragment shader that reads any of the group's content, an
 // earlier pass's output, or a texture the application supplies, and writes its own render target. The last pass's output is what
 // is composited. That is enough for a drop shadow (blur the group's alpha, tint, draw under the original), a bloom (threshold,
-// downsample, blur, add), a colour grade, a ripple or a displacement, and for passes that build and sample their own mip chain.
+// downsample, blur, add), a color grade, a ripple or a displacement, and for passes that build and sample their own mip chain.
 //
 // This header is deliberately free of SEClay and Vulkan types: it is the data an application builds, and it is checked (but
 // not compiled) by `validate_effect` so a bad description is rejected with a reason before a frame ever uses it.
@@ -57,7 +57,7 @@ namespace SFT::UI {
 
     /// How a generated mip level is made from the one above it.
     enum class UiMipFilter : u8 {
-        /// The average of each 2x2 block of the level above (one bilinear tap at the block's centre). Cheap and exact for flat content.
+        /// The average of each 2x2 block of the level above (one bilinear tap at the block's center). Cheap and exact for flat content.
         Box,
         /// A 3x3 tent over the level above: smoother, so a blur read from a high level is free of the blockiness a box chain shows.
         Tent,
@@ -93,7 +93,7 @@ namespace SFT::UI {
 
     /// The image a pass renders into.
     struct UiEffectTarget {
-        /// Colour format. Half-float by default so intermediate HDR values (a bright blur source) are not clipped.
+        /// Color format. Half-float by default so intermediate HDR values (a bright blur source) are not clipped.
         RHI::Format format = RHI::Format::RGBA16Float;
         /// Size relative to the group's pixel size (0.5 = half width and height). Each axis is at least one pixel.
         f32 scale = 1.0f;
@@ -102,7 +102,7 @@ namespace SFT::UI {
         /// sample the chain (`SampleLevel`, or trilinear with a mip-aware sampler) for wide blurs and bloom pyramids at a few taps.
         u32 mip_levels = 1;
         UiMipFilter mip_filter = UiMipFilter::Tent;
-        /// Clear before drawing. The clear colour is transparent black.
+        /// Clear before drawing. The clear color is transparent black.
         bool clear = true;
     };
 

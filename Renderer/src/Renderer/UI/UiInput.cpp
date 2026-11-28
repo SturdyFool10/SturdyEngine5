@@ -1,17 +1,28 @@
 #include <Renderer/UI/UiInput.hpp>
 
+#include <algorithm>
 #include <utility>
 
 namespace SFT::UI {
 
     void UiInput::move_pointer(glm::vec2 position) noexcept { pointer_.position = position; }
 
-    void UiInput::set_pointer_down(bool down) noexcept {
+    void UiInput::set_pointer_down(bool down, f64 time_seconds) noexcept {
         if (down != pointer_.down) {
             pointer_.pressed = pointer_.pressed || down;
             pointer_.released = pointer_.released || !down;
             if (down) {
+                if (time_seconds < 0.0) {
+                    time_seconds = std::chrono::duration<f64>(std::chrono::steady_clock::now().time_since_epoch()).count();
+                }
+                const glm::vec2 offset = pointer_.position - last_press_position_;
+                const bool in_run = time_seconds - last_press_time_ <= multi_click_interval_ &&
+                                    glm::dot(offset, offset) <= multi_click_radius_ * multi_click_radius_;
+                click_run_ = in_run ? static_cast<u8>(std::min<u32>(click_run_ + 1u, 255u)) : u8{1};
+                last_press_time_ = time_seconds;
+                last_press_position_ = pointer_.position;
                 pointer_.press_position = pointer_.position;
+                pointer_.click_count = click_run_;
             }
         }
         pointer_.down = down;
@@ -58,7 +69,12 @@ namespace SFT::UI {
 
     void UiInput::end_pointer_frame() noexcept {
         pointer_.pressed = false;
-        pointer_.press_position.reset();
+        // `press_position` stays while the button is held: it is where a drag began, and a drag outlives the frame of its press. A press
+        // and release inside one frame still hand the frame its press position; it goes with that frame.
+        if (!pointer_.down) {
+            pointer_.press_position.reset();
+        }
+        pointer_.click_count = 0;
         pointer_.released = false;
         pointer_.cancelled = false;
         pointer_.scroll_delta = glm::vec2{0.0f};

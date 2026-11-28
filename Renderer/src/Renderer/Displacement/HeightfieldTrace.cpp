@@ -68,7 +68,7 @@ namespace SFT::Renderer::Displacement {
             }
 
             if (!hf.wrap) {
-                // A non-wrapping field is only defined between the first and last texel centres, which is
+                // A non-wrapping field is only defined between the first and last texel centers, which is
                 // where the cell polynomials are valid; rays leaving that rectangle miss.
                 const f32 hi[2] = {static_cast<f32>(hf.width) - 1.0f, static_cast<f32>(hf.height) - 1.0f};
                 const f32 oc[2] = {o.x, o.y};
@@ -120,8 +120,8 @@ namespace SFT::Renderer::Displacement {
             }
             const auto w = static_cast<i32>(hf.width);
             const auto h = static_cast<i32>(hf.height);
-            // Cell space: one unit = one texel, so cell (i, j) is [i, i+1) x [j, j+1) and texel centres sit on
-            // integers. The mapping u -> u*W - 0.5 is what makes a cell the bilinear patch between centres.
+            // Cell space: one unit = one texel, so cell (i, j) is [i, i+1) x [j, j+1) and texel centers sit on
+            // integers. The mapping u -> u*W - 0.5 is what makes a cell the bilinear patch between centers.
             const glm::vec3 o(ray.origin.x * static_cast<f32>(w) - 0.5f, ray.origin.y * static_cast<f32>(h) - 0.5f,
                               ray.origin.z);
             const glm::vec3 d(ray.direction.x * static_cast<f32>(w), ray.direction.y * static_cast<f32>(h),

@@ -72,7 +72,7 @@ namespace SFT::Engine {
         /// An HDR decode always lands in scene-linear light, so `TextureColorSpace::Srgb` is not a
         /// meaningful request for it -- a caller passing the default Srgb alongside
         /// `TextureDynamicRange::Hdr` means "an sRGB-ish source file", not "apply the sRGB decode
-        /// again on the GPU", and honouring it literally would double-apply the transfer function.
+        /// again on the GPU", and honoring it literally would double-apply the transfer function.
         ///
         /// @param dynamic_range `dynamic_range` value used by the operation.
         /// @param requested The color space the caller asked for.
@@ -1436,7 +1436,7 @@ namespace SFT::Engine {
         if (svg_records.empty()) {
             return;
         }
-        // A few re-rasterisations a frame at most: a screen of icons that all need growing spreads over a few frames.
+        // A few re-rasterizations a frame at most: a screen of icons that all need growing spreads over a few frames.
         u32 budget = 4;
         for (const auto &[handle, pixels] : demand) {
             const auto found = svg_records.find(handle.value);
@@ -1455,7 +1455,7 @@ namespace SFT::Engine {
             }
             --budget;
             if (auto grown = rasterize_svg_locked(record, *data, wanted); !grown) {
-                Foundation::log_warn("AssetManager: could not re-rasterise '{}': {}", data->svg->path.string(),
+                Foundation::log_warn("AssetManager: could not re-rasterize '{}': {}", data->svg->path.string(),
                                      grown.error().message);
             }
         }
@@ -1559,7 +1559,7 @@ namespace SFT::Engine {
                 svg.loaded_time = time;
                 svg.loaded_size = size;
                 const u32 px = svg.raster_px;
-                svg.raster_px = 0; // forces the re-rasterisation
+                svg.raster_px = 0; // forces the re-rasterization
                 if (auto again = rasterize_svg_locked(record, *data, px); !again) {
                     svg.raster_px = px;
                     Foundation::log_warn("AssetManager: could not reload '{}': {}", svg.path.string(), again.error().message);
@@ -2005,7 +2005,7 @@ namespace SFT::Engine {
         return {};
     }
 
-    /// Rasterises the SVG `data` was made from at `px` and swaps it in. The caller holds the manager's lock.
+    /// Rasterizes the SVG `data` was made from at `px` and swaps it in. The caller holds the manager's lock.
     AssetResult AssetManager::Impl::rasterize_svg_locked(Record &record, TextureData &data, u32 px) {
         if (!data.svg) {
             return std::unexpected(error(AssetErrorCode::WrongType, "The texture asset was not made from an SVG."));

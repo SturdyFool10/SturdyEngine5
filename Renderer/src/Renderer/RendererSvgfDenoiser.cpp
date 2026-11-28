@@ -551,20 +551,14 @@ namespace SFT::Renderer {
                                          std::max(submission.render_graph.frame.camera_emulation.lens_strength, 0.0f)},
         };
 
-        auto constant_buffer = device->create_buffer(RHI::BufferDesc{
-            .size = sizeof(constants),
-            .usage = RHI::BufferUsage::Uniform,
-            .memory = RHI::MemoryLocation::HostUpload,
-            .label = "SVGF frame constants",
-        });
+        // Recycled from the renderer's pool (and handed back when the frame retires) instead of created and destroyed every frame.
+        slot.transient_buffers.pool = &transient_buffer_pool_;
+        slot.transient_buffers.device_generation = device_generation_;
+        auto constant_buffer = upload_transient_buffer(*device, slot.transient_buffers, RHI::BufferUsage::Uniform,
+                                                       std::as_bytes(span{&constants, 1}), "SVGF frame constants");
         if (!constant_buffer) {
-            return unexpected(graphics_error_from_rhi(constant_buffer.error(), "create SVGF frame constants"));
+            return unexpected(constant_buffer.error());
         }
-        if (auto written = device->write_buffer(*constant_buffer, 0, std::as_bytes(span{&constants, 1})); !written) {
-            device->destroy_buffer(*constant_buffer);
-            return unexpected(graphics_error_from_rhi(written.error(), "write SVGF frame constants"));
-        }
-        slot.transient_buffers.push_back(*constant_buffer);
         const RHI::BufferHandle constants_buffer = *constant_buffer;
 
         const RenderGraphTextureHandle accumulated = context.graph.create_texture(RenderGraphTextureDesc{

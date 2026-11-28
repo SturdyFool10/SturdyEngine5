@@ -730,7 +730,7 @@ pub mod ffi {
         /// unsupported `kind` is silently ignored the same way the engine's own `Window::
         /// set_effect` documents.
         fn window_set_effect(engine: Pin<&mut EngineView>, surface: SurfaceHandle, kind: WindowEffectKind, enabled: bool);
-        /// Like [`window_set_effect`] with the Linux blur protocol and an ARGB colour (colour effects).
+        /// Like [`window_set_effect`] with the Linux blur protocol and an ARGB color (color effects).
         fn window_set_effect_ex(
             engine: Pin<&mut EngineView>,
             surface: SurfaceHandle,

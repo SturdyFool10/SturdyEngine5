@@ -20,10 +20,10 @@
 namespace SFT::UI {
 
 
-    /// A UI colour: non-linear sRGB with straight alpha, exactly `Foundation::Color::Srgb` (it *is* one, so everything that takes an `Srgb`
-    /// takes this) plus construction from, and conversion to, the vector types shaders use. A `glm::vec3`/`glm::vec4` read as a colour
-    /// here is sRGB-encoded, red/green/blue/alpha in 0..1, like a CSS hex colour; a vector in another space says so with a `ColorSpace`
-    /// (UI/UiColor.hpp), which every API that accepts a colour as a vector also takes.
+    /// A UI color: non-linear sRGB with straight alpha, exactly `Foundation::Color::Srgb` (it *is* one, so everything that takes an `Srgb`
+    /// takes this) plus construction from, and conversion to, the vector types shaders use. A `glm::vec3`/`glm::vec4` read as a color
+    /// here is sRGB-encoded, red/green/blue/alpha in 0..1, like a CSS hex color; a vector in another space says so with a `ColorSpace`
+    /// (UI/UiColor.hpp), which every API that accepts a color as a vector also takes.
     struct Color : Foundation::Color::Srgb {
         constexpr Color() noexcept = default;
         constexpr Color(f64 red, f64 green, f64 blue, f64 alpha = 1.0) noexcept : Srgb{red, green, blue, alpha} {}
@@ -36,7 +36,7 @@ namespace SFT::UI {
         }
         [[nodiscard]] constexpr glm::vec3 vec3() const noexcept { return glm::vec3{static_cast<f32>(r), static_cast<f32>(g), static_cast<f32>(b)}; }
 
-        /// `Srgb::from_linear` returning a `Color`, which is what Foundation's `ColorSpace` concept asks of a colour type.
+        /// `Srgb::from_linear` returning a `Color`, which is what Foundation's `ColorSpace` concept asks of a color type.
         [[nodiscard]] static Color from_linear(const Foundation::Color::Linear &color) noexcept { return Color{Srgb::from_linear(color)}; }
 
         friend constexpr bool operator==(const Color &, const Color &) noexcept = default;
@@ -87,7 +87,7 @@ namespace SFT::UI {
         friend constexpr bool operator==(const CornerShape &, const CornerShape &) noexcept = default;
     };
 
-    /// One `CornerShape` per corner; value-initialised it is four round corners, i.e. an ordinary rounded rectangle.
+    /// One `CornerShape` per corner; value-initialized it is four round corners, i.e. an ordinary rounded rectangle.
     struct CornerShapes {
         CornerShape top_left{};
         CornerShape top_right{};
@@ -103,7 +103,7 @@ namespace SFT::UI {
 
     /// One corner as the byte the renderer receives. `0` always means round (so zeroed memory is an ordinary rounded
     /// rectangle); other values map `k` through `t = 2/pi * atan(k)`, which squeezes the whole line, infinities included, into
-    /// [-1, 1] with 126 steps, centred on bevel (`k = 0`) at 127. Square is 253, notch 1.
+    /// [-1, 1] with 126 steps, centered on bevel (`k = 0`) at 127. Square is 253, notch 1.
     [[nodiscard]] inline u8 encode_corner_shape(CornerShape shape) noexcept {
         if (std::isnan(shape.k)) {
             return 0;
@@ -263,7 +263,7 @@ namespace SFT::UI {
         Double,
     };
 
-    /// One edge of a border: its own colour and style (the width is `ElementDecl::border.width`'s for that edge).
+    /// One edge of a border: its own color and style (the width is `ElementDecl::border.width`'s for that edge).
     struct BorderEdge {
         Color color{0.0, 0.0, 0.0, 0.0};
         BorderLineStyle style = BorderLineStyle::Solid;
@@ -321,7 +321,47 @@ namespace SFT::UI {
     };
 
 
-    enum class FloatingClipTo : u8 { None, AttachedParent };
+    /// What a floating element is cut to.
+    enum class FloatingClipTo : u8 {
+        /// Cut to the parent when the element is attached to its parent (`FloatingAttachTo::Parent`), so a child that floats inside a
+        /// clipped, scrolling or rounded box stays inside it like any other child. Attached to the root or to another element by id it
+        /// is not cut: that is a popup, and it is meant to reach beyond its anchor. The default.
+        Auto,
+        /// Never cut.
+        None,
+        /// Always cut to the attached element's clip.
+        AttachedParent,
+    };
+
+    /// Named stacking order for `ElementDecl::z` and `FloatingConfig::z_index`. Spaced a thousand apart, so a layer has room for its own
+    /// sub-order (`z_index(UiLayer::Popover, 3)`), and every value fits the 16-bit z of a floating element. Prefer these to numbers
+    /// scattered over a codebase: the order of the layers is then one list, here.
+    enum class UiLayer : i16 {
+        /// Ordinary content.
+        Base = 0,
+        /// Things pinned over scrolling content (sticky headers, floating toolbars).
+        Sticky = 1000,
+        /// Drop-down lists and menus opened from a control.
+        Dropdown = 2000,
+        /// Popovers, cards and anything else anchored to an element.
+        Popover = 3000,
+        /// Tooltips, above the popover that spawned them.
+        Tooltip = 4000,
+        /// Modal dialogs and the scrim behind them.
+        Modal = 5000,
+        /// Toasts and notifications, which stay readable over a modal.
+        Toast = 6000,
+        /// The item being dragged, over everything else the user can reach.
+        Drag = 7000,
+        /// The layout engine's own debug view.
+        Debug = 8000,
+    };
+
+    /// The z of `layer` plus `offset` (a sub-order inside the layer, clamped to the layer's thousand).
+    [[nodiscard]] constexpr i16 z_index(UiLayer layer, i32 offset = 0) noexcept {
+        const i32 clamped = offset < 0 ? 0 : (offset > 999 ? 999 : offset);
+        return static_cast<i16>(static_cast<i32>(layer) + clamped);
+    }
 
     struct FloatingConfig {
         FloatingAttachTo attach_to = FloatingAttachTo::None;
@@ -337,7 +377,7 @@ namespace SFT::UI {
 
         bool capture_pointer = true;
 
-        FloatingClipTo clip_to = FloatingClipTo::None;
+        FloatingClipTo clip_to = FloatingClipTo::Auto;
     };
 
 
@@ -386,12 +426,16 @@ namespace SFT::UI {
         /// Runs a shader effect over this element and everything inside it (UI/UiEffect.hpp). Null for none. Shared and
         /// read-only: build the effect once and point many elements, and many frames, at it.
         std::shared_ptr<const UiEffect> effect;
-        /// Per-edge border colours and styles; null for the single `border.color` solid border. Shared and read-only like `effect`.
+        /// Per-edge border colors and styles; null for the single `border.color` solid border. Shared and read-only like `effect`.
         std::shared_ptr<const BorderEdges> border_edges;
         /// Edge-aware layout: grows the padding just enough that a child's corner cannot poke out through this element's rounded, bevelled,
         /// scooped or notched corners (`corner_radius` and `corner_shapes`), so content is inset by the shape instead of overlapping it.
         /// The declared padding is a floor: the larger of the two wins on each side.
         bool inset_for_corners = false;
+        /// The element's final width divided by its final height; 0 (the default) leaves the shape to its sizing. With a known ratio and a
+        /// width (a `Grow` column of a gallery), the height follows it, so a tile holds its shape before the image in it has loaded and
+        /// nothing jumps when it does. Give an unloaded tile the ratio it will have, or 1.
+        f32 aspect_ratio = 0.0f;
     };
 
     /// How far in from a corner of the given radius and profile a child's corner point must sit (on both axes) to lie inside the shape:
@@ -431,7 +475,17 @@ namespace SFT::UI {
         friend bool operator<(const PaintKey &lhs, const PaintKey &rhs) noexcept;
     };
 
-    enum class TextWrapMode : u8 { Words, Newlines, None };
+    /// How text breaks into lines.
+    enum class TextWrapMode : u8 {
+        /// At spaces and newlines. A word wider than the line overflows it.
+        Words,
+        /// Only at newlines.
+        Newlines,
+        /// Never: one line, however narrow its box.
+        None,
+        /// At spaces and newlines, and a word wider than the line (a URL, a path, a hash) is broken between characters so it fits.
+        Anywhere,
+    };
     enum class TextAlign : u8 { Left, Center, Right };
 
 
@@ -451,7 +505,7 @@ namespace SFT::UI {
     /// CSS `text-decoration`: lines drawn along each line of text.
     struct TextDecoration {
         TextDecorationLine lines = TextDecorationLine::None;
-        /// The line's colour; the text's own when unset (CSS `text-decoration-color`).
+        /// The line's color; the text's own when unset (CSS `text-decoration-color`).
         std::optional<Color> color{};
         /// Solid, dashed, dotted or double (CSS `text-decoration-style`).
         BorderLineStyle style = BorderLineStyle::Solid;
@@ -477,12 +531,16 @@ namespace SFT::UI {
         TextAlign alignment = TextAlign::Left;
         TextDecoration decoration{};
         TextShadow shadow{};
+        /// Bold drawn by thickening the glyphs, for a face that has no bold of its own (pick a real bold face by `font_id` when there is one).
+        bool synthetic_bold = false;
+        /// Italic drawn by slanting the glyphs about the baseline, for a face that has no italic of its own.
+        bool synthetic_italic = false;
     };
 
 } // namespace SFT::UI
 
-/// `UI::Color` is an `Srgb` with vector conversions, so Foundation's colour concepts (`convert_to`, the blend helpers) treat it as the sRGB
-/// colour it is. The specialisation has to live outside `SFT::UI`.
+/// `UI::Color` is an `Srgb` with vector conversions, so Foundation's color concepts (`convert_to`, the blend helpers) treat it as the sRGB
+/// color it is. The specialization has to live outside `SFT::UI`.
 template <>
 struct SFT::Foundation::Color::Detail::ColorTraits<SFT::UI::Color> {
     static constexpr bool is_color = true;

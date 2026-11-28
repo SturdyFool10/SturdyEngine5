@@ -1,5 +1,5 @@
 /// SVG icons through the asset manager and the UI: an `Engine::UiSvgCache` icon drawn into an off-screen UI tree must show
-/// its shape (not a solid block of the tint colour) at first, after its raster is made bigger, after the sizing epoch is
+/// its shape (not a solid block of the tint color) at first, after its raster is made bigger, after the sizing epoch is
 /// reset, and when it is loaded from memory instead of a file. Needs a real Vulkan device; prints SKIP and succeeds without one.
 
 #include <Async/Scheduler.hpp>
@@ -182,7 +182,7 @@ int main() {
         Engine::OffscreenRenderTargetDescription{.width = kSize, .height = kSize, .label = UString{std::string_view{"svg"}}});
     if (!check(target.has_value(), "an off-screen target must be created")) return 1;
 
-    // What the UI draws: the icon, 64 px square at the top-left, tinted white, on a blue clear colour. `request_px` is the
+    // What the UI draws: the icon, 64 px square at the top-left, tinted white, on a blue clear color. `request_px` is the
     // raster size asked of the cache each frame, and `by_memory` loads the SVG from its bytes instead of the file.
     f32 request_px = 16.0f;
     bool by_memory = false;

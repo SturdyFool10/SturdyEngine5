@@ -290,7 +290,7 @@ namespace SFT::Audio::edit {
 
     Result normalize(const SampleBuffer &b, const NormalizeOptions &options) {
         if (!b.samples || b.samples->empty()) {
-            return std::unexpected("audio: nothing to normalise");
+            return std::unexpected("audio: nothing to normalize");
         }
         const f32 peak = Kernels::peak(*b.samples);
         if (peak <= 0.0f) {

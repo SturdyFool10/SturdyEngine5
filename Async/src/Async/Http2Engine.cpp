@@ -217,7 +217,7 @@ namespace SFT::Async::Detail {
         nghttp2_option_set_max_continuations(option, 8);                // CONTINUATION flood (CVE-2024-27983 family)
         nghttp2_option_set_max_outbound_ack(option, 1000);              // SETTINGS/PING ack floods
         nghttp2_option_set_max_settings(option, 32);
-        nghttp2_option_set_glitch_rate_limit(option, 10000, 33);        // generic protocol-misbehaviour budget
+        nghttp2_option_set_glitch_rate_limit(option, 10000, 33);        // generic protocol-misbehavior budget
         nghttp2_option_set_max_send_header_block_length(option, 256 * 1024);
         if (server) nghttp2_session_server_new3(&session_, callbacks, this, option, nullptr);
         else nghttp2_session_client_new3(&session_, callbacks, this, option, nullptr);

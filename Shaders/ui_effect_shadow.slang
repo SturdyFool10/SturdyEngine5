@@ -1,5 +1,5 @@
 // The last pass of a UI drop shadow or glow (UI::Effects::drop_shadow / glow in UI/UiEffectLibrary.hpp): lays a blurred copy of the
-// widget's shape, coloured and offset, *under* the widget itself.
+// widget's shape, colored and offset, *under* the widget itself.
 //
 // Inputs: `sourceTexture` is the group's content; `extraTexture0` is that content blurred (any resolution; it is sampled by uv).
 // Parameters (32 bytes):

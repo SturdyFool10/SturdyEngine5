@@ -44,7 +44,7 @@ namespace SFT::Renderer {
         if (!description.color || !description.depth || !description.motion) {
             return std::unexpected(Core::GraphicsBackendError{
                 Core::GraphicsBackendErrorCode::OperationFailed,
-                "The temporal upscaler needs colour, depth and motion-vector render-graph textures."});
+                "The temporal upscaler needs color, depth and motion-vector render-graph textures."});
         }
         const auto kernel = renderer.prepare_compute_kernel(ComputeKernelDescription{
             .shader_path = "Shaders/temporal_upscale.slang",

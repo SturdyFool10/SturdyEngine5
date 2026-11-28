@@ -248,7 +248,7 @@ namespace SFT::Engine {
                 targets[i]->style = static_cast<UI::BorderLineStyle>(element.border_edge_style[i]);
             }
             decl.border_edges = std::move(edges);
-            // The widths of the edges come from the element's border; give it a visible colour so a border is declared at all.
+            // The widths of the edges come from the element's border; give it a visible color so a border is declared at all.
             decl.border.width = UI::BorderWidth{static_cast<u16>(element.border_width[0]), static_cast<u16>(element.border_width[1]),
                                                 static_cast<u16>(element.border_width[2]), static_cast<u16>(element.border_width[3])};
         }

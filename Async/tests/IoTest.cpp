@@ -90,7 +90,7 @@ int main() {
         CopyOptions limited;
         limited.limit = 4;
         auto copied = copy(source, sink, limited).wait();
-        check(copied && *copied == 4 && sink.text() == "0123", "copy honours its byte limit");
+        check(copied && *copied == 4 && sink.text() == "0123", "copy honors its byte limit");
     }
 
     // file -> tcp -> file: the same algorithm for a different pair of types.

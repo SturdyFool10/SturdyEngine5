@@ -17,7 +17,7 @@ namespace SFT::Audio {
         std::unique_ptr<OpusEncoderHandle> self(new OpusEncoderHandle());
         const u32 channels = s.channels;
         self->channels_ = channels;
-        // Mapping family: 0 for mono/stereo, 1 (Vorbis order) for labelled surround up to 8 channels, 2 for ambisonics, and 255
+        // Mapping family: 0 for mono/stereo, 1 (Vorbis order) for labeled surround up to 8 channels, 2 for ambisonics, and 255
         // (independent channels) for everything else, which is what multi-channel recordings usually are.
         int family = 255;
         if (channels <= 2) {

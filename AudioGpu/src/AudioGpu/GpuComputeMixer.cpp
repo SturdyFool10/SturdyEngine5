@@ -232,7 +232,7 @@ namespace SFT::AudioGpu {
             return std::nullopt;
         }
 
-        [[nodiscard]] Failure initialise() {
+        [[nodiscard]] Failure initialize() {
             constexpr std::array<const char *, 3> entries{"voiceMain", "tapMain", "reduceMain"};
             for (usize i = 0; i < programs.size(); ++i) {
                 if (auto error = build_program(programs[i], entries[i])) {
@@ -589,7 +589,7 @@ namespace SFT::AudioGpu {
 
     std::expected<std::unique_ptr<GpuComputeMixer>, UString> GpuComputeMixer::create(rhi::RhiDevice &device, const GpuMixerConfig &config) {
         auto impl = std::make_unique<Impl>(device, config);
-        if (auto error = impl->initialise()) {
+        if (auto error = impl->initialize()) {
             return std::unexpected(*error);
         }
         return std::unique_ptr<GpuComputeMixer>(new GpuComputeMixer(std::move(impl)));

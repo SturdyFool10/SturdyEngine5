@@ -1,4 +1,4 @@
-//! Cancellation, channels and synchronisation primitives (Tokio's `sync` module), tasks and join sets, the runtime, timers and signals,
+//! Cancellation, channels and synchronization primitives (Tokio's `sync` module), tasks and join sets, the runtime, timers and signals,
 //! and the stream pipeline. Messages are byte strings.
 
 use crate::{bytes_ptr, check, flag, millis, run, run_object, Error, ErrorKind, Lower, Object, Op, Result};

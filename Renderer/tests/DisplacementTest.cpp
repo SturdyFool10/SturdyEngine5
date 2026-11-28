@@ -667,8 +667,8 @@ namespace {
         u32 pom_miss = 0;
         u32 exact_found = 0;
         for (int i = 0; i < 64; ++i) {
-            // Rays descend across the spike (texel 32, whose centre is u = v = 32.5/64) at heights
-            // around 0.55-0.65, inside the tent that the neighbouring low texels leave.
+            // Rays descend across the spike (texel 32, whose center is u = v = 32.5/64) at heights
+            // around 0.55-0.65, inside the tent that the neighboring low texels leave.
             const glm::vec2 uv(0.15f + 0.0007f * static_cast<f32>(i), 32.5f / 64.0f);
             const HeightfieldRay ray = make_view_ray(uv, glm::normalize(glm::vec3(-1.0f, 0.0f, 0.35f)), 0.3f,
                                                      glm::vec2(1.0f), 1.0f);
@@ -702,7 +702,7 @@ namespace {
         ok &= check(hit.status == HitStatus::Hit && near(hit.t, truth.t, 3.0e-3f * (1.0f + truth.t)),
                     "wrapping traversal agrees with brute force across the seam");
 
-        // Non-wrapping field: leaving the texel-centre rectangle is a miss, not a wrapped hit.
+        // Non-wrapping field: leaving the texel-center rectangle is a miss, not a wrapped hit.
         Field clamp = make_rolling_field(32, 32, 0.8f);
         clamp.wrap = false;
         const auto cview = clamp.view();

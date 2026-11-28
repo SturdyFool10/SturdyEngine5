@@ -50,7 +50,7 @@ int main() {
         check(atlas.y >= half.y && atlas.y >= column, "atlas height holds level 0 and the stacked column");
     }
 
-    // The colour chain halves (rounding up) from the half-resolution extent and never reaches zero.
+    // The color chain halves (rounding up) from the half-resolution extent and never reaches zero.
     check(reflection_color_level_extent({960, 540}, 0) == glm::uvec2(960, 540), "chain level 0 is the half-resolution extent");
     check(reflection_color_level_extent({960, 540}, 1) == glm::uvec2(480, 270), "chain level 1 halves it");
     check(reflection_color_level_extent({641, 361}, 4) == glm::uvec2(41, 23), "odd sizes round up (641/16, 361/16)");

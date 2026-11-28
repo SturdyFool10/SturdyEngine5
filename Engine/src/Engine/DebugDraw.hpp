@@ -52,7 +52,7 @@ namespace SFT::Engine {
         void frustum(const glm::mat4 &inverse_view_projection, const glm::vec4 &color, f32 seconds = 0.0f);
         void grid(const glm::vec3 &center, const glm::vec3 &axis_u, const glm::vec3 &axis_v, u32 half_cells, f32 cell_size,
                   const glm::vec4 &color, f32 seconds = 0.0f);
-        /// Submits a list recorded elsewhere (e.g. by a physics or audio debug visualiser).
+        /// Submits a list recorded elsewhere (e.g. by a physics or audio debug visualizer).
         void submit(const Renderer::DebugDrawList &list, f32 seconds = 0.0f);
 
         void clear();

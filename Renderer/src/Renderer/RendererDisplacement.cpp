@@ -256,7 +256,7 @@ namespace SFT::Renderer {
         apply("displacement_wrap", bytes_of(wrap));
         if (set) set = set_material_texture(out.instance, "height_texture", out.height_texture);
         if (set && out.hierarchy_texture) {
-            // Materials without a hierarchy keep the default 1x1 texture the slot was initialised with.
+            // Materials without a hierarchy keep the default 1x1 texture the slot was initialized with.
             set = set_material_texture(out.instance, "height_hierarchy_texture", out.hierarchy_texture);
         }
         if (!set) {

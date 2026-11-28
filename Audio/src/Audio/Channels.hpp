@@ -22,9 +22,9 @@ namespace SFT::Audio {
     enum class ChannelKind : u8 {
         /// Independent signals with no spatial meaning (mic inputs, stems, tracks): channel i goes to output i.
         Discrete,
-        /// Loudspeaker feeds; each channel has a role (front-left, centre, ...), so a 5.1 file knows how to downmix.
+        /// Loudspeaker feeds; each channel has a role (front-left, center, ...), so a 5.1 file knows how to downmix.
         Speakers,
-        /// Ambisonic B-format, ACN order, SN3D normalisation (the AmbiX convention), full-sphere.
+        /// Ambisonic B-format, ACN order, SN3D normalization (the AmbiX convention), full-sphere.
         Ambisonic,
     };
 
@@ -39,7 +39,7 @@ namespace SFT::Audio {
         [[nodiscard]] static ChannelLayoutInfo discrete(u32 channels);
         [[nodiscard]] static ChannelLayoutInfo from_speakers(SpeakerLayout layout);
         [[nodiscard]] static ChannelLayoutInfo ambisonic(u32 order);
-        /// The conventional meaning of an unlabelled channel count: 1 mono, 2 stereo, 4 quad, 6 5.1, 8 7.1, 10 5.1.4,
+        /// The conventional meaning of an unlabeled channel count: 1 mono, 2 stereo, 4 quad, 6 5.1, 8 7.1, 10 5.1.4,
         /// 12 7.1.4, 16 9.1.6; anything else is discrete.
         [[nodiscard]] static ChannelLayoutInfo guess(u32 channels);
         [[nodiscard]] UString describe() const;
@@ -74,7 +74,7 @@ namespace SFT::Audio {
         bool fold_lfe = false;
         /// LFE gain when folded or when both layouts have one.
         f32 lfe_gain = 1.0f;
-        /// Level of the centre channel in a stereo fold-down (-3 dB, ITU-R BS.775).
+        /// Level of the center channel in a stereo fold-down (-3 dB, ITU-R BS.775).
         f32 center_downmix = 0.70710678f;
         /// Level of surround channels in a fold-down (-3 dB).
         f32 surround_downmix = 0.70710678f;
@@ -85,7 +85,7 @@ namespace SFT::Audio {
         bool normalize = false;
     };
 
-    /// How a source of layout `from` maps onto the speakers of `to` when it is not being spatialised: matching roles pass
+    /// How a source of layout `from` maps onto the speakers of `to` when it is not being spatialized: matching roles pass
     /// through, missing ones are folded down (ITU-R BS.775 coefficients) or dropped, discrete channels pass through by
     /// index, ambisonic sources are decoded with the max-rE decoder.
     [[nodiscard]] ChannelMatrix make_channel_matrix(const ChannelLayoutInfo &from, const SpeakerLayout &to, const ChannelMixOptions &options = {});
@@ -122,7 +122,7 @@ namespace SFT::Audio {
 
     // ---- Vorbis / Opus channel order ---------------------------------------------------------------------------------------------
 
-    /// Vorbis and Opus (mapping family 1) store 1-8 channels in their own order (front left, centre, front right, ... LFE last),
+    /// Vorbis and Opus (mapping family 1) store 1-8 channels in their own order (front left, center, front right, ... LFE last),
     /// which differs from WAVE's. Decoders report the file's order as roles in `ChannelLayoutInfo`, so nothing is shuffled on
     /// the way in; encoders use these to reorder on the way out. Discrete for counts the spec has no layout for.
     [[nodiscard]] ChannelLayoutInfo vorbis_channel_layout(u32 channels);

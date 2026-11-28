@@ -1057,7 +1057,7 @@ namespace SFT::Renderer {
         return {};
     }
 
-    /// Feature `restir_history_copy` (Scene stage): copies the finished scene colour into ReSTIR GI's history for next frame. Consumes SceneHdrColor.
+    /// Feature `restir_history_copy` (Scene stage): copies the finished scene color into ReSTIR GI's history for next frame. Consumes SceneHdrColor.
     Core::RendererResult Renderer::build_frame_feature_restir_history_copy(FrameBuildContext &context) {
         ZoneScopedN("Renderer::frame_feature::restir_history_copy");
         BuiltinFrameState &state = *static_cast<BuiltinFrameState *>(context.builtin);
@@ -1204,7 +1204,7 @@ namespace SFT::Renderer {
         return {};
     }
 
-    /// Feature `scene_background`: with no scene to draw, clears SceneHdrColor to the background colour.
+    /// Feature `scene_background`: with no scene to draw, clears SceneHdrColor to the background color.
     /// Publishes nothing; consumes SceneHdrColor (published by the scene half).
     Core::RendererResult Renderer::build_frame_feature_scene_background(FrameBuildContext &context) {
         ZoneScopedN("Renderer::frame_feature::scene_background");

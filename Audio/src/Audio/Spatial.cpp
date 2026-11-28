@@ -331,7 +331,7 @@ namespace SFT::Audio {
             nearest_speaker(d, out);
         }
 
-        auto normalise = [&]() {
+        auto normalize = [&]() {
             f32 power = 0.0f;
             for (u32 c : panned_channels_) power += out[c] * out[c];
             if (power > 1e-12f) {
@@ -339,12 +339,12 @@ namespace SFT::Audio {
                 for (u32 c : panned_channels_) out[c] *= inv;
             }
         };
-        normalise();
+        normalize();
         if (spread > 0.0f && panned_channels_.size() > 1) {
             const f32 s = std::clamp(spread, 0.0f, 1.0f);
             const f32 even = 1.0f / std::sqrt(static_cast<f32>(panned_channels_.size()));
             for (u32 c : panned_channels_) out[c] = (1.0f - s) * out[c] + s * even;
-            normalise();
+            normalize();
         }
     }
 
@@ -404,7 +404,7 @@ namespace SFT::Audio {
             }
         }
 
-        // Normalise so a diffuse field keeps its level whatever the layout: average speaker power over test directions.
+        // Normalize so a diffuse field keeps its level whatever the layout: average speaker power over test directions.
         std::vector<glm::vec3> tests;
         for (int xi = -1; xi <= 1; ++xi) {
             for (int yi = -1; yi <= 1; ++yi) {
@@ -519,13 +519,13 @@ namespace SFT::Audio {
                 const f32 target_left_coeff = coefficient(lateral >= 0.0f ? rear_cutoff : far_cutoff);
                 const f32 target_right_coeff = coefficient(lateral >= 0.0f ? far_cutoff : rear_cutoff);
 
-                if (!initialised_) {
-                    // The first block starts at its target so a new voice does not sweep in from a centred position.
+                if (!initialized_) {
+                    // The first block starts at its target so a new voice does not sweep in from a centered position.
                     left_delay_ = target_left_delay;
                     right_delay_ = target_right_delay;
                     left_coeff_ = target_left_coeff;
                     right_coeff_ = target_right_coeff;
-                    initialised_ = true;
+                    initialized_ = true;
                 }
                 for (u32 n = 0; n < frames; ++n) {
                     const f32 t = frames > 1 ? static_cast<f32>(n + 1) / static_cast<f32>(frames) : 1.0f;
@@ -553,7 +553,7 @@ namespace SFT::Audio {
             f32 left_delay_ = 1.0f, right_delay_ = 1.0f;
             f32 left_coeff_ = 1.0f, right_coeff_ = 1.0f;
             f32 left_state_ = 0.0f, right_state_ = 0.0f;
-            bool initialised_ = false;
+            bool initialized_ = false;
         };
 
     } // namespace

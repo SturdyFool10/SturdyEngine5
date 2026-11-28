@@ -210,7 +210,7 @@ int main() {
         check(header(r.fields, "Content-Type") == "text/event-stream" && header(r.fields, "Cache-Control") == "no-cache", "SSE sets its headers");
         check(text(r.bytes) == "event: tick\nid: 7\nretry: 1500\ndata: line1\ndata: line2\n\ndata: second\n\n", "SSE events are formatted per spec");
         r = finish(B::http_request(client, "GET", b2 + "/range", {}, {}));
-        check(r.number == 200 && text(r.bytes) == "23456", "a file body honours offset and length");
+        check(r.number == 200 && text(r.bytes) == "23456", "a file body honors offset and length");
         r = finish(B::http_request(client, "GET", b2 + "/both", {}, {}));
         check(text(r.bytes) == "refused-then-ok", "two body sources are refused without spending the response");
 

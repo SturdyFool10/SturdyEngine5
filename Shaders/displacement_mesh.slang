@@ -15,7 +15,7 @@
 // MESH_MAX_LEVEL (Displacement::max_mesh_shader_subdivision); everything else takes the legacy path,
 // which needs nothing beyond vertex texture fetch.
 //
-// Crack-free refinement without neighbour information: every triangle edge has its own level, computed
+// Crack-free refinement without neighbor information: every triangle edge has its own level, computed
 // from that edge's two endpoints alone (edgeLevel, symmetric in its arguments), so the two triangles
 // sharing an edge always agree on it. A triangle's interior level is the max of its three edges; along
 // each edge, vertices are snapped to that edge's own level, in canonical (lower vertex id first)
@@ -205,7 +205,7 @@ float snapEdgeParameter(uint step, uint steps, uint edgeLevel, bool aIsOrigin) {
 
 // lerp() that returns its endpoints EXACTLY at t == 0 and t == 1. a + t * (b - a) is not bit-exact at t = 1,
 // and an edge's end vertex is also reached as the start (t = 0) of the next edge of the fan around a base
-// vertex, so an inexact end would leave a one-ulp gap between neighbouring triangles at every corner.
+// vertex, so an inexact end would leave a one-ulp gap between neighboring triangles at every corner.
 float3 exactLerp(float3 a, float3 b, float t) { return t <= 0.0 ? a : (t >= 1.0 ? b : lerp(a, b, t)); }
 float2 exactLerp(float2 a, float2 b, float t) { return t <= 0.0 ? a : (t >= 1.0 ? b : lerp(a, b, t)); }
 float4 exactLerp(float4 a, float4 b, float t) { return t <= 0.0 ? a : (t >= 1.0 ? b : lerp(a, b, t)); }

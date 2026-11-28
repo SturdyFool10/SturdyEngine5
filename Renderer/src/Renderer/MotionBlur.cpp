@@ -60,7 +60,7 @@ namespace SFT::Renderer {
         if (!description.source || !description.motion || !description.depth) {
             return std::unexpected(Core::GraphicsBackendError{
                 Core::GraphicsBackendErrorCode::OperationFailed,
-                "Motion blur requires a colour, a motion-vector and a depth render-graph texture."});
+                "Motion blur requires a color, a motion-vector and a depth render-graph texture."});
         }
         if (description.output_format == RHI::Format::Undefined) {
             return std::unexpected(Core::GraphicsBackendError{

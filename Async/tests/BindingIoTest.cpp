@@ -72,7 +72,7 @@ int main() {
         check(finish(B::fs_size(root + "/a/one.txt")).number == 11, "size");
         check(text(finish(B::fs_read_range(root + "/a/one.txt", 6, 5)).bytes) == "world", "read_range");
         const auto too_big = finish(B::fs_read_file(root + "/a/one.txt", 4));
-        check(too_big.status == B::OpStatus::Failed && too_big.code == IoErrorCode::InvalidArgument, "read_file honours its limit");
+        check(too_big.status == B::OpStatus::Failed && too_big.code == IoErrorCode::InvalidArgument, "read_file honors its limit");
         check(finish(B::fs_read_file(root + "/missing", 0)).code == IoErrorCode::NotFound, "a missing file is NotFound");
         check(ok(B::fs_copy(root + "/a/one.txt", root + "/a/two.txt")) && ok(B::fs_rename(root + "/a/two.txt", root + "/a/b/three.txt")), "copy and rename");
         {
@@ -113,7 +113,7 @@ int main() {
         B::CopySpec limited;
         limited.limit = 1000;
         auto memory = B::memory_writer_new();
-        check(finish(B::io_copy(source, B::ProcessStream::Stdout, memory, B::ProcessStream::Stdout, limited)).number == 1000 && B::memory_writer_bytes(memory).size() == 1000, "io_copy honours a limit");
+        check(finish(B::io_copy(source, B::ProcessStream::Stdout, memory, B::ProcessStream::Stdout, limited)).number == 1000 && B::memory_writer_bytes(memory).size() == 1000, "io_copy honors a limit");
 
         auto reader = B::memory_reader_new(bytes("line one\r\nline two\nlast"));
         auto buffered = B::buffered_reader_new(reader, B::ProcessStream::Stdout, 5);

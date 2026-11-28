@@ -2,14 +2,14 @@
 // jittered, possibly lower-resolution frame plus the previous output.
 //
 // Current frame: the 3x3 input pixels around the output pixel's position are weighted by a Gaussian of their
-// distance to it, measured where each input pixel *actually sampled the scene* (its centre minus this frame's
+// distance to it, measured where each input pixel *actually sampled the scene* (its center minus this frame's
 // sub-pixel jitter), so successive frames fill in different sub-pixel positions. Weights are luminance-tonemapped
 // (Karis' 1 / (1 + luma)) so a lone HDR highlight cannot dominate.
 //
 // History: reprojected through the G-buffer motion of the nearest-depth input pixel of the 3x3 (dilation keeps
 // silhouettes of moving objects crisp), with the jitter difference removed from the motion (the motion vectors are
 // computed with the jittered matrices), sampled with a 5-tap Catmull-Rom filter, and clamped to the variance box of
-// the current neighbourhood in YCoCg -- which is what rejects stale history on disocclusion or changing lighting.
+// the current neighborhood in YCoCg -- which is what rejects stale history on disocclusion or changing lighting.
 //
 // The new frame's weight scales with how close a real sample landed to this output pixel, so when upscaling, pixels
 // between samples lean on history and converge over the jitter cycle.
@@ -21,7 +21,7 @@ struct UpscaleConstants {
     // Screen-UV shift of the scene this frame / last frame caused by the projection jitter.
     float2 jitterUv;
     float2 previousJitterUv;
-    float currentWeight;   // blend weight of the new frame for a sample exactly at the pixel centre
+    float currentWeight;   // blend weight of the new frame for a sample exactly at the pixel center
     float sharpness;       // 0 = bilinear history, 1 = full Catmull-Rom
     uint hasHistory;
     uint pad0;
@@ -50,7 +50,7 @@ float3 yCoCgToRgb(float3 c) {
 
 float luminance(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }
 
-// 5-tap Catmull-Rom (Jimenez): four bilinear taps plus the centre, corners dropped.
+// 5-tap Catmull-Rom (Jimenez): four bilinear taps plus the center, corners dropped.
 float3 sampleHistory(float2 uv) {
     float2 samplePosition = uv * upscale.outputSize;
     float2 texPos1 = floor(samplePosition - 0.5) + 0.5;

@@ -9,7 +9,7 @@ namespace SFT::Audio::Kernels {
 
     /// The inner loops every part of the audio engine shares (mixing, metering, effects, format conversion), compiled once
     /// per instruction set and picked at startup from what the CPU reports: AVX-512F or AVX2+FMA on x86-64, NEON on ARM64 (always
-    /// present), the compiler's RVV vectorisation on RISC-V builds that enable the V extension, and plain portable loops
+    /// present), the compiler's RVV vectorization on RISC-V builds that enable the V extension, and plain portable loops
     /// anywhere else. Call these instead of writing a per-sample loop; there is exactly one place to improve them.
     ///
     /// None of them care about alignment, none allocate, and `dst`/`src` must not overlap unless stated.
@@ -32,7 +32,7 @@ namespace SFT::Audio::Kernels {
     /// Sum of squares in double precision (partial sums are float lanes; the lanes are combined in double).
     [[nodiscard]] f64 sum_squares(const f32 *data, usize n) noexcept;
 
-    // ---- layout / format conversion (portable loops the compiler vectorises) ----------------------------------------
+    // ---- layout / format conversion (portable loops the compiler vectorizes) ----------------------------------------
 
     /// `planar[c][i]` -> `interleaved[i * channels + c]`
     void interleave(const f32 *const *planar, u32 channels, f32 *interleaved, usize frames) noexcept;
@@ -49,7 +49,7 @@ namespace SFT::Audio::Kernels {
     void i32_to_f32(const i32 *src, f32 *dst, usize n) noexcept;
     void u8_to_f32(const u8 *src, f32 *dst, usize n) noexcept;
 
-    /// Catmull-Rom cubic through `p1` (at t = 0) and `p2` (at t = 1), shaped by the neighbours `p0` and `p3`: the one
+    /// Catmull-Rom cubic through `p1` (at t = 0) and `p2` (at t = 1), shaped by the neighbors `p0` and `p3`: the one
     /// interpolator every resampling path (varispeed playback, sample-rate matching, streams) uses.
     [[nodiscard]] constexpr f32 catmull_rom(f32 p0, f32 p1, f32 p2, f32 p3, f32 t) noexcept {
         const f32 a = -0.5f * p0 + 1.5f * p1 - 1.5f * p2 + 0.5f * p3;

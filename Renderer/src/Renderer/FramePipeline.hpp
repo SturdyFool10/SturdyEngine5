@@ -1,5 +1,6 @@
 #pragma once
 
+#include <Renderer/FrameUpload.hpp>
 #include <Foundation/Foundation.hpp>
 
 #include <expected>
@@ -34,14 +35,14 @@
 /// ```
 ///
 /// Features talk to each other through the render graph's *blackboard* (`RenderGraphSemantics`): each
-/// documents which semantic textures it consumes and publishes, and a replacement honours the same
+/// documents which semantic textures it consumes and publishes, and a replacement honors the same
 /// contract (tone mapping consumes `SceneHdrColor` and writes `PresentationTarget`, for instance).
 namespace SFT::Renderer {
 
     class Renderer;
 
     /// Where in the frame a feature runs. `Scene` features run while the scene half of the frame is being declared
-    /// (before the passes that depend on their output); `Post` features run once the scene's colour and depth exist.
+    /// (before the passes that depend on their output); `Post` features run once the scene's color and depth exist.
     /// A feature inserted next to another inherits its stage.
     enum class FrameStage : u8 {
         Scene,
@@ -81,15 +82,15 @@ namespace SFT::Renderer {
         u64 frame_index = 0;
         /// Frame-transient GPU objects a feature creates for this frame only; the renderer frees them when the
         /// frame has finished on the GPU (with `transient_bind_groups`).
-        std::vector<RHI::BufferHandle> *transient_buffers = nullptr;
+        TransientBuffers *transient_buffers = nullptr;
         /// Finished command buffers a feature may add (uploads recorded on an encoder of its own, so several features can record at the same
         /// time on worker threads). They are submitted before any pass of the graph, so what they upload is there when the passes run.
         /// The renderer owns them from the moment they are added.
         std::vector<RHI::CommandBufferHandle> *extra_command_buffers = nullptr;
-        /// Formats of the deferred targets (G-buffer, scene colour, depth) this frame.
+        /// Formats of the deferred targets (G-buffer, scene color, depth) this frame.
         DeferredTargetFormats deferred_formats{};
         /// The frame's camera (view, projection, position, clip planes) and the lighting exposure the lighting pass
-        /// applied to the scene colour.
+        /// applied to the scene color.
         CameraView camera{};
         f32 exposure = 1.0f;
         /// The frame camera's combined view-projection matrix, and the sample count of the raster targets.
