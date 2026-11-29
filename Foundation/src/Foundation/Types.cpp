@@ -1,4 +1,6 @@
+// @pre
 #include <Foundation/Types.hpp>
+// @code
 
 
 namespace SFT::Foundation {

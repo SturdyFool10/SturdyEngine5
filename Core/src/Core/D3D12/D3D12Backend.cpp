@@ -118,6 +118,7 @@ namespace SFT::Core::D3D12 {
         optional_features.set(RHI::Feature::VariableRateShading);
         optional_features.set(RHI::Feature::PipelineFragmentShadingRate);
         optional_features.set(RHI::Feature::AttachmentFragmentShadingRate);
+        optional_features.set(RHI::Feature::PrimitiveFragmentShadingRate);
         if (init.features.raytracing) {
             optional_features.set(RHI::Feature::RayTracingPipeline)
                 .set(RHI::Feature::RayQuery)

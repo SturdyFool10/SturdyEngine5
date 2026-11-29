@@ -1,4 +1,6 @@
+// @pre
 #include <Foundation/Color.hpp>
+// @code
 
 
 namespace SFT::Foundation::Color {

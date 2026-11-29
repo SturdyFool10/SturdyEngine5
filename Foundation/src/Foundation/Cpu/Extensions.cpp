@@ -1,4 +1,6 @@
+// @pre
 #include <Foundation/Cpu/Extensions.hpp>
+// @code
 
 namespace SFT::Foundation::Cpu {
 

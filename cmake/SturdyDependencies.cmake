@@ -194,7 +194,7 @@ option(STURDY_PREFER_SYSTEM_DEPENDENCIES "Try find_package before downloading Fe
 # independent trees — e.g. CI matrix jobs that configure the same source concurrently and could
 # race on the shared checkout.
 option(STURDY_SHARED_DEPS_CACHE "Share downloaded third-party sources across all build trees so each configuration does not re-download them." ON)
-set(STURDY_DEPS_CACHE_DIR "${CMAKE_SOURCE_DIR}/.cache/deps" CACHE PATH "Directory holding the shared FetchContent source cache when STURDY_SHARED_DEPS_CACHE is ON.")
+set(STURDY_DEPS_CACHE_DIR "${STURDY_DEFAULT_DEPS_CACHE_DIR}" CACHE PATH "Directory holding the shared FetchContent source cache when STURDY_SHARED_DEPS_CACHE is ON.")
 
 function(sturdy_fetchcontent_declare name)
     set(options)

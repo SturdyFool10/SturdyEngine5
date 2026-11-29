@@ -1,4 +1,6 @@
+// @pre
 #include <Foundation/WideTraits.hpp>
+// @code
 
 
 namespace SFT::Foundation {

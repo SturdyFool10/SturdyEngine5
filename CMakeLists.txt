@@ -8,13 +8,18 @@ if(NOT CMAKE_GENERATOR MATCHES "^Ninja")
     )
 endif()
 
+# Where this engine checkout is, whoever configures it (CMAKE_SOURCE_DIR is the parent project's when the engine is added as a subproject).
+set(STURDY_ENGINE_ROOT "${CMAKE_CURRENT_LIST_DIR}")
+include("${CMAKE_CURRENT_LIST_DIR}/cmake/SturdyVersion.cmake") # STURDY_VERSION, from Foundation/Version.hpp
+
 project(SturdyEngine5
-    VERSION 0.1.0
+    VERSION ${STURDY_VERSION}
     DESCRIPTION "Sturdy Engine 5"
     LANGUAGES C CXX
 )
 
 include(CTest)
+include("${STURDY_ENGINE_ROOT}/cmake/SturdyStore.cmake") # where this version's build outputs live (tools/sturdy_store.py)
 
 set(STURDY_CPP_STANDARD 26 CACHE STRING "C++ standard used by SturdyEngine targets. 26 is used ahead of ratification for the newest available toolchain features.")
 set(CMAKE_CXX_STANDARD ${STURDY_CPP_STANDARD})
@@ -111,6 +116,8 @@ option(STURDY_ENABLE_TRACY "Compile Tracy 0.13.1 profiler instrumentation into S
 # or WebAssembly.
 option(STURDY_EXPORT_SYMBOLS "Export executable symbols so native stack traces are symbolized at runtime." ON)
 option(STURDY_USE_COMPILER_LAUNCHER "Use sccache/ccache when available to speed repeated C/C++ builds." ON)
+set(STURDY_CCACHE_DIR "${STURDY_STORE_ROOT}/ccache" CACHE PATH "ccache's store for the engine and everything built with it (empty keeps ccache's own default location).")
+set(STURDY_CCACHE_MAXSIZE "60G" CACHE STRING "ccache size limit for the project store.")
 set(STURDY_COMPILER_LAUNCHER "" CACHE FILEPATH "Explicit compiler launcher executable. Overrides auto-detected sccache/ccache when set.")
 option(STURDY_GLOB_CONFIGURE_DEPENDS "Re-check source globs during every build. Disable for faster incremental Ninja builds; re-run CMake after adding/removing files." OFF)
 option(STURDY_INCLUDE_HEADERS_IN_TARGETS "Add headers to generated target source lists for IDE visibility. Disable for faster configure/generate." OFF)
@@ -235,8 +242,16 @@ function(sturdy_configure_compiler_launcher)
     endif()
 
     if(_sturdy_compiler_launcher)
-        set(CMAKE_C_COMPILER_LAUNCHER "${_sturdy_compiler_launcher}" CACHE FILEPATH "C compiler launcher" FORCE)
-        set(CMAKE_CXX_COMPILER_LAUNCHER "${_sturdy_compiler_launcher}" CACHE FILEPATH "C++ compiler launcher" FORCE)
+        # ccache gets its own store and a limit that holds the whole dependency set (a default 5 GiB cache thrashes: Slang, SDL, Boost, Dawn... are
+        # evicted and recompiled), so a clean re-configure of the same build directory reuses every dependency object instead of compiling it again.
+        # (Not CCACHE_BASEDIR: it makes __FILE__ relative to the compile directory, which breaks tests that find their fixtures through it.)
+        if(_sturdy_compiler_launcher MATCHES "ccache$" AND NOT STURDY_COMPILER_LAUNCHER AND STURDY_CCACHE_DIR)
+            set(_sturdy_compiler_launcher /usr/bin/env "CCACHE_DIR=${STURDY_CCACHE_DIR}" "CCACHE_MAXSIZE=${STURDY_CCACHE_MAXSIZE}"
+                "CCACHE_NOHASHDIR=1" "CCACHE_COMPRESS=1" "CCACHE_SLOPPINESS=include_file_mtime,time_macros,pch_defines"
+                "${_sturdy_compiler_launcher}")
+        endif()
+        set(CMAKE_C_COMPILER_LAUNCHER "${_sturdy_compiler_launcher}" CACHE STRING "C compiler launcher" FORCE)
+        set(CMAKE_CXX_COMPILER_LAUNCHER "${_sturdy_compiler_launcher}" CACHE STRING "C++ compiler launcher" FORCE)
         message(STATUS "Compiler launcher: ${_sturdy_compiler_launcher}")
     endif()
 endfunction()
@@ -248,6 +263,7 @@ include(SturdyPrebuilt)
 include(SturdyLicenses)
 include(SturdyShaders)
 include(SturdyFonts)
+include(SturdyModules)
 include(SturdyPackage)
 include(SturdyTests)
 
@@ -276,6 +292,13 @@ if(STURDY_BUILD_GLFW_WINDOW_PROVIDER)
 endif()
 if(STURDY_BUILD_RUNTIME_DEMO)
     sturdy_add_subdirectories("${CMAKE_CURRENT_SOURCE_DIR}/Demos")
+endif()
+
+include(SturdyEngineArchive)
+sturdy_add_merged_engine_archive()
+if(STURDY_TESTS_ENABLED)
+    add_test(NAME SturdyStoreToolTest COMMAND "${Python3_EXECUTABLE}" "${STURDY_ENGINE_ROOT}/tools/tests/test_sturdy_store.py")
+    set_tests_properties(SturdyStoreToolTest PROPERTIES TIMEOUT 60)
 endif()
 
 # Pay-for-use regression coverage for the root-level opt-out options above: each disables a whole

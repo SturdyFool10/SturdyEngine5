@@ -1,3 +1,4 @@
+// @pre
 #include <Foundation/Cli.hpp>
 
 #include <cstddef>
@@ -14,6 +15,7 @@
 #endif
 
 #if defined(STURDY_PLATFORM_WINDOWS)
+// @code
 
 namespace SFT::Foundation {
 

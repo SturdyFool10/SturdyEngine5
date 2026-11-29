@@ -18,7 +18,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public final class Sturdy {
     public static final int ABI_MAJOR = 0;
-    public static final int ABI_MINOR = 46;
+    public static final int ABI_MINOR = 48;
 
     private Sturdy() {}
 
@@ -7057,13 +7057,44 @@ public final class Sturdy {
         String name = System.getProperty("os.name", "").toLowerCase().contains("win") ? "sturdy.dll"
                 : System.getProperty("os.name", "").toLowerCase().contains("mac") ? "libsturdy.dylib" : "libsturdy.so";
         String environment = System.getenv("STURDY_LIBRARY");
+        Path stored = path == null && environment == null ? storeLibrary(name) : null;
         lookup = path != null ? SymbolLookup.libraryLookup(path, arena)
-                : environment != null ? SymbolLookup.libraryLookup(Path.of(environment), arena) : SymbolLookup.libraryLookup(name, arena);
+                : environment != null ? SymbolLookup.libraryLookup(Path.of(environment), arena)
+                : stored != null ? SymbolLookup.libraryLookup(stored, arena) : SymbolLookup.libraryLookup(name, arena);
         int major = sturdy_abi_version_major();
         int minor = sturdy_abi_version_minor();
         if (major != ABI_MAJOR || minor < ABI_MINOR) {
             throw new IllegalStateException("the library implements ABI " + major + "." + minor + "; this binding needs " + ABI_MAJOR + "." + ABI_MINOR + " or a later minor");
         }
+    }
+
+    /** The newest published copy of the library in the SturdyEngine store (`<root>/<version>/<configuration>/lib/<name>`), or null. */
+    private static Path storeLibrary(String name) {
+        String os = System.getProperty("os.name", "").toLowerCase();
+        String home = System.getProperty("user.home", ".");
+        String override = System.getenv("STURDY_ENGINE_HOME");
+        String data = System.getenv("XDG_DATA_HOME");
+        String local = System.getenv("LOCALAPPDATA");
+        Path root = override != null && !override.isEmpty() ? Path.of(override)
+                : os.contains("win") ? Path.of(local != null ? local : home + "/AppData/Local", "SturdyEngine")
+                : os.contains("mac") ? Path.of(home, "Library", "Application Support", "SturdyEngine")
+                : Path.of(data != null && !data.isEmpty() ? data : home + "/.local/share", "SturdyEngine");
+        Path best = null;
+        long bestTime = -1;
+        try (java.nio.file.DirectoryStream<Path> versions = java.nio.file.Files.newDirectoryStream(root)) {
+            for (Path version : versions) {
+                try (java.nio.file.DirectoryStream<Path> configurations = java.nio.file.Files.newDirectoryStream(version)) {
+                    for (Path configuration : configurations) {
+                        Path candidate = configuration.resolve("lib").resolve(name);
+                        if (java.nio.file.Files.isRegularFile(candidate)) {
+                            long time = java.nio.file.Files.getLastModifiedTime(candidate).toMillis();
+                            if (time > bestTime) { best = candidate; bestTime = time; }
+                        }
+                    }
+                } catch (java.io.IOException ignored) { }
+            }
+        } catch (java.io.IOException ignored) { }
+        return best;
     }
 
     private static MethodHandle handle(String name, FunctionDescriptor descriptor) {
@@ -8562,6 +8593,12 @@ public final class Sturdy {
         return (int) h.invokeExact(engine, out_mode);
     }
 
+    // The source hash of this library: the hash of the tree git would record if the sources it was built from were committed (identical for identical contents, committed or not; 40 hex characters, or `fp-...` when built outside a repository). Together with `sturdy_engine_version()` it says exactly which sources are behind the binary, so a program can refuse a library built from anything else. Static storage; never null.
+    public static MemorySegment sturdy_engine_git_hash() throws Throwable {
+        MethodHandle h = handle("sturdy_engine_git_hash", FunctionDescriptor.of(ValueLayout.ADDRESS));
+        return (MemorySegment) h.invokeExact();
+    }
+
     // Reports whether a key is currently held.
     public static int sturdy_engine_key_down(MemorySegment engine, int key, MemorySegment out_down) throws Throwable {
         MethodHandle h = handle("sturdy_engine_key_down", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
@@ -8660,6 +8697,12 @@ public final class Sturdy {
     public static int sturdy_engine_switch_device(MemorySegment engine, MemorySegment request, MemorySegment out_result) throws Throwable {
         MethodHandle h = handle("sturdy_engine_switch_device", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
         return (int) h.invokeExact(engine, request, out_result);
+    }
+
+    // The SturdyEngine release this library was built from, e.g. "0.0.1-alpha". Unlike the ABI version above, which says which declarations exist, this says which build of the engine is behind them; it is the same string every engine archive reports through its own `sturdy_ <package >_version()` function. Static storage; never null.
+    public static MemorySegment sturdy_engine_version() throws Throwable {
+        MethodHandle h = handle("sturdy_engine_version", FunctionDescriptor.of(ValueLayout.ADDRESS));
+        return (MemorySegment) h.invokeExact();
     }
 
     // Reads scroll-wheel movement accumulated during this tick.

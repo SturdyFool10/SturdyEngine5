@@ -404,6 +404,7 @@ namespace SFT::D3D12 {
             }
             if (options6.VariableShadingRateTier >= D3D12_VARIABLE_SHADING_RATE_TIER_2) {
                 features.set(rhi::Feature::AttachmentFragmentShadingRate);
+                features.set(rhi::Feature::PrimitiveFragmentShadingRate); // Tier 2 adds per-primitive rates (SV_ShadingRate), the primitive combiner's input
                 caps.properties.variable_rate_shading.min_tile_width = options6.ShadingRateImageTileSize;
                 caps.properties.variable_rate_shading.min_tile_height = options6.ShadingRateImageTileSize;
                 caps.properties.variable_rate_shading.max_tile_width = options6.ShadingRateImageTileSize;

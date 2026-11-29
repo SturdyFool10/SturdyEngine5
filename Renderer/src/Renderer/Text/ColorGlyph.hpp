@@ -8,8 +8,6 @@
 #include <hb-ot.h>
 
 
-#define STBI_ONLY_PNG
-#include <stb_image.h>
 #include <vector>
 #pragma endregion
 

@@ -1,3 +1,4 @@
+// @pre
 #include <Foundation/ThrottledLog.hpp>
 
 #pragma region Imports
@@ -5,6 +6,7 @@
 #include <string>
 #include <unordered_map>
 #pragma endregion
+// @code
 
 namespace SFT::Foundation {
 

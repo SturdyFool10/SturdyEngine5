@@ -1193,6 +1193,11 @@ extern uint32_t SEClay__debugViewWidth;
 #ifdef SECLAY_IMPLEMENTATION
 #undef SECLAY_IMPLEMENTATION
 
+// The definitions keep the C linkage the prototypes above declare, even when this header is included inside an `extern "C++"` block (module mode).
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #ifndef SECLAY__NULL
 #define SECLAY__NULL 0
 #endif
@@ -1435,7 +1440,7 @@ SECLAY__ARRAY_DEFINE(SEClay_LayoutElement, SEClay_LayoutElementArray)
 
 // HARDENING: when a layout element lookup fails the zeroed sentinel comes back, whose layoutConfig is NULL -- and
 // nearly every consumer dereferences layoutConfig straight away. Give the sentinel a valid (default) config.
-static SEClay_LayoutElement *SEClay__LayoutElementWithConfig(SEClay_LayoutElement *element) {
+inline SEClay_LayoutElement *SEClay__LayoutElementWithConfig(SEClay_LayoutElement *element) {
     if (element == &SEClay_LayoutElement_DEFAULT) {
         element->layoutConfig = &SECLAY_LAYOUT_DEFAULT;
     }
@@ -5979,6 +5984,10 @@ void SEClay_ResetMeasureTextCache(void) {
     }
     context->measureTextHashMapInternal.length = 1; // Reserve the 0 value to mean "no next element"
 }
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif // SECLAY_IMPLEMENTATION
 

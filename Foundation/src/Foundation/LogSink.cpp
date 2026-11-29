@@ -1,3 +1,4 @@
+// @pre
 #include <Foundation/LogSink.hpp>
 
 #include <spdlog/sinks/base_sink.h>
@@ -7,6 +8,7 @@
 #include <memory>
 #include <mutex>
 #include <unordered_map>
+// @code
 
 namespace SFT::Foundation {
 

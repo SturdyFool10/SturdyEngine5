@@ -1,3 +1,4 @@
+// @pre
 #include <Foundation/FileIo.hpp>
 
 #include <algorithm>
@@ -17,6 +18,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #endif
+// @code
 
 namespace SFT::Foundation::Io {
 

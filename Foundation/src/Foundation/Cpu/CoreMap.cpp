@@ -1,3 +1,4 @@
+// @pre
 #include <Foundation/Cpu/CoreMap.hpp>
 #include <Foundation/Cpu/CpuId.hpp>
 
@@ -27,6 +28,7 @@
     #include <sched.h>
     #include <unistd.h>
 #endif
+// @code
 
 namespace SFT::Foundation::Cpu {
 

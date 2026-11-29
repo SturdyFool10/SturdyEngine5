@@ -28,6 +28,7 @@ pub mod schedule;
 pub mod shader_compiler;
 pub mod text;
 pub mod text_render;
+pub mod version;
 pub mod ui;
 pub mod window;
 pub mod ui_widgets;

@@ -1,3 +1,4 @@
+// @pre
 #include <Foundation/Cpu/SimdMath.hpp>
 #include <Foundation/Cpu/CpuId.hpp>
 #include <Foundation/Cpu/IsaScope.hpp>
@@ -19,6 +20,7 @@
 #endif
 
 #include <cmath>
+// @code
 
 namespace SFT::Foundation::Cpu {
 

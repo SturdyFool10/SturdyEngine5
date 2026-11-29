@@ -31,6 +31,7 @@
 #include <Foundation/Watchdog.hpp>
 #include <Foundation/FramePacer.hpp>
 #include <Foundation/Cli.hpp>
+#include <Foundation/Version.hpp>
 
 using b8 [[maybe_unused]] = SFT::Foundation::b8;
 using f32 [[maybe_unused]] = SFT::Foundation::f32;

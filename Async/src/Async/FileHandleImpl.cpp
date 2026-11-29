@@ -66,7 +66,7 @@ namespace SFT::Async::Detail {
             return IoError{code, std::string(verb) + " failed: " + std::strerror(error)};
         }
 
-        IoError closed_error() { return IoError{IoErrorCode::InvalidArgument, "operation on a closed File"}; }
+        IoError closed_file_error() { return IoError{IoErrorCode::InvalidArgument, "operation on a closed File"}; }
 
 #if defined(_WIN32)
         using Offset = std::int64_t;
@@ -228,18 +228,18 @@ namespace SFT::Async::Detail {
 
     expected<std::vector<std::byte>, IoError> file_read_blocking(const std::shared_ptr<FileState> &state, std::size_t max_bytes,
                                                                  const std::uint64_t *offset, CancellationToken cancellation) {
-        if (!state) return unexpected(closed_error());
+        if (!state) return unexpected(closed_file_error());
         auto fd = state->fd.lock();
-        if (*fd < 0) return unexpected(closed_error());
+        if (*fd < 0) return unexpected(closed_file_error());
         if (!state->readable) return unexpected(IoError{IoErrorCode::InvalidArgument, "File was not opened for reading"});
         return read_locked(*fd, max_bytes, offset, cancellation);
     }
 
     expected<std::vector<std::byte>, IoError> file_read_to_end_blocking(const std::shared_ptr<FileState> &state, std::size_t max_bytes,
                                                                         CancellationToken cancellation) {
-        if (!state) return unexpected(closed_error());
+        if (!state) return unexpected(closed_file_error());
         auto fd = state->fd.lock();
-        if (*fd < 0) return unexpected(closed_error());
+        if (*fd < 0) return unexpected(closed_file_error());
         if (!state->readable) return unexpected(IoError{IoErrorCode::InvalidArgument, "File was not opened for reading"});
         // Ask for one byte more than allowed: getting it proves the limit was exceeded.
         const std::size_t probe = max_bytes == (std::numeric_limits<std::size_t>::max)() ? max_bytes : max_bytes + 1;
@@ -252,9 +252,9 @@ namespace SFT::Async::Detail {
 
     expected<std::size_t, IoError> file_write_blocking(const std::shared_ptr<FileState> &state, std::span<const std::byte> data,
                                                        const std::uint64_t *offset, CancellationToken cancellation) {
-        if (!state) return unexpected(closed_error());
+        if (!state) return unexpected(closed_file_error());
         auto fd = state->fd.lock();
-        if (*fd < 0) return unexpected(closed_error());
+        if (*fd < 0) return unexpected(closed_file_error());
         if (!state->writable) return unexpected(IoError{IoErrorCode::InvalidArgument, "File was not opened for writing"});
         if (offset != nullptr && state->append) {
             return unexpected(IoError{IoErrorCode::InvalidArgument, "write_at is not valid on an Append file"});
@@ -280,9 +280,9 @@ namespace SFT::Async::Detail {
     }
 
     expected<std::uint64_t, IoError> file_seek_blocking(const std::shared_ptr<FileState> &state, std::int64_t offset, SeekOrigin origin) {
-        if (!state) return unexpected(closed_error());
+        if (!state) return unexpected(closed_file_error());
         auto fd = state->fd.lock();
-        if (*fd < 0) return unexpected(closed_error());
+        if (*fd < 0) return unexpected(closed_file_error());
         const int whence = origin == SeekOrigin::Begin ? SEEK_SET : origin == SeekOrigin::Current ? SEEK_CUR : SEEK_END;
         const auto position = sys_seek(*fd, static_cast<Offset>(offset), whence);
         if (position < 0) {
@@ -292,9 +292,9 @@ namespace SFT::Async::Detail {
     }
 
     expected<std::uint64_t, IoError> file_handle_size_blocking(const std::shared_ptr<FileState> &state) {
-        if (!state) return unexpected(closed_error());
+        if (!state) return unexpected(closed_file_error());
         auto fd = state->fd.lock();
-        if (*fd < 0) return unexpected(closed_error());
+        if (*fd < 0) return unexpected(closed_file_error());
         std::uint64_t size = 0;
         if (!sys_size(*fd, size)) {
             return unexpected(errno_error("fstat", errno));
@@ -303,9 +303,9 @@ namespace SFT::Async::Detail {
     }
 
     expected<void, IoError> file_set_len_blocking(const std::shared_ptr<FileState> &state, std::uint64_t length) {
-        if (!state) return unexpected(closed_error());
+        if (!state) return unexpected(closed_file_error());
         auto fd = state->fd.lock();
-        if (*fd < 0) return unexpected(closed_error());
+        if (*fd < 0) return unexpected(closed_file_error());
         if (!state->writable) return unexpected(IoError{IoErrorCode::InvalidArgument, "File was not opened for writing"});
         if (sys_truncate(*fd, length) != 0) {
             return unexpected(errno_error("truncate", errno));
@@ -314,9 +314,9 @@ namespace SFT::Async::Detail {
     }
 
     expected<void, IoError> file_sync_blocking(const std::shared_ptr<FileState> &state, bool data_only) {
-        if (!state) return unexpected(closed_error());
+        if (!state) return unexpected(closed_file_error());
         auto fd = state->fd.lock();
-        if (*fd < 0) return unexpected(closed_error());
+        if (*fd < 0) return unexpected(closed_file_error());
         if (sys_sync(*fd, data_only) != 0) {
             return unexpected(errno_error("fsync", errno));
         }

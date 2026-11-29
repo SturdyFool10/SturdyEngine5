@@ -23,7 +23,7 @@
 
 namespace SFT::Core {
 
-    RHI::GpuInventory enumerate_gpu_inventory(const RHI::InstanceDesc &instance_desc) {
+    RHI::BackendRegistry make_backend_registry() {
         RHI::BackendRegistry backends;
 #if !defined(STURDY_PLATFORM_WEB)
         backends.register_backend(Vulkan::vulkan_inventory_backend_registration());
@@ -40,6 +40,11 @@ namespace SFT::Core {
         // for explicitly or when nothing else is available.
         backends.register_backend(WebGpu::webgpu_backend_registration());
 #endif
+        return backends;
+    }
+
+    RHI::GpuInventory enumerate_gpu_inventory(const RHI::InstanceDesc &instance_desc) {
+        RHI::BackendRegistry backends = make_backend_registry();
         RHI::GpuInventory inventory = RHI::enumerate_gpu_inventory(backends, instance_desc);
 #if defined(STURDY_PLATFORM_WINDOWS)
         // D3D12 takes signed DXIL, which Slang can only make through DXC (the engine carries its own; see Slang/BundledDxc.hpp). If that cannot

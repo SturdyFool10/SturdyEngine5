@@ -9,7 +9,7 @@
 use core::ffi::{c_char, c_void};
 
 pub const ABI_VERSION_MAJOR: u32 = 0;
-pub const ABI_VERSION_MINOR: u32 = 46;
+pub const ABI_VERSION_MINOR: u32 = 48;
 
 /// Matches `RHI::AccelerationStructureCopyMode`.
 pub type SturdyAccelerationStructureCopyMode = i32;
@@ -9776,6 +9776,8 @@ unsafe extern "C" {
     /// Number of times the graphics device has been replaced (a switch, a rollback, a device-loss recovery). GPU objects created through the raw RHI stop being valid when it changes.
     pub fn sturdy_engine_device_generation(engine: SturdyEngine, out_generation: *mut u64) -> i32;
     pub fn sturdy_engine_frame_mode(engine: SturdyEngine, out_mode: *mut i32) -> i32;
+    /// The source hash of this library: the hash of the tree git would record if the sources it was built from were committed (identical for identical contents, committed or not; 40 hex characters, or `fp-...` when built outside a repository). Together with `sturdy_engine_version()` it says exactly which sources are behind the binary, so a program can refuse a library built from anything else. Static storage; never null.
+    pub fn sturdy_engine_git_hash() -> *const c_char;
     /// Reports whether a key is currently held.
     pub fn sturdy_engine_key_down(engine: SturdyEngine, key: i32, out_down: *mut u8) -> i32;
     /// Reports whether a key transitioned to held during this tick.
@@ -9808,6 +9810,8 @@ unsafe extern "C" {
     pub fn sturdy_engine_set_frame_mode(engine: SturdyEngine, mode: i32) -> i32;
     /// Replaces the graphics device (API and/or adapter) while the app keeps running. Engine-managed handles (meshes, textures, materials, render targets, window surfaces) are re-created in place; GPU objects created through the raw RHI are not (watch `sturdy_engine_device_generation`). Must be called from the thread that owns frame submission, between frames - not from inside a render callback.
     pub fn sturdy_engine_switch_device(engine: SturdyEngine, request: *const SturdyDeviceRequest, out_result: *mut SturdyDeviceSwitchResult) -> i32;
+    /// The SturdyEngine release this library was built from, e.g. "0.0.1-alpha". Unlike the ABI version above, which says which declarations exist, this says which build of the engine is behind them; it is the same string every engine archive reports through its own `sturdy_ <package >_version()` function. Static storage; never null.
+    pub fn sturdy_engine_version() -> *const c_char;
     /// Reads scroll-wheel movement accumulated during this tick.
     pub fn sturdy_engine_wheel_delta(engine: SturdyEngine, out_x: *mut f32, out_y: *mut f32) -> i32;
     /// Lazy descriptions of work that compose and run later (the `Execution` layer). Object "exec_sender"; a sender may be started any number of times. The `user_data` of every stage must stay valid until the sender is released and no run of it is still going.

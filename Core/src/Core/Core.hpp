@@ -25,11 +25,6 @@
 #include <Core/Slang/ShaderDiscovery.hpp>
 #include <Core/Slang/ShaderVariant.hpp>
 #include <Core/Slang/ShaderWatcher.hpp>
+#include <Core/Triangle.hpp>
 
-namespace SFT::Core {
-    struct Triangle {
-        glm::vec3 a;
-        glm::vec3 b;
-        glm::vec3 c;
-    };
-}
+

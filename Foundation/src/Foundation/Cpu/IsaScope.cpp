@@ -1,3 +1,4 @@
+// @pre
 #include <Foundation/Cpu/IsaScope.hpp>
 
 #include <Foundation/Cpu/CoreMap.hpp>
@@ -12,6 +13,7 @@
     #define WIN32_LEAN_AND_MEAN
     #include <windows.h>
 #endif
+// @code
 
 namespace SFT::Foundation::Cpu {
 

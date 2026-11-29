@@ -142,7 +142,8 @@ if(STURDY_ENABLE_WEBGPU AND NOT STURDY_OS STREQUAL "Web")
     # RTTI on -- the engine's default -- fails to link: its own emitted typeinfo needs to chain to the
     # (never emitted) base class typeinfo. This file does not use dynamic_cast/typeid itself, so matching
     # Dawn's -fno-rtti here has no effect beyond making the link succeed.
-    set_source_files_properties(src/Core/WebGPU/RHI/WebGpuAdapter.cpp PROPERTIES
+    sturdy_module_twin(_sturdy_webgpu_adapter Core src/Core/WebGPU/RHI/WebGpuAdapter.cpp)
+    set_property(SOURCE src/Core/WebGPU/RHI/WebGpuAdapter.cpp "${_sturdy_webgpu_adapter}" APPEND PROPERTY
         COMPILE_OPTIONS "$<$<CXX_COMPILER_ID:Clang,AppleClang,GNU>:-fno-rtti>$<$<CXX_COMPILER_ID:MSVC>:/GR->")
 endif()
 

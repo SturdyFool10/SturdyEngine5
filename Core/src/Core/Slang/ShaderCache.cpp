@@ -40,7 +40,7 @@ namespace SFT::Core::Slang {
         // else the cache key mixes in, so older entries would otherwise be served as fresh.
         // 12: the engine's default optimization level became High for SPIR-V/DXIL (see effective_optimization in ShaderImpl.cpp).
         // 13: ShaderReflection::metal_slots.
-        constexpr u32 shader_cache_format_version = 13;
+        constexpr u32 shader_cache_format_version = 14;
         constexpr u32 shader_cache_magic = 0x53484341u;
 
 

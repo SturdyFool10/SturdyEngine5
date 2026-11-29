@@ -1,3 +1,4 @@
+// @pre
 #include <Foundation/Diagnostics.hpp>
 
 #include <cstdint>
@@ -35,6 +36,7 @@
         #define STURDY_DIAG_HAVE_CXXABI 1
     #endif
 #endif
+// @code
 
 namespace SFT::Foundation {
 

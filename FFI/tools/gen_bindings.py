@@ -131,6 +131,7 @@ def emit_python(api: Api) -> str:
     w("")
     w("import ctypes")
     w("import enum")
+    w("import glob")
     w("import os")
     w("import sys")
     w("")
@@ -328,9 +329,38 @@ def _default_names():
     return ["libsturdy.so"]
 
 
+def _store_root():
+    """The SturdyEngine store (tools/sturdy_store.py is the reference): where each engine version's builds live, one per configuration."""
+    override = os.environ.get("STURDY_ENGINE_HOME")
+    if override:
+        return override
+    home = os.environ.get("HOME") or os.environ.get("USERPROFILE") or os.path.expanduser("~")
+    if sys.platform == "win32":
+        return os.path.join(os.environ.get("LOCALAPPDATA") or os.path.join(home, "AppData", "Local"), "SturdyEngine")
+    if sys.platform == "darwin":
+        return os.path.join(home, "Library", "Application Support", "SturdyEngine")
+    return os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.join(home, ".local", "share"), "SturdyEngine")
+
+
+def _store_libraries():
+    """Every published copy of the library in the store, newest first (`<root>/<version>/<configuration>/lib/<name>`)."""
+    found = []
+    root = _store_root()
+    for name in _default_names():
+        pattern = os.path.join(root, "*", "*", "lib", name)
+        found += glob.glob(pattern)
+    return sorted(found, key=os.path.getmtime, reverse=True)
+
+
 def load(path=None):
-    """Loads the engine library from `path`, `$STURDY_LIBRARY`, or the platform's default name, and checks its ABI version."""
-    candidates = [path] if path else ([os.environ["STURDY_LIBRARY"]] if os.environ.get("STURDY_LIBRARY") else _default_names())
+    """Loads the engine library from `path`, `$STURDY_LIBRARY`, the SturdyEngine store (newest build first), or the platform's default name, and
+    checks its ABI version."""
+    if path:
+        candidates = [path]
+    elif os.environ.get("STURDY_LIBRARY"):
+        candidates = [os.environ["STURDY_LIBRARY"]]
+    else:
+        candidates = _store_libraries() + _default_names()
     last = None
     for candidate in candidates:
         try:
@@ -543,13 +573,44 @@ def emit_java(api: Api) -> str:
     w("        String name = System.getProperty(\"os.name\", \"\").toLowerCase().contains(\"win\") ? \"sturdy.dll\"")
     w("                : System.getProperty(\"os.name\", \"\").toLowerCase().contains(\"mac\") ? \"libsturdy.dylib\" : \"libsturdy.so\";")
     w("        String environment = System.getenv(\"STURDY_LIBRARY\");")
+    w("        Path stored = path == null && environment == null ? storeLibrary(name) : null;")
     w("        lookup = path != null ? SymbolLookup.libraryLookup(path, arena)")
-    w("                : environment != null ? SymbolLookup.libraryLookup(Path.of(environment), arena) : SymbolLookup.libraryLookup(name, arena);")
+    w("                : environment != null ? SymbolLookup.libraryLookup(Path.of(environment), arena)")
+    w("                : stored != null ? SymbolLookup.libraryLookup(stored, arena) : SymbolLookup.libraryLookup(name, arena);")
     w("        int major = sturdy_abi_version_major();")
     w("        int minor = sturdy_abi_version_minor();")
     w("        if (major != ABI_MAJOR || minor < ABI_MINOR) {")
     w("            throw new IllegalStateException(\"the library implements ABI \" + major + \".\" + minor + \"; this binding needs \" + ABI_MAJOR + \".\" + ABI_MINOR + \" or a later minor\");")
     w("        }")
+    w("    }")
+    w("")
+    w("    /** The newest published copy of the library in the SturdyEngine store (`<root>/<version>/<configuration>/lib/<name>`), or null. */")
+    w("    private static Path storeLibrary(String name) {")
+    w("        String os = System.getProperty(\"os.name\", \"\").toLowerCase();")
+    w("        String home = System.getProperty(\"user.home\", \".\");")
+    w("        String override = System.getenv(\"STURDY_ENGINE_HOME\");")
+    w("        String data = System.getenv(\"XDG_DATA_HOME\");")
+    w("        String local = System.getenv(\"LOCALAPPDATA\");")
+    w("        Path root = override != null && !override.isEmpty() ? Path.of(override)")
+    w("                : os.contains(\"win\") ? Path.of(local != null ? local : home + \"/AppData/Local\", \"SturdyEngine\")")
+    w("                : os.contains(\"mac\") ? Path.of(home, \"Library\", \"Application Support\", \"SturdyEngine\")")
+    w("                : Path.of(data != null && !data.isEmpty() ? data : home + \"/.local/share\", \"SturdyEngine\");")
+    w("        Path best = null;")
+    w("        long bestTime = -1;")
+    w("        try (java.nio.file.DirectoryStream<Path> versions = java.nio.file.Files.newDirectoryStream(root)) {")
+    w("            for (Path version : versions) {")
+    w("                try (java.nio.file.DirectoryStream<Path> configurations = java.nio.file.Files.newDirectoryStream(version)) {")
+    w("                    for (Path configuration : configurations) {")
+    w("                        Path candidate = configuration.resolve(\"lib\").resolve(name);")
+    w("                        if (java.nio.file.Files.isRegularFile(candidate)) {")
+    w("                            long time = java.nio.file.Files.getLastModifiedTime(candidate).toMillis();")
+    w("                            if (time > bestTime) { best = candidate; bestTime = time; }")
+    w("                        }")
+    w("                    }")
+    w("                } catch (java.io.IOException ignored) { }")
+    w("            }")
+    w("        } catch (java.io.IOException ignored) { }")
+    w("        return best;")
     w("    }")
     w("")
     w("    private static MethodHandle handle(String name, FunctionDescriptor descriptor) {")
@@ -680,6 +741,45 @@ def emit_csharp(api: Api) -> str:
     w("    {")
     w('        /// <summary>The native library name; resolved by the runtime (libsturdy.so, sturdy.dll, libsturdy.dylib).</summary>')
     w('        public const string Library = "sturdy";')
+    w("")
+    w("        // Finds the library the way the other bindings do: $STURDY_LIBRARY, then the newest copy in the SturdyEngine store")
+    w("        // (<root>/<version>/<configuration>/lib/), then the runtime's own search for \"sturdy\".")
+    w("        static Native()")
+    w("        {")
+    w("            System.Runtime.InteropServices.NativeLibrary.SetDllImportResolver(typeof(Native).Assembly, ResolveLibrary);")
+    w("        }")
+    w("")
+    w("        private static IntPtr ResolveLibrary(string name, System.Reflection.Assembly assembly, DllImportSearchPath? searchPath)")
+    w("        {")
+    w("            if (name != Library) return IntPtr.Zero;")
+    w("            string environment = Environment.GetEnvironmentVariable(\"STURDY_LIBRARY\");")
+    w("            if (!string.IsNullOrEmpty(environment)) return System.Runtime.InteropServices.NativeLibrary.Load(environment);")
+    w("            string file = OperatingSystem.IsWindows() ? \"sturdy.dll\" : OperatingSystem.IsMacOS() ? \"libsturdy.dylib\" : \"libsturdy.so\";")
+    w("            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);")
+    w("            string root = Environment.GetEnvironmentVariable(\"STURDY_ENGINE_HOME\");")
+    w("            if (string.IsNullOrEmpty(root))")
+    w("            {")
+    w("                root = OperatingSystem.IsWindows() ? System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), \"SturdyEngine\")")
+    w("                    : OperatingSystem.IsMacOS() ? System.IO.Path.Combine(home, \"Library\", \"Application Support\", \"SturdyEngine\")")
+    w("                    : System.IO.Path.Combine(Environment.GetEnvironmentVariable(\"XDG_DATA_HOME\") ?? System.IO.Path.Combine(home, \".local\", \"share\"), \"SturdyEngine\");")
+    w("            }")
+    w("            string best = null;")
+    w("            DateTime bestTime = DateTime.MinValue;")
+    w("            if (System.IO.Directory.Exists(root))")
+    w("            {")
+    w("                foreach (string version in System.IO.Directory.GetDirectories(root))")
+    w("                    foreach (string configuration in System.IO.Directory.GetDirectories(version))")
+    w("                    {")
+    w("                        string candidate = System.IO.Path.Combine(configuration, \"lib\", file);")
+    w("                        if (System.IO.File.Exists(candidate) && System.IO.File.GetLastWriteTimeUtc(candidate) > bestTime)")
+    w("                        {")
+    w("                            best = candidate;")
+    w("                            bestTime = System.IO.File.GetLastWriteTimeUtc(candidate);")
+    w("                        }")
+    w("                    }")
+    w("            }")
+    w("            return best != null ? System.Runtime.InteropServices.NativeLibrary.Load(best) : IntPtr.Zero;")
+    w("        }")
     for fn in api.functions:
         w("")
         for line in doc_lines(clean(fn["doc"]).strip(), "        ", "/// "):

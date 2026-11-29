@@ -72,6 +72,8 @@ pub use sturdy_net as net;
 /// adapter that runs JavaScript, Lua or any interpreter the application embeds. The engine ships no interpreter, only the seam.
 pub use sturdy_script as script;
 pub mod window;
+/// The engine version: `VERSION` is this crate's (and the engine's) release, `engine_version()` what the linked archives report.
+pub use sturdy_sys::version::{assert_matches_engine, engine_version, git_commit, git_dirty, git_hash, VERSION};
 /// Desktop services that belong to the process, not one window: file dialogs, message boxes, the screen saver and a tray
 /// icon. They behave the same whichever window provider the program's windows come from.
 pub mod desktop;

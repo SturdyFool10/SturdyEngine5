@@ -391,6 +391,10 @@ namespace SFT::Core::WebGpu {
                 claim(WGPUFeatureName_DualSourceBlending, rhi::Feature::DualSourceBlending);
                 claim(WGPUFeatureName_ClipDistances, rhi::Feature::ShaderClipDistance);
                 claim(WGPUFeatureName_Subgroups, rhi::Feature::SubgroupOperations);
+                claim(WGPUFeatureName_ShaderF16, rhi::Feature::ShaderFloat16);
+                claim(WGPUFeatureName_DepthClipControl, rhi::Feature::DepthClipControl);
+                // RenderBundles is deliberately not claimed although bundles are implemented: the Renderer turns on parallel bundle recording
+                // when it is set, a path that has only been validated on Vulkan.
 
                 // Not gated on an optional WebGPU feature: occlusion queries are part of the core
                 // API, so every adapter has them.

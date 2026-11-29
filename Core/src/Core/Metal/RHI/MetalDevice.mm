@@ -6,10 +6,13 @@
 #import <CoreGraphics/CoreGraphics.h>
 
 #include <Core/Metal/RHI/MetalCocoa.hpp>
+
+#include <Foundation/CacheDirectory.hpp>
 #include <Core/Metal/RHI/MetalCommandEncoder.hpp>
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -60,6 +63,46 @@ namespace SFT::Core::Metal {
         : device_(device), adapter_info_(std::move(info)), limits_(limits), features_(features), properties_(properties) {
         queue_ = [device_ newCommandQueue];
         depth24_supported_ = [device_ isDepth24Stencil8PixelFormatSupported];
+
+        // Occlusion queries: one shared buffer of 8-byte results that every render pass attaches (see QuerySetRecord::pool_first).
+        constexpr u32 visibility_slots = 32768;
+        visibility_pool_ = [device_ newBufferWithLength:visibility_slots * 8 options:MTLResourceStorageModeShared];
+        visibility_pool_.label = @"Sturdy occlusion results";
+        visibility_free_.push_back({0u, visibility_slots});
+
+        // Timestamp queries need counter sampling: at stage (encoder) boundaries on Apple GPUs, at blit boundaries on others.
+        for (id<MTLCounterSet> set in [device_ counterSets]) {
+            if ([set.name isEqualToString:MTLCommonCounterSetTimestamp]) {
+                timestamp_counter_set_ = set;
+            }
+        }
+        if (timestamp_counter_set_ != nil) {
+            counter_stage_sampling_ = [device_ supportsCounterSampling:MTLCounterSamplingPointAtStageBoundary];
+            counter_blit_sampling_ = [device_ supportsCounterSampling:MTLCounterSamplingPointAtBlitBoundary];
+        }
+        // The pipeline archive for this GPU; the registry id distinguishes identical devices, and Metal itself rejects an archive built by another
+        // driver/OS version (the load fails and a fresh one starts).
+        binary_archive_path_ = Foundation::cache_subdirectory("pipelines", std::filesystem::path{".cache/pipelines"}) /
+                               std::format("metal_{:016x}.archive", static_cast<u64>([device_ registryID]));
+        {
+            MTLBinaryArchiveDescriptor *archive_descriptor = [[MTLBinaryArchiveDescriptor alloc] init];
+            std::error_code archive_ec;
+            const bool had_file = std::filesystem::exists(binary_archive_path_, archive_ec);
+            if (had_file) {
+                archive_descriptor.url = [NSURL fileURLWithPath:ns_string(binary_archive_path_.string().c_str())];
+            }
+            NSError *archive_error = nil;
+            binary_archive_ = [device_ newBinaryArchiveWithDescriptor:archive_descriptor error:&archive_error];
+            if (binary_archive_ == nil && had_file) {
+                // Stale or incompatible: start an empty one; it replaces the file when saved.
+                archive_descriptor.url = nil;
+                binary_archive_ = [device_ newBinaryArchiveWithDescriptor:archive_descriptor error:&archive_error];
+            }
+            Foundation::log_info("Metal: pipeline archive {}.", binary_archive_ == nil ? "unavailable" : (had_file ? "loaded or reset" : "created fresh"));
+        }
+
+        // CPU/GPU timestamp pair taken now; a later pair gives the GPU tick length, since counter results are in GPU ticks.
+        [device_ sampleTimestamps:&calibration_cpu_ gpuTimestamp:&calibration_gpu_];
         queue_infos_.push_back(rhi::QueueInfo{
             .queue = rhi::QueueClass::Graphics,
             .capabilities = rhi::QueueCapability::Graphics | rhi::QueueCapability::Compute | rhi::QueueCapability::Transfer,
@@ -72,6 +115,18 @@ namespace SFT::Core::Metal {
 
     MetalDevice::~MetalDevice() {
         wait_idle();
+        if (binary_archive_ != nil && binary_archive_dirty_) {
+            // Written beside the target and renamed over it, so a crash mid-write never leaves a half archive.
+            std::error_code ec;
+            std::filesystem::create_directories(binary_archive_path_.parent_path(), ec);
+            const std::filesystem::path temp = binary_archive_path_.string() + ".tmp";
+            NSError *error = nil;
+            if ([binary_archive_ serializeToURL:[NSURL fileURLWithPath:ns_string(temp.string().c_str())] error:&error]) {
+                std::filesystem::rename(temp, binary_archive_path_, ec);
+            } else {
+                Foundation::log_warn("Metal: could not save the pipeline archive: {}", describe(error));
+            }
+        }
         swapchains_.drain([](SwapchainRecord &) {});
         surfaces_.drain([](SurfaceRecord &) {});
         // The remaining pools hold only ARC references, released as each slot is destroyed.
@@ -98,6 +153,12 @@ namespace SFT::Core::Metal {
             // Shared storage everywhere: on Apple silicon that is the only host-visible mode and as fast as any, and it keeps write_buffer
             // and map_buffer trivially correct on discrete GPUs too, at some cost to them. Upload heaps are write-combined.
             MTLResourceOptions options = MTLResourceStorageModeShared;
+            // A GPU with its own VRAM (an Intel Mac's AMD card) reads private storage much faster than system memory; device-local data reaches
+            // it through staging copies, as on Vulkan. Unified-memory Apple silicon has one memory and nothing to gain.
+            const bool private_storage = desc.memory == rhi::MemoryLocation::DeviceLocal && ![device_ hasUnifiedMemory];
+            if (private_storage) {
+                options = MTLResourceStorageModePrivate;
+            }
             if (desc.memory == rhi::MemoryLocation::HostUpload) {
                 options |= MTLResourceCPUCacheModeWriteCombined;
             }
@@ -114,7 +175,7 @@ namespace SFT::Core::Metal {
             if (desc.label != nullptr) {
                 buffer.label = ns_string(desc.label);
             }
-            return buffers_.insert(BufferEntry{.buffer = buffer, .size = desc.size, .memory = desc.memory});
+            return buffers_.insert(BufferEntry{.buffer = buffer, .size = desc.size, .memory = desc.memory, .host_visible = !private_storage});
         }
     }
 
@@ -128,9 +189,25 @@ namespace SFT::Core::Metal {
         if (offset + data.size() > entry->size) {
             return std::unexpected(rhi::RhiError{.code = rhi::RhiErrorCode::InvalidArgument, .message = "Metal: write_buffer is out of range."});
         }
-        if (!data.empty()) {
-            std::memcpy(static_cast<std::byte *>([entry->buffer contents]) + offset, data.data(), data.size());
+        if (data.empty()) {
+            return {};
         }
+        if (!entry->host_visible) {
+            // Private storage: copy through a shared staging buffer on the queue, ordered ahead of any later submit.
+            @autoreleasepool {
+                id<MTLBuffer> staging = [device_ newBufferWithBytes:data.data() length:data.size() options:MTLResourceStorageModeShared];
+                id<MTLCommandBuffer> command_buffer = [queue_ commandBuffer];
+                id<MTLBlitCommandEncoder> blit = [command_buffer blitCommandEncoder];
+                [blit copyFromBuffer:staging sourceOffset:0 toBuffer:entry->buffer destinationOffset:offset size:data.size()];
+                [blit endEncoding];
+                [command_buffer addCompletedHandler:^(id<MTLCommandBuffer>) {
+                    (void)staging; // keeps the staging buffer alive until the copy has run
+                }];
+                [command_buffer commit];
+            }
+            return {};
+        }
+        std::memcpy(static_cast<std::byte *>([entry->buffer contents]) + offset, data.data(), data.size());
         return {};
     }
 
@@ -138,6 +215,9 @@ namespace SFT::Core::Metal {
         BufferEntry *entry = buffers_.find(handle);
         if (entry == nullptr) {
             return std::unexpected(metal_error("map_buffer", "unknown buffer"));
+        }
+        if (!entry->host_visible) {
+            return std::unexpected(metal_error("map_buffer", "the buffer is in device-local private memory; write it through write_buffer or a copy"));
         }
         return span<std::byte>{static_cast<std::byte *>([entry->buffer contents]), static_cast<usize>(entry->size)};
     }
@@ -289,6 +369,17 @@ namespace SFT::Core::Metal {
             if (@available(macOS 13.0, *)) {
                 options.languageVersion = MTLLanguageVersion3_0;
             }
+            // Parity with the Vulkan path, which the shaders were written against:
+            //  - A vertex position computed by two different shaders must come out bit-identical, because depth-equal passes (the material pass
+            //    after the depth prepass, object history) rely on it. Metal only promises that with preserveInvariance.
+            //  - IEEE semantics: the default fast-math assumes no NaN/infinity and relaxes precision, so a shader that tests isnan()/isinf() or
+            //    divides by a possible zero would behave differently from SPIR-V. Safe mode keeps the results the Vulkan renderer produces.
+            options.preserveInvariance = YES;
+            if (@available(macOS 15.0, *)) {
+                options.mathMode = MTLMathModeSafe;
+            } else {
+                options.fastMathEnabled = NO;
+            }
             NSError *error = nil;
             id<MTLLibrary> library = [device_ newLibraryWithSource:source options:options error:&error];
             if (library == nil) {
@@ -381,8 +472,15 @@ namespace SFT::Core::Metal {
                     resolved.sampler_slot = resolved.slot;
                     break;
                 }
-                case rhi::BindingType::AccelerationStructure:
-                    return std::unexpected(unsupported_by_metal("Acceleration structure bindings"));
+                case rhi::BindingType::AccelerationStructure: {
+                    const AccelerationStructureEntry *structure = acceleration_structures_.find(entry.acceleration_structure);
+                    if (structure == nullptr) {
+                        return std::unexpected(metal_error("create_bind_group", std::format("binding {} has no acceleration structure", entry.binding)));
+                    }
+                    resolved.accel = structure->structure;
+                    resolved.accel_children = structure->children; // shared: a later build of the top level updates what bindings see
+                    break;
+                }
             }
             record.bindings.push_back(resolved);
         }
@@ -409,10 +507,56 @@ namespace SFT::Core::Metal {
 
     // ---- Pipelines -----------------------------------------------------------------------------------------------------------------
 
+    id<MTLRenderPipelineState> MetalDevice::make_render_state(MTLRenderPipelineDescriptor *descriptor, NSError **error) {
+        if (binary_archive_ == nil) {
+            return [device_ newRenderPipelineStateWithDescriptor:descriptor error:error];
+        }
+        descriptor.binaryArchives = @[binary_archive_];
+        id<MTLRenderPipelineState> state = [device_ newRenderPipelineStateWithDescriptor:descriptor
+                                                                                  options:MTLPipelineOptionFailOnBinaryArchiveMiss
+                                                                               reflection:nil
+                                                                                    error:error];
+        if (state != nil) {
+            return state; // an archive hit: no compile
+        }
+        state = [device_ newRenderPipelineStateWithDescriptor:descriptor error:error];
+        if (state != nil) {
+            std::lock_guard lock{binary_archive_mutex_};
+            NSError *archive_error = nil;
+            if ([binary_archive_ addRenderPipelineFunctionsWithDescriptor:descriptor error:&archive_error]) {
+                binary_archive_dirty_ = true;
+            }
+        }
+        return state;
+    }
+
+    id<MTLComputePipelineState> MetalDevice::make_compute_state(MTLComputePipelineDescriptor *descriptor, NSError **error) {
+        if (binary_archive_ == nil) {
+            return [device_ newComputePipelineStateWithDescriptor:descriptor options:MTLPipelineOptionNone reflection:nil error:error];
+        }
+        descriptor.binaryArchives = @[binary_archive_];
+        id<MTLComputePipelineState> state = [device_ newComputePipelineStateWithDescriptor:descriptor
+                                                                                    options:MTLPipelineOptionFailOnBinaryArchiveMiss
+                                                                                 reflection:nil
+                                                                                      error:error];
+        if (state != nil) {
+            return state;
+        }
+        state = [device_ newComputePipelineStateWithDescriptor:descriptor options:MTLPipelineOptionNone reflection:nil error:error];
+        if (state != nil) {
+            std::lock_guard lock{binary_archive_mutex_};
+            NSError *archive_error = nil;
+            if ([binary_archive_ addComputePipelineFunctionsWithDescriptor:descriptor error:&archive_error]) {
+                binary_archive_dirty_ = true;
+            }
+        }
+        return state;
+    }
+
     rhi::RhiExpected<rhi::RenderPipelineHandle> MetalDevice::create_render_pipeline(const rhi::RenderPipelineDesc &desc) {
         @autoreleasepool {
-            if (desc.mesh.module.value != 0 || desc.task.module.value != 0) {
-                return std::unexpected(unsupported_by_metal("Mesh and task shader pipelines"));
+            if (desc.mesh.module.value != 0) {
+                return create_mesh_pipeline(desc);
             }
             const ShaderModuleEntry *vertex_module = shader_modules_.find(desc.vertex.module);
             if (vertex_module == nullptr) {
@@ -440,6 +584,9 @@ namespace SFT::Core::Metal {
             descriptor.rasterSampleCount = static_cast<NSUInteger>(desc.multisample.samples);
             descriptor.alphaToCoverageEnabled = desc.multisample.alpha_to_coverage_enable;
             descriptor.inputPrimitiveTopology = to_mtl_topology_class(desc.topology);
+            if (desc.view_mask != 0) {
+                descriptor.maxVertexAmplificationCount = static_cast<NSUInteger>(std::popcount(desc.view_mask));
+            }
             if (desc.label != nullptr) {
                 descriptor.label = ns_string(desc.label);
             }
@@ -494,12 +641,19 @@ namespace SFT::Core::Metal {
             }
 
             NSError *error = nil;
-            id<MTLRenderPipelineState> state = [device_ newRenderPipelineStateWithDescriptor:descriptor error:&error];
+            id<MTLRenderPipelineState> state = make_render_state(descriptor, &error);
             if (state == nil) {
                 return std::unexpected(metal_error("creating the render pipeline state", describe(error)));
             }
 
             RenderPipelineRecord record;
+            fill_render_record(record, state, desc);
+            return render_pipelines_.insert(std::move(record));
+        }
+    }
+
+    /// The state a render pipeline carries outside its MTLRenderPipelineState: fixed-function mode and the depth/stencil state object.
+    void MetalDevice::fill_render_record(RenderPipelineRecord &record, id<MTLRenderPipelineState> state, const rhi::RenderPipelineDesc &desc) {
             record.state = state;
             record.layout = desc.layout;
             record.topology = to_mtl_primitive(desc.topology);
@@ -534,7 +688,117 @@ namespace SFT::Core::Metal {
                 }
                 record.depth_stencil = [device_ newDepthStencilStateWithDescriptor:depth_descriptor];
             }
-            return render_pipelines_.insert(std::move(record));
+    }
+
+    rhi::RhiExpected<rhi::RenderPipelineHandle> MetalDevice::create_mesh_pipeline(const rhi::RenderPipelineDesc &desc) {
+        @autoreleasepool {
+            if (@available(macOS 13.0, *)) {
+                const ShaderModuleEntry *mesh_module = shader_modules_.find(desc.mesh.module);
+                if (mesh_module == nullptr) {
+                    return std::unexpected(metal_error("create_render_pipeline", "unknown mesh shader module"));
+                }
+                id<MTLFunction> mesh_function = [mesh_module->library newFunctionWithName:ns_string(desc.mesh.entry_point)];
+                if (mesh_function == nil) {
+                    return std::unexpected(metal_error("create_render_pipeline", std::format("no mesh function '{}'", desc.mesh.entry_point)));
+                }
+                const ShaderModuleEntry *task_module = desc.task.module.value != 0 ? shader_modules_.find(desc.task.module) : nullptr;
+                id<MTLFunction> object_function = nil;
+                if (desc.task.module.value != 0) {
+                    if (task_module == nullptr) {
+                        return std::unexpected(metal_error("create_render_pipeline", "unknown task shader module"));
+                    }
+                    object_function = [task_module->library newFunctionWithName:ns_string(desc.task.entry_point)];
+                    if (object_function == nil) {
+                        return std::unexpected(metal_error("create_render_pipeline", std::format("no task function '{}'", desc.task.entry_point)));
+                    }
+                }
+                id<MTLFunction> fragment_function = nil;
+                if (desc.fragment.module.value != 0) {
+                    const ShaderModuleEntry *fragment_module = shader_modules_.find(desc.fragment.module);
+                    if (fragment_module == nullptr) {
+                        return std::unexpected(metal_error("create_render_pipeline", "unknown fragment shader module"));
+                    }
+                    fragment_function = [fragment_module->library newFunctionWithName:ns_string(desc.fragment.entry_point)];
+                    if (fragment_function == nil) {
+                        return std::unexpected(metal_error("create_render_pipeline", std::format("no fragment function '{}'", desc.fragment.entry_point)));
+                    }
+                }
+
+                MTLMeshRenderPipelineDescriptor *descriptor = [[MTLMeshRenderPipelineDescriptor alloc] init];
+                descriptor.meshFunction = mesh_function;
+                descriptor.objectFunction = object_function;
+                descriptor.fragmentFunction = fragment_function;
+                descriptor.rasterSampleCount = static_cast<NSUInteger>(desc.multisample.samples);
+                descriptor.alphaToCoverageEnabled = desc.multisample.alpha_to_coverage_enable;
+                // The threadgroup sizes the shader compiler recorded bound the per-threadgroup thread counts the pipeline must be built for.
+                const u32 *mesh_threads = mesh_module->threads;
+                const auto product = [](const u32 *threads) { return std::max<u32>(1, threads[0]) * std::max<u32>(1, threads[1]) * std::max<u32>(1, threads[2]); };
+                descriptor.maxTotalThreadsPerMeshThreadgroup = product(mesh_threads);
+                if (task_module != nullptr) {
+                    descriptor.maxTotalThreadsPerObjectThreadgroup = product(task_module->threads);
+                }
+                if (desc.label != nullptr) {
+                    descriptor.label = ns_string(desc.label);
+                }
+                for (usize i = 0; i < desc.color_targets.size(); ++i) {
+                    const rhi::ColorTargetState &target = desc.color_targets[i];
+                    MTLRenderPipelineColorAttachmentDescriptor *attachment = descriptor.colorAttachments[i];
+                    attachment.pixelFormat = to_mtl_format(target.format, depth24_supported_);
+                    attachment.writeMask = to_mtl_write_mask(target.write_mask);
+                    attachment.blendingEnabled = target.blend_enable;
+                    if (target.blend_enable) {
+                        attachment.sourceRGBBlendFactor = to_mtl_blend_factor(target.color.src_factor);
+                        attachment.destinationRGBBlendFactor = to_mtl_blend_factor(target.color.dst_factor);
+                        attachment.rgbBlendOperation = to_mtl_blend_op(target.color.op);
+                        attachment.sourceAlphaBlendFactor = to_mtl_blend_factor(target.alpha.src_factor);
+                        attachment.destinationAlphaBlendFactor = to_mtl_blend_factor(target.alpha.dst_factor);
+                        attachment.alphaBlendOperation = to_mtl_blend_op(target.alpha.op);
+                    }
+                }
+                if (desc.depth_stencil.format != rhi::Format::Undefined) {
+                    const MTLPixelFormat depth_format = to_mtl_format(desc.depth_stencil.format, depth24_supported_);
+                    if (format_has_depth(desc.depth_stencil.format)) {
+                        descriptor.depthAttachmentPixelFormat = depth_format;
+                    }
+                    if (format_has_stencil(desc.depth_stencil.format)) {
+                        descriptor.stencilAttachmentPixelFormat = depth_format;
+                    }
+                }
+                NSError *error = nil;
+                id<MTLRenderPipelineState> state = nil;
+                if (binary_archive_ != nil) {
+                    descriptor.binaryArchives = @[binary_archive_];
+                    state = [device_ newRenderPipelineStateWithMeshDescriptor:descriptor options:MTLPipelineOptionFailOnBinaryArchiveMiss
+                                                                   reflection:nil
+                                                                        error:&error];
+                }
+                if (state == nil) {
+                    state = [device_ newRenderPipelineStateWithMeshDescriptor:descriptor options:MTLPipelineOptionNone reflection:nil error:&error];
+                    if (state != nil && binary_archive_ != nil) {
+                        if (@available(macOS 14.0, *)) {
+                            std::lock_guard lock{binary_archive_mutex_};
+                            NSError *archive_error = nil;
+                            if ([binary_archive_ addMeshRenderPipelineFunctionsWithDescriptor:descriptor error:&archive_error]) {
+                                binary_archive_dirty_ = true;
+                            }
+                        }
+                    }
+                }
+                if (state == nil) {
+                    return std::unexpected(metal_error("creating the mesh pipeline state", describe(error)));
+                }
+                RenderPipelineRecord record;
+                fill_render_record(record, state, desc);
+                record.mesh = true;
+                record.mesh_threads = MTLSizeMake(std::max<u32>(1, mesh_module->threads[0]), std::max<u32>(1, mesh_module->threads[1]),
+                                                  std::max<u32>(1, mesh_module->threads[2]));
+                if (task_module != nullptr) {
+                    record.object_threads = MTLSizeMake(std::max<u32>(1, task_module->threads[0]), std::max<u32>(1, task_module->threads[1]),
+                                                        std::max<u32>(1, task_module->threads[2]));
+                }
+                return render_pipelines_.insert(std::move(record));
+            }
+            return std::unexpected(unsupported_by_metal("Mesh shaders before macOS 13"));
         }
     }
 
@@ -551,7 +815,12 @@ namespace SFT::Core::Metal {
                 return std::unexpected(metal_error("create_compute_pipeline", std::format("no function '{}'", desc.compute.entry_point)));
             }
             NSError *error = nil;
-            id<MTLComputePipelineState> state = [device_ newComputePipelineStateWithFunction:function error:&error];
+            MTLComputePipelineDescriptor *compute_descriptor = [[MTLComputePipelineDescriptor alloc] init];
+            compute_descriptor.computeFunction = function;
+            if (desc.label != nullptr) {
+                compute_descriptor.label = ns_string(desc.label);
+            }
+            id<MTLComputePipelineState> state = make_compute_state(compute_descriptor, &error);
             if (state == nil) {
                 return std::unexpected(metal_error("creating the compute pipeline state", describe(error)));
             }
@@ -580,35 +849,345 @@ namespace SFT::Core::Metal {
     rhi::RhiResult MetalDevice::write_ray_tracing_shader_group_handles(rhi::RayTracingPipelineHandle, u32, u32, span<std::byte>) {
         return std::unexpected(unsupported_by_metal("Ray-tracing shader group handles"));
     }
+    // ---- Acceleration structures ---------------------------------------------------------------------------------------------------
+    // Metal's ray tracing is intersection queries from compute (or render) shaders against a MTLAccelerationStructure bound as a buffer
+    // argument; there are no ray-tracing pipelines or shader binding tables. This is the host half of that: build sizes, creation,
+    // builds, refits, copies. A top-level structure's instances are converted from the Vulkan-style instance records (device addresses of
+    // bottom-level structures, a row-major 3x4 transform) into Metal's instance descriptors, which index an array of structures.
+
+    namespace {
+
+        [[nodiscard]] MTLAccelerationStructureUsage to_mtl_usage(rhi::AccelerationStructureBuildFlags flags) noexcept {
+            MTLAccelerationStructureUsage usage = MTLAccelerationStructureUsageNone;
+            if ((flags & rhi::AccelerationStructureBuildFlags::AllowUpdate) != rhi::AccelerationStructureBuildFlags::None) {
+                usage |= MTLAccelerationStructureUsageRefit;
+            }
+            if ((flags & rhi::AccelerationStructureBuildFlags::PreferFastBuild) != rhi::AccelerationStructureBuildFlags::None) {
+                usage |= MTLAccelerationStructureUsagePreferFastBuild;
+            }
+            return usage;
+        }
+
+    } // namespace
+
+    rhi::RhiExpected<MTLAccelerationStructureDescriptor *> MetalDevice::make_acceleration_descriptor(const rhi::AccelerationStructureBuildDesc &desc,
+                                                                                                     ConvertedInstances *instances, bool sizing) {
+        if (desc.geometries.empty()) {
+            return std::unexpected(metal_error("acceleration structure", "a build needs at least one geometry"));
+        }
+        const MTLAccelerationStructureUsage usage = to_mtl_usage(desc.flags);
+        const auto range_of = [&](usize index) {
+            return index < desc.ranges.size() ? desc.ranges[index] : rhi::AccelerationStructureBuildRangeInfo{};
+        };
+
+        if (desc.type == rhi::AccelerationStructureType::TopLevel) {
+            const rhi::AccelerationStructureGeometryDesc &geometry = desc.geometries[0];
+            if (geometry.type != rhi::AccelerationStructureGeometryType::Instances) {
+                return std::unexpected(metal_error("acceleration structure", "a top-level build takes an instances geometry"));
+            }
+            if (geometry.instances.array_of_pointers) {
+                return std::unexpected(unsupported_by_metal("Acceleration structure instances given as an array of pointers"));
+            }
+            const u32 count = range_of(0).primitive_count;
+            const BufferEntry *source = buffers_.find(geometry.instances.buffer);
+            ConvertedInstances local;
+            ConvertedInstances &out = instances != nullptr ? *instances : local;
+            out.count = count;
+            if (source != nullptr && !source->host_visible) {
+                return std::unexpected(metal_error("acceleration structure", "the instance buffer must be host-visible (the instances are converted on the CPU)"));
+            }
+            if (source != nullptr && count != 0) {
+                out.buffer = [device_ newBufferWithLength:count * sizeof(MTLAccelerationStructureUserIDInstanceDescriptor) options:MTLResourceStorageModeShared];
+                auto *target = static_cast<MTLAccelerationStructureUserIDInstanceDescriptor *>([out.buffer contents]);
+                const auto *records = reinterpret_cast<const rhi::AccelerationStructureInstance *>(
+                    static_cast<const std::byte *>([source->buffer contents]) + geometry.instances.offset + range_of(0).primitive_offset);
+                for (u32 i = 0; i < count; ++i) {
+                    const rhi::AccelerationStructureInstance &record = records[i];
+                    const AccelerationStructureEntry *blas =
+                        acceleration_structures_.find(rhi::AccelerationStructureHandle{record.acceleration_structure_device_address});
+                    u32 index = 0;
+                    if (blas != nullptr) {
+                        const auto found = std::ranges::find(out.structures, blas->structure);
+                        index = static_cast<u32>(found - out.structures.begin());
+                        if (found == out.structures.end()) {
+                            out.structures.push_back(blas->structure);
+                        }
+                    } else if (!sizing) {
+                        return std::unexpected(metal_error("acceleration structure", std::format("instance {} names no bottom-level structure", i)));
+                    }
+                    MTLAccelerationStructureUserIDInstanceDescriptor &instance = target[i];
+                    // Vulkan's transform is three row-major rows of four; Metal's is four columns of three.
+                    for (u32 column = 0; column < 4; ++column) {
+                        instance.transformationMatrix.columns[column] =
+                            MTLPackedFloat3Make(record.transform[0 * 4 + column], record.transform[1 * 4 + column], record.transform[2 * 4 + column]);
+                    }
+                    instance.mask = record.custom_index_and_mask >> 24;
+                    instance.userID = record.custom_index_and_mask & 0xffffffu;
+                    instance.intersectionFunctionTableOffset = record.shader_binding_table_offset_and_flags & 0xffffffu;
+                    instance.accelerationStructureIndex = index;
+                    const u32 flags = record.shader_binding_table_offset_and_flags >> 24;
+                    MTLAccelerationStructureInstanceOptions options = MTLAccelerationStructureInstanceOptionNone;
+                    if ((flags & 1u) != 0) options |= MTLAccelerationStructureInstanceOptionDisableTriangleCulling;   // TRIANGLE_FACING_CULL_DISABLE
+                    if ((flags & 2u) != 0) options |= MTLAccelerationStructureInstanceOptionTriangleFrontFacingWindingCounterClockwise; // FLIP_FACING
+                    if ((flags & 4u) != 0) options |= MTLAccelerationStructureInstanceOptionOpaque;                    // FORCE_OPAQUE
+                    if ((flags & 8u) != 0) options |= MTLAccelerationStructureInstanceOptionNonOpaque;                 // FORCE_NO_OPAQUE
+                    instance.options = options;
+                }
+            } else if (!sizing) {
+                return std::unexpected(metal_error("acceleration structure", "the instance buffer is missing"));
+            }
+            if (out.structures.empty()) {
+                // A size query ahead of any instance data: any structure will do for the count-driven size, and an empty list is rejected.
+                bool found_any = false;
+                acceleration_structures_.for_each([&](AccelerationStructureEntry &entry) {
+                    if (!found_any && entry.type == rhi::AccelerationStructureType::BottomLevel) {
+                        out.structures.push_back(entry.structure);
+                        found_any = true;
+                    }
+                });
+                if (!found_any) {
+                    return std::unexpected(metal_error("acceleration structure", "no bottom-level structure exists to size a top-level structure against"));
+                }
+            }
+            MTLInstanceAccelerationStructureDescriptor *tlas = [MTLInstanceAccelerationStructureDescriptor descriptor];
+            tlas.usage = usage;
+            tlas.instanceCount = std::max<u32>(count, 1);
+            tlas.instanceDescriptorType = MTLAccelerationStructureInstanceDescriptorTypeUserID;
+            tlas.instanceDescriptorStride = sizeof(MTLAccelerationStructureUserIDInstanceDescriptor);
+            tlas.instanceDescriptorBuffer = out.buffer;
+            NSMutableArray<id<MTLAccelerationStructure>> *array = [NSMutableArray array];
+            for (id<MTLAccelerationStructure> structure : out.structures) {
+                [array addObject:structure];
+            }
+            tlas.instancedAccelerationStructures = array;
+            return tlas;
+        }
+
+        MTLPrimitiveAccelerationStructureDescriptor *blas = [MTLPrimitiveAccelerationStructureDescriptor descriptor];
+        blas.usage = usage;
+        NSMutableArray<MTLAccelerationStructureGeometryDescriptor *> *geometries = [NSMutableArray array];
+        for (usize i = 0; i < desc.geometries.size(); ++i) {
+            const rhi::AccelerationStructureGeometryDesc &geometry = desc.geometries[i];
+            const rhi::AccelerationStructureBuildRangeInfo range = range_of(i);
+            const bool opaque = (geometry.flags & rhi::AccelerationStructureGeometryFlags::Opaque) != rhi::AccelerationStructureGeometryFlags::None;
+            if (geometry.type == rhi::AccelerationStructureGeometryType::Triangles) {
+                const rhi::AccelerationStructureTrianglesDesc &triangles = geometry.triangles;
+                const BufferEntry *vertices = buffers_.find(triangles.vertex_buffer);
+                if (vertices == nullptr) {
+                    return std::unexpected(metal_error("acceleration structure", "triangle geometry has no vertex buffer"));
+                }
+                if (triangles.transform_buffer.value != 0) {
+                    // Vulkan's transform is a row-major 3x4; Metal's a column-major 4x3, so the buffer cannot be shared as is.
+                    return std::unexpected(unsupported_by_metal("Per-geometry acceleration structure transforms (apply the transform to the vertices)"));
+                }
+                MTLAccelerationStructureTriangleGeometryDescriptor *triangle_geometry = [MTLAccelerationStructureTriangleGeometryDescriptor descriptor];
+                triangle_geometry.vertexBuffer = vertices->buffer;
+                triangle_geometry.vertexStride = triangles.vertex_stride != 0 ? triangles.vertex_stride : 12;
+                if (@available(macOS 13.0, *)) {
+                    triangle_geometry.vertexFormat = static_cast<MTLAttributeFormat>(to_mtl_vertex_format(triangles.vertex_format));
+                }
+                if (const BufferEntry *indices = buffers_.find(triangles.index_buffer); indices != nullptr) {
+                    triangle_geometry.vertexBufferOffset = triangles.vertex_offset + static_cast<u64>(range.first_vertex) * triangle_geometry.vertexStride;
+                    triangle_geometry.indexBuffer = indices->buffer;
+                    triangle_geometry.indexType = triangles.index_format == rhi::IndexFormat::Uint16 ? MTLIndexTypeUInt16 : MTLIndexTypeUInt32;
+                    triangle_geometry.indexBufferOffset = triangles.index_offset + range.primitive_offset;
+                } else {
+                    triangle_geometry.vertexBufferOffset = triangles.vertex_offset + range.primitive_offset +
+                                                           static_cast<u64>(range.first_vertex) * triangle_geometry.vertexStride;
+                }
+                triangle_geometry.triangleCount = range.primitive_count;
+                triangle_geometry.opaque = opaque;
+                [geometries addObject:triangle_geometry];
+            } else if (geometry.type == rhi::AccelerationStructureGeometryType::Aabbs) {
+                const BufferEntry *boxes = buffers_.find(geometry.aabbs.buffer);
+                if (boxes == nullptr) {
+                    return std::unexpected(metal_error("acceleration structure", "bounding-box geometry has no buffer"));
+                }
+                MTLAccelerationStructureBoundingBoxGeometryDescriptor *box_geometry = [MTLAccelerationStructureBoundingBoxGeometryDescriptor descriptor];
+                box_geometry.boundingBoxBuffer = boxes->buffer;
+                box_geometry.boundingBoxBufferOffset = geometry.aabbs.offset + range.primitive_offset;
+                box_geometry.boundingBoxStride = geometry.aabbs.stride != 0 ? geometry.aabbs.stride : 24;
+                box_geometry.boundingBoxCount = range.primitive_count;
+                box_geometry.opaque = opaque;
+                [geometries addObject:box_geometry];
+            } else {
+                return std::unexpected(metal_error("acceleration structure", "a bottom-level build takes triangles or bounding boxes"));
+            }
+        }
+        blas.geometryDescriptors = geometries;
+        return blas;
+    }
+
     rhi::RhiExpected<rhi::AccelerationStructureBuildSizes> MetalDevice::acceleration_structure_build_sizes(
-        const rhi::AccelerationStructureBuildDesc &) const {
-        return std::unexpected(unsupported_by_metal("Acceleration structures"));
+        const rhi::AccelerationStructureBuildDesc &desc) const {
+        @autoreleasepool {
+            auto descriptor = const_cast<MetalDevice *>(this)->make_acceleration_descriptor(desc, nullptr, true);
+            if (!descriptor) {
+                return std::unexpected(descriptor.error());
+            }
+            const MTLAccelerationStructureSizes sizes = [device_ accelerationStructureSizesWithDescriptor:*descriptor];
+            return rhi::AccelerationStructureBuildSizes{
+                .acceleration_structure_size = sizes.accelerationStructureSize,
+                .build_scratch_size = sizes.buildScratchBufferSize,
+                .update_scratch_size = sizes.refitScratchBufferSize,
+            };
+        }
     }
-    rhi::RhiExpected<rhi::AccelerationStructureHandle> MetalDevice::create_acceleration_structure(const rhi::AccelerationStructureDesc &) {
-        return std::unexpected(unsupported_by_metal("Acceleration structures"));
+
+    rhi::RhiExpected<rhi::AccelerationStructureHandle> MetalDevice::create_acceleration_structure(const rhi::AccelerationStructureDesc &desc) {
+        @autoreleasepool {
+            if (![device_ supportsRaytracing]) {
+                return std::unexpected(unsupported_by_metal("Acceleration structures on this device"));
+            }
+            id<MTLAccelerationStructure> structure = [device_ newAccelerationStructureWithSize:desc.size];
+            if (structure == nil) {
+                return std::unexpected(metal_error("create_acceleration_structure", "the device could not allocate the structure"));
+            }
+            if (desc.label != nullptr) {
+                structure.label = ns_string(desc.label);
+            }
+            return acceleration_structures_.insert(AccelerationStructureEntry{.structure = structure, .type = desc.type});
+        }
     }
+
+    rhi::RhiExpected<u64> MetalDevice::acceleration_structure_device_address(rhi::AccelerationStructureHandle handle) const {
+        // Metal exposes no address for a structure (instances name them by index); the handle's own value stands in as the address a
+        // top-level build's instance records carry, and make_acceleration_descriptor maps it back.
+        if (acceleration_structures_.find(handle) == nullptr) {
+            return std::unexpected(metal_error("acceleration_structure_device_address", "unknown acceleration structure"));
+        }
+        return handle.value;
+    }
+
     rhi::RhiExpected<rhi::OpacityMicromapBuildSizes> MetalDevice::opacity_micromap_build_sizes(const rhi::OpacityMicromapDesc &) const {
         return std::unexpected(unsupported_by_metal("Opacity micromaps"));
     }
     rhi::RhiExpected<rhi::OpacityMicromapHandle> MetalDevice::create_opacity_micromap(const rhi::OpacityMicromapDesc &, u64) {
         return std::unexpected(unsupported_by_metal("Opacity micromaps"));
     }
-    rhi::RhiExpected<u64> MetalDevice::acceleration_structure_device_address(rhi::AccelerationStructureHandle) const {
-        return std::unexpected(unsupported_by_metal("Acceleration structures"));
+    // create_render_bundle_encoder lives in MetalCommandEncoder.mm, next to the pass encoder whose calls it records.
+
+    rhi::RhiExpected<rhi::QuerySetHandle> MetalDevice::create_query_set(const rhi::QuerySetDesc &desc) {
+        @autoreleasepool {
+            QuerySetRecord record;
+            record.type = desc.type;
+            record.count = desc.count;
+            switch (desc.type) {
+                case rhi::QueryType::Occlusion: {
+                    // First fit from the shared visibility buffer.
+                    for (auto it = visibility_free_.begin(); it != visibility_free_.end(); ++it) {
+                        if (it->second >= desc.count) {
+                            record.pool_first = it->first;
+                            it->first += desc.count;
+                            it->second -= desc.count;
+                            if (it->second == 0) {
+                                visibility_free_.erase(it);
+                            }
+                            return query_sets_.insert(std::move(record));
+                        }
+                    }
+                    return std::unexpected(metal_error("create_query_set", "the occlusion query pool is exhausted"));
+                }
+                case rhi::QueryType::Timestamp: {
+                    if (timestamp_counter_set_ == nil || (!counter_stage_sampling_ && !counter_blit_sampling_)) {
+                        return std::unexpected(unsupported_by_metal("Timestamp queries on this device (no counter sampling)"));
+                    }
+                    MTLCounterSampleBufferDescriptor *descriptor = [[MTLCounterSampleBufferDescriptor alloc] init];
+                    descriptor.counterSet = timestamp_counter_set_;
+                    descriptor.storageMode = MTLStorageModeShared;
+                    descriptor.sampleCount = desc.count;
+                    if (desc.label != nullptr) {
+                        descriptor.label = ns_string(desc.label);
+                    }
+                    NSError *error = nil;
+                    record.samples = [device_ newCounterSampleBufferWithDescriptor:descriptor error:&error];
+                    if (record.samples == nil) {
+                        return std::unexpected(metal_error("create_query_set", error != nil ? [[error localizedDescription] UTF8String] : "counter sample buffer"));
+                    }
+                    return query_sets_.insert(std::move(record));
+                }
+                case rhi::QueryType::PipelineStatistics:
+                    return std::unexpected(unsupported_by_metal("Pipeline statistics queries"));
+            }
+            return std::unexpected(metal_error("create_query_set", "unknown query type"));
+        }
     }
-    rhi::RhiExpected<unique_ptr<rhi::RenderBundleEncoder>> MetalDevice::create_render_bundle_encoder(const rhi::RenderBundleDesc &) {
-        return std::unexpected(unsupported_by_metal("Render bundles"));
+
+    void MetalDevice::destroy_query_set(rhi::QuerySetHandle handle) noexcept {
+        if (QuerySetRecord *record = query_sets_.find(handle); record != nullptr && record->type == rhi::QueryType::Occlusion) {
+            visibility_free_.push_back({record->pool_first, record->count});
+        }
+        query_sets_.erase(handle);
     }
-    rhi::RhiExpected<rhi::QuerySetHandle> MetalDevice::create_query_set(const rhi::QuerySetDesc &) {
-        // Occlusion needs the visibility buffer named when the render pass begins, and timestamps need counter sample buffers, neither of
-        // which fits the RHI's per-pass query calls yet.
-        return std::unexpected(unsupported_by_metal("Query sets"));
+
+    rhi::RhiResult MetalDevice::get_query_set_results(rhi::QuerySetHandle handle, u32 first, u32 count, span<std::byte> dst, u64 stride,
+                                                      rhi::QueryResultFlags flags) {
+        @autoreleasepool {
+            QuerySetRecord *record = query_sets_.find(handle);
+            if (record == nullptr) {
+                return std::unexpected(metal_error("get_query_set_results", "unknown query set"));
+            }
+            if (first + count > record->count) {
+                return std::unexpected(metal_error("get_query_set_results", "range past the end of the query set"));
+            }
+            const bool wide = (flags & rhi::QueryResultFlags::Result64Bit) != rhi::QueryResultFlags::None;
+            const bool with_availability = (flags & rhi::QueryResultFlags::WithAvailability) != rhi::QueryResultFlags::None;
+            const u64 word = wide ? 8 : 4;
+            const u64 step = stride != 0 ? stride : word * (with_availability ? 2 : 1);
+            if (count != 0 && dst.size() < step * (count - 1) + word * (with_availability ? 2 : 1)) {
+                return std::unexpected(metal_error("get_query_set_results", "destination too small"));
+            }
+
+            vector<u64> values(count, 0);
+            vector<bool> available(count, true);
+            if (record->type == rhi::QueryType::Occlusion) {
+                const u64 *pool = static_cast<const u64 *>([visibility_pool_ contents]);
+                for (u32 i = 0; i < count; ++i) {
+                    values[i] = pool[record->pool_first + first + i];
+                }
+            } else {
+                NSData *data = [record->samples resolveCounterRange:NSMakeRange(first, count)];
+                if (data == nil || [data length] < count * sizeof(MTLCounterResultTimestamp)) {
+                    return std::unexpected(metal_error("get_query_set_results", "the counter samples are not resolved yet"));
+                }
+                const auto *samples = static_cast<const MTLCounterResultTimestamp *>([data bytes]);
+                // Counter results are GPU ticks: convert to nanoseconds with the tick length measured since the device was created.
+                MTLTimestamp cpu = 0;
+                MTLTimestamp gpu = 0;
+                [device_ sampleTimestamps:&cpu gpuTimestamp:&gpu];
+                const f64 ticks = gpu > calibration_gpu_ ? static_cast<f64>(cpu - calibration_cpu_) / static_cast<f64>(gpu - calibration_gpu_) : 1.0;
+                for (u32 i = 0; i < count; ++i) {
+                    const u64 raw = samples[i].timestamp;
+                    available[i] = raw != MTLCounterErrorValue;
+                    values[i] = available[i] ? static_cast<u64>(static_cast<f64>(raw) * ticks) : 0;
+                }
+            }
+            for (u32 i = 0; i < count; ++i) {
+                std::byte *out = dst.data() + step * i;
+                if (wide) {
+                    std::memcpy(out, &values[i], 8);
+                } else {
+                    const u32 narrow = static_cast<u32>(values[i]);
+                    std::memcpy(out, &narrow, 4);
+                }
+                if (with_availability) {
+                    const u64 flag = available[i] ? 1 : 0;
+                    std::memcpy(out + word, &flag, static_cast<usize>(word));
+                }
+            }
+            return {};
+        }
     }
-    void MetalDevice::destroy_query_set(rhi::QuerySetHandle handle) noexcept { query_sets_.erase(handle); }
-    rhi::RhiResult MetalDevice::get_query_set_results(rhi::QuerySetHandle, u32, u32, span<std::byte>, u64, rhi::QueryResultFlags) {
-        return std::unexpected(unsupported_by_metal("Query sets"));
+
+    void MetalDevice::reset_query_set(rhi::QuerySetHandle handle, u32 first, u32 count) noexcept {
+        // Occlusion results are rewritten by the next query; timestamp slots are rewritten when sampled. A host reset clears the stale value.
+        if (QuerySetRecord *record = query_sets_.find(handle); record != nullptr && record->type == rhi::QueryType::Occlusion) {
+            u64 *pool = static_cast<u64 *>([visibility_pool_ contents]);
+            for (u32 i = 0; i < count && first + i < record->count; ++i) {
+                pool[record->pool_first + first + i] = 0;
+            }
+        }
     }
-    void MetalDevice::reset_query_set(rhi::QuerySetHandle, u32, u32) noexcept {}
 
     // ---- Command buffers and submission --------------------------------------------------------------------------------------------
 

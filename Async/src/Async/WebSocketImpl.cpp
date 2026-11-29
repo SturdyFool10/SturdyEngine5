@@ -31,7 +31,7 @@ namespace SFT::Async {
             return out;
         }
 
-        std::string join(const std::vector<std::string> &items, const char *separator) {
+        std::string join_strings(const std::vector<std::string> &items, const char *separator) {
             std::string out;
             for (const auto &item : items) {
                 if (!out.empty()) out += separator;
@@ -289,7 +289,7 @@ namespace SFT::Async {
             session->request.target = parsed.target;
             session->request.headers = options.headers;
             session->request.origin = {};
-            const std::string protocols = join(options.subprotocols, ", ");
+            const std::string protocols = join_strings(options.subprotocols, ", ");
             session->ws.set_option(websocket::stream_base::decorator([headers = options.headers, protocols](websocket::request_type &request) {
                 request.set(http::field::user_agent, "SturdyEngine Async WebSocket");
                 for (const auto &header : headers) request.set(header.name, header.value);

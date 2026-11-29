@@ -1,5 +1,7 @@
+// @pre
 #include <Foundation/Cpu/IsaSet.hpp>
 #include <Foundation/Cpu/CoreMap.hpp>
+// @code
 
 namespace SFT::Foundation::Cpu {
 

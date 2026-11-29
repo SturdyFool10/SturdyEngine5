@@ -9,7 +9,7 @@ using System.Runtime.InteropServices;
 
 namespace Sturdy
 {
-    public static class AbiVersion { public const uint Major = 0; public const uint Minor = 46; }
+    public static class AbiVersion { public const uint Major = 0; public const uint Minor = 48; }
 
     /// Matches `RHI::AccelerationStructureCopyMode`.
     public enum SturdyAccelerationStructureCopyMode : int
@@ -5363,6 +5363,45 @@ namespace Sturdy
         /// <summary>The native library name; resolved by the runtime (libsturdy.so, sturdy.dll, libsturdy.dylib).</summary>
         public const string Library = "sturdy";
 
+        // Finds the library the way the other bindings do: $STURDY_LIBRARY, then the newest copy in the SturdyEngine store
+        // (<root>/<version>/<configuration>/lib/), then the runtime's own search for "sturdy".
+        static Native()
+        {
+            System.Runtime.InteropServices.NativeLibrary.SetDllImportResolver(typeof(Native).Assembly, ResolveLibrary);
+        }
+
+        private static IntPtr ResolveLibrary(string name, System.Reflection.Assembly assembly, DllImportSearchPath? searchPath)
+        {
+            if (name != Library) return IntPtr.Zero;
+            string environment = Environment.GetEnvironmentVariable("STURDY_LIBRARY");
+            if (!string.IsNullOrEmpty(environment)) return System.Runtime.InteropServices.NativeLibrary.Load(environment);
+            string file = OperatingSystem.IsWindows() ? "sturdy.dll" : OperatingSystem.IsMacOS() ? "libsturdy.dylib" : "libsturdy.so";
+            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            string root = Environment.GetEnvironmentVariable("STURDY_ENGINE_HOME");
+            if (string.IsNullOrEmpty(root))
+            {
+                root = OperatingSystem.IsWindows() ? System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SturdyEngine")
+                    : OperatingSystem.IsMacOS() ? System.IO.Path.Combine(home, "Library", "Application Support", "SturdyEngine")
+                    : System.IO.Path.Combine(Environment.GetEnvironmentVariable("XDG_DATA_HOME") ?? System.IO.Path.Combine(home, ".local", "share"), "SturdyEngine");
+            }
+            string best = null;
+            DateTime bestTime = DateTime.MinValue;
+            if (System.IO.Directory.Exists(root))
+            {
+                foreach (string version in System.IO.Directory.GetDirectories(root))
+                    foreach (string configuration in System.IO.Directory.GetDirectories(version))
+                    {
+                        string candidate = System.IO.Path.Combine(configuration, "lib", file);
+                        if (System.IO.File.Exists(candidate) && System.IO.File.GetLastWriteTimeUtc(candidate) > bestTime)
+                        {
+                            best = candidate;
+                            bestTime = System.IO.File.GetLastWriteTimeUtc(candidate);
+                        }
+                    }
+            }
+            return best != null ? System.Runtime.InteropServices.NativeLibrary.Load(best) : IntPtr.Zero;
+        }
+
         /// Major component of the ABI version this library implements.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern uint sturdy_abi_version_major();
@@ -6346,6 +6385,10 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_engine_frame_mode(SturdyEngine engine, SturdyFrameMode* out_mode);
 
+        /// The source hash of this library: the hash of the tree git would record if the sources it was built from were committed (identical for identical contents, committed or not; 40 hex characters, or `fp-...` when built outside a repository). Together with `sturdy_engine_version()` it says exactly which sources are behind the binary, so a program can refuse a library built from anything else. Static storage; never null.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern byte* sturdy_engine_git_hash();
+
         /// Reports whether a key is currently held.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_engine_key_down(SturdyEngine engine, int key, byte* out_down);
@@ -6411,6 +6454,10 @@ namespace Sturdy
         /// Replaces the graphics device (API and/or adapter) while the app keeps running. Engine-managed handles (meshes, textures, materials, render targets, window surfaces) are re-created in place; GPU objects created through the raw RHI are not (watch `sturdy_engine_device_generation`). Must be called from the thread that owns frame submission, between frames - not from inside a render callback.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_engine_switch_device(SturdyEngine engine, SturdyDeviceRequest* request, SturdyDeviceSwitchResult* out_result);
+
+        /// The SturdyEngine release this library was built from, e.g. "0.0.1-alpha". Unlike the ABI version above, which says which declarations exist, this says which build of the engine is behind them; it is the same string every engine archive reports through its own `sturdy_ <package >_version()` function. Static storage; never null.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern byte* sturdy_engine_version();
 
         /// Reads scroll-wheel movement accumulated during this tick.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]

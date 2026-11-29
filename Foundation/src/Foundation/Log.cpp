@@ -1,4 +1,6 @@
+// @pre
 #include <Foundation/Log.hpp>
+// @code
 
 
 namespace SFT::Foundation {

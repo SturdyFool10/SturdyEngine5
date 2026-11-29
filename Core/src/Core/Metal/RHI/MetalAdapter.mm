@@ -74,8 +74,16 @@ namespace SFT::Core::Metal {
                 limits_.max_compute_workgroup_size_z = static_cast<u32>(threads.depth);
                 limits_.min_uniform_buffer_offset_alignment = 256;
                 limits_.min_storage_buffer_offset_alignment = 16;
-                limits_.timestamp_period_ns = 0.0f;
-                limits_.timestamp_valid_bits = 0;
+                // Counter results are converted to nanoseconds by the device when read back, so the period is 1.
+                bool has_timestamps = false;
+                for (id<MTLCounterSet> set in [device_ counterSets]) {
+                    if ([set.name isEqualToString:MTLCommonCounterSetTimestamp]) {
+                        has_timestamps = [device_ supportsCounterSampling:MTLCounterSamplingPointAtStageBoundary] ||
+                                         [device_ supportsCounterSampling:MTLCounterSamplingPointAtBlitBoundary];
+                    }
+                }
+                limits_.timestamp_period_ns = has_timestamps ? 1.0f : 0.0f;
+                limits_.timestamp_valid_bits = has_timestamps ? 64 : 0;
                 limits_.max_sampler_anisotropy = 16.0f;
 
                 features_.set(rhi::Feature::TimelineSynchronization);
@@ -102,6 +110,52 @@ namespace SFT::Core::Metal {
                     features_.set(rhi::Feature::SubgroupOperations);
                     properties_.subgroup.min_subgroup_size = 32;
                     properties_.subgroup.max_subgroup_size = 32;
+                }
+                // Everything below is something this backend implements end to end, not merely something the hardware could do.
+                features_.set(rhi::Feature::DynamicRendering);          // passes are begun with their attachments; there are no render-pass objects
+                features_.set(rhi::Feature::Synchronization2);          // barriers are implicit between Metal encoders; barrier() is accepted
+                features_.set(rhi::Feature::OcclusionQueries);
+                features_.set(rhi::Feature::PreciseOcclusionQueries);   // MTLVisibilityResultModeCounting
+                features_.set(rhi::Feature::RenderBundles);             // recorded and replayed (see RenderBundleRecord)
+                features_.set(rhi::Feature::MultiDrawIndirect);         // one indirect draw per entry; Metal has no multi-draw
+                features_.set(rhi::Feature::FullDrawIndexUint32);
+                features_.set(rhi::Feature::ShaderDrawParameters);
+                features_.set(rhi::Feature::ShaderFloat16);
+                features_.set(rhi::Feature::ShaderInt16);
+                features_.set(rhi::Feature::ShaderClipDistance);
+                features_.set(rhi::Feature::ShaderViewportIndexLayer);  // [[render_target_array_index]] / [[viewport_array_index]]
+                features_.set(rhi::Feature::DepthStencilResolve);
+                features_.set(rhi::Feature::SamplerMirrorClampToEdge);
+                features_.set(rhi::Feature::HdrOutput);
+                features_.set(rhi::Feature::HdrMetadata);
+                features_.set(rhi::Feature::SwapchainColorspace);
+                if (has_timestamps) {
+                    features_.set(rhi::Feature::TimestampQueries);
+                }
+                if ([device_ supportsVertexAmplificationCount:2]) {
+                    features_.set(rhi::Feature::Multiview);
+                }
+                if (@available(macOS 13.0, *)) {
+                    // Mesh shaders need Apple7+ (every M-series) or Mac2 with Metal 3; the stages are dispatched in threadgroups.
+                    if ([device_ supportsFamily:MTLGPUFamilyMetal3] &&
+                        ([device_ supportsFamily:MTLGPUFamilyApple7] || [device_ supportsFamily:MTLGPUFamilyMac2])) {
+                        features_.set(rhi::Feature::MeshShader);
+                        features_.set(rhi::Feature::TaskShader);
+                    }
+                }
+                if ([device_ supportsRaytracing]) {
+                    // Intersection queries from compute shaders against MTLAccelerationStructure; no ray-tracing pipelines.
+                    features_.set(rhi::Feature::AccelerationStructures);
+                    features_.set(rhi::Feature::RayQuery);
+                }
+                if ([device_ supportsShaderBarycentricCoordinates]) {
+                    features_.set(rhi::Feature::FragmentShaderBarycentric);
+                }
+                if ([device_ supportsFamily:MTLGPUFamilyApple1]) {
+                    features_.set(rhi::Feature::FramebufferFetch); // programmable blending: [[color(n)]] inputs
+                }
+                if ([device_ supportsFamily:MTLGPUFamilyApple7] || [device_ supportsFamily:MTLGPUFamilyMac2]) {
+                    features_.set(rhi::Feature::ShaderInt64);
                 }
                 queue_infos_.push_back(rhi::QueueInfo{
                     .queue = rhi::QueueClass::Graphics,

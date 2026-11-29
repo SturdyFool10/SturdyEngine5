@@ -8,6 +8,10 @@ sturdy_add_package(Foundation
         Sturdy::mimalloc
 )
 
+# The library reports the version and the source hash it was built from (sturdy_git_hash(), SFT::Foundation::engine_git_hash()).
+include("${STURDY_ENGINE_ROOT}/cmake/SturdySourceInfo.cmake")
+sturdy_add_source_info(Foundation)
+
 # Cli.hpp's Windows command-line tokenizer needs STURDY_PLATFORM_WINDOWS, but Foundation deliberately
 # depends on nothing (not even WindowManager) — same rationale as Async's own STURDY_PLATFORM_WEB
 # definition below Async's sturdy_add_package() call: re-derive just the one platform bit actually

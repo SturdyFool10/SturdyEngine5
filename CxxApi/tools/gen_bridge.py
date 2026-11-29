@@ -54,7 +54,8 @@ def first_template_arg(spelled: str) -> str:
 
 def compile_flags(compile_commands: Path):
     entries = json.loads(compile_commands.read_text(encoding="utf-8"))
-    entry = next((e for e in entries if e["file"].endswith("CxxApi/src/CxxApi/Scene.cpp")), None)
+    # (module mode compiles a stitched copy; its stub include directories forward to the real headers)
+    entry = next((e for e in entries if e["file"].endswith(("CxxApi/src/CxxApi/Scene.cpp", "stitched/CxxApi/Scene.cpp"))), None)
     if entry is None:
         sys.exit(f"{compile_commands}: no compile command for CxxApi/src/CxxApi/Scene.cpp (build CxxApi first)")
     words = shlex.split(entry.get("command") or " ".join(entry["arguments"]))

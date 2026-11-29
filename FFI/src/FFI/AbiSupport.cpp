@@ -1,5 +1,7 @@
 #include <FFI/AbiSupport.hpp>
 
+#include <Foundation/Version.hpp>
+
 #include <algorithm>
 #include <cstring>
 #include <mutex>
@@ -377,6 +379,14 @@ uint32_t STURDY_ABI_CALL sturdy_abi_version_major(void) {
 
 uint32_t STURDY_ABI_CALL sturdy_abi_version_minor(void) {
     return STURDY_ABI_VERSION_MINOR;
+}
+
+const char *STURDY_ABI_CALL sturdy_engine_version(void) {
+    return STURDY_VERSION_STRING;
+}
+
+const char *STURDY_ABI_CALL sturdy_engine_git_hash(void) {
+    return ::sturdy_git_hash();
 }
 
 } // extern "C"

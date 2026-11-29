@@ -1,3 +1,4 @@
+// @pre
 #include <Foundation/Cpu/CpuId.hpp>
 #include <Foundation/Cpu/IsaSet.hpp>
 
@@ -21,6 +22,7 @@
         #define AT_HWCAP 16
     #endif
 #endif
+// @code
 
 namespace SFT::Foundation::Cpu {
 

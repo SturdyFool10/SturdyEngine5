@@ -1,4 +1,6 @@
+// @pre
 #include <Foundation/ConsoleDiagnostic.hpp>
+// @code
 
 
 namespace SFT::Foundation::Detail {

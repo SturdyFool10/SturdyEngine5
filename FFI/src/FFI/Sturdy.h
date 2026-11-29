@@ -115,7 +115,7 @@ typedef uint8_t SturdyBool;
 /// changes when declarations are appended. Check it at load time with
 /// `sturdy_abi_version_major()` / `sturdy_abi_version_minor()` before calling anything else.
 #define STURDY_ABI_VERSION_MAJOR 0u
-#define STURDY_ABI_VERSION_MINOR 46u
+#define STURDY_ABI_VERSION_MINOR 48u
 
 // ---------------------------------------------------------------------------------------------
 // Results
@@ -302,6 +302,16 @@ STURDY_ABI uint32_t STURDY_ABI_CALL sturdy_abi_version_major(void);
 
 /// Minor component of the ABI version this library implements.
 STURDY_ABI uint32_t STURDY_ABI_CALL sturdy_abi_version_minor(void);
+
+/// The SturdyEngine release this library was built from, e.g. "0.0.1-alpha". Unlike the ABI version above, which says which declarations exist,
+/// this says which build of the engine is behind them; it is the same string every engine archive reports through its own
+/// `sturdy_<package>_version()` function. Static storage; never null.
+STURDY_ABI const char *STURDY_ABI_CALL sturdy_engine_version(void);
+
+/// The source hash of this library: the hash of the tree git would record if the sources it was built from were committed (identical for identical
+/// contents, committed or not; 40 hex characters, or `fp-...` when built outside a repository). Together with `sturdy_engine_version()` it says
+/// exactly which sources are behind the binary, so a program can refuse a library built from anything else. Static storage; never null.
+STURDY_ABI const char *STURDY_ABI_CALL sturdy_engine_git_hash(void);
 
 // ---------------------------------------------------------------------------------------------
 // Logging

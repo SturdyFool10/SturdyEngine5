@@ -12,6 +12,8 @@ namespace SFT::Core::Metal {
     class MetalRenderPassEncoder final : public rhi::RenderPassEncoder {
       public:
         MetalRenderPassEncoder(MetalCommandEncoder &parent, id<MTLRenderCommandEncoder> encoder, rhi::Extent2D extent);
+        /// The render command encoder, for the bundle replay and for tools that need to reach below the RHI.
+        [[nodiscard]] id<MTLRenderCommandEncoder> native() const noexcept { return encoder_; }
         ~MetalRenderPassEncoder() override;
 
         void set_pipeline(rhi::RenderPipelineHandle pipeline) override;
@@ -52,6 +54,9 @@ namespace SFT::Core::Metal {
         vector<std::byte> push_data_;
         bool push_dirty_ = false;
         bool ended_ = false;
+        bool mesh_pipeline_ = false;
+        MTLSize object_threads_ = {1, 1, 1};
+        MTLSize mesh_threads_ = {1, 1, 1};
         MTLPrimitiveType topology_ = MTLPrimitiveTypeTriangle;
         id<MTLBuffer> index_buffer_ = nil;
         u64 index_offset_ = 0;
@@ -137,7 +142,8 @@ namespace SFT::Core::Metal {
 
     /// Binds every resource of `group` into the encoder's argument tables (`dynamic_offsets` apply, in binding order, to the entries
     /// that were declared with a dynamic offset).
-    void bind_group_to_render_encoder(id<MTLRenderCommandEncoder> encoder, const BindGroupRecord &group, span<const u32> dynamic_offsets);
+    void bind_group_to_render_encoder(id<MTLRenderCommandEncoder> encoder, const BindGroupRecord &group, span<const u32> dynamic_offsets,
+                                      bool mesh_pipeline = false);
     void bind_group_to_compute_encoder(id<MTLComputeCommandEncoder> encoder, const BindGroupRecord &group, span<const u32> dynamic_offsets);
 
 } // namespace SFT::Core::Metal

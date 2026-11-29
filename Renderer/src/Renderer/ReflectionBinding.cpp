@@ -271,7 +271,7 @@ namespace {
         }
 
         std::stable_sort(descriptors.begin(), descriptors.end(), [](const auto &a, const auto &b) {
-            return a.set < b.set;
+            return b.set > a.set;
         });
 
 

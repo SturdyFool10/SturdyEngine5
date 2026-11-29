@@ -1,4 +1,6 @@
+// @pre
 #include <Foundation/Cli.hpp>
+// @code
 
 
 namespace SFT::Foundation {

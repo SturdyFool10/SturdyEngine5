@@ -1,4 +1,6 @@
+// @pre
 #include <Foundation/UString.hpp>
+// @code
 
 
 namespace SFT::Foundation::Detail {

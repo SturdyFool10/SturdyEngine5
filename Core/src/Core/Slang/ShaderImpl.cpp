@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cctype>
 #include <cstring>
 #include <expected>
 #include <filesystem>
@@ -1753,8 +1754,28 @@ namespace SFT::Core::Slang {
         // Metal takes the threadgroup size at dispatch time, not from the shader, and MSL carries no `numthreads`. The Metal backend reads
         // it back from this trailer comment, written from the entry point's reflection, when it builds a compute pipeline.
         if (bytecode.target == ShaderTargetFormat::Metal) {
+            // `round` must mean what it means in the SPIR-V and DXIL outputs: ties to even (0.5 -> 0, 2.5 -> 2). Slang writes MSL's round(), which
+            // rounds halves away from zero (0.5 -> 1, 2.5 -> 3), so a shader that rounds would differ on Metal alone. MSL's rint() is ties-to-even.
+            // (Checked by BackendConformanceGpuTest on devices and RendererMetalShaderTargetTest on any host.)
+            {
+                static constexpr std::string_view from = "round(";
+                std::string text(reinterpret_cast<const char *>(bytecode.bytes.data()), bytecode.bytes.size());
+                std::string rewritten;
+                rewritten.reserve(text.size());
+                usize cursor = 0;
+                for (usize at = text.find(from); at != std::string::npos; at = text.find(from, cursor)) {
+                    const char before = at > 0 ? text[at - 1] : ' ';
+                    const bool part_of_name = std::isalnum(static_cast<unsigned char>(before)) != 0 || before == '_';
+                    rewritten.append(text, cursor, at - cursor);
+                    rewritten.append(part_of_name ? std::string_view{from} : std::string_view{"rint("});
+                    cursor = at + from.size();
+                }
+                rewritten.append(text, cursor, std::string::npos);
+                bytecode.bytes.assign(reinterpret_cast<const byte *>(rewritten.data()), reinterpret_cast<const byte *>(rewritten.data()) + rewritten.size());
+            }
             const ShaderEntryPointReflection &entry = state_->reflection.entry_points[entry_point_index];
-            if (entry.stage == ShaderStage::Compute) {
+            // Mesh and task (amplification) shaders are dispatched in threadgroups too, so they carry the size the same way.
+            if (entry.stage == ShaderStage::Compute || entry.stage == ShaderStage::Mesh || entry.stage == ShaderStage::Amplification) {
                 const string trailer = "\n// sturdy:numthreads " + std::to_string(entry.compute_thread_group_size[0]) + " " +
                                        std::to_string(entry.compute_thread_group_size[1]) + " " +
                                        std::to_string(entry.compute_thread_group_size[2]) + "\n";

@@ -1,3 +1,4 @@
+// @pre
 #include <Foundation/Trace.hpp>
 
 #include <atomic>
@@ -33,6 +34,7 @@
         #define STURDY_TRACE_HAVE_EXECINFO 1
     #endif
 #endif
+// @code
 
 namespace SFT::Foundation {
 

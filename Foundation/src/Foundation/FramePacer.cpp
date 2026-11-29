@@ -1,3 +1,4 @@
+// @pre
 #include <Foundation/FramePacer.hpp>
 
 #include <algorithm>
@@ -20,6 +21,7 @@
 #elif defined(_M_ARM64)
 #include <intrin.h>
 #endif
+// @code
 
 namespace SFT::Foundation {
 

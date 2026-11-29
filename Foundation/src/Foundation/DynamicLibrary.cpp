@@ -1,3 +1,4 @@
+// @pre
 #include <Foundation/DynamicLibrary.hpp>
 
 #include <string>
@@ -10,6 +11,7 @@
 #else
 #include <dlfcn.h>
 #endif
+// @code
 
 namespace SFT::Foundation {
 

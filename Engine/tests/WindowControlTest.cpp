@@ -141,13 +141,7 @@ int main() {
     const auto name = requests.operation_status(id, WindowOperation::KeyName);
     check(name.has_value() && name->ok, "the key name query runs");
 
-    // A file dialog parented to the window reaches the dialog layer with that window as its parent. A bare X server has no
-    // dialog service, so the dialog may report an error through its callback; what matters is that the operation ran.
-    Desktop::FileDialogOptions dialog;
-    dialog.title = "pick";
-    WindowControl::show_file_dialog(requests, id, dialog, [](Desktop::FileDialogResult) {});
-    run_pending(requests, window);
-    check_outcome(requests, id, WindowOperation::FileDialog, "show_file_dialog");
+    // (No file dialog here: on a desktop session it opens a real picker that waits for a person, so the test could never finish by itself.)
 
     // A newer run replaces the older status for the same window and operation.
     WindowControl::set_title(requests, id, "second");

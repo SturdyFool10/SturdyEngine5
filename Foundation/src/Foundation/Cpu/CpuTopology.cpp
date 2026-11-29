@@ -1,3 +1,4 @@
+// @pre
 #include <Foundation/Cpu/CpuTopology.hpp>
 #include <Foundation/Cpu/CpuId.hpp>
 
@@ -9,6 +10,7 @@
     #include <cpuid.h>
     #include <cstring>
 #endif
+// @code
 
 namespace SFT::Foundation::Cpu {
 

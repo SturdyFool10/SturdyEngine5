@@ -1,4 +1,6 @@
+// @pre
 #include <Foundation/Stopwatch.hpp>
+// @code
 
 
 namespace SFT::Foundation {

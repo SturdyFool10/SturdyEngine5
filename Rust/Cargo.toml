@@ -6,7 +6,7 @@ members = ["sturdy-sys", "sturdy", "sturdy-build", "sturdy-macros", "sturdy-plug
 # Tracks the vendored engine's own `project(SturdyEngine5 VERSION ...)` in
 # `sturdy-sys/vendor/sturdyengine5/CMakeLists.txt` — bump alongside it, not independently, so a
 # `sturdy` version number always identifies the exact engine build it wraps.
-version = "0.1.0"
+version = "0.0.1-alpha"
 edition = "2024"
 license = "MIT"
 authors = ["SturdyFool10"]

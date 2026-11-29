@@ -1,7 +1,9 @@
+// @pre
 #include <Foundation/CacheDirectory.hpp>
 
 #include <cstdlib>
 #include <mutex>
+// @code
 
 namespace SFT::Foundation {
 

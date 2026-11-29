@@ -18,8 +18,10 @@
 //!                          architecture baseline, never `native`
 //!   STURDY_RS_CMAKE_ARGS   extra whitespace-separated arguments for the CMake configure step
 //!   STURDY_RS_BUILD_TYPE   CMake build type for the engine (default: Release)
-//!   STURDY_RS_DEPS_DIR     directory for the engine's third-party sources (default: a per-build `OUT_DIR/deps`);
-//!                          share one between profiles, or prepare it with `Rust/tools/prefetch-deps.sh`
+//!   STURDY_RS_DEPS_DIR     directory for the engine's third-party sources (default: the checkout's `.cache/deps` if it has one, else `<store>/<version>/sources`);
+//!                          prepare one ahead of an offline build with `Rust/tools/prefetch-deps.sh`
+//!   STURDY_ENGINE_HOME     replaces the SturdyEngine store's root (default: a per-user data directory; see `tools/sturdy_store.py`). The engine and
+//!                          every dependency are compiled once per version and configuration there, not once per cargo profile or workspace
 //!   STURDY_RS_OFFLINE      `1` forbids network access during the build (needs a populated STURDY_RS_DEPS_DIR)
 //!
 //! Cargo feature flags reach the engine's own `STURDY_*` CMake options (see `feature_cmake_args`
@@ -160,8 +162,14 @@ fn main() {
     }
 
     let bridge_cc = generate_bridges(&manifest, &out);
-    let build_dir = out.join("engine-build");
-    configure(&manifest, &out, &engine_src, &build_dir, &out.join("gen"), &bridge_cc);
+    // The engine and every dependency under it are compiled once per version and configuration in the SturdyEngine store (a per-user directory, see
+    // tools/sturdy_store.py), not once per cargo profile or workspace: any Rust project that asks for the same configuration reuses the finished build.
+    // The lock is held until the link directives are read, since another project may reconfigure the same tree for its own shim in between.
+    let store = StoreBuild::locate(&engine_src);
+    let _lock = store.lock();
+    let build_dir = store.build_dir.clone();
+    println!("cargo:warning=SturdyEngine {} build tree: {}", store.version, build_dir.display());
+    configure(&manifest, &out, &engine_src, &build_dir, &out.join("gen"), &bridge_cc, &store);
     // Compile with one job per hardware thread rather than the generator's own default.
     let jobs = std::thread::available_parallelism().map_or(1, |n| n.get()).to_string();
     run(Command::new("cmake").args([
@@ -289,6 +297,7 @@ fn configure(
     build_dir: &Path,
     gen_dir: &Path,
     bridge_cc: &[PathBuf],
+    store: &StoreBuild,
 ) {
     let cpu = env::var("STURDY_RS_TARGET_CPU").unwrap_or_default();
     // `native-cpu` is an explicit local-build opt-in; STURDY_RS_TARGET_CPU still wins if both are
@@ -386,7 +395,9 @@ fn configure(
         .args(feature_cmake_args())
         // Keep the source tree pristine: the dependency cache lives in OUT_DIR, unless STURDY_RS_DEPS_DIR points at a
         // shared (or pre-populated, for offline builds) directory.
-        .arg(format!("-DSTURDY_DEPS_CACHE_DIR={}", cmake_path(&deps_dir(out))))
+        .arg(format!("-DSTURDY_DEPS_CACHE_DIR={}", cmake_path(&deps_dir(store))))
+        // The shim archive is this project's own (its sources differ from another Rust project's), so it goes in OUT_DIR, not in the shared tree.
+        .arg(format!("-DSTURDY_RS_SHIM_OUT_DIR={}", cmake_path(&out.join("shim"))))
         .arg(format!("-DCMAKE_PROJECT_TOP_LEVEL_INCLUDES={}", cmake_path(&manifest.join("cmake/hook.cmake"))))
         .arg(format!("-DSTURDY_RS_SHIM_CMAKE={}", cmake_path(&manifest.join("cmake/shim.cmake"))))
         .arg(format!("-DSTURDY_RS_SHIM_SOURCES={shim_sources}"))
@@ -455,9 +466,106 @@ fn msvc_toolchain_wrapper(out: &Path, toolchain: &Path) -> PathBuf {
 }
 
 /// Where the engine's third-party sources live: `STURDY_RS_DEPS_DIR` when set (shared between profiles and
-/// checkouts, or prepared ahead of an offline build), else a per-build `OUT_DIR/deps`.
-fn deps_dir(out: &Path) -> PathBuf {
-    env::var_os("STURDY_RS_DEPS_DIR").map(PathBuf::from).unwrap_or_else(|| out.join("deps"))
+/// checkouts, or prepared ahead of an offline build), else the store's `<version>/sources`, shared by every project and configuration.
+fn deps_dir(store: &StoreBuild) -> PathBuf {
+    env::var_os("STURDY_RS_DEPS_DIR").map(PathBuf::from).unwrap_or_else(|| store.sources_dir.clone())
+}
+
+/// Where this configuration of the engine is built, found through the same tool CMake and every other consumer use (`tools/sturdy_store.py`), so
+/// they cannot disagree about the layout: `<store root>/<version>/<configuration>/build`.
+struct StoreBuild {
+    version: String,
+    build_dir: PathBuf,
+    sources_dir: PathBuf,
+    config_dir: PathBuf,
+}
+
+impl StoreBuild {
+    fn locate(engine_src: &Path) -> StoreBuild {
+        let tool = engine_src.join("tools/sturdy_store.py");
+        println!("cargo:rerun-if-changed={}", tool.display());
+        println!("cargo:rerun-if-env-changed=STURDY_ENGINE_HOME");
+        let version = store_tool(&tool, &["version", "--repo", &engine_src.display().to_string()]);
+        // What makes one engine build different from another for the purposes of sharing: target, build type and every option that changes the
+        // binaries. Path-valued options are ignored by the tool.
+        let build_type = env::var("STURDY_RS_BUILD_TYPE").unwrap_or_else(|_| "Release".into());
+        let mut args: Vec<String> = Vec::new();
+        for argument in HERMETIC_CMAKE_ARGS.iter().copied().chain(feature_cmake_args()) {
+            args.push(format!("--arg={}", argument.trim_start_matches("-D")));
+        }
+        for extra in env::var("STURDY_RS_CMAKE_ARGS").unwrap_or_default().split_whitespace() {
+            args.push(format!("--arg={}", extra.trim_start_matches("-D")));
+        }
+        for variable in ["STURDY_RS_TARGET_CPU"] {
+            if let Ok(value) = env::var(variable) {
+                args.push(format!("--arg={variable}={value}"));
+            }
+        }
+        if env::var_os("CARGO_FEATURE_NATIVE_CPU").is_some() {
+            args.push("--arg=NATIVE_CPU=ON".into());
+        }
+        if let Some(toolchain) = cross_toolchain_file() {
+            // The toolchain decides the compiler and sysroot: a different one is a different build. Only its name goes into the key (paths do not).
+            args.push(format!("--arg=TOOLCHAIN={}", toolchain.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()));
+        }
+        let target_arch = env::var("CARGO_CFG_TARGET_ARCH").unwrap_or_default();
+        let arch = match target_arch.as_str() {
+            "x86_64" => "x86-64",
+            "aarch64" => "arm64",
+            other => other,
+        };
+        let mut command = vec![
+            "dir".to_owned(),
+            "--create".into(),
+            "--repo".into(),
+            engine_src.display().to_string(),
+            "--os".into(),
+            target_os(),
+            "--arch".into(),
+            arch.into(),
+            "--compiler".into(),
+            "rustclang".into(),
+            "--build-type".into(),
+            build_type,
+        ];
+        command.extend(args);
+        let command: Vec<&str> = command.iter().map(String::as_str).collect();
+        let config_dir = PathBuf::from(store_tool(&tool, &command));
+        StoreBuild {
+            version: version.clone(),
+            build_dir: config_dir.join("rust-build"),
+            sources_dir: PathBuf::from(store_tool(&tool, &["sources", "--repo", &engine_src.display().to_string()])),
+            config_dir,
+        }
+    }
+
+    /// An exclusive lock on this configuration, released when the guard is dropped (including on a panic in the build script).
+    fn lock(&self) -> fs::File {
+        fs::create_dir_all(&self.config_dir).unwrap();
+        let file = fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(self.config_dir.join(".build.lock"))
+            .unwrap_or_else(|e| panic!("open the build lock in {}: {e}", self.config_dir.display()));
+        if file.try_lock().is_err() {
+            println!("cargo:warning=waiting for another build of {} to finish", self.config_dir.display());
+            file.lock().unwrap_or_else(|e| panic!("lock {}: {e}", self.config_dir.display()));
+        }
+        file
+    }
+}
+
+/// Runs `tools/sturdy_store.py` with whatever Python this machine has and returns its trimmed output.
+fn store_tool(tool: &Path, arguments: &[&str]) -> String {
+    for python in ["python3", "python", "py"] {
+        if let Ok(output) = Command::new(python).arg(tool).args(arguments).output() {
+            if output.status.success() {
+                return String::from_utf8_lossy(&output.stdout).trim().to_owned();
+            }
+            panic!("{python} {} {arguments:?} failed: {}", tool.display(), String::from_utf8_lossy(&output.stderr));
+        }
+    }
+    panic!("Python 3 is needed to locate the SturdyEngine store (the engine's build needs it too)");
 }
 
 fn run(cmd: &mut Command) {

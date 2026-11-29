@@ -1,3 +1,4 @@
+// @pre
 #include <atomic>
 #include <format>
 #include <mimalloc.h>
@@ -14,6 +15,7 @@
 #elif defined(__APPLE__)
     #include <mach/mach.h>
 #endif
+// @code
 
 using SFT::Foundation::f64, SFT::Foundation::u32, SFT::Foundation::usize;
 using std::atomic;

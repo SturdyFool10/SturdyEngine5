@@ -1,3 +1,4 @@
+// @pre
 #include <Foundation/Watchdog.hpp>
 
 #if !defined(__EMSCRIPTEN__)
@@ -7,6 +8,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <utility>
+// @code
 
 namespace SFT::Foundation {
 

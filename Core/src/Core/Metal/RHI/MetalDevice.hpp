@@ -7,6 +7,8 @@
 
 #include <atomic>
 #include <condition_variable>
+#include <filesystem>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -26,10 +28,14 @@ namespace SFT::Core::Metal {
     [[nodiscard]] rhi::RhiError metal_error(std::string_view what, std::string_view detail = {});
     [[nodiscard]] rhi::RhiError unsupported_by_metal(std::string_view what);
 
+    using AccelerationStructureList = vector<id<MTLAccelerationStructure>>;
+
     struct BufferEntry {
         id<MTLBuffer> buffer = nil;
         u64 size = 0;
         rhi::MemoryLocation memory = rhi::MemoryLocation::DeviceLocal;
+        /// False for a private-storage buffer (device-local memory on a GPU with its own VRAM): the CPU reaches it only through a staging copy.
+        bool host_visible = true;
     };
 
     struct TextureEntry {
@@ -73,6 +79,9 @@ namespace SFT::Core::Metal {
         id<MTLSamplerState> sampler = nil;
         /// Set only for a combined image-sampler; the sampler slot is then this, the texture slot is `slot`.
         u32 sampler_slot = ~0u;
+        /// Acceleration-structure bindings: the structure (bound as a buffer-table argument) and what it needs resident when traced.
+        id<MTLAccelerationStructure> accel = nil;
+        std::shared_ptr<AccelerationStructureList> accel_children;
     };
 
     struct BindGroupRecord {
@@ -96,6 +105,10 @@ namespace SFT::Core::Metal {
         f32 depth_slope = 0.0f;
         f32 depth_clamp = 0.0f;
         rhi::PipelineLayoutHandle layout{};
+        /// Mesh pipelines are drawn with threadgroups: the sizes come from the shader compiler's trailer on each stage's module.
+        bool mesh = false;
+        MTLSize object_threads = {1, 1, 1};
+        MTLSize mesh_threads = {1, 1, 1};
     };
 
     struct ComputePipelineRecord {
@@ -113,7 +126,35 @@ namespace SFT::Core::Metal {
     struct QuerySetRecord {
         rhi::QueryType type = rhi::QueryType::Occlusion;
         u32 count = 0;
-        id<MTLBuffer> results = nil;
+        /// Timestamp queries: the counter sample buffer the GPU writes (one sample per query).
+        id<MTLCounterSampleBuffer> samples = nil;
+        /// Occlusion queries: the first slot of this set in the device's shared visibility-result buffer (8 bytes per query).
+        u32 pool_first = 0;
+    };
+
+    class MetalRenderPassEncoder;
+
+    /// A render bundle: the recorded calls, replayed onto the pass encoder that executes it. Metal's native equivalent (an indirect command
+    /// buffer) needs pipelines built for it and cannot carry every state this RHI sets, so the bundle is a CPU-side recording: it keeps
+    /// the benefit that matters (recording on other threads, once, replayed per frame) without changing how pipelines are created.
+    struct RenderBundleRecord {
+        vector<std::function<void(MetalRenderPassEncoder &)>> commands;
+        u32 view_mask = 0;
+    };
+
+    struct AccelerationStructureEntry {
+        id<MTLAccelerationStructure> structure = nil;
+        rhi::AccelerationStructureType type = rhi::AccelerationStructureType::BottomLevel;
+        /// A top-level structure's bottom-level structures. Metal does not make them resident for you: a shader that traces the top level
+        /// needs every one of them named with useResource.
+        std::shared_ptr<AccelerationStructureList> children = std::make_shared<AccelerationStructureList>();
+    };
+
+    /// A top-level build's instances in Metal's layout, plus the bottom-level structures they index.
+    struct ConvertedInstances {
+        id<MTLBuffer> buffer = nil;
+        u32 count = 0;
+        vector<id<MTLAccelerationStructure>> structures;
     };
 
     struct SemaphoreRecord {
@@ -187,6 +228,11 @@ namespace SFT::Core::Metal {
         [[nodiscard]] rhi::RhiExpected<rhi::PipelineLayoutHandle> create_pipeline_layout(const rhi::PipelineLayoutDesc &desc) override;
         void destroy_pipeline_layout(rhi::PipelineLayoutHandle handle) noexcept override;
         [[nodiscard]] rhi::RhiExpected<rhi::RenderPipelineHandle> create_render_pipeline(const rhi::RenderPipelineDesc &desc) override;
+        [[nodiscard]] rhi::RhiExpected<rhi::RenderPipelineHandle> create_mesh_pipeline(const rhi::RenderPipelineDesc &desc);
+        /// Creates a pipeline state through the binary archive: tried as an archive hit first, compiled (and archived) on a miss.
+        [[nodiscard]] id<MTLRenderPipelineState> make_render_state(MTLRenderPipelineDescriptor *descriptor, NSError **error);
+        [[nodiscard]] id<MTLComputePipelineState> make_compute_state(MTLComputePipelineDescriptor *descriptor, NSError **error);
+        void fill_render_record(RenderPipelineRecord &record, id<MTLRenderPipelineState> state, const rhi::RenderPipelineDesc &desc);
         void destroy_render_pipeline(rhi::RenderPipelineHandle handle) noexcept override;
         [[nodiscard]] rhi::RhiExpected<rhi::ComputePipelineHandle> create_compute_pipeline(const rhi::ComputePipelineDesc &desc) override;
         void destroy_compute_pipeline(rhi::ComputePipelineHandle handle) noexcept override;
@@ -198,7 +244,7 @@ namespace SFT::Core::Metal {
         [[nodiscard]] rhi::RhiResult write_ray_tracing_shader_group_handles(rhi::RayTracingPipelineHandle, u32, u32, span<std::byte>) override;
         [[nodiscard]] rhi::RhiExpected<rhi::AccelerationStructureBuildSizes> acceleration_structure_build_sizes(const rhi::AccelerationStructureBuildDesc &) const override;
         [[nodiscard]] rhi::RhiExpected<rhi::AccelerationStructureHandle> create_acceleration_structure(const rhi::AccelerationStructureDesc &) override;
-        void destroy_acceleration_structure(rhi::AccelerationStructureHandle) noexcept override {}
+        void destroy_acceleration_structure(rhi::AccelerationStructureHandle handle) noexcept override { acceleration_structures_.erase(handle); }
         [[nodiscard]] rhi::RhiExpected<rhi::OpacityMicromapBuildSizes> opacity_micromap_build_sizes(const rhi::OpacityMicromapDesc &) const override;
         [[nodiscard]] rhi::RhiExpected<rhi::OpacityMicromapHandle> create_opacity_micromap(const rhi::OpacityMicromapDesc &, u64) override;
         void destroy_opacity_micromap(rhi::OpacityMicromapHandle) noexcept override {}
@@ -212,7 +258,7 @@ namespace SFT::Core::Metal {
         [[nodiscard]] rhi::RhiExpected<unique_ptr<rhi::CommandEncoder>> create_command_encoder(const rhi::CommandEncoderDesc &desc) override;
         void destroy_command_buffer(rhi::CommandBufferHandle handle) noexcept override;
         [[nodiscard]] rhi::RhiExpected<unique_ptr<rhi::RenderBundleEncoder>> create_render_bundle_encoder(const rhi::RenderBundleDesc &desc) override;
-        void destroy_render_bundle(rhi::RenderBundleHandle) noexcept override {}
+        void destroy_render_bundle(rhi::RenderBundleHandle handle) noexcept override { render_bundles_.erase(handle); }
         [[nodiscard]] rhi::RhiResult submit(const rhi::SubmitDesc &desc) override;
 
         [[nodiscard]] rhi::RhiExpected<rhi::SurfaceHandle> create_surface(const rhi::SurfaceDesc &desc) override;
@@ -251,6 +297,17 @@ namespace SFT::Core::Metal {
         [[nodiscard]] RenderPipelineRecord *render_pipeline(rhi::RenderPipelineHandle handle) noexcept { return render_pipelines_.find(handle); }
         [[nodiscard]] ComputePipelineRecord *compute_pipeline(rhi::ComputePipelineHandle handle) noexcept { return compute_pipelines_.find(handle); }
         [[nodiscard]] QuerySetRecord *query_set(rhi::QuerySetHandle handle) noexcept { return query_sets_.find(handle); }
+        [[nodiscard]] AccelerationStructureEntry *acceleration_structure(rhi::AccelerationStructureHandle handle) noexcept { return acceleration_structures_.find(handle); }
+        /// Builds the Metal descriptor for a build request (and, for a top-level build, converts its instances). `sizing` queries are made
+        /// before the instance buffer necessarily holds data, so a missing instance buffer yields an empty instance list rather than an error.
+        [[nodiscard]] rhi::RhiExpected<MTLAccelerationStructureDescriptor *> make_acceleration_descriptor(const rhi::AccelerationStructureBuildDesc &desc,
+                                                                                                          ConvertedInstances *instances, bool sizing);
+        [[nodiscard]] RenderBundleRecord *render_bundle(rhi::RenderBundleHandle handle) noexcept { return render_bundles_.find(handle); }
+        [[nodiscard]] rhi::RenderBundleHandle store_render_bundle(RenderBundleRecord record) { return render_bundles_.insert(std::move(record)); }
+        /// The shared visibility-result buffer every render pass attaches (occlusion queries address 8-byte slots in it).
+        [[nodiscard]] id<MTLBuffer> visibility_pool() const noexcept { return visibility_pool_; }
+        [[nodiscard]] bool counter_stage_sampling() const noexcept { return counter_stage_sampling_; }
+        [[nodiscard]] bool counter_blit_sampling() const noexcept { return counter_blit_sampling_; }
         [[nodiscard]] rhi::CommandBufferHandle store_command_buffer(id<MTLCommandBuffer> command_buffer);
         [[nodiscard]] bool depth24_supported() const noexcept { return depth24_supported_; }
 
@@ -266,6 +323,21 @@ namespace SFT::Core::Metal {
         rhi::FeatureNegotiationReport report_{};
         vector<rhi::QueueInfo> queue_infos_;
         bool depth24_supported_ = false;
+        // Queries: occlusion results live in one shared buffer (a pass names its visibility buffer when it begins, before the query set is
+        // known); sets take ranges from it. Timestamps need counter sampling, at encoder boundaries (Apple GPUs) or in a blit encoder.
+        // Pipeline cache: a binary archive on disk per GPU, so a pipeline compiled in an earlier run is loaded instead of rebuilt (the
+        // counterpart of the Vulkan backend's VkPipelineCache blob). Misses are compiled and added; the archive is saved at teardown.
+        id<MTLBinaryArchive> binary_archive_ = nil;
+        std::filesystem::path binary_archive_path_;
+        std::mutex binary_archive_mutex_;
+        bool binary_archive_dirty_ = false;
+        id<MTLBuffer> visibility_pool_ = nil;
+        vector<std::pair<u32, u32>> visibility_free_; // free ranges {first, count}
+        id<MTLCounterSet> timestamp_counter_set_ = nil;
+        bool counter_stage_sampling_ = false;
+        bool counter_blit_sampling_ = false;
+        MTLTimestamp calibration_cpu_ = 0;
+        MTLTimestamp calibration_gpu_ = 0;
 
         rhi::HandlePool<rhi::BufferHandle, BufferEntry> buffers_;
         rhi::HandlePool<rhi::TextureHandle, TextureEntry> textures_;
@@ -279,6 +351,8 @@ namespace SFT::Core::Metal {
         rhi::HandlePool<rhi::ComputePipelineHandle, ComputePipelineRecord> compute_pipelines_;
         rhi::HandlePool<rhi::CommandBufferHandle, CommandBufferRecord> command_buffers_;
         rhi::HandlePool<rhi::QuerySetHandle, QuerySetRecord> query_sets_;
+        rhi::HandlePool<rhi::RenderBundleHandle, RenderBundleRecord> render_bundles_;
+        rhi::HandlePool<rhi::AccelerationStructureHandle, AccelerationStructureEntry> acceleration_structures_;
         rhi::HandlePool<rhi::SemaphoreHandle, SemaphoreRecord> semaphores_;
         rhi::HandlePool<rhi::FenceHandle, std::shared_ptr<FenceRecord>> fences_;
         rhi::HandlePool<rhi::SurfaceHandle, SurfaceRecord> surfaces_;
