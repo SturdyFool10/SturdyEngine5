@@ -61,6 +61,7 @@ pub mod trace;
 pub mod interaction;
 pub mod ui;
 pub mod ui_effects;
+pub mod ui_gradient;
 pub mod ui_nodes;
 pub mod ui_trees;
 pub mod ui_kit;

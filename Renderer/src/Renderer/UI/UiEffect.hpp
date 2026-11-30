@@ -142,6 +142,10 @@ namespace SFT::UI {
         /// Appended after the `UiEffectConstants` prefix. Its size must equal the shader's reflected push-constant struct minus
         /// the prefix, or the pass is rejected when it is first prepared. A multiple of 4 bytes.
         std::vector<std::byte> parameters;
+        /// Read-only data the shader reads as `StructuredBuffer<float4> effectData;` (set 0, after the textures). A multiple of 16 bytes,
+        /// at most `kUiEffectMaxStorageBytes`. Empty exactly when the shader declares no `effectData`. Identical content is uploaded once
+        /// and shared, so a gradient with many stops costs nothing per frame while it stays the same.
+        std::vector<std::byte> storage;
     };
 
     /// How the finished image is laid over what is already drawn (`UiQuadBlend`, UI/UiQuad.hpp): `Normal` is premultiplied source-over, the
@@ -243,6 +247,7 @@ namespace SFT::UI {
     inline constexpr usize kUiEffectMaxInputs = 8;
     inline constexpr usize kUiEffectMaxPasses = 16;
     inline constexpr usize kUiEffectMaxParameterBytes = 80;
+    inline constexpr usize kUiEffectMaxStorageBytes = 1024 * 1024;
 
     /// Checks `effect` for mistakes that would otherwise show up as a black rectangle: an empty pass list, a shader without a
     /// path, an input naming a pass that has not run yet, an out-of-range scale or mip count, parameters that are not a whole
@@ -316,6 +321,12 @@ namespace SFT::UI {
             }
             if (pass.parameters.size() > kUiEffectMaxParameterBytes) {
                 return problem(std::format("{} has {} parameter bytes; the limit is {}.", where, pass.parameters.size(), kUiEffectMaxParameterBytes));
+            }
+            if (pass.storage.size() % 16 != 0) {
+                return problem(std::format("{} has {} storage bytes; they must be a multiple of 16.", where, pass.storage.size()));
+            }
+            if (pass.storage.size() > kUiEffectMaxStorageBytes) {
+                return problem(std::format("{} has {} storage bytes; the limit is {}.", where, pass.storage.size(), kUiEffectMaxStorageBytes));
             }
         }
         return std::nullopt;

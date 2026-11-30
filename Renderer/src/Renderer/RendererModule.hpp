@@ -1903,6 +1903,22 @@ namespace SFT::Renderer {
             u32 push_constant_size = 0;
             /// Bindings of `extraTexture0..N`, in order.
             std::vector<u32> extra_bindings;
+            /// Binding of the optional read-only `StructuredBuffer<float4> effectData` (`CustomPostProcessEffect::storage_data`).
+            bool has_storage = false;
+            u32 storage_binding = 0;
+        };
+
+        /// One uploaded `CustomPostProcessEffect::storage_data` block. Identical bytes reuse the same buffer (a static gradient uploads
+        /// once); a block nobody asked for in a long while is destroyed, by which time every frame that could read it has finished.
+        struct EffectStorageBuffer {
+            u64 hash = 0;
+            std::vector<std::byte> bytes;
+            RHI::BufferHandle buffer{};
+            u64 last_used = 0;
+        };
+        struct EffectStorageCache {
+            std::vector<EffectStorageBuffer> entries;
+            u64 tick = 0;
         };
 
         struct SpectralIntegratorViews {
@@ -2989,6 +3005,9 @@ namespace SFT::Renderer {
                                                                       const CustomPostProcessEffect &effect,
                                                                       vector<RHI::BindGroupHandle> &transient_bind_groups,
                                                                       span<const RHI::TextureViewHandle> extra_views = {});
+        /// A device buffer holding `bytes`, shared between requests with identical content (`CustomPostProcessEffect::storage_data`).
+        [[nodiscard]] Core::RendererExpected<RHI::BufferHandle> acquire_effect_storage_buffer(RHI::RhiDevice &device,
+                                                                                              std::span<const std::byte> bytes);
         /// Destroys the custom post process resources identified by the supplied parameters.
         ///
         /// @note This function does not throw exceptions.
@@ -3667,6 +3686,7 @@ namespace SFT::Renderer {
 
         Async::Mutex<std::unordered_map<u64, vector<DepthOnlyPipelineVariant>>> depth_only_pipeline_variants_;
         Async::Mutex<vector<CustomPostProcessResources>> custom_post_process_resources_;
+        Async::Mutex<EffectStorageCache> effect_storage_cache_;
         Async::Mutex<vector<CustomComputeEffectResources>> custom_compute_effect_resources_;
         Async::Mutex<vector<ComputeKernelResource>> compute_kernels_;
         Async::Mutex<SpectralPathTracingResources> spectral_path_tracing_;

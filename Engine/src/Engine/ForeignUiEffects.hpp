@@ -91,6 +91,77 @@ namespace SFT::Engine {
         std::vector<ForeignUiGradientStop> stops;
     };
 
+    /// One stop of the gradient maker (`ForeignUiGradientSpec`): its place, and how the gradient travels from it to the next stop.
+    /// Space and hue carry `UI::ColorSpace` / `UI::HueInterpolation` values; `easing` a `UI::Effects::GradientEasing`.
+    struct ForeignUiGradientStopEx {
+        f32 color[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+        f32 position = 0.0f;
+        u32 space = 0;
+        /// When set, the stretch to the next stop mixes in `interpolation_space` / `interpolation_hue` instead of the gradient's own.
+        bool has_interpolation = false;
+        u32 interpolation_space = 10;
+        u32 interpolation_hue = 0;
+        u32 easing = 0;
+        /// Control points (x1, y1, x2, y2) of the cubic-bezier easing.
+        f32 bezier[4] = {0.25f, 0.1f, 0.25f, 1.0f};
+        /// Where the halfway color of the stretch sits, 0..1 (0.5 = the plain middle).
+        f32 midpoint = 0.5f;
+    };
+
+    /// A node of a point-based gradient (bilinear corner, triangle vertex, freeform point, mesh intersection).
+    struct ForeignUiGradientNode {
+        f32 color[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+        u32 space = 0;
+        f32 position[2] = {0.5f, 0.5f};
+        bool has_tangent_u = false;
+        f32 tangent_u[2] = {0.0f, 0.0f};
+        bool has_tangent_v = false;
+        f32 tangent_v[2] = {0.0f, 0.0f};
+    };
+
+    /// The gradient maker (`UI::Effects::Gradient`) with every shape and option. `shape` is a `UI::Effects::GradientShape`.
+    struct ForeignUiGradientSpec {
+        u32 shape = 0;
+        u32 spread = 0;
+        u32 interpolation_space = 10;
+        u32 interpolation_hue = 0;
+        /// Linear / reflected: the angle; conic: the start angle.
+        f32 angle = 0.0f;
+        f32 center[2] = {0.5f, 0.5f};
+        /// Radial and spiral: a fraction of the longer side.
+        f32 radius = 0.5f;
+        /// Elliptical, diamond, square: radii as fractions of width and height.
+        f32 radii[2] = {0.5f, 0.5f};
+        /// Elliptical, diamond, square: the turn; spiral: the start angle.
+        f32 rotation = 0.0f;
+        /// Linear and reflected: use `start` and `end` (0..1 across the element) instead of the angle.
+        bool two_point = false;
+        f32 start[2] = {0.0f, 0.5f};
+        f32 end[2] = {1.0f, 0.5f};
+        /// Freeform: inverse-distance power and epsilon.
+        f32 power = 2.0f;
+        f32 epsilon = 1.0e-4f;
+        /// Mesh: the grid size (the nodes are row-major).
+        u32 mesh_rows = 0;
+        u32 mesh_columns = 0;
+        /// Shaped: the distance in pixels that reaches the last stop (0 = half the shorter side) and the largest element size expected.
+        f32 reach_px = 0.0f;
+        u32 max_size_px = 1024;
+        /// Spiral direction.
+        bool clockwise = true;
+        bool alpha_only = false;
+        f32 dither = 0.0f;
+        /// A `UI::Effects::GradientNoiseKind` (0 none) and its settings.
+        u32 noise_kind = 0;
+        f32 noise_scale = 4.0f;
+        f32 noise_amplitude = 0.1f;
+        u32 noise_octaves = 1;
+        u32 noise_seed = 0;
+        bool noise_warp = false;
+        std::vector<ForeignUiGradientStopEx> stops;
+        std::vector<ForeignUiGradientNode> nodes;
+    };
+
     /// Applied on top of any effect, library or custom. Values match `UI::UiEffectBlend` for `composite`: 0 normal, 1 additive,
     /// 2 multiply, 3 replace.
     struct ForeignUiEffectOptions {
@@ -149,6 +220,10 @@ namespace SFT::Engine {
     /// Builds a library effect. Fails for an unknown kind or space, or a gradient with no stops.
     [[nodiscard]] ForeignUiResult<ForeignUiEffectId> create_foreign_ui_effect(const ForeignUiEffectSpec &spec,
                                                                               const ForeignUiEffectOptions &options = {});
+    /// Builds a gradient with the gradient maker. Fails for an unknown shape, space, easing or noise kind, or a gradient the maker reports a
+    /// problem with (no stops, a mesh with the wrong node count, ...).
+    [[nodiscard]] ForeignUiResult<ForeignUiEffectId> create_foreign_ui_gradient(const ForeignUiGradientSpec &spec,
+                                                                                const ForeignUiEffectOptions &options = {});
     /// Starts an effect with no passes, for `add_foreign_ui_effect_pass`.
     [[nodiscard]] ForeignUiResult<ForeignUiEffectId> create_custom_foreign_ui_effect(std::string_view name, const ForeignUiEffectOptions &options = {});
     [[nodiscard]] ForeignUiResult<void> add_foreign_ui_effect_pass(ForeignUiEffectId effect, const ForeignUiEffectPass &pass);

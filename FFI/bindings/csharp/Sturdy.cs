@@ -9,7 +9,7 @@ using System.Runtime.InteropServices;
 
 namespace Sturdy
 {
-    public static class AbiVersion { public const uint Major = 0; public const uint Minor = 48; }
+    public static class AbiVersion { public const uint Major = 0; public const uint Minor = 49; }
 
     /// Matches `RHI::AccelerationStructureCopyMode`.
     public enum SturdyAccelerationStructureCopyMode : int
@@ -1328,6 +1328,55 @@ namespace Sturdy
         STURDY_UI_EFFECT_CLIP_POLYGON = 17,
         STURDY_UI_EFFECT_MASK_LINEAR = 18,
         STURDY_UI_EFFECT_MASK_IMAGE = 19,
+    }
+
+    /// How the progress between two stops is shaped before the colors are mixed.
+    public enum SturdyUiGradientEasing : int
+    {
+        STURDY_UI_GRADIENT_EASE_LINEAR = 0,
+        STURDY_UI_GRADIENT_EASE_SMOOTHSTEP = 1,
+        STURDY_UI_GRADIENT_EASE_SINE = 2,
+        STURDY_UI_GRADIENT_EASE_CUBIC = 3,
+        STURDY_UI_GRADIENT_EASE_CUBIC_BEZIER = 4,
+        STURDY_UI_GRADIENT_EASE_STEP = 5,
+        STURDY_UI_GRADIENT_EASE_CUBIC_IN = 6,
+        STURDY_UI_GRADIENT_EASE_CUBIC_OUT = 7,
+    }
+
+    /// Procedural noise that perturbs a gradient.
+    public enum SturdyUiGradientNoiseKind : int
+    {
+        STURDY_UI_GRADIENT_NOISE_NONE = 0,
+        STURDY_UI_GRADIENT_NOISE_VALUE = 1,
+        STURDY_UI_GRADIENT_NOISE_PERLIN = 2,
+        STURDY_UI_GRADIENT_NOISE_SIMPLEX = 3,
+    }
+
+    /// The shape of a gradient built with `sturdy_ui_gradient_create`.
+    public enum SturdyUiGradientShape : int
+    {
+        STURDY_UI_GRADIENT_LINEAR = 0,
+        STURDY_UI_GRADIENT_LINEAR_REFLECTED = 1,
+        STURDY_UI_GRADIENT_RADIAL = 2,
+        STURDY_UI_GRADIENT_ELLIPTICAL = 3,
+        STURDY_UI_GRADIENT_CONIC = 4,
+        STURDY_UI_GRADIENT_DIAMOND = 5,
+        STURDY_UI_GRADIENT_SQUARE = 6,
+        STURDY_UI_GRADIENT_SPIRAL_CW = 7,
+        STURDY_UI_GRADIENT_SPIRAL_CCW = 8,
+        STURDY_UI_GRADIENT_BILINEAR = 9,
+        STURDY_UI_GRADIENT_BARYCENTRIC = 10,
+        STURDY_UI_GRADIENT_FREEFORM = 11,
+        STURDY_UI_GRADIENT_MESH = 12,
+        STURDY_UI_GRADIENT_SHAPED = 13,
+    }
+
+    /// What happens past the ends of the gradient.
+    public enum SturdyUiGradientSpread : int
+    {
+        STURDY_UI_GRADIENT_SPREAD_PAD = 0,
+        STURDY_UI_GRADIENT_SPREAD_REPEAT = 1,
+        STURDY_UI_GRADIENT_SPREAD_REFLECT = 2,
     }
 
     public enum SturdyUiGraphBarStackMode : int
@@ -4877,7 +4926,57 @@ namespace Sturdy
         public SturdyUiEffect clip_path;
     }
 
-    /// One color stop of a gradient. A gradient takes up to three stops, in ascending position.
+    /// Describes a gradient for `sturdy_ui_gradient_create`. Initialize with `sturdy_ui_gradient_desc_init`.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyUiGradientDesc
+    {
+        public uint struct_size;
+        public SturdyUiGradientShape shape;
+        public SturdyUiGradientSpread spread;
+        public SturdyUiColorSpace interpolation_space;
+        public SturdyUiHueMethod interpolation_hue;
+        public float angle;
+        public fixed float center[2];
+        public float radius;
+        public fixed float radii[2];
+        public float rotation;
+        public byte two_point;
+        public fixed float start[2];
+        public fixed float end[2];
+        public float power;
+        public float epsilon;
+        public uint mesh_rows;
+        public uint mesh_columns;
+        public float reach_px;
+        public uint max_size_px;
+        public byte alpha_only;
+        public float dither;
+        public SturdyUiGradientNoiseKind noise_kind;
+        public float noise_scale;
+        public float noise_amplitude;
+        public uint noise_octaves;
+        public uint noise_seed;
+        public byte noise_warp;
+        public SturdyUiGradientStopEx* stops;
+        public uint stop_count;
+        public SturdyUiGradientNode* nodes;
+        public uint node_count;
+    }
+
+    /// A color point of a bilinear, barycentric, freeform or mesh gradient.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyUiGradientNode
+    {
+        public fixed float color[4];
+        public SturdyUiColorSpace space;
+        public fixed float position[2];
+        public byte has_tangent_u;
+        public fixed float tangent_u[2];
+        public byte has_tangent_v;
+        public fixed float tangent_v[2];
+    }
+
+    /// One color stop of a gradient, any number of them, in ascending position. (`sturdy_ui_gradient_create` builds the same gradients with every shape and per-stop easing.)
     [StructLayout(LayoutKind.Sequential)]
     public unsafe struct SturdyUiGradientStop
     {
@@ -4887,6 +4986,21 @@ namespace Sturdy
         public byte has_toward_next;
         public SturdyUiColorSpace toward_space;
         public SturdyUiHueMethod toward_hue;
+    }
+
+    /// One stop of a gradient made with `sturdy_ui_gradient_create`: where it is, and how the gradient travels from it to the next stop. Any number of stops, in any order (they are sorted by position).
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyUiGradientStopEx
+    {
+        public fixed float color[4];
+        public float position;
+        public SturdyUiColorSpace space;
+        public byte has_interpolation;
+        public SturdyUiColorSpace interpolation_space;
+        public SturdyUiHueMethod interpolation_hue;
+        public SturdyUiGradientEasing easing;
+        public fixed float bezier[4];
+        public float midpoint;
     }
 
     /// One axis's configuration for `sturdy_ui_graph_draw`.
@@ -9502,6 +9616,19 @@ namespace Sturdy
         /// Reports `STURDY_ERROR_INVALID_ARGUMENT` if nothing is open, rather than unbalancing the tree.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_ui_end_element(SturdyEngine engine);
+
+        /// Builds a gradient with every shape, any number of stops, and per-stop position, color space, easing and midpoint. `options` may be null.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_ui_gradient_create(SturdyUiGradientDesc* desc, SturdyUiEffectOptions* options, SturdyUiEffect* out_effect);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_ui_gradient_desc_init(SturdyUiGradientDesc* desc);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_ui_gradient_node_init(SturdyUiGradientNode* node);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_ui_gradient_stop_init(SturdyUiGradientStopEx* stop);
 
         /// Fills an axis config with defaults: linear scale, autoscaled, 6 target ticks, gridlines on.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]

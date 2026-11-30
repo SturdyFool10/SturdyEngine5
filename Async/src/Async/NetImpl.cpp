@@ -6,7 +6,9 @@
 #include <Async/NetCore.hpp>
 #include <Async/NetUdp.hpp>
 
+#if !defined(_WIN32)
 #include <unistd.h>
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -216,7 +218,9 @@ namespace SFT::Async {
                                 ec = ring_error(result);
                             } else {
                                 socket.assign(protocol, result, ec); // adopts the descriptor, closing it on failure
+#if !defined(_WIN32) // io_uring completions only exist on Linux
                                 if (ec) ::close(result);
+#endif
                             }
                             self->handle_accept(ec, std::move(socket));
                         });

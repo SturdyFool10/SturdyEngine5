@@ -90,6 +90,87 @@ int main() {
         check(sturdy_ui_effect_create(&desc, nullptr, &effect) == STURDY_ERROR_INVALID_ARGUMENT, "stop_count with null stops is refused");
     }
 
+    // -- The gradient maker: every shape, any number of stops, per-stop easing and interpolation, node counts checked. --
+    {
+        SturdyUiGradientDesc desc;
+        check(sturdy_ui_gradient_desc_init(&desc) == STURDY_OK, "gradient desc_init");
+        SturdyUiEffect effect{};
+        check(sturdy_ui_gradient_create(&desc, nullptr, &effect) == STURDY_ERROR_INVALID_ARGUMENT, "a ramp gradient without stops is refused");
+
+        SturdyUiGradientStopEx stops[6]{};
+        for (int i = 0; i < 6; ++i) {
+            check(sturdy_ui_gradient_stop_init(&stops[i]) == STURDY_OK, "gradient stop_init");
+            stops[i].position = static_cast<float>(i) / 5.0f;
+            stops[i].color[0] = static_cast<float>(i) / 5.0f;
+        }
+        stops[1].easing = STURDY_UI_GRADIENT_EASE_SMOOTHSTEP;
+        stops[2].has_interpolation = STURDY_TRUE;
+        stops[2].interpolation_space = STURDY_UI_COLOR_SPACE_OKLCH;
+        stops[2].interpolation_hue = STURDY_UI_HUE_LONGER;
+        stops[3].midpoint = 0.3f;
+        desc.stops = stops;
+        desc.stop_count = 6;
+        const SturdyUiGradientShape ramp_shapes[] = {STURDY_UI_GRADIENT_LINEAR,     STURDY_UI_GRADIENT_LINEAR_REFLECTED, STURDY_UI_GRADIENT_RADIAL,
+                                                      STURDY_UI_GRADIENT_ELLIPTICAL, STURDY_UI_GRADIENT_CONIC,            STURDY_UI_GRADIENT_DIAMOND,
+                                                      STURDY_UI_GRADIENT_SQUARE,     STURDY_UI_GRADIENT_SPIRAL_CW,        STURDY_UI_GRADIENT_SPIRAL_CCW,
+                                                      STURDY_UI_GRADIENT_SHAPED};
+        for (const SturdyUiGradientShape shape : ramp_shapes) {
+            desc.shape = shape;
+            check(sturdy_ui_gradient_create(&desc, nullptr, &effect) == STURDY_OK, "a six-stop gradient of every ramp shape is accepted");
+            check(sturdy_ui_effect_release(effect) == STURDY_OK, "release the ramp gradient");
+        }
+        desc.spread = STURDY_UI_GRADIENT_SPREAD_REFLECT;
+        desc.noise_kind = STURDY_UI_GRADIENT_NOISE_PERLIN;
+        desc.alpha_only = STURDY_TRUE;
+        desc.dither = 1.0f;
+        check(sturdy_ui_gradient_create(&desc, nullptr, &effect) == STURDY_OK, "spread, noise, dither and alpha-only are accepted");
+        check(sturdy_ui_effect_release(effect) == STURDY_OK, "release the noisy gradient");
+
+        desc.spread = static_cast<SturdyUiGradientSpread>(9);
+        check(sturdy_ui_gradient_create(&desc, nullptr, &effect) == STURDY_ERROR_INVALID_ARGUMENT, "an unknown spread mode is refused");
+        desc.spread = STURDY_UI_GRADIENT_SPREAD_PAD;
+        desc.shape = static_cast<SturdyUiGradientShape>(99);
+        check(sturdy_ui_gradient_create(&desc, nullptr, &effect) == STURDY_ERROR_INVALID_ARGUMENT, "an unknown shape is refused");
+        desc.shape = STURDY_UI_GRADIENT_LINEAR;
+        stops[0].easing = static_cast<SturdyUiGradientEasing>(99);
+        check(sturdy_ui_gradient_create(&desc, nullptr, &effect) == STURDY_ERROR_INVALID_ARGUMENT, "an unknown easing is refused");
+        stops[0].easing = STURDY_UI_GRADIENT_EASE_LINEAR;
+        desc.noise_kind = STURDY_UI_GRADIENT_NOISE_NONE;
+
+        // Point-based shapes take nodes, not stops, and the count must fit.
+        SturdyUiGradientNode nodes[4]{};
+        for (int i = 0; i < 4; ++i) {
+            check(sturdy_ui_gradient_node_init(&nodes[i]) == STURDY_OK, "gradient node_init");
+            nodes[i].position[0] = static_cast<float>(i % 2);
+            nodes[i].position[1] = static_cast<float>(i / 2);
+            nodes[i].color[1] = static_cast<float>(i) / 3.0f;
+        }
+        desc.stops = nullptr;
+        desc.stop_count = 0;
+        desc.nodes = nodes;
+        desc.node_count = 4;
+        desc.shape = STURDY_UI_GRADIENT_BILINEAR;
+        check(sturdy_ui_gradient_create(&desc, nullptr, &effect) == STURDY_OK, "a four-corner gradient is accepted");
+        check(sturdy_ui_effect_release(effect) == STURDY_OK, "release the bilinear gradient");
+        desc.shape = STURDY_UI_GRADIENT_FREEFORM;
+        check(sturdy_ui_gradient_create(&desc, nullptr, &effect) == STURDY_OK, "a freeform gradient of four points is accepted");
+        check(sturdy_ui_effect_release(effect) == STURDY_OK, "release the freeform gradient");
+        desc.shape = STURDY_UI_GRADIENT_MESH;
+        desc.mesh_rows = 2;
+        desc.mesh_columns = 2;
+        check(sturdy_ui_gradient_create(&desc, nullptr, &effect) == STURDY_OK, "a 2x2 mesh is accepted");
+        check(sturdy_ui_effect_release(effect) == STURDY_OK, "release the mesh");
+        desc.mesh_columns = 3;
+        check(sturdy_ui_gradient_create(&desc, nullptr, &effect) == STURDY_ERROR_INVALID_ARGUMENT, "a mesh with the wrong node count is refused");
+        desc.shape = STURDY_UI_GRADIENT_BARYCENTRIC;
+        check(sturdy_ui_gradient_create(&desc, nullptr, &effect) == STURDY_ERROR_INVALID_ARGUMENT, "a triangle gradient with four nodes is refused");
+        desc.node_count = 3;
+        check(sturdy_ui_gradient_create(&desc, nullptr, &effect) == STURDY_OK, "a triangle gradient with three nodes is accepted");
+        check(sturdy_ui_effect_release(effect) == STURDY_OK, "release the triangle gradient");
+        desc.nodes = nullptr;
+        check(sturdy_ui_gradient_create(&desc, nullptr, &effect) == STURDY_ERROR_INVALID_ARGUMENT, "node_count with null nodes is refused");
+    }
+
     // -- Clip polygons and image masks have their own requirements. --
     {
         SturdyUiEffectDesc desc;

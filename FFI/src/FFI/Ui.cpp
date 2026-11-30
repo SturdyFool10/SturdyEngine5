@@ -404,6 +404,164 @@ SturdyResult STURDY_ABI_CALL sturdy_ui_effect_create(const SturdyUiEffectDesc *d
     });
 }
 
+SturdyResult STURDY_ABI_CALL sturdy_ui_gradient_stop_init(SturdyUiGradientStopEx *stop) {
+    return guarded([&]() -> SturdyResult {
+        if (stop == nullptr) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "stop must not be null");
+        }
+        *stop = SturdyUiGradientStopEx{};
+        for (float &c : stop->color) {
+            c = 1.0f;
+        }
+        stop->space = STURDY_UI_COLOR_SPACE_SRGB;
+        stop->interpolation_space = STURDY_UI_COLOR_SPACE_OKLAB;
+        stop->interpolation_hue = STURDY_UI_HUE_SHORTER;
+        stop->easing = STURDY_UI_GRADIENT_EASE_LINEAR;
+        stop->bezier[0] = 0.25f;
+        stop->bezier[1] = 0.1f;
+        stop->bezier[2] = 0.25f;
+        stop->bezier[3] = 1.0f;
+        stop->midpoint = 0.5f;
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_ui_gradient_node_init(SturdyUiGradientNode *node) {
+    return guarded([&]() -> SturdyResult {
+        if (node == nullptr) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "node must not be null");
+        }
+        *node = SturdyUiGradientNode{};
+        for (float &c : node->color) {
+            c = 1.0f;
+        }
+        node->space = STURDY_UI_COLOR_SPACE_SRGB;
+        node->position[0] = 0.5f;
+        node->position[1] = 0.5f;
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_ui_gradient_desc_init(SturdyUiGradientDesc *desc) {
+    return guarded([&]() -> SturdyResult {
+        if (desc == nullptr) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "desc must not be null");
+        }
+        *desc = SturdyUiGradientDesc{};
+        desc->struct_size = static_cast<uint32_t>(sizeof(SturdyUiGradientDesc));
+        desc->shape = STURDY_UI_GRADIENT_LINEAR;
+        desc->spread = STURDY_UI_GRADIENT_SPREAD_PAD;
+        desc->interpolation_space = STURDY_UI_COLOR_SPACE_OKLAB;
+        desc->interpolation_hue = STURDY_UI_HUE_SHORTER;
+        desc->center[0] = 0.5f;
+        desc->center[1] = 0.5f;
+        desc->radius = 0.5f;
+        desc->radii[0] = 0.5f;
+        desc->radii[1] = 0.5f;
+        desc->start[0] = 0.0f;
+        desc->start[1] = 0.5f;
+        desc->end[0] = 1.0f;
+        desc->end[1] = 0.5f;
+        desc->power = 2.0f;
+        desc->epsilon = 1.0e-4f;
+        desc->max_size_px = 1024;
+        desc->noise_scale = 4.0f;
+        desc->noise_amplitude = 0.1f;
+        desc->noise_octaves = 1;
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_ui_gradient_create(const SturdyUiGradientDesc *desc,
+                                                       const SturdyUiEffectOptions *options,
+                                                       SturdyUiEffect *out_effect) {
+    return guarded([&]() -> SturdyResult {
+        if (desc == nullptr || out_effect == nullptr) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "desc and output pointer must not be null");
+        }
+        if (desc->struct_size != sizeof(SturdyUiGradientDesc)) {
+            return set_error(STURDY_ERROR_UNSUPPORTED_STRUCT_SIZE, "SturdyUiGradientDesc size does not match this engine build");
+        }
+        if (const SturdyResult checked = check_options_size(options); checked != STURDY_OK) {
+            return checked;
+        }
+        if (desc->stop_count > 0 && desc->stops == nullptr) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "stop_count is set but stops is null");
+        }
+        if (desc->node_count > 0 && desc->nodes == nullptr) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "node_count is set but nodes is null");
+        }
+        E::ForeignUiGradientSpec spec;
+        spec.shape = static_cast<uint32_t>(desc->shape);
+        spec.spread = static_cast<uint32_t>(desc->spread);
+        spec.interpolation_space = static_cast<uint32_t>(desc->interpolation_space);
+        spec.interpolation_hue = static_cast<uint32_t>(desc->interpolation_hue);
+        spec.angle = desc->angle;
+        spec.radius = desc->radius;
+        spec.rotation = desc->rotation;
+        spec.two_point = desc->two_point != 0;
+        spec.power = desc->power;
+        spec.epsilon = desc->epsilon;
+        spec.mesh_rows = desc->mesh_rows;
+        spec.mesh_columns = desc->mesh_columns;
+        spec.reach_px = desc->reach_px;
+        spec.max_size_px = desc->max_size_px;
+        spec.clockwise = desc->shape != STURDY_UI_GRADIENT_SPIRAL_CCW;
+        spec.alpha_only = desc->alpha_only != 0;
+        spec.dither = desc->dither;
+        spec.noise_kind = static_cast<uint32_t>(desc->noise_kind);
+        spec.noise_scale = desc->noise_scale;
+        spec.noise_amplitude = desc->noise_amplitude;
+        spec.noise_octaves = desc->noise_octaves;
+        spec.noise_seed = desc->noise_seed;
+        spec.noise_warp = desc->noise_warp != 0;
+        for (int i = 0; i < 2; ++i) {
+            spec.center[i] = desc->center[i];
+            spec.radii[i] = desc->radii[i];
+            spec.start[i] = desc->start[i];
+            spec.end[i] = desc->end[i];
+        }
+        for (uint32_t i = 0; i < desc->stop_count; ++i) {
+            const SturdyUiGradientStopEx &stop = desc->stops[i];
+            E::ForeignUiGradientStopEx out;
+            for (int c = 0; c < 4; ++c) {
+                out.color[c] = stop.color[c];
+                out.bezier[c] = stop.bezier[c];
+            }
+            out.position = stop.position;
+            out.space = static_cast<uint32_t>(stop.space);
+            out.has_interpolation = stop.has_interpolation != 0;
+            out.interpolation_space = static_cast<uint32_t>(stop.interpolation_space);
+            out.interpolation_hue = static_cast<uint32_t>(stop.interpolation_hue);
+            out.easing = static_cast<uint32_t>(stop.easing);
+            out.midpoint = stop.midpoint;
+            spec.stops.push_back(out);
+        }
+        for (uint32_t i = 0; i < desc->node_count; ++i) {
+            const SturdyUiGradientNode &node = desc->nodes[i];
+            E::ForeignUiGradientNode out;
+            for (int c = 0; c < 4; ++c) {
+                out.color[c] = node.color[c];
+            }
+            out.space = static_cast<uint32_t>(node.space);
+            for (int c = 0; c < 2; ++c) {
+                out.position[c] = node.position[c];
+                out.tangent_u[c] = node.tangent_u[c];
+                out.tangent_v[c] = node.tangent_v[c];
+            }
+            out.has_tangent_u = node.has_tangent_u != 0;
+            out.has_tangent_v = node.has_tangent_v != 0;
+            spec.nodes.push_back(out);
+        }
+        const auto created = E::create_foreign_ui_gradient(spec, to_effect_options(options));
+        if (!created) {
+            return to_result(created.error());
+        }
+        out_effect->id = *created;
+        return STURDY_OK;
+    });
+}
+
 SturdyResult STURDY_ABI_CALL sturdy_ui_effect_create_custom(const char *name,
                                                             const SturdyUiEffectOptions *options,
                                                             SturdyUiEffect *out_effect) {

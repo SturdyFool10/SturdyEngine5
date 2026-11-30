@@ -289,6 +289,10 @@ extern \"C\" const char *sturdy_@_sturdy_version_symbol@_version(void) { return 
       add_library("${package_name}" STATIC ${_all_sources})
     endif()
 
+    if(APPLE)
+      target_compile_options("${package_name}" PRIVATE "$<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>")
+    endif()
+
     # Only module mode (cmake/SturdyModules.cmake) has module interface or import translation units, and only for the packages it converts.
     # Everywhere else the P1689 pre-scan stays off: it cannot discover anything, and on Ninja it adds avoidable dyndep state to the build.
     set(_sturdy_package_scan_for_modules OFF)

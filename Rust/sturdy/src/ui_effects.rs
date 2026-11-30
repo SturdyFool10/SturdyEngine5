@@ -126,7 +126,7 @@ impl EffectOptions {
     }
 }
 
-/// One color stop of a gradient (two or three, ascending by position).
+/// One color stop of a gradient (any number, ascending by position; see [`crate::ui_gradient::Gradient`] for every shape and per-stop easing).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GradientStop {
     /// Straight alpha, components in `space`.
@@ -374,6 +374,11 @@ impl UiEffect {
         outcome(ffi::ui_effect_create(&spec, &options.to_ffi())).map(|id| Self(Arc::new(EffectHandle(id))))
     }
 
+    /// Builds a gradient-maker effect (see [`crate::ui_gradient::Gradient`]).
+    pub(crate) fn from_gradient(spec: ffi::UiGradientSpec, options: EffectOptions) -> Result<Self, String> {
+        outcome(ffi::ui_effect_create_gradient(&spec, &options.to_ffi())).map(|id| Self(Arc::new(EffectHandle(id))))
+    }
+
     fn library(kind: u32, values: &[f32], color: glam::Vec4, space: ColorSpace) -> Result<Self, String> {
         let mut v = [0.0f32; 16];
         v[..values.len()].copy_from_slice(values);
@@ -476,8 +481,8 @@ impl UiEffect {
         )
     }
 
-    /// A linear gradient across the element (CSS `linear-gradient`); `angle_radians` 0 runs left to right and grows clockwise. Two or
-    /// three stops. The element's own background is the shape it fills.
+    /// A linear gradient across the element (CSS `linear-gradient`); `angle_radians` 0 runs left to right and grows clockwise. Any
+    /// number of stops. The element's own background is the shape it fills.
     pub fn linear_gradient(angle_radians: f32, stops: &[GradientStop], interpolation: Interpolation) -> Result<Self, String> {
         Self::gradient(10, &[angle_radians], stops, interpolation)
     }

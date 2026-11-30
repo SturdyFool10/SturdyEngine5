@@ -1059,6 +1059,19 @@ impl<'a> Ui<'a> {
         self.stroke_paths(desc, &[StrokePath { points: points.to_vec(), style }])
     }
 
+    /// Draws one polyline whose color is `gradient` (along or across the stroke, any number of stops) instead of `style.color`.
+    /// Returns `false` for a gradient with no stops.
+    pub fn stroke_gradient_polyline(
+        &mut self,
+        desc: &ElementDesc,
+        points: &[glam::Vec2],
+        style: StrokeStyle,
+        gradient: &StrokeGradient,
+    ) -> bool {
+        let path = StrokePath { points: points.to_vec(), style }.to_ffi();
+        ffi::ui_stroke_gradient_path(&desc.to_ffi(), &path, &gradient.to_ffi())
+    }
+
     /// Draws filled (optionally rounded) rects as one leaf element; positions are element-local.
     pub fn fill_quads(&mut self, desc: &ElementDesc, quads: &[FillQuad]) -> bool {
         let converted: Vec<ffi::UiFillQuad> = quads.iter().map(|q| q.to_ffi()).collect();
@@ -1373,6 +1386,58 @@ impl StrokeStyle {
             join: self.join,
             snap_to_pixel_grid: self.snap_to_pixel_grid,
             glow_intensity: self.glow_intensity,
+        }
+    }
+}
+
+/// Where a [`StrokeGradient`] runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum StrokeGradientMode {
+    /// Down the path's own length (a fading tail, a progress ring).
+    #[default]
+    Along,
+    /// From the stroke's left edge to its right edge, relative to the direction of travel (tubes, neon lines).
+    Across,
+}
+
+/// A color ramp for [`Ui::stroke_gradient_polyline`]: any number of stops, mixed in `interpolation`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StrokeGradient {
+    pub mode: StrokeGradientMode,
+    /// `(color, position)`: straight alpha, components in `space`; position 0..1 along the ramp.
+    pub stops: Vec<(glam::Vec4, f32)>,
+    /// The space the stop colors are written in (and, with `interpolation`, mixed in).
+    pub space: crate::ui_effects::ColorSpace,
+    pub interpolation: crate::ui_effects::Interpolation,
+    /// `Along`: the arc length in pixels the ramp spans; 0 = the whole path.
+    pub length_px: f32,
+    /// `Along`: start the ramp over when it reaches 1, instead of holding the last color.
+    pub repeat: bool,
+}
+
+impl StrokeGradient {
+    /// Stops written in sRGB, mixed in Oklab, spanning the whole path.
+    pub fn new(mode: StrokeGradientMode, stops: Vec<(glam::Vec4, f32)>) -> Self {
+        Self {
+            mode,
+            stops,
+            space: crate::ui_effects::ColorSpace::Srgb,
+            interpolation: crate::ui_effects::Interpolation::default(),
+            length_px: 0.0,
+            repeat: false,
+        }
+    }
+
+    fn to_ffi(&self) -> ffi::UiStrokeGradient {
+        ffi::UiStrokeGradient {
+            mode: if self.mode == StrokeGradientMode::Along { 1 } else { 2 },
+            colors: self.stops.iter().flat_map(|(c, _)| [c.x, c.y, c.z, c.w]).collect(),
+            positions: self.stops.iter().map(|(_, p)| *p).collect(),
+            space: self.space as u32,
+            interpolation_space: self.interpolation.space as u32,
+            hue: self.interpolation.hue as u32,
+            length_px: self.length_px,
+            repeat: self.repeat,
         }
     }
 }

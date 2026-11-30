@@ -46,6 +46,7 @@ namespace sturdy_rs::ui {
     struct UiPointerSnapshot;
     struct UiTextInputSnapshot;
     struct UiStrokePath;
+    struct UiStrokeGradient;
     struct UiFillQuad;
     struct UiSector;
     struct UiCustomShader;
@@ -56,6 +57,9 @@ namespace sturdy_rs::ui {
     struct UiDockEvents;
     struct UiEffectOutcome;
     struct UiEffectSpec;
+    struct UiGradientStop;
+    struct UiGradientNode;
+    struct UiGradientSpec;
     struct UiEffectOptions;
     struct UiEffectPassDesc;
     struct UiNodeDesc;
@@ -123,6 +127,7 @@ namespace sturdy_rs::ui {
 
     bool ui_begin_element(const UiElementDesc &desc);
     UiEffectOutcome ui_effect_create(const UiEffectSpec &spec, const UiEffectOptions &options);
+    UiEffectOutcome ui_effect_create_gradient(const UiGradientSpec &spec, const UiEffectOptions &options);
     UiEffectOutcome ui_effect_create_custom(rust::Str name, const UiEffectOptions &options);
     UiEffectOutcome ui_effect_add_pass(std::uint64_t effect, const UiEffectPassDesc &pass);
     UiEffectOutcome ui_effect_set_options(std::uint64_t effect, const UiEffectOptions &options);
@@ -195,6 +200,7 @@ namespace sturdy_rs::ui {
     void ui_clear_focus(rust::Str id);
 
     bool ui_stroke_paths(const UiElementDesc &desc, rust::Slice<const UiStrokePath> paths);
+    bool ui_stroke_gradient_path(const UiElementDesc &desc, const UiStrokePath &path, const UiStrokeGradient &gradient);
     bool ui_fill_quads(const UiElementDesc &desc, rust::Slice<const UiFillQuad> quads);
     bool ui_fill_sectors(const UiElementDesc &desc, rust::Slice<const UiSector> sectors);
     bool ui_begin_custom_element(const UiElementDesc &desc, const UiCustomShader &shader);

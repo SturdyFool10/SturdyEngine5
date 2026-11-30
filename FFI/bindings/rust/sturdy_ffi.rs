@@ -9,7 +9,7 @@
 use core::ffi::{c_char, c_void};
 
 pub const ABI_VERSION_MAJOR: u32 = 0;
-pub const ABI_VERSION_MINOR: u32 = 48;
+pub const ABI_VERSION_MINOR: u32 = 49;
 
 /// Matches `RHI::AccelerationStructureCopyMode`.
 pub type SturdyAccelerationStructureCopyMode = i32;
@@ -1073,6 +1073,47 @@ pub const STURDY_UI_EFFECT_CLIP_ELLIPSE: SturdyUiEffectKind = 16;
 pub const STURDY_UI_EFFECT_CLIP_POLYGON: SturdyUiEffectKind = 17;
 pub const STURDY_UI_EFFECT_MASK_LINEAR: SturdyUiEffectKind = 18;
 pub const STURDY_UI_EFFECT_MASK_IMAGE: SturdyUiEffectKind = 19;
+
+/// How the progress between two stops is shaped before the colors are mixed.
+pub type SturdyUiGradientEasing = i32;
+pub const STURDY_UI_GRADIENT_EASE_LINEAR: SturdyUiGradientEasing = 0;
+pub const STURDY_UI_GRADIENT_EASE_SMOOTHSTEP: SturdyUiGradientEasing = 1;
+pub const STURDY_UI_GRADIENT_EASE_SINE: SturdyUiGradientEasing = 2;
+pub const STURDY_UI_GRADIENT_EASE_CUBIC: SturdyUiGradientEasing = 3;
+pub const STURDY_UI_GRADIENT_EASE_CUBIC_BEZIER: SturdyUiGradientEasing = 4;
+pub const STURDY_UI_GRADIENT_EASE_STEP: SturdyUiGradientEasing = 5;
+pub const STURDY_UI_GRADIENT_EASE_CUBIC_IN: SturdyUiGradientEasing = 6;
+pub const STURDY_UI_GRADIENT_EASE_CUBIC_OUT: SturdyUiGradientEasing = 7;
+
+/// Procedural noise that perturbs a gradient.
+pub type SturdyUiGradientNoiseKind = i32;
+pub const STURDY_UI_GRADIENT_NOISE_NONE: SturdyUiGradientNoiseKind = 0;
+pub const STURDY_UI_GRADIENT_NOISE_VALUE: SturdyUiGradientNoiseKind = 1;
+pub const STURDY_UI_GRADIENT_NOISE_PERLIN: SturdyUiGradientNoiseKind = 2;
+pub const STURDY_UI_GRADIENT_NOISE_SIMPLEX: SturdyUiGradientNoiseKind = 3;
+
+/// The shape of a gradient built with `sturdy_ui_gradient_create`.
+pub type SturdyUiGradientShape = i32;
+pub const STURDY_UI_GRADIENT_LINEAR: SturdyUiGradientShape = 0;
+pub const STURDY_UI_GRADIENT_LINEAR_REFLECTED: SturdyUiGradientShape = 1;
+pub const STURDY_UI_GRADIENT_RADIAL: SturdyUiGradientShape = 2;
+pub const STURDY_UI_GRADIENT_ELLIPTICAL: SturdyUiGradientShape = 3;
+pub const STURDY_UI_GRADIENT_CONIC: SturdyUiGradientShape = 4;
+pub const STURDY_UI_GRADIENT_DIAMOND: SturdyUiGradientShape = 5;
+pub const STURDY_UI_GRADIENT_SQUARE: SturdyUiGradientShape = 6;
+pub const STURDY_UI_GRADIENT_SPIRAL_CW: SturdyUiGradientShape = 7;
+pub const STURDY_UI_GRADIENT_SPIRAL_CCW: SturdyUiGradientShape = 8;
+pub const STURDY_UI_GRADIENT_BILINEAR: SturdyUiGradientShape = 9;
+pub const STURDY_UI_GRADIENT_BARYCENTRIC: SturdyUiGradientShape = 10;
+pub const STURDY_UI_GRADIENT_FREEFORM: SturdyUiGradientShape = 11;
+pub const STURDY_UI_GRADIENT_MESH: SturdyUiGradientShape = 12;
+pub const STURDY_UI_GRADIENT_SHAPED: SturdyUiGradientShape = 13;
+
+/// What happens past the ends of the gradient.
+pub type SturdyUiGradientSpread = i32;
+pub const STURDY_UI_GRADIENT_SPREAD_PAD: SturdyUiGradientSpread = 0;
+pub const STURDY_UI_GRADIENT_SPREAD_REPEAT: SturdyUiGradientSpread = 1;
+pub const STURDY_UI_GRADIENT_SPREAD_REFLECT: SturdyUiGradientSpread = 2;
 
 pub type SturdyUiGraphBarStackMode = i32;
 pub const STURDY_UI_GRAPH_BAR_GROUPED: SturdyUiGraphBarStackMode = 0;
@@ -8305,7 +8346,109 @@ const _: () = assert!(core::mem::offset_of!(SturdyUiElementExtras, clip_vertical
 const _: () = assert!(core::mem::offset_of!(SturdyUiElementExtras, clip_follow_corners) == 135);
 const _: () = assert!(core::mem::offset_of!(SturdyUiElementExtras, clip_path) == 136);
 
-/// One color stop of a gradient. A gradient takes up to three stops, in ascending position.
+/// Describes a gradient for `sturdy_ui_gradient_create`. Initialize with `sturdy_ui_gradient_desc_init`.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyUiGradientDesc {
+    pub struct_size: u32,
+    pub shape: i32,
+    pub spread: i32,
+    pub interpolation_space: i32,
+    pub interpolation_hue: i32,
+    pub angle: f32,
+    pub center: [f32; 2],
+    pub radius: f32,
+    pub radii: [f32; 2],
+    pub rotation: f32,
+    pub two_point: u8,
+    pub start: [f32; 2],
+    pub end: [f32; 2],
+    pub power: f32,
+    pub epsilon: f32,
+    pub mesh_rows: u32,
+    pub mesh_columns: u32,
+    pub reach_px: f32,
+    pub max_size_px: u32,
+    pub alpha_only: u8,
+    pub dither: f32,
+    pub noise_kind: i32,
+    pub noise_scale: f32,
+    pub noise_amplitude: f32,
+    pub noise_octaves: u32,
+    pub noise_seed: u32,
+    pub noise_warp: u8,
+    pub stops: *const SturdyUiGradientStopEx,
+    pub stop_count: u32,
+    pub nodes: *const SturdyUiGradientNode,
+    pub node_count: u32,
+}
+impl Default for SturdyUiGradientDesc {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyUiGradientDesc>() == 160 && core::mem::align_of::<SturdyUiGradientDesc>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientDesc, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientDesc, shape) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientDesc, spread) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientDesc, interpolation_space) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientDesc, interpolation_hue) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientDesc, angle) == 20);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientDesc, center) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientDesc, radius) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientDesc, radii) == 36);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientDesc, rotation) == 44);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientDesc, two_point) == 48);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientDesc, start) == 52);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientDesc, end) == 60);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientDesc, power) == 68);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientDesc, epsilon) == 72);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientDesc, mesh_rows) == 76);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientDesc, mesh_columns) == 80);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientDesc, reach_px) == 84);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientDesc, max_size_px) == 88);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientDesc, alpha_only) == 92);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientDesc, dither) == 96);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientDesc, noise_kind) == 100);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientDesc, noise_scale) == 104);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientDesc, noise_amplitude) == 108);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientDesc, noise_octaves) == 112);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientDesc, noise_seed) == 116);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientDesc, noise_warp) == 120);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientDesc, stops) == 128);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientDesc, stop_count) == 136);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientDesc, nodes) == 144);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientDesc, node_count) == 152);
+
+/// A color point of a bilinear, barycentric, freeform or mesh gradient.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyUiGradientNode {
+    pub color: [f32; 4],
+    pub space: i32,
+    pub position: [f32; 2],
+    pub has_tangent_u: u8,
+    pub tangent_u: [f32; 2],
+    pub has_tangent_v: u8,
+    pub tangent_v: [f32; 2],
+}
+impl Default for SturdyUiGradientNode {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyUiGradientNode>() == 52 && core::mem::align_of::<SturdyUiGradientNode>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientNode, color) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientNode, space) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientNode, position) == 20);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientNode, has_tangent_u) == 28);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientNode, tangent_u) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientNode, has_tangent_v) == 40);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientNode, tangent_v) == 44);
+
+/// One color stop of a gradient, any number of them, in ascending position. (`sturdy_ui_gradient_create` builds the same gradients with every shape and per-stop easing.)
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct SturdyUiGradientStop {
@@ -8329,6 +8472,37 @@ const _: () = assert!(core::mem::offset_of!(SturdyUiGradientStop, space) == 20);
 const _: () = assert!(core::mem::offset_of!(SturdyUiGradientStop, has_toward_next) == 24);
 const _: () = assert!(core::mem::offset_of!(SturdyUiGradientStop, toward_space) == 28);
 const _: () = assert!(core::mem::offset_of!(SturdyUiGradientStop, toward_hue) == 32);
+
+/// One stop of a gradient made with `sturdy_ui_gradient_create`: where it is, and how the gradient travels from it to the next stop. Any number of stops, in any order (they are sorted by position).
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyUiGradientStopEx {
+    pub color: [f32; 4],
+    pub position: f32,
+    pub space: i32,
+    pub has_interpolation: u8,
+    pub interpolation_space: i32,
+    pub interpolation_hue: i32,
+    pub easing: i32,
+    pub bezier: [f32; 4],
+    pub midpoint: f32,
+}
+impl Default for SturdyUiGradientStopEx {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyUiGradientStopEx>() == 60 && core::mem::align_of::<SturdyUiGradientStopEx>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientStopEx, color) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientStopEx, position) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientStopEx, space) == 20);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientStopEx, has_interpolation) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientStopEx, interpolation_space) == 28);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientStopEx, interpolation_hue) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientStopEx, easing) == 36);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientStopEx, bezier) == 40);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGradientStopEx, midpoint) == 56);
 
 /// One axis's configuration for `sturdy_ui_graph_draw`.
 #[repr(C)]
@@ -11262,6 +11436,11 @@ unsafe extern "C" {
     ///
     /// Reports `STURDY_ERROR_INVALID_ARGUMENT` if nothing is open, rather than unbalancing the tree.
     pub fn sturdy_ui_end_element(engine: SturdyEngine) -> i32;
+    /// Builds a gradient with every shape, any number of stops, and per-stop position, color space, easing and midpoint. `options` may be null.
+    pub fn sturdy_ui_gradient_create(desc: *const SturdyUiGradientDesc, options: *const SturdyUiEffectOptions, out_effect: *mut SturdyUiEffect) -> i32;
+    pub fn sturdy_ui_gradient_desc_init(desc: *mut SturdyUiGradientDesc) -> i32;
+    pub fn sturdy_ui_gradient_node_init(node: *mut SturdyUiGradientNode) -> i32;
+    pub fn sturdy_ui_gradient_stop_init(stop: *mut SturdyUiGradientStopEx) -> i32;
     /// Fills an axis config with defaults: linear scale, autoscaled, 6 target ticks, gridlines on.
     pub fn sturdy_ui_graph_axis_init(axis: *mut SturdyUiGraphAxis) -> i32;
     /// Fills a graph description with defaults: a Line chart with linear, autoscaled axes and the engine's default colors/margins.

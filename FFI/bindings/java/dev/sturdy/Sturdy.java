@@ -18,7 +18,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public final class Sturdy {
     public static final int ABI_MAJOR = 0;
-    public static final int ABI_MINOR = 48;
+    public static final int ABI_MINOR = 49;
 
     private Sturdy() {}
 
@@ -1390,6 +1390,55 @@ public final class Sturdy {
         public static final int STURDY_UI_EFFECT_CLIP_POLYGON = 17;
         public static final int STURDY_UI_EFFECT_MASK_LINEAR = 18;
         public static final int STURDY_UI_EFFECT_MASK_IMAGE = 19;
+    }
+
+    /** How the progress between two stops is shaped before the colors are mixed. */
+    public static final class SturdyUiGradientEasing {
+        private SturdyUiGradientEasing() {}
+        public static final int STURDY_UI_GRADIENT_EASE_LINEAR = 0;
+        public static final int STURDY_UI_GRADIENT_EASE_SMOOTHSTEP = 1;
+        public static final int STURDY_UI_GRADIENT_EASE_SINE = 2;
+        public static final int STURDY_UI_GRADIENT_EASE_CUBIC = 3;
+        public static final int STURDY_UI_GRADIENT_EASE_CUBIC_BEZIER = 4;
+        public static final int STURDY_UI_GRADIENT_EASE_STEP = 5;
+        public static final int STURDY_UI_GRADIENT_EASE_CUBIC_IN = 6;
+        public static final int STURDY_UI_GRADIENT_EASE_CUBIC_OUT = 7;
+    }
+
+    /** Procedural noise that perturbs a gradient. */
+    public static final class SturdyUiGradientNoiseKind {
+        private SturdyUiGradientNoiseKind() {}
+        public static final int STURDY_UI_GRADIENT_NOISE_NONE = 0;
+        public static final int STURDY_UI_GRADIENT_NOISE_VALUE = 1;
+        public static final int STURDY_UI_GRADIENT_NOISE_PERLIN = 2;
+        public static final int STURDY_UI_GRADIENT_NOISE_SIMPLEX = 3;
+    }
+
+    /** The shape of a gradient built with `sturdy_ui_gradient_create`. */
+    public static final class SturdyUiGradientShape {
+        private SturdyUiGradientShape() {}
+        public static final int STURDY_UI_GRADIENT_LINEAR = 0;
+        public static final int STURDY_UI_GRADIENT_LINEAR_REFLECTED = 1;
+        public static final int STURDY_UI_GRADIENT_RADIAL = 2;
+        public static final int STURDY_UI_GRADIENT_ELLIPTICAL = 3;
+        public static final int STURDY_UI_GRADIENT_CONIC = 4;
+        public static final int STURDY_UI_GRADIENT_DIAMOND = 5;
+        public static final int STURDY_UI_GRADIENT_SQUARE = 6;
+        public static final int STURDY_UI_GRADIENT_SPIRAL_CW = 7;
+        public static final int STURDY_UI_GRADIENT_SPIRAL_CCW = 8;
+        public static final int STURDY_UI_GRADIENT_BILINEAR = 9;
+        public static final int STURDY_UI_GRADIENT_BARYCENTRIC = 10;
+        public static final int STURDY_UI_GRADIENT_FREEFORM = 11;
+        public static final int STURDY_UI_GRADIENT_MESH = 12;
+        public static final int STURDY_UI_GRADIENT_SHAPED = 13;
+    }
+
+    /** What happens past the ends of the gradient. */
+    public static final class SturdyUiGradientSpread {
+        private SturdyUiGradientSpread() {}
+        public static final int STURDY_UI_GRADIENT_SPREAD_PAD = 0;
+        public static final int STURDY_UI_GRADIENT_SPREAD_REPEAT = 1;
+        public static final int STURDY_UI_GRADIENT_SPREAD_REFLECT = 2;
     }
 
     /** SturdyUiGraphBarStackMode */
@@ -6238,7 +6287,98 @@ public final class Sturdy {
     public static final long OFFSET_SturdyUiElementExtras_clip_path = 136L;
     public static final long SIZE_SturdyUiElementExtras = 144L;
 
-    /** One color stop of a gradient. A gradient takes up to three stops, in ascending position. (size 36, alignment 4) */
+    /** Describes a gradient for `sturdy_ui_gradient_create`. Initialize with `sturdy_ui_gradient_desc_init`. (size 160, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyUiGradientDesc = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            ValueLayout.JAVA_INT.withName("shape"),
+            ValueLayout.JAVA_INT.withName("spread"),
+            ValueLayout.JAVA_INT.withName("interpolation_space"),
+            ValueLayout.JAVA_INT.withName("interpolation_hue"),
+            ValueLayout.JAVA_FLOAT.withName("angle"),
+            MemoryLayout.sequenceLayout(2, ValueLayout.JAVA_FLOAT).withName("center"),
+            ValueLayout.JAVA_FLOAT.withName("radius"),
+            MemoryLayout.sequenceLayout(2, ValueLayout.JAVA_FLOAT).withName("radii"),
+            ValueLayout.JAVA_FLOAT.withName("rotation"),
+            ValueLayout.JAVA_BYTE.withName("two_point"),
+            MemoryLayout.paddingLayout(3),
+            MemoryLayout.sequenceLayout(2, ValueLayout.JAVA_FLOAT).withName("start"),
+            MemoryLayout.sequenceLayout(2, ValueLayout.JAVA_FLOAT).withName("end"),
+            ValueLayout.JAVA_FLOAT.withName("power"),
+            ValueLayout.JAVA_FLOAT.withName("epsilon"),
+            ValueLayout.JAVA_INT.withName("mesh_rows"),
+            ValueLayout.JAVA_INT.withName("mesh_columns"),
+            ValueLayout.JAVA_FLOAT.withName("reach_px"),
+            ValueLayout.JAVA_INT.withName("max_size_px"),
+            ValueLayout.JAVA_BYTE.withName("alpha_only"),
+            MemoryLayout.paddingLayout(3),
+            ValueLayout.JAVA_FLOAT.withName("dither"),
+            ValueLayout.JAVA_INT.withName("noise_kind"),
+            ValueLayout.JAVA_FLOAT.withName("noise_scale"),
+            ValueLayout.JAVA_FLOAT.withName("noise_amplitude"),
+            ValueLayout.JAVA_INT.withName("noise_octaves"),
+            ValueLayout.JAVA_INT.withName("noise_seed"),
+            ValueLayout.JAVA_BYTE.withName("noise_warp"),
+            MemoryLayout.paddingLayout(7),
+            ValueLayout.ADDRESS.withName("stops"),
+            ValueLayout.JAVA_INT.withName("stop_count"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.ADDRESS.withName("nodes"),
+            ValueLayout.JAVA_INT.withName("node_count"),
+            MemoryLayout.paddingLayout(4)).withName("SturdyUiGradientDesc");
+    public static final long OFFSET_SturdyUiGradientDesc_struct_size = 0L;
+    public static final long OFFSET_SturdyUiGradientDesc_shape = 4L;
+    public static final long OFFSET_SturdyUiGradientDesc_spread = 8L;
+    public static final long OFFSET_SturdyUiGradientDesc_interpolation_space = 12L;
+    public static final long OFFSET_SturdyUiGradientDesc_interpolation_hue = 16L;
+    public static final long OFFSET_SturdyUiGradientDesc_angle = 20L;
+    public static final long OFFSET_SturdyUiGradientDesc_center = 24L;
+    public static final long OFFSET_SturdyUiGradientDesc_radius = 32L;
+    public static final long OFFSET_SturdyUiGradientDesc_radii = 36L;
+    public static final long OFFSET_SturdyUiGradientDesc_rotation = 44L;
+    public static final long OFFSET_SturdyUiGradientDesc_two_point = 48L;
+    public static final long OFFSET_SturdyUiGradientDesc_start = 52L;
+    public static final long OFFSET_SturdyUiGradientDesc_end = 60L;
+    public static final long OFFSET_SturdyUiGradientDesc_power = 68L;
+    public static final long OFFSET_SturdyUiGradientDesc_epsilon = 72L;
+    public static final long OFFSET_SturdyUiGradientDesc_mesh_rows = 76L;
+    public static final long OFFSET_SturdyUiGradientDesc_mesh_columns = 80L;
+    public static final long OFFSET_SturdyUiGradientDesc_reach_px = 84L;
+    public static final long OFFSET_SturdyUiGradientDesc_max_size_px = 88L;
+    public static final long OFFSET_SturdyUiGradientDesc_alpha_only = 92L;
+    public static final long OFFSET_SturdyUiGradientDesc_dither = 96L;
+    public static final long OFFSET_SturdyUiGradientDesc_noise_kind = 100L;
+    public static final long OFFSET_SturdyUiGradientDesc_noise_scale = 104L;
+    public static final long OFFSET_SturdyUiGradientDesc_noise_amplitude = 108L;
+    public static final long OFFSET_SturdyUiGradientDesc_noise_octaves = 112L;
+    public static final long OFFSET_SturdyUiGradientDesc_noise_seed = 116L;
+    public static final long OFFSET_SturdyUiGradientDesc_noise_warp = 120L;
+    public static final long OFFSET_SturdyUiGradientDesc_stops = 128L;
+    public static final long OFFSET_SturdyUiGradientDesc_stop_count = 136L;
+    public static final long OFFSET_SturdyUiGradientDesc_nodes = 144L;
+    public static final long OFFSET_SturdyUiGradientDesc_node_count = 152L;
+    public static final long SIZE_SturdyUiGradientDesc = 160L;
+
+    /** A color point of a bilinear, barycentric, freeform or mesh gradient. (size 52, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyUiGradientNode = MemoryLayout.structLayout(
+            MemoryLayout.sequenceLayout(4, ValueLayout.JAVA_FLOAT).withName("color"),
+            ValueLayout.JAVA_INT.withName("space"),
+            MemoryLayout.sequenceLayout(2, ValueLayout.JAVA_FLOAT).withName("position"),
+            ValueLayout.JAVA_BYTE.withName("has_tangent_u"),
+            MemoryLayout.paddingLayout(3),
+            MemoryLayout.sequenceLayout(2, ValueLayout.JAVA_FLOAT).withName("tangent_u"),
+            ValueLayout.JAVA_BYTE.withName("has_tangent_v"),
+            MemoryLayout.paddingLayout(3),
+            MemoryLayout.sequenceLayout(2, ValueLayout.JAVA_FLOAT).withName("tangent_v")).withName("SturdyUiGradientNode");
+    public static final long OFFSET_SturdyUiGradientNode_color = 0L;
+    public static final long OFFSET_SturdyUiGradientNode_space = 16L;
+    public static final long OFFSET_SturdyUiGradientNode_position = 20L;
+    public static final long OFFSET_SturdyUiGradientNode_has_tangent_u = 28L;
+    public static final long OFFSET_SturdyUiGradientNode_tangent_u = 32L;
+    public static final long OFFSET_SturdyUiGradientNode_has_tangent_v = 40L;
+    public static final long OFFSET_SturdyUiGradientNode_tangent_v = 44L;
+    public static final long SIZE_SturdyUiGradientNode = 52L;
+
+    /** One color stop of a gradient, any number of them, in ascending position. (`sturdy_ui_gradient_create` builds the same gradients with every shape and per-stop easing.) (size 36, alignment 4) */
     public static final MemoryLayout LAYOUT_SturdyUiGradientStop = MemoryLayout.structLayout(
             MemoryLayout.sequenceLayout(4, ValueLayout.JAVA_FLOAT).withName("color"),
             ValueLayout.JAVA_FLOAT.withName("position"),
@@ -6254,6 +6394,29 @@ public final class Sturdy {
     public static final long OFFSET_SturdyUiGradientStop_toward_space = 28L;
     public static final long OFFSET_SturdyUiGradientStop_toward_hue = 32L;
     public static final long SIZE_SturdyUiGradientStop = 36L;
+
+    /** One stop of a gradient made with `sturdy_ui_gradient_create`: where it is, and how the gradient travels from it to the next stop. Any number of stops, in any order (they are sorted by position). (size 60, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyUiGradientStopEx = MemoryLayout.structLayout(
+            MemoryLayout.sequenceLayout(4, ValueLayout.JAVA_FLOAT).withName("color"),
+            ValueLayout.JAVA_FLOAT.withName("position"),
+            ValueLayout.JAVA_INT.withName("space"),
+            ValueLayout.JAVA_BYTE.withName("has_interpolation"),
+            MemoryLayout.paddingLayout(3),
+            ValueLayout.JAVA_INT.withName("interpolation_space"),
+            ValueLayout.JAVA_INT.withName("interpolation_hue"),
+            ValueLayout.JAVA_INT.withName("easing"),
+            MemoryLayout.sequenceLayout(4, ValueLayout.JAVA_FLOAT).withName("bezier"),
+            ValueLayout.JAVA_FLOAT.withName("midpoint")).withName("SturdyUiGradientStopEx");
+    public static final long OFFSET_SturdyUiGradientStopEx_color = 0L;
+    public static final long OFFSET_SturdyUiGradientStopEx_position = 16L;
+    public static final long OFFSET_SturdyUiGradientStopEx_space = 20L;
+    public static final long OFFSET_SturdyUiGradientStopEx_has_interpolation = 24L;
+    public static final long OFFSET_SturdyUiGradientStopEx_interpolation_space = 28L;
+    public static final long OFFSET_SturdyUiGradientStopEx_interpolation_hue = 32L;
+    public static final long OFFSET_SturdyUiGradientStopEx_easing = 36L;
+    public static final long OFFSET_SturdyUiGradientStopEx_bezier = 40L;
+    public static final long OFFSET_SturdyUiGradientStopEx_midpoint = 56L;
+    public static final long SIZE_SturdyUiGradientStopEx = 60L;
 
     /** One axis's configuration for `sturdy_ui_graph_draw`. (size 144, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyUiGraphAxis = MemoryLayout.structLayout(
@@ -13341,6 +13504,27 @@ public final class Sturdy {
     public static int sturdy_ui_end_element(MemorySegment engine) throws Throwable {
         MethodHandle h = handle("sturdy_ui_end_element", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine));
         return (int) h.invokeExact(engine);
+    }
+
+    // Builds a gradient with every shape, any number of stops, and per-stop position, color space, easing and midpoint. `options` may be null.
+    public static int sturdy_ui_gradient_create(MemorySegment desc, MemorySegment options, MemorySegment out_effect) throws Throwable {
+        MethodHandle h = handle("sturdy_ui_gradient_create", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(desc, options, out_effect);
+    }
+
+    public static int sturdy_ui_gradient_desc_init(MemorySegment desc) throws Throwable {
+        MethodHandle h = handle("sturdy_ui_gradient_desc_init", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(desc);
+    }
+
+    public static int sturdy_ui_gradient_node_init(MemorySegment node) throws Throwable {
+        MethodHandle h = handle("sturdy_ui_gradient_node_init", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(node);
+    }
+
+    public static int sturdy_ui_gradient_stop_init(MemorySegment stop) throws Throwable {
+        MethodHandle h = handle("sturdy_ui_gradient_stop_init", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(stop);
     }
 
     // Fills an axis config with defaults: linear scale, autoscaled, 6 target ticks, gridlines on.

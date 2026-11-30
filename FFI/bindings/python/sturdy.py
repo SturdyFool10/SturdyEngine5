@@ -13,7 +13,7 @@ import glob
 import os
 import sys
 
-ABI_VERSION = (0, 48)
+ABI_VERSION = (0, 49)
 """The ABI version this binding was generated from; `load()` refuses a library that cannot satisfy it."""
 
 
@@ -1073,6 +1073,47 @@ class SturdyUiEffectKind(enum.IntEnum):
     STURDY_UI_EFFECT_MASK_LINEAR = 18
     STURDY_UI_EFFECT_MASK_IMAGE = 19
 
+class SturdyUiGradientEasing(enum.IntEnum):
+    """How the progress between two stops is shaped before the colors are mixed."""
+    STURDY_UI_GRADIENT_EASE_LINEAR = 0
+    STURDY_UI_GRADIENT_EASE_SMOOTHSTEP = 1
+    STURDY_UI_GRADIENT_EASE_SINE = 2
+    STURDY_UI_GRADIENT_EASE_CUBIC = 3
+    STURDY_UI_GRADIENT_EASE_CUBIC_BEZIER = 4
+    STURDY_UI_GRADIENT_EASE_STEP = 5
+    STURDY_UI_GRADIENT_EASE_CUBIC_IN = 6
+    STURDY_UI_GRADIENT_EASE_CUBIC_OUT = 7
+
+class SturdyUiGradientNoiseKind(enum.IntEnum):
+    """Procedural noise that perturbs a gradient."""
+    STURDY_UI_GRADIENT_NOISE_NONE = 0
+    STURDY_UI_GRADIENT_NOISE_VALUE = 1
+    STURDY_UI_GRADIENT_NOISE_PERLIN = 2
+    STURDY_UI_GRADIENT_NOISE_SIMPLEX = 3
+
+class SturdyUiGradientShape(enum.IntEnum):
+    """The shape of a gradient built with `sturdy_ui_gradient_create`."""
+    STURDY_UI_GRADIENT_LINEAR = 0
+    STURDY_UI_GRADIENT_LINEAR_REFLECTED = 1
+    STURDY_UI_GRADIENT_RADIAL = 2
+    STURDY_UI_GRADIENT_ELLIPTICAL = 3
+    STURDY_UI_GRADIENT_CONIC = 4
+    STURDY_UI_GRADIENT_DIAMOND = 5
+    STURDY_UI_GRADIENT_SQUARE = 6
+    STURDY_UI_GRADIENT_SPIRAL_CW = 7
+    STURDY_UI_GRADIENT_SPIRAL_CCW = 8
+    STURDY_UI_GRADIENT_BILINEAR = 9
+    STURDY_UI_GRADIENT_BARYCENTRIC = 10
+    STURDY_UI_GRADIENT_FREEFORM = 11
+    STURDY_UI_GRADIENT_MESH = 12
+    STURDY_UI_GRADIENT_SHAPED = 13
+
+class SturdyUiGradientSpread(enum.IntEnum):
+    """What happens past the ends of the gradient."""
+    STURDY_UI_GRADIENT_SPREAD_PAD = 0
+    STURDY_UI_GRADIENT_SPREAD_REPEAT = 1
+    STURDY_UI_GRADIENT_SPREAD_REFLECT = 2
+
 class SturdyUiGraphBarStackMode(enum.IntEnum):
     STURDY_UI_GRAPH_BAR_GROUPED = 0
     STURDY_UI_GRAPH_BAR_STACKED = 1
@@ -1869,8 +1910,14 @@ class SturdyUiElement(ctypes.Structure):
     """One element in the layout tree."""
 class SturdyUiElementExtras(ctypes.Structure):
     """Per-element additions to `SturdyUiElement`: an effect, per-corner shapes. Initialize with `sturdy_ui_element_extras_init`."""
+class SturdyUiGradientDesc(ctypes.Structure):
+    """Describes a gradient for `sturdy_ui_gradient_create`. Initialize with `sturdy_ui_gradient_desc_init`."""
+class SturdyUiGradientNode(ctypes.Structure):
+    """A color point of a bilinear, barycentric, freeform or mesh gradient."""
 class SturdyUiGradientStop(ctypes.Structure):
-    """One color stop of a gradient. A gradient takes up to three stops, in ascending position."""
+    """One color stop of a gradient, any number of them, in ascending position. (`sturdy_ui_gradient_create` builds the same gradients with every shape and per-stop easing.)"""
+class SturdyUiGradientStopEx(ctypes.Structure):
+    """One stop of a gradient made with `sturdy_ui_gradient_create`: where it is, and how the gradient travels from it to the next stop. Any number of stops, in any order (they are sorted by position)."""
 class SturdyUiGraphAxis(ctypes.Structure):
     """One axis's configuration for `sturdy_ui_graph_draw`."""
 class SturdyUiGraphDesc(ctypes.Structure):
@@ -4225,6 +4272,48 @@ SturdyUiElementExtras._fields_ = [
     ('clip_follow_corners', ctypes.c_uint8),
     ('clip_path', SturdyUiEffect),
 ]
+SturdyUiGradientDesc._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('shape', ctypes.c_int32),
+    ('spread', ctypes.c_int32),
+    ('interpolation_space', ctypes.c_int32),
+    ('interpolation_hue', ctypes.c_int32),
+    ('angle', ctypes.c_float),
+    ('center', (ctypes.c_float * 2)),
+    ('radius', ctypes.c_float),
+    ('radii', (ctypes.c_float * 2)),
+    ('rotation', ctypes.c_float),
+    ('two_point', ctypes.c_uint8),
+    ('start', (ctypes.c_float * 2)),
+    ('end', (ctypes.c_float * 2)),
+    ('power', ctypes.c_float),
+    ('epsilon', ctypes.c_float),
+    ('mesh_rows', ctypes.c_uint32),
+    ('mesh_columns', ctypes.c_uint32),
+    ('reach_px', ctypes.c_float),
+    ('max_size_px', ctypes.c_uint32),
+    ('alpha_only', ctypes.c_uint8),
+    ('dither', ctypes.c_float),
+    ('noise_kind', ctypes.c_int32),
+    ('noise_scale', ctypes.c_float),
+    ('noise_amplitude', ctypes.c_float),
+    ('noise_octaves', ctypes.c_uint32),
+    ('noise_seed', ctypes.c_uint32),
+    ('noise_warp', ctypes.c_uint8),
+    ('stops', ctypes.POINTER(SturdyUiGradientStopEx)),
+    ('stop_count', ctypes.c_uint32),
+    ('nodes', ctypes.POINTER(SturdyUiGradientNode)),
+    ('node_count', ctypes.c_uint32),
+]
+SturdyUiGradientNode._fields_ = [
+    ('color', (ctypes.c_float * 4)),
+    ('space', ctypes.c_int32),
+    ('position', (ctypes.c_float * 2)),
+    ('has_tangent_u', ctypes.c_uint8),
+    ('tangent_u', (ctypes.c_float * 2)),
+    ('has_tangent_v', ctypes.c_uint8),
+    ('tangent_v', (ctypes.c_float * 2)),
+]
 SturdyUiGradientStop._fields_ = [
     ('color', (ctypes.c_float * 4)),
     ('position', ctypes.c_float),
@@ -4232,6 +4321,17 @@ SturdyUiGradientStop._fields_ = [
     ('has_toward_next', ctypes.c_uint8),
     ('toward_space', ctypes.c_int32),
     ('toward_hue', ctypes.c_int32),
+]
+SturdyUiGradientStopEx._fields_ = [
+    ('color', (ctypes.c_float * 4)),
+    ('position', ctypes.c_float),
+    ('space', ctypes.c_int32),
+    ('has_interpolation', ctypes.c_uint8),
+    ('interpolation_space', ctypes.c_int32),
+    ('interpolation_hue', ctypes.c_int32),
+    ('easing', ctypes.c_int32),
+    ('bezier', (ctypes.c_float * 4)),
+    ('midpoint', ctypes.c_float),
 ]
 SturdyUiGraphAxis._fields_ = [
     ('struct_size', ctypes.c_uint32),
@@ -5655,6 +5755,10 @@ _FUNCTIONS = {
     'sturdy_ui_element_init': (ctypes.c_int32, (ctypes.POINTER(SturdyUiElement),)),
     'sturdy_ui_end': (ctypes.c_int32, (SturdyEngine, SturdyFrame)),
     'sturdy_ui_end_element': (ctypes.c_int32, (SturdyEngine,)),
+    'sturdy_ui_gradient_create': (ctypes.c_int32, (ctypes.POINTER(SturdyUiGradientDesc), ctypes.POINTER(SturdyUiEffectOptions), ctypes.POINTER(SturdyUiEffect))),
+    'sturdy_ui_gradient_desc_init': (ctypes.c_int32, (ctypes.POINTER(SturdyUiGradientDesc),)),
+    'sturdy_ui_gradient_node_init': (ctypes.c_int32, (ctypes.POINTER(SturdyUiGradientNode),)),
+    'sturdy_ui_gradient_stop_init': (ctypes.c_int32, (ctypes.POINTER(SturdyUiGradientStopEx),)),
     'sturdy_ui_graph_axis_init': (ctypes.c_int32, (ctypes.POINTER(SturdyUiGraphAxis),)),
     'sturdy_ui_graph_desc_init': (ctypes.c_int32, (ctypes.POINTER(SturdyUiGraphDesc),)),
     'sturdy_ui_graph_draw': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyUiElement), ctypes.POINTER(SturdyUiGraphDesc))),
@@ -6596,6 +6700,7 @@ _DOCS = {
     'sturdy_ui_element_init': 'Fills an element declaration with defaults: fit sizing, no padding, transparent, left-to-right.',
     'sturdy_ui_end': 'Closes the UI frame and attaches the result to `frame` as an overlay.\n\nEvery element opened with `sturdy_ui_begin_element` must be closed first.',
     'sturdy_ui_end_element': 'Closes the most recently opened element.\n\nReports `STURDY_ERROR_INVALID_ARGUMENT` if nothing is open, rather than unbalancing the tree.',
+    'sturdy_ui_gradient_create': 'Builds a gradient with every shape, any number of stops, and per-stop position, color space, easing and midpoint. `options` may be null.',
     'sturdy_ui_graph_axis_init': 'Fills an axis config with defaults: linear scale, autoscaled, 6 target ticks, gridlines on.',
     'sturdy_ui_graph_desc_init': "Fills a graph description with defaults: a Line chart with linear, autoscaled axes and the engine's default colors/margins.",
     'sturdy_ui_graph_draw': "Draws a graph/plot widget as a leaf element inside the current UI frame, sized/positioned by `element` the same way `sturdy_ui_begin_element`'s element is. See the engine-side `SFT::UI::graph()`'s own doc comment for the bounds-latency contract (one frame behind a layout change, same as every other bounds-dependent widget).",

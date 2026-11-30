@@ -185,6 +185,7 @@ set(STURDY_SLANG_ROOT "" CACHE PATH "Root of a Slang SDK/install containing incl
 set(STURDY_SLANG_LIBRARY "" CACHE FILEPATH "Optional explicit Slang library. Overrides automatic fetch when set together with STURDY_SLANG_INCLUDE_DIR.")
 set(STURDY_SLANG_INCLUDE_DIR "" CACHE PATH "Optional explicit Slang include directory containing slang.h. Overrides automatic fetch when set together with STURDY_SLANG_LIBRARY.")
 option(STURDY_PREFER_SYSTEM_DEPENDENCIES "Try find_package before downloading FetchContent dependencies." ON)
+option(STURDY_SYSTEM_VERSION_WINDOW "Use a system copy of a dependency only when its version is the pinned release's major.minor up to the next major; otherwise fetch the pinned release. OFF accepts any system version." ON)
 
 # Every build/<arch>/<os>/<profile> tree normally gets its own _deps, so each configuration
 # re-clones every third-party source. With this on, the git checkouts (and their download
@@ -196,6 +197,24 @@ option(STURDY_PREFER_SYSTEM_DEPENDENCIES "Try find_package before downloading Fe
 option(STURDY_SHARED_DEPS_CACHE "Share downloaded third-party sources across all build trees so each configuration does not re-download them." ON)
 set(STURDY_DEPS_CACHE_DIR "${STURDY_DEFAULT_DEPS_CACHE_DIR}" CACHE PATH "Directory holding the shared FetchContent source cache when STURDY_SHARED_DEPS_CACHE is ON.")
 
+# "1.17.0" / "v1.17.0" / "release-3.4.10" / "VER-2-14-1" -> "1.17...<2" (same major, at least the pinned minor); empty when the tag carries no
+# version (a commit hash, a branch), in which case no window applies.
+function(sturdy_system_version_window tag out_var)
+    set(${out_var} "" PARENT_SCOPE)
+    if(tag MATCHES "([0-9]+)[._-]([0-9]+)")
+        set(_major "${CMAKE_MATCH_1}")
+        set(_minor "${CMAKE_MATCH_2}")
+        # Before 1.0 a minor release may break the API, so there the window is the one minor release.
+        if(_major EQUAL 0)
+            math(EXPR _next_minor "${_minor} + 1")
+            set(${out_var} "0.${_minor}...<0.${_next_minor}" PARENT_SCOPE)
+        else()
+            math(EXPR _next "${_major} + 1")
+            set(${out_var} "${_major}.${_minor}...<${_next}" PARENT_SCOPE)
+        endif()
+    endif()
+endfunction()
+
 function(sturdy_fetchcontent_declare name)
     set(options)
     set(one_value_args GIT_REPOSITORY GIT_TAG CACHE_KEY SOURCE_SUBDIR)
@@ -204,7 +223,18 @@ function(sturdy_fetchcontent_declare name)
 
     set(_find_package_args)
     if(STURDY_PREFER_SYSTEM_DEPENDENCIES AND STURDY_FETCH_FIND_PACKAGE_ARGS)
-        set(_find_package_args FIND_PACKAGE_ARGS ${STURDY_FETCH_FIND_PACKAGE_ARGS})
+        set(_system_args ${STURDY_FETCH_FIND_PACKAGE_ARGS})
+        # A system copy is used only when its version is one this engine can be built against: the pinned release's major.minor up to (not
+        # including) the next major version. Anything else (an older distribution package, a new major release with a changed API, a stray
+        # copy under some SDK prefix such as /opt/cuda) is not an error: the pinned release is fetched and built instead.
+        list(GET _system_args 0 _first_system_arg)
+        if(STURDY_SYSTEM_VERSION_WINDOW AND NOT _first_system_arg MATCHES "^[0-9]")
+            sturdy_system_version_window("${STURDY_FETCH_GIT_TAG}" _window)
+            if(_window)
+                list(INSERT _system_args 0 "${_window}")
+            endif()
+        endif()
+        set(_find_package_args FIND_PACKAGE_ARGS ${_system_args})
     endif()
 
     # Stashed so sturdy_register_license() can still fetch just this dependency's license later
@@ -860,6 +890,21 @@ function(sturdy_find_vulkan)
         if(NOT STURDY_VULKAN_LOADER_PROBE)
             message(STATUS "No Vulkan SDK found; using fetched Vulkan headers (the loader is loaded at run time)")
             set(_sturdy_vulkan_from_headers ON)
+        else()
+            # An installed SDK older than Vulkan 1.4 cannot be built against; the pinned headers are used instead (the loader found is
+            # not linked then, volk opens it at run time) rather than stopping the configure.
+            find_path(STURDY_VULKAN_HEADER_PROBE vulkan/vulkan_core.h HINTS "$ENV{VULKAN_SDK}/include" "$ENV{VULKAN_SDK}/Include")
+            set(_sturdy_vulkan_has_14 OFF)
+            if(STURDY_VULKAN_HEADER_PROBE AND EXISTS "${STURDY_VULKAN_HEADER_PROBE}/vulkan/vulkan_core.h")
+                file(STRINGS "${STURDY_VULKAN_HEADER_PROBE}/vulkan/vulkan_core.h" _sturdy_vulkan_14_line REGEX "define VK_API_VERSION_1_4 ")
+                if(_sturdy_vulkan_14_line)
+                    set(_sturdy_vulkan_has_14 ON)
+                endif()
+            endif()
+            if(NOT _sturdy_vulkan_has_14)
+                message(STATUS "The installed Vulkan headers predate Vulkan 1.4; using fetched Vulkan headers (the loader is loaded at run time)")
+                set(_sturdy_vulkan_from_headers ON)
+            endif()
         endif()
     endif()
     if(_sturdy_vulkan_from_headers)
@@ -2345,6 +2390,13 @@ function(sturdy_fetch_dawn)
     # cross compiled without a host protoc, so leaving it on would break every cross build.
     set(DAWN_BUILD_PROTOBUF OFF CACHE BOOL "" FORCE)
     set(TINT_BUILD_IR_BINARY OFF CACHE BOOL "" FORCE)
+
+    # Dawn also builds a C++20 module interface (dawncpp_module) when the compiler can scan modules. The engine never imports it, and it
+    # `import std`s from the host's libc++ sources, which a cross build against a different libc++ (zig's, for macOS) cannot parse. A
+    # preset result makes Dawn's check_cxx_source_compiles() skip the probe.
+    set(DAWN_SUPPORTS_CXX_MODULES OFF CACHE INTERNAL "")
+    # Same for the Vulkan-Hpp module of the Vulkan-Headers Dawn pulls in (CXX_MODULE_STD ON, so it needs the std module too).
+    set(VULKAN_HEADERS_ENABLE_MODULE OFF CACHE BOOL "" FORCE)
 
     # Dawn vendors its dependencies through a Chromium DEPS file rather than git submodules, so it
     # ships a Python script to fetch them and a CMake option to run it. Without this the configure

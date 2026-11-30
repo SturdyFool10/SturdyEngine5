@@ -123,6 +123,9 @@ namespace SFT::Renderer {
         std::string module_name;
         std::string fragment_entry_point = "fragmentMain";
         std::vector<std::byte> push_constants;
+        /// Read-only data for a shader that declares `StructuredBuffer<float4> effectData;` (a multiple of 16 bytes). Empty when the shader
+        /// declares none; the two must agree. Uploaded once per distinct content and shared between draws.
+        std::vector<std::byte> storage_data;
         UString label;
         PostProcessStage stage = PostProcessStage::BeforeBloom;
         /// How many `extraTexture<N>` inputs the caller supplies (see `CustomGraphPass::extra_inputs`).

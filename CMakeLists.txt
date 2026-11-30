@@ -196,11 +196,12 @@ if(APPLE)
     # (CMAKE_OBJC_COMPILE_OBJECT, ...) in the calling scope, so they are gone once that function returns and the
     # generator fails with "required internal CMake variable not set". Enable it here, at directory scope.
     enable_language(OBJC)
-    # The Metal RHI backend (Core/src/Core/Metal) is Objective-C++, compiled with ARC.
+    # The Metal RHI backend (Core/src/Core/Metal) is Objective-C++, compiled with ARC. ARC is switched on per engine target in
+    # sturdy_add_package(), not here: a directory-wide option would also reach third-party Objective-C++ (Dawn's ObjCUtils.mm
+    # retains and releases by hand) and break it.
     enable_language(OBJCXX)
     set(CMAKE_OBJCXX_STANDARD 23)
     set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
-    add_compile_options("$<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>")
 endif()
 
 set(

@@ -201,11 +201,94 @@ namespace SFT::UI {
             const f32 half_width = std::max(path.style.width * 0.5f, 0.0f);
             const f32 snap = path.style.snap_to_pixel_grid ? 1.0f : 0.0f;
 
+            const StrokeGradient &gradient = path.style.gradient;
+            const bool along = gradient.mode == StrokeGradient::Mode::Along && !gradient.stops.empty();
+            const bool across = gradient.mode == StrokeGradient::Mode::Across && !gradient.stops.empty();
+            // More than three colors across the stroke: drawn as strips, each a plain two-color blend (see UiStrokeInstance::gradient_mode 3).
+            struct Strip {
+                f32 lo = 0.0f;
+                f32 hi = 1.0f;
+                glm::vec4 from{0.0f};
+                glm::vec4 to{0.0f};
+            };
+            std::vector<Strip> strips;
+            if (across && gradient.stops.size() > 3) {
+                std::vector<f32> breaks{0.0f};
+                std::vector<f32> positions;
+                for (const StrokeGradientStop &stop : gradient.stops) {
+                    positions.push_back(std::clamp(stop.position, 0.0f, 1.0f));
+                }
+                std::sort(positions.begin(), positions.end());
+                for (const f32 position : positions) {
+                    if (position - breaks.back() > 1.0e-4f) {
+                        breaks.push_back(position);
+                    }
+                }
+                if (1.0f - breaks.back() > 1.0e-4f) {
+                    breaks.push_back(1.0f);
+                } else {
+                    breaks.back() = 1.0f;
+                }
+                if (breaks.size() - 1 > StrokeGradient::kMaxStrips) {
+                    // Too many spans for the budget: sample the ramp evenly instead.
+                    breaks.clear();
+                    for (usize i = 0; i <= StrokeGradient::kMaxStrips; ++i) {
+                        breaks.push_back(static_cast<f32>(i) / static_cast<f32>(StrokeGradient::kMaxStrips));
+                    }
+                }
+                const usize spans = breaks.size() - 1;
+                const usize per_span = std::clamp<usize>(StrokeGradient::kMaxStrips / spans, 1, StrokeGradient::kAcrossStripsPerSpan);
+                for (usize span = 0; span < spans; ++span) {
+                    for (usize piece = 0; piece < per_span; ++piece) {
+                        const f32 lo = breaks[span] + (breaks[span + 1] - breaks[span]) * static_cast<f32>(piece) / static_cast<f32>(per_span);
+                        const f32 hi = breaks[span] + (breaks[span + 1] - breaks[span]) * static_cast<f32>(piece + 1) / static_cast<f32>(per_span);
+                        strips.push_back(Strip{.lo = lo, .hi = hi, .from = sample_stroke_gradient(gradient, lo), .to = sample_stroke_gradient(gradient, hi)});
+                    }
+                }
+                // The outer strips also take in the antialiased fringe past the edges.
+                strips.front().lo = -1.0f;
+                strips.back().hi = 2.0f;
+            }
+            const bool across_simple = across && strips.empty();
+            f32 ramp_length = gradient.length_px;
+            if (along && !(ramp_length > 0.0f)) {
+                for (usize i = 0; i + 1 < path.points.size(); ++i) {
+                    ramp_length += glm::length(path.points[i + 1] - path.points[i]);
+                }
+            }
+            ramp_length = std::max(ramp_length, 1.0e-3f);
+            // Across: the left edge, the right edge, and one color between (the middle stop when there are more than two).
+            glm::vec4 across_left{0.0f};
+            glm::vec4 across_mid{0.0f};
+            glm::vec4 across_right{0.0f};
+            f32 across_mid_position = 0.5f;
+            if (across_simple) {
+                std::vector<f32> positions;
+                for (const StrokeGradientStop &stop : gradient.stops) {
+                    positions.push_back(stop.position);
+                }
+                std::sort(positions.begin(), positions.end());
+                if (positions.size() >= 3) {
+                    across_mid_position = std::clamp(positions[positions.size() / 2], 0.01f, 0.99f);
+                }
+                across_left = sample_stroke_gradient(gradient, 0.0f);
+                across_mid = sample_stroke_gradient(gradient, across_mid_position);
+                across_right = sample_stroke_gradient(gradient, 1.0f);
+            }
+            const auto ramp_at = [&](f32 arc) {
+                f32 t = arc / ramp_length;
+                if (gradient.repeat) {
+                    t -= std::floor(t);
+                }
+                return sample_stroke_gradient(gradient, t);
+            };
+
             f32 arc_length = 0.0f;
             for (usize i = 0; i + 1 < path.points.size(); ++i) {
                 const glm::vec2 p0 = path.points[i];
                 const glm::vec2 p1 = path.points[i + 1];
-                out_instances.push_back(UiStrokeInstance{
+                const f32 segment_length = glm::length(p1 - p0);
+                UiStrokeInstance instance{
                     .p0 = p0,
                     .p1 = p1,
                     .color = color,
@@ -215,8 +298,51 @@ namespace SFT::UI {
                     .dash_gap = path.style.dash_gap,
                     .dash_phase = arc_length,
                     .snap_to_pixel_grid = snap,
-                });
-                arc_length += glm::length(p1 - p0);
+                };
+                if (along) {
+                    // Split a long segment so the ramp is sampled finely along it; the pieces end flat where they meet.
+                    const f32 spans = static_cast<f32>(std::max<usize>(gradient.stops.size(), 2) - 1);
+                    const f32 step = ramp_length / (static_cast<f32>(StrokeGradient::kAlongStepsPerSpan) * spans);
+                    const usize pieces = std::clamp<usize>(static_cast<usize>(std::ceil(segment_length / std::max(step, 1.0e-3f))), 1,
+                                                           StrokeGradient::kMaxPiecesPerSegment);
+                    for (usize piece = 0; piece < pieces; ++piece) {
+                        const f32 a0 = static_cast<f32>(piece) / static_cast<f32>(pieces);
+                        const f32 a1 = static_cast<f32>(piece + 1) / static_cast<f32>(pieces);
+                        UiStrokeInstance part = instance;
+                        part.p0 = glm::mix(p0, p1, a0);
+                        part.p1 = glm::mix(p0, p1, a1);
+                        part.dash_phase = arc_length + segment_length * a0;
+                        part.color = ramp_at(arc_length + segment_length * a0);
+                        part.color_end = ramp_at(arc_length + segment_length * a1);
+                        part.gradient_mode = 1.0f;
+                        part.cut_flags = (piece > 0 ? 1.0f : 0.0f) + (piece + 1 < pieces ? 2.0f : 0.0f);
+                        out_instances.push_back(part);
+                    }
+                    arc_length += segment_length;
+                    continue;
+                }
+                if (!strips.empty()) {
+                    for (const Strip &strip : strips) {
+                        UiStrokeInstance part = instance;
+                        part.color = strip.from;
+                        part.color_end = strip.to;
+                        part.gradient_mid = strip.lo;
+                        part.gradient_hi = strip.hi;
+                        part.gradient_mode = 3.0f;
+                        out_instances.push_back(part);
+                    }
+                    arc_length += segment_length;
+                    continue;
+                }
+                if (across_simple) {
+                    instance.color = across_left;
+                    instance.color_mid = across_mid;
+                    instance.color_end = across_right;
+                    instance.gradient_mid = across_mid_position;
+                    instance.gradient_mode = 2.0f;
+                }
+                out_instances.push_back(instance);
+                arc_length += segment_length;
             }
         }
 
@@ -950,6 +1076,7 @@ namespace SFT::UI {
                 fullscreen.extra_input_count = static_cast<u32>(source_views.size() - 1);
                 fullscreen.blend = Renderer::FullscreenBlend::None;
                 fullscreen.sampler = to_fullscreen_sampler(pass.sampler);
+                fullscreen.storage_data = pass.storage;
                 fullscreen.push_constants.resize(sizeof(UiEffectConstants) + pass.parameters.size());
                 std::memcpy(fullscreen.push_constants.data(), &constants, sizeof(UiEffectConstants));
                 if (!pass.parameters.empty()) {
@@ -1399,6 +1526,11 @@ namespace SFT::UI {
                                 mask_instances[k].color.r *= path.style.glow_intensity;
                                 mask_instances[k].color.g *= path.style.glow_intensity;
                                 mask_instances[k].color.b *= path.style.glow_intensity;
+                                for (glm::vec4 *extra : {&mask_instances[k].color_end, &mask_instances[k].color_mid}) {
+                                    extra->r *= path.style.glow_intensity;
+                                    extra->g *= path.style.glow_intensity;
+                                    extra->b *= path.style.glow_intensity;
+                                }
                                 mask_scissors.push_back(stroke.scissor);
                                 mask_groups.push_back(0u);
                             }

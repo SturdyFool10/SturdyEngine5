@@ -23,8 +23,16 @@ struct UiStrokeInstance {
     float dashGap;
     float dashPhase;       // arc-length offset of this segment's start along the whole polyline
     float snapToPixelGrid; // >0.5 = true; only meaningful for axis-aligned segments (axis/gridlines)
-    float _pad0;
+    float cutFlags;        // bit 0 = flat start (no round cap at p0), bit 1 = flat end (none at p1); set where one segment was split in pieces
     float _pad1;
+    // Gradient strokes (UI::StrokeGradient). Colors are linear sRGB, straight alpha.
+    float4 colorEnd;      // along: the color at p1; across: the color at the right edge; band: the color at `gradientHi`
+    float4 colorMid;      // across: the color at `gradientMid`
+    float gradientMode;   // 0 = flat `color`, 1 = along (color -> colorEnd down the segment), 2 = across (color | colorMid | colorEnd),
+                          // 3 = across band (only the strip from `gradientMid` to `gradientHi` across the stroke, color -> colorEnd over it)
+    float gradientMid;    // across: where colorMid sits, 0..1 from the left edge to the right edge; band: where the strip starts
+    float gradientHi;     // band: where the strip ends (a strip may reach past 0..1 to take in the antialiased edge)
+    float _pad3;
 };
 
 struct UiViewConstants {
@@ -63,6 +71,10 @@ struct VertexOutput {
     float radius : TEXCOORD2;    // geometric half-width (unfeathered) — the true capsule edge
     float4 color : COLOR0;
     float3 dash : TEXCOORD3; // x = dashLength, y = dashGap, z = dashPhase
+    float4 colorEnd : COLOR1;
+    float4 colorMid : COLOR2;
+    float3 gradient : TEXCOORD4; // x = gradientMode, y = gradientMid, z = gradientHi
+    float cutFlags : TEXCOORD5;
 };
 
 [shader("vertex")]
@@ -110,6 +122,10 @@ VertexOutput vertexMain(uint vertexId : SV_VertexID, uint instanceId : SV_Instan
     output.radius = inst.halfWidth;
     output.color = inst.color;
     output.dash = float3(inst.dashLength, inst.dashGap, inst.dashPhase);
+    output.colorEnd = inst.colorEnd;
+    output.colorMid = inst.colorMid;
+    output.gradient = float3(inst.gradientMode, inst.gradientMid, inst.gradientHi);
+    output.cutFlags = inst.cutFlags;
     return output;
 }
 
@@ -129,5 +145,44 @@ float4 fragmentMain(VertexOutput input) : SV_Target {
         }
     }
 
-    return float4(input.color.rgb, input.color.a * alpha);
+    // A piece of a split segment ends flat where the next piece begins, so the pieces tile with no overlap (a translucent stroke would
+    // otherwise show a darker blob at every join).
+    if (input.cutFlags > 0.5) {
+        float2 cutDirection = safeNormalize(input.segEnd);
+        float cutAlong = dot(input.localPos, cutDirection);
+        bool flatStart = fmod(input.cutFlags, 2.0) > 0.5;
+        bool flatEnd = input.cutFlags > 1.5;
+        if ((flatStart && cutAlong < 0.0) || (flatEnd && cutAlong >= length(input.segEnd))) {
+            alpha = 0.0;
+        }
+    }
+
+    float4 color = input.color;
+    if (input.gradient.x > 2.5) {
+        // Across band: one strip of a many-colour ramp. Strips tile the stroke by which one the pixel center falls in; the colors agree
+        // at every shared edge, so the cuts do not show.
+        float2 direction = safeNormalize(input.segEnd);
+        float2 normal = float2(-direction.y, direction.x);
+        float v = dot(input.localPos, normal) / max(input.radius, SFT_EPSILON) * 0.5 + 0.5;
+        if (v < input.gradient.y || v >= input.gradient.z) {
+            alpha = 0.0;
+        }
+        float span = max(input.gradient.z - input.gradient.y, 1.0e-5);
+        color = lerp(input.color, input.colorEnd, clamp01((v - input.gradient.y) / span));
+    } else if (input.gradient.x > 0.5) {
+        float2 direction = safeNormalize(input.segEnd);
+        float segmentLength = length(input.segEnd);
+        if (input.gradient.x < 1.5) {
+            // Along: the position down the segment, 0 at p0 and 1 at p1 (a round cap holds its end color).
+            float along = segmentLength > 0.0001 ? clamp01(dot(input.localPos, direction) / segmentLength) : 0.0;
+            color = lerp(input.color, input.colorEnd, along);
+        } else {
+            // Across: -1 at the left edge to +1 at the right, seen travelling from p0 to p1 (y is down, so the normal below is the right side).
+            float2 normal = float2(-direction.y, direction.x);
+            float v = clamp01(dot(input.localPos, normal) / max(input.radius, SFT_EPSILON) * 0.5 + 0.5);
+            float mid = clamp(input.gradient.y, 0.001, 0.999);
+            color = v < mid ? lerp(input.color, input.colorMid, v / mid) : lerp(input.colorMid, input.colorEnd, (v - mid) / (1.0 - mid));
+        }
+    }
+    return float4(color.rgb, color.a * alpha);
 }

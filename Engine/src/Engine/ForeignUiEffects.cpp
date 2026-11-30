@@ -178,6 +178,114 @@ namespace SFT::Engine {
         return store(std::move(effect));
     }
 
+    ForeignUiResult<ForeignUiEffectId> create_foreign_ui_gradient(const ForeignUiGradientSpec &spec, const ForeignUiEffectOptions &options) {
+        using UI::Effects::Gradient;
+        using UI::Effects::GradientNode;
+        using UI::Effects::GradientShape;
+        if (spec.shape > static_cast<u32>(GradientShape::Shaped)) {
+            return invalid("unknown gradient shape");
+        }
+        if (spec.spread > static_cast<u32>(UI::Effects::GradientSpread::Reflect)) {
+            return invalid("unknown gradient spread mode");
+        }
+        if (spec.noise_kind > static_cast<u32>(UI::Effects::GradientNoiseKind::Simplex)) {
+            return invalid("unknown gradient noise kind");
+        }
+        const auto interpolation = to_interpolation(spec.interpolation_space, spec.interpolation_hue);
+        if (!interpolation) {
+            return invalid("unknown gradient interpolation space or hue method");
+        }
+
+        std::vector<GradientNode> nodes;
+        for (const ForeignUiGradientNode &node : spec.nodes) {
+            const auto node_space = to_space(node.space);
+            if (!node_space) {
+                return invalid("unknown gradient node color space");
+            }
+            GradientNode out{vec4_of(node.color), glm::vec2{node.position[0], node.position[1]}, *node_space};
+            if (node.has_tangent_u) {
+                out.tangent_u = glm::vec2{node.tangent_u[0], node.tangent_u[1]};
+            }
+            if (node.has_tangent_v) {
+                out.tangent_v = glm::vec2{node.tangent_v[0], node.tangent_v[1]};
+            }
+            nodes.push_back(out);
+        }
+
+        const glm::vec2 center{spec.center[0], spec.center[1]};
+        const glm::vec2 radii{spec.radii[0], spec.radii[1]};
+        const glm::vec2 start{spec.start[0], spec.start[1]};
+        const glm::vec2 end{spec.end[0], spec.end[1]};
+        const auto node_at = [&](usize index) { return index < nodes.size() ? nodes[index] : GradientNode{}; };
+        const auto shape = static_cast<GradientShape>(spec.shape);
+        std::optional<Gradient> maker;
+        switch (shape) {
+            case GradientShape::Linear: maker = spec.two_point ? Gradient::linear_between(start, end) : Gradient::linear(spec.angle); break;
+            case GradientShape::LinearReflected:
+                maker = spec.two_point ? Gradient::linear_reflected_between(start, end) : Gradient::linear_reflected(spec.angle);
+                break;
+            case GradientShape::Radial: maker = Gradient::radial(center, spec.radius); break;
+            case GradientShape::Elliptical: maker = Gradient::elliptical(center, radii, spec.rotation); break;
+            case GradientShape::Conic: maker = Gradient::conic(center, spec.angle); break;
+            case GradientShape::Diamond: maker = Gradient::diamond(center, radii, spec.rotation); break;
+            case GradientShape::Square: maker = Gradient::square(center, radii, spec.rotation); break;
+            case GradientShape::SpiralCw:
+            case GradientShape::SpiralCcw: maker = Gradient::spiral(center, spec.radius, shape == GradientShape::SpiralCw, spec.rotation); break;
+            case GradientShape::Bilinear: maker = Gradient::bilinear(node_at(0), node_at(1), node_at(2), node_at(3)); break;
+            case GradientShape::Barycentric: maker = Gradient::barycentric(node_at(0), node_at(1), node_at(2)); break;
+            case GradientShape::Freeform: maker = Gradient::freeform(nodes, spec.power); break;
+            case GradientShape::Mesh: maker = Gradient::mesh(spec.mesh_rows, spec.mesh_columns, nodes); break;
+            case GradientShape::Shaped: maker = Gradient::shaped(spec.reach_px, spec.max_size_px); break;
+        }
+        if (!maker) {
+            return invalid("unknown gradient shape");
+        }
+        // A bilinear or barycentric gradient with the wrong number of nodes would otherwise be padded with defaults; say so.
+        if ((shape == GradientShape::Bilinear && nodes.size() != 4) || (shape == GradientShape::Barycentric && nodes.size() != 3)) {
+            return invalid(shape == GradientShape::Bilinear ? "a bilinear gradient needs exactly 4 nodes" : "a barycentric gradient needs exactly 3 nodes");
+        }
+
+        for (const ForeignUiGradientStopEx &stop : spec.stops) {
+            const auto stop_space = to_space(stop.space);
+            if (!stop_space) {
+                return invalid("unknown gradient stop color space");
+            }
+            if (stop.easing > static_cast<u32>(UI::Effects::GradientEasing::CubicOut)) {
+                return invalid("unknown gradient easing");
+            }
+            UI::Effects::GradientStop out{vec4_of(stop.color), stop.position, *stop_space};
+            out.transition.easing = static_cast<UI::Effects::GradientEasing>(stop.easing);
+            out.transition.bezier = glm::vec4{stop.bezier[0], stop.bezier[1], stop.bezier[2], stop.bezier[3]};
+            out.transition.midpoint = stop.midpoint;
+            if (stop.has_interpolation) {
+                out.transition.interpolation = to_interpolation(stop.interpolation_space, stop.interpolation_hue);
+                if (!out.transition.interpolation) {
+                    return invalid("unknown stop-to-stop interpolation space or hue method");
+                }
+            }
+            maker->stop(out);
+        }
+        maker->interpolation(*interpolation).spread(static_cast<UI::Effects::GradientSpread>(spec.spread)).alpha_only(spec.alpha_only);
+        maker->epsilon(spec.epsilon).dither(spec.dither);
+        maker->noise(UI::Effects::GradientNoise{.kind = static_cast<UI::Effects::GradientNoiseKind>(spec.noise_kind),
+                                                .scale = spec.noise_scale,
+                                                .amplitude = spec.noise_amplitude,
+                                                .octaves = spec.noise_octaves,
+                                                .seed = spec.noise_seed,
+                                                .warp_coordinates = spec.noise_warp});
+        if (const auto problem = maker->problem()) {
+            return invalid(*problem);
+        }
+        std::shared_ptr<UI::UiEffect> effect = maker->build();
+        if (auto applied = apply_options(*effect, options); !applied) {
+            return std::unexpected(applied.error());
+        }
+        if (const auto problem = UI::validate_effect(*effect)) {
+            return invalid(problem->cpp_string());
+        }
+        return store(std::move(effect));
+    }
+
     ForeignUiResult<ForeignUiEffectId> create_custom_foreign_ui_effect(std::string_view name, const ForeignUiEffectOptions &options) {
         auto effect = std::make_shared<UI::UiEffect>();
         effect->name = UString{name};

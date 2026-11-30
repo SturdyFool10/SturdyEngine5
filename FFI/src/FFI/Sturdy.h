@@ -115,7 +115,7 @@ typedef uint8_t SturdyBool;
 /// changes when declarations are appended. Check it at load time with
 /// `sturdy_abi_version_major()` / `sturdy_abi_version_minor()` before calling anything else.
 #define STURDY_ABI_VERSION_MAJOR 0u
-#define STURDY_ABI_VERSION_MINOR 48u
+#define STURDY_ABI_VERSION_MINOR 49u
 
 // ---------------------------------------------------------------------------------------------
 // Results
@@ -3468,7 +3468,8 @@ typedef enum SturdyUiEffectComposite {
     STURDY_UI_EFFECT_COMPOSITE_FORCE_U32 = 0x7fffffff
 } SturdyUiEffectComposite;
 
-/// One color stop of a gradient. A gradient takes up to three stops, in ascending position.
+/// One color stop of a gradient, any number of them, in ascending position. (`sturdy_ui_gradient_create` builds the same gradients
+/// with every shape and per-stop easing.)
 typedef struct SturdyUiGradientStop {
     /// Straight alpha, components in `space`.
     float color[4];
@@ -3517,7 +3518,7 @@ typedef struct SturdyUiEffectDesc {
     /// would mean sRGB; `sturdy_ui_effect_desc_init` sets Oklab.
     SturdyUiColorSpace interpolation_space;
     SturdyUiHueMethod interpolation_hue;
-    /// Gradients only: `stop_count` stops (at most 3), or null.
+    /// Gradients only: `stop_count` stops (any number), or null.
     const SturdyUiGradientStop *stops;
     uint32_t stop_count;
 } SturdyUiEffectDesc;
@@ -3628,6 +3629,166 @@ STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ui_element_extras_init(SturdyUiEl
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ui_effect_create(const SturdyUiEffectDesc *desc,
                                                                 const SturdyUiEffectOptions *options,
                                                                 SturdyUiEffect *out_effect);
+
+/// The shape of a gradient built with `sturdy_ui_gradient_create`.
+typedef enum SturdyUiGradientShape {
+    /// `angle` (0 = left to right, growing clockwise), or `start` to `end` with `two_point`.
+    STURDY_UI_GRADIENT_LINEAR = 0,
+    /// Starts on the center line and mirrors outward to both sides. Angle or two points, as linear.
+    STURDY_UI_GRADIENT_LINEAR_REFLECTED = 1,
+    /// `center`, `radius` (fraction of the longer side).
+    STURDY_UI_GRADIENT_RADIAL = 2,
+    /// `center`, `radii` (fractions of width and height), `rotation`.
+    STURDY_UI_GRADIENT_ELLIPTICAL = 3,
+    /// `center`, `angle` is the start angle.
+    STURDY_UI_GRADIENT_CONIC = 4,
+    /// `center`, `radii`, `rotation`: Manhattan distance.
+    STURDY_UI_GRADIENT_DIAMOND = 5,
+    /// `center`, `radii`, `rotation`: Chebyshev distance (nested rectangles).
+    STURDY_UI_GRADIENT_SQUARE = 6,
+    /// `center`, `radius` per turn, `rotation` is the start angle. Repeats by default.
+    STURDY_UI_GRADIENT_SPIRAL_CW = 7,
+    STURDY_UI_GRADIENT_SPIRAL_CCW = 8,
+    /// Exactly 4 nodes: top left, top right, bottom left, bottom right (positions ignored).
+    STURDY_UI_GRADIENT_BILINEAR = 9,
+    /// Exactly 3 nodes with positions.
+    STURDY_UI_GRADIENT_BARYCENTRIC = 10,
+    /// Any number of nodes with positions, blended by inverse distance to `power`.
+    STURDY_UI_GRADIENT_FREEFORM = 11,
+    /// `mesh_rows` x `mesh_columns` nodes, row-major, joined by bicubic patches.
+    STURDY_UI_GRADIENT_MESH = 12,
+    /// The distance inward from the element's own edge: `reach_px` (0 = half the shorter side), `max_size_px`.
+    STURDY_UI_GRADIENT_SHAPED = 13,
+    STURDY_UI_GRADIENT_SHAPE_FORCE_U32 = 0x7fffffff
+} SturdyUiGradientShape;
+
+/// What happens past the ends of the gradient.
+typedef enum SturdyUiGradientSpread {
+    STURDY_UI_GRADIENT_SPREAD_PAD = 0,
+    /// Sawtooth: the ramp starts over.
+    STURDY_UI_GRADIENT_SPREAD_REPEAT = 1,
+    /// Triangle wave: the ramp runs back.
+    STURDY_UI_GRADIENT_SPREAD_REFLECT = 2,
+    STURDY_UI_GRADIENT_SPREAD_FORCE_U32 = 0x7fffffff
+} SturdyUiGradientSpread;
+
+/// How the progress between two stops is shaped before the colors are mixed.
+typedef enum SturdyUiGradientEasing {
+    STURDY_UI_GRADIENT_EASE_LINEAR = 0,
+    STURDY_UI_GRADIENT_EASE_SMOOTHSTEP = 1,
+    STURDY_UI_GRADIENT_EASE_SINE = 2,
+    STURDY_UI_GRADIENT_EASE_CUBIC = 3,
+    /// CSS `cubic-bezier(x1, y1, x2, y2)` with the stop's `bezier`.
+    STURDY_UI_GRADIENT_EASE_CUBIC_BEZIER = 4,
+    /// The first color until the middle of the stretch, then the second.
+    STURDY_UI_GRADIENT_EASE_STEP = 5,
+    STURDY_UI_GRADIENT_EASE_CUBIC_IN = 6,
+    STURDY_UI_GRADIENT_EASE_CUBIC_OUT = 7,
+    STURDY_UI_GRADIENT_EASE_FORCE_U32 = 0x7fffffff
+} SturdyUiGradientEasing;
+
+/// Procedural noise that perturbs a gradient.
+typedef enum SturdyUiGradientNoiseKind {
+    STURDY_UI_GRADIENT_NOISE_NONE = 0,
+    STURDY_UI_GRADIENT_NOISE_VALUE = 1,
+    STURDY_UI_GRADIENT_NOISE_PERLIN = 2,
+    STURDY_UI_GRADIENT_NOISE_SIMPLEX = 3,
+    STURDY_UI_GRADIENT_NOISE_FORCE_U32 = 0x7fffffff
+} SturdyUiGradientNoiseKind;
+
+/// One stop of a gradient made with `sturdy_ui_gradient_create`: where it is, and how the gradient travels from it to the next stop.
+/// Any number of stops, in any order (they are sorted by position).
+typedef struct SturdyUiGradientStopEx {
+    /// Straight alpha, components in `space`.
+    float color[4];
+    /// Along the gradient, normally 0..1; the ends hold.
+    float position;
+    SturdyUiColorSpace space;
+    /// Non-zero: the stretch to the next stop mixes in `interpolation_space` / `interpolation_hue` instead of the gradient's own.
+    SturdyBool has_interpolation;
+    SturdyUiColorSpace interpolation_space;
+    SturdyUiHueMethod interpolation_hue;
+    SturdyUiGradientEasing easing;
+    /// Control points (x1, y1, x2, y2) of `STURDY_UI_GRADIENT_EASE_CUBIC_BEZIER`.
+    float bezier[4];
+    /// Where the halfway color of the stretch sits, 0..1 exclusive (0.5 is the plain middle).
+    float midpoint;
+} SturdyUiGradientStopEx;
+
+/// A color point of a bilinear, barycentric, freeform or mesh gradient.
+typedef struct SturdyUiGradientNode {
+    float color[4];
+    SturdyUiColorSpace space;
+    /// 0..1 across the element.
+    float position[2];
+    /// Mesh only: how the grid curves through this node along its columns / rows. Left off, the curve is smooth through the neighbors.
+    SturdyBool has_tangent_u;
+    float tangent_u[2];
+    SturdyBool has_tangent_v;
+    float tangent_v[2];
+} SturdyUiGradientNode;
+
+/// Describes a gradient for `sturdy_ui_gradient_create`. Initialize with `sturdy_ui_gradient_desc_init`.
+typedef struct SturdyUiGradientDesc {
+    /// Set to `sizeof(SturdyUiGradientDesc)`.
+    uint32_t struct_size;
+    SturdyUiGradientShape shape;
+    SturdyUiGradientSpread spread;
+    /// The space the stops are mixed in unless a stop says otherwise, and how the hue travels in a polar one.
+    SturdyUiColorSpace interpolation_space;
+    SturdyUiHueMethod interpolation_hue;
+    /// Linear / reflected: the angle in radians. Conic: the start angle.
+    float angle;
+    float center[2];
+    /// Radial and spiral: a fraction of the element's longer side.
+    float radius;
+    /// Elliptical, diamond, square: radii as fractions of the element's width and height.
+    float radii[2];
+    /// Elliptical, diamond, square: the turn in radians. Spiral: the start angle.
+    float rotation;
+    /// Linear and reflected: non-zero uses `start` and `end` (0..1 across the element) instead of `angle`.
+    SturdyBool two_point;
+    float start[2];
+    float end[2];
+    /// Freeform: weight = 1 / (distance^power + epsilon).
+    float power;
+    float epsilon;
+    uint32_t mesh_rows;
+    uint32_t mesh_columns;
+    /// Shaped: the inward distance in pixels that reaches the last stop (0 = half the shorter side), and the largest element size (pixels)
+    /// the distance field must cover.
+    float reach_px;
+    uint32_t max_size_px;
+    /// Non-zero keeps the element's own colors and multiplies only its alpha by the gradient's alpha.
+    SturdyBool alpha_only;
+    /// Amount of per-pixel dither that hides banding; 1.0 is the usual amount, 0 none.
+    float dither;
+    SturdyUiGradientNoiseKind noise_kind;
+    float noise_scale;
+    float noise_amplitude;
+    uint32_t noise_octaves;
+    uint32_t noise_seed;
+    /// Non-zero distorts the pixel positions with the noise instead of shifting the ramp position.
+    SturdyBool noise_warp;
+    /// `stop_count` stops (ramp-based shapes), or null.
+    const SturdyUiGradientStopEx *stops;
+    uint32_t stop_count;
+    /// `node_count` nodes (bilinear, barycentric, freeform, mesh), or null.
+    const SturdyUiGradientNode *nodes;
+    uint32_t node_count;
+} SturdyUiGradientDesc;
+
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ui_gradient_desc_init(SturdyUiGradientDesc *desc);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ui_gradient_stop_init(SturdyUiGradientStopEx *stop);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ui_gradient_node_init(SturdyUiGradientNode *node);
+
+/// Builds a gradient with every shape, any number of stops, and per-stop position, color space, easing and midpoint. `options` may be null.
+///
+/// @return `STURDY_ERROR_INVALID_ARGUMENT` (the reason is in `sturdy_last_error_message`) for an unknown shape, space, easing or noise
+///         kind, no stops for a ramp-based shape, or the wrong number of nodes for a point-based one.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ui_gradient_create(const SturdyUiGradientDesc *desc,
+                                                                  const SturdyUiEffectOptions *options,
+                                                                  SturdyUiEffect *out_effect);
 
 /// Starts a custom effect with no passes; add them with `sturdy_ui_effect_add_pass`, in order. The last pass's output is what is
 /// composited. `options` may be null.

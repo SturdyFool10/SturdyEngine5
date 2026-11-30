@@ -263,6 +263,68 @@ pub mod ffi {
         stops: Vec<UiEffectStop>,
     }
 
+    /// One stop of the gradient maker: its place, and how the gradient travels from it to the next stop. `space`, `interpolation_*`
+    /// and `easing` are `UI::ColorSpace`, `UI::HueInterpolation` and `UI::Effects::GradientEasing` values.
+    #[derive(Debug, Clone, Default)]
+    struct UiGradientStop {
+        color: [f32; 4],
+        position: f32,
+        space: u32,
+        has_interpolation: bool,
+        interpolation_space: u32,
+        interpolation_hue: u32,
+        easing: u32,
+        bezier: [f32; 4],
+        midpoint: f32,
+    }
+
+    /// A node of a point-based gradient (bilinear corner, triangle vertex, freeform point, mesh intersection).
+    #[derive(Debug, Clone, Default)]
+    struct UiGradientNode {
+        color: [f32; 4],
+        space: u32,
+        position: [f32; 2],
+        has_tangent_u: bool,
+        tangent_u: [f32; 2],
+        has_tangent_v: bool,
+        tangent_v: [f32; 2],
+    }
+
+    /// The gradient maker with every shape and option (`SFT::Engine::ForeignUiGradientSpec`; `shape`, `spread` and `noise_kind` are
+    /// `UI::Effects::GradientShape` / `GradientSpread` / `GradientNoiseKind` values).
+    #[derive(Debug, Clone, Default)]
+    struct UiGradientSpec {
+        shape: u32,
+        spread: u32,
+        interpolation_space: u32,
+        interpolation_hue: u32,
+        angle: f32,
+        center: [f32; 2],
+        radius: f32,
+        radii: [f32; 2],
+        rotation: f32,
+        two_point: bool,
+        start: [f32; 2],
+        end: [f32; 2],
+        power: f32,
+        epsilon: f32,
+        mesh_rows: u32,
+        mesh_columns: u32,
+        reach_px: f32,
+        max_size_px: u32,
+        clockwise: bool,
+        alpha_only: bool,
+        dither: f32,
+        noise_kind: u32,
+        noise_scale: f32,
+        noise_amplitude: f32,
+        noise_octaves: u32,
+        noise_seed: u32,
+        noise_warp: bool,
+        stops: Vec<UiGradientStop>,
+        nodes: Vec<UiGradientNode>,
+    }
+
     #[derive(Debug, Clone)]
     struct UiEffectOptions {
         composite: u32,
@@ -482,6 +544,25 @@ pub mod ffi {
     struct UiStrokePath {
         points: Vec<f32>,
         style: UiStrokeStyle,
+    }
+
+    /// Mirrors `SFT::UI::StrokeGradient`. `colors` is flattened straight-alpha RGBA in `space`, one per entry of `positions`
+    /// (0..1 along the ramp). `mode`: 1 = along the path, 2 = across the stroke. `space`/`hue` are `UI::ColorSpace` /
+    /// `UI::HueInterpolation` values.
+    #[derive(Debug, Clone)]
+    struct UiStrokeGradient {
+        mode: u32,
+        colors: Vec<f32>,
+        positions: Vec<f32>,
+        /// The space `colors` are written in.
+        space: u32,
+        /// The space (and hue method) the stops are mixed in.
+        interpolation_space: u32,
+        hue: u32,
+        /// Along: the arc length in pixels the ramp spans; 0 = the whole path.
+        length_px: f32,
+        /// Along: start the ramp over when it reaches 1.
+        repeat: bool,
     }
 
     /// Mirrors `SFT::UI::FillQuad` (element-local `position`/`size`).
@@ -822,6 +903,8 @@ pub mod ffi {
         fn ui_begin_element(desc: &UiElementDesc) -> bool;
         /// Builds a ready-made UI effect.
         fn ui_effect_create(spec: &UiEffectSpec, options: &UiEffectOptions) -> UiEffectOutcome;
+        /// Builds a gradient with the gradient maker: every shape, any number of stops.
+        fn ui_effect_create_gradient(spec: &UiGradientSpec, options: &UiEffectOptions) -> UiEffectOutcome;
         /// Starts a custom effect with no passes.
         fn ui_effect_create_custom(name: &str, options: &UiEffectOptions) -> UiEffectOutcome;
         fn ui_effect_add_pass(effect: u64, pass: &UiEffectPassDesc) -> UiEffectOutcome;
@@ -1051,6 +1134,9 @@ pub mod ffi {
         /// (`SFT::UI::Context::stroke_paths`). All paths share the element's bounding box,
         /// scissor, and paint order — e.g. a chart's axes, gridlines, and every series in one call.
         fn ui_stroke_paths(desc: &UiElementDesc, paths: &[UiStrokePath]) -> bool;
+        /// One polyline whose color is a ramp along or across it (`SFT::UI::StrokeStyle::gradient`) instead of `style.color`.
+        /// Any number of stops.
+        fn ui_stroke_gradient_path(desc: &UiElementDesc, path: &UiStrokePath, gradient: &UiStrokeGradient) -> bool;
         /// Draws filled (optionally rounded) rects as one leaf element
         /// (`SFT::UI::Context::fill_quads`).
         fn ui_fill_quads(desc: &UiElementDesc, quads: &[UiFillQuad]) -> bool;

@@ -698,6 +698,81 @@ int main() {
         check(std::abs(oklch_middle.g - hsl_middle.g) + std::abs(oklch_middle.r - hsl_middle.r) > 40, "oklch and hsl (longer arc) middles differ");
     }
 
+    // Scene 4b: the gradient maker on the GPU against `Gradient::evaluate`. Four 64 px boxes: (a) five stops with moved positions and a
+    // different color space for each transition, (b) radial with smoothstep easing, (c) a repeating diamond, (d) a shaped (distance-in)
+    // gradient, whose distance field comes from the jump-flooding passes.
+    {
+        using UI::ColorInterpolation;
+        using UI::ColorSpace;
+        using UI::HueInterpolation;
+        using UI::Effects::Gradient;
+        using UI::Effects::GradientEasing;
+        using UI::Effects::GradientSpread;
+        using UI::Effects::GradientTransition;
+        const glm::vec4 red{1.0f, 0.0f, 0.0f, 1.0f};
+        const glm::vec4 yellow{1.0f, 1.0f, 0.0f, 1.0f};
+        const glm::vec4 green{0.0f, 1.0f, 0.0f, 1.0f};
+        const glm::vec4 blue{0.0f, 0.0f, 1.0f, 1.0f};
+        const glm::vec4 white{1.0f, 1.0f, 1.0f, 1.0f};
+        const glm::vec4 black{0.0f, 0.0f, 0.0f, 1.0f};
+        Gradient five = Gradient::linear(0.0f);
+        five.stop(red, 0.0f).stop(yellow, 0.2f).stop(green, 0.5f).stop(blue, 0.7f).stop(white, 1.0f);
+        five.transition(0, GradientTransition{.interpolation = ColorInterpolation{ColorSpace::Srgb}});
+        five.transition(1, GradientTransition{.interpolation = ColorInterpolation{ColorSpace::Oklch, HueInterpolation::Longer}});
+        five.transition(3, GradientTransition{.easing = GradientEasing::Smoothstep});
+        Gradient radial = Gradient::radial({0.5f, 0.5f}, 0.5f);
+        radial.stop(white, 0.0f).stop(blue, 1.0f).easing(GradientEasing::Smoothstep);
+        Gradient diamond = Gradient::diamond({0.5f, 0.5f}, {0.25f, 0.25f});
+        diamond.stop(black, 0.0f).stop(white, 1.0f).spread(GradientSpread::Repeat);
+        Gradient shaped = Gradient::shaped(24.0f, 64);
+        shaped.stop(black, 0.0f).stop(white, 1.0f);
+        const std::array<Gradient, 4> makers{five, radial, diamond, shaped};
+        const std::array<std::shared_ptr<UI::UiEffect>, 4> effects{five.build(), radial.build(), diamond.build(), shaped.build()};
+        for (int frame = 0; frame < 3; ++frame) {
+            UI::Context &ctx = ui.begin_frame({static_cast<f32>(kSize), static_cast<f32>(kSize)}, 1.0f / 60.0f);
+            {
+                auto root = ctx.element(UI::ElementDecl{
+                    .sizing = {UI::SizingAxis::fixed(static_cast<f32>(kSize)), UI::SizingAxis::fixed(static_cast<f32>(kSize))}});
+                for (const auto &effect : effects) {
+                    auto element = ctx.element(box(64.0f, UI::Color{1.0, 1.0, 1.0, 1.0}, effect));
+                }
+            }
+            if (!render_ui_frame(harness, ui)) {
+                return 1;
+            }
+        }
+        Image image;
+        if (!read_back(harness, image)) {
+            std::cerr << "FAILED: readback 4b\n";
+            return 1;
+        }
+        const auto byte = [](f32 value) { return static_cast<int>(std::lround(std::clamp(value, 0.0f, 1.0f) * 255.0f)); };
+        const auto expected_pixel = [&](u32 index, u32 local_x, u32 local_y, f32 shaped_distance) {
+            const glm::vec4 linear = makers[index].evaluate({static_cast<f32>(local_x) + 0.5f, static_cast<f32>(local_y) + 0.5f}, {64.0f, 64.0f},
+                                                            shaped_distance);
+            return UI::convert(glm::vec3{linear}, ColorSpace::SrgbLinear, ColorSpace::Srgb);
+        };
+        for (u32 i = 0; i < 3; ++i) {
+            for (const u32 local_x : {6u, 20u, 32u, 45u, 58u}) {
+                const glm::vec3 expected = expected_pixel(i, local_x, 32, 0.0f);
+                const Pixel got = at(image, i * 64 + local_x, 32);
+                check(near(got, byte(expected.x), byte(expected.y), byte(expected.z), 10),
+                      "maker gradient " + std::to_string(i) + " at x=" + std::to_string(local_x) + " must match the CPU evaluation (expected " +
+                          std::to_string(byte(expected.x)) + "," + std::to_string(byte(expected.y)) + "," + std::to_string(byte(expected.z)) +
+                          ", got " + str(got) + ")");
+            }
+        }
+        // Shaped: darker at the edge, lighter inside, following the distance to the nearest edge (the pixel centers are half a pixel in).
+        for (const u32 inset : {2u, 8u, 16u, 24u}) {
+            const glm::vec3 expected = expected_pixel(3, inset, 32, static_cast<f32>(inset));
+            const Pixel got = at(image, 192 + inset, 32);
+            check(near(got, byte(expected.x), byte(expected.y), byte(expected.z), 24),
+                  "shaped gradient " + std::to_string(inset) + " px in must follow the distance to the edge (expected " + std::to_string(byte(expected.x)) +
+                      ", got " + str(got) + ")");
+        }
+        check(at(image, 192 + 20, 32).r > at(image, 192 + 3, 32).r + 40, "the shaped gradient grows toward the middle of the box");
+    }
+
     // Scene 5: mip chains. (a) `fast_blur` reads the content's generated chain; (b) a hand-built effect whose first pass writes a
     // half-resolution output *with its own mip chain* and whose second pass blurs by reading level 2 of it. A white 64 px box on black.
     {

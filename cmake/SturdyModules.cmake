@@ -58,6 +58,13 @@ if(STURDY_MODULES)
     endif()
 endif()
 
+if(NOT STURDY_MODULES)
+    # Without module mode nothing here imports `std`, but CMake still finds the compiler's libc++ module manifest on its own and builds the std
+    # module for any dependency that asks for it. In a cross build that manifest belongs to the host's libc++ while the headers come from
+    # another one (zig's, for macOS), so scanning its std.cppm fails. No manifest, no std module.
+    set(CMAKE_CXX_STDLIB_MODULES_JSON)
+endif()
+
 # The file a package source is compiled from: its stitched copy when the package is built in module mode, the source itself otherwise. For
 # properties set on a source file after sturdy_add_package() (the stitched copy is a different file and does not inherit them).
 function(sturdy_module_twin out_var package source)

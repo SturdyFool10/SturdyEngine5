@@ -494,16 +494,43 @@ namespace SFT::UI::Effects {
         return inset_shadow(offset, blur_sigma, color.vec4(), strength, ColorSpace::Srgb);
     }
 
+    /// How a gradient's progress between two stops is shaped before the colors are mixed (the values are the ids the gradient shader
+    /// reads; see Shaders/gradient_common.slang).
+    enum class GradientEasing : u8 {
+        Linear,
+        Smoothstep,
+        Sine,        ///< ease in-out, a half cosine
+        Cubic,       ///< ease in-out
+        CubicBezier, ///< CSS `cubic-bezier(x1, y1, x2, y2)` with `GradientTransition::bezier`
+        Step,        ///< the first color until the middle of the segment, then the second
+        CubicIn,
+        CubicOut,
+    };
+
+    /// How the gradient travels from one stop to the next. Every field left at its default means "as the gradient says".
+    struct GradientTransition {
+        /// The space (and hue method) the two colors are mixed in. Unset: the gradient's own interpolation.
+        std::optional<ColorInterpolation> interpolation{};
+        GradientEasing easing = GradientEasing::Linear;
+        /// Control points (x1, y1, x2, y2) of `GradientEasing::CubicBezier`; the default is CSS `ease`.
+        glm::vec4 bezier{0.25f, 0.1f, 0.25f, 1.0f};
+        /// Where the halfway color sits along the segment, 0..1 (CSS color-hint); 0.5 is the plain midpoint.
+        f32 midpoint = 0.5f;
+    };
+
     /// One color stop of a gradient.
     struct GradientStop {
         /// Straight-alpha components in `space`.
         glm::vec4 color{1.0f};
-        /// 0..1 along the gradient; stops must be in ascending order.
+        /// Where along the gradient, normally 0..1; the stops must be in ascending order (positions outside 0..1 are fine: the ends hold).
         f32 position = 0.0f;
         /// The space `color` is written in. sRGB for a hex-style color; `Oklch`, `DisplayP3`, ... for a color in that space.
         ColorSpace space = ColorSpace::Srgb;
         /// How the gradient travels from this stop to the next one, when that differs from the gradient's own interpolation.
+        /// (`transition.interpolation`, when set, wins over this.)
         std::optional<ColorInterpolation> toward_next{};
+        /// The full control of the stretch from this stop to the next: space, hue method, easing, midpoint. Unused on the last stop.
+        GradientTransition transition{};
 
         constexpr GradientStop() noexcept = default;
         constexpr GradientStop(glm::vec4 stop_color, f32 stop_position, ColorSpace stop_space = ColorSpace::Srgb,
@@ -516,71 +543,8 @@ namespace SFT::UI::Effects {
             : color(stop_color.vec4()), position(stop_position), space(ColorSpace::Srgb), toward_next(to_next) {}
     };
 
-    namespace detail {
-
-        [[nodiscard]] inline u32 pack_interpolation(const ColorInterpolation &method) noexcept {
-            return static_cast<u32>(method.space) | (static_cast<u32>(method.hue) << 8u);
-        }
-
-        [[nodiscard]] inline std::shared_ptr<UiEffect> gradient(const char *name, f32 kind, glm::vec4 geometry, std::span<const GradientStop> stops,
-                                                                const ColorInterpolation &interpolation) {
-            auto effect = std::make_shared<UiEffect>();
-            effect->name = UString{name};
-            UiEffectPass pass;
-            pass.label = UString{name};
-            pass.shader_path = UString{"Shaders/ui_effect_gradient.slang"};
-            pass.module_name = UString{"ui_effect_gradient"};
-            pass.inputs = {UiEffectInput{.kind = UiEffectInputKind::GroupContent}};
-            glm::vec4 colors[3]{};
-            f32 positions[3]{};
-            ColorInterpolation segments[2]{interpolation, interpolation};
-            const usize count = std::min<usize>(stops.size(), 3);
-            if (count == 0) {
-                colors[0] = colors[1] = colors[2] = glm::vec4{0.0f};
-                positions[0] = 0.0f;
-                positions[1] = positions[2] = 1.0f;
-            }
-            for (usize i = 0; i < 3 && count > 0; ++i) {
-                // Missing stops repeat the last one, so a two-stop gradient is a three-stop gradient that holds its end color.
-                const GradientStop &stop = stops[std::min(i, count - 1)];
-                colors[i] = linear_rgba(stop.color, stop.space);
-                positions[i] = i < count ? stop.position : 1.0f;
-                if (i < 2 && i < count && stop.toward_next) {
-                    segments[i] = *stop.toward_next;
-                }
-            }
-            for (const glm::vec4 &color : colors) {
-                append_bytes(pass.parameters, color);
-            }
-            append_bytes(pass.parameters, glm::vec4{positions[0], positions[1], positions[2], kind});
-            geometry.w = std::bit_cast<f32>(pack_interpolation(segments[0]) | (pack_interpolation(segments[1]) << 16u));
-            append_bytes(pass.parameters, geometry);
-            effect->passes.push_back(std::move(pass));
-            return effect;
-        }
-
-    } // namespace detail
-
-    /// A linear gradient across the element (CSS `linear-gradient`). `angle_radians` 0 runs left to right and grows clockwise, so
-    /// pi/2 runs top to bottom. Two or three stops (extra stops are ignored). `interpolation` is the color space (and hue method) the
-    /// colors are mixed in; Oklab unless you say otherwise.
-    [[nodiscard]] inline std::shared_ptr<UiEffect> linear_gradient(f32 angle_radians, std::span<const GradientStop> stops,
-                                                                   const ColorInterpolation &interpolation = {}) {
-        return detail::gradient("linear gradient", 0.0f, glm::vec4{0.0f, 0.0f, angle_radians, 0.0f}, stops, interpolation);
-    }
-
-    /// A radial gradient (CSS `radial-gradient`) centered at `center` (0..1 across the element) reaching its last stop at `radius`, a
-    /// fraction of the element's longer side.
-    [[nodiscard]] inline std::shared_ptr<UiEffect> radial_gradient(glm::vec2 center, f32 radius, std::span<const GradientStop> stops,
-                                                                   const ColorInterpolation &interpolation = {}) {
-        return detail::gradient("radial gradient", 1.0f, glm::vec4{center.x, center.y, radius, 0.0f}, stops, interpolation);
-    }
-
-    /// A conic gradient (CSS `conic-gradient`): the colors sweep once around `center`, starting at `start_radians` (0 = to the right,
-    /// growing clockwise).
-    [[nodiscard]] inline std::shared_ptr<UiEffect> conic_gradient(glm::vec2 center, f32 start_radians, std::span<const GradientStop> stops,
-                                                                  const ColorInterpolation &interpolation = {}) {
-        return detail::gradient("conic gradient", 2.0f, glm::vec4{center.x, center.y, start_radians, 0.0f}, stops, interpolation);
-    }
-
 } // namespace SFT::UI::Effects
+
+// The gradient maker (`Gradient`, and `linear_gradient` / `radial_gradient` / `conic_gradient` on top of it) lives in its own header;
+// included here so `UiEffectLibrary.hpp` stays the one include for every effect.
+#include <Renderer/UI/UiGradient.hpp>

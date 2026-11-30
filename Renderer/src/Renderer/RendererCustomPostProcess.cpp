@@ -64,6 +64,14 @@ namespace SFT::Renderer {
                     return unexpected(custom_effect_error(
                         "Custom post-process extra input count does not match the shader's extraTexture declarations."));
                 }
+                if (effect.storage_data.empty() == resource.has_storage) {
+                    return unexpected(custom_effect_error(
+                        resource.has_storage ? "Custom post-process shader declares effectData but the effect supplied no storage_data."
+                                             : "Custom post-process supplied storage_data but its shader declares no effectData."));
+                }
+                if (effect.storage_data.size() % 16 != 0) {
+                    return unexpected(custom_effect_error("Custom post-process storage_data must be a multiple of 16 bytes."));
+                }
                 return {};
             }
         }
@@ -133,7 +141,20 @@ namespace SFT::Renderer {
         std::erase_if(reflected_resources, [](const ReflectedResource &binding) {
             return binding.set == emulated_push_constant_set;
         });
-        const usize expected_resources = 2 + static_cast<usize>(effect.extra_input_count);
+        const bool shader_has_storage = std::ranges::any_of(reflected_resources, [](const ReflectedResource &binding) {
+            return binding.name == "effectData";
+        });
+        if (shader_has_storage == effect.storage_data.empty()) {
+            cleanup();
+            return unexpected(custom_effect_error(
+                shader_has_storage ? "Custom post-process shader declares effectData but the effect supplied no storage_data."
+                                   : "Custom post-process supplied storage_data but its shader declares no effectData."));
+        }
+        if (effect.storage_data.size() % 16 != 0) {
+            cleanup();
+            return unexpected(custom_effect_error("Custom post-process storage_data must be a multiple of 16 bytes."));
+        }
+        const usize expected_resources = 2 + static_cast<usize>(effect.extra_input_count) + (shader_has_storage ? 1u : 0u);
         if (generated.size() != 1 || generated.front().set != 0 || generated.front().entries.size() != expected_resources ||
             reflected_resources.size() != expected_resources) {
             cleanup();
@@ -164,6 +185,9 @@ namespace SFT::Renderer {
             } else if (binding.name == "sourceSampler" && binding.type == RHI::BindingType::Sampler) {
                 resource.sampler_binding = binding.binding;
                 has_sampler = true;
+            } else if (binding.name == "effectData" && binding.type == RHI::BindingType::ReadOnlyStorageBuffer) {
+                resource.storage_binding = binding.binding;
+                resource.has_storage = true;
             } else if (binding.type == RHI::BindingType::SampledTexture && binding.name.starts_with("extraTexture")) {
                 const std::string_view index_text = std::string_view{binding.name}.substr(std::string_view{"extraTexture"}.size());
                 usize extra_index = 0;
@@ -179,7 +203,7 @@ namespace SFT::Renderer {
             } else {
                 cleanup();
                 return unexpected(custom_effect_error(
-                    "Custom post-process shader resources must be Texture2D sourceTexture, SamplerState sourceSampler and optional Texture2D extraTexture<N>."));
+                    "Custom post-process shader resources must be Texture2D sourceTexture, SamplerState sourceSampler, optional Texture2D extraTexture<N> and an optional StructuredBuffer<float4> effectData."));
             }
         }
         if (!has_image || !has_sampler || std::ranges::find(has_extra, false) != has_extra.end()) {
@@ -270,6 +294,54 @@ namespace SFT::Renderer {
         return {};
     }
 
+    /// Returns a device buffer holding `bytes`, uploading it only when no live buffer already has exactly this content.
+    ///
+    /// Buffers unused for `kRetireAfterRequests` requests are destroyed; the margin is far beyond what the frames in flight can still be
+    /// reading, so no extra GPU synchronization is needed.
+    ///
+    /// @param device Device that owns the buffers.
+    /// @param bytes The data (a multiple of 16 bytes).
+    ///
+    /// @return The buffer, or the creation/upload failure.
+    Core::RendererExpected<RHI::BufferHandle> Renderer::acquire_effect_storage_buffer(RHI::RhiDevice &device,
+                                                                                      std::span<const std::byte> bytes) {
+        constexpr u64 kRetireAfterRequests = 8192;
+        u64 hash = 14695981039346656037ull;
+        for (const std::byte value : bytes) {
+            hash = (hash ^ static_cast<u64>(value)) * 1099511628211ull;
+        }
+        auto cache = effect_storage_cache_.lock();
+        ++cache->tick;
+        for (usize i = 0; i < cache->entries.size();) {
+            EffectStorageBuffer &entry = cache->entries[i];
+            if (entry.hash == hash && entry.bytes.size() == bytes.size() &&
+                std::equal(bytes.begin(), bytes.end(), entry.bytes.begin())) {
+                entry.last_used = cache->tick;
+                return entry.buffer;
+            }
+            if (cache->tick - entry.last_used > kRetireAfterRequests) {
+                device.destroy_buffer(entry.buffer);
+                cache->entries.erase(cache->entries.begin() + static_cast<std::ptrdiff_t>(i));
+                continue;
+            }
+            ++i;
+        }
+        auto created = device.create_buffer(RHI::BufferDesc{.size = std::max<u64>(bytes.size(), 256u),
+                                                            .usage = RHI::BufferUsage::Storage,
+                                                            .memory = RHI::MemoryLocation::HostUpload,
+                                                            .label = "ui effect storage buffer"});
+        if (!created) return unexpected(graphics_error_from_rhi(created.error(), "create effect storage buffer"));
+        if (auto written = device.write_buffer(*created, 0, bytes); !written) {
+            device.destroy_buffer(*created);
+            return unexpected(graphics_error_from_rhi(written.error(), "write effect storage buffer"));
+        }
+        cache->entries.push_back(EffectStorageBuffer{.hash = hash,
+                                                     .bytes = std::vector<std::byte>{bytes.begin(), bytes.end()},
+                                                     .buffer = *created,
+                                                     .last_used = cache->tick});
+        return *created;
+    }
+
     /// Records custom post process using the supplied arguments and current state.
     ///
     /// @param pass Render-pass encoder that receives the draw commands.
@@ -294,6 +366,8 @@ namespace SFT::Renderer {
         u32 image_binding = 0;
         u32 sampler_binding = 0;
         vector<u32> extra_bindings;
+        bool has_storage = false;
+        u32 storage_binding = 0;
         {
             auto resources = custom_post_process_resources_.lock();
             const CustomPostProcessResources *resource = nullptr;
@@ -312,6 +386,8 @@ namespace SFT::Renderer {
             image_binding = resource->image_binding;
             sampler_binding = resource->sampler_binding;
             extra_bindings = resource->extra_bindings;
+            has_storage = resource->has_storage;
+            storage_binding = resource->storage_binding;
         }
         if (extra_views.size() != extra_bindings.size()) {
             return unexpected(custom_effect_error("Custom post-process was given a different number of extra textures than its shader declares."));
@@ -325,6 +401,15 @@ namespace SFT::Renderer {
         };
         for (usize extra = 0; extra < extra_views.size(); ++extra) {
             entries.push_back(RHI::BindGroupEntry{.binding = extra_bindings[extra], .texture_view = extra_views[extra]});
+        }
+        if (has_storage) {
+            auto storage = acquire_effect_storage_buffer(*device, effect.storage_data);
+            if (!storage) return unexpected(storage.error());
+            entries.push_back(RHI::BindGroupEntry{.binding = storage_binding,
+                                                  .buffer = *storage,
+                                                  .offset = 0,
+                                                  .size = effect.storage_data.size(),
+                                                  .structure_stride = 16});
         }
         auto group = device->create_bind_group(RHI::BindGroupDesc{
             .layout = bind_group_layout,
@@ -370,5 +455,14 @@ namespace SFT::Renderer {
             }
         }
         resources->clear();
+        {
+            auto cache = effect_storage_cache_.lock();
+            if (device != nullptr) {
+                for (EffectStorageBuffer &entry : cache->entries) {
+                    device->destroy_buffer(entry.buffer);
+                }
+            }
+            cache->entries.clear();
+        }
     }
 } // namespace SFT::Renderer

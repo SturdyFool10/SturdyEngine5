@@ -873,6 +873,75 @@ namespace sturdy_rs::ui {
         }
     }
 
+    UiEffectOutcome ui_effect_create_gradient(const UiGradientSpec &spec, const UiEffectOptions &options) {
+        try {
+            SFT::Engine::ForeignUiGradientSpec out;
+            out.shape = spec.shape;
+            out.spread = spec.spread;
+            out.interpolation_space = spec.interpolation_space;
+            out.interpolation_hue = spec.interpolation_hue;
+            out.angle = spec.angle;
+            out.radius = spec.radius;
+            out.rotation = spec.rotation;
+            out.two_point = spec.two_point;
+            out.power = spec.power;
+            out.epsilon = spec.epsilon;
+            out.mesh_rows = spec.mesh_rows;
+            out.mesh_columns = spec.mesh_columns;
+            out.reach_px = spec.reach_px;
+            out.max_size_px = spec.max_size_px;
+            out.clockwise = spec.clockwise;
+            out.alpha_only = spec.alpha_only;
+            out.dither = spec.dither;
+            out.noise_kind = spec.noise_kind;
+            out.noise_scale = spec.noise_scale;
+            out.noise_amplitude = spec.noise_amplitude;
+            out.noise_octaves = spec.noise_octaves;
+            out.noise_seed = spec.noise_seed;
+            out.noise_warp = spec.noise_warp;
+            for (int i = 0; i < 2; ++i) {
+                out.center[i] = spec.center[i];
+                out.radii[i] = spec.radii[i];
+                out.start[i] = spec.start[i];
+                out.end[i] = spec.end[i];
+            }
+            for (const UiGradientStop &stop : spec.stops) {
+                SFT::Engine::ForeignUiGradientStopEx s;
+                for (int i = 0; i < 4; ++i) {
+                    s.color[i] = stop.color[i];
+                    s.bezier[i] = stop.bezier[i];
+                }
+                s.position = stop.position;
+                s.space = stop.space;
+                s.has_interpolation = stop.has_interpolation;
+                s.interpolation_space = stop.interpolation_space;
+                s.interpolation_hue = stop.interpolation_hue;
+                s.easing = stop.easing;
+                s.midpoint = stop.midpoint;
+                out.stops.push_back(s);
+            }
+            for (const UiGradientNode &node : spec.nodes) {
+                SFT::Engine::ForeignUiGradientNode n;
+                for (int i = 0; i < 4; ++i) {
+                    n.color[i] = node.color[i];
+                }
+                for (int i = 0; i < 2; ++i) {
+                    n.position[i] = node.position[i];
+                    n.tangent_u[i] = node.tangent_u[i];
+                    n.tangent_v[i] = node.tangent_v[i];
+                }
+                n.space = node.space;
+                n.has_tangent_u = node.has_tangent_u;
+                n.has_tangent_v = node.has_tangent_v;
+                out.nodes.push_back(n);
+            }
+            return to_effect_outcome(SFT::Engine::create_foreign_ui_gradient(out, to_effect_options(options)));
+        } catch (...) {
+            log_swallowed_exception();
+            return effect_failure("an exception escaped while creating the gradient (see the engine log)");
+        }
+    }
+
     UiEffectOutcome ui_effect_create_custom(rust::Str name, const UiEffectOptions &options) {
         try {
             return to_effect_outcome(SFT::Engine::create_custom_foreign_ui_effect(std::string_view{name.data(), name.size()},
@@ -1773,6 +1842,41 @@ namespace sturdy_rs::ui {
                 converted.push_back(SFT::UI::StrokePath{to_points(path.points), to_engine(path.style)});
             }
             g_session.context->stroke_paths(to_element_decl(desc), converted);
+            return true;
+        } catch (...) {
+            log_swallowed_exception();
+            return false;
+        }
+    }
+
+    bool ui_stroke_gradient_path(const UiElementDesc &desc, const UiStrokePath &path, const UiStrokeGradient &gradient) {
+        if (!g_session.open) {
+            return false;
+        }
+        try {
+            const std::size_t stop_count = std::min(gradient.colors.size() / 4, gradient.positions.size());
+            if (stop_count == 0 || (gradient.mode != 1 && gradient.mode != 2) || gradient.space > 14 ||
+                gradient.interpolation_space > 14 || gradient.hue > 3) {
+                return false;
+            }
+            SFT::UI::StrokePath converted{to_points(path.points), to_engine(path.style)};
+            SFT::UI::StrokeGradient &out = converted.style.gradient;
+            out.mode = gradient.mode == 1 ? SFT::UI::StrokeGradient::Mode::Along : SFT::UI::StrokeGradient::Mode::Across;
+            out.interpolation = SFT::UI::ColorInterpolation{static_cast<SFT::UI::ColorSpace>(gradient.interpolation_space),
+                                                            static_cast<SFT::UI::HueInterpolation>(gradient.hue)};
+            out.length_px = gradient.length_px;
+            out.repeat = gradient.repeat;
+            for (std::size_t i = 0; i < stop_count; ++i) {
+                out.stops.push_back(SFT::UI::StrokeGradientStop{
+                    .color = glm::vec4{gradient.colors[i * 4], gradient.colors[i * 4 + 1], gradient.colors[i * 4 + 2],
+                                       gradient.colors[i * 4 + 3]},
+                    .position = gradient.positions[i],
+                    .space = static_cast<SFT::UI::ColorSpace>(gradient.space),
+                });
+            }
+            std::vector<SFT::UI::StrokePath> paths;
+            paths.push_back(std::move(converted));
+            g_session.context->stroke_paths(to_element_decl(desc), paths);
             return true;
         } catch (...) {
             log_swallowed_exception();
