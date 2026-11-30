@@ -278,6 +278,13 @@ namespace SFT::Renderer {
         *gtao_.lock() = {};
         *deferred_msaa_.lock() = {};
         custom_post_process_resources_.lock()->clear();
+        // The buffers the UI effects' data lives in (a gradient's stops, ...) belong to the old device too. Left in the cache, their handles were
+        // handed out again by the new device, which did not know them: every frame with such an effect failed with "unknown buffer handle".
+        {
+            auto effect_storage = effect_storage_cache_.lock();
+            effect_storage->entries.clear();
+            effect_storage->tick = 0;
+        }
         custom_compute_effect_resources_.lock()->clear();
         compute_kernels_.lock()->clear();
         *spectral_path_tracing_.lock() = {};
