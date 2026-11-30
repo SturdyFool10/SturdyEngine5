@@ -478,6 +478,8 @@ pub struct MarkdownStyle {
     pub code_copy_button: bool,
     /// Colors of the Copy button of a code block (the corner radius is the style's own).
     pub code_button: crate::widgets::ButtonStyle,
+    /// A one-pixel outline around a code block; `None` draws none.
+    pub code_border: Option<Vec4>,
     /// The scrollbar under a line of code that scrolls sideways (with `code_wrap` off).
     pub code_scrollbar: crate::widgets::ScrollbarStyle,
     /// The highlight behind selected text, in code and prose alike.
@@ -610,6 +612,7 @@ impl Default for MarkdownStyle {
             code_language_label: false,
             code_copy_button: false,
             code_button: crate::widgets::ButtonStyle::default(),
+            code_border: None,
             code_scrollbar: crate::widgets::ScrollbarStyle::default(),
             selection_color: Vec4::new(0.28, 0.45, 0.75, 0.45),
             code_line_numbers: false,

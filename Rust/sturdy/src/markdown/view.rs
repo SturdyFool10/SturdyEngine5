@@ -972,6 +972,7 @@ impl MarkdownView {
                 .padding(Padding::all(style.code_padding))
                 .background(style.code_background)
                 .corner_radius(CornerRadius::all(style.code_corner_radius))
+                .border(style.code_border.map_or_else(Border::default, |color| Border::all(color, 1)))
                 .direction(Direction::TopToBottom)
                 .child_gap(6),
         );
