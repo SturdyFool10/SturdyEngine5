@@ -1004,7 +1004,7 @@ impl MarkdownView {
                         .height(Sizing::Fit)
                         .padding(Padding::symmetric(8, 2))
                         .cursor(Cursor::Pointer);
-                    let (result, scope) = ui.button(&desc, state, &ButtonStyle { corner_radius: 4.0, ..ButtonStyle::default() }, true);
+                    let (result, scope) = ui.button(&desc, state, &ButtonStyle { corner_radius: 4.0, ..style.code_button }, true);
                     if scope.is_some() {
                         ui.text("Copy", &TextStyle { color: style.text, font_id: style.regular_font, font_size: style.font_size.saturating_sub(2).max(8), ..TextStyle::default() });
                     }
@@ -1066,6 +1066,8 @@ impl MarkdownView {
                 .width(Sizing::Grow)
                 .height(Sizing::Fit)
                 .direction(Direction::TopToBottom)
+                .corner_radius(CornerRadius::all(style.table_corner_radius))
+                .clip(Clip { follow_corners: true, ..Clip::vertical() })
                 .border(Border { color: border, left: 1, right: 1, top: 1, bottom: 1, between_children: 1 }),
         );
         for (row_index, row) in std::iter::once(header).chain(rows.iter().map(Vec::as_slice)).enumerate() {
@@ -1096,10 +1098,11 @@ impl MarkdownView {
                         .width(Sizing::Grow)
                         .height(Sizing::Fit)
                         .padding(Padding::symmetric(style.table_cell_padding_x, style.table_cell_padding_y))
-                        .align(ChildAlignment::new(x, AlignY::Top)),
+                        .align(ChildAlignment::new(x, AlignY::Top))
+                        .border(Border { color: border, left: u16::from(style.table_column_dividers && column > 0), ..Border::default() }),
                 );
                 let look = if row_index == 0 {
-                    Look { scale: 1.0, base_font: style.regular_font, force_font: Some(style.table_header_font.unwrap_or(style.bold_font)), color: None, fit_width: align != ColumnAlign::Left }
+                    Look { scale: 1.0, base_font: style.regular_font, force_font: Some(style.table_header_font.unwrap_or(style.bold_font)), color: style.table_header_color, fit_width: align != ColumnAlign::Left }
                 } else {
                     Look { scale: 1.0, base_font: style.table_font.unwrap_or(style.regular_font), force_font: None, color: None, fit_width: align != ColumnAlign::Left }
                 };
@@ -1212,7 +1215,7 @@ impl MarkdownView {
             _ => (&cell.desc, &cell.spans),
         };
         let scrollbar = if cell.scrolls_sideways {
-            ScrollbarStyle::default()
+            pass.style.code_scrollbar
         } else {
             ScrollbarStyle { visibility: ScrollbarVisibility::AlwaysHidden, ..ScrollbarStyle::default() }
         };
@@ -1534,6 +1537,7 @@ fn build_cell(id: &str, index: usize, prose: &Prose, look: Look, style: &Markdow
         border_focused: Vec4::ZERO,
         text_color: look.color.unwrap_or(style.text),
         caret_color: Vec4::ZERO,
+        selection_color: style.selection_color,
         corner_radius: 0.0,
         font_id: look.base_font,
         font_size: (f32::from(style.font_size) * look.scale.max(1.0)).round() as u16,

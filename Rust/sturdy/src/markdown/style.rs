@@ -454,6 +454,12 @@ pub struct MarkdownStyle {
     // -- Tables ----------------------------------------------------------------------------------------------------------------------
     /// Header row background; `None` keeps `code_background`.
     pub table_header_background: Option<Vec4>,
+    /// The text color of the header row; `None` keeps the text color.
+    pub table_header_color: Option<Vec4>,
+    /// Rounds the outside of the table (the fills and the border follow it); 0 keeps square corners.
+    pub table_corner_radius: f32,
+    /// A line between the columns, as there is between the rows.
+    pub table_column_dividers: bool,
     /// Background of every second body row; transparent for none.
     pub table_zebra: Vec4,
     /// Border color; `None` keeps `rule`.
@@ -470,6 +476,12 @@ pub struct MarkdownStyle {
     pub highlight_code: bool,
     pub code_language_label: bool,
     pub code_copy_button: bool,
+    /// Colors of the Copy button of a code block (the corner radius is the style's own).
+    pub code_button: crate::widgets::ButtonStyle,
+    /// The scrollbar under a line of code that scrolls sideways (with `code_wrap` off).
+    pub code_scrollbar: crate::widgets::ScrollbarStyle,
+    /// The highlight behind selected text, in code and prose alike.
+    pub selection_color: Vec4,
     /// A line-number gutter. Long lines wrap (the engine's text blocks always do), which pushes the numbers out of step with them.
     pub code_line_numbers: bool,
     /// Wrap long lines of code. Off, a line scrolls sideways with a scrollbar (and a line-number gutter stays in step with the code).
@@ -584,6 +596,9 @@ impl Default for MarkdownStyle {
             number_format: NumberFormat::Decimal,
             number_suffix: ".".to_owned(),
             table_header_background: None,
+            table_header_color: None,
+            table_corner_radius: 0.0,
+            table_column_dividers: false,
             table_zebra: Vec4::ZERO,
             table_border: None,
             table_cell_padding_x: 8,
@@ -594,6 +609,9 @@ impl Default for MarkdownStyle {
             highlight_code: false,
             code_language_label: false,
             code_copy_button: false,
+            code_button: crate::widgets::ButtonStyle::default(),
+            code_scrollbar: crate::widgets::ScrollbarStyle::default(),
+            selection_color: Vec4::new(0.28, 0.45, 0.75, 0.45),
             code_line_numbers: false,
             code_wrap: true,
             code_line_height: 0,
