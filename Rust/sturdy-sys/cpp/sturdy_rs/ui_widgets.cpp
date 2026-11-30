@@ -686,6 +686,11 @@ namespace sturdy_rs::ui_widgets {
                 mix(std::bit_cast<std::uint32_t>(span.line_color[0]) ^ std::bit_cast<std::uint32_t>(span.line_color[1]));
                 mix((span.hidden ? 1 : 0) | (span.bold ? 2 : 0) | (span.italic ? 4 : 0));
             }
+            // A span without a color of its own draws in the block's text color, so that color is part of what the cached spans depend on:
+            // without it a block of plain text kept the old text color after a theme change.
+            for (const std::size_t channel : {0u, 1u, 2u, 3u}) {
+                mix(std::bit_cast<std::uint32_t>(static_cast<float>(style.text_color[channel])));
+            }
             engine_style.highlighter_revision = revision;
             for (const RichSpanDesc &span : spans) {
                 rich.push_back(rich_span_of(span, engine_style.text_color));
