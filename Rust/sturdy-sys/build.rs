@@ -542,9 +542,11 @@ impl StoreBuild {
     /// An exclusive lock on this configuration, released when the guard is dropped (including on a panic in the build script).
     fn lock(&self) -> fs::File {
         fs::create_dir_all(&self.config_dir).unwrap();
+        // Opened for writing (not append-only): on Windows, LockFileEx needs read or write access and refuses an append-only handle with "Access is denied".
         let file = fs::OpenOptions::new()
             .create(true)
-            .append(true)
+            .write(true)
+            .truncate(false)
             .open(self.config_dir.join(".build.lock"))
             .unwrap_or_else(|e| panic!("open the build lock in {}: {e}", self.config_dir.display()));
         if file.try_lock().is_err() {
