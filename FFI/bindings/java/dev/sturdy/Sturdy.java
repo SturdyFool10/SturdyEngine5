@@ -18,7 +18,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public final class Sturdy {
     public static final int ABI_MAJOR = 0;
-    public static final int ABI_MINOR = 49;
+    public static final int ABI_MINOR = 50;
 
     private Sturdy() {}
 
@@ -266,6 +266,29 @@ public final class Sturdy {
         public static final int STURDY_COMPOSITE_ALPHA_MODE_INHERIT = 4;
     }
 
+    /** SturdyControllerBrand */
+    public static final class SturdyControllerBrand {
+        private SturdyControllerBrand() {}
+        public static final int STURDY_CONTROLLER_BRAND_UNKNOWN = 0;
+        public static final int STURDY_CONTROLLER_BRAND_MICROSOFT = 1;
+        public static final int STURDY_CONTROLLER_BRAND_SONY = 2;
+        public static final int STURDY_CONTROLLER_BRAND_NINTENDO = 3;
+        public static final int STURDY_CONTROLLER_BRAND_VALVE = 4;
+        public static final int STURDY_CONTROLLER_BRAND_EIGHT_BIT_DO = 5;
+        public static final int STURDY_CONTROLLER_BRAND_LOGITECH = 6;
+        public static final int STURDY_CONTROLLER_BRAND_RAZER = 7;
+        public static final int STURDY_CONTROLLER_BRAND_POWER_A = 8;
+        public static final int STURDY_CONTROLLER_BRAND_HORI = 9;
+        public static final int STURDY_CONTROLLER_BRAND_PDP = 10;
+        public static final int STURDY_CONTROLLER_BRAND_MAD_CATZ = 11;
+        public static final int STURDY_CONTROLLER_BRAND_THRUSTMASTER = 12;
+        public static final int STURDY_CONTROLLER_BRAND_GOOGLE = 13;
+        public static final int STURDY_CONTROLLER_BRAND_AMAZON = 14;
+        public static final int STURDY_CONTROLLER_BRAND_GAMESIR = 15;
+        public static final int STURDY_CONTROLLER_BRAND_HYPERKIN = 16;
+        public static final int STURDY_CONTROLLER_BRAND_OTHER = 17;
+    }
+
     /** SturdyCullMode */
     public static final class SturdyCullMode {
         private SturdyCullMode() {}
@@ -374,6 +397,14 @@ public final class Sturdy {
         public static final int STURDY_EDIT_STANDALONE = 0;
         public static final int STURDY_EDIT_TYPING = 1;
         public static final int STURDY_EDIT_DELETION = 2;
+    }
+
+    /** Where the four face buttons put their labels: the bottom one is A on Xbox, Cross on PlayStation, B on Nintendo. */
+    public static final class SturdyFaceLayout {
+        private SturdyFaceLayout() {}
+        public static final int STURDY_FACE_LAYOUT_XBOX = 0;
+        public static final int STURDY_FACE_LAYOUT_PLAYSTATION = 1;
+        public static final int STURDY_FACE_LAYOUT_NINTENDO = 2;
     }
 
     /** The scalar kinds a component field can have (since 0.35). These are what two languages must agree on to share a component's memory: a C `float`, a Rust `f32` and a C# `float` are all `STURDY_FIELD_F32`. Values never change. */
@@ -511,6 +542,14 @@ public final class Sturdy {
         public static final int STURDY_GAMEPAD_AXIS_RIGHT_TRIGGER = 5;
     }
 
+    /** SturdyGamepadBackend */
+    public static final class SturdyGamepadBackend {
+        private SturdyGamepadBackend() {}
+        public static final int STURDY_GAMEPAD_BACKEND_SDL = 0;
+        public static final int STURDY_GAMEPAD_BACKEND_SDL_WITH_STEAM_INPUT = 1;
+        public static final int STURDY_GAMEPAD_BACKEND_GAME_INPUT = 2;
+    }
+
     /** The standard layout's buttons; bit `n` of `SturdyGamepadState::buttons` is the button with value `n`. */
     public static final class SturdyGamepadButton {
         private SturdyGamepadButton() {}
@@ -550,11 +589,53 @@ public final class Sturdy {
         public static final int STURDY_GAMEPAD_CONNECTION_WIRELESS = 2;
     }
 
+    /** What sort of controller a device is, for choosing how to present it. */
+    public static final class SturdyGamepadDeviceClass {
+        private SturdyGamepadDeviceClass() {}
+        public static final int STURDY_GAMEPAD_CLASS_GAMEPAD = 0;
+        public static final int STURDY_GAMEPAD_CLASS_WHEEL = 1;
+        public static final int STURDY_GAMEPAD_CLASS_FLIGHT_STICK = 2;
+        public static final int STURDY_GAMEPAD_CLASS_ARCADE_STICK = 3;
+        public static final int STURDY_GAMEPAD_CLASS_THROTTLE = 4;
+        public static final int STURDY_GAMEPAD_CLASS_GUITAR = 5;
+        public static final int STURDY_GAMEPAD_CLASS_DRUM_KIT = 6;
+        public static final int STURDY_GAMEPAD_CLASS_DANCE_PAD = 7;
+        public static final int STURDY_GAMEPAD_CLASS_OTHER = 8;
+    }
+
     /** SturdyGamepadEventKind */
     public static final class SturdyGamepadEventKind {
         private SturdyGamepadEventKind() {}
         public static final int STURDY_GAMEPAD_EVENT_CONNECTED = 0;
         public static final int STURDY_GAMEPAD_EVENT_DISCONNECTED = 1;
+    }
+
+    /** SturdyGamepadFamily */
+    public static final class SturdyGamepadFamily {
+        private SturdyGamepadFamily() {}
+        public static final int STURDY_GAMEPAD_FAMILY_UNKNOWN = 0;
+        public static final int STURDY_GAMEPAD_FAMILY_XBOX = 1;
+        public static final int STURDY_GAMEPAD_FAMILY_PLAYSTATION = 2;
+        public static final int STURDY_GAMEPAD_FAMILY_NINTENDO = 3;
+        public static final int STURDY_GAMEPAD_FAMILY_STEAM = 4;
+        public static final int STURDY_GAMEPAD_FAMILY_GENERIC = 5;
+    }
+
+    /** Where a haptic motor is. */
+    public static final class SturdyGamepadHapticMotor {
+        private SturdyGamepadHapticMotor() {}
+        public static final int STURDY_GAMEPAD_HAPTIC_ALL = 0;
+        public static final int STURDY_GAMEPAD_HAPTIC_LEFT_GRIP = 1;
+        public static final int STURDY_GAMEPAD_HAPTIC_RIGHT_GRIP = 2;
+        public static final int STURDY_GAMEPAD_HAPTIC_LEFT_TRIGGER = 3;
+        public static final int STURDY_GAMEPAD_HAPTIC_RIGHT_TRIGGER = 4;
+    }
+
+    /** SturdyGamepadHapticOutcome */
+    public static final class SturdyGamepadHapticOutcome {
+        private SturdyGamepadHapticOutcome() {}
+        public static final int STURDY_GAMEPAD_HAPTIC_OUTCOME_WAVEFORM = 0;
+        public static final int STURDY_GAMEPAD_HAPTIC_OUTCOME_RUMBLE = 1;
     }
 
     /** SturdyGamepadKind */
@@ -575,11 +656,70 @@ public final class Sturdy {
         public static final int STURDY_GAMEPAD_KIND_STEAM = 12;
     }
 
+    /** What a face button is printed as, for on-screen prompts. The pad's buttons are positional: `SOUTH` is the bottom button. */
+    public static final class SturdyGamepadLabel {
+        private SturdyGamepadLabel() {}
+        public static final int STURDY_GAMEPAD_LABEL_UNKNOWN = 0;
+        public static final int STURDY_GAMEPAD_LABEL_A = 1;
+        public static final int STURDY_GAMEPAD_LABEL_B = 2;
+        public static final int STURDY_GAMEPAD_LABEL_X = 3;
+        public static final int STURDY_GAMEPAD_LABEL_Y = 4;
+        public static final int STURDY_GAMEPAD_LABEL_CROSS = 5;
+        public static final int STURDY_GAMEPAD_LABEL_CIRCLE = 6;
+        public static final int STURDY_GAMEPAD_LABEL_SQUARE = 7;
+        public static final int STURDY_GAMEPAD_LABEL_TRIANGLE = 8;
+    }
+
     /** SturdyGamepadSensor */
     public static final class SturdyGamepadSensor {
         private SturdyGamepadSensor() {}
         public static final int STURDY_GAMEPAD_SENSOR_ACCELEROMETER = 0;
         public static final int STURDY_GAMEPAD_SENSOR_GYROSCOPE = 1;
+    }
+
+    /** What a trigger does. The set is the DualSense's, the superset of what other pads can do. */
+    public static final class SturdyGamepadTriggerEffectKind {
+        private SturdyGamepadTriggerEffectKind() {}
+        public static final int STURDY_GAMEPAD_TRIGGER_EFFECT_OFF = 0;
+        public static final int STURDY_GAMEPAD_TRIGGER_EFFECT_FEEDBACK = 1;
+        public static final int STURDY_GAMEPAD_TRIGGER_EFFECT_WEAPON = 2;
+        public static final int STURDY_GAMEPAD_TRIGGER_EFFECT_VIBRATION = 3;
+        public static final int STURDY_GAMEPAD_TRIGGER_EFFECT_BOW = 4;
+        public static final int STURDY_GAMEPAD_TRIGGER_EFFECT_GALLOPING = 5;
+        public static final int STURDY_GAMEPAD_TRIGGER_EFFECT_MACHINE = 6;
+        public static final int STURDY_GAMEPAD_TRIGGER_EFFECT_MULTI_FEEDBACK = 7;
+        public static final int STURDY_GAMEPAD_TRIGGER_EFFECT_SLOPE = 8;
+        public static final int STURDY_GAMEPAD_TRIGGER_EFFECT_MULTI_VIBRATION = 9;
+    }
+
+    /** How a trigger's output is provided, best first. */
+    public static final class SturdyGamepadTriggerOutcome {
+        private SturdyGamepadTriggerOutcome() {}
+        public static final int STURDY_GAMEPAD_TRIGGER_OUTCOME_NATIVE = 0;
+        public static final int STURDY_GAMEPAD_TRIGGER_OUTCOME_EMULATED_IMPULSE = 1;
+        public static final int STURDY_GAMEPAD_TRIGGER_OUTCOME_EMULATED_BODY = 2;
+        public static final int STURDY_GAMEPAD_TRIGGER_OUTCOME_SOFTWARE_ONLY = 3;
+    }
+
+    /** SturdyGamepadTriggerSide */
+    public static final class SturdyGamepadTriggerSide {
+        private SturdyGamepadTriggerSide() {}
+        public static final int STURDY_GAMEPAD_TRIGGER_LEFT = 0;
+        public static final int STURDY_GAMEPAD_TRIGGER_RIGHT = 1;
+    }
+
+    /** SturdyGestureKind */
+    public static final class SturdyGestureKind {
+        private SturdyGestureKind() {}
+        public static final int STURDY_GESTURE_TAP = 0;
+        public static final int STURDY_GESTURE_LONG_PRESS = 1;
+        public static final int STURDY_GESTURE_PAN_BEGIN = 2;
+        public static final int STURDY_GESTURE_PAN = 3;
+        public static final int STURDY_GESTURE_PAN_END = 4;
+        public static final int STURDY_GESTURE_SWIPE = 5;
+        public static final int STURDY_GESTURE_PINCH = 6;
+        public static final int STURDY_GESTURE_ROTATE = 7;
+        public static final int STURDY_GESTURE_TWO_FINGER_TAP = 8;
     }
 
     /** What kind of light a glTF file declared. */
@@ -588,6 +728,25 @@ public final class Sturdy {
         public static final int STURDY_GLTF_LIGHT_DIRECTIONAL = 0;
         public static final int STURDY_GLTF_LIGHT_POINT = 1;
         public static final int STURDY_GLTF_LIGHT_SPOT = 2;
+    }
+
+    /** The button glyphs a pad's buttons are drawn with. */
+    public static final class SturdyGlyphSet {
+        private SturdyGlyphSet() {}
+        public static final int STURDY_GLYPH_SET_GENERIC = 0;
+        public static final int STURDY_GLYPH_SET_XBOX_360 = 1;
+        public static final int STURDY_GLYPH_SET_XBOX_ONE = 2;
+        public static final int STURDY_GLYPH_SET_XBOX_SERIES = 3;
+        public static final int STURDY_GLYPH_SET_PLAYSTATION_3 = 4;
+        public static final int STURDY_GLYPH_SET_PLAYSTATION_4 = 5;
+        public static final int STURDY_GLYPH_SET_PLAYSTATION_5 = 6;
+        public static final int STURDY_GLYPH_SET_SWITCH_PRO = 7;
+        public static final int STURDY_GLYPH_SET_JOYCON = 8;
+        public static final int STURDY_GLYPH_SET_GAMECUBE = 9;
+        public static final int STURDY_GLYPH_SET_STEAM_CONTROLLER = 10;
+        public static final int STURDY_GLYPH_SET_STEAM_DECK = 11;
+        public static final int STURDY_GLYPH_SET_STADIA = 12;
+        public static final int STURDY_GLYPH_SET_LUNA = 13;
     }
 
     /** A display's reported color gamut. Matches `RHI::HdrColorGamut`. */
@@ -649,11 +808,68 @@ public final class Sturdy {
         public static final int STURDY_HTTP_RESPONSE_REDIRECT = 3;
     }
 
+    /** SturdyIdentityConfidence */
+    public static final class SturdyIdentityConfidence {
+        private SturdyIdentityConfidence() {}
+        public static final int STURDY_IDENTITY_CONFIDENCE_GUESS = 0;
+        public static final int STURDY_IDENTITY_CONFIDENCE_VENDOR = 1;
+        public static final int STURDY_IDENTITY_CONFIDENCE_NAME = 2;
+        public static final int STURDY_IDENTITY_CONFIDENCE_EXACT = 3;
+    }
+
     /** SturdyIndexFormat */
     public static final class SturdyIndexFormat {
         private SturdyIndexFormat() {}
         public static final int STURDY_INDEX_FORMAT_UINT16 = 0;
         public static final int STURDY_INDEX_FORMAT_UINT32 = 1;
+    }
+
+    /** SturdyInputActionKind */
+    public static final class SturdyInputActionKind {
+        private SturdyInputActionKind() {}
+        public static final int STURDY_INPUT_ACTION_BUTTON = 0;
+        public static final int STURDY_INPUT_ACTION_AXIS_1D = 1;
+        public static final int STURDY_INPUT_ACTION_AXIS_2D = 2;
+    }
+
+    /** SturdyInputControlKind */
+    public static final class SturdyInputControlKind {
+        private SturdyInputControlKind() {}
+        public static final int STURDY_INPUT_CONTROL_NONE = 0;
+        public static final int STURDY_INPUT_CONTROL_BUTTON = 1;
+        public static final int STURDY_INPUT_CONTROL_AXIS = 2;
+        public static final int STURDY_INPUT_CONTROL_RAW_BUTTON = 3;
+        public static final int STURDY_INPUT_CONTROL_RAW_AXIS = 4;
+        public static final int STURDY_INPUT_CONTROL_RAW_HAT = 5;
+        public static final int STURDY_INPUT_CONTROL_TOUCHPAD_AXIS = 6;
+    }
+
+    /** SturdyInputKind */
+    public static final class SturdyInputKind {
+        private SturdyInputKind() {}
+        public static final int STURDY_INPUT_KIND_NONE = 0;
+        public static final int STURDY_INPUT_KIND_KEYBOARD = 1;
+        public static final int STURDY_INPUT_KIND_MOUSE = 2;
+        public static final int STURDY_INPUT_KIND_TOUCH = 3;
+        public static final int STURDY_INPUT_KIND_PEN = 4;
+        public static final int STURDY_INPUT_KIND_GAMEPAD = 5;
+    }
+
+    /** SturdyInputScheme */
+    public static final class SturdyInputScheme {
+        private SturdyInputScheme() {}
+        public static final int STURDY_INPUT_SCHEME_NONE = 0;
+        public static final int STURDY_INPUT_SCHEME_KEYBOARD_MOUSE = 1;
+        public static final int STURDY_INPUT_SCHEME_TOUCH = 2;
+        public static final int STURDY_INPUT_SCHEME_GAMEPAD = 3;
+        public static final int STURDY_INPUT_SCHEME_MIXED = 4;
+    }
+
+    /** Which service describes a device. SDL's keyboards and mice are the ones events name as their source; GameInput's are described in more detail and can be read raw, but their ids are GameInput's own (0x80000000 and up), so one physical keyboard can appear once from each. */
+    public static final class SturdyInputSource {
+        private SturdyInputSource() {}
+        public static final int STURDY_INPUT_SOURCE_SDL = 0;
+        public static final int STURDY_INPUT_SOURCE_GAME_INPUT = 1;
     }
 
     /** Why an operation failed. */
@@ -674,6 +890,28 @@ public final class Sturdy {
         public static final int STURDY_IO_TLS_FAILURE = 12;
         public static final int STURDY_IO_LIMIT_EXCEEDED = 13;
         public static final int STURDY_IO_PROTOCOL_ERROR = 14;
+    }
+
+    /** SturdyKeyModifier */
+    public static final class SturdyKeyModifier {
+        private SturdyKeyModifier() {}
+        public static final int STURDY_KEY_MOD_NONE = 0;
+        public static final int STURDY_KEY_MOD_SHIFT = 1;
+        public static final int STURDY_KEY_MOD_CONTROL = 2;
+        public static final int STURDY_KEY_MOD_ALT = 4;
+        public static final int STURDY_KEY_MOD_SUPER = 8;
+        public static final int STURDY_KEY_MOD_CAPS_LOCK = 16;
+        public static final int STURDY_KEY_MOD_NUM_LOCK = 32;
+        public static final int STURDY_KEY_MOD_SHIFT_LEFT = 64;
+        public static final int STURDY_KEY_MOD_SHIFT_RIGHT = 128;
+        public static final int STURDY_KEY_MOD_CONTROL_LEFT = 256;
+        public static final int STURDY_KEY_MOD_CONTROL_RIGHT = 512;
+        public static final int STURDY_KEY_MOD_ALT_LEFT = 1024;
+        public static final int STURDY_KEY_MOD_ALT_RIGHT = 2048;
+        public static final int STURDY_KEY_MOD_SUPER_LEFT = 4096;
+        public static final int STURDY_KEY_MOD_SUPER_RIGHT = 8192;
+        public static final int STURDY_KEY_MOD_ALT_GR = 16384;
+        public static final int STURDY_KEY_MOD_SCROLL_LOCK = 32768;
     }
 
     /** Presentation latency policy. Matches `Core::LatencyMode`. */
@@ -802,6 +1040,14 @@ public final class Sturdy {
         public static final int STURDY_MOUSE_BUTTON_RIGHT = 3;
         public static final int STURDY_MOUSE_BUTTON_EXTRA1 = 4;
         public static final int STURDY_MOUSE_BUTTON_EXTRA2 = 5;
+    }
+
+    /** Where this tick's mouse events came from: the system turns a touch or a pen into mouse events, and a handler that reads touches itself wants to ignore those. */
+    public static final class SturdyMouseOrigin {
+        private SturdyMouseOrigin() {}
+        public static final int STURDY_MOUSE_ORIGIN_HARDWARE = 0;
+        public static final int STURDY_MOUSE_ORIGIN_TOUCH = 1;
+        public static final int STURDY_MOUSE_ORIGIN_PEN = 2;
     }
 
     /** Element type for `sturdy_par_sort`. */
@@ -1295,6 +1541,15 @@ public final class Sturdy {
         public static final int STURDY_TONE_MAPPING_AGX = 3;
         public static final int STURDY_TONE_MAPPING_HERMITE_SPLINE = 4;
         public static final int STURDY_TONE_MAPPING_PSYCHO_V = 5;
+    }
+
+    /** SturdyTouchSurface */
+    public static final class SturdyTouchSurface {
+        private SturdyTouchSurface() {}
+        public static final int STURDY_TOUCH_SURFACE_UNKNOWN = 0;
+        public static final int STURDY_TOUCH_SURFACE_TOUCHSCREEN = 1;
+        public static final int STURDY_TOUCH_SURFACE_TRACKPAD_ABSOLUTE = 2;
+        public static final int STURDY_TOUCH_SURFACE_TRACKPAD_RELATIVE = 3;
     }
 
     /** SturdyTraceDetail */
@@ -3177,6 +3432,21 @@ public final class Sturdy {
     public static final long OFFSET_SturdyFullscreenTarget_mode = 12L;
     public static final long SIZE_SturdyFullscreenTarget = 28L;
 
+    /** Windows GameInput, the engine's own backend for Xbox-class pads (impulse triggers, Guide and Share buttons, background input): whether it is running, and which GameInput API version (1 to 4) the engine was built against (0 when the build has none). Pads it serves have ids of 0x80000000 and up and work with every `sturdy_gamepad_*` function; where GameInput and SDL both see a pad it is listed once, as GameInput's. (size 16, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyGameInputStatus = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            ValueLayout.JAVA_BYTE.withName("built"),
+            ValueLayout.JAVA_BYTE.withName("running"),
+            MemoryLayout.paddingLayout(2),
+            ValueLayout.JAVA_INT.withName("api_version"),
+            ValueLayout.JAVA_INT.withName("pad_count")).withName("SturdyGameInputStatus");
+    public static final long OFFSET_SturdyGameInputStatus_struct_size = 0L;
+    public static final long OFFSET_SturdyGameInputStatus_built = 4L;
+    public static final long OFFSET_SturdyGameInputStatus_running = 5L;
+    public static final long OFFSET_SturdyGameInputStatus_api_version = 8L;
+    public static final long OFFSET_SturdyGameInputStatus_pad_count = 12L;
+    public static final long SIZE_SturdyGameInputStatus = 16L;
+
     /** Callbacks implementing your application, mirroring the C++ `Engine::GameLogic` interface. (size 48, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyGameLogic = MemoryLayout.structLayout(
             ValueLayout.JAVA_INT.withName("struct_size"),
@@ -3213,6 +3483,59 @@ public final class Sturdy {
     public static final long OFFSET_SturdyGameModule_logic = 32L;
     public static final long SIZE_SturdyGameModule = 80L;
 
+    /** What a pad has. Read with `sturdy_gamepad_capabilities`. (size 60, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyGamepadCapabilities = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            ValueLayout.JAVA_INT.withName("family"),
+            ValueLayout.JAVA_INT.withName("kind"),
+            ValueLayout.JAVA_INT.withName("buttons_present"),
+            ValueLayout.JAVA_BYTE.withName("rumble"),
+            ValueLayout.JAVA_BYTE.withName("trigger_rumble"),
+            ValueLayout.JAVA_BYTE.withName("adaptive_triggers"),
+            ValueLayout.JAVA_BYTE.withName("hd_haptics"),
+            ValueLayout.JAVA_BYTE.withName("rgb_led"),
+            ValueLayout.JAVA_BYTE.withName("mono_led"),
+            ValueLayout.JAVA_BYTE.withName("player_led"),
+            ValueLayout.JAVA_BYTE.withName("mic_led"),
+            ValueLayout.JAVA_BYTE.withName("accelerometer"),
+            ValueLayout.JAVA_BYTE.withName("gyroscope"),
+            ValueLayout.JAVA_BYTE.withName("battery"),
+            ValueLayout.JAVA_BYTE.withName("wireless"),
+            ValueLayout.JAVA_BYTE.withName("steam_input"),
+            MemoryLayout.paddingLayout(3),
+            ValueLayout.JAVA_INT.withName("player_led_count"),
+            ValueLayout.JAVA_INT.withName("touchpad_count"),
+            ValueLayout.JAVA_INT.withName("touchpad_fingers"),
+            ValueLayout.JAVA_INT.withName("firmware"),
+            ValueLayout.JAVA_INT.withName("backend"),
+            ValueLayout.JAVA_INT.withName("lighting_groups"),
+            ValueLayout.JAVA_INT.withName("haptic_motors")).withName("SturdyGamepadCapabilities");
+    public static final long OFFSET_SturdyGamepadCapabilities_struct_size = 0L;
+    public static final long OFFSET_SturdyGamepadCapabilities_family = 4L;
+    public static final long OFFSET_SturdyGamepadCapabilities_kind = 8L;
+    public static final long OFFSET_SturdyGamepadCapabilities_buttons_present = 12L;
+    public static final long OFFSET_SturdyGamepadCapabilities_rumble = 16L;
+    public static final long OFFSET_SturdyGamepadCapabilities_trigger_rumble = 17L;
+    public static final long OFFSET_SturdyGamepadCapabilities_adaptive_triggers = 18L;
+    public static final long OFFSET_SturdyGamepadCapabilities_hd_haptics = 19L;
+    public static final long OFFSET_SturdyGamepadCapabilities_rgb_led = 20L;
+    public static final long OFFSET_SturdyGamepadCapabilities_mono_led = 21L;
+    public static final long OFFSET_SturdyGamepadCapabilities_player_led = 22L;
+    public static final long OFFSET_SturdyGamepadCapabilities_mic_led = 23L;
+    public static final long OFFSET_SturdyGamepadCapabilities_accelerometer = 24L;
+    public static final long OFFSET_SturdyGamepadCapabilities_gyroscope = 25L;
+    public static final long OFFSET_SturdyGamepadCapabilities_battery = 26L;
+    public static final long OFFSET_SturdyGamepadCapabilities_wireless = 27L;
+    public static final long OFFSET_SturdyGamepadCapabilities_steam_input = 28L;
+    public static final long OFFSET_SturdyGamepadCapabilities_player_led_count = 32L;
+    public static final long OFFSET_SturdyGamepadCapabilities_touchpad_count = 36L;
+    public static final long OFFSET_SturdyGamepadCapabilities_touchpad_fingers = 40L;
+    public static final long OFFSET_SturdyGamepadCapabilities_firmware = 44L;
+    public static final long OFFSET_SturdyGamepadCapabilities_backend = 48L;
+    public static final long OFFSET_SturdyGamepadCapabilities_lighting_groups = 52L;
+    public static final long OFFSET_SturdyGamepadCapabilities_haptic_motors = 56L;
+    public static final long SIZE_SturdyGamepadCapabilities = 60L;
+
     /** SturdyGamepadEvent (size 8, alignment 4) */
     public static final MemoryLayout LAYOUT_SturdyGamepadEvent = MemoryLayout.structLayout(
             ValueLayout.JAVA_INT.withName("kind"),
@@ -3234,6 +3557,73 @@ public final class Sturdy {
     public static final long OFFSET_SturdyGamepadFrame_released_this_tick = 12L;
     public static final long OFFSET_SturdyGamepadFrame_axes = 16L;
     public static final long SIZE_SturdyGamepadFrame = 40L;
+
+    /** One finger on a pad's touchpad; x and y are 0..1 across it, (0, 0) at the top left. (size 16, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyGamepadTouchFinger = MemoryLayout.structLayout(
+            ValueLayout.JAVA_BYTE.withName("down"),
+            MemoryLayout.paddingLayout(3),
+            ValueLayout.JAVA_FLOAT.withName("x"),
+            ValueLayout.JAVA_FLOAT.withName("y"),
+            ValueLayout.JAVA_FLOAT.withName("pressure")).withName("SturdyGamepadTouchFinger");
+    public static final long OFFSET_SturdyGamepadTouchFinger_down = 0L;
+    public static final long OFFSET_SturdyGamepadTouchFinger_x = 4L;
+    public static final long OFFSET_SturdyGamepadTouchFinger_y = 8L;
+    public static final long OFFSET_SturdyGamepadTouchFinger_pressure = 12L;
+    public static final long SIZE_SturdyGamepadTouchFinger = 16L;
+
+    /** A gamepad frame with its modern state: touchpad fingers (the first touchpad, up to two), motion, capabilities. (size 136, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyGamepadFrameEx = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            LAYOUT_SturdyGamepadFrame.withName("base"),
+            ValueLayout.JAVA_INT.withName("family"),
+            ValueLayout.JAVA_BYTE.withName("has_motion"),
+            MemoryLayout.paddingLayout(3),
+            ValueLayout.JAVA_INT.withName("touch_count"),
+            MemoryLayout.sequenceLayout(2, LAYOUT_SturdyGamepadTouchFinger).withName("touch"),
+            MemoryLayout.sequenceLayout(3, ValueLayout.JAVA_FLOAT).withName("gyro"),
+            MemoryLayout.sequenceLayout(3, ValueLayout.JAVA_FLOAT).withName("accel"),
+            MemoryLayout.sequenceLayout(4, ValueLayout.JAVA_FLOAT).withName("orientation"),
+            MemoryLayout.sequenceLayout(2, ValueLayout.JAVA_FLOAT).withName("aim")).withName("SturdyGamepadFrameEx");
+    public static final long OFFSET_SturdyGamepadFrameEx_struct_size = 0L;
+    public static final long OFFSET_SturdyGamepadFrameEx_base = 4L;
+    public static final long OFFSET_SturdyGamepadFrameEx_family = 44L;
+    public static final long OFFSET_SturdyGamepadFrameEx_has_motion = 48L;
+    public static final long OFFSET_SturdyGamepadFrameEx_touch_count = 52L;
+    public static final long OFFSET_SturdyGamepadFrameEx_touch = 56L;
+    public static final long OFFSET_SturdyGamepadFrameEx_gyro = 88L;
+    public static final long OFFSET_SturdyGamepadFrameEx_accel = 100L;
+    public static final long OFFSET_SturdyGamepadFrameEx_orientation = 112L;
+    public static final long OFFSET_SturdyGamepadFrameEx_aim = 128L;
+    public static final long SIZE_SturdyGamepadFrameEx = 136L;
+
+    /** SturdyGamepadIdentity (size 288, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyGamepadIdentity = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            ValueLayout.JAVA_INT.withName("brand"),
+            ValueLayout.JAVA_INT.withName("glyphs"),
+            ValueLayout.JAVA_INT.withName("family"),
+            ValueLayout.JAVA_INT.withName("layout"),
+            ValueLayout.JAVA_INT.withName("confidence"),
+            ValueLayout.JAVA_SHORT.withName("vendor"),
+            ValueLayout.JAVA_SHORT.withName("product"),
+            ValueLayout.JAVA_BYTE.withName("emulates"),
+            MemoryLayout.sequenceLayout(32, ValueLayout.JAVA_BYTE).withName("brand_name"),
+            MemoryLayout.sequenceLayout(64, ValueLayout.JAVA_BYTE).withName("model"),
+            MemoryLayout.sequenceLayout(160, ValueLayout.JAVA_BYTE).withName("reason"),
+            MemoryLayout.paddingLayout(3)).withName("SturdyGamepadIdentity");
+    public static final long OFFSET_SturdyGamepadIdentity_struct_size = 0L;
+    public static final long OFFSET_SturdyGamepadIdentity_brand = 4L;
+    public static final long OFFSET_SturdyGamepadIdentity_glyphs = 8L;
+    public static final long OFFSET_SturdyGamepadIdentity_family = 12L;
+    public static final long OFFSET_SturdyGamepadIdentity_layout = 16L;
+    public static final long OFFSET_SturdyGamepadIdentity_confidence = 20L;
+    public static final long OFFSET_SturdyGamepadIdentity_vendor = 24L;
+    public static final long OFFSET_SturdyGamepadIdentity_product = 26L;
+    public static final long OFFSET_SturdyGamepadIdentity_emulates = 28L;
+    public static final long OFFSET_SturdyGamepadIdentity_brand_name = 29L;
+    public static final long OFFSET_SturdyGamepadIdentity_model = 61L;
+    public static final long OFFSET_SturdyGamepadIdentity_reason = 125L;
+    public static final long SIZE_SturdyGamepadIdentity = 288L;
 
     /** One connected device. Read with `sturdy_gamepad_get`; the name comes from `sturdy_gamepad_name`. (size 40, alignment 4) */
     public static final MemoryLayout LAYOUT_SturdyGamepadInfo = MemoryLayout.structLayout(
@@ -3282,6 +3672,103 @@ public final class Sturdy {
     public static final long OFFSET_SturdyGamepadState_buttons = 4L;
     public static final long OFFSET_SturdyGamepadState_axes = 8L;
     public static final long SIZE_SturdyGamepadState = 32L;
+
+    /** A trigger feel. Positions are 0 (released) to 1 (fully pulled), strengths and amplitudes 0 to 1, frequencies in Hz; they are rounded to what the hardware can do (ten positions and eight strengths on a DualSense). Start from `sturdy_gamepad_trigger_effect_init`. (size 128, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyGamepadTriggerEffect = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            ValueLayout.JAVA_INT.withName("kind"),
+            ValueLayout.JAVA_FLOAT.withName("position"),
+            ValueLayout.JAVA_FLOAT.withName("end_position"),
+            ValueLayout.JAVA_FLOAT.withName("strength"),
+            ValueLayout.JAVA_FLOAT.withName("start_strength"),
+            ValueLayout.JAVA_FLOAT.withName("snap_strength"),
+            ValueLayout.JAVA_FLOAT.withName("amplitude"),
+            ValueLayout.JAVA_FLOAT.withName("frequency"),
+            ValueLayout.JAVA_FLOAT.withName("period"),
+            ValueLayout.JAVA_FLOAT.withName("first_foot"),
+            ValueLayout.JAVA_FLOAT.withName("second_foot"),
+            MemoryLayout.sequenceLayout(10, ValueLayout.JAVA_FLOAT).withName("strengths"),
+            MemoryLayout.sequenceLayout(10, ValueLayout.JAVA_FLOAT).withName("amplitudes")).withName("SturdyGamepadTriggerEffect");
+    public static final long OFFSET_SturdyGamepadTriggerEffect_struct_size = 0L;
+    public static final long OFFSET_SturdyGamepadTriggerEffect_kind = 4L;
+    public static final long OFFSET_SturdyGamepadTriggerEffect_position = 8L;
+    public static final long OFFSET_SturdyGamepadTriggerEffect_end_position = 12L;
+    public static final long OFFSET_SturdyGamepadTriggerEffect_strength = 16L;
+    public static final long OFFSET_SturdyGamepadTriggerEffect_start_strength = 20L;
+    public static final long OFFSET_SturdyGamepadTriggerEffect_snap_strength = 24L;
+    public static final long OFFSET_SturdyGamepadTriggerEffect_amplitude = 28L;
+    public static final long OFFSET_SturdyGamepadTriggerEffect_frequency = 32L;
+    public static final long OFFSET_SturdyGamepadTriggerEffect_period = 36L;
+    public static final long OFFSET_SturdyGamepadTriggerEffect_first_foot = 40L;
+    public static final long OFFSET_SturdyGamepadTriggerEffect_second_foot = 44L;
+    public static final long OFFSET_SturdyGamepadTriggerEffect_strengths = 48L;
+    public static final long OFFSET_SturdyGamepadTriggerEffect_amplitudes = 88L;
+    public static final long SIZE_SturdyGamepadTriggerEffect = 128L;
+
+    /** What an effect feels like at one pull (0..1) and time (seconds since it started), computed in software: the same on every pad. (size 16, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyGamepadTriggerSample = MemoryLayout.structLayout(
+            ValueLayout.JAVA_FLOAT.withName("resistance"),
+            ValueLayout.JAVA_FLOAT.withName("vibration"),
+            ValueLayout.JAVA_FLOAT.withName("vibration_hz"),
+            ValueLayout.JAVA_BYTE.withName("past_break"),
+            MemoryLayout.paddingLayout(3)).withName("SturdyGamepadTriggerSample");
+    public static final long OFFSET_SturdyGamepadTriggerSample_resistance = 0L;
+    public static final long OFFSET_SturdyGamepadTriggerSample_vibration = 4L;
+    public static final long OFFSET_SturdyGamepadTriggerSample_vibration_hz = 8L;
+    public static final long OFFSET_SturdyGamepadTriggerSample_past_break = 12L;
+    public static final long SIZE_SturdyGamepadTriggerSample = 16L;
+
+    /** SturdyGesture (size 52, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyGesture = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("kind"),
+            ValueLayout.JAVA_FLOAT.withName("x"),
+            ValueLayout.JAVA_FLOAT.withName("y"),
+            ValueLayout.JAVA_FLOAT.withName("dx"),
+            ValueLayout.JAVA_FLOAT.withName("dy"),
+            ValueLayout.JAVA_FLOAT.withName("vx"),
+            ValueLayout.JAVA_FLOAT.withName("vy"),
+            ValueLayout.JAVA_FLOAT.withName("scale"),
+            ValueLayout.JAVA_FLOAT.withName("scale_delta"),
+            ValueLayout.JAVA_FLOAT.withName("rotation"),
+            ValueLayout.JAVA_FLOAT.withName("rotation_delta"),
+            ValueLayout.JAVA_INT.withName("taps"),
+            ValueLayout.JAVA_INT.withName("fingers")).withName("SturdyGesture");
+    public static final long OFFSET_SturdyGesture_kind = 0L;
+    public static final long OFFSET_SturdyGesture_x = 4L;
+    public static final long OFFSET_SturdyGesture_y = 8L;
+    public static final long OFFSET_SturdyGesture_dx = 12L;
+    public static final long OFFSET_SturdyGesture_dy = 16L;
+    public static final long OFFSET_SturdyGesture_vx = 20L;
+    public static final long OFFSET_SturdyGesture_vy = 24L;
+    public static final long OFFSET_SturdyGesture_scale = 28L;
+    public static final long OFFSET_SturdyGesture_scale_delta = 32L;
+    public static final long OFFSET_SturdyGesture_rotation = 36L;
+    public static final long OFFSET_SturdyGesture_rotation_delta = 40L;
+    public static final long OFFSET_SturdyGesture_taps = 44L;
+    public static final long OFFSET_SturdyGesture_fingers = 48L;
+    public static final long SIZE_SturdyGesture = 52L;
+
+    /** Tuning for the recognizer; start from `sturdy_gesture_config_init`. (size 36, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyGestureConfig = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            ValueLayout.JAVA_FLOAT.withName("tap_max_distance"),
+            ValueLayout.JAVA_FLOAT.withName("tap_max_seconds"),
+            ValueLayout.JAVA_FLOAT.withName("multi_tap_seconds"),
+            ValueLayout.JAVA_FLOAT.withName("multi_tap_distance"),
+            ValueLayout.JAVA_FLOAT.withName("long_press_seconds"),
+            ValueLayout.JAVA_FLOAT.withName("pan_start_distance"),
+            ValueLayout.JAVA_FLOAT.withName("swipe_min_speed"),
+            ValueLayout.JAVA_FLOAT.withName("rotate_threshold")).withName("SturdyGestureConfig");
+    public static final long OFFSET_SturdyGestureConfig_struct_size = 0L;
+    public static final long OFFSET_SturdyGestureConfig_tap_max_distance = 4L;
+    public static final long OFFSET_SturdyGestureConfig_tap_max_seconds = 8L;
+    public static final long OFFSET_SturdyGestureConfig_multi_tap_seconds = 12L;
+    public static final long OFFSET_SturdyGestureConfig_multi_tap_distance = 16L;
+    public static final long OFFSET_SturdyGestureConfig_long_press_seconds = 20L;
+    public static final long OFFSET_SturdyGestureConfig_pan_start_distance = 24L;
+    public static final long OFFSET_SturdyGestureConfig_swipe_min_speed = 28L;
+    public static final long OFFSET_SturdyGestureConfig_rotate_threshold = 32L;
+    public static final long SIZE_SturdyGestureConfig = 36L;
 
     /** A pipeline barrier with no specific resource — orders every matching access before/after it. (size 32, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyGlobalBarrier = MemoryLayout.structLayout(
@@ -3671,6 +4158,213 @@ public final class Sturdy {
     public static final long OFFSET_SturdyIndentStyle_tabs = 0L;
     public static final long OFFSET_SturdyIndentStyle_width = 8L;
     public static final long SIZE_SturdyIndentStyle = 16L;
+
+    /** SturdyInputActionMap (size 8, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyInputActionMap = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("token")).withName("SturdyInputActionMap");
+    public static final long OFFSET_SturdyInputActionMap_token = 0L;
+    public static final long SIZE_SturdyInputActionMap = 8L;
+
+    /** SturdyInputActionState (size 24, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyInputActionState = MemoryLayout.structLayout(
+            ValueLayout.JAVA_BYTE.withName("down"),
+            ValueLayout.JAVA_BYTE.withName("just_pressed"),
+            ValueLayout.JAVA_BYTE.withName("just_released"),
+            MemoryLayout.paddingLayout(1),
+            ValueLayout.JAVA_FLOAT.withName("value"),
+            ValueLayout.JAVA_FLOAT.withName("x"),
+            ValueLayout.JAVA_FLOAT.withName("y"),
+            ValueLayout.JAVA_FLOAT.withName("held_seconds"),
+            ValueLayout.JAVA_INT.withName("last_device")).withName("SturdyInputActionState");
+    public static final long OFFSET_SturdyInputActionState_down = 0L;
+    public static final long OFFSET_SturdyInputActionState_just_pressed = 1L;
+    public static final long OFFSET_SturdyInputActionState_just_released = 2L;
+    public static final long OFFSET_SturdyInputActionState_value = 4L;
+    public static final long OFFSET_SturdyInputActionState_x = 8L;
+    public static final long OFFSET_SturdyInputActionState_y = 12L;
+    public static final long OFFSET_SturdyInputActionState_held_seconds = 16L;
+    public static final long OFFSET_SturdyInputActionState_last_device = 20L;
+    public static final long SIZE_SturdyInputActionState = 24L;
+
+    /** One physical control bound to an action. Start from `sturdy_input_binding_init`. (size 48, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyInputBinding = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            ValueLayout.JAVA_INT.withName("control_kind"),
+            ValueLayout.JAVA_INT.withName("index"),
+            ValueLayout.JAVA_INT.withName("direction"),
+            ValueLayout.JAVA_INT.withName("half"),
+            ValueLayout.JAVA_BYTE.withName("invert"),
+            MemoryLayout.paddingLayout(3),
+            ValueLayout.JAVA_FLOAT.withName("range_min"),
+            ValueLayout.JAVA_FLOAT.withName("range_max"),
+            ValueLayout.JAVA_INT.withName("device"),
+            ValueLayout.JAVA_INT.withName("family"),
+            ValueLayout.JAVA_FLOAT.withName("scale"),
+            ValueLayout.JAVA_INT.withName("axis")).withName("SturdyInputBinding");
+    public static final long OFFSET_SturdyInputBinding_struct_size = 0L;
+    public static final long OFFSET_SturdyInputBinding_control_kind = 4L;
+    public static final long OFFSET_SturdyInputBinding_index = 8L;
+    public static final long OFFSET_SturdyInputBinding_direction = 12L;
+    public static final long OFFSET_SturdyInputBinding_half = 16L;
+    public static final long OFFSET_SturdyInputBinding_invert = 20L;
+    public static final long OFFSET_SturdyInputBinding_range_min = 24L;
+    public static final long OFFSET_SturdyInputBinding_range_max = 28L;
+    public static final long OFFSET_SturdyInputBinding_device = 32L;
+    public static final long OFFSET_SturdyInputBinding_family = 36L;
+    public static final long OFFSET_SturdyInputBinding_scale = 40L;
+    public static final long OFFSET_SturdyInputBinding_axis = 44L;
+    public static final long SIZE_SturdyInputBinding = 48L;
+
+    /** SturdyInputHardware (size 32, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyInputHardware = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            ValueLayout.JAVA_INT.withName("keyboard_count"),
+            ValueLayout.JAVA_INT.withName("mouse_count"),
+            ValueLayout.JAVA_INT.withName("touch_device_count"),
+            ValueLayout.JAVA_INT.withName("gamepad_count"),
+            ValueLayout.JAVA_BYTE.withName("has_keyboard"),
+            ValueLayout.JAVA_BYTE.withName("has_mouse"),
+            ValueLayout.JAVA_BYTE.withName("has_touchscreen"),
+            ValueLayout.JAVA_BYTE.withName("has_trackpad"),
+            ValueLayout.JAVA_BYTE.withName("has_gamepad"),
+            ValueLayout.JAVA_BYTE.withName("has_motion_gamepad"),
+            ValueLayout.JAVA_BYTE.withName("has_screen_keyboard"),
+            ValueLayout.JAVA_BYTE.withName("windowing_ready"),
+            ValueLayout.JAVA_INT.withName("scheme")).withName("SturdyInputHardware");
+    public static final long OFFSET_SturdyInputHardware_struct_size = 0L;
+    public static final long OFFSET_SturdyInputHardware_keyboard_count = 4L;
+    public static final long OFFSET_SturdyInputHardware_mouse_count = 8L;
+    public static final long OFFSET_SturdyInputHardware_touch_device_count = 12L;
+    public static final long OFFSET_SturdyInputHardware_gamepad_count = 16L;
+    public static final long OFFSET_SturdyInputHardware_has_keyboard = 20L;
+    public static final long OFFSET_SturdyInputHardware_has_mouse = 21L;
+    public static final long OFFSET_SturdyInputHardware_has_touchscreen = 22L;
+    public static final long OFFSET_SturdyInputHardware_has_trackpad = 23L;
+    public static final long OFFSET_SturdyInputHardware_has_gamepad = 24L;
+    public static final long OFFSET_SturdyInputHardware_has_motion_gamepad = 25L;
+    public static final long OFFSET_SturdyInputHardware_has_screen_keyboard = 26L;
+    public static final long OFFSET_SturdyInputHardware_windowing_ready = 27L;
+    public static final long OFFSET_SturdyInputHardware_scheme = 28L;
+    public static final long SIZE_SturdyInputHardware = 32L;
+
+    /** SturdyInputKeyboardInfo (size 156, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyInputKeyboardInfo = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("id"),
+            MemoryLayout.sequenceLayout(128, ValueLayout.JAVA_BYTE).withName("name"),
+            ValueLayout.JAVA_INT.withName("source"),
+            ValueLayout.JAVA_INT.withName("key_count"),
+            ValueLayout.JAVA_INT.withName("function_key_count"),
+            ValueLayout.JAVA_INT.withName("max_simultaneous_keys"),
+            ValueLayout.JAVA_INT.withName("layout_kind"),
+            ValueLayout.JAVA_SHORT.withName("vendor"),
+            ValueLayout.JAVA_SHORT.withName("product")).withName("SturdyInputKeyboardInfo");
+    public static final long OFFSET_SturdyInputKeyboardInfo_id = 0L;
+    public static final long OFFSET_SturdyInputKeyboardInfo_name = 4L;
+    public static final long OFFSET_SturdyInputKeyboardInfo_source = 132L;
+    public static final long OFFSET_SturdyInputKeyboardInfo_key_count = 136L;
+    public static final long OFFSET_SturdyInputKeyboardInfo_function_key_count = 140L;
+    public static final long OFFSET_SturdyInputKeyboardInfo_max_simultaneous_keys = 144L;
+    public static final long OFFSET_SturdyInputKeyboardInfo_layout_kind = 148L;
+    public static final long OFFSET_SturdyInputKeyboardInfo_vendor = 152L;
+    public static final long OFFSET_SturdyInputKeyboardInfo_product = 154L;
+    public static final long SIZE_SturdyInputKeyboardInfo = 156L;
+
+    /** SturdyInputLast (size 56, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyInputLast = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            ValueLayout.JAVA_INT.withName("kind"),
+            ValueLayout.JAVA_INT.withName("device"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.JAVA_LONG.withName("serial"),
+            ValueLayout.JAVA_BYTE.withName("changed_this_tick"),
+            MemoryLayout.paddingLayout(3),
+            ValueLayout.JAVA_INT.withName("mouse_origin"),
+            ValueLayout.JAVA_INT.withName("last_keyboard"),
+            ValueLayout.JAVA_INT.withName("last_mouse"),
+            ValueLayout.JAVA_INT.withName("glyphs"),
+            ValueLayout.JAVA_INT.withName("brand"),
+            ValueLayout.JAVA_INT.withName("layout"),
+            ValueLayout.JAVA_INT.withName("family")).withName("SturdyInputLast");
+    public static final long OFFSET_SturdyInputLast_struct_size = 0L;
+    public static final long OFFSET_SturdyInputLast_kind = 4L;
+    public static final long OFFSET_SturdyInputLast_device = 8L;
+    public static final long OFFSET_SturdyInputLast_serial = 16L;
+    public static final long OFFSET_SturdyInputLast_changed_this_tick = 24L;
+    public static final long OFFSET_SturdyInputLast_mouse_origin = 28L;
+    public static final long OFFSET_SturdyInputLast_last_keyboard = 32L;
+    public static final long OFFSET_SturdyInputLast_last_mouse = 36L;
+    public static final long OFFSET_SturdyInputLast_glyphs = 40L;
+    public static final long OFFSET_SturdyInputLast_brand = 44L;
+    public static final long OFFSET_SturdyInputLast_layout = 48L;
+    public static final long OFFSET_SturdyInputLast_family = 52L;
+    public static final long SIZE_SturdyInputLast = 56L;
+
+    /** SturdyInputMouseInfo (size 152, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyInputMouseInfo = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("id"),
+            MemoryLayout.sequenceLayout(128, ValueLayout.JAVA_BYTE).withName("name"),
+            ValueLayout.JAVA_INT.withName("source"),
+            ValueLayout.JAVA_INT.withName("button_count"),
+            ValueLayout.JAVA_INT.withName("sample_rate_hz"),
+            ValueLayout.JAVA_BYTE.withName("has_wheel_x"),
+            ValueLayout.JAVA_BYTE.withName("has_wheel_y"),
+            ValueLayout.JAVA_SHORT.withName("vendor"),
+            ValueLayout.JAVA_SHORT.withName("product"),
+            MemoryLayout.paddingLayout(2)).withName("SturdyInputMouseInfo");
+    public static final long OFFSET_SturdyInputMouseInfo_id = 0L;
+    public static final long OFFSET_SturdyInputMouseInfo_name = 4L;
+    public static final long OFFSET_SturdyInputMouseInfo_source = 132L;
+    public static final long OFFSET_SturdyInputMouseInfo_button_count = 136L;
+    public static final long OFFSET_SturdyInputMouseInfo_sample_rate_hz = 140L;
+    public static final long OFFSET_SturdyInputMouseInfo_has_wheel_x = 144L;
+    public static final long OFFSET_SturdyInputMouseInfo_has_wheel_y = 145L;
+    public static final long OFFSET_SturdyInputMouseInfo_vendor = 146L;
+    public static final long OFFSET_SturdyInputMouseInfo_product = 148L;
+    public static final long SIZE_SturdyInputMouseInfo = 152L;
+
+    /** SturdyInputTouchDeviceInfo (size 168, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyInputTouchDeviceInfo = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("id"),
+            ValueLayout.JAVA_INT.withName("surface"),
+            ValueLayout.JAVA_INT.withName("fingers"),
+            MemoryLayout.sequenceLayout(128, ValueLayout.JAVA_BYTE).withName("name"),
+            ValueLayout.JAVA_INT.withName("source"),
+            ValueLayout.JAVA_INT.withName("max_contacts"),
+            ValueLayout.JAVA_INT.withName("width"),
+            ValueLayout.JAVA_INT.withName("height"),
+            ValueLayout.JAVA_INT.withName("surface_index"),
+            MemoryLayout.paddingLayout(4)).withName("SturdyInputTouchDeviceInfo");
+    public static final long OFFSET_SturdyInputTouchDeviceInfo_id = 0L;
+    public static final long OFFSET_SturdyInputTouchDeviceInfo_surface = 8L;
+    public static final long OFFSET_SturdyInputTouchDeviceInfo_fingers = 12L;
+    public static final long OFFSET_SturdyInputTouchDeviceInfo_name = 16L;
+    public static final long OFFSET_SturdyInputTouchDeviceInfo_source = 144L;
+    public static final long OFFSET_SturdyInputTouchDeviceInfo_max_contacts = 148L;
+    public static final long OFFSET_SturdyInputTouchDeviceInfo_width = 152L;
+    public static final long OFFSET_SturdyInputTouchDeviceInfo_height = 156L;
+    public static final long OFFSET_SturdyInputTouchDeviceInfo_surface_index = 160L;
+    public static final long SIZE_SturdyInputTouchDeviceInfo = 168L;
+
+    /** One key press, release or repeat this tick, with the modifiers at that moment. (size 32, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyKeyEvent = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("key_code"),
+            ValueLayout.JAVA_INT.withName("key"),
+            ValueLayout.JAVA_INT.withName("scancode"),
+            ValueLayout.JAVA_INT.withName("modifiers"),
+            ValueLayout.JAVA_BYTE.withName("pressed"),
+            ValueLayout.JAVA_BYTE.withName("repeat"),
+            MemoryLayout.paddingLayout(2),
+            ValueLayout.JAVA_INT.withName("device"),
+            ValueLayout.JAVA_LONG.withName("timestamp_ns")).withName("SturdyKeyEvent");
+    public static final long OFFSET_SturdyKeyEvent_key_code = 0L;
+    public static final long OFFSET_SturdyKeyEvent_key = 4L;
+    public static final long OFFSET_SturdyKeyEvent_scancode = 8L;
+    public static final long OFFSET_SturdyKeyEvent_modifiers = 12L;
+    public static final long OFFSET_SturdyKeyEvent_pressed = 16L;
+    public static final long OFFSET_SturdyKeyEvent_repeat = 17L;
+    public static final long OFFSET_SturdyKeyEvent_device = 20L;
+    public static final long OFFSET_SturdyKeyEvent_timestamp_ns = 24L;
+    public static final long SIZE_SturdyKeyEvent = 32L;
 
     /** A name/value pair (HTTP headers, environment variables). Both strings are null-terminated. (size 16, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyKeyValue = MemoryLayout.structLayout(
@@ -4833,6 +5527,34 @@ public final class Sturdy {
     public static final long OFFSET_SturdyRasterizationState_line_width = 28L;
     public static final long SIZE_SturdyRasterizationState = 32L;
 
+    /** A key held down on a GameInput keyboard, raw. (size 12, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyRawKey = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("scan_code"),
+            ValueLayout.JAVA_INT.withName("code_point"),
+            ValueLayout.JAVA_BYTE.withName("virtual_key"),
+            ValueLayout.JAVA_BYTE.withName("dead_key"),
+            MemoryLayout.paddingLayout(2)).withName("SturdyRawKey");
+    public static final long OFFSET_SturdyRawKey_scan_code = 0L;
+    public static final long OFFSET_SturdyRawKey_code_point = 4L;
+    public static final long OFFSET_SturdyRawKey_virtual_key = 8L;
+    public static final long OFFSET_SturdyRawKey_dead_key = 9L;
+    public static final long SIZE_SturdyRawKey = 12L;
+
+    /** What a GameInput mouse did since the last call, raw and unaccelerated. (size 40, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyRawMouseSample = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("buttons"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.JAVA_LONG.withName("delta_x"),
+            ValueLayout.JAVA_LONG.withName("delta_y"),
+            ValueLayout.JAVA_LONG.withName("wheel_x"),
+            ValueLayout.JAVA_LONG.withName("wheel_y")).withName("SturdyRawMouseSample");
+    public static final long OFFSET_SturdyRawMouseSample_buttons = 0L;
+    public static final long OFFSET_SturdyRawMouseSample_delta_x = 8L;
+    public static final long OFFSET_SturdyRawMouseSample_delta_y = 16L;
+    public static final long OFFSET_SturdyRawMouseSample_wheel_x = 24L;
+    public static final long OFFSET_SturdyRawMouseSample_wheel_y = 32L;
+    public static final long SIZE_SturdyRawMouseSample = 40L;
+
     /** Handle to a ray tracing pipeline. (size 8, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyRayTracingPipeline = MemoryLayout.structLayout(
             ValueLayout.JAVA_LONG.withName("id")).withName("SturdyRayTracingPipeline");
@@ -5706,6 +6428,16 @@ public final class Sturdy {
     public static final long OFFSET_SturdyStaticFilesOptions_mime_type_count = 48L;
     public static final long SIZE_SturdyStaticFilesOptions = 56L;
 
+    /** SturdySteamController (size 16, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdySteamController = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("handle"),
+            ValueLayout.JAVA_INT.withName("input_type"),
+            ValueLayout.JAVA_INT.withName("gamepad_index")).withName("SturdySteamController");
+    public static final long OFFSET_SturdySteamController_handle = 0L;
+    public static final long OFFSET_SturdySteamController_input_type = 8L;
+    public static final long OFFSET_SturdySteamController_gamepad_index = 12L;
+    public static final long SIZE_SturdySteamController = 16L;
+
     /** Identifies the render surface (window) a frame is being produced for. (size 8, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdySurface = MemoryLayout.structLayout(
             ValueLayout.JAVA_LONG.withName("id")).withName("SturdySurface");
@@ -6008,6 +6740,37 @@ public final class Sturdy {
     public static final long OFFSET_SturdyTouchPoint_just_released = 46L;
     public static final long OFFSET_SturdyTouchPoint_cancelled = 47L;
     public static final long SIZE_SturdyTouchPoint = 48L;
+
+    /** A finger with the surface it is on. (size 56, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyTouchPointEx = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("window"),
+            ValueLayout.JAVA_LONG.withName("device"),
+            ValueLayout.JAVA_LONG.withName("finger"),
+            ValueLayout.JAVA_FLOAT.withName("x"),
+            ValueLayout.JAVA_FLOAT.withName("y"),
+            ValueLayout.JAVA_FLOAT.withName("dx"),
+            ValueLayout.JAVA_FLOAT.withName("dy"),
+            ValueLayout.JAVA_FLOAT.withName("pressure"),
+            ValueLayout.JAVA_BYTE.withName("down"),
+            ValueLayout.JAVA_BYTE.withName("just_pressed"),
+            ValueLayout.JAVA_BYTE.withName("just_released"),
+            ValueLayout.JAVA_BYTE.withName("cancelled"),
+            ValueLayout.JAVA_INT.withName("surface"),
+            MemoryLayout.paddingLayout(4)).withName("SturdyTouchPointEx");
+    public static final long OFFSET_SturdyTouchPointEx_window = 0L;
+    public static final long OFFSET_SturdyTouchPointEx_device = 8L;
+    public static final long OFFSET_SturdyTouchPointEx_finger = 16L;
+    public static final long OFFSET_SturdyTouchPointEx_x = 24L;
+    public static final long OFFSET_SturdyTouchPointEx_y = 28L;
+    public static final long OFFSET_SturdyTouchPointEx_dx = 32L;
+    public static final long OFFSET_SturdyTouchPointEx_dy = 36L;
+    public static final long OFFSET_SturdyTouchPointEx_pressure = 40L;
+    public static final long OFFSET_SturdyTouchPointEx_down = 44L;
+    public static final long OFFSET_SturdyTouchPointEx_just_pressed = 45L;
+    public static final long OFFSET_SturdyTouchPointEx_just_released = 46L;
+    public static final long OFFSET_SturdyTouchPointEx_cancelled = 47L;
+    public static final long OFFSET_SturdyTouchPointEx_surface = 48L;
+    public static final long SIZE_SturdyTouchPointEx = 56L;
 
     /** SturdyTraceFrame (size 56, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyTraceFrame = MemoryLayout.structLayout(
@@ -9228,10 +9991,47 @@ public final class Sturdy {
         return (int) h.invokeExact(path, data, size, append, out_op);
     }
 
+    // Adds a whole mapping database (`gamecontrollerdb.txt`, one mapping per line) for pads connected now or later.
+    public static int sturdy_gamepad_add_mappings(MemorySegment database_text, MemorySegment out_added) throws Throwable {
+        MethodHandle h = handle("sturdy_gamepad_add_mappings", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(database_text, out_added);
+    }
+
+    public static int sturdy_gamepad_axis_name(int kind, int axis, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_gamepad_axis_name", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(kind, axis, buffer, capacity, out_length);
+    }
+
+    public static int sturdy_gamepad_button_label(int kind, int button, MemorySegment out_label) throws Throwable {
+        MethodHandle h = handle("sturdy_gamepad_button_label", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(kind, button, out_label);
+    }
+
+    // "A", "Cross", "Share", "L1", "LB", ... for a button or axis on a pad of this kind.
+    public static int sturdy_gamepad_button_name(int kind, int button, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_gamepad_button_name", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(kind, button, buffer, capacity, out_length);
+    }
+
+    public static int sturdy_gamepad_capabilities(int id, MemorySegment out_capabilities) throws Throwable {
+        MethodHandle h = handle("sturdy_gamepad_capabilities", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(id, out_capabilities);
+    }
+
     // How many devices are connected (also starts the joystick subsystem on first use).
     public static int sturdy_gamepad_count(MemorySegment out_count) throws Throwable {
         MethodHandle h = handle("sturdy_gamepad_count", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
         return (int) h.invokeExact(out_count);
+    }
+
+    public static int sturdy_gamepad_device_class(int id, MemorySegment out_class) throws Throwable {
+        MethodHandle h = handle("sturdy_gamepad_device_class", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(id, out_class);
+    }
+
+    public static int sturdy_gamepad_game_input_status(MemorySegment out_status) throws Throwable {
+        MethodHandle h = handle("sturdy_gamepad_game_input_status", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(out_status);
     }
 
     public static int sturdy_gamepad_get(int index, MemorySegment out_info) throws Throwable {
@@ -9239,10 +10039,61 @@ public final class Sturdy {
         return (int) h.invokeExact(index, out_info);
     }
 
+    public static int sturdy_gamepad_glyph_axis_id(int glyphs, int axis, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_gamepad_glyph_axis_id", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(glyphs, axis, buffer, capacity, out_length);
+    }
+
+    // A stable name for one glyph of a set, to look an asset up by: "playstation_5/cross", "xbox_series/a", "switch_pro/b", "steam_deck/l4".
+    public static int sturdy_gamepad_glyph_button_id(int glyphs, int button, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_gamepad_glyph_button_id", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(glyphs, button, buffer, capacity, out_length);
+    }
+
+    public static int sturdy_gamepad_glyph_set_name(int glyphs, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_gamepad_glyph_set_name", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(glyphs, buffer, capacity, out_length);
+    }
+
+    public static int sturdy_gamepad_guid(int id, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_gamepad_guid", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(id, buffer, capacity, out_length);
+    }
+
+    // The closest match for a pad described by its ids, name and kind, with no device needed (`name` may be null).
+    public static int sturdy_gamepad_identify(short vendor, short product, MemorySegment name, int kind, MemorySegment out_identity) throws Throwable {
+        MethodHandle h = handle("sturdy_gamepad_identify", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_SHORT, ValueLayout.JAVA_SHORT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(vendor, product, name, kind, out_identity);
+    }
+
+    // The closest match for a connected pad.
+    public static int sturdy_gamepad_identity(int id, MemorySegment out_identity) throws Throwable {
+        MethodHandle h = handle("sturdy_gamepad_identity", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(id, out_identity);
+    }
+
+    // The lights of a pad or keyboard that can be colored separately (`lighting_groups` bits, see `SturdyGamepadCapabilities`), a way to color some of them, and a way to give them back to the system's pattern. A pad with one lightbar takes the color whichever groups are named.
+    public static int sturdy_gamepad_lighting_groups(int id, MemorySegment out_groups) throws Throwable {
+        MethodHandle h = handle("sturdy_gamepad_lighting_groups", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(id, out_groups);
+    }
+
+    // The mapping a pad uses (SDL's `guid,name,a:b0,...` text) and its GUID, and a way to give a pad another one: how any layout works. Pass an empty string to `sturdy_gamepad_set_mapping` to go back to the default.
+    public static int sturdy_gamepad_mapping(int id, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_gamepad_mapping", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(id, buffer, capacity, out_length);
+    }
+
     // The device's name. See the string-output convention above.
     public static int sturdy_gamepad_name(int index, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
         MethodHandle h = handle("sturdy_gamepad_name", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
         return (int) h.invokeExact(index, buffer, capacity, out_length);
+    }
+
+    // Plays a pulse on a haptic motor: `amplitude` 0..1, `frequency_hz` the pitch, for `duration_ms`. Pads whose service lets the engine play waveforms on their motors (Xbox pads through GameInput) get the real thing; every other pad with rumble gets the closest thing its motors can do. Fails only for an unknown pad or one with no motors at all.
+    public static int sturdy_gamepad_play_haptic(int id, int motor, float amplitude, float frequency_hz, int duration_ms, MemorySegment out_outcome) throws Throwable {
+        MethodHandle h = handle("sturdy_gamepad_play_haptic", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(id, motor, amplitude, frequency_hz, duration_ms, out_outcome);
     }
 
     // How many axes, buttons and hats a device reports raw.
@@ -9257,6 +10108,11 @@ public final class Sturdy {
         return (int) h.invokeExact(id, axes, axes_capacity, buttons, buttons_capacity, hats, hats_capacity);
     }
 
+    public static int sturdy_gamepad_reset_lighting(int id) throws Throwable {
+        MethodHandle h = handle("sturdy_gamepad_reset_lighting", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT));
+        return (int) h.invokeExact(id);
+    }
+
     // Motor strengths are 0..1; the rumble stops after `duration_ms`.
     public static int sturdy_gamepad_rumble(int id, float low_frequency, float high_frequency, int duration_ms) throws Throwable {
         MethodHandle h = handle("sturdy_gamepad_rumble", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_INT));
@@ -9268,10 +10124,22 @@ public final class Sturdy {
         return (int) h.invokeExact(id, left, right, duration_ms);
     }
 
+    // Sends a raw output report to a pad's driver, for a pad family the engine does not know. The data layout is the driver's.
+    public static int sturdy_gamepad_send_raw_effect(int id, MemorySegment data, long size) throws Throwable {
+        MethodHandle h = handle("sturdy_gamepad_send_raw_effect", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
+        return (int) h.invokeExact(id, data, size);
+    }
+
     // x, y, z of an enabled sensor (m/s^2 for the accelerometer, rad/s for the gyroscope).
     public static int sturdy_gamepad_sensor(int id, int sensor, MemorySegment out_xyz) throws Throwable {
         MethodHandle h = handle("sturdy_gamepad_sensor", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
         return (int) h.invokeExact(id, sensor, out_xyz);
+    }
+
+    // The sensor's sample rate in Hz (0 when unknown).
+    public static int sturdy_gamepad_sensor_rate(int id, int sensor, MemorySegment out_hz) throws Throwable {
+        MethodHandle h = handle("sturdy_gamepad_sensor_rate", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(id, sensor, out_hz);
     }
 
     public static int sturdy_gamepad_set_led(int id, byte red, byte green, byte blue) throws Throwable {
@@ -9279,14 +10147,46 @@ public final class Sturdy {
         return (int) h.invokeExact(id, red, green, blue);
     }
 
+    // The RGB lightbar, the player lights (a bitmask, bit 0 the first light) and the microphone-mute light (0 off, 1 on, 2 pulsing).
+    public static int sturdy_gamepad_set_lightbar(int id, byte red, byte green, byte blue) throws Throwable {
+        MethodHandle h = handle("sturdy_gamepad_set_lightbar", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_BYTE, ValueLayout.JAVA_BYTE, ValueLayout.JAVA_BYTE));
+        return (int) h.invokeExact(id, red, green, blue);
+    }
+
+    public static int sturdy_gamepad_set_lighting(int id, int groups, byte red, byte green, byte blue) throws Throwable {
+        MethodHandle h = handle("sturdy_gamepad_set_lighting", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_BYTE, ValueLayout.JAVA_BYTE, ValueLayout.JAVA_BYTE));
+        return (int) h.invokeExact(id, groups, red, green, blue);
+    }
+
+    public static int sturdy_gamepad_set_mapping(int id, MemorySegment mapping) throws Throwable {
+        MethodHandle h = handle("sturdy_gamepad_set_mapping", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(id, mapping);
+    }
+
+    public static int sturdy_gamepad_set_mic_light(int id, byte mode) throws Throwable {
+        MethodHandle h = handle("sturdy_gamepad_set_mic_light", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_BYTE));
+        return (int) h.invokeExact(id, mode);
+    }
+
     public static int sturdy_gamepad_set_player_index(int id, int player_index) throws Throwable {
         MethodHandle h = handle("sturdy_gamepad_set_player_index", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT));
         return (int) h.invokeExact(id, player_index);
     }
 
+    public static int sturdy_gamepad_set_player_lights(int id, byte player_lights) throws Throwable {
+        MethodHandle h = handle("sturdy_gamepad_set_player_lights", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_BYTE));
+        return (int) h.invokeExact(id, player_lights);
+    }
+
     public static int sturdy_gamepad_set_sensor_enabled(int id, int sensor, byte enabled) throws Throwable {
         MethodHandle h = handle("sturdy_gamepad_set_sensor_enabled", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_BYTE));
         return (int) h.invokeExact(id, sensor, enabled);
+    }
+
+    // Sets a trigger's feel on any pad and says how it was done. Pads without adaptive triggers are driven each frame from the trigger's pull (the engine does it while gamepads are enabled), so a game calls this on whatever is plugged in. Only an unknown pad fails.
+    public static int sturdy_gamepad_set_trigger_effect(int id, int side, MemorySegment effect, MemorySegment out_outcome) throws Throwable {
+        MethodHandle h = handle("sturdy_gamepad_set_trigger_effect", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(id, side, effect, out_outcome);
     }
 
     // The current state of a mapped gamepad (`STURDY_ERROR_NOT_AVAILABLE` for an unknown or unmapped device).
@@ -9295,10 +10195,35 @@ public final class Sturdy {
         return (int) h.invokeExact(id, out_state);
     }
 
+    public static int sturdy_gamepad_stop_haptics(int id) throws Throwable {
+        MethodHandle h = handle("sturdy_gamepad_stop_haptics", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT));
+        return (int) h.invokeExact(id);
+    }
+
     // Devices connected or disconnected since the last call: writes up to `capacity` events and sets `*out_count`.
     public static int sturdy_gamepad_take_events(MemorySegment events, int capacity, MemorySegment out_count) throws Throwable {
         MethodHandle h = handle("sturdy_gamepad_take_events", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
         return (int) h.invokeExact(events, capacity, out_count);
+    }
+
+    public static int sturdy_gamepad_touchpad(int id, int touchpad, MemorySegment fingers, int capacity, MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_gamepad_touchpad", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(id, touchpad, fingers, capacity, out_count);
+    }
+
+    public static void sturdy_gamepad_trigger_effect_init(MemorySegment effect) throws Throwable {
+        MethodHandle h = handle("sturdy_gamepad_trigger_effect_init", FunctionDescriptor.ofVoid(ValueLayout.ADDRESS));
+        h.invokeExact(effect);
+    }
+
+    public static int sturdy_gamepad_trigger_sample(MemorySegment effect, float pull, float time_seconds, MemorySegment out_sample) throws Throwable {
+        MethodHandle h = handle("sturdy_gamepad_trigger_sample", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(effect, pull, time_seconds, out_sample);
+    }
+
+    public static void sturdy_gesture_config_init(MemorySegment config) throws Throwable {
+        MethodHandle h = handle("sturdy_gesture_config_init", FunctionDescriptor.ofVoid(ValueLayout.ADDRESS));
+        h.invokeExact(config);
     }
 
     // Imports a glTF or GLB file, creating a model asset for every mesh it contains.
@@ -9540,6 +10465,88 @@ public final class Sturdy {
         return (int) h.invokeExact(server);
     }
 
+    // Listens for the next control any pad moves; `sturdy_input_action_map_poll_capture` returns it as a binding (with `out_found`).
+    public static int sturdy_input_action_map_begin_capture(MemorySegment map, float threshold) throws Throwable {
+        MethodHandle h = handle("sturdy_input_action_map_begin_capture", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyInputActionMap, ValueLayout.JAVA_FLOAT));
+        return (int) h.invokeExact(map, threshold);
+    }
+
+    public static int sturdy_input_action_map_bind(MemorySegment map, MemorySegment action, MemorySegment binding) throws Throwable {
+        MethodHandle h = handle("sturdy_input_action_map_bind", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyInputActionMap, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(map, action, binding);
+    }
+
+    public static int sturdy_input_action_map_clear_bindings(MemorySegment map, MemorySegment action) throws Throwable {
+        MethodHandle h = handle("sturdy_input_action_map_clear_bindings", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyInputActionMap, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(map, action);
+    }
+
+    public static int sturdy_input_action_map_create(MemorySegment out_map) throws Throwable {
+        MethodHandle h = handle("sturdy_input_action_map_create", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(out_map);
+    }
+
+    // A map with the standard layout: Move and Look sticks, Jump, Confirm, Cancel, Action, Alt, Fire, Aim, tabs, Pause, Back, navigation.
+    public static int sturdy_input_action_map_create_standard(MemorySegment out_map) throws Throwable {
+        MethodHandle h = handle("sturdy_input_action_map_create_standard", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(out_map);
+    }
+
+    // Adds or replaces an action. `dead_zone` 0.12, `outer_zone` 0.98, `curve` 1, press 0.5 / release 0.4 are good defaults.
+    public static int sturdy_input_action_map_define(MemorySegment map, MemorySegment name, int kind, float dead_zone, float outer_zone, float curve, float press_threshold, float release_threshold) throws Throwable {
+        MethodHandle h = handle("sturdy_input_action_map_define", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyInputActionMap, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT));
+        return (int) h.invokeExact(map, name, kind, dead_zone, outer_zone, curve, press_threshold, release_threshold);
+    }
+
+    public static void sturdy_input_action_map_destroy(MemorySegment map) throws Throwable {
+        MethodHandle h = handle("sturdy_input_action_map_destroy", FunctionDescriptor.ofVoid(LAYOUT_SturdyInputActionMap));
+        h.invokeExact(map);
+    }
+
+    // Loads what `sturdy_input_action_map_save` wrote; `out_bad_lines` counts the lines that were skipped.
+    public static int sturdy_input_action_map_load(MemorySegment map, MemorySegment text, MemorySegment out_bad_lines) throws Throwable {
+        MethodHandle h = handle("sturdy_input_action_map_load", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyInputActionMap, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(map, text, out_bad_lines);
+    }
+
+    public static int sturdy_input_action_map_poll_capture(MemorySegment map, MemorySegment engine, MemorySegment out_found, MemorySegment out_binding, MemorySegment out_device_kind) throws Throwable {
+        MethodHandle h = handle("sturdy_input_action_map_poll_capture", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyInputActionMap, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(map, engine, out_found, out_binding, out_device_kind);
+    }
+
+    public static int sturdy_input_action_map_save(MemorySegment map, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_input_action_map_save", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyInputActionMap, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(map, buffer, capacity, out_length);
+    }
+
+    public static int sturdy_input_action_map_state(MemorySegment map, MemorySegment action, MemorySegment out_state) throws Throwable {
+        MethodHandle h = handle("sturdy_input_action_map_state", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyInputActionMap, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(map, action, out_state);
+    }
+
+    // Computes every action from the pads this tick (call once per frame after the engine's input update).
+    public static int sturdy_input_action_map_update(MemorySegment map, MemorySegment engine, float delta_seconds) throws Throwable {
+        MethodHandle h = handle("sturdy_input_action_map_update", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyInputActionMap, LAYOUT_SturdyEngine, ValueLayout.JAVA_FLOAT));
+        return (int) h.invokeExact(map, engine, delta_seconds);
+    }
+
+    // A prompt for a binding as the pad prints it ("A", "Cross", "RT", "Axis 3", "Hat 0 Up").
+    public static int sturdy_input_binding_describe(MemorySegment binding, int kind, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_input_binding_describe", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(binding, kind, buffer, capacity, out_length);
+    }
+
+    public static void sturdy_input_binding_init(MemorySegment binding) throws Throwable {
+        MethodHandle h = handle("sturdy_input_binding_init", FunctionDescriptor.ofVoid(ValueLayout.ADDRESS));
+        h.invokeExact(binding);
+    }
+
+    // The modifier state straight from the window system, with no engine: `STURDY_ERROR_NOT_AVAILABLE` until a window provider has started it (the GLFW provider cannot be asked; its key events still carry Caps Lock and Num Lock).
+    public static int sturdy_input_current_modifiers(MemorySegment out_modifiers) throws Throwable {
+        MethodHandle h = handle("sturdy_input_current_modifiers", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(out_modifiers);
+    }
+
     public static int sturdy_input_gamepad_count(MemorySegment engine, MemorySegment out_count) throws Throwable {
         MethodHandle h = handle("sturdy_input_gamepad_count", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
         return (int) h.invokeExact(engine, out_count);
@@ -9559,6 +10566,27 @@ public final class Sturdy {
     public static int sturdy_input_gamepad_get(MemorySegment engine, int index, MemorySegment out_frame) throws Throwable {
         MethodHandle h = handle("sturdy_input_gamepad_get", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
         return (int) h.invokeExact(engine, index, out_frame);
+    }
+
+    public static int sturdy_input_gamepad_get_ex(MemorySegment engine, int index, MemorySegment out_frame) throws Throwable {
+        MethodHandle h = handle("sturdy_input_gamepad_get_ex", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, index, out_frame);
+    }
+
+    // Gestures recognized on touchscreen fingers this tick (a trackpad's fingers never make them).
+    public static int sturdy_input_gesture_count(MemorySegment engine, MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_input_gesture_count", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out_count);
+    }
+
+    public static int sturdy_input_gesture_get(MemorySegment engine, int index, MemorySegment out_gesture) throws Throwable {
+        MethodHandle h = handle("sturdy_input_gesture_get", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, index, out_gesture);
+    }
+
+    public static int sturdy_input_hardware_query(MemorySegment out_hardware) throws Throwable {
+        MethodHandle h = handle("sturdy_input_hardware_query", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(out_hardware);
     }
 
     // Synthetic input. Each call builds a platform-shaped window event and queues it exactly as a real device event, so the ECS input events, `InputState` and the UI see it on the next update. Meant for replay, tests, remote control and scripting. `modifiers` / `buttons` use the engine's modifier and mouse-button bit masks (the same values `SturdyWindowEvent` reports).
@@ -9589,6 +10617,61 @@ public final class Sturdy {
         return (int) h.invokeExact(engine, surface, utf8);
     }
 
+    public static int sturdy_input_key_event_count(MemorySegment engine, MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_input_key_event_count", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out_count);
+    }
+
+    // Events are in the order they happened.
+    public static int sturdy_input_key_event_get(MemorySegment engine, int index, MemorySegment out_event) throws Throwable {
+        MethodHandle h = handle("sturdy_input_key_event_get", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, index, out_event);
+    }
+
+    // What the key at a physical position is called on the player's layout ("Q" on QWERTY, "A" on AZERTY at the same place), for prompts like "Press W to move"; the physical name is the same on every layout. `scancode` is the key event's scancode, `keycode` its key.
+    public static int sturdy_input_key_name(int scancode, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_input_key_name", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(scancode, buffer, capacity, out_length);
+    }
+
+    // A key's state this tick.
+    public static int sturdy_input_key_state(MemorySegment engine, int key_code, MemorySegment out_down, MemorySegment out_just_pressed, MemorySegment out_just_released) throws Throwable {
+        MethodHandle h = handle("sturdy_input_key_state", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, key_code, out_down, out_just_pressed, out_just_released);
+    }
+
+    public static int sturdy_input_keyboard_get(int index, MemorySegment out_keyboard) throws Throwable {
+        MethodHandle h = handle("sturdy_input_keyboard_get", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(index, out_keyboard);
+    }
+
+    public static int sturdy_input_keycode_name(int keycode, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_input_keycode_name", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(keycode, buffer, capacity, out_length);
+    }
+
+    public static int sturdy_input_last(MemorySegment engine, MemorySegment out_last) throws Throwable {
+        MethodHandle h = handle("sturdy_input_last", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out_last);
+    }
+
+    // Whether Caps Lock, Num Lock and Scroll Lock are on.
+    public static int sturdy_input_lock_keys(MemorySegment engine, MemorySegment out_caps_lock, MemorySegment out_num_lock, MemorySegment out_scroll_lock) throws Throwable {
+        MethodHandle h = handle("sturdy_input_lock_keys", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out_caps_lock, out_num_lock, out_scroll_lock);
+    }
+
+    // The modifier state this tick (`SturdyKeyModifier` bits): the window system's live state when it can be asked, else the latest key event's, plus the modifier keys seen held.
+    public static int sturdy_input_modifiers(MemorySegment engine, MemorySegment out_modifiers) throws Throwable {
+        MethodHandle h = handle("sturdy_input_modifiers", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out_modifiers);
+    }
+
+    public static int sturdy_input_mouse_get(int index, MemorySegment out_mouse) throws Throwable {
+        MethodHandle h = handle("sturdy_input_mouse_get", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(index, out_mouse);
+    }
+
     public static int sturdy_input_pen_count(MemorySegment engine, MemorySegment out_count) throws Throwable {
         MethodHandle h = handle("sturdy_input_pen_count", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
         return (int) h.invokeExact(engine, out_count);
@@ -9599,10 +10682,44 @@ public final class Sturdy {
         return (int) h.invokeExact(engine, index, out_point);
     }
 
+    public static int sturdy_input_physical_key_name(int scancode, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_input_physical_key_name", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(scancode, buffer, capacity, out_length);
+    }
+
+    // The keys held on a GameInput keyboard: reads the hardware directly, so it sees keys while the window is in the background and every key of a gaming keyboard's rollover. `out_count` is how many are down; `keys` takes up to `capacity` of them.
+    public static int sturdy_input_raw_keyboard_keys(int keyboard_id, MemorySegment keys, int capacity, MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_input_raw_keyboard_keys", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(keyboard_id, keys, capacity, out_count);
+    }
+
+    // The raw motion of a GameInput mouse since the last call, with no pointer acceleration, at the mouse's own polling rate.
+    public static int sturdy_input_raw_mouse_sample(int mouse_id, MemorySegment out_sample) throws Throwable {
+        MethodHandle h = handle("sturdy_input_raw_mouse_sample", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(mouse_id, out_sample);
+    }
+
+    // Starts (or stops) reading gyroscopes and accelerometers every tick and fusing them. Off by default.
+    public static int sturdy_input_set_gamepad_motion_enabled(MemorySegment engine, byte enabled) throws Throwable {
+        MethodHandle h = handle("sturdy_input_set_gamepad_motion_enabled", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_BYTE));
+        return (int) h.invokeExact(engine, enabled);
+    }
+
     // Starts (or stops) sampling gamepads every tick. Off by default.
     public static int sturdy_input_set_gamepads_enabled(MemorySegment engine, byte enabled) throws Throwable {
         MethodHandle h = handle("sturdy_input_set_gamepads_enabled", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_BYTE));
         return (int) h.invokeExact(engine, enabled);
+    }
+
+    public static int sturdy_input_set_gesture_config(MemorySegment engine, MemorySegment config) throws Throwable {
+        MethodHandle h = handle("sturdy_input_set_gesture_config", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, config);
+    }
+
+    // Connects to Steam Input when the Steam client is there and pumps it every tick; `out_available` says whether it is (the game carries on either way). Needs `sturdy_input_set_gamepads_enabled`.
+    public static int sturdy_input_set_steam_input_enabled(MemorySegment engine, byte enabled, MemorySegment out_available) throws Throwable {
+        MethodHandle h = handle("sturdy_input_set_steam_input_enabled", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, enabled, out_available);
     }
 
     public static int sturdy_input_touch_count(MemorySegment engine, MemorySegment out_count) throws Throwable {
@@ -9610,8 +10727,18 @@ public final class Sturdy {
         return (int) h.invokeExact(engine, out_count);
     }
 
+    public static int sturdy_input_touch_device_get(int index, MemorySegment out_device) throws Throwable {
+        MethodHandle h = handle("sturdy_input_touch_device_get", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(index, out_device);
+    }
+
     public static int sturdy_input_touch_get(MemorySegment engine, int index, MemorySegment out_point) throws Throwable {
         MethodHandle h = handle("sturdy_input_touch_get", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, index, out_point);
+    }
+
+    public static int sturdy_input_touch_get_ex(MemorySegment engine, int index, MemorySegment out_point) throws Throwable {
+        MethodHandle h = handle("sturdy_input_touch_get_ex", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
         return (int) h.invokeExact(engine, index, out_point);
     }
 
@@ -12831,6 +13958,69 @@ public final class Sturdy {
     public static int sturdy_spawn_options_init(MemorySegment options) throws Throwable {
         MethodHandle h = handle("sturdy_spawn_options_init", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
         return (int) h.invokeExact(options);
+    }
+
+    // The path of a PNG glyph for the action's first origin.
+    public static int sturdy_steam_input_action_glyph(long controller, long action_set, long action, byte analog, byte large, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_steam_input_action_glyph", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_LONG, ValueLayout.JAVA_LONG, ValueLayout.JAVA_LONG, ValueLayout.JAVA_BYTE, ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(controller, action_set, action, analog, large, buffer, capacity, out_length);
+    }
+
+    // Where the player put an action, as the names Steam shows ("A", "Cross", ...), joined by ' '.
+    public static int sturdy_steam_input_action_origins(long controller, long action_set, long action, byte analog, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_steam_input_action_origins", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_LONG, ValueLayout.JAVA_LONG, ValueLayout.JAVA_LONG, ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(controller, action_set, action, analog, buffer, capacity, out_length);
+    }
+
+    public static int sturdy_steam_input_action_set(MemorySegment name, MemorySegment out_handle) throws Throwable {
+        MethodHandle h = handle("sturdy_steam_input_action_set", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(name, out_handle);
+    }
+
+    // Makes `action_set` current for `controller` (0 for every controller). Layers stack on it.
+    public static int sturdy_steam_input_activate_action_set(long controller, long action_set) throws Throwable {
+        MethodHandle h = handle("sturdy_steam_input_activate_action_set", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_LONG, ValueLayout.JAVA_LONG));
+        return (int) h.invokeExact(controller, action_set);
+    }
+
+    public static int sturdy_steam_input_analog_action(MemorySegment name, MemorySegment out_handle) throws Throwable {
+        MethodHandle h = handle("sturdy_steam_input_analog_action", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(name, out_handle);
+    }
+
+    public static int sturdy_steam_input_controller_count(MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_steam_input_controller_count", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(out_count);
+    }
+
+    public static int sturdy_steam_input_controller_get(int index, MemorySegment out_controller) throws Throwable {
+        MethodHandle h = handle("sturdy_steam_input_controller_get", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(index, out_controller);
+    }
+
+    public static int sturdy_steam_input_digital_action(MemorySegment name, MemorySegment out_handle) throws Throwable {
+        MethodHandle h = handle("sturdy_steam_input_digital_action", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(name, out_handle);
+    }
+
+    public static int sturdy_steam_input_read_analog(long controller, long action, MemorySegment out_active, MemorySegment out_x, MemorySegment out_y) throws Throwable {
+        MethodHandle h = handle("sturdy_steam_input_read_analog", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_LONG, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(controller, action, out_active, out_x, out_y);
+    }
+
+    public static int sturdy_steam_input_read_digital(long controller, long action, MemorySegment out_active, MemorySegment out_pressed) throws Throwable {
+        MethodHandle h = handle("sturdy_steam_input_read_digital", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_LONG, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(controller, action, out_active, out_pressed);
+    }
+
+    public static int sturdy_steam_input_set_action_set_layer(long controller, long layer, byte active) throws Throwable {
+        MethodHandle h = handle("sturdy_steam_input_set_action_set_layer", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_LONG, ValueLayout.JAVA_LONG, ValueLayout.JAVA_BYTE));
+        return (int) h.invokeExact(controller, layer, active);
+    }
+
+    public static int sturdy_steam_input_show_binding_panel(long controller) throws Throwable {
+        MethodHandle h = handle("sturdy_steam_input_show_binding_panel", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_LONG));
+        return (int) h.invokeExact(controller);
     }
 
     public static int sturdy_stream_chain(MemorySegment first, MemorySegment second, MemorySegment out_stream) throws Throwable {

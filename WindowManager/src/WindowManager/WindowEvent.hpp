@@ -86,6 +86,8 @@ namespace SFT::WindowManager {
                                                                                                
         i32 key = 0;
         i32 scancode = 0;
+        /// The `KeyModifiers` bits at the moment of this key event, the same from every provider: which of Shift, Control, Alt and Super are held
+        /// (and which side, where the provider says), and whether CapsLock, NumLock and ScrollLock are on.
         u32 modifiers = 0;
         bool repeat = false;
 
@@ -180,6 +182,17 @@ namespace SFT::WindowManager {
         f32 mouse_y = 0.0F;
     };
 
+    /// What kind of surface a touch comes from. A finger on a touchscreen points at the window; a finger on a trackpad does not.
+    enum class TouchSurface : u8 {
+        Unknown,
+        /// A touchscreen: positions are where the finger is in the window.
+        Touchscreen,
+        /// A trackpad that reports absolute positions on the pad.
+        TrackpadAbsolute,
+        /// A trackpad that moves the cursor (positions are cursor-relative).
+        TrackpadRelative,
+    };
+
     /// One finger. Positions are in window coordinates.
     struct WindowTouchEvent {
         u64 device = 0;
@@ -190,6 +203,25 @@ namespace SFT::WindowManager {
         f32 dy = 0.0f;
         /// 0 to 1.
         f32 pressure = 0.0f;
+        /// The surface the finger is on.
+        TouchSurface surface = TouchSurface::Unknown;
+    };
+
+    /// Where a keyboard, mouse or wheel event really came from. A mouse event can be the system turning a touch or a pen into a click; an
+    /// app that handles touch itself wants to tell them apart.
+    enum class EventOrigin : u8 {
+        /// A keyboard or mouse the player is using.
+        Hardware,
+        /// A mouse event the system made from a finger on a touchscreen.
+        Touch,
+        /// A mouse event the system made from a pen.
+        Pen,
+    };
+
+    struct WindowEventSource {
+        /// The keyboard or mouse that produced it, the same id `InputDevices` lists (0 when the provider cannot say).
+        u32 device = 0;
+        EventOrigin origin = EventOrigin::Hardware;
     };
 
     /// `WindowPenEvent::axis`, in SDL's order.
@@ -240,6 +272,8 @@ namespace SFT::WindowManager {
         WindowTouchEvent touch = {};
         WindowPenEvent pen = {};
         f32 content_scale = 1.0F;
+        /// Keyboard, mouse and wheel events: which device, and whether the system made the event from a touch or a pen.
+        WindowEventSource source = {};
     };
 
 } // namespace SFT::WindowManager

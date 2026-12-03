@@ -348,6 +348,7 @@ namespace SFT::Engine {
                                               : ButtonAction::Released,
                                 .repeat = event.keyboard.repeat,
                                 .timestamp_ns = event.timestamp_ns,
+                                .source = event.source,
                             });
                             break;
                         case WindowManager::WindowEventKind::TextInput:
@@ -357,7 +358,7 @@ namespace SFT::Engine {
                             text_editing_events.send(TextEditingEvent{.window = queued.window, .text = event.editing, .timestamp_ns = event.timestamp_ns});
                             break;
                         case WindowManager::WindowEventKind::MouseMoved:
-                            mouse_move_events.send(MouseMoveEvent{.window = queued.window, .mouse = event.mouse_move, .timestamp_ns = event.timestamp_ns});
+                            mouse_move_events.send(MouseMoveEvent{.window = queued.window, .mouse = event.mouse_move, .timestamp_ns = event.timestamp_ns, .source = event.source});
                             break;
                         case WindowManager::WindowEventKind::MouseButtonPressed:
                         case WindowManager::WindowEventKind::MouseButtonReleased:
@@ -368,10 +369,11 @@ namespace SFT::Engine {
                                               ? ButtonAction::Pressed
                                               : ButtonAction::Released,
                                 .timestamp_ns = event.timestamp_ns,
+                                .source = event.source,
                             });
                             break;
                         case WindowManager::WindowEventKind::MouseWheel:
-                            mouse_wheel_events.send(MouseWheelEvent{.window = queued.window, .wheel = event.mouse_wheel, .timestamp_ns = event.timestamp_ns});
+                            mouse_wheel_events.send(MouseWheelEvent{.window = queued.window, .wheel = event.mouse_wheel, .timestamp_ns = event.timestamp_ns, .source = event.source});
                             break;
                         case WindowManager::WindowEventKind::TouchDown:
                         case WindowManager::WindowEventKind::TouchUp:
@@ -417,6 +419,7 @@ namespace SFT::Engine {
                 for (const TouchEvent &event : touch.read()) {
                     input->apply(event);
                 }
+                input->update_gestures();
                 for (const PenEvent &event : pen.read()) {
                     input->apply(event);
                 }

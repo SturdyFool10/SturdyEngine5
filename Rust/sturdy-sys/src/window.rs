@@ -165,6 +165,88 @@ pub mod ffi {
         charging: bool,
     }
 
+    /// What a pad has (`Gamepads::Capabilities`). `family` and `kind` are ordinals of `Gamepads::Family` / `DeviceKind`.
+    #[derive(Debug, Clone, Copy, Default)]
+    struct GamepadCapsBridge {
+        available: bool,
+        family: u8,
+        kind: u8,
+        buttons_present: u32,
+        rumble: bool,
+        trigger_rumble: bool,
+        adaptive_triggers: bool,
+        hd_haptics: bool,
+        rgb_led: bool,
+        mono_led: bool,
+        player_led: bool,
+        mic_led: bool,
+        accelerometer: bool,
+        gyroscope: bool,
+        battery: bool,
+        wireless: bool,
+        steam_input: bool,
+        player_led_count: u8,
+        touchpad_count: u8,
+        touchpad_fingers: u8,
+        firmware: u16,
+        /// A `Gamepads::Backend` ordinal: 0 SDL, 1 SDL with Steam Input, 2 Windows GameInput.
+        backend: u8,
+        /// Lights that can be colored separately (bit 0 left stick, 1 right stick, 2 d-pad, 3 face buttons, 4 center, 5 keys, 6-7 headset).
+        lighting_groups: u32,
+        haptic_motors: u8,
+    }
+
+    /// Windows GameInput, the engine's own backend for Xbox-class pads.
+    #[derive(Debug, Clone, Copy, Default)]
+    struct GameInputStatusBridge {
+        built: bool,
+        running: bool,
+        api_version: u32,
+        pad_count: u32,
+    }
+
+    /// A trigger feel (`Gamepads::TriggerEffect`); `kind` is a `TriggerEffectKind` ordinal.
+    #[derive(Debug, Clone, Copy, Default)]
+    struct TriggerEffectBridge {
+        kind: u8,
+        position: f32,
+        end_position: f32,
+        strength: f32,
+        start_strength: f32,
+        snap_strength: f32,
+        amplitude: f32,
+        frequency: f32,
+        period: f32,
+        first_foot: f32,
+        second_foot: f32,
+        strengths: [f32; 10],
+        amplitudes: [f32; 10],
+    }
+
+    /// `outcome` is a `Gamepads::TriggerOutcome` ordinal.
+    #[derive(Debug, Clone, Default)]
+    struct TriggerOutcomeBridge {
+        ok: bool,
+        error: String,
+        outcome: u8,
+    }
+
+    #[derive(Debug, Clone, Copy, Default)]
+    struct TouchFingerBridge {
+        down: bool,
+        x: f32,
+        y: f32,
+        pressure: f32,
+    }
+
+    #[derive(Debug, Clone, Copy, Default)]
+    struct TriggerSampleBridge {
+        resistance: f32,
+        vibration: f32,
+        vibration_hz: f32,
+        past_break: bool,
+    }
+
     #[derive(Debug, Clone, Default)]
     struct GamepadStateBridge {
         available: bool,
@@ -202,6 +284,162 @@ pub mod ffi {
         just_pressed: bool,
         just_released: bool,
         cancelled: bool,
+        /// A `WindowManager::TouchSurface` ordinal: 1 touchscreen, 2 / 3 trackpad.
+        surface: u8,
+    }
+
+    /// The closest match for a controller (`Gamepads::Identity`): ordinals of `Brand`, `GlyphSet`, `Family`, `FaceLayout`, `Confidence`.
+    #[derive(Debug, Clone, Default)]
+    struct GamepadIdentityBridge {
+        available: bool,
+        brand: u8,
+        glyphs: u8,
+        family: u8,
+        layout: u8,
+        confidence: u8,
+        vendor: u16,
+        product: u16,
+        emulates: bool,
+        brand_name: String,
+        model: String,
+        reason: String,
+    }
+
+    /// A keyboard, mouse or touch surface. `source` is 0 for SDL, 1 for GameInput; the fields after `fingers` are GameInput's.
+    #[derive(Debug, Clone, Default)]
+    struct DeviceNameBridge {
+        id: u64,
+        name: String,
+        /// Touch devices: a `TouchSurface` ordinal; 0 otherwise.
+        surface: u8,
+        fingers: u32,
+        source: u8,
+        vendor: u16,
+        product: u16,
+        /// Keyboards: keys, function keys, rollover, layout kind (0 ANSI, 1 ISO, 2 Korean, 3 ABNT, 4 JIS, -1 unknown).
+        key_count: u32,
+        function_key_count: u32,
+        max_simultaneous_keys: u32,
+        layout_kind: i32,
+        /// Mice: buttons, reports per second, wheels.
+        button_count: u32,
+        sample_rate_hz: u32,
+        has_wheel_x: bool,
+        has_wheel_y: bool,
+        /// Touch surfaces: contacts it tracks, a touchpad's size in its own units, the surface's index on its device.
+        max_contacts: u32,
+        width: u32,
+        height: u32,
+        surface_index: u32,
+    }
+
+    /// A key event with the `KeyModifiers` bits at that moment.
+    #[derive(Debug, Clone, Copy, Default)]
+    struct KeyEventBridge {
+        key_code: i32,
+        key: i32,
+        scancode: i32,
+        modifiers: u32,
+        pressed: bool,
+        repeat: bool,
+        device: u32,
+        timestamp_ns: u64,
+    }
+
+    #[derive(Debug, Clone, Copy, Default)]
+    struct LiveModifiersBridge {
+        available: bool,
+        bits: u32,
+    }
+
+    #[derive(Debug, Clone, Copy, Default)]
+    struct RawKeyBridge {
+        scan_code: u32,
+        code_point: u32,
+        virtual_key: u8,
+        dead_key: bool,
+    }
+
+    #[derive(Debug, Clone, Copy, Default)]
+    struct RawMouseBridge {
+        available: bool,
+        buttons: u32,
+        delta_x: i64,
+        delta_y: i64,
+        wheel_x: i64,
+        wheel_y: i64,
+    }
+
+    /// `outcome`: 0 a real waveform on the motor, 1 mapped onto the rumble motors.
+    #[derive(Debug, Clone, Default)]
+    struct HapticOutcomeBridge {
+        ok: bool,
+        error: String,
+        outcome: u8,
+    }
+
+    /// `Inventory` of `InputDevices::query()`; `scheme` is a `Scheme` ordinal.
+    #[derive(Debug, Clone, Default)]
+    struct InputHardwareBridge {
+        keyboards: Vec<DeviceNameBridge>,
+        mice: Vec<DeviceNameBridge>,
+        touch_devices: Vec<DeviceNameBridge>,
+        gamepad_count: u32,
+        has_keyboard: bool,
+        has_mouse: bool,
+        has_touchscreen: bool,
+        has_trackpad: bool,
+        has_gamepad: bool,
+        has_motion_gamepad: bool,
+        has_screen_keyboard: bool,
+        windowing_ready: bool,
+        scheme: u8,
+    }
+
+    /// What the player used last: `kind` is an `InputKind` ordinal, `mouse_origin` an `EventOrigin` ordinal.
+    #[derive(Debug, Clone, Default)]
+    struct LastInputBridge {
+        kind: u8,
+        device: u32,
+        serial: u64,
+        changed: bool,
+        mouse_origin: u8,
+        last_keyboard: u32,
+        last_mouse: u32,
+        glyphs: u8,
+        brand: u8,
+        layout: u8,
+        family: u8,
+    }
+
+    /// `kind` is a `GestureKind` ordinal.
+    #[derive(Debug, Clone, Copy, Default)]
+    struct GestureBridge {
+        kind: u8,
+        x: f32,
+        y: f32,
+        dx: f32,
+        dy: f32,
+        vx: f32,
+        vy: f32,
+        scale: f32,
+        scale_delta: f32,
+        rotation: f32,
+        rotation_delta: f32,
+        taps: u32,
+        fingers: u32,
+    }
+
+    #[derive(Debug, Clone, Copy, Default)]
+    struct GestureConfigBridge {
+        tap_max_distance: f32,
+        tap_max_seconds: f32,
+        multi_tap_seconds: f32,
+        multi_tap_distance: f32,
+        long_press_seconds: f32,
+        pan_start_distance: f32,
+        swipe_min_speed: f32,
+        rotate_threshold: f32,
     }
 
     #[derive(Debug, Clone, Copy, Default)]
@@ -414,6 +652,55 @@ pub mod ffi {
         /// `sensor` 0 accelerometer, 1 gyroscope.
         fn gamepad_set_sensor_enabled(id: u32, sensor: u8, enabled: bool) -> WindowStatus;
         fn gamepad_sensor(id: u32, sensor: u8) -> SensorReading;
+
+        // -- Modern controller features (`WindowManager/GamepadFeatures.hpp`) --
+        fn gamepad_capabilities(id: u32) -> GamepadCapsBridge;
+        fn gamepad_game_input_status() -> GameInputStatusBridge;
+        fn gamepad_set_lighting(id: u32, groups: u32, red: u8, green: u8, blue: u8) -> WindowStatus;
+        fn gamepad_reset_lighting(id: u32) -> WindowStatus;
+        /// A `Gamepads::DeviceClass` ordinal (0 gamepad, 1 wheel, 2 flight stick, 3 arcade stick, 4 throttle, 5 guitar, 6 drum kit, 7 dance pad, 8 other).
+        fn gamepad_device_class(id: u32) -> u8;
+        /// `motor` 0 all, 1 left grip, 2 right grip, 3 left trigger, 4 right trigger.
+        fn gamepad_play_haptic(id: u32, motor: u8, amplitude: f32, frequency_hz: f32, duration_ms: u32) -> HapticOutcomeBridge;
+        fn gamepad_stop_haptics(id: u32);
+        fn input_key_events(engine: &EngineView) -> Vec<KeyEventBridge>;
+        fn input_live_modifiers() -> LiveModifiersBridge;
+        fn input_raw_keyboard_keys(id: u32) -> Vec<RawKeyBridge>;
+        fn input_raw_mouse_sample(id: u32) -> RawMouseBridge;
+        /// `side` 0 left, 1 right. The outcome says how the effect was provided (native, emulated or software only).
+        fn gamepad_set_trigger_effect(id: u32, side: u8, effect: &TriggerEffectBridge) -> TriggerOutcomeBridge;
+        fn gamepad_sample_trigger_effect(effect: &TriggerEffectBridge, pull: f32, time_s: f32) -> TriggerSampleBridge;
+        fn gamepad_touchpad(id: u32, touchpad: u32) -> Vec<TouchFingerBridge>;
+        fn gamepad_set_lightbar(id: u32, red: u8, green: u8, blue: u8) -> WindowStatus;
+        fn gamepad_set_player_lights(id: u32, mask: u8) -> WindowStatus;
+        fn gamepad_set_mic_light(id: u32, mode: u8) -> WindowStatus;
+        /// A `Gamepads::Label` ordinal.
+        fn gamepad_button_label(kind: u8, button: u8) -> u8;
+        fn gamepad_button_name(kind: u8, button: u8) -> String;
+        fn gamepad_axis_name(kind: u8, axis: u8) -> String;
+        /// The SDL mapping text of a pad ("" when it has none).
+        fn gamepad_mapping(id: u32, error: &mut String) -> String;
+        fn gamepad_set_mapping(id: u32, mapping: &str) -> WindowStatus;
+        fn gamepad_add_mappings(database: &str, added: &mut u32) -> WindowStatus;
+        /// The closest match for a pad: which brand it is and which glyph family to draw its buttons with.
+        fn gamepad_identity(id: u32) -> GamepadIdentityBridge;
+        fn gamepad_identify(vendor: u16, product: u16, name: &str, kind: u8) -> GamepadIdentityBridge;
+        /// "playstation_5/cross", ...: a stable asset name for one glyph.
+        fn gamepad_glyph_button_id(glyphs: u8, button: u8) -> String;
+        fn gamepad_glyph_axis_id(glyphs: u8, axis: u8) -> String;
+        // -- Asking the machine what input hardware it has --
+        fn input_hardware() -> InputHardwareBridge;
+        fn input_key_name(scancode: i32) -> String;
+        fn input_physical_key_name(scancode: i32) -> String;
+        fn input_keycode_name(keycode: i32) -> String;
+        // -- What the player is using, and touch gestures --
+        fn input_last(engine: &EngineView) -> LastInputBridge;
+        fn input_gestures(engine: &EngineView) -> Vec<GestureBridge>;
+        fn input_set_gesture_config(engine: Pin<&mut EngineView>, config: &GestureConfigBridge);
+        fn input_gesture_config(engine: &EngineView) -> GestureConfigBridge;
+        fn input_set_gamepad_motion_enabled(engine: Pin<&mut EngineView>, enabled: bool);
+        /// Connects to Steam Input when the Steam client is there; returns whether it is.
+        fn input_set_steam_input_enabled(engine: Pin<&mut EngineView>, enabled: bool) -> bool;
 
         // -- Desktop services, whatever the window provider --
         fn desktop_set_screensaver_enabled(enabled: bool) -> WindowStatus;

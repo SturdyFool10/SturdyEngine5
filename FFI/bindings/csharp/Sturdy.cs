@@ -9,7 +9,7 @@ using System.Runtime.InteropServices;
 
 namespace Sturdy
 {
-    public static class AbiVersion { public const uint Major = 0; public const uint Minor = 49; }
+    public static class AbiVersion { public const uint Major = 0; public const uint Minor = 50; }
 
     /// Matches `RHI::AccelerationStructureCopyMode`.
     public enum SturdyAccelerationStructureCopyMode : int
@@ -245,6 +245,28 @@ namespace Sturdy
         STURDY_COMPOSITE_ALPHA_MODE_INHERIT = 4,
     }
 
+    public enum SturdyControllerBrand : int
+    {
+        STURDY_CONTROLLER_BRAND_UNKNOWN = 0,
+        STURDY_CONTROLLER_BRAND_MICROSOFT = 1,
+        STURDY_CONTROLLER_BRAND_SONY = 2,
+        STURDY_CONTROLLER_BRAND_NINTENDO = 3,
+        STURDY_CONTROLLER_BRAND_VALVE = 4,
+        STURDY_CONTROLLER_BRAND_EIGHT_BIT_DO = 5,
+        STURDY_CONTROLLER_BRAND_LOGITECH = 6,
+        STURDY_CONTROLLER_BRAND_RAZER = 7,
+        STURDY_CONTROLLER_BRAND_POWER_A = 8,
+        STURDY_CONTROLLER_BRAND_HORI = 9,
+        STURDY_CONTROLLER_BRAND_PDP = 10,
+        STURDY_CONTROLLER_BRAND_MAD_CATZ = 11,
+        STURDY_CONTROLLER_BRAND_THRUSTMASTER = 12,
+        STURDY_CONTROLLER_BRAND_GOOGLE = 13,
+        STURDY_CONTROLLER_BRAND_AMAZON = 14,
+        STURDY_CONTROLLER_BRAND_GAMESIR = 15,
+        STURDY_CONTROLLER_BRAND_HYPERKIN = 16,
+        STURDY_CONTROLLER_BRAND_OTHER = 17,
+    }
+
     public enum SturdyCullMode : int
     {
         STURDY_CULL_MODE_NONE = 0,
@@ -345,6 +367,14 @@ namespace Sturdy
         STURDY_EDIT_STANDALONE = 0,
         STURDY_EDIT_TYPING = 1,
         STURDY_EDIT_DELETION = 2,
+    }
+
+    /// Where the four face buttons put their labels: the bottom one is A on Xbox, Cross on PlayStation, B on Nintendo.
+    public enum SturdyFaceLayout : int
+    {
+        STURDY_FACE_LAYOUT_XBOX = 0,
+        STURDY_FACE_LAYOUT_PLAYSTATION = 1,
+        STURDY_FACE_LAYOUT_NINTENDO = 2,
     }
 
     /// The scalar kinds a component field can have (since 0.35). These are what two languages must agree on to share a component's memory: a C `float`, a Rust `f32` and a C# `float` are all `STURDY_FIELD_F32`. Values never change.
@@ -479,6 +509,13 @@ namespace Sturdy
         STURDY_GAMEPAD_AXIS_RIGHT_TRIGGER = 5,
     }
 
+    public enum SturdyGamepadBackend : int
+    {
+        STURDY_GAMEPAD_BACKEND_SDL = 0,
+        STURDY_GAMEPAD_BACKEND_SDL_WITH_STEAM_INPUT = 1,
+        STURDY_GAMEPAD_BACKEND_GAME_INPUT = 2,
+    }
+
     /// The standard layout's buttons; bit `n` of `SturdyGamepadState::buttons` is the button with value `n`.
     public enum SturdyGamepadButton : int
     {
@@ -517,10 +554,50 @@ namespace Sturdy
         STURDY_GAMEPAD_CONNECTION_WIRELESS = 2,
     }
 
+    /// What sort of controller a device is, for choosing how to present it.
+    public enum SturdyGamepadDeviceClass : int
+    {
+        STURDY_GAMEPAD_CLASS_GAMEPAD = 0,
+        STURDY_GAMEPAD_CLASS_WHEEL = 1,
+        STURDY_GAMEPAD_CLASS_FLIGHT_STICK = 2,
+        STURDY_GAMEPAD_CLASS_ARCADE_STICK = 3,
+        STURDY_GAMEPAD_CLASS_THROTTLE = 4,
+        STURDY_GAMEPAD_CLASS_GUITAR = 5,
+        STURDY_GAMEPAD_CLASS_DRUM_KIT = 6,
+        STURDY_GAMEPAD_CLASS_DANCE_PAD = 7,
+        STURDY_GAMEPAD_CLASS_OTHER = 8,
+    }
+
     public enum SturdyGamepadEventKind : int
     {
         STURDY_GAMEPAD_EVENT_CONNECTED = 0,
         STURDY_GAMEPAD_EVENT_DISCONNECTED = 1,
+    }
+
+    public enum SturdyGamepadFamily : int
+    {
+        STURDY_GAMEPAD_FAMILY_UNKNOWN = 0,
+        STURDY_GAMEPAD_FAMILY_XBOX = 1,
+        STURDY_GAMEPAD_FAMILY_PLAYSTATION = 2,
+        STURDY_GAMEPAD_FAMILY_NINTENDO = 3,
+        STURDY_GAMEPAD_FAMILY_STEAM = 4,
+        STURDY_GAMEPAD_FAMILY_GENERIC = 5,
+    }
+
+    /// Where a haptic motor is.
+    public enum SturdyGamepadHapticMotor : int
+    {
+        STURDY_GAMEPAD_HAPTIC_ALL = 0,
+        STURDY_GAMEPAD_HAPTIC_LEFT_GRIP = 1,
+        STURDY_GAMEPAD_HAPTIC_RIGHT_GRIP = 2,
+        STURDY_GAMEPAD_HAPTIC_LEFT_TRIGGER = 3,
+        STURDY_GAMEPAD_HAPTIC_RIGHT_TRIGGER = 4,
+    }
+
+    public enum SturdyGamepadHapticOutcome : int
+    {
+        STURDY_GAMEPAD_HAPTIC_OUTCOME_WAVEFORM = 0,
+        STURDY_GAMEPAD_HAPTIC_OUTCOME_RUMBLE = 1,
     }
 
     public enum SturdyGamepadKind : int
@@ -540,10 +617,67 @@ namespace Sturdy
         STURDY_GAMEPAD_KIND_STEAM = 12,
     }
 
+    /// What a face button is printed as, for on-screen prompts. The pad's buttons are positional: `SOUTH` is the bottom button.
+    public enum SturdyGamepadLabel : int
+    {
+        STURDY_GAMEPAD_LABEL_UNKNOWN = 0,
+        STURDY_GAMEPAD_LABEL_A = 1,
+        STURDY_GAMEPAD_LABEL_B = 2,
+        STURDY_GAMEPAD_LABEL_X = 3,
+        STURDY_GAMEPAD_LABEL_Y = 4,
+        STURDY_GAMEPAD_LABEL_CROSS = 5,
+        STURDY_GAMEPAD_LABEL_CIRCLE = 6,
+        STURDY_GAMEPAD_LABEL_SQUARE = 7,
+        STURDY_GAMEPAD_LABEL_TRIANGLE = 8,
+    }
+
     public enum SturdyGamepadSensor : int
     {
         STURDY_GAMEPAD_SENSOR_ACCELEROMETER = 0,
         STURDY_GAMEPAD_SENSOR_GYROSCOPE = 1,
+    }
+
+    /// What a trigger does. The set is the DualSense's, the superset of what other pads can do.
+    public enum SturdyGamepadTriggerEffectKind : int
+    {
+        STURDY_GAMEPAD_TRIGGER_EFFECT_OFF = 0,
+        STURDY_GAMEPAD_TRIGGER_EFFECT_FEEDBACK = 1,
+        STURDY_GAMEPAD_TRIGGER_EFFECT_WEAPON = 2,
+        STURDY_GAMEPAD_TRIGGER_EFFECT_VIBRATION = 3,
+        STURDY_GAMEPAD_TRIGGER_EFFECT_BOW = 4,
+        STURDY_GAMEPAD_TRIGGER_EFFECT_GALLOPING = 5,
+        STURDY_GAMEPAD_TRIGGER_EFFECT_MACHINE = 6,
+        STURDY_GAMEPAD_TRIGGER_EFFECT_MULTI_FEEDBACK = 7,
+        STURDY_GAMEPAD_TRIGGER_EFFECT_SLOPE = 8,
+        STURDY_GAMEPAD_TRIGGER_EFFECT_MULTI_VIBRATION = 9,
+    }
+
+    /// How a trigger's output is provided, best first.
+    public enum SturdyGamepadTriggerOutcome : int
+    {
+        STURDY_GAMEPAD_TRIGGER_OUTCOME_NATIVE = 0,
+        STURDY_GAMEPAD_TRIGGER_OUTCOME_EMULATED_IMPULSE = 1,
+        STURDY_GAMEPAD_TRIGGER_OUTCOME_EMULATED_BODY = 2,
+        STURDY_GAMEPAD_TRIGGER_OUTCOME_SOFTWARE_ONLY = 3,
+    }
+
+    public enum SturdyGamepadTriggerSide : int
+    {
+        STURDY_GAMEPAD_TRIGGER_LEFT = 0,
+        STURDY_GAMEPAD_TRIGGER_RIGHT = 1,
+    }
+
+    public enum SturdyGestureKind : int
+    {
+        STURDY_GESTURE_TAP = 0,
+        STURDY_GESTURE_LONG_PRESS = 1,
+        STURDY_GESTURE_PAN_BEGIN = 2,
+        STURDY_GESTURE_PAN = 3,
+        STURDY_GESTURE_PAN_END = 4,
+        STURDY_GESTURE_SWIPE = 5,
+        STURDY_GESTURE_PINCH = 6,
+        STURDY_GESTURE_ROTATE = 7,
+        STURDY_GESTURE_TWO_FINGER_TAP = 8,
     }
 
     /// What kind of light a glTF file declared.
@@ -552,6 +686,25 @@ namespace Sturdy
         STURDY_GLTF_LIGHT_DIRECTIONAL = 0,
         STURDY_GLTF_LIGHT_POINT = 1,
         STURDY_GLTF_LIGHT_SPOT = 2,
+    }
+
+    /// The button glyphs a pad's buttons are drawn with.
+    public enum SturdyGlyphSet : int
+    {
+        STURDY_GLYPH_SET_GENERIC = 0,
+        STURDY_GLYPH_SET_XBOX_360 = 1,
+        STURDY_GLYPH_SET_XBOX_ONE = 2,
+        STURDY_GLYPH_SET_XBOX_SERIES = 3,
+        STURDY_GLYPH_SET_PLAYSTATION_3 = 4,
+        STURDY_GLYPH_SET_PLAYSTATION_4 = 5,
+        STURDY_GLYPH_SET_PLAYSTATION_5 = 6,
+        STURDY_GLYPH_SET_SWITCH_PRO = 7,
+        STURDY_GLYPH_SET_JOYCON = 8,
+        STURDY_GLYPH_SET_GAMECUBE = 9,
+        STURDY_GLYPH_SET_STEAM_CONTROLLER = 10,
+        STURDY_GLYPH_SET_STEAM_DECK = 11,
+        STURDY_GLYPH_SET_STADIA = 12,
+        STURDY_GLYPH_SET_LUNA = 13,
     }
 
     /// A display's reported color gamut. Matches `RHI::HdrColorGamut`.
@@ -612,10 +765,62 @@ namespace Sturdy
         STURDY_HTTP_RESPONSE_REDIRECT = 3,
     }
 
+    public enum SturdyIdentityConfidence : int
+    {
+        STURDY_IDENTITY_CONFIDENCE_GUESS = 0,
+        STURDY_IDENTITY_CONFIDENCE_VENDOR = 1,
+        STURDY_IDENTITY_CONFIDENCE_NAME = 2,
+        STURDY_IDENTITY_CONFIDENCE_EXACT = 3,
+    }
+
     public enum SturdyIndexFormat : int
     {
         STURDY_INDEX_FORMAT_UINT16 = 0,
         STURDY_INDEX_FORMAT_UINT32 = 1,
+    }
+
+    public enum SturdyInputActionKind : int
+    {
+        STURDY_INPUT_ACTION_BUTTON = 0,
+        STURDY_INPUT_ACTION_AXIS_1D = 1,
+        STURDY_INPUT_ACTION_AXIS_2D = 2,
+    }
+
+    public enum SturdyInputControlKind : int
+    {
+        STURDY_INPUT_CONTROL_NONE = 0,
+        STURDY_INPUT_CONTROL_BUTTON = 1,
+        STURDY_INPUT_CONTROL_AXIS = 2,
+        STURDY_INPUT_CONTROL_RAW_BUTTON = 3,
+        STURDY_INPUT_CONTROL_RAW_AXIS = 4,
+        STURDY_INPUT_CONTROL_RAW_HAT = 5,
+        STURDY_INPUT_CONTROL_TOUCHPAD_AXIS = 6,
+    }
+
+    public enum SturdyInputKind : int
+    {
+        STURDY_INPUT_KIND_NONE = 0,
+        STURDY_INPUT_KIND_KEYBOARD = 1,
+        STURDY_INPUT_KIND_MOUSE = 2,
+        STURDY_INPUT_KIND_TOUCH = 3,
+        STURDY_INPUT_KIND_PEN = 4,
+        STURDY_INPUT_KIND_GAMEPAD = 5,
+    }
+
+    public enum SturdyInputScheme : int
+    {
+        STURDY_INPUT_SCHEME_NONE = 0,
+        STURDY_INPUT_SCHEME_KEYBOARD_MOUSE = 1,
+        STURDY_INPUT_SCHEME_TOUCH = 2,
+        STURDY_INPUT_SCHEME_GAMEPAD = 3,
+        STURDY_INPUT_SCHEME_MIXED = 4,
+    }
+
+    /// Which service describes a device. SDL's keyboards and mice are the ones events name as their source; GameInput's are described in more detail and can be read raw, but their ids are GameInput's own (0x80000000 and up), so one physical keyboard can appear once from each.
+    public enum SturdyInputSource : int
+    {
+        STURDY_INPUT_SOURCE_SDL = 0,
+        STURDY_INPUT_SOURCE_GAME_INPUT = 1,
     }
 
     /// Why an operation failed.
@@ -636,6 +841,27 @@ namespace Sturdy
         STURDY_IO_TLS_FAILURE = 12,
         STURDY_IO_LIMIT_EXCEEDED = 13,
         STURDY_IO_PROTOCOL_ERROR = 14,
+    }
+
+    public enum SturdyKeyModifier : int
+    {
+        STURDY_KEY_MOD_NONE = 0,
+        STURDY_KEY_MOD_SHIFT = 1,
+        STURDY_KEY_MOD_CONTROL = 2,
+        STURDY_KEY_MOD_ALT = 4,
+        STURDY_KEY_MOD_SUPER = 8,
+        STURDY_KEY_MOD_CAPS_LOCK = 16,
+        STURDY_KEY_MOD_NUM_LOCK = 32,
+        STURDY_KEY_MOD_SHIFT_LEFT = 64,
+        STURDY_KEY_MOD_SHIFT_RIGHT = 128,
+        STURDY_KEY_MOD_CONTROL_LEFT = 256,
+        STURDY_KEY_MOD_CONTROL_RIGHT = 512,
+        STURDY_KEY_MOD_ALT_LEFT = 1024,
+        STURDY_KEY_MOD_ALT_RIGHT = 2048,
+        STURDY_KEY_MOD_SUPER_LEFT = 4096,
+        STURDY_KEY_MOD_SUPER_RIGHT = 8192,
+        STURDY_KEY_MOD_ALT_GR = 16384,
+        STURDY_KEY_MOD_SCROLL_LOCK = 32768,
     }
 
     /// Presentation latency policy. Matches `Core::LatencyMode`.
@@ -761,6 +987,14 @@ namespace Sturdy
         STURDY_MOUSE_BUTTON_RIGHT = 3,
         STURDY_MOUSE_BUTTON_EXTRA1 = 4,
         STURDY_MOUSE_BUTTON_EXTRA2 = 5,
+    }
+
+    /// Where this tick's mouse events came from: the system turns a touch or a pen into mouse events, and a handler that reads touches itself wants to ignore those.
+    public enum SturdyMouseOrigin : int
+    {
+        STURDY_MOUSE_ORIGIN_HARDWARE = 0,
+        STURDY_MOUSE_ORIGIN_TOUCH = 1,
+        STURDY_MOUSE_ORIGIN_PEN = 2,
     }
 
     /// Element type for `sturdy_par_sort`.
@@ -1235,6 +1469,14 @@ namespace Sturdy
         STURDY_TONE_MAPPING_AGX = 3,
         STURDY_TONE_MAPPING_HERMITE_SPLINE = 4,
         STURDY_TONE_MAPPING_PSYCHO_V = 5,
+    }
+
+    public enum SturdyTouchSurface : int
+    {
+        STURDY_TOUCH_SURFACE_UNKNOWN = 0,
+        STURDY_TOUCH_SURFACE_TOUCHSCREEN = 1,
+        STURDY_TOUCH_SURFACE_TRACKPAD_ABSOLUTE = 2,
+        STURDY_TOUCH_SURFACE_TRACKPAD_RELATIVE = 3,
     }
 
     public enum SturdyTraceDetail : int
@@ -2773,6 +3015,17 @@ namespace Sturdy
         public SturdyDisplayMode mode;
     }
 
+    /// Windows GameInput, the engine's own backend for Xbox-class pads (impulse triggers, Guide and Share buttons, background input): whether it is running, and which GameInput API version (1 to 4) the engine was built against (0 when the build has none). Pads it serves have ids of 0x80000000 and up and work with every `sturdy_gamepad_*` function; where GameInput and SDL both see a pad it is listed once, as GameInput's.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyGameInputStatus
+    {
+        public uint struct_size;
+        public byte built;
+        public byte running;
+        public uint api_version;
+        public uint pad_count;
+    }
+
     /// Callbacks implementing your application, mirroring the C++ `Engine::GameLogic` interface.
     ///
     /// Every callback may be null; a null callback behaves as a no-op that neither fails nor renders. `user_data` is passed back to each callback untouched and is never interpreted by the engine.
@@ -2801,6 +3054,36 @@ namespace Sturdy
         public SturdyGameLogic logic;
     }
 
+    /// What a pad has. Read with `sturdy_gamepad_capabilities`.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyGamepadCapabilities
+    {
+        public uint struct_size;
+        public SturdyGamepadFamily family;
+        public SturdyGamepadKind kind;
+        public uint buttons_present;
+        public byte rumble;
+        public byte trigger_rumble;
+        public byte adaptive_triggers;
+        public byte hd_haptics;
+        public byte rgb_led;
+        public byte mono_led;
+        public byte player_led;
+        public byte mic_led;
+        public byte accelerometer;
+        public byte gyroscope;
+        public byte battery;
+        public byte wireless;
+        public byte steam_input;
+        public uint player_led_count;
+        public uint touchpad_count;
+        public uint touchpad_fingers;
+        public uint firmware;
+        public SturdyGamepadBackend backend;
+        public uint lighting_groups;
+        public uint haptic_motors;
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     public unsafe struct SturdyGamepadEvent
     {
@@ -2817,6 +3100,50 @@ namespace Sturdy
         public uint pressed_this_tick;
         public uint released_this_tick;
         public fixed float axes[6];
+    }
+
+    /// One finger on a pad's touchpad; x and y are 0..1 across it, (0, 0) at the top left.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyGamepadTouchFinger
+    {
+        public byte down;
+        public float x;
+        public float y;
+        public float pressure;
+    }
+
+    /// A gamepad frame with its modern state: touchpad fingers (the first touchpad, up to two), motion, capabilities.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyGamepadFrameEx
+    {
+        public uint struct_size;
+        public SturdyGamepadFrame @base;
+        public SturdyGamepadFamily family;
+        public byte has_motion;
+        public uint touch_count;
+        public SturdyGamepadTouchFinger touch_0;
+        public SturdyGamepadTouchFinger touch_1;
+        public fixed float gyro[3];
+        public fixed float accel[3];
+        public fixed float orientation[4];
+        public fixed float aim[2];
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyGamepadIdentity
+    {
+        public uint struct_size;
+        public SturdyControllerBrand brand;
+        public SturdyGlyphSet glyphs;
+        public SturdyGamepadFamily family;
+        public SturdyFaceLayout layout;
+        public SturdyIdentityConfidence confidence;
+        public ushort vendor;
+        public ushort product;
+        public byte emulates;
+        public fixed byte brand_name[32];
+        public fixed byte model[64];
+        public fixed byte reason[160];
     }
 
     /// One connected device. Read with `sturdy_gamepad_get`; the name comes from `sturdy_gamepad_name`.
@@ -2847,6 +3174,69 @@ namespace Sturdy
         public uint struct_size;
         public uint buttons;
         public fixed float axes[6];
+    }
+
+    /// A trigger feel. Positions are 0 (released) to 1 (fully pulled), strengths and amplitudes 0 to 1, frequencies in Hz; they are rounded to what the hardware can do (ten positions and eight strengths on a DualSense). Start from `sturdy_gamepad_trigger_effect_init`.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyGamepadTriggerEffect
+    {
+        public uint struct_size;
+        public SturdyGamepadTriggerEffectKind kind;
+        public float position;
+        public float end_position;
+        public float strength;
+        public float start_strength;
+        public float snap_strength;
+        public float amplitude;
+        public float frequency;
+        public float period;
+        public float first_foot;
+        public float second_foot;
+        public fixed float strengths[10];
+        public fixed float amplitudes[10];
+    }
+
+    /// What an effect feels like at one pull (0..1) and time (seconds since it started), computed in software: the same on every pad.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyGamepadTriggerSample
+    {
+        public float resistance;
+        public float vibration;
+        public float vibration_hz;
+        public byte past_break;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyGesture
+    {
+        public SturdyGestureKind kind;
+        public float x;
+        public float y;
+        public float dx;
+        public float dy;
+        public float vx;
+        public float vy;
+        public float scale;
+        public float scale_delta;
+        public float rotation;
+        public float rotation_delta;
+        public uint taps;
+        public uint fingers;
+    }
+
+    /// Tuning for the recognizer; start from `sturdy_gesture_config_init`.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyGestureConfig
+    {
+        public uint struct_size;
+        public float tap_max_distance;
+        public float tap_max_seconds;
+        public float multi_tap_seconds;
+        public float multi_tap_distance;
+        public float long_press_seconds;
+        public float pan_start_distance;
+        public float swipe_min_speed;
+        public float rotate_threshold;
     }
 
     /// A pipeline barrier with no specific resource — orders every matching access before/after it.
@@ -3099,6 +3489,135 @@ namespace Sturdy
     {
         public byte tabs;
         public ulong width;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyInputActionMap
+    {
+        public ulong token;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyInputActionState
+    {
+        public byte down;
+        public byte just_pressed;
+        public byte just_released;
+        public float value;
+        public float x;
+        public float y;
+        public float held_seconds;
+        public uint last_device;
+    }
+
+    /// One physical control bound to an action. Start from `sturdy_input_binding_init`.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyInputBinding
+    {
+        public uint struct_size;
+        public SturdyInputControlKind control_kind;
+        public uint index;
+        public uint direction;
+        public int half;
+        public byte invert;
+        public float range_min;
+        public float range_max;
+        public uint device;
+        public SturdyGamepadFamily family;
+        public float scale;
+        public uint axis;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyInputHardware
+    {
+        public uint struct_size;
+        public uint keyboard_count;
+        public uint mouse_count;
+        public uint touch_device_count;
+        public uint gamepad_count;
+        public byte has_keyboard;
+        public byte has_mouse;
+        public byte has_touchscreen;
+        public byte has_trackpad;
+        public byte has_gamepad;
+        public byte has_motion_gamepad;
+        public byte has_screen_keyboard;
+        public byte windowing_ready;
+        public SturdyInputScheme scheme;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyInputKeyboardInfo
+    {
+        public uint id;
+        public fixed byte name[128];
+        public SturdyInputSource source;
+        public uint key_count;
+        public uint function_key_count;
+        public uint max_simultaneous_keys;
+        public int layout_kind;
+        public ushort vendor;
+        public ushort product;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyInputLast
+    {
+        public uint struct_size;
+        public SturdyInputKind kind;
+        public uint device;
+        public ulong serial;
+        public byte changed_this_tick;
+        public SturdyMouseOrigin mouse_origin;
+        public uint last_keyboard;
+        public uint last_mouse;
+        public SturdyGlyphSet glyphs;
+        public SturdyControllerBrand brand;
+        public SturdyFaceLayout layout;
+        public SturdyGamepadFamily family;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyInputMouseInfo
+    {
+        public uint id;
+        public fixed byte name[128];
+        public SturdyInputSource source;
+        public uint button_count;
+        public uint sample_rate_hz;
+        public byte has_wheel_x;
+        public byte has_wheel_y;
+        public ushort vendor;
+        public ushort product;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyInputTouchDeviceInfo
+    {
+        public ulong id;
+        public SturdyTouchSurface surface;
+        public uint fingers;
+        public fixed byte name[128];
+        public SturdyInputSource source;
+        public uint max_contacts;
+        public uint width;
+        public uint height;
+        public uint surface_index;
+    }
+
+    /// One key press, release or repeat this tick, with the modifiers at that moment.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyKeyEvent
+    {
+        public int key_code;
+        public int key;
+        public int scancode;
+        public uint modifiers;
+        public byte pressed;
+        public byte repeat;
+        public uint device;
+        public ulong timestamp_ns;
     }
 
     /// A name/value pair (HTTP headers, environment variables). Both strings are null-terminated.
@@ -3903,6 +4422,27 @@ namespace Sturdy
         public float line_width;
     }
 
+    /// A key held down on a GameInput keyboard, raw.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyRawKey
+    {
+        public uint scan_code;
+        public uint code_point;
+        public byte virtual_key;
+        public byte dead_key;
+    }
+
+    /// What a GameInput mouse did since the last call, raw and unaccelerated.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyRawMouseSample
+    {
+        public uint buttons;
+        public long delta_x;
+        public long delta_y;
+        public long wheel_x;
+        public long wheel_y;
+    }
+
     /// Handle to a ray tracing pipeline.
     [StructLayout(LayoutKind.Sequential)]
     public unsafe struct SturdyRayTracingPipeline
@@ -4518,6 +5058,14 @@ namespace Sturdy
         public uint mime_type_count;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdySteamController
+    {
+        public ulong handle;
+        public uint input_type;
+        public int gamepad_index;
+    }
+
     /// Identifies the render surface (window) a frame is being produced for.
     ///
     /// Opaque and informational in this ABI version: use it to tell surfaces apart across callbacks when an application has multiple windows. It carries no lifetime of its own.
@@ -4745,6 +5293,25 @@ namespace Sturdy
         public byte just_pressed;
         public byte just_released;
         public byte cancelled;
+    }
+
+    /// A finger with the surface it is on.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyTouchPointEx
+    {
+        public ulong window;
+        public ulong device;
+        public ulong finger;
+        public float x;
+        public float y;
+        public float dx;
+        public float dy;
+        public float pressure;
+        public byte down;
+        public byte just_pressed;
+        public byte just_released;
+        public byte cancelled;
+        public SturdyTouchSurface surface;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -6811,16 +7378,72 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_fs_write_file(byte* path, byte* data, ulong size, byte append, SturdyAsyncOp* out_op);
 
+        /// Adds a whole mapping database (`gamecontrollerdb.txt`, one mapping per line) for pads connected now or later.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gamepad_add_mappings(byte* database_text, uint* out_added);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gamepad_axis_name(SturdyGamepadKind kind, SturdyGamepadAxis axis, byte* buffer, ulong capacity, ulong* out_length);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gamepad_button_label(SturdyGamepadKind kind, SturdyGamepadButton button, SturdyGamepadLabel* out_label);
+
+        /// "A", "Cross", "Share", "L1", "LB", ... for a button or axis on a pad of this kind.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gamepad_button_name(SturdyGamepadKind kind, SturdyGamepadButton button, byte* buffer, ulong capacity, ulong* out_length);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gamepad_capabilities(uint id, SturdyGamepadCapabilities* out_capabilities);
+
         /// How many devices are connected (also starts the joystick subsystem on first use).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_gamepad_count(uint* out_count);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gamepad_device_class(uint id, SturdyGamepadDeviceClass* out_class);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gamepad_game_input_status(SturdyGameInputStatus* out_status);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_gamepad_get(uint index, SturdyGamepadInfo* out_info);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gamepad_glyph_axis_id(SturdyGlyphSet glyphs, SturdyGamepadAxis axis, byte* buffer, ulong capacity, ulong* out_length);
+
+        /// A stable name for one glyph of a set, to look an asset up by: "playstation_5/cross", "xbox_series/a", "switch_pro/b", "steam_deck/l4".
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gamepad_glyph_button_id(SturdyGlyphSet glyphs, SturdyGamepadButton button, byte* buffer, ulong capacity, ulong* out_length);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gamepad_glyph_set_name(SturdyGlyphSet glyphs, byte* buffer, ulong capacity, ulong* out_length);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gamepad_guid(uint id, byte* buffer, ulong capacity, ulong* out_length);
+
+        /// The closest match for a pad described by its ids, name and kind, with no device needed (`name` may be null).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gamepad_identify(ushort vendor, ushort product, byte* name, SturdyGamepadKind kind, SturdyGamepadIdentity* out_identity);
+
+        /// The closest match for a connected pad.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gamepad_identity(uint id, SturdyGamepadIdentity* out_identity);
+
+        /// The lights of a pad or keyboard that can be colored separately (`lighting_groups` bits, see `SturdyGamepadCapabilities`), a way to color some of them, and a way to give them back to the system's pattern. A pad with one lightbar takes the color whichever groups are named.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gamepad_lighting_groups(uint id, uint* out_groups);
+
+        /// The mapping a pad uses (SDL's `guid,name,a:b0,...` text) and its GUID, and a way to give a pad another one: how any layout works. Pass an empty string to `sturdy_gamepad_set_mapping` to go back to the default.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gamepad_mapping(uint id, byte* buffer, ulong capacity, ulong* out_length);
 
         /// The device's name. See the string-output convention above.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_gamepad_name(uint index, byte* buffer, ulong capacity, ulong* out_length);
+
+        /// Plays a pulse on a haptic motor: `amplitude` 0..1, `frequency_hz` the pitch, for `duration_ms`. Pads whose service lets the engine play waveforms on their motors (Xbox pads through GameInput) get the real thing; every other pad with rumble gets the closest thing its motors can do. Fails only for an unknown pad or one with no motors at all.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gamepad_play_haptic(uint id, SturdyGamepadHapticMotor motor, float amplitude, float frequency_hz, uint duration_ms, SturdyGamepadHapticOutcome* out_outcome);
 
         /// How many axes, buttons and hats a device reports raw.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -6830,6 +7453,9 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_gamepad_raw_read(uint id, float* axes, uint axes_capacity, byte* buttons, uint buttons_capacity, byte* hats, uint hats_capacity);
 
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gamepad_reset_lighting(uint id);
+
         /// Motor strengths are 0..1; the rumble stops after `duration_ms`.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_gamepad_rumble(uint id, float low_frequency, float high_frequency, uint duration_ms);
@@ -6837,26 +7463,69 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_gamepad_rumble_triggers(uint id, float left, float right, uint duration_ms);
 
+        /// Sends a raw output report to a pad's driver, for a pad family the engine does not know. The data layout is the driver's.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gamepad_send_raw_effect(uint id, void* data, ulong size);
+
         /// x, y, z of an enabled sensor (m/s^2 for the accelerometer, rad/s for the gyroscope).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_gamepad_sensor(uint id, SturdyGamepadSensor sensor, float* out_xyz);
 
+        /// The sensor's sample rate in Hz (0 when unknown).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gamepad_sensor_rate(uint id, SturdyGamepadSensor sensor, float* out_hz);
+
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_gamepad_set_led(uint id, byte red, byte green, byte blue);
+
+        /// The RGB lightbar, the player lights (a bitmask, bit 0 the first light) and the microphone-mute light (0 off, 1 on, 2 pulsing).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gamepad_set_lightbar(uint id, byte red, byte green, byte blue);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gamepad_set_lighting(uint id, uint groups, byte red, byte green, byte blue);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gamepad_set_mapping(uint id, byte* mapping);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gamepad_set_mic_light(uint id, byte mode);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_gamepad_set_player_index(uint id, int player_index);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gamepad_set_player_lights(uint id, byte player_lights);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_gamepad_set_sensor_enabled(uint id, SturdyGamepadSensor sensor, byte enabled);
+
+        /// Sets a trigger's feel on any pad and says how it was done. Pads without adaptive triggers are driven each frame from the trigger's pull (the engine does it while gamepads are enabled), so a game calls this on whatever is plugged in. Only an unknown pad fails.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gamepad_set_trigger_effect(uint id, SturdyGamepadTriggerSide side, SturdyGamepadTriggerEffect* effect, SturdyGamepadTriggerOutcome* out_outcome);
 
         /// The current state of a mapped gamepad (`STURDY_ERROR_NOT_AVAILABLE` for an unknown or unmapped device).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_gamepad_state(uint id, SturdyGamepadState* out_state);
 
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gamepad_stop_haptics(uint id);
+
         /// Devices connected or disconnected since the last call: writes up to `capacity` events and sets `*out_count`.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_gamepad_take_events(SturdyGamepadEvent* events, uint capacity, uint* out_count);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gamepad_touchpad(uint id, uint touchpad, SturdyGamepadTouchFinger* fingers, uint capacity, uint* out_count);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void sturdy_gamepad_trigger_effect_init(SturdyGamepadTriggerEffect* effect);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gamepad_trigger_sample(SturdyGamepadTriggerEffect* effect, float pull, float time_seconds, SturdyGamepadTriggerSample* out_sample);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void sturdy_gesture_config_init(SturdyGestureConfig* config);
 
         /// Imports a glTF or GLB file, creating a model asset for every mesh it contains.
         ///
@@ -7019,6 +7688,58 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_http_server_stop(SturdyAsyncObject server);
 
+        /// Listens for the next control any pad moves; `sturdy_input_action_map_poll_capture` returns it as a binding (with `out_found`).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_action_map_begin_capture(SturdyInputActionMap map, float threshold);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_action_map_bind(SturdyInputActionMap map, byte* action, SturdyInputBinding* binding);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_action_map_clear_bindings(SturdyInputActionMap map, byte* action);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_action_map_create(SturdyInputActionMap* out_map);
+
+        /// A map with the standard layout: Move and Look sticks, Jump, Confirm, Cancel, Action, Alt, Fire, Aim, tabs, Pause, Back, navigation.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_action_map_create_standard(SturdyInputActionMap* out_map);
+
+        /// Adds or replaces an action. `dead_zone` 0.12, `outer_zone` 0.98, `curve` 1, press 0.5 / release 0.4 are good defaults.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_action_map_define(SturdyInputActionMap map, byte* name, SturdyInputActionKind kind, float dead_zone, float outer_zone, float curve, float press_threshold, float release_threshold);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void sturdy_input_action_map_destroy(SturdyInputActionMap map);
+
+        /// Loads what `sturdy_input_action_map_save` wrote; `out_bad_lines` counts the lines that were skipped.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_action_map_load(SturdyInputActionMap map, byte* text, uint* out_bad_lines);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_action_map_poll_capture(SturdyInputActionMap map, SturdyEngine engine, byte* out_found, SturdyInputBinding* out_binding, SturdyGamepadKind* out_device_kind);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_action_map_save(SturdyInputActionMap map, byte* buffer, ulong capacity, ulong* out_length);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_action_map_state(SturdyInputActionMap map, byte* action, SturdyInputActionState* out_state);
+
+        /// Computes every action from the pads this tick (call once per frame after the engine's input update).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_action_map_update(SturdyInputActionMap map, SturdyEngine engine, float delta_seconds);
+
+        /// A prompt for a binding as the pad prints it ("A", "Cross", "RT", "Axis 3", "Hat 0 Up").
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_binding_describe(SturdyInputBinding* binding, SturdyGamepadKind kind, byte* buffer, ulong capacity, ulong* out_length);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void sturdy_input_binding_init(SturdyInputBinding* binding);
+
+        /// The modifier state straight from the window system, with no engine: `STURDY_ERROR_NOT_AVAILABLE` until a window provider has started it (the GLFW provider cannot be asked; its key events still carry Caps Lock and Num Lock).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_current_modifiers(uint* out_modifiers);
+
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_input_gamepad_count(SturdyEngine engine, uint* out_count);
 
@@ -7031,6 +7752,19 @@ namespace Sturdy
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_input_gamepad_get(SturdyEngine engine, uint index, SturdyGamepadFrame* out_frame);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_gamepad_get_ex(SturdyEngine engine, uint index, SturdyGamepadFrameEx* out_frame);
+
+        /// Gestures recognized on touchscreen fingers this tick (a trackpad's fingers never make them).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_gesture_count(SturdyEngine engine, uint* out_count);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_gesture_get(SturdyEngine engine, uint index, SturdyGesture* out_gesture);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_hardware_query(SturdyInputHardware* out_hardware);
 
         /// Synthetic input. Each call builds a platform-shaped window event and queues it exactly as a real device event, so the ECS input events, `InputState` and the UI see it on the next update. Meant for replay, tests, remote control and scripting. `modifiers` / `buttons` use the engine's modifier and mouse-button bit masks (the same values `SturdyWindowEvent` reports).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -7051,20 +7785,83 @@ namespace Sturdy
         public static extern SturdyResult sturdy_input_inject_text(SturdyEngine engine, SturdySurface surface, byte* utf8);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_key_event_count(SturdyEngine engine, uint* out_count);
+
+        /// Events are in the order they happened.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_key_event_get(SturdyEngine engine, uint index, SturdyKeyEvent* out_event);
+
+        /// What the key at a physical position is called on the player's layout ("Q" on QWERTY, "A" on AZERTY at the same place), for prompts like "Press W to move"; the physical name is the same on every layout. `scancode` is the key event's scancode, `keycode` its key.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_key_name(int scancode, byte* buffer, ulong capacity, ulong* out_length);
+
+        /// A key's state this tick.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_key_state(SturdyEngine engine, int key_code, byte* out_down, byte* out_just_pressed, byte* out_just_released);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_keyboard_get(uint index, SturdyInputKeyboardInfo* out_keyboard);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_keycode_name(int keycode, byte* buffer, ulong capacity, ulong* out_length);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_last(SturdyEngine engine, SturdyInputLast* out_last);
+
+        /// Whether Caps Lock, Num Lock and Scroll Lock are on.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_lock_keys(SturdyEngine engine, byte* out_caps_lock, byte* out_num_lock, byte* out_scroll_lock);
+
+        /// The modifier state this tick (`SturdyKeyModifier` bits): the window system's live state when it can be asked, else the latest key event's, plus the modifier keys seen held.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_modifiers(SturdyEngine engine, uint* out_modifiers);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_mouse_get(uint index, SturdyInputMouseInfo* out_mouse);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_input_pen_count(SturdyEngine engine, uint* out_count);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_input_pen_get(SturdyEngine engine, uint index, SturdyPenPoint* out_point);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_physical_key_name(int scancode, byte* buffer, ulong capacity, ulong* out_length);
+
+        /// The keys held on a GameInput keyboard: reads the hardware directly, so it sees keys while the window is in the background and every key of a gaming keyboard's rollover. `out_count` is how many are down; `keys` takes up to `capacity` of them.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_raw_keyboard_keys(uint keyboard_id, SturdyRawKey* keys, uint capacity, uint* out_count);
+
+        /// The raw motion of a GameInput mouse since the last call, with no pointer acceleration, at the mouse's own polling rate.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_raw_mouse_sample(uint mouse_id, SturdyRawMouseSample* out_sample);
+
+        /// Starts (or stops) reading gyroscopes and accelerometers every tick and fusing them. Off by default.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_set_gamepad_motion_enabled(SturdyEngine engine, byte enabled);
 
         /// Starts (or stops) sampling gamepads every tick. Off by default.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_input_set_gamepads_enabled(SturdyEngine engine, byte enabled);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_set_gesture_config(SturdyEngine engine, SturdyGestureConfig* config);
+
+        /// Connects to Steam Input when the Steam client is there and pumps it every tick; `out_available` says whether it is (the game carries on either way). Needs `sturdy_input_set_gamepads_enabled`.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_set_steam_input_enabled(SturdyEngine engine, byte enabled, byte* out_available);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_input_touch_count(SturdyEngine engine, uint* out_count);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_touch_device_get(uint index, SturdyInputTouchDeviceInfo* out_device);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_input_touch_get(SturdyEngine engine, uint index, SturdyTouchPoint* out_point);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_touch_get_ex(SturdyEngine engine, uint index, SturdyTouchPointEx* out_point);
 
         /// A periodic timer that does not drift. Object "interval"; `sturdy_interval_tick` finishes at each period boundary.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -9175,6 +9972,45 @@ namespace Sturdy
         /// Fills `options` with the defaults: auto-play, looping, speed 1, first clip, identity transform.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_spawn_options_init(SturdySpawnOptions* options);
+
+        /// The path of a PNG glyph for the action's first origin.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_steam_input_action_glyph(ulong controller, ulong action_set, ulong action, byte analog, byte large, byte* buffer, ulong capacity, ulong* out_length);
+
+        /// Where the player put an action, as the names Steam shows ("A", "Cross", ...), joined by ' '.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_steam_input_action_origins(ulong controller, ulong action_set, ulong action, byte analog, byte* buffer, ulong capacity, ulong* out_length);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_steam_input_action_set(byte* name, ulong* out_handle);
+
+        /// Makes `action_set` current for `controller` (0 for every controller). Layers stack on it.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_steam_input_activate_action_set(ulong controller, ulong action_set);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_steam_input_analog_action(byte* name, ulong* out_handle);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_steam_input_controller_count(uint* out_count);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_steam_input_controller_get(uint index, SturdySteamController* out_controller);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_steam_input_digital_action(byte* name, ulong* out_handle);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_steam_input_read_analog(ulong controller, ulong action, byte* out_active, float* out_x, float* out_y);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_steam_input_read_digital(ulong controller, ulong action, byte* out_active, byte* out_pressed);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_steam_input_set_action_set_layer(ulong controller, ulong layer, byte active);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_steam_input_show_binding_panel(ulong controller);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_stream_chain(SturdyAsyncObject first, SturdyAsyncObject second, SturdyAsyncObject* out_stream);

@@ -13,6 +13,10 @@
 #include <Engine/WindowControl.hpp>
 #include <WindowManager/Desktop.hpp>
 #include <WindowManager/Gamepad.hpp>
+#include <WindowManager/ControllerIdentity.hpp>
+#include <WindowManager/GameInputBackend.hpp>
+#include <WindowManager/GamepadFeatures.hpp>
+#include <WindowManager/InputDevices.hpp>
 #include <WindowManager/WindowManager.hpp>
 
 // Generated from src/window.rs.
@@ -727,7 +731,7 @@ namespace sturdy_rs::window {
         rust::Vec<TouchPointInfo> out;
         for (const auto &t : e.input_state().touches()) {
             out.push_back(TouchPointInfo{static_cast<std::uint64_t>(t.window), t.device, t.finger, t.x, t.y, t.dx, t.dy, t.pressure, t.down,
-                                         t.just_pressed, t.just_released, t.cancelled});
+                                         t.just_pressed, t.just_released, t.cancelled, static_cast<std::uint8_t>(t.surface)});
         }
         return out;
     }
@@ -861,6 +865,343 @@ namespace sturdy_rs::window {
         }
         return out;
     }
+
+    // -- Modern controller features ----------------------------------------------------------------------------------------
+
+    namespace {
+
+        W::Gamepads::TriggerEffect to_trigger_effect(const TriggerEffectBridge &in) {
+            W::Gamepads::TriggerEffect out;
+            out.kind = static_cast<W::Gamepads::TriggerEffectKind>(in.kind);
+            out.position = in.position;
+            out.end_position = in.end_position;
+            out.strength = in.strength;
+            out.start_strength = in.start_strength;
+            out.snap_strength = in.snap_strength;
+            out.amplitude = in.amplitude;
+            out.frequency = in.frequency;
+            out.period = in.period;
+            out.first_foot = in.first_foot;
+            out.second_foot = in.second_foot;
+            for (std::size_t i = 0; i < 10; ++i) {
+                out.strengths[i] = in.strengths[i];
+                out.amplitudes[i] = in.amplitudes[i];
+            }
+            return out;
+        }
+
+    } // namespace
+
+    GamepadCapsBridge gamepad_capabilities(std::uint32_t id) {
+        GamepadCapsBridge out{};
+        const auto caps = W::Gamepads::capabilities(id);
+        if (!caps) {
+            return out;
+        }
+        out.available = true;
+        out.family = static_cast<std::uint8_t>(caps->family);
+        out.kind = static_cast<std::uint8_t>(caps->kind);
+        out.buttons_present = caps->buttons_present;
+        out.rumble = caps->rumble;
+        out.trigger_rumble = caps->trigger_rumble;
+        out.adaptive_triggers = caps->adaptive_triggers;
+        out.hd_haptics = caps->hd_haptics;
+        out.rgb_led = caps->rgb_led;
+        out.mono_led = caps->mono_led;
+        out.player_led = caps->player_led;
+        out.mic_led = caps->mic_led;
+        out.accelerometer = caps->accelerometer;
+        out.gyroscope = caps->gyroscope;
+        out.battery = caps->battery;
+        out.wireless = caps->wireless;
+        out.steam_input = caps->backend == W::Gamepads::Backend::SdlWithSteamInput;
+        out.player_led_count = caps->player_led_count;
+        out.touchpad_count = caps->touchpad_count;
+        out.touchpad_fingers = caps->touchpad_fingers;
+        out.firmware = caps->firmware;
+        out.backend = static_cast<std::uint8_t>(caps->backend);
+        out.lighting_groups = caps->lighting_groups;
+        out.haptic_motors = caps->haptic_motors;
+        return out;
+    }
+
+    WindowStatus gamepad_set_lighting(std::uint32_t id, std::uint32_t groups, std::uint8_t red, std::uint8_t green, std::uint8_t blue) {
+        return desktop_status(W::Gamepads::set_lighting(id, groups, red, green, blue));
+    }
+    WindowStatus gamepad_reset_lighting(std::uint32_t id) { return desktop_status(W::Gamepads::reset_lighting(id)); }
+    std::uint8_t gamepad_device_class(std::uint32_t id) {
+        if (const auto devices = W::Gamepads::list()) {
+            for (const W::Gamepads::Info &info : *devices) {
+                if (info.id == id) {
+                    return static_cast<std::uint8_t>(info.device_class);
+                }
+            }
+        }
+        return static_cast<std::uint8_t>(W::Gamepads::DeviceClass::Other);
+    }
+    HapticOutcomeBridge gamepad_play_haptic(std::uint32_t id, std::uint8_t motor, float amplitude, float frequency_hz, std::uint32_t duration_ms) {
+        HapticOutcomeBridge out{};
+        const auto outcome = W::Gamepads::play_haptic(id, static_cast<W::Gamepads::HapticMotor>(motor), amplitude, frequency_hz, duration_ms);
+        if (!outcome) {
+            out.error = rust::String::lossy(outcome.error().message);
+            return out;
+        }
+        out.ok = true;
+        out.outcome = static_cast<std::uint8_t>(*outcome);
+        return out;
+    }
+    void gamepad_stop_haptics(std::uint32_t id) { W::Gamepads::stop_haptics(id); }
+    rust::Vec<KeyEventBridge> input_key_events(const EngineView &e) {
+        rust::Vec<KeyEventBridge> out;
+        for (const auto &event : e.input_state().key_events()) {
+            out.push_back(KeyEventBridge{static_cast<std::int32_t>(event.key_code), event.key, event.scancode, event.modifiers, event.pressed, event.repeat,
+                                         event.device, event.timestamp_ns});
+        }
+        return out;
+    }
+    LiveModifiersBridge input_live_modifiers() {
+        LiveModifiersBridge out{};
+        if (const auto live = W::InputDevices::current_modifiers()) {
+            out.available = true;
+            out.bits = static_cast<std::uint32_t>(*live);
+        }
+        return out;
+    }
+    rust::Vec<RawKeyBridge> input_raw_keyboard_keys(std::uint32_t id) {
+        rust::Vec<RawKeyBridge> out;
+        for (const auto &key : W::InputDevices::raw_keyboard_keys(id)) {
+            out.push_back(RawKeyBridge{key.scan_code, key.code_point, key.virtual_key, key.dead_key});
+        }
+        return out;
+    }
+    RawMouseBridge input_raw_mouse_sample(std::uint32_t id) {
+        RawMouseBridge out{};
+        if (const auto sample = W::InputDevices::raw_mouse_sample(id)) {
+            out = RawMouseBridge{true, sample->buttons, sample->delta_x, sample->delta_y, sample->wheel_x, sample->wheel_y};
+        }
+        return out;
+    }
+
+    GameInputStatusBridge gamepad_game_input_status() {
+        (void)W::Gamepads::list(); // starts the gamepad service, and GameInput with it
+        GameInputStatusBridge out{};
+        out.api_version = W::Gamepads::GameInputBackend::api_version();
+        out.built = out.api_version != 0;
+        out.running = W::Gamepads::GameInputBackend::available();
+        out.pad_count = static_cast<std::uint32_t>(W::Gamepads::GameInputBackend::devices().size());
+        return out;
+    }
+
+    TriggerOutcomeBridge gamepad_set_trigger_effect(std::uint32_t id, std::uint8_t side, const TriggerEffectBridge &effect) {
+        TriggerOutcomeBridge out{};
+        const auto outcome = W::Gamepads::set_trigger_effect(id, side == 0 ? W::Gamepads::TriggerSide::Left : W::Gamepads::TriggerSide::Right,
+                                                             to_trigger_effect(effect));
+        if (!outcome) {
+            out.error = rust::String::lossy(outcome.error().message);
+            return out;
+        }
+        out.ok = true;
+        out.outcome = static_cast<std::uint8_t>(*outcome);
+        return out;
+    }
+
+    TriggerSampleBridge gamepad_sample_trigger_effect(const TriggerEffectBridge &effect, float pull, float time_s) {
+        const W::Gamepads::TriggerSample sample = W::Gamepads::sample_trigger_effect(to_trigger_effect(effect), pull, time_s);
+        return TriggerSampleBridge{sample.resistance, sample.vibration, sample.vibration_hz, sample.past_break};
+    }
+
+    rust::Vec<TouchFingerBridge> gamepad_touchpad(std::uint32_t id, std::uint32_t touchpad) {
+        rust::Vec<TouchFingerBridge> out;
+        if (const auto fingers = W::Gamepads::touchpad(id, touchpad)) {
+            for (const W::Gamepads::TouchFinger &finger : *fingers) {
+                out.push_back(TouchFingerBridge{finger.down, finger.x, finger.y, finger.pressure});
+            }
+        }
+        return out;
+    }
+
+    WindowStatus gamepad_set_lightbar(std::uint32_t id, std::uint8_t red, std::uint8_t green, std::uint8_t blue) {
+        return desktop_status(W::Gamepads::set_lightbar(id, red, green, blue));
+    }
+    WindowStatus gamepad_set_player_lights(std::uint32_t id, std::uint8_t mask) {
+        return desktop_status(W::Gamepads::set_player_lights(id, mask));
+    }
+    WindowStatus gamepad_set_mic_light(std::uint32_t id, std::uint8_t mode) {
+        return desktop_status(W::Gamepads::set_mic_light(id, mode));
+    }
+    std::uint8_t gamepad_button_label(std::uint8_t kind, std::uint8_t button) {
+        return static_cast<std::uint8_t>(W::Gamepads::button_label(static_cast<W::Gamepads::DeviceKind>(kind), static_cast<W::Gamepads::Button>(button)));
+    }
+    rust::String gamepad_button_name(std::uint8_t kind, std::uint8_t button) {
+        return rust::String::lossy(W::Gamepads::button_name(static_cast<W::Gamepads::DeviceKind>(kind), static_cast<W::Gamepads::Button>(button)));
+    }
+    rust::String gamepad_axis_name(std::uint8_t kind, std::uint8_t axis) {
+        return rust::String::lossy(W::Gamepads::axis_name(static_cast<W::Gamepads::DeviceKind>(kind), static_cast<W::Gamepads::Axis>(axis)));
+    }
+    rust::String gamepad_mapping(std::uint32_t id, rust::String &error) {
+        const auto mapping = W::Gamepads::mapping(id);
+        if (!mapping) {
+            error = rust::String::lossy(mapping.error().message);
+            return rust::String();
+        }
+        return rust::String::lossy(mapping->text);
+    }
+    WindowStatus gamepad_set_mapping(std::uint32_t id, rust::Str mapping) {
+        return desktop_status(W::Gamepads::set_mapping(id, std::string{mapping.data(), mapping.size()}));
+    }
+    WindowStatus gamepad_add_mappings(rust::Str database, std::uint32_t &added) {
+        const auto count = W::Gamepads::add_mappings(std::string{database.data(), database.size()});
+        if (!count) {
+            return WindowStatus{false, rust::String::lossy(count.error().message)};
+        }
+        added = *count;
+        return WindowStatus{true, rust::String()};
+    }
+    namespace {
+
+        GamepadIdentityBridge to_bridge(const W::Gamepads::Identity &in) {
+            GamepadIdentityBridge out{};
+            out.available = true;
+            out.brand = static_cast<std::uint8_t>(in.brand);
+            out.glyphs = static_cast<std::uint8_t>(in.glyphs);
+            out.family = static_cast<std::uint8_t>(in.family);
+            out.layout = static_cast<std::uint8_t>(in.layout);
+            out.confidence = static_cast<std::uint8_t>(in.confidence);
+            out.vendor = in.vendor;
+            out.product = in.product;
+            out.emulates = in.emulates;
+            out.brand_name = rust::String::lossy(in.brand_name);
+            out.model = rust::String::lossy(in.model);
+            out.reason = rust::String::lossy(in.reason);
+            return out;
+        }
+
+        GestureConfigBridge to_bridge(const SFT::Engine::GestureConfig &c) {
+            return GestureConfigBridge{c.tap_max_distance, c.tap_max_seconds,   c.multi_tap_seconds, c.multi_tap_distance,
+                                       c.long_press_seconds, c.pan_start_distance, c.swipe_min_speed,  c.rotate_threshold};
+        }
+
+    } // namespace
+
+    GamepadIdentityBridge gamepad_identity(std::uint32_t id) {
+        const auto devices = W::Gamepads::list();
+        if (devices) {
+            for (const W::Gamepads::Info &info : *devices) {
+                if (info.id == id) {
+                    return to_bridge(W::Gamepads::identify(info.vendor, info.product, info.name, info.kind));
+                }
+            }
+        }
+        return GamepadIdentityBridge{};
+    }
+    GamepadIdentityBridge gamepad_identify(std::uint16_t vendor, std::uint16_t product, rust::Str name, std::uint8_t kind) {
+        return to_bridge(W::Gamepads::identify(vendor, product, std::string_view{name.data(), name.size()}, static_cast<W::Gamepads::DeviceKind>(kind)));
+    }
+    rust::String gamepad_glyph_button_id(std::uint8_t glyphs, std::uint8_t button) {
+        return rust::String::lossy(W::Gamepads::glyph_id(static_cast<W::Gamepads::GlyphSet>(glyphs), static_cast<W::Gamepads::Button>(button)));
+    }
+    rust::String gamepad_glyph_axis_id(std::uint8_t glyphs, std::uint8_t axis) {
+        return rust::String::lossy(W::Gamepads::glyph_id(static_cast<W::Gamepads::GlyphSet>(glyphs), static_cast<W::Gamepads::Axis>(axis)));
+    }
+    InputHardwareBridge input_hardware() {
+        InputHardwareBridge out{};
+        const auto inventory = W::InputDevices::query();
+        for (const auto &k : inventory.keyboards) {
+            DeviceNameBridge entry{};
+            entry.id = k.id;
+            entry.name = rust::String::lossy(k.name);
+            entry.source = static_cast<std::uint8_t>(k.source);
+            entry.vendor = k.vendor;
+            entry.product = k.product;
+            entry.key_count = k.key_count;
+            entry.function_key_count = k.function_key_count;
+            entry.max_simultaneous_keys = k.max_simultaneous_keys;
+            entry.layout_kind = k.layout_kind;
+            out.keyboards.push_back(std::move(entry));
+        }
+        for (const auto &m : inventory.mice) {
+            DeviceNameBridge entry{};
+            entry.id = m.id;
+            entry.name = rust::String::lossy(m.name);
+            entry.source = static_cast<std::uint8_t>(m.source);
+            entry.vendor = m.vendor;
+            entry.product = m.product;
+            entry.button_count = m.button_count;
+            entry.sample_rate_hz = m.sample_rate_hz;
+            entry.has_wheel_x = m.has_wheel_x;
+            entry.has_wheel_y = m.has_wheel_y;
+            out.mice.push_back(std::move(entry));
+        }
+        for (const auto &t : inventory.touch_devices) {
+            DeviceNameBridge entry{};
+            entry.id = t.id;
+            entry.name = rust::String::lossy(t.name);
+            entry.surface = static_cast<std::uint8_t>(t.surface);
+            entry.fingers = t.fingers;
+            entry.source = static_cast<std::uint8_t>(t.source);
+            entry.max_contacts = t.max_contacts;
+            entry.width = t.width;
+            entry.height = t.height;
+            entry.surface_index = t.surface_index;
+            out.touch_devices.push_back(std::move(entry));
+        }
+        out.gamepad_count = static_cast<std::uint32_t>(inventory.gamepads.size());
+        out.has_keyboard = inventory.has_keyboard;
+        out.has_mouse = inventory.has_mouse;
+        out.has_touchscreen = inventory.has_touchscreen;
+        out.has_trackpad = inventory.has_trackpad;
+        out.has_gamepad = inventory.has_gamepad;
+        out.has_motion_gamepad = inventory.has_motion_gamepad;
+        out.has_screen_keyboard = inventory.has_screen_keyboard;
+        out.windowing_ready = inventory.windowing_ready;
+        out.scheme = static_cast<std::uint8_t>(inventory.scheme);
+        return out;
+    }
+    rust::String input_key_name(std::int32_t scancode) { return rust::String::lossy(W::InputDevices::key_name(scancode)); }
+    rust::String input_physical_key_name(std::int32_t scancode) { return rust::String::lossy(W::InputDevices::physical_key_name(scancode)); }
+    rust::String input_keycode_name(std::int32_t keycode) { return rust::String::lossy(W::InputDevices::keycode_name(keycode)); }
+    LastInputBridge input_last(const EngineView &e) {
+        const auto &input = e.input_state();
+        const auto &last = input.last_input();
+        LastInputBridge out{};
+        out.kind = static_cast<std::uint8_t>(last.kind);
+        out.device = last.device;
+        out.serial = last.serial;
+        out.changed = input.last_input_changed();
+        out.mouse_origin = static_cast<std::uint8_t>(input.mouse_origin());
+        out.last_keyboard = input.last_keyboard();
+        out.last_mouse = input.last_mouse();
+        out.glyphs = static_cast<std::uint8_t>(last.pad.glyphs);
+        out.brand = static_cast<std::uint8_t>(last.pad.brand);
+        out.layout = static_cast<std::uint8_t>(last.pad.layout);
+        out.family = static_cast<std::uint8_t>(last.pad.family);
+        return out;
+    }
+    rust::Vec<GestureBridge> input_gestures(const EngineView &e) {
+        rust::Vec<GestureBridge> out;
+        for (const auto &g : e.input_state().gestures()) {
+            out.push_back(GestureBridge{static_cast<std::uint8_t>(g.kind), g.x, g.y, g.dx, g.dy, g.vx, g.vy, g.scale, g.scale_delta, g.rotation,
+                                        g.rotation_delta, g.taps, g.fingers});
+        }
+        return out;
+    }
+    void input_set_gesture_config(EngineView &e, const GestureConfigBridge &c) {
+        SFT::Engine::GestureConfig value;
+        value.tap_max_distance = c.tap_max_distance;
+        value.tap_max_seconds = c.tap_max_seconds;
+        value.multi_tap_seconds = c.multi_tap_seconds;
+        value.multi_tap_distance = c.multi_tap_distance;
+        value.long_press_seconds = c.long_press_seconds;
+        value.pan_start_distance = c.pan_start_distance;
+        value.swipe_min_speed = c.swipe_min_speed;
+        value.rotate_threshold = c.rotate_threshold;
+        e.input_state().gesture_recognizer().set_config(value);
+    }
+    GestureConfigBridge input_gesture_config(const EngineView &e) {
+        return to_bridge(e.input_state().gesture_recognizer().config());
+    }
+    void input_set_gamepad_motion_enabled(EngineView &e, bool enabled) { e.input_state().set_gamepad_motion_enabled(enabled); }
+    bool input_set_steam_input_enabled(EngineView &e, bool enabled) { return e.input_state().set_steam_input_enabled(enabled); }
 
     WindowStatus desktop_set_screensaver_enabled(bool enabled) { return desktop_status(W::Desktop::set_screensaver_enabled(enabled)); }
 

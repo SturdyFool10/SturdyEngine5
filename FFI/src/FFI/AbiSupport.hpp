@@ -118,6 +118,8 @@ namespace SFT::Ffi {
         DockWorkspace = 31,
         /// Also owned: a ragdoll definition, until `sturdy_ragdoll_destroy`.
         Ragdoll = 32,
+        /// Also owned: a set of input actions and their bindings, until `sturdy_input_action_map_destroy`.
+        InputActionMap = 33,
     };
 
     /// Mints a token referring to `pointer`, valid until `revoke_handle`.

@@ -2,7 +2,9 @@
 
 #include <SDL3/SDL.h>
 
+#include <WindowManager/GameInputBackend.hpp>
 #include <WindowManager/SdlLog.hpp>
+#include <WindowManager/SteamInput.hpp>
 
 #include <algorithm>
 #include <map>
@@ -37,6 +39,24 @@ namespace SFT::WindowManager::Gamepads {
             }
             // A game keeps reading its pads while another window has focus.
             SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+            // The extended output reports (adaptive triggers, lightbar) of PlayStation pads, over USB and Bluetooth alike; some
+            // platforms leave these off by default.
+            SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_PS5, "1");
+            SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_PS5_PLAYER_LED, "1");
+            SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_SWITCH, "1");
+            SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_JOY_CONS, "1");
+            SDL_SetHint(SDL_HINT_JOYSTICK_ENHANCED_REPORTS, "auto");
+            SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_STEAM, "1");
+            // Windows GameInput is how the system itself sees Xbox pads (impulse triggers, the Share button, background input). The engine's own
+            // GameInput backend serves them (GameInputBackend.hpp); when it is running, SDL's XInput, Windows.Gaming.Input and GameInput drivers
+            // are turned off so one pad is not listed twice. Without it (no header in the build, no service) SDL carries on as usual.
+            if (GameInputBackend::start()) {
+#if defined(SDL_HINT_JOYSTICK_GAMEINPUT)
+                SDL_SetHint(SDL_HINT_JOYSTICK_GAMEINPUT, "0");
+#endif
+                SDL_SetHint(SDL_HINT_XINPUT_ENABLED, "0");
+                SDL_SetHint(SDL_HINT_JOYSTICK_WGI, "0");
+            }
             Detail::route_sdl_logging_to_foundation();
             if (!SDL_InitSubSystem(SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD | SDL_INIT_EVENTS)) {
                 return false;
@@ -53,7 +73,20 @@ namespace SFT::WindowManager::Gamepads {
             std::set<u32> present;
             int count = 0;
             if (SDL_JoystickID *ids = SDL_GetJoysticks(&count)) {
+                // A pad GameInput serves is GameInput's: SDL's listing of the same pad (another driver of the same hardware) is left out. Pads are
+                // matched by vendor and product, as many as GameInput has of each.
+                std::map<std::pair<u16, u16>, int> served;
+                for (const GameInputBackend::Device &device : GameInputBackend::devices()) {
+                    ++served[{device.vendor, device.product}];
+                }
                 for (int i = 0; i < count; ++i) {
+                    if (!served.empty()) {
+                        const auto found = served.find({SDL_GetJoystickVendorForID(ids[i]), SDL_GetJoystickProductForID(ids[i])});
+                        if (found != served.end() && found->second > 0) {
+                            --found->second;
+                            continue;
+                        }
+                    }
                     present.insert(ids[i]);
                 }
                 SDL_free(ids);
@@ -111,6 +144,21 @@ namespace SFT::WindowManager::Gamepads {
             }
         }
 
+        [[nodiscard]] DeviceClass class_of(SDL_JoystickType type) noexcept {
+            switch (type) {
+                case SDL_JOYSTICK_TYPE_GAMEPAD: return DeviceClass::Gamepad;
+                case SDL_JOYSTICK_TYPE_WHEEL: return DeviceClass::Wheel;
+                case SDL_JOYSTICK_TYPE_FLIGHT_STICK: return DeviceClass::FlightStick;
+                case SDL_JOYSTICK_TYPE_ARCADE_STICK:
+                case SDL_JOYSTICK_TYPE_ARCADE_PAD: return DeviceClass::ArcadeStick;
+                case SDL_JOYSTICK_TYPE_THROTTLE: return DeviceClass::Throttle;
+                case SDL_JOYSTICK_TYPE_GUITAR: return DeviceClass::Guitar;
+                case SDL_JOYSTICK_TYPE_DRUM_KIT: return DeviceClass::DrumKit;
+                case SDL_JOYSTICK_TYPE_DANCE_PAD: return DeviceClass::DancePad;
+                default: return DeviceClass::Other;
+            }
+        }
+
         [[nodiscard]] Connection connection_of(SDL_JoystickConnectionState state) noexcept {
             return state == SDL_JOYSTICK_CONNECTION_WIRED      ? Connection::Wired
                    : state == SDL_JOYSTICK_CONNECTION_WIRELESS ? Connection::Wireless
@@ -142,6 +190,22 @@ namespace SFT::WindowManager::Gamepads {
         }
 
     } // namespace
+
+    namespace Detail {
+
+        std::mutex &gamepad_mutex() noexcept {
+            return g_mutex;
+        }
+
+        expected<SDL_Gamepad *, WindowError> pad_locked(u32 id) noexcept {
+            return pad_for(id);
+        }
+
+        WindowError sdl_failure(WindowErrorCode code, const char *fallback) noexcept {
+            return failure(code, fallback);
+        }
+
+    } // namespace Detail
 
     expected<std::vector<Info>, WindowError> list() noexcept {
         const std::lock_guard lock{g_mutex};
@@ -179,6 +243,7 @@ namespace SFT::WindowManager::Gamepads {
                     info.charging = power == SDL_POWERSTATE_CHARGING;
                 } else if (const auto stick = g_joysticks.find(id); stick != g_joysticks.end()) {
                     SDL_Joystick *j = stick->second;
+                    info.device_class = class_of(SDL_GetJoystickType(j));
                     if (const char *name = SDL_GetJoystickName(j)) {
                         info.name = name;
                     }
@@ -192,6 +257,52 @@ namespace SFT::WindowManager::Gamepads {
                 }
                 out.push_back(std::move(info));
             }
+            for (const GameInputBackend::Device &device : GameInputBackend::devices()) {
+                Info info;
+                info.id = device.id;
+                info.name = device.name;
+                info.kind = device.kind;
+                info.vendor = device.vendor;
+                info.product = device.product;
+                info.mapped = true;
+                info.has_rumble = device.rumble;
+                info.has_trigger_rumble = device.trigger_rumble;
+                info.has_accelerometer = device.accelerometer;
+                info.has_gyroscope = device.gyroscope;
+                info.has_led = device.lighting_groups != 0;
+                const auto surfaces = GameInputBackend::touch_surfaces(device.id);
+                info.has_touchpad = std::any_of(surfaces.begin(), surfaces.end(),
+                                                [](const GameInputBackend::TouchSurfaceInfo &s) { return s.surface != TouchSurface::Touchscreen; });
+                if (const auto battery = GameInputBackend::battery(device.id)) {
+                    info.battery_percent = battery->percent;
+                    info.charging = battery->charging;
+                }
+                out.push_back(std::move(info));
+            }
+            // Raw controllers GameInput has and SDL does not (wheels, flight sticks, arcade sticks): SDL's listing wins where both have one.
+            std::set<std::pair<u16, u16>> sdl_ids;
+            for (const Info &listed : out) {
+                sdl_ids.insert({listed.vendor, listed.product});
+            }
+            for (const GameInputBackend::Controller &controller : GameInputBackend::controllers()) {
+                if (sdl_ids.contains({controller.vendor, controller.product})) {
+                    continue;
+                }
+                Info info;
+                info.id = controller.id;
+                info.name = controller.name;
+                info.vendor = controller.vendor;
+                info.product = controller.product;
+                info.mapped = false;
+                info.has_rumble = controller.rumble;
+                switch (controller.controller_class) {
+                    case GameInputBackend::ControllerClass::Wheel: info.device_class = DeviceClass::Wheel; break;
+                    case GameInputBackend::ControllerClass::FlightStick: info.device_class = DeviceClass::FlightStick; break;
+                    case GameInputBackend::ControllerClass::ArcadeStick: info.device_class = DeviceClass::ArcadeStick; break;
+                    default: info.device_class = DeviceClass::Other; break;
+                }
+                out.push_back(std::move(info));
+            }
         } catch (...) {
             return unexpected(WindowError{WindowErrorCode::OutOfMemory, "Out of memory listing gamepads."});
         }
@@ -199,6 +310,9 @@ namespace SFT::WindowManager::Gamepads {
     }
 
     std::optional<State> state(u32 id) noexcept {
+        if (GameInputBackend::owns(id)) {
+            return GameInputBackend::state(id);
+        }
         const std::lock_guard lock{g_mutex};
         const auto pad = pad_for(id);
         if (!pad) {
@@ -218,6 +332,9 @@ namespace SFT::WindowManager::Gamepads {
     }
 
     std::optional<RawState> raw_state(u32 id) noexcept {
+        if (GameInputBackend::owns(id)) {
+            return GameInputBackend::controller_state(id); // a gamepad is read through `state`; this is for wheels, sticks and the like
+        }
         const std::lock_guard lock{g_mutex};
         if (!ensure_started()) {
             return std::nullopt;
@@ -257,10 +374,23 @@ namespace SFT::WindowManager::Gamepads {
         }
         std::vector<Event> out;
         out.swap(g_events);
+        try {
+            for (const GameInputBackend::Change &change : GameInputBackend::take_changes()) {
+                if (change.pad) { // keyboards, mice and touch surfaces are not gamepad events
+                    out.push_back(Event{change.connected ? EventKind::Connected : EventKind::Disconnected, change.id});
+                }
+            }
+        } catch (...) {
+        }
         return out;
     }
 
     expected<void, WindowError> rumble(u32 id, f32 low_frequency, f32 high_frequency, u32 duration_ms) noexcept {
+        if (GameInputBackend::owns(id)) {
+            return GameInputBackend::rumble(id, low_frequency, high_frequency, -1.0f, -1.0f, duration_ms)
+                       ? expected<void, WindowError>{}
+                       : unexpected(WindowError{WindowErrorCode::Unsupported, "This gamepad cannot rumble."});
+        }
         const std::lock_guard lock{g_mutex};
         const auto pad = pad_for(id);
         if (!pad) {
@@ -270,15 +400,30 @@ namespace SFT::WindowManager::Gamepads {
     }
 
     expected<void, WindowError> rumble_triggers(u32 id, f32 left, f32 right, u32 duration_ms) noexcept {
-        const std::lock_guard lock{g_mutex};
-        const auto pad = pad_for(id);
-        if (!pad) {
-            return unexpected(pad.error());
+        expected<void, WindowError> done = unexpected(WindowError{WindowErrorCode::Unsupported, "This gamepad has no trigger motors."});
+        if (GameInputBackend::owns(id)) {
+            return GameInputBackend::rumble(id, -1.0f, -1.0f, left, right, duration_ms) ? expected<void, WindowError>{} : done;
         }
-        return result_of(SDL_RumbleGamepadTriggers(*pad, strength(left), strength(right), duration_ms), "This gamepad has no trigger motors.");
+        {
+            const std::lock_guard lock{g_mutex};
+            const auto pad = pad_for(id);
+            if (!pad) {
+                return unexpected(pad.error());
+            }
+            done = result_of(SDL_RumbleGamepadTriggers(*pad, strength(left), strength(right), duration_ms), "This gamepad has no trigger motors.");
+        }
+        // Steam Input drives the impulse triggers of a pad it owns when the virtual pad SDL sees has none. (Outside the lock: Steam asks SDL
+        // which pad it owns.)
+        if (!done && SteamInput::route_rumble(id, 0.0f, 0.0f, left, right, duration_ms)) {
+            return {};
+        }
+        return done;
     }
 
     expected<void, WindowError> set_led(u32 id, u8 red, u8 green, u8 blue) noexcept {
+        if (GameInputBackend::owns(id)) {
+            return unexpected(WindowError{WindowErrorCode::Unsupported, "This gamepad has no light."});
+        }
         const std::lock_guard lock{g_mutex};
         const auto pad = pad_for(id);
         if (!pad) {
@@ -288,6 +433,9 @@ namespace SFT::WindowManager::Gamepads {
     }
 
     expected<void, WindowError> set_player_index(u32 id, i32 player_index) noexcept {
+        if (GameInputBackend::owns(id)) {
+            return unexpected(WindowError{WindowErrorCode::Unsupported, "This gamepad has no player indicator."});
+        }
         const std::lock_guard lock{g_mutex};
         const auto pad = pad_for(id);
         if (!pad) {
@@ -297,6 +445,12 @@ namespace SFT::WindowManager::Gamepads {
     }
 
     expected<void, WindowError> set_sensor_enabled(u32 id, SensorKind sensor, bool enabled) noexcept {
+        if (GameInputBackend::owns(id)) {
+            // GameInput's sensors are always on; asking for one the pad has succeeds.
+            const auto device = GameInputBackend::device(id);
+            const bool has = device && (sensor == SensorKind::Accelerometer ? device->accelerometer : device->gyroscope);
+            return has || !enabled ? expected<void, WindowError>{} : unexpected(WindowError{WindowErrorCode::Unsupported, "This gamepad has no such sensor."});
+        }
         const std::lock_guard lock{g_mutex};
         const auto pad = pad_for(id);
         if (!pad) {
@@ -306,6 +460,12 @@ namespace SFT::WindowManager::Gamepads {
     }
 
     expected<std::array<f32, 3>, WindowError> sensor(u32 id, SensorKind kind) noexcept {
+        if (GameInputBackend::owns(id)) {
+            if (const auto data = GameInputBackend::sensor(id, kind)) {
+                return *data;
+            }
+            return unexpected(WindowError{WindowErrorCode::Unsupported, "This gamepad has no such sensor."});
+        }
         const std::lock_guard lock{g_mutex};
         const auto pad = pad_for(id);
         if (!pad) {

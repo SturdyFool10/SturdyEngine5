@@ -9,7 +9,7 @@
 use core::ffi::{c_char, c_void};
 
 pub const ABI_VERSION_MAJOR: u32 = 0;
-pub const ABI_VERSION_MINOR: u32 = 49;
+pub const ABI_VERSION_MINOR: u32 = 50;
 
 /// Matches `RHI::AccelerationStructureCopyMode`.
 pub type SturdyAccelerationStructureCopyMode = i32;
@@ -197,6 +197,26 @@ pub const STURDY_COMPOSITE_ALPHA_MODE_PREMULTIPLIED: SturdyCompositeAlphaMode = 
 pub const STURDY_COMPOSITE_ALPHA_MODE_POST_MULTIPLIED: SturdyCompositeAlphaMode = 3;
 pub const STURDY_COMPOSITE_ALPHA_MODE_INHERIT: SturdyCompositeAlphaMode = 4;
 
+pub type SturdyControllerBrand = i32;
+pub const STURDY_CONTROLLER_BRAND_UNKNOWN: SturdyControllerBrand = 0;
+pub const STURDY_CONTROLLER_BRAND_MICROSOFT: SturdyControllerBrand = 1;
+pub const STURDY_CONTROLLER_BRAND_SONY: SturdyControllerBrand = 2;
+pub const STURDY_CONTROLLER_BRAND_NINTENDO: SturdyControllerBrand = 3;
+pub const STURDY_CONTROLLER_BRAND_VALVE: SturdyControllerBrand = 4;
+pub const STURDY_CONTROLLER_BRAND_EIGHT_BIT_DO: SturdyControllerBrand = 5;
+pub const STURDY_CONTROLLER_BRAND_LOGITECH: SturdyControllerBrand = 6;
+pub const STURDY_CONTROLLER_BRAND_RAZER: SturdyControllerBrand = 7;
+pub const STURDY_CONTROLLER_BRAND_POWER_A: SturdyControllerBrand = 8;
+pub const STURDY_CONTROLLER_BRAND_HORI: SturdyControllerBrand = 9;
+pub const STURDY_CONTROLLER_BRAND_PDP: SturdyControllerBrand = 10;
+pub const STURDY_CONTROLLER_BRAND_MAD_CATZ: SturdyControllerBrand = 11;
+pub const STURDY_CONTROLLER_BRAND_THRUSTMASTER: SturdyControllerBrand = 12;
+pub const STURDY_CONTROLLER_BRAND_GOOGLE: SturdyControllerBrand = 13;
+pub const STURDY_CONTROLLER_BRAND_AMAZON: SturdyControllerBrand = 14;
+pub const STURDY_CONTROLLER_BRAND_GAMESIR: SturdyControllerBrand = 15;
+pub const STURDY_CONTROLLER_BRAND_HYPERKIN: SturdyControllerBrand = 16;
+pub const STURDY_CONTROLLER_BRAND_OTHER: SturdyControllerBrand = 17;
+
 pub type SturdyCullMode = i32;
 pub const STURDY_CULL_MODE_NONE: SturdyCullMode = 0;
 pub const STURDY_CULL_MODE_FRONT: SturdyCullMode = 1;
@@ -278,6 +298,12 @@ pub type SturdyEditKind = i32;
 pub const STURDY_EDIT_STANDALONE: SturdyEditKind = 0;
 pub const STURDY_EDIT_TYPING: SturdyEditKind = 1;
 pub const STURDY_EDIT_DELETION: SturdyEditKind = 2;
+
+/// Where the four face buttons put their labels: the bottom one is A on Xbox, Cross on PlayStation, B on Nintendo.
+pub type SturdyFaceLayout = i32;
+pub const STURDY_FACE_LAYOUT_XBOX: SturdyFaceLayout = 0;
+pub const STURDY_FACE_LAYOUT_PLAYSTATION: SturdyFaceLayout = 1;
+pub const STURDY_FACE_LAYOUT_NINTENDO: SturdyFaceLayout = 2;
 
 /// The scalar kinds a component field can have (since 0.35). These are what two languages must agree on to share a component's memory: a C `float`, a Rust `f32` and a C# `float` are all `STURDY_FIELD_F32`. Values never change.
 pub type SturdyFieldKind = i32;
@@ -391,6 +417,11 @@ pub const STURDY_GAMEPAD_AXIS_RIGHT_Y: SturdyGamepadAxis = 3;
 pub const STURDY_GAMEPAD_AXIS_LEFT_TRIGGER: SturdyGamepadAxis = 4;
 pub const STURDY_GAMEPAD_AXIS_RIGHT_TRIGGER: SturdyGamepadAxis = 5;
 
+pub type SturdyGamepadBackend = i32;
+pub const STURDY_GAMEPAD_BACKEND_SDL: SturdyGamepadBackend = 0;
+pub const STURDY_GAMEPAD_BACKEND_SDL_WITH_STEAM_INPUT: SturdyGamepadBackend = 1;
+pub const STURDY_GAMEPAD_BACKEND_GAME_INPUT: SturdyGamepadBackend = 2;
+
 /// The standard layout's buttons; bit `n` of `SturdyGamepadState::buttons` is the button with value `n`.
 pub type SturdyGamepadButton = i32;
 pub const STURDY_GAMEPAD_BUTTON_SOUTH: SturdyGamepadButton = 0;
@@ -425,9 +456,41 @@ pub const STURDY_GAMEPAD_CONNECTION_UNKNOWN: SturdyGamepadConnection = 0;
 pub const STURDY_GAMEPAD_CONNECTION_WIRED: SturdyGamepadConnection = 1;
 pub const STURDY_GAMEPAD_CONNECTION_WIRELESS: SturdyGamepadConnection = 2;
 
+/// What sort of controller a device is, for choosing how to present it.
+pub type SturdyGamepadDeviceClass = i32;
+pub const STURDY_GAMEPAD_CLASS_GAMEPAD: SturdyGamepadDeviceClass = 0;
+pub const STURDY_GAMEPAD_CLASS_WHEEL: SturdyGamepadDeviceClass = 1;
+pub const STURDY_GAMEPAD_CLASS_FLIGHT_STICK: SturdyGamepadDeviceClass = 2;
+pub const STURDY_GAMEPAD_CLASS_ARCADE_STICK: SturdyGamepadDeviceClass = 3;
+pub const STURDY_GAMEPAD_CLASS_THROTTLE: SturdyGamepadDeviceClass = 4;
+pub const STURDY_GAMEPAD_CLASS_GUITAR: SturdyGamepadDeviceClass = 5;
+pub const STURDY_GAMEPAD_CLASS_DRUM_KIT: SturdyGamepadDeviceClass = 6;
+pub const STURDY_GAMEPAD_CLASS_DANCE_PAD: SturdyGamepadDeviceClass = 7;
+pub const STURDY_GAMEPAD_CLASS_OTHER: SturdyGamepadDeviceClass = 8;
+
 pub type SturdyGamepadEventKind = i32;
 pub const STURDY_GAMEPAD_EVENT_CONNECTED: SturdyGamepadEventKind = 0;
 pub const STURDY_GAMEPAD_EVENT_DISCONNECTED: SturdyGamepadEventKind = 1;
+
+pub type SturdyGamepadFamily = i32;
+pub const STURDY_GAMEPAD_FAMILY_UNKNOWN: SturdyGamepadFamily = 0;
+pub const STURDY_GAMEPAD_FAMILY_XBOX: SturdyGamepadFamily = 1;
+pub const STURDY_GAMEPAD_FAMILY_PLAYSTATION: SturdyGamepadFamily = 2;
+pub const STURDY_GAMEPAD_FAMILY_NINTENDO: SturdyGamepadFamily = 3;
+pub const STURDY_GAMEPAD_FAMILY_STEAM: SturdyGamepadFamily = 4;
+pub const STURDY_GAMEPAD_FAMILY_GENERIC: SturdyGamepadFamily = 5;
+
+/// Where a haptic motor is.
+pub type SturdyGamepadHapticMotor = i32;
+pub const STURDY_GAMEPAD_HAPTIC_ALL: SturdyGamepadHapticMotor = 0;
+pub const STURDY_GAMEPAD_HAPTIC_LEFT_GRIP: SturdyGamepadHapticMotor = 1;
+pub const STURDY_GAMEPAD_HAPTIC_RIGHT_GRIP: SturdyGamepadHapticMotor = 2;
+pub const STURDY_GAMEPAD_HAPTIC_LEFT_TRIGGER: SturdyGamepadHapticMotor = 3;
+pub const STURDY_GAMEPAD_HAPTIC_RIGHT_TRIGGER: SturdyGamepadHapticMotor = 4;
+
+pub type SturdyGamepadHapticOutcome = i32;
+pub const STURDY_GAMEPAD_HAPTIC_OUTCOME_WAVEFORM: SturdyGamepadHapticOutcome = 0;
+pub const STURDY_GAMEPAD_HAPTIC_OUTCOME_RUMBLE: SturdyGamepadHapticOutcome = 1;
 
 pub type SturdyGamepadKind = i32;
 pub const STURDY_GAMEPAD_KIND_UNKNOWN: SturdyGamepadKind = 0;
@@ -444,15 +507,79 @@ pub const STURDY_GAMEPAD_KIND_JOYCON_PAIR: SturdyGamepadKind = 10;
 pub const STURDY_GAMEPAD_KIND_GAMECUBE: SturdyGamepadKind = 11;
 pub const STURDY_GAMEPAD_KIND_STEAM: SturdyGamepadKind = 12;
 
+/// What a face button is printed as, for on-screen prompts. The pad's buttons are positional: `SOUTH` is the bottom button.
+pub type SturdyGamepadLabel = i32;
+pub const STURDY_GAMEPAD_LABEL_UNKNOWN: SturdyGamepadLabel = 0;
+pub const STURDY_GAMEPAD_LABEL_A: SturdyGamepadLabel = 1;
+pub const STURDY_GAMEPAD_LABEL_B: SturdyGamepadLabel = 2;
+pub const STURDY_GAMEPAD_LABEL_X: SturdyGamepadLabel = 3;
+pub const STURDY_GAMEPAD_LABEL_Y: SturdyGamepadLabel = 4;
+pub const STURDY_GAMEPAD_LABEL_CROSS: SturdyGamepadLabel = 5;
+pub const STURDY_GAMEPAD_LABEL_CIRCLE: SturdyGamepadLabel = 6;
+pub const STURDY_GAMEPAD_LABEL_SQUARE: SturdyGamepadLabel = 7;
+pub const STURDY_GAMEPAD_LABEL_TRIANGLE: SturdyGamepadLabel = 8;
+
 pub type SturdyGamepadSensor = i32;
 pub const STURDY_GAMEPAD_SENSOR_ACCELEROMETER: SturdyGamepadSensor = 0;
 pub const STURDY_GAMEPAD_SENSOR_GYROSCOPE: SturdyGamepadSensor = 1;
+
+/// What a trigger does. The set is the DualSense's, the superset of what other pads can do.
+pub type SturdyGamepadTriggerEffectKind = i32;
+pub const STURDY_GAMEPAD_TRIGGER_EFFECT_OFF: SturdyGamepadTriggerEffectKind = 0;
+pub const STURDY_GAMEPAD_TRIGGER_EFFECT_FEEDBACK: SturdyGamepadTriggerEffectKind = 1;
+pub const STURDY_GAMEPAD_TRIGGER_EFFECT_WEAPON: SturdyGamepadTriggerEffectKind = 2;
+pub const STURDY_GAMEPAD_TRIGGER_EFFECT_VIBRATION: SturdyGamepadTriggerEffectKind = 3;
+pub const STURDY_GAMEPAD_TRIGGER_EFFECT_BOW: SturdyGamepadTriggerEffectKind = 4;
+pub const STURDY_GAMEPAD_TRIGGER_EFFECT_GALLOPING: SturdyGamepadTriggerEffectKind = 5;
+pub const STURDY_GAMEPAD_TRIGGER_EFFECT_MACHINE: SturdyGamepadTriggerEffectKind = 6;
+pub const STURDY_GAMEPAD_TRIGGER_EFFECT_MULTI_FEEDBACK: SturdyGamepadTriggerEffectKind = 7;
+pub const STURDY_GAMEPAD_TRIGGER_EFFECT_SLOPE: SturdyGamepadTriggerEffectKind = 8;
+pub const STURDY_GAMEPAD_TRIGGER_EFFECT_MULTI_VIBRATION: SturdyGamepadTriggerEffectKind = 9;
+
+/// How a trigger's output is provided, best first.
+pub type SturdyGamepadTriggerOutcome = i32;
+pub const STURDY_GAMEPAD_TRIGGER_OUTCOME_NATIVE: SturdyGamepadTriggerOutcome = 0;
+pub const STURDY_GAMEPAD_TRIGGER_OUTCOME_EMULATED_IMPULSE: SturdyGamepadTriggerOutcome = 1;
+pub const STURDY_GAMEPAD_TRIGGER_OUTCOME_EMULATED_BODY: SturdyGamepadTriggerOutcome = 2;
+pub const STURDY_GAMEPAD_TRIGGER_OUTCOME_SOFTWARE_ONLY: SturdyGamepadTriggerOutcome = 3;
+
+pub type SturdyGamepadTriggerSide = i32;
+pub const STURDY_GAMEPAD_TRIGGER_LEFT: SturdyGamepadTriggerSide = 0;
+pub const STURDY_GAMEPAD_TRIGGER_RIGHT: SturdyGamepadTriggerSide = 1;
+
+pub type SturdyGestureKind = i32;
+pub const STURDY_GESTURE_TAP: SturdyGestureKind = 0;
+pub const STURDY_GESTURE_LONG_PRESS: SturdyGestureKind = 1;
+pub const STURDY_GESTURE_PAN_BEGIN: SturdyGestureKind = 2;
+pub const STURDY_GESTURE_PAN: SturdyGestureKind = 3;
+pub const STURDY_GESTURE_PAN_END: SturdyGestureKind = 4;
+pub const STURDY_GESTURE_SWIPE: SturdyGestureKind = 5;
+pub const STURDY_GESTURE_PINCH: SturdyGestureKind = 6;
+pub const STURDY_GESTURE_ROTATE: SturdyGestureKind = 7;
+pub const STURDY_GESTURE_TWO_FINGER_TAP: SturdyGestureKind = 8;
 
 /// What kind of light a glTF file declared.
 pub type SturdyGltfLightKind = i32;
 pub const STURDY_GLTF_LIGHT_DIRECTIONAL: SturdyGltfLightKind = 0;
 pub const STURDY_GLTF_LIGHT_POINT: SturdyGltfLightKind = 1;
 pub const STURDY_GLTF_LIGHT_SPOT: SturdyGltfLightKind = 2;
+
+/// The button glyphs a pad's buttons are drawn with.
+pub type SturdyGlyphSet = i32;
+pub const STURDY_GLYPH_SET_GENERIC: SturdyGlyphSet = 0;
+pub const STURDY_GLYPH_SET_XBOX_360: SturdyGlyphSet = 1;
+pub const STURDY_GLYPH_SET_XBOX_ONE: SturdyGlyphSet = 2;
+pub const STURDY_GLYPH_SET_XBOX_SERIES: SturdyGlyphSet = 3;
+pub const STURDY_GLYPH_SET_PLAYSTATION_3: SturdyGlyphSet = 4;
+pub const STURDY_GLYPH_SET_PLAYSTATION_4: SturdyGlyphSet = 5;
+pub const STURDY_GLYPH_SET_PLAYSTATION_5: SturdyGlyphSet = 6;
+pub const STURDY_GLYPH_SET_SWITCH_PRO: SturdyGlyphSet = 7;
+pub const STURDY_GLYPH_SET_JOYCON: SturdyGlyphSet = 8;
+pub const STURDY_GLYPH_SET_GAMECUBE: SturdyGlyphSet = 9;
+pub const STURDY_GLYPH_SET_STEAM_CONTROLLER: SturdyGlyphSet = 10;
+pub const STURDY_GLYPH_SET_STEAM_DECK: SturdyGlyphSet = 11;
+pub const STURDY_GLYPH_SET_STADIA: SturdyGlyphSet = 12;
+pub const STURDY_GLYPH_SET_LUNA: SturdyGlyphSet = 13;
 
 /// A display's reported color gamut. Matches `RHI::HdrColorGamut`.
 pub type SturdyHdrColorGamut = i32;
@@ -500,9 +627,49 @@ pub const STURDY_HTTP_RESPONSE_HTML: SturdyHttpResponseKind = 1;
 pub const STURDY_HTTP_RESPONSE_JSON: SturdyHttpResponseKind = 2;
 pub const STURDY_HTTP_RESPONSE_REDIRECT: SturdyHttpResponseKind = 3;
 
+pub type SturdyIdentityConfidence = i32;
+pub const STURDY_IDENTITY_CONFIDENCE_GUESS: SturdyIdentityConfidence = 0;
+pub const STURDY_IDENTITY_CONFIDENCE_VENDOR: SturdyIdentityConfidence = 1;
+pub const STURDY_IDENTITY_CONFIDENCE_NAME: SturdyIdentityConfidence = 2;
+pub const STURDY_IDENTITY_CONFIDENCE_EXACT: SturdyIdentityConfidence = 3;
+
 pub type SturdyIndexFormat = i32;
 pub const STURDY_INDEX_FORMAT_UINT16: SturdyIndexFormat = 0;
 pub const STURDY_INDEX_FORMAT_UINT32: SturdyIndexFormat = 1;
+
+pub type SturdyInputActionKind = i32;
+pub const STURDY_INPUT_ACTION_BUTTON: SturdyInputActionKind = 0;
+pub const STURDY_INPUT_ACTION_AXIS_1D: SturdyInputActionKind = 1;
+pub const STURDY_INPUT_ACTION_AXIS_2D: SturdyInputActionKind = 2;
+
+pub type SturdyInputControlKind = i32;
+pub const STURDY_INPUT_CONTROL_NONE: SturdyInputControlKind = 0;
+pub const STURDY_INPUT_CONTROL_BUTTON: SturdyInputControlKind = 1;
+pub const STURDY_INPUT_CONTROL_AXIS: SturdyInputControlKind = 2;
+pub const STURDY_INPUT_CONTROL_RAW_BUTTON: SturdyInputControlKind = 3;
+pub const STURDY_INPUT_CONTROL_RAW_AXIS: SturdyInputControlKind = 4;
+pub const STURDY_INPUT_CONTROL_RAW_HAT: SturdyInputControlKind = 5;
+pub const STURDY_INPUT_CONTROL_TOUCHPAD_AXIS: SturdyInputControlKind = 6;
+
+pub type SturdyInputKind = i32;
+pub const STURDY_INPUT_KIND_NONE: SturdyInputKind = 0;
+pub const STURDY_INPUT_KIND_KEYBOARD: SturdyInputKind = 1;
+pub const STURDY_INPUT_KIND_MOUSE: SturdyInputKind = 2;
+pub const STURDY_INPUT_KIND_TOUCH: SturdyInputKind = 3;
+pub const STURDY_INPUT_KIND_PEN: SturdyInputKind = 4;
+pub const STURDY_INPUT_KIND_GAMEPAD: SturdyInputKind = 5;
+
+pub type SturdyInputScheme = i32;
+pub const STURDY_INPUT_SCHEME_NONE: SturdyInputScheme = 0;
+pub const STURDY_INPUT_SCHEME_KEYBOARD_MOUSE: SturdyInputScheme = 1;
+pub const STURDY_INPUT_SCHEME_TOUCH: SturdyInputScheme = 2;
+pub const STURDY_INPUT_SCHEME_GAMEPAD: SturdyInputScheme = 3;
+pub const STURDY_INPUT_SCHEME_MIXED: SturdyInputScheme = 4;
+
+/// Which service describes a device. SDL's keyboards and mice are the ones events name as their source; GameInput's are described in more detail and can be read raw, but their ids are GameInput's own (0x80000000 and up), so one physical keyboard can appear once from each.
+pub type SturdyInputSource = i32;
+pub const STURDY_INPUT_SOURCE_SDL: SturdyInputSource = 0;
+pub const STURDY_INPUT_SOURCE_GAME_INPUT: SturdyInputSource = 1;
 
 /// Why an operation failed.
 pub type SturdyIoError = i32;
@@ -521,6 +688,25 @@ pub const STURDY_IO_CLOSED: SturdyIoError = 11;
 pub const STURDY_IO_TLS_FAILURE: SturdyIoError = 12;
 pub const STURDY_IO_LIMIT_EXCEEDED: SturdyIoError = 13;
 pub const STURDY_IO_PROTOCOL_ERROR: SturdyIoError = 14;
+
+pub type SturdyKeyModifier = i32;
+pub const STURDY_KEY_MOD_NONE: SturdyKeyModifier = 0;
+pub const STURDY_KEY_MOD_SHIFT: SturdyKeyModifier = 1;
+pub const STURDY_KEY_MOD_CONTROL: SturdyKeyModifier = 2;
+pub const STURDY_KEY_MOD_ALT: SturdyKeyModifier = 4;
+pub const STURDY_KEY_MOD_SUPER: SturdyKeyModifier = 8;
+pub const STURDY_KEY_MOD_CAPS_LOCK: SturdyKeyModifier = 16;
+pub const STURDY_KEY_MOD_NUM_LOCK: SturdyKeyModifier = 32;
+pub const STURDY_KEY_MOD_SHIFT_LEFT: SturdyKeyModifier = 64;
+pub const STURDY_KEY_MOD_SHIFT_RIGHT: SturdyKeyModifier = 128;
+pub const STURDY_KEY_MOD_CONTROL_LEFT: SturdyKeyModifier = 256;
+pub const STURDY_KEY_MOD_CONTROL_RIGHT: SturdyKeyModifier = 512;
+pub const STURDY_KEY_MOD_ALT_LEFT: SturdyKeyModifier = 1024;
+pub const STURDY_KEY_MOD_ALT_RIGHT: SturdyKeyModifier = 2048;
+pub const STURDY_KEY_MOD_SUPER_LEFT: SturdyKeyModifier = 4096;
+pub const STURDY_KEY_MOD_SUPER_RIGHT: SturdyKeyModifier = 8192;
+pub const STURDY_KEY_MOD_ALT_GR: SturdyKeyModifier = 16384;
+pub const STURDY_KEY_MOD_SCROLL_LOCK: SturdyKeyModifier = 32768;
 
 /// Presentation latency policy. Matches `Core::LatencyMode`.
 pub type SturdyLatencyMode = i32;
@@ -618,6 +804,12 @@ pub const STURDY_MOUSE_BUTTON_MIDDLE: SturdyMouseButton = 2;
 pub const STURDY_MOUSE_BUTTON_RIGHT: SturdyMouseButton = 3;
 pub const STURDY_MOUSE_BUTTON_EXTRA1: SturdyMouseButton = 4;
 pub const STURDY_MOUSE_BUTTON_EXTRA2: SturdyMouseButton = 5;
+
+/// Where this tick's mouse events came from: the system turns a touch or a pen into mouse events, and a handler that reads touches itself wants to ignore those.
+pub type SturdyMouseOrigin = i32;
+pub const STURDY_MOUSE_ORIGIN_HARDWARE: SturdyMouseOrigin = 0;
+pub const STURDY_MOUSE_ORIGIN_TOUCH: SturdyMouseOrigin = 1;
+pub const STURDY_MOUSE_ORIGIN_PEN: SturdyMouseOrigin = 2;
 
 /// Element type for `sturdy_par_sort`.
 pub type SturdyNumericType = i32;
@@ -996,6 +1188,12 @@ pub const STURDY_TONE_MAPPING_EXPONENTIAL: SturdyToneMapping = 2;
 pub const STURDY_TONE_MAPPING_AGX: SturdyToneMapping = 3;
 pub const STURDY_TONE_MAPPING_HERMITE_SPLINE: SturdyToneMapping = 4;
 pub const STURDY_TONE_MAPPING_PSYCHO_V: SturdyToneMapping = 5;
+
+pub type SturdyTouchSurface = i32;
+pub const STURDY_TOUCH_SURFACE_UNKNOWN: SturdyTouchSurface = 0;
+pub const STURDY_TOUCH_SURFACE_TOUCHSCREEN: SturdyTouchSurface = 1;
+pub const STURDY_TOUCH_SURFACE_TRACKPAD_ABSOLUTE: SturdyTouchSurface = 2;
+pub const STURDY_TOUCH_SURFACE_TRACKPAD_RELATIVE: SturdyTouchSurface = 3;
 
 pub type SturdyTraceDetail = i32;
 pub const STURDY_TRACE_DETAIL_OFF: SturdyTraceDetail = 0;
@@ -3835,6 +4033,29 @@ const _: () = assert!(core::mem::offset_of!(SturdyFullscreenTarget, display_id) 
 const _: () = assert!(core::mem::offset_of!(SturdyFullscreenTarget, has_mode) == 8);
 const _: () = assert!(core::mem::offset_of!(SturdyFullscreenTarget, mode) == 12);
 
+/// Windows GameInput, the engine's own backend for Xbox-class pads (impulse triggers, Guide and Share buttons, background input): whether it is running, and which GameInput API version (1 to 4) the engine was built against (0 when the build has none). Pads it serves have ids of 0x80000000 and up and work with every `sturdy_gamepad_*` function; where GameInput and SDL both see a pad it is listed once, as GameInput's.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyGameInputStatus {
+    pub struct_size: u32,
+    pub built: u8,
+    pub running: u8,
+    pub api_version: u32,
+    pub pad_count: u32,
+}
+impl Default for SturdyGameInputStatus {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyGameInputStatus>() == 16 && core::mem::align_of::<SturdyGameInputStatus>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyGameInputStatus, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyGameInputStatus, built) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyGameInputStatus, running) == 5);
+const _: () = assert!(core::mem::offset_of!(SturdyGameInputStatus, api_version) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyGameInputStatus, pad_count) == 12);
+
 /// Callbacks implementing your application, mirroring the C++ `Engine::GameLogic` interface.
 ///
 /// Every callback may be null; a null callback behaves as a no-op that neither fails nor renders. `user_data` is passed back to each callback untouched and is never interpreted by the engine.
@@ -3891,6 +4112,67 @@ const _: () = assert!(core::mem::offset_of!(SturdyGameModule, contributes_scene)
 const _: () = assert!(core::mem::offset_of!(SturdyGameModule, reserved) == 25);
 const _: () = assert!(core::mem::offset_of!(SturdyGameModule, logic) == 32);
 
+/// What a pad has. Read with `sturdy_gamepad_capabilities`.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyGamepadCapabilities {
+    pub struct_size: u32,
+    pub family: i32,
+    pub kind: i32,
+    pub buttons_present: u32,
+    pub rumble: u8,
+    pub trigger_rumble: u8,
+    pub adaptive_triggers: u8,
+    pub hd_haptics: u8,
+    pub rgb_led: u8,
+    pub mono_led: u8,
+    pub player_led: u8,
+    pub mic_led: u8,
+    pub accelerometer: u8,
+    pub gyroscope: u8,
+    pub battery: u8,
+    pub wireless: u8,
+    pub steam_input: u8,
+    pub player_led_count: u32,
+    pub touchpad_count: u32,
+    pub touchpad_fingers: u32,
+    pub firmware: u32,
+    pub backend: i32,
+    pub lighting_groups: u32,
+    pub haptic_motors: u32,
+}
+impl Default for SturdyGamepadCapabilities {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyGamepadCapabilities>() == 60 && core::mem::align_of::<SturdyGamepadCapabilities>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadCapabilities, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadCapabilities, family) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadCapabilities, kind) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadCapabilities, buttons_present) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadCapabilities, rumble) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadCapabilities, trigger_rumble) == 17);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadCapabilities, adaptive_triggers) == 18);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadCapabilities, hd_haptics) == 19);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadCapabilities, rgb_led) == 20);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadCapabilities, mono_led) == 21);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadCapabilities, player_led) == 22);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadCapabilities, mic_led) == 23);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadCapabilities, accelerometer) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadCapabilities, gyroscope) == 25);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadCapabilities, battery) == 26);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadCapabilities, wireless) == 27);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadCapabilities, steam_input) == 28);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadCapabilities, player_led_count) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadCapabilities, touchpad_count) == 36);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadCapabilities, touchpad_fingers) == 40);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadCapabilities, firmware) == 44);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadCapabilities, backend) == 48);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadCapabilities, lighting_groups) == 52);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadCapabilities, haptic_motors) == 56);
+
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct SturdyGamepadEvent {
@@ -3929,6 +4211,96 @@ const _: () = assert!(core::mem::offset_of!(SturdyGamepadFrame, buttons) == 4);
 const _: () = assert!(core::mem::offset_of!(SturdyGamepadFrame, pressed_this_tick) == 8);
 const _: () = assert!(core::mem::offset_of!(SturdyGamepadFrame, released_this_tick) == 12);
 const _: () = assert!(core::mem::offset_of!(SturdyGamepadFrame, axes) == 16);
+
+/// One finger on a pad's touchpad; x and y are 0..1 across it, (0, 0) at the top left.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyGamepadTouchFinger {
+    pub down: u8,
+    pub x: f32,
+    pub y: f32,
+    pub pressure: f32,
+}
+impl Default for SturdyGamepadTouchFinger {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyGamepadTouchFinger>() == 16 && core::mem::align_of::<SturdyGamepadTouchFinger>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadTouchFinger, down) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadTouchFinger, x) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadTouchFinger, y) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadTouchFinger, pressure) == 12);
+
+/// A gamepad frame with its modern state: touchpad fingers (the first touchpad, up to two), motion, capabilities.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyGamepadFrameEx {
+    pub struct_size: u32,
+    pub base: SturdyGamepadFrame,
+    pub family: i32,
+    pub has_motion: u8,
+    pub touch_count: u32,
+    pub touch: [SturdyGamepadTouchFinger; 2],
+    pub gyro: [f32; 3],
+    pub accel: [f32; 3],
+    pub orientation: [f32; 4],
+    pub aim: [f32; 2],
+}
+impl Default for SturdyGamepadFrameEx {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyGamepadFrameEx>() == 136 && core::mem::align_of::<SturdyGamepadFrameEx>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadFrameEx, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadFrameEx, base) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadFrameEx, family) == 44);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadFrameEx, has_motion) == 48);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadFrameEx, touch_count) == 52);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadFrameEx, touch) == 56);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadFrameEx, gyro) == 88);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadFrameEx, accel) == 100);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadFrameEx, orientation) == 112);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadFrameEx, aim) == 128);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyGamepadIdentity {
+    pub struct_size: u32,
+    pub brand: i32,
+    pub glyphs: i32,
+    pub family: i32,
+    pub layout: i32,
+    pub confidence: i32,
+    pub vendor: u16,
+    pub product: u16,
+    pub emulates: u8,
+    pub brand_name: [c_char; 32],
+    pub model: [c_char; 64],
+    pub reason: [c_char; 160],
+}
+impl Default for SturdyGamepadIdentity {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyGamepadIdentity>() == 288 && core::mem::align_of::<SturdyGamepadIdentity>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadIdentity, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadIdentity, brand) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadIdentity, glyphs) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadIdentity, family) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadIdentity, layout) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadIdentity, confidence) == 20);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadIdentity, vendor) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadIdentity, product) == 26);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadIdentity, emulates) == 28);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadIdentity, brand_name) == 29);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadIdentity, model) == 61);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadIdentity, reason) == 125);
 
 /// One connected device. Read with `sturdy_gamepad_get`; the name comes from `sturdy_gamepad_name`.
 #[repr(C)]
@@ -3992,6 +4364,137 @@ const _: () = assert!(core::mem::size_of::<SturdyGamepadState>() == 32 && core::
 const _: () = assert!(core::mem::offset_of!(SturdyGamepadState, struct_size) == 0);
 const _: () = assert!(core::mem::offset_of!(SturdyGamepadState, buttons) == 4);
 const _: () = assert!(core::mem::offset_of!(SturdyGamepadState, axes) == 8);
+
+/// A trigger feel. Positions are 0 (released) to 1 (fully pulled), strengths and amplitudes 0 to 1, frequencies in Hz; they are rounded to what the hardware can do (ten positions and eight strengths on a DualSense). Start from `sturdy_gamepad_trigger_effect_init`.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyGamepadTriggerEffect {
+    pub struct_size: u32,
+    pub kind: i32,
+    pub position: f32,
+    pub end_position: f32,
+    pub strength: f32,
+    pub start_strength: f32,
+    pub snap_strength: f32,
+    pub amplitude: f32,
+    pub frequency: f32,
+    pub period: f32,
+    pub first_foot: f32,
+    pub second_foot: f32,
+    pub strengths: [f32; 10],
+    pub amplitudes: [f32; 10],
+}
+impl Default for SturdyGamepadTriggerEffect {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyGamepadTriggerEffect>() == 128 && core::mem::align_of::<SturdyGamepadTriggerEffect>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadTriggerEffect, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadTriggerEffect, kind) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadTriggerEffect, position) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadTriggerEffect, end_position) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadTriggerEffect, strength) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadTriggerEffect, start_strength) == 20);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadTriggerEffect, snap_strength) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadTriggerEffect, amplitude) == 28);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadTriggerEffect, frequency) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadTriggerEffect, period) == 36);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadTriggerEffect, first_foot) == 40);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadTriggerEffect, second_foot) == 44);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadTriggerEffect, strengths) == 48);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadTriggerEffect, amplitudes) == 88);
+
+/// What an effect feels like at one pull (0..1) and time (seconds since it started), computed in software: the same on every pad.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyGamepadTriggerSample {
+    pub resistance: f32,
+    pub vibration: f32,
+    pub vibration_hz: f32,
+    pub past_break: u8,
+}
+impl Default for SturdyGamepadTriggerSample {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyGamepadTriggerSample>() == 16 && core::mem::align_of::<SturdyGamepadTriggerSample>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadTriggerSample, resistance) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadTriggerSample, vibration) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadTriggerSample, vibration_hz) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyGamepadTriggerSample, past_break) == 12);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyGesture {
+    pub kind: i32,
+    pub x: f32,
+    pub y: f32,
+    pub dx: f32,
+    pub dy: f32,
+    pub vx: f32,
+    pub vy: f32,
+    pub scale: f32,
+    pub scale_delta: f32,
+    pub rotation: f32,
+    pub rotation_delta: f32,
+    pub taps: u32,
+    pub fingers: u32,
+}
+impl Default for SturdyGesture {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyGesture>() == 52 && core::mem::align_of::<SturdyGesture>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyGesture, kind) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyGesture, x) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyGesture, y) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyGesture, dx) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyGesture, dy) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyGesture, vx) == 20);
+const _: () = assert!(core::mem::offset_of!(SturdyGesture, vy) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyGesture, scale) == 28);
+const _: () = assert!(core::mem::offset_of!(SturdyGesture, scale_delta) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyGesture, rotation) == 36);
+const _: () = assert!(core::mem::offset_of!(SturdyGesture, rotation_delta) == 40);
+const _: () = assert!(core::mem::offset_of!(SturdyGesture, taps) == 44);
+const _: () = assert!(core::mem::offset_of!(SturdyGesture, fingers) == 48);
+
+/// Tuning for the recognizer; start from `sturdy_gesture_config_init`.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyGestureConfig {
+    pub struct_size: u32,
+    pub tap_max_distance: f32,
+    pub tap_max_seconds: f32,
+    pub multi_tap_seconds: f32,
+    pub multi_tap_distance: f32,
+    pub long_press_seconds: f32,
+    pub pan_start_distance: f32,
+    pub swipe_min_speed: f32,
+    pub rotate_threshold: f32,
+}
+impl Default for SturdyGestureConfig {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyGestureConfig>() == 36 && core::mem::align_of::<SturdyGestureConfig>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyGestureConfig, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyGestureConfig, tap_max_distance) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyGestureConfig, tap_max_seconds) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyGestureConfig, multi_tap_seconds) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyGestureConfig, multi_tap_distance) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyGestureConfig, long_press_seconds) == 20);
+const _: () = assert!(core::mem::offset_of!(SturdyGestureConfig, pan_start_distance) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyGestureConfig, swipe_min_speed) == 28);
+const _: () = assert!(core::mem::offset_of!(SturdyGestureConfig, rotate_threshold) == 32);
 
 /// A pipeline barrier with no specific resource — orders every matching access before/after it.
 #[repr(C)]
@@ -4510,6 +5013,280 @@ impl Default for SturdyIndentStyle {
 const _: () = assert!(core::mem::size_of::<SturdyIndentStyle>() == 16 && core::mem::align_of::<SturdyIndentStyle>() == 8);
 const _: () = assert!(core::mem::offset_of!(SturdyIndentStyle, tabs) == 0);
 const _: () = assert!(core::mem::offset_of!(SturdyIndentStyle, width) == 8);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyInputActionMap {
+    pub token: u64,
+}
+impl Default for SturdyInputActionMap {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyInputActionMap>() == 8 && core::mem::align_of::<SturdyInputActionMap>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyInputActionMap, token) == 0);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyInputActionState {
+    pub down: u8,
+    pub just_pressed: u8,
+    pub just_released: u8,
+    pub value: f32,
+    pub x: f32,
+    pub y: f32,
+    pub held_seconds: f32,
+    pub last_device: u32,
+}
+impl Default for SturdyInputActionState {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyInputActionState>() == 24 && core::mem::align_of::<SturdyInputActionState>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyInputActionState, down) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyInputActionState, just_pressed) == 1);
+const _: () = assert!(core::mem::offset_of!(SturdyInputActionState, just_released) == 2);
+const _: () = assert!(core::mem::offset_of!(SturdyInputActionState, value) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyInputActionState, x) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyInputActionState, y) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyInputActionState, held_seconds) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyInputActionState, last_device) == 20);
+
+/// One physical control bound to an action. Start from `sturdy_input_binding_init`.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyInputBinding {
+    pub struct_size: u32,
+    pub control_kind: i32,
+    pub index: u32,
+    pub direction: u32,
+    pub half: i32,
+    pub invert: u8,
+    pub range_min: f32,
+    pub range_max: f32,
+    pub device: u32,
+    pub family: i32,
+    pub scale: f32,
+    pub axis: u32,
+}
+impl Default for SturdyInputBinding {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyInputBinding>() == 48 && core::mem::align_of::<SturdyInputBinding>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyInputBinding, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyInputBinding, control_kind) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyInputBinding, index) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyInputBinding, direction) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyInputBinding, half) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyInputBinding, invert) == 20);
+const _: () = assert!(core::mem::offset_of!(SturdyInputBinding, range_min) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyInputBinding, range_max) == 28);
+const _: () = assert!(core::mem::offset_of!(SturdyInputBinding, device) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyInputBinding, family) == 36);
+const _: () = assert!(core::mem::offset_of!(SturdyInputBinding, scale) == 40);
+const _: () = assert!(core::mem::offset_of!(SturdyInputBinding, axis) == 44);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyInputHardware {
+    pub struct_size: u32,
+    pub keyboard_count: u32,
+    pub mouse_count: u32,
+    pub touch_device_count: u32,
+    pub gamepad_count: u32,
+    pub has_keyboard: u8,
+    pub has_mouse: u8,
+    pub has_touchscreen: u8,
+    pub has_trackpad: u8,
+    pub has_gamepad: u8,
+    pub has_motion_gamepad: u8,
+    pub has_screen_keyboard: u8,
+    pub windowing_ready: u8,
+    pub scheme: i32,
+}
+impl Default for SturdyInputHardware {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyInputHardware>() == 32 && core::mem::align_of::<SturdyInputHardware>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyInputHardware, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyInputHardware, keyboard_count) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyInputHardware, mouse_count) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyInputHardware, touch_device_count) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyInputHardware, gamepad_count) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyInputHardware, has_keyboard) == 20);
+const _: () = assert!(core::mem::offset_of!(SturdyInputHardware, has_mouse) == 21);
+const _: () = assert!(core::mem::offset_of!(SturdyInputHardware, has_touchscreen) == 22);
+const _: () = assert!(core::mem::offset_of!(SturdyInputHardware, has_trackpad) == 23);
+const _: () = assert!(core::mem::offset_of!(SturdyInputHardware, has_gamepad) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyInputHardware, has_motion_gamepad) == 25);
+const _: () = assert!(core::mem::offset_of!(SturdyInputHardware, has_screen_keyboard) == 26);
+const _: () = assert!(core::mem::offset_of!(SturdyInputHardware, windowing_ready) == 27);
+const _: () = assert!(core::mem::offset_of!(SturdyInputHardware, scheme) == 28);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyInputKeyboardInfo {
+    pub id: u32,
+    pub name: [c_char; 128],
+    pub source: i32,
+    pub key_count: u32,
+    pub function_key_count: u32,
+    pub max_simultaneous_keys: u32,
+    pub layout_kind: i32,
+    pub vendor: u16,
+    pub product: u16,
+}
+impl Default for SturdyInputKeyboardInfo {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyInputKeyboardInfo>() == 156 && core::mem::align_of::<SturdyInputKeyboardInfo>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyInputKeyboardInfo, id) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyInputKeyboardInfo, name) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyInputKeyboardInfo, source) == 132);
+const _: () = assert!(core::mem::offset_of!(SturdyInputKeyboardInfo, key_count) == 136);
+const _: () = assert!(core::mem::offset_of!(SturdyInputKeyboardInfo, function_key_count) == 140);
+const _: () = assert!(core::mem::offset_of!(SturdyInputKeyboardInfo, max_simultaneous_keys) == 144);
+const _: () = assert!(core::mem::offset_of!(SturdyInputKeyboardInfo, layout_kind) == 148);
+const _: () = assert!(core::mem::offset_of!(SturdyInputKeyboardInfo, vendor) == 152);
+const _: () = assert!(core::mem::offset_of!(SturdyInputKeyboardInfo, product) == 154);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyInputLast {
+    pub struct_size: u32,
+    pub kind: i32,
+    pub device: u32,
+    pub serial: u64,
+    pub changed_this_tick: u8,
+    pub mouse_origin: i32,
+    pub last_keyboard: u32,
+    pub last_mouse: u32,
+    pub glyphs: i32,
+    pub brand: i32,
+    pub layout: i32,
+    pub family: i32,
+}
+impl Default for SturdyInputLast {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyInputLast>() == 56 && core::mem::align_of::<SturdyInputLast>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyInputLast, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyInputLast, kind) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyInputLast, device) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyInputLast, serial) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyInputLast, changed_this_tick) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyInputLast, mouse_origin) == 28);
+const _: () = assert!(core::mem::offset_of!(SturdyInputLast, last_keyboard) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyInputLast, last_mouse) == 36);
+const _: () = assert!(core::mem::offset_of!(SturdyInputLast, glyphs) == 40);
+const _: () = assert!(core::mem::offset_of!(SturdyInputLast, brand) == 44);
+const _: () = assert!(core::mem::offset_of!(SturdyInputLast, layout) == 48);
+const _: () = assert!(core::mem::offset_of!(SturdyInputLast, family) == 52);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyInputMouseInfo {
+    pub id: u32,
+    pub name: [c_char; 128],
+    pub source: i32,
+    pub button_count: u32,
+    pub sample_rate_hz: u32,
+    pub has_wheel_x: u8,
+    pub has_wheel_y: u8,
+    pub vendor: u16,
+    pub product: u16,
+}
+impl Default for SturdyInputMouseInfo {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyInputMouseInfo>() == 152 && core::mem::align_of::<SturdyInputMouseInfo>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyInputMouseInfo, id) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyInputMouseInfo, name) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyInputMouseInfo, source) == 132);
+const _: () = assert!(core::mem::offset_of!(SturdyInputMouseInfo, button_count) == 136);
+const _: () = assert!(core::mem::offset_of!(SturdyInputMouseInfo, sample_rate_hz) == 140);
+const _: () = assert!(core::mem::offset_of!(SturdyInputMouseInfo, has_wheel_x) == 144);
+const _: () = assert!(core::mem::offset_of!(SturdyInputMouseInfo, has_wheel_y) == 145);
+const _: () = assert!(core::mem::offset_of!(SturdyInputMouseInfo, vendor) == 146);
+const _: () = assert!(core::mem::offset_of!(SturdyInputMouseInfo, product) == 148);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyInputTouchDeviceInfo {
+    pub id: u64,
+    pub surface: i32,
+    pub fingers: u32,
+    pub name: [c_char; 128],
+    pub source: i32,
+    pub max_contacts: u32,
+    pub width: u32,
+    pub height: u32,
+    pub surface_index: u32,
+}
+impl Default for SturdyInputTouchDeviceInfo {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyInputTouchDeviceInfo>() == 168 && core::mem::align_of::<SturdyInputTouchDeviceInfo>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyInputTouchDeviceInfo, id) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyInputTouchDeviceInfo, surface) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyInputTouchDeviceInfo, fingers) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyInputTouchDeviceInfo, name) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyInputTouchDeviceInfo, source) == 144);
+const _: () = assert!(core::mem::offset_of!(SturdyInputTouchDeviceInfo, max_contacts) == 148);
+const _: () = assert!(core::mem::offset_of!(SturdyInputTouchDeviceInfo, width) == 152);
+const _: () = assert!(core::mem::offset_of!(SturdyInputTouchDeviceInfo, height) == 156);
+const _: () = assert!(core::mem::offset_of!(SturdyInputTouchDeviceInfo, surface_index) == 160);
+
+/// One key press, release or repeat this tick, with the modifiers at that moment.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyKeyEvent {
+    pub key_code: i32,
+    pub key: i32,
+    pub scancode: i32,
+    pub modifiers: u32,
+    pub pressed: u8,
+    pub repeat: u8,
+    pub device: u32,
+    pub timestamp_ns: u64,
+}
+impl Default for SturdyKeyEvent {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyKeyEvent>() == 32 && core::mem::align_of::<SturdyKeyEvent>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyKeyEvent, key_code) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyKeyEvent, key) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyKeyEvent, scancode) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyKeyEvent, modifiers) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyKeyEvent, pressed) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyKeyEvent, repeat) == 17);
+const _: () = assert!(core::mem::offset_of!(SturdyKeyEvent, device) == 20);
+const _: () = assert!(core::mem::offset_of!(SturdyKeyEvent, timestamp_ns) == 24);
 
 /// A name/value pair (HTTP headers, environment variables). Both strings are null-terminated.
 #[repr(C)]
@@ -6222,6 +6999,50 @@ const _: () = assert!(core::mem::offset_of!(SturdyRasterizationState, depth_bias
 const _: () = assert!(core::mem::offset_of!(SturdyRasterizationState, depth_bias_clamp) == 24);
 const _: () = assert!(core::mem::offset_of!(SturdyRasterizationState, line_width) == 28);
 
+/// A key held down on a GameInput keyboard, raw.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyRawKey {
+    pub scan_code: u32,
+    pub code_point: u32,
+    pub virtual_key: u8,
+    pub dead_key: u8,
+}
+impl Default for SturdyRawKey {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyRawKey>() == 12 && core::mem::align_of::<SturdyRawKey>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyRawKey, scan_code) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyRawKey, code_point) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyRawKey, virtual_key) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyRawKey, dead_key) == 9);
+
+/// What a GameInput mouse did since the last call, raw and unaccelerated.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyRawMouseSample {
+    pub buttons: u32,
+    pub delta_x: i64,
+    pub delta_y: i64,
+    pub wheel_x: i64,
+    pub wheel_y: i64,
+}
+impl Default for SturdyRawMouseSample {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyRawMouseSample>() == 40 && core::mem::align_of::<SturdyRawMouseSample>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyRawMouseSample, buttons) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyRawMouseSample, delta_x) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyRawMouseSample, delta_y) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyRawMouseSample, wheel_x) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyRawMouseSample, wheel_y) == 32);
+
 /// Handle to a ray tracing pipeline.
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -7502,6 +8323,24 @@ const _: () = assert!(core::mem::offset_of!(SturdyStaticFilesOptions, spa_fallba
 const _: () = assert!(core::mem::offset_of!(SturdyStaticFilesOptions, mime_types) == 40);
 const _: () = assert!(core::mem::offset_of!(SturdyStaticFilesOptions, mime_type_count) == 48);
 
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdySteamController {
+    pub handle: u64,
+    pub input_type: u32,
+    pub gamepad_index: i32,
+}
+impl Default for SturdySteamController {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdySteamController>() == 16 && core::mem::align_of::<SturdySteamController>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdySteamController, handle) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdySteamController, input_type) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdySteamController, gamepad_index) == 12);
+
 /// Identifies the render surface (window) a frame is being produced for.
 ///
 /// Opaque and informational in this ABI version: use it to tell surfaces apart across callbacks when an application has multiple windows. It carries no lifetime of its own.
@@ -7975,6 +8814,45 @@ const _: () = assert!(core::mem::offset_of!(SturdyTouchPoint, down) == 44);
 const _: () = assert!(core::mem::offset_of!(SturdyTouchPoint, just_pressed) == 45);
 const _: () = assert!(core::mem::offset_of!(SturdyTouchPoint, just_released) == 46);
 const _: () = assert!(core::mem::offset_of!(SturdyTouchPoint, cancelled) == 47);
+
+/// A finger with the surface it is on.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyTouchPointEx {
+    pub window: u64,
+    pub device: u64,
+    pub finger: u64,
+    pub x: f32,
+    pub y: f32,
+    pub dx: f32,
+    pub dy: f32,
+    pub pressure: f32,
+    pub down: u8,
+    pub just_pressed: u8,
+    pub just_released: u8,
+    pub cancelled: u8,
+    pub surface: i32,
+}
+impl Default for SturdyTouchPointEx {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyTouchPointEx>() == 56 && core::mem::align_of::<SturdyTouchPointEx>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyTouchPointEx, window) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyTouchPointEx, device) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyTouchPointEx, finger) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyTouchPointEx, x) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyTouchPointEx, y) == 28);
+const _: () = assert!(core::mem::offset_of!(SturdyTouchPointEx, dx) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyTouchPointEx, dy) == 36);
+const _: () = assert!(core::mem::offset_of!(SturdyTouchPointEx, pressure) == 40);
+const _: () = assert!(core::mem::offset_of!(SturdyTouchPointEx, down) == 44);
+const _: () = assert!(core::mem::offset_of!(SturdyTouchPointEx, just_pressed) == 45);
+const _: () = assert!(core::mem::offset_of!(SturdyTouchPointEx, just_released) == 46);
+const _: () = assert!(core::mem::offset_of!(SturdyTouchPointEx, cancelled) == 47);
+const _: () = assert!(core::mem::offset_of!(SturdyTouchPointEx, surface) == 48);
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -10102,27 +10980,69 @@ unsafe extern "C" {
     pub fn sturdy_fs_size(path: *const c_char, out_op: *mut SturdyAsyncOp) -> i32;
     /// Creates or replaces the file with `data`, or appends to it.
     pub fn sturdy_fs_write_file(path: *const c_char, data: *const u8, size: u64, append: u8, out_op: *mut SturdyAsyncOp) -> i32;
+    /// Adds a whole mapping database (`gamecontrollerdb.txt`, one mapping per line) for pads connected now or later.
+    pub fn sturdy_gamepad_add_mappings(database_text: *const c_char, out_added: *mut u32) -> i32;
+    pub fn sturdy_gamepad_axis_name(kind: i32, axis: i32, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    pub fn sturdy_gamepad_button_label(kind: i32, button: i32, out_label: *mut i32) -> i32;
+    /// "A", "Cross", "Share", "L1", "LB", ... for a button or axis on a pad of this kind.
+    pub fn sturdy_gamepad_button_name(kind: i32, button: i32, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    pub fn sturdy_gamepad_capabilities(id: u32, out_capabilities: *mut SturdyGamepadCapabilities) -> i32;
     /// How many devices are connected (also starts the joystick subsystem on first use).
     pub fn sturdy_gamepad_count(out_count: *mut u32) -> i32;
+    pub fn sturdy_gamepad_device_class(id: u32, out_class: *mut i32) -> i32;
+    pub fn sturdy_gamepad_game_input_status(out_status: *mut SturdyGameInputStatus) -> i32;
     pub fn sturdy_gamepad_get(index: u32, out_info: *mut SturdyGamepadInfo) -> i32;
+    pub fn sturdy_gamepad_glyph_axis_id(glyphs: i32, axis: i32, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    /// A stable name for one glyph of a set, to look an asset up by: "playstation_5/cross", "xbox_series/a", "switch_pro/b", "steam_deck/l4".
+    pub fn sturdy_gamepad_glyph_button_id(glyphs: i32, button: i32, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    pub fn sturdy_gamepad_glyph_set_name(glyphs: i32, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    pub fn sturdy_gamepad_guid(id: u32, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    /// The closest match for a pad described by its ids, name and kind, with no device needed (`name` may be null).
+    pub fn sturdy_gamepad_identify(vendor: u16, product: u16, name: *const c_char, kind: i32, out_identity: *mut SturdyGamepadIdentity) -> i32;
+    /// The closest match for a connected pad.
+    pub fn sturdy_gamepad_identity(id: u32, out_identity: *mut SturdyGamepadIdentity) -> i32;
+    /// The lights of a pad or keyboard that can be colored separately (`lighting_groups` bits, see `SturdyGamepadCapabilities`), a way to color some of them, and a way to give them back to the system's pattern. A pad with one lightbar takes the color whichever groups are named.
+    pub fn sturdy_gamepad_lighting_groups(id: u32, out_groups: *mut u32) -> i32;
+    /// The mapping a pad uses (SDL's `guid,name,a:b0,...` text) and its GUID, and a way to give a pad another one: how any layout works. Pass an empty string to `sturdy_gamepad_set_mapping` to go back to the default.
+    pub fn sturdy_gamepad_mapping(id: u32, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
     /// The device's name. See the string-output convention above.
     pub fn sturdy_gamepad_name(index: u32, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    /// Plays a pulse on a haptic motor: `amplitude` 0..1, `frequency_hz` the pitch, for `duration_ms`. Pads whose service lets the engine play waveforms on their motors (Xbox pads through GameInput) get the real thing; every other pad with rumble gets the closest thing its motors can do. Fails only for an unknown pad or one with no motors at all.
+    pub fn sturdy_gamepad_play_haptic(id: u32, motor: i32, amplitude: f32, frequency_hz: f32, duration_ms: u32, out_outcome: *mut i32) -> i32;
     /// How many axes, buttons and hats a device reports raw.
     pub fn sturdy_gamepad_raw_counts(id: u32, out_axes: *mut u32, out_buttons: *mut u32, out_hats: *mut u32) -> i32;
     /// A device as the hardware reports it. Each buffer may be null; axes are -1 to 1, buttons 0/1, hats a bit set (1 up, 2 right, 4 down, 8 left).
     pub fn sturdy_gamepad_raw_read(id: u32, axes: *mut f32, axes_capacity: u32, buttons: *mut u8, buttons_capacity: u32, hats: *mut u8, hats_capacity: u32) -> i32;
+    pub fn sturdy_gamepad_reset_lighting(id: u32) -> i32;
     /// Motor strengths are 0..1; the rumble stops after `duration_ms`.
     pub fn sturdy_gamepad_rumble(id: u32, low_frequency: f32, high_frequency: f32, duration_ms: u32) -> i32;
     pub fn sturdy_gamepad_rumble_triggers(id: u32, left: f32, right: f32, duration_ms: u32) -> i32;
+    /// Sends a raw output report to a pad's driver, for a pad family the engine does not know. The data layout is the driver's.
+    pub fn sturdy_gamepad_send_raw_effect(id: u32, data: *const c_void, size: u64) -> i32;
     /// x, y, z of an enabled sensor (m/s^2 for the accelerometer, rad/s for the gyroscope).
     pub fn sturdy_gamepad_sensor(id: u32, sensor: i32, out_xyz: *mut f32) -> i32;
+    /// The sensor's sample rate in Hz (0 when unknown).
+    pub fn sturdy_gamepad_sensor_rate(id: u32, sensor: i32, out_hz: *mut f32) -> i32;
     pub fn sturdy_gamepad_set_led(id: u32, red: u8, green: u8, blue: u8) -> i32;
+    /// The RGB lightbar, the player lights (a bitmask, bit 0 the first light) and the microphone-mute light (0 off, 1 on, 2 pulsing).
+    pub fn sturdy_gamepad_set_lightbar(id: u32, red: u8, green: u8, blue: u8) -> i32;
+    pub fn sturdy_gamepad_set_lighting(id: u32, groups: u32, red: u8, green: u8, blue: u8) -> i32;
+    pub fn sturdy_gamepad_set_mapping(id: u32, mapping: *const c_char) -> i32;
+    pub fn sturdy_gamepad_set_mic_light(id: u32, mode: u8) -> i32;
     pub fn sturdy_gamepad_set_player_index(id: u32, player_index: i32) -> i32;
+    pub fn sturdy_gamepad_set_player_lights(id: u32, player_lights: u8) -> i32;
     pub fn sturdy_gamepad_set_sensor_enabled(id: u32, sensor: i32, enabled: u8) -> i32;
+    /// Sets a trigger's feel on any pad and says how it was done. Pads without adaptive triggers are driven each frame from the trigger's pull (the engine does it while gamepads are enabled), so a game calls this on whatever is plugged in. Only an unknown pad fails.
+    pub fn sturdy_gamepad_set_trigger_effect(id: u32, side: i32, effect: *const SturdyGamepadTriggerEffect, out_outcome: *mut i32) -> i32;
     /// The current state of a mapped gamepad (`STURDY_ERROR_NOT_AVAILABLE` for an unknown or unmapped device).
     pub fn sturdy_gamepad_state(id: u32, out_state: *mut SturdyGamepadState) -> i32;
+    pub fn sturdy_gamepad_stop_haptics(id: u32) -> i32;
     /// Devices connected or disconnected since the last call: writes up to `capacity` events and sets `*out_count`.
     pub fn sturdy_gamepad_take_events(events: *mut SturdyGamepadEvent, capacity: u32, out_count: *mut u32) -> i32;
+    pub fn sturdy_gamepad_touchpad(id: u32, touchpad: u32, fingers: *mut SturdyGamepadTouchFinger, capacity: u32, out_count: *mut u32) -> i32;
+    pub fn sturdy_gamepad_trigger_effect_init(effect: *mut SturdyGamepadTriggerEffect);
+    pub fn sturdy_gamepad_trigger_sample(effect: *const SturdyGamepadTriggerEffect, pull: f32, time_seconds: f32, out_sample: *mut SturdyGamepadTriggerSample) -> i32;
+    pub fn sturdy_gesture_config_init(config: *mut SturdyGestureConfig);
     /// Imports a glTF or GLB file, creating a model asset for every mesh it contains.
     ///
     /// Importing does not put anything in the world — it produces assets and a description of how the file arranged them. Call `sturdy_gltf_spawn_all` to reproduce that arrangement, or walk the instances yourself if you want to filter or re-place them.
@@ -10206,11 +11126,38 @@ unsafe extern "C" {
     /// `sturdy_http_server_create_router` and `sturdy_http_server_begin` in one step.
     pub fn sturdy_http_server_start_router(options: *const SturdyHttpServerOptions, router: SturdyAsyncObject, out_server: *mut SturdyAsyncObject) -> i32;
     pub fn sturdy_http_server_stop(server: SturdyAsyncObject) -> i32;
+    /// Listens for the next control any pad moves; `sturdy_input_action_map_poll_capture` returns it as a binding (with `out_found`).
+    pub fn sturdy_input_action_map_begin_capture(map: SturdyInputActionMap, threshold: f32) -> i32;
+    pub fn sturdy_input_action_map_bind(map: SturdyInputActionMap, action: *const c_char, binding: *const SturdyInputBinding) -> i32;
+    pub fn sturdy_input_action_map_clear_bindings(map: SturdyInputActionMap, action: *const c_char) -> i32;
+    pub fn sturdy_input_action_map_create(out_map: *mut SturdyInputActionMap) -> i32;
+    /// A map with the standard layout: Move and Look sticks, Jump, Confirm, Cancel, Action, Alt, Fire, Aim, tabs, Pause, Back, navigation.
+    pub fn sturdy_input_action_map_create_standard(out_map: *mut SturdyInputActionMap) -> i32;
+    /// Adds or replaces an action. `dead_zone` 0.12, `outer_zone` 0.98, `curve` 1, press 0.5 / release 0.4 are good defaults.
+    pub fn sturdy_input_action_map_define(map: SturdyInputActionMap, name: *const c_char, kind: i32, dead_zone: f32, outer_zone: f32, curve: f32, press_threshold: f32, release_threshold: f32) -> i32;
+    pub fn sturdy_input_action_map_destroy(map: SturdyInputActionMap);
+    /// Loads what `sturdy_input_action_map_save` wrote; `out_bad_lines` counts the lines that were skipped.
+    pub fn sturdy_input_action_map_load(map: SturdyInputActionMap, text: *const c_char, out_bad_lines: *mut u32) -> i32;
+    pub fn sturdy_input_action_map_poll_capture(map: SturdyInputActionMap, engine: SturdyEngine, out_found: *mut u8, out_binding: *mut SturdyInputBinding, out_device_kind: *mut i32) -> i32;
+    pub fn sturdy_input_action_map_save(map: SturdyInputActionMap, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    pub fn sturdy_input_action_map_state(map: SturdyInputActionMap, action: *const c_char, out_state: *mut SturdyInputActionState) -> i32;
+    /// Computes every action from the pads this tick (call once per frame after the engine's input update).
+    pub fn sturdy_input_action_map_update(map: SturdyInputActionMap, engine: SturdyEngine, delta_seconds: f32) -> i32;
+    /// A prompt for a binding as the pad prints it ("A", "Cross", "RT", "Axis 3", "Hat 0 Up").
+    pub fn sturdy_input_binding_describe(binding: *const SturdyInputBinding, kind: i32, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    pub fn sturdy_input_binding_init(binding: *mut SturdyInputBinding);
+    /// The modifier state straight from the window system, with no engine: `STURDY_ERROR_NOT_AVAILABLE` until a window provider has started it (the GLFW provider cannot be asked; its key events still carry Caps Lock and Num Lock).
+    pub fn sturdy_input_current_modifiers(out_modifiers: *mut u32) -> i32;
     pub fn sturdy_input_gamepad_count(engine: SturdyEngine, out_count: *mut u32) -> i32;
     /// Pads plugged or unplugged since the previous tick.
     pub fn sturdy_input_gamepad_event_count(engine: SturdyEngine, out_count: *mut u32) -> i32;
     pub fn sturdy_input_gamepad_event_get(engine: SturdyEngine, index: u32, out_event: *mut SturdyGamepadEvent) -> i32;
     pub fn sturdy_input_gamepad_get(engine: SturdyEngine, index: u32, out_frame: *mut SturdyGamepadFrame) -> i32;
+    pub fn sturdy_input_gamepad_get_ex(engine: SturdyEngine, index: u32, out_frame: *mut SturdyGamepadFrameEx) -> i32;
+    /// Gestures recognized on touchscreen fingers this tick (a trackpad's fingers never make them).
+    pub fn sturdy_input_gesture_count(engine: SturdyEngine, out_count: *mut u32) -> i32;
+    pub fn sturdy_input_gesture_get(engine: SturdyEngine, index: u32, out_gesture: *mut SturdyGesture) -> i32;
+    pub fn sturdy_input_hardware_query(out_hardware: *mut SturdyInputHardware) -> i32;
     /// Synthetic input. Each call builds a platform-shaped window event and queues it exactly as a real device event, so the ECS input events, `InputState` and the UI see it on the next update. Meant for replay, tests, remote control and scripting. `modifiers` / `buttons` use the engine's modifier and mouse-button bit masks (the same values `SturdyWindowEvent` reports).
     pub fn sturdy_input_inject_key(engine: SturdyEngine, surface: SturdySurface, key: i32, pressed: u8, modifiers: u32, repeat: u8) -> i32;
     pub fn sturdy_input_inject_mouse_button(engine: SturdyEngine, surface: SturdySurface, button: i32, pressed: u8, x: f32, y: f32, clicks: u8) -> i32;
@@ -10219,12 +11166,39 @@ unsafe extern "C" {
     pub fn sturdy_input_inject_mouse_wheel(engine: SturdyEngine, surface: SturdySurface, x: f32, y: f32, mouse_x: f32, mouse_y: f32) -> i32;
     /// Committed text (what a text-input method delivers after composition), UTF-8.
     pub fn sturdy_input_inject_text(engine: SturdyEngine, surface: SturdySurface, utf8: *const c_char) -> i32;
+    pub fn sturdy_input_key_event_count(engine: SturdyEngine, out_count: *mut u32) -> i32;
+    /// Events are in the order they happened.
+    pub fn sturdy_input_key_event_get(engine: SturdyEngine, index: u32, out_event: *mut SturdyKeyEvent) -> i32;
+    /// What the key at a physical position is called on the player's layout ("Q" on QWERTY, "A" on AZERTY at the same place), for prompts like "Press W to move"; the physical name is the same on every layout. `scancode` is the key event's scancode, `keycode` its key.
+    pub fn sturdy_input_key_name(scancode: i32, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    /// A key's state this tick.
+    pub fn sturdy_input_key_state(engine: SturdyEngine, key_code: i32, out_down: *mut u8, out_just_pressed: *mut u8, out_just_released: *mut u8) -> i32;
+    pub fn sturdy_input_keyboard_get(index: u32, out_keyboard: *mut SturdyInputKeyboardInfo) -> i32;
+    pub fn sturdy_input_keycode_name(keycode: i32, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    pub fn sturdy_input_last(engine: SturdyEngine, out_last: *mut SturdyInputLast) -> i32;
+    /// Whether Caps Lock, Num Lock and Scroll Lock are on.
+    pub fn sturdy_input_lock_keys(engine: SturdyEngine, out_caps_lock: *mut u8, out_num_lock: *mut u8, out_scroll_lock: *mut u8) -> i32;
+    /// The modifier state this tick (`SturdyKeyModifier` bits): the window system's live state when it can be asked, else the latest key event's, plus the modifier keys seen held.
+    pub fn sturdy_input_modifiers(engine: SturdyEngine, out_modifiers: *mut u32) -> i32;
+    pub fn sturdy_input_mouse_get(index: u32, out_mouse: *mut SturdyInputMouseInfo) -> i32;
     pub fn sturdy_input_pen_count(engine: SturdyEngine, out_count: *mut u32) -> i32;
     pub fn sturdy_input_pen_get(engine: SturdyEngine, index: u32, out_point: *mut SturdyPenPoint) -> i32;
+    pub fn sturdy_input_physical_key_name(scancode: i32, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    /// The keys held on a GameInput keyboard: reads the hardware directly, so it sees keys while the window is in the background and every key of a gaming keyboard's rollover. `out_count` is how many are down; `keys` takes up to `capacity` of them.
+    pub fn sturdy_input_raw_keyboard_keys(keyboard_id: u32, keys: *mut SturdyRawKey, capacity: u32, out_count: *mut u32) -> i32;
+    /// The raw motion of a GameInput mouse since the last call, with no pointer acceleration, at the mouse's own polling rate.
+    pub fn sturdy_input_raw_mouse_sample(mouse_id: u32, out_sample: *mut SturdyRawMouseSample) -> i32;
+    /// Starts (or stops) reading gyroscopes and accelerometers every tick and fusing them. Off by default.
+    pub fn sturdy_input_set_gamepad_motion_enabled(engine: SturdyEngine, enabled: u8) -> i32;
     /// Starts (or stops) sampling gamepads every tick. Off by default.
     pub fn sturdy_input_set_gamepads_enabled(engine: SturdyEngine, enabled: u8) -> i32;
+    pub fn sturdy_input_set_gesture_config(engine: SturdyEngine, config: *const SturdyGestureConfig) -> i32;
+    /// Connects to Steam Input when the Steam client is there and pumps it every tick; `out_available` says whether it is (the game carries on either way). Needs `sturdy_input_set_gamepads_enabled`.
+    pub fn sturdy_input_set_steam_input_enabled(engine: SturdyEngine, enabled: u8, out_available: *mut u8) -> i32;
     pub fn sturdy_input_touch_count(engine: SturdyEngine, out_count: *mut u32) -> i32;
+    pub fn sturdy_input_touch_device_get(index: u32, out_device: *mut SturdyInputTouchDeviceInfo) -> i32;
     pub fn sturdy_input_touch_get(engine: SturdyEngine, index: u32, out_point: *mut SturdyTouchPoint) -> i32;
+    pub fn sturdy_input_touch_get_ex(engine: SturdyEngine, index: u32, out_point: *mut SturdyTouchPointEx) -> i32;
     /// A periodic timer that does not drift. Object "interval"; `sturdy_interval_tick` finishes at each period boundary.
     pub fn sturdy_interval_create(period_ms: i64, out_interval: *mut SturdyAsyncObject) -> i32;
     pub fn sturdy_interval_tick(interval: SturdyAsyncObject, out_op: *mut SturdyAsyncOp) -> i32;
@@ -11227,6 +12201,21 @@ unsafe extern "C" {
     pub fn sturdy_sound_release(sound: SturdySound) -> i32;
     /// Fills `options` with the defaults: auto-play, looping, speed 1, first clip, identity transform.
     pub fn sturdy_spawn_options_init(options: *mut SturdySpawnOptions) -> i32;
+    /// The path of a PNG glyph for the action's first origin.
+    pub fn sturdy_steam_input_action_glyph(controller: u64, action_set: u64, action: u64, analog: u8, large: u8, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    /// Where the player put an action, as the names Steam shows ("A", "Cross", ...), joined by ' '.
+    pub fn sturdy_steam_input_action_origins(controller: u64, action_set: u64, action: u64, analog: u8, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    pub fn sturdy_steam_input_action_set(name: *const c_char, out_handle: *mut u64) -> i32;
+    /// Makes `action_set` current for `controller` (0 for every controller). Layers stack on it.
+    pub fn sturdy_steam_input_activate_action_set(controller: u64, action_set: u64) -> i32;
+    pub fn sturdy_steam_input_analog_action(name: *const c_char, out_handle: *mut u64) -> i32;
+    pub fn sturdy_steam_input_controller_count(out_count: *mut u32) -> i32;
+    pub fn sturdy_steam_input_controller_get(index: u32, out_controller: *mut SturdySteamController) -> i32;
+    pub fn sturdy_steam_input_digital_action(name: *const c_char, out_handle: *mut u64) -> i32;
+    pub fn sturdy_steam_input_read_analog(controller: u64, action: u64, out_active: *mut u8, out_x: *mut f32, out_y: *mut f32) -> i32;
+    pub fn sturdy_steam_input_read_digital(controller: u64, action: u64, out_active: *mut u8, out_pressed: *mut u8) -> i32;
+    pub fn sturdy_steam_input_set_action_set_layer(controller: u64, layer: u64, active: u8) -> i32;
+    pub fn sturdy_steam_input_show_binding_panel(controller: u64) -> i32;
     pub fn sturdy_stream_chain(first: SturdyAsyncObject, second: SturdyAsyncObject, out_stream: *mut SturdyAsyncObject) -> i32;
     /// Items become packed frames of up to `count` items; the `_timeout` form also emits a partial batch once `max_wait_ms` passed since its first item.
     pub fn sturdy_stream_chunks(stream: SturdyAsyncObject, count: u64, out_stream: *mut SturdyAsyncObject) -> i32;

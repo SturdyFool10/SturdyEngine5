@@ -52,6 +52,27 @@ using std::vector;
 namespace SFT::WindowManager::SDL3 {
     namespace {
 
+        /// The surface a finger is on: a touchscreen, or a trackpad of either kind.
+        [[nodiscard]] TouchSurface touch_surface(SDL_TouchID touch) noexcept {
+            switch (SDL_GetTouchDeviceType(touch)) {
+                case SDL_TOUCH_DEVICE_DIRECT: return TouchSurface::Touchscreen;
+                case SDL_TOUCH_DEVICE_INDIRECT_ABSOLUTE: return TouchSurface::TrackpadAbsolute;
+                case SDL_TOUCH_DEVICE_INDIRECT_RELATIVE: return TouchSurface::TrackpadRelative;
+                default: return TouchSurface::Unknown;
+            }
+        }
+
+        /// Where a mouse event came from: SDL gives a touch or a pen its own pseudo mouse ids when it turns one into a click.
+        [[nodiscard]] WindowEventSource event_source(SDL_MouseID which) noexcept {
+            if (which == SDL_TOUCH_MOUSEID) {
+                return WindowEventSource{0, EventOrigin::Touch};
+            }
+            if (which == SDL_PEN_MOUSEID) {
+                return WindowEventSource{0, EventOrigin::Pen};
+            }
+            return WindowEventSource{static_cast<u32>(which), EventOrigin::Hardware};
+        }
+
         /// Performs the keyboard key operation for `SDL3` using the supplied arguments.
         ///
         /// @param key Key used to identify the requested entry.
@@ -1292,7 +1313,8 @@ namespace SFT::WindowManager::SDL3 {
                                                          event.tfinger.y * static_cast<f32>(height),
                                                          event.tfinger.dx * static_cast<f32>(width),
                                                          event.tfinger.dy * static_cast<f32>(height),
-                                                         event.tfinger.pressure};
+                                                         event.tfinger.pressure,
+                                                         touch_surface(event.tfinger.touchID)};
                     found->second->events_.push_back(touch_event);
                     ++queued_event_count;
                 }
@@ -1375,10 +1397,11 @@ namespace SFT::WindowManager::SDL3 {
                     window_event.keyboard = WindowKeyboardEvent{
                         .key = static_cast<i32>(event.key.key),
                         .scancode = static_cast<i32>(event.key.scancode),
-                        .modifiers = static_cast<u32>(event.key.mod),
+                        .modifiers = key_modifiers_from_sdl(static_cast<u32>(event.key.mod)),
                         .repeat = event.key.repeat,
                         .key_code = keyboard_key(event.key.key),
                     };
+                    window_event.source = WindowEventSource{static_cast<u32>(event.key.which), EventOrigin::Hardware};
                     found->second->events_.push_back(window_event);
                     ++queued_event_count;
                 }
@@ -1417,6 +1440,7 @@ namespace SFT::WindowManager::SDL3 {
                         event.motion.yrel,
                         static_cast<u32>(event.motion.state),
                     };
+                    window_event.source = event_source(event.motion.which);
                     found->second->events_.push_back(window_event);
                     ++queued_event_count;
                 }
@@ -1431,6 +1455,7 @@ namespace SFT::WindowManager::SDL3 {
                         .y = event.button.y,
                         .button_code = Detail::normalize_mouse_button(event.button.button),
                     };
+                    window_event.source = event_source(event.button.which);
                     found->second->events_.push_back(window_event);
                     ++queued_event_count;
                 }
@@ -1439,6 +1464,7 @@ namespace SFT::WindowManager::SDL3 {
                     WindowEvent window_event{WindowEventKind::MouseWheel};
                     window_event.timestamp_ns = event_timestamp_ns;
                     window_event.mouse_wheel = WindowMouseWheelEvent{event.wheel.x, event.wheel.y, event.wheel.mouse_x, event.wheel.mouse_y};
+                    window_event.source = event_source(event.wheel.which);
                     found->second->events_.push_back(window_event);
                     ++queued_event_count;
                 }

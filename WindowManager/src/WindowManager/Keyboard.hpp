@@ -198,6 +198,13 @@ namespace SFT::WindowManager {
     }
 
 
+    /// The keyboard modifier state, the same bits from every window provider: on every key event (`WindowKeyboardEvent::modifiers`), in
+    /// `InputState::modifiers()` and in the C ABI's `STURDY_KEY_MOD_*`.
+    ///
+    /// The held modifiers are `Shift`, `Control`, `Alt` and `Super`, each set when either key is down; where the provider says which side
+    /// (SDL does, GLFW does not) the matching `*Left` / `*Right` bit is set too. `AltGr` is the layout's third-level key, which on most
+    /// keyboards is the right Alt. `CapsLock`, `NumLock` and `ScrollLock` are the lock state (on or off), not whether the key is held, so they
+    /// stay set while the lock is on and no key is down.
     enum class KeyModifiers : u32 {
         None = 0,
         Shift = 1u << 0,
@@ -206,7 +213,50 @@ namespace SFT::WindowManager {
         Super = 1u << 3,
         CapsLock = 1u << 4,
         NumLock = 1u << 5,
+        ShiftLeft = 1u << 6,
+        ShiftRight = 1u << 7,
+        ControlLeft = 1u << 8,
+        ControlRight = 1u << 9,
+        AltLeft = 1u << 10,
+        AltRight = 1u << 11,
+        SuperLeft = 1u << 12,
+        SuperRight = 1u << 13,
+        AltGr = 1u << 14,
+        ScrollLock = 1u << 15,
     };
+
+    /// SDL's modifier bits (`SDL_Keymod`) as `KeyModifiers`. The SDL values are written out here so this header needs no SDL include; the SDL
+    /// provider checks them against the real constants at build time.
+    [[nodiscard]] constexpr u32 key_modifiers_from_sdl(u32 sdl) noexcept {
+        u32 out = 0;
+        const auto set = [&](u32 sdl_bits, KeyModifiers bit) {
+            if ((sdl & sdl_bits) != 0) {
+                out |= static_cast<u32>(bit);
+            }
+        };
+        set(0x0001, KeyModifiers::ShiftLeft);
+        set(0x0002, KeyModifiers::ShiftRight);
+        set(0x0003, KeyModifiers::Shift);
+        set(0x0040, KeyModifiers::ControlLeft);
+        set(0x0080, KeyModifiers::ControlRight);
+        set(0x00C0, KeyModifiers::Control);
+        set(0x0100, KeyModifiers::AltLeft);
+        set(0x0200, KeyModifiers::AltRight);
+        set(0x0300, KeyModifiers::Alt);
+        set(0x0400, KeyModifiers::SuperLeft);
+        set(0x0800, KeyModifiers::SuperRight);
+        set(0x0C00, KeyModifiers::Super);
+        set(0x1000, KeyModifiers::NumLock);
+        set(0x2000, KeyModifiers::CapsLock);
+        set(0x4000, KeyModifiers::AltGr);
+        set(0x8000, KeyModifiers::ScrollLock);
+        return out;
+    }
+
+    /// GLFW's modifier bits (`GLFW_MOD_*`) as `KeyModifiers`: GLFW does not say which side, and has no AltGr or Scroll Lock.
+    [[nodiscard]] constexpr u32 key_modifiers_from_glfw(u32 glfw) noexcept {
+        return glfw & 0x3Fu; // shift, control, alt, super, caps lock, num lock: the same bits as the first six of `KeyModifiers`
+    }
 
     /// Combines the operands with bitwise OR.
     ///

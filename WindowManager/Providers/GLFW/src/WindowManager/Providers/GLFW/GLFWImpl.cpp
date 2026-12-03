@@ -707,7 +707,7 @@ namespace SFT::WindowManager::GLFW {
             event.keyboard = WindowKeyboardEvent{
                 .key = key,
                 .scancode = scancode,
-                .modifiers = static_cast<u32>(mods),
+                .modifiers = key_modifiers_from_glfw(static_cast<u32>(mods)),
                 .repeat = action == GLFW_REPEAT,
                 .key_code = keyboard_key(key),
             };

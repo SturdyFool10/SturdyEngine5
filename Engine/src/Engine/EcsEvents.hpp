@@ -32,6 +32,8 @@ namespace SFT::Engine {
 
 
         u64 timestamp_ns = 0;
+        /// The keyboard that produced it.
+        WindowManager::WindowEventSource source{};
 
         /// Returns the current or globally available pressed value.
         ///
@@ -43,6 +45,35 @@ namespace SFT::Engine {
         /// @return Returns the boolean result of the operation.
         /// @note This function does not throw exceptions.
         [[nodiscard]] bool released() const noexcept;
+
+        // -- Modifiers at the moment of this key event --
+        //
+        // `modifiers` is the `KeyModifiers` state when the key went down or up, the same from every window provider. A modifier key's own
+        // event carries its own state: Shift going down has `shift()` true, Shift going up has it false.
+
+        [[nodiscard]] WindowManager::KeyModifiers mods() const noexcept { return static_cast<WindowManager::KeyModifiers>(modifiers); }
+        [[nodiscard]] bool has_mod(WindowManager::KeyModifiers flag) const noexcept { return (modifiers & static_cast<u32>(flag)) != 0; }
+        /// Either Shift key is held.
+        [[nodiscard]] bool shift() const noexcept { return has_mod(WindowManager::KeyModifiers::Shift); }
+        [[nodiscard]] bool control() const noexcept { return has_mod(WindowManager::KeyModifiers::Control); }
+        [[nodiscard]] bool alt() const noexcept { return has_mod(WindowManager::KeyModifiers::Alt); }
+        /// The Windows / Command / Super key.
+        [[nodiscard]] bool super_key() const noexcept { return has_mod(WindowManager::KeyModifiers::Super); }
+        /// The layout's third-level key (AltGr); on most keyboards it is the right Alt.
+        [[nodiscard]] bool alt_gr() const noexcept { return has_mod(WindowManager::KeyModifiers::AltGr); }
+        /// Which side, where the provider says (SDL does; GLFW does not, and these stay false).
+        [[nodiscard]] bool left_shift() const noexcept { return has_mod(WindowManager::KeyModifiers::ShiftLeft); }
+        [[nodiscard]] bool right_shift() const noexcept { return has_mod(WindowManager::KeyModifiers::ShiftRight); }
+        [[nodiscard]] bool left_control() const noexcept { return has_mod(WindowManager::KeyModifiers::ControlLeft); }
+        [[nodiscard]] bool right_control() const noexcept { return has_mod(WindowManager::KeyModifiers::ControlRight); }
+        [[nodiscard]] bool left_alt() const noexcept { return has_mod(WindowManager::KeyModifiers::AltLeft); }
+        [[nodiscard]] bool right_alt() const noexcept { return has_mod(WindowManager::KeyModifiers::AltRight); }
+        [[nodiscard]] bool left_super() const noexcept { return has_mod(WindowManager::KeyModifiers::SuperLeft); }
+        [[nodiscard]] bool right_super() const noexcept { return has_mod(WindowManager::KeyModifiers::SuperRight); }
+        /// The locks are on (not "the key is held"): true while Caps Lock is on, whatever else is going on.
+        [[nodiscard]] bool caps_lock() const noexcept { return has_mod(WindowManager::KeyModifiers::CapsLock); }
+        [[nodiscard]] bool num_lock() const noexcept { return has_mod(WindowManager::KeyModifiers::NumLock); }
+        [[nodiscard]] bool scroll_lock() const noexcept { return has_mod(WindowManager::KeyModifiers::ScrollLock); }
     };
 
     struct TextInputEvent {
@@ -62,6 +93,8 @@ namespace SFT::Engine {
         WindowManager::WindowId window{};
         WindowManager::WindowMouseMoveEvent mouse{};
         u64 timestamp_ns = 0;
+        /// The mouse, or `EventOrigin::Touch` / `Pen` when the system made this motion from a finger or a pen.
+        WindowManager::WindowEventSource source{};
     };
 
     struct MouseButtonEvent {
@@ -69,12 +102,14 @@ namespace SFT::Engine {
         WindowManager::WindowMouseButtonEvent mouse{};
         ButtonAction action = ButtonAction::Pressed;
         u64 timestamp_ns = 0;
+        WindowManager::WindowEventSource source{};
     };
 
     struct MouseWheelEvent {
         WindowManager::WindowId window{};
         WindowManager::WindowMouseWheelEvent wheel{};
         u64 timestamp_ns = 0;
+        WindowManager::WindowEventSource source{};
     };
 
     /// A finger going down, moving, lifting or being cancelled (`kind` is the matching `WindowEventKind::Touch*`).

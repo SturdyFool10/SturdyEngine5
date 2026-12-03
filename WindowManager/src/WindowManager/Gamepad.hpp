@@ -87,6 +87,19 @@ namespace SFT::WindowManager::Gamepads {
         Gyroscope,
     };
 
+    /// What sort of controller a device is, for choosing how to present it (a wheel gets pedals, a flight stick a throttle).
+    enum class DeviceClass : u8 {
+        Gamepad,
+        Wheel,
+        FlightStick,
+        ArcadeStick,
+        Throttle,
+        Guitar,
+        DrumKit,
+        DancePad,
+        Other,
+    };
+
     /// One connected device. `mapped` devices follow the standard gamepad layout (`state`); others are raw joysticks
     /// (`raw_state`).
     struct Info {
@@ -109,6 +122,7 @@ namespace SFT::WindowManager::Gamepads {
         /// -1 when unknown.
         i32 battery_percent = -1;
         bool charging = false;
+        DeviceClass device_class = DeviceClass::Gamepad;
     };
 
     struct State {

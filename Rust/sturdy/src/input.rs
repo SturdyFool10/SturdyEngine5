@@ -16,7 +16,9 @@ pub enum MouseButton {
     Extra4 = 7,
 }
 
-/// Held keyboard modifiers (Shift/Ctrl/Alt/Super plus the CapsLock/NumLock toggles).
+/// Keyboard modifiers: Shift, Control, Alt and Super held (either side, and which side where the provider says), AltGr, and the CapsLock,
+/// NumLock and ScrollLock locks. The locks are whether they are *on*, not whether the key is held, so `caps_lock` stays true while no key is
+/// down. The same from every window provider.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Modifiers {
     pub shift: bool,
@@ -26,19 +28,67 @@ pub struct Modifiers {
     pub super_key: bool,
     pub caps_lock: bool,
     pub num_lock: bool,
+    /// Scroll Lock is on (SDL only).
+    pub scroll_lock: bool,
+    /// The layout's third-level key; on most keyboards the right Alt (SDL only).
+    pub alt_gr: bool,
+    /// Which side, where the provider says (SDL does; GLFW does not, and these stay false).
+    pub shift_left: bool,
+    pub shift_right: bool,
+    pub control_left: bool,
+    pub control_right: bool,
+    pub alt_left: bool,
+    pub alt_right: bool,
+    pub super_left: bool,
+    pub super_right: bool,
 }
 
 impl Modifiers {
-    fn from_bits(bits: u32) -> Self {
+    /// From the engine's `KeyModifiers` bits (the same as the C ABI's `STURDY_KEY_MOD_*`).
+    pub fn from_bits(bits: u32) -> Self {
         Self {
-            shift: bits & 1 != 0,
-            control: bits & 2 != 0,
-            alt: bits & 4 != 0,
-            super_key: bits & 8 != 0,
-            caps_lock: bits & 16 != 0,
-            num_lock: bits & 32 != 0,
+            shift: bits & (1 << 0) != 0,
+            control: bits & (1 << 1) != 0,
+            alt: bits & (1 << 2) != 0,
+            super_key: bits & (1 << 3) != 0,
+            caps_lock: bits & (1 << 4) != 0,
+            num_lock: bits & (1 << 5) != 0,
+            shift_left: bits & (1 << 6) != 0,
+            shift_right: bits & (1 << 7) != 0,
+            control_left: bits & (1 << 8) != 0,
+            control_right: bits & (1 << 9) != 0,
+            alt_left: bits & (1 << 10) != 0,
+            alt_right: bits & (1 << 11) != 0,
+            super_left: bits & (1 << 12) != 0,
+            super_right: bits & (1 << 13) != 0,
+            alt_gr: bits & (1 << 14) != 0,
+            scroll_lock: bits & (1 << 15) != 0,
         }
     }
+}
+
+/// One key press, release or repeat, with the modifiers at that moment: "Ctrl+Shift+S" is one event with `modifiers.control` and
+/// `modifiers.shift` set.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct KeyEvent {
+    /// The engine's key code (the value [`Key::code`] gives).
+    pub key_code: i32,
+    /// The provider's character keycode and physical scancode.
+    pub key: i32,
+    pub scancode: i32,
+    pub modifiers: Modifiers,
+    pub pressed: bool,
+    pub repeat: bool,
+    /// The keyboard that produced it, 0 when the provider does not say.
+    pub device: u32,
+    pub timestamp_ns: u64,
+}
+
+/// The modifier state straight from the window system, with no engine: `None` until a window provider has started it (the GLFW provider cannot
+/// be asked; its key events still carry Caps Lock and Num Lock).
+pub fn live_modifiers() -> Option<Modifiers> {
+    let r = window_ffi::input_live_modifiers();
+    r.available.then(|| Modifiers::from_bits(r.bits))
 }
 
 /// Read-only view of this tick's keyboard and mouse state.
@@ -83,9 +133,41 @@ impl<'a> Input<'a> {
         ffi::input_wheel_delta(self.view).into()
     }
 
-    /// The keyboard modifiers held this tick.
+    /// The keyboard modifiers and locks this tick.
     pub fn modifiers(&self) -> Modifiers {
         Modifiers::from_bits(ffi::input_modifiers(self.view))
+    }
+
+    /// Caps Lock is on (not "the key is held down").
+    pub fn caps_lock(&self) -> bool {
+        self.modifiers().caps_lock
+    }
+
+    /// Num Lock is on.
+    pub fn num_lock(&self) -> bool {
+        self.modifiers().num_lock
+    }
+
+    /// Scroll Lock is on (SDL only).
+    pub fn scroll_lock(&self) -> bool {
+        self.modifiers().scroll_lock
+    }
+
+    /// This tick's key events, oldest first, each with the modifiers at that moment.
+    pub fn key_events(&self) -> Vec<KeyEvent> {
+        window_ffi::input_key_events(self.view)
+            .into_iter()
+            .map(|e| KeyEvent {
+                key_code: e.key_code,
+                key: e.key,
+                scancode: e.scancode,
+                modifiers: Modifiers::from_bits(e.modifiers),
+                pressed: e.pressed,
+                repeat: e.repeat,
+                device: e.device,
+                timestamp_ns: e.timestamp_ns,
+            })
+            .collect()
     }
 
     /// Text typed this tick (after IME composition), as UTF-8.
@@ -109,8 +191,39 @@ impl<'a> Input<'a> {
                 just_pressed: t.just_pressed,
                 just_released: t.just_released,
                 cancelled: t.cancelled,
+                surface: crate::input_devices::TouchSurface::from_ordinal(t.surface),
             })
             .collect()
+    }
+
+    /// What the player used last (keyboard, mouse, touch, pen or a gamepad with the glyphs to show for it).
+    pub fn last_input(&self) -> crate::input_devices::LastInput {
+        crate::input_devices::LastInput::from_bridge(window_ffi::input_last(self.view))
+    }
+
+    /// Gestures recognized on touchscreen fingers this tick (taps, long presses, pans, swipes, pinches, twists). A trackpad's fingers never
+    /// make them.
+    pub fn gestures(&self) -> Vec<crate::input_devices::Gesture> {
+        window_ffi::input_gestures(self.view).into_iter().map(crate::input_devices::Gesture::from_bridge).collect()
+    }
+
+    /// The thresholds the gesture recognizer uses.
+    pub fn gesture_config(&self) -> crate::input_devices::GestureConfig {
+        crate::input_devices::GestureConfig::from_bridge(window_ffi::input_gesture_config(self.view))
+    }
+
+    pub fn set_gesture_config(&mut self, config: crate::input_devices::GestureConfig) {
+        window_ffi::input_set_gesture_config(self.view_mut(), &config.to_bridge());
+    }
+
+    /// Reads gyroscopes and accelerometers each tick and fuses them (off by default).
+    pub fn set_gamepad_motion_enabled(&mut self, enabled: bool) {
+        window_ffi::input_set_gamepad_motion_enabled(self.view_mut(), enabled);
+    }
+
+    /// Connects to Steam Input when the Steam client is there; returns whether it is.
+    pub fn set_steam_input_enabled(&mut self, enabled: bool) -> bool {
+        window_ffi::input_set_steam_input_enabled(self.view_mut(), enabled)
     }
 
     /// Every pen in range this tick (and the ones that left it this tick). Needs a window provider that delivers pens
@@ -187,6 +300,8 @@ pub struct TouchPoint {
     pub just_released: bool,
     /// The system took the touch away (a palm, a gesture): treat it as released without activating anything.
     pub cancelled: bool,
+    /// What the finger is on: a touchscreen (its position is a point in the window) or a trackpad (it is not).
+    pub surface: crate::input_devices::TouchSurface,
 }
 
 /// One pen. Positions are in window coordinates.

@@ -115,7 +115,7 @@ typedef uint8_t SturdyBool;
 /// changes when declarations are appended. Check it at load time with
 /// `sturdy_abi_version_major()` / `sturdy_abi_version_minor()` before calling anything else.
 #define STURDY_ABI_VERSION_MAJOR 0u
-#define STURDY_ABI_VERSION_MINOR 49u
+#define STURDY_ABI_VERSION_MINOR 50u
 
 // ---------------------------------------------------------------------------------------------
 // Results
@@ -5281,6 +5281,837 @@ STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_gamepad_get(SturdyEngine en
 /// Pads plugged or unplugged since the previous tick.
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_gamepad_event_count(SturdyEngine engine, uint32_t *out_count);
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_gamepad_event_get(SturdyEngine engine, uint32_t index, SturdyGamepadEvent *out_event);
+
+// -- Modern controller features --
+//
+// What a pad has and every feature of the Xbox, DualSense and Nintendo pads, the same call on every platform: adaptive triggers
+// (with a fallback ladder for pads that lack them), touchpads, lights, motion, button labels per pad family, mappings for any
+// layout, Steam Input, and named input actions with run-time rebinding. Features a pad lacks return STURDY_OK from the calls that
+// are best-effort (`sturdy_gamepad_set_trigger_effect` says how it was done) and STURDY_ERROR_NOT_AVAILABLE from the ones that
+// cannot be (`sturdy_gamepad_set_mic_light` on a pad without one).
+
+typedef enum SturdyGamepadFamily {
+    STURDY_GAMEPAD_FAMILY_UNKNOWN = 0,
+    STURDY_GAMEPAD_FAMILY_XBOX = 1,
+    STURDY_GAMEPAD_FAMILY_PLAYSTATION = 2,
+    STURDY_GAMEPAD_FAMILY_NINTENDO = 3,
+    STURDY_GAMEPAD_FAMILY_STEAM = 4,
+    STURDY_GAMEPAD_FAMILY_GENERIC = 5,
+    STURDY_GAMEPAD_FAMILY_FORCE_U32 = 0x7fffffff
+} SturdyGamepadFamily;
+
+typedef enum SturdyGamepadBackend {
+    /// SDL, every platform.
+    STURDY_GAMEPAD_BACKEND_SDL = 0,
+    /// SDL, with Steam Input's own output features layered on.
+    STURDY_GAMEPAD_BACKEND_SDL_WITH_STEAM_INPUT = 1,
+    /// Windows GameInput.
+    STURDY_GAMEPAD_BACKEND_GAME_INPUT = 2,
+    STURDY_GAMEPAD_BACKEND_FORCE_U32 = 0x7fffffff
+} SturdyGamepadBackend;
+
+/// What a pad has. Read with `sturdy_gamepad_capabilities`.
+typedef struct SturdyGamepadCapabilities {
+    /// Set to `sizeof(SturdyGamepadCapabilities)` before the call.
+    uint32_t struct_size;
+    SturdyGamepadFamily family;
+    SturdyGamepadKind kind;
+    /// Bit `n` is the `SturdyGamepadButton` with value `n`: the buttons the pad really has.
+    uint32_t buttons_present;
+    SturdyBool rumble;
+    /// Motors in the triggers (Xbox One family).
+    SturdyBool trigger_rumble;
+    /// Resistance motors in the triggers (DualSense family).
+    SturdyBool adaptive_triggers;
+    SturdyBool hd_haptics;
+    SturdyBool rgb_led;
+    SturdyBool mono_led;
+    SturdyBool player_led;
+    SturdyBool mic_led;
+    SturdyBool accelerometer;
+    SturdyBool gyroscope;
+    SturdyBool battery;
+    SturdyBool wireless;
+    /// True when Steam Input owns this pad (its output goes through Steam).
+    SturdyBool steam_input;
+    uint32_t player_led_count;
+    uint32_t touchpad_count;
+    uint32_t touchpad_fingers;
+    uint32_t firmware;
+    /// Which service delivers the pad's input.
+    SturdyGamepadBackend backend;
+    /// Lights that can be colored separately: bit 0 left stick, 1 right stick, 2 d-pad, 3 face buttons, 4 center light, 5 keyboard keys, 6 and 7
+    /// headset. A pad with one lightbar has bit 4.
+    uint32_t lighting_groups;
+    /// Motors `sturdy_gamepad_play_haptic` plays real waveforms on (GameInput pads).
+    uint32_t haptic_motors;
+} SturdyGamepadCapabilities;
+
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gamepad_capabilities(uint32_t id, SturdyGamepadCapabilities *out_capabilities);
+
+/// Windows GameInput, the engine's own backend for Xbox-class pads (impulse triggers, Guide and Share buttons, background input): whether it
+/// is running, and which GameInput API version (1 to 4) the engine was built against (0 when the build has none). Pads it serves have ids of
+/// 0x80000000 and up and work with every `sturdy_gamepad_*` function; where GameInput and SDL both see a pad it is listed once, as GameInput's.
+typedef struct SturdyGameInputStatus {
+    /// Set to `sizeof(SturdyGameInputStatus)` before the call.
+    uint32_t struct_size;
+    /// The build has GameInput support (Windows, with `GameInput.h` found at configure time).
+    SturdyBool built;
+    /// The service started: it is installed, and the engine is reading pads through it.
+    SturdyBool running;
+    uint32_t api_version;
+    /// Pads GameInput serves right now.
+    uint32_t pad_count;
+} SturdyGameInputStatus;
+
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gamepad_game_input_status(SturdyGameInputStatus *out_status);
+
+typedef enum SturdyGamepadTriggerSide {
+    STURDY_GAMEPAD_TRIGGER_LEFT = 0,
+    STURDY_GAMEPAD_TRIGGER_RIGHT = 1,
+    STURDY_GAMEPAD_TRIGGER_SIDE_FORCE_U32 = 0x7fffffff
+} SturdyGamepadTriggerSide;
+
+/// What a trigger does. The set is the DualSense's, the superset of what other pads can do.
+typedef enum SturdyGamepadTriggerEffectKind {
+    STURDY_GAMEPAD_TRIGGER_EFFECT_OFF = 0,
+    /// Constant resistance from `position` to the end of the pull.
+    STURDY_GAMEPAD_TRIGGER_EFFECT_FEEDBACK = 1,
+    /// Resistance between `position` and `end_position`, then a click through, like a gun trigger.
+    STURDY_GAMEPAD_TRIGGER_EFFECT_WEAPON = 2,
+    /// Vibration from `position` to the end of the pull, `amplitude` at `frequency` Hz.
+    STURDY_GAMEPAD_TRIGGER_EFFECT_VIBRATION = 3,
+    /// Resistance that builds between `position` and `end_position`, then snaps (`snap_strength`).
+    STURDY_GAMEPAD_TRIGGER_EFFECT_BOW = 4,
+    /// Two beats per stride, like hooves.
+    STURDY_GAMEPAD_TRIGGER_EFFECT_GALLOPING = 5,
+    /// A fast alternation between `strength` and `snap_strength`, like a machine gun.
+    STURDY_GAMEPAD_TRIGGER_EFFECT_MACHINE = 6,
+    /// A resistance per tenth of the pull (`strengths`).
+    STURDY_GAMEPAD_TRIGGER_EFFECT_MULTI_FEEDBACK = 7,
+    /// Resistance that changes linearly from `start_strength` at `position` to `strength` at `end_position`.
+    STURDY_GAMEPAD_TRIGGER_EFFECT_SLOPE = 8,
+    /// A vibration amplitude per tenth of the pull (`amplitudes`), at `frequency`.
+    STURDY_GAMEPAD_TRIGGER_EFFECT_MULTI_VIBRATION = 9,
+    STURDY_GAMEPAD_TRIGGER_EFFECT_KIND_FORCE_U32 = 0x7fffffff
+} SturdyGamepadTriggerEffectKind;
+
+/// A trigger feel. Positions are 0 (released) to 1 (fully pulled), strengths and amplitudes 0 to 1, frequencies in Hz; they are
+/// rounded to what the hardware can do (ten positions and eight strengths on a DualSense). Start from
+/// `sturdy_gamepad_trigger_effect_init`.
+typedef struct SturdyGamepadTriggerEffect {
+    /// Set to `sizeof(SturdyGamepadTriggerEffect)` (the init function does).
+    uint32_t struct_size;
+    SturdyGamepadTriggerEffectKind kind;
+    float position;
+    float end_position;
+    float strength;
+    float start_strength;
+    float snap_strength;
+    float amplitude;
+    float frequency;
+    /// Machine: the length of one cycle in seconds.
+    float period;
+    /// Galloping: where in the stride the two beats fall, 0..1.
+    float first_foot;
+    float second_foot;
+    float strengths[10];
+    float amplitudes[10];
+} SturdyGamepadTriggerEffect;
+
+STURDY_ABI void STURDY_ABI_CALL sturdy_gamepad_trigger_effect_init(SturdyGamepadTriggerEffect *effect);
+
+/// How a trigger's output is provided, best first.
+typedef enum SturdyGamepadTriggerOutcome {
+    /// The pad's own adaptive trigger motor.
+    STURDY_GAMEPAD_TRIGGER_OUTCOME_NATIVE = 0,
+    /// The trigger's impulse motor vibrating to suggest the effect: no resistance.
+    STURDY_GAMEPAD_TRIGGER_OUTCOME_EMULATED_IMPULSE = 1,
+    /// The body motors rumbling to suggest it.
+    STURDY_GAMEPAD_TRIGGER_OUTCOME_EMULATED_BODY = 2,
+    /// No output possible; `sturdy_gamepad_trigger_sample` still reports the feel in software so gameplay can follow it.
+    STURDY_GAMEPAD_TRIGGER_OUTCOME_SOFTWARE_ONLY = 3,
+    STURDY_GAMEPAD_TRIGGER_OUTCOME_FORCE_U32 = 0x7fffffff
+} SturdyGamepadTriggerOutcome;
+
+/// Sets a trigger's feel on any pad and says how it was done. Pads without adaptive triggers are driven each frame from the
+/// trigger's pull (the engine does it while gamepads are enabled), so a game calls this on whatever is plugged in. Only an unknown
+/// pad fails.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gamepad_set_trigger_effect(uint32_t id, SturdyGamepadTriggerSide side,
+                                                                        const SturdyGamepadTriggerEffect *effect,
+                                                                        SturdyGamepadTriggerOutcome *out_outcome);
+
+/// What an effect feels like at one pull (0..1) and time (seconds since it started), computed in software: the same on every pad.
+typedef struct SturdyGamepadTriggerSample {
+    float resistance;
+    float vibration;
+    float vibration_hz;
+    /// The pull is past the effect's break point (a weapon's click, a bow's release).
+    SturdyBool past_break;
+} SturdyGamepadTriggerSample;
+
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gamepad_trigger_sample(const SturdyGamepadTriggerEffect *effect, float pull, float time_seconds,
+                                                                     SturdyGamepadTriggerSample *out_sample);
+
+/// One finger on a pad's touchpad; x and y are 0..1 across it, (0, 0) at the top left.
+typedef struct SturdyGamepadTouchFinger {
+    SturdyBool down;
+    float x;
+    float y;
+    float pressure;
+} SturdyGamepadTouchFinger;
+
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gamepad_touchpad(uint32_t id, uint32_t touchpad, SturdyGamepadTouchFinger *fingers,
+                                                              uint32_t capacity, uint32_t *out_count);
+
+/// The RGB lightbar, the player lights (a bitmask, bit 0 the first light) and the microphone-mute light (0 off, 1 on, 2 pulsing).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gamepad_set_lightbar(uint32_t id, uint8_t red, uint8_t green, uint8_t blue);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gamepad_set_player_lights(uint32_t id, uint8_t player_lights);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gamepad_set_mic_light(uint32_t id, uint8_t mode);
+
+/// The lights of a pad or keyboard that can be colored separately (`lighting_groups` bits, see `SturdyGamepadCapabilities`), a way to color
+/// some of them, and a way to give them back to the system's pattern. A pad with one lightbar takes the color whichever groups are named.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gamepad_lighting_groups(uint32_t id, uint32_t *out_groups);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gamepad_set_lighting(uint32_t id, uint32_t groups, uint8_t red, uint8_t green, uint8_t blue);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gamepad_reset_lighting(uint32_t id);
+
+/// What sort of controller a device is, for choosing how to present it.
+typedef enum SturdyGamepadDeviceClass {
+    STURDY_GAMEPAD_CLASS_GAMEPAD = 0,
+    STURDY_GAMEPAD_CLASS_WHEEL = 1,
+    STURDY_GAMEPAD_CLASS_FLIGHT_STICK = 2,
+    STURDY_GAMEPAD_CLASS_ARCADE_STICK = 3,
+    STURDY_GAMEPAD_CLASS_THROTTLE = 4,
+    STURDY_GAMEPAD_CLASS_GUITAR = 5,
+    STURDY_GAMEPAD_CLASS_DRUM_KIT = 6,
+    STURDY_GAMEPAD_CLASS_DANCE_PAD = 7,
+    STURDY_GAMEPAD_CLASS_OTHER = 8,
+    STURDY_GAMEPAD_CLASS_FORCE_U32 = 0x7fffffff
+} SturdyGamepadDeviceClass;
+
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gamepad_device_class(uint32_t id, SturdyGamepadDeviceClass *out_class);
+
+/// Where a haptic motor is.
+typedef enum SturdyGamepadHapticMotor {
+    STURDY_GAMEPAD_HAPTIC_ALL = 0,
+    STURDY_GAMEPAD_HAPTIC_LEFT_GRIP = 1,
+    STURDY_GAMEPAD_HAPTIC_RIGHT_GRIP = 2,
+    STURDY_GAMEPAD_HAPTIC_LEFT_TRIGGER = 3,
+    STURDY_GAMEPAD_HAPTIC_RIGHT_TRIGGER = 4,
+    STURDY_GAMEPAD_HAPTIC_MOTOR_FORCE_U32 = 0x7fffffff
+} SturdyGamepadHapticMotor;
+
+typedef enum SturdyGamepadHapticOutcome {
+    /// A real waveform on the motor's own channel: the motor follows the frequency.
+    STURDY_GAMEPAD_HAPTIC_OUTCOME_WAVEFORM = 0,
+    /// Mapped onto the rumble motors (low pitches to the heavy one, high to the light one).
+    STURDY_GAMEPAD_HAPTIC_OUTCOME_RUMBLE = 1,
+    STURDY_GAMEPAD_HAPTIC_OUTCOME_FORCE_U32 = 0x7fffffff
+} SturdyGamepadHapticOutcome;
+
+/// Plays a pulse on a haptic motor: `amplitude` 0..1, `frequency_hz` the pitch, for `duration_ms`. Pads whose service lets the engine play
+/// waveforms on their motors (Xbox pads through GameInput) get the real thing; every other pad with rumble gets the closest thing its motors
+/// can do. Fails only for an unknown pad or one with no motors at all.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gamepad_play_haptic(uint32_t id, SturdyGamepadHapticMotor motor, float amplitude, float frequency_hz,
+                                                                 uint32_t duration_ms, SturdyGamepadHapticOutcome *out_outcome);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gamepad_stop_haptics(uint32_t id);
+
+/// What a face button is printed as, for on-screen prompts. The pad's buttons are positional: `SOUTH` is the bottom button.
+typedef enum SturdyGamepadLabel {
+    STURDY_GAMEPAD_LABEL_UNKNOWN = 0,
+    STURDY_GAMEPAD_LABEL_A = 1,
+    STURDY_GAMEPAD_LABEL_B = 2,
+    STURDY_GAMEPAD_LABEL_X = 3,
+    STURDY_GAMEPAD_LABEL_Y = 4,
+    STURDY_GAMEPAD_LABEL_CROSS = 5,
+    STURDY_GAMEPAD_LABEL_CIRCLE = 6,
+    STURDY_GAMEPAD_LABEL_SQUARE = 7,
+    STURDY_GAMEPAD_LABEL_TRIANGLE = 8,
+    STURDY_GAMEPAD_LABEL_FORCE_U32 = 0x7fffffff
+} SturdyGamepadLabel;
+
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gamepad_button_label(SturdyGamepadKind kind, SturdyGamepadButton button, SturdyGamepadLabel *out_label);
+/// "A", "Cross", "Share", "L1", "LB", ... for a button or axis on a pad of this kind.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gamepad_button_name(SturdyGamepadKind kind, SturdyGamepadButton button, char *buffer, size_t capacity,
+                                                                 size_t *out_length);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gamepad_axis_name(SturdyGamepadKind kind, SturdyGamepadAxis axis, char *buffer, size_t capacity,
+                                                               size_t *out_length);
+/// The sensor's sample rate in Hz (0 when unknown).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gamepad_sensor_rate(uint32_t id, SturdyGamepadSensor sensor, float *out_hz);
+
+/// The mapping a pad uses (SDL's `guid,name,a:b0,...` text) and its GUID, and a way to give a pad another one: how any layout
+/// works. Pass an empty string to `sturdy_gamepad_set_mapping` to go back to the default.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gamepad_mapping(uint32_t id, char *buffer, size_t capacity, size_t *out_length);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gamepad_guid(uint32_t id, char *buffer, size_t capacity, size_t *out_length);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gamepad_set_mapping(uint32_t id, const char *mapping);
+/// Adds a whole mapping database (`gamecontrollerdb.txt`, one mapping per line) for pads connected now or later.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gamepad_add_mappings(const char *database_text, uint32_t *out_added);
+
+/// Sends a raw output report to a pad's driver, for a pad family the engine does not know. The data layout is the driver's.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gamepad_send_raw_effect(uint32_t id, const void *data, size_t size);
+
+/// Starts (or stops) reading gyroscopes and accelerometers every tick and fusing them. Off by default.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_set_gamepad_motion_enabled(SturdyEngine engine, SturdyBool enabled);
+/// Connects to Steam Input when the Steam client is there and pumps it every tick; `out_available` says whether it is (the game
+/// carries on either way). Needs `sturdy_input_set_gamepads_enabled`.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_set_steam_input_enabled(SturdyEngine engine, SturdyBool enabled, SturdyBool *out_available);
+
+/// A gamepad frame with its modern state: touchpad fingers (the first touchpad, up to two), motion, capabilities.
+typedef struct SturdyGamepadFrameEx {
+    /// Set to `sizeof(SturdyGamepadFrameEx)` before the call.
+    uint32_t struct_size;
+    SturdyGamepadFrame base;
+    SturdyGamepadFamily family;
+    SturdyBool has_motion;
+    uint32_t touch_count;
+    SturdyGamepadTouchFinger touch[2];
+    /// rad/s and m/s^2, and the fused orientation (x, y, z, w) of the pad; `aim` is the turn since the previous tick (yaw, pitch,
+    /// radians) with yaw taken around gravity.
+    float gyro[3];
+    float accel[3];
+    float orientation[4];
+    float aim[2];
+} SturdyGamepadFrameEx;
+
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_gamepad_get_ex(SturdyEngine engine, uint32_t index, SturdyGamepadFrameEx *out_frame);
+
+// -- Steam Input --
+//
+// Reached at run time (the engine does not link the Steamworks SDK), so a build that never runs under Steam behaves as before.
+// Everything below returns STURDY_ERROR_NOT_AVAILABLE until `sturdy_input_set_steam_input_enabled` succeeds.
+
+typedef struct SturdySteamController {
+    uint64_t handle;
+    /// A Steam `ESteamInputType` value (13 = PlayStation 5, 3 = Xbox One, 10 = Switch Pro, 14 = Steam Deck, ...).
+    uint32_t input_type;
+    /// The XInput-style slot of the virtual pad Steam presents for it, or -1.
+    int32_t gamepad_index;
+} SturdySteamController;
+
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_steam_input_controller_count(uint32_t *out_count);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_steam_input_controller_get(uint32_t index, SturdySteamController *out_controller);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_steam_input_action_set(const char *name, uint64_t *out_handle);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_steam_input_digital_action(const char *name, uint64_t *out_handle);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_steam_input_analog_action(const char *name, uint64_t *out_handle);
+/// Makes `action_set` current for `controller` (0 for every controller). Layers stack on it.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_steam_input_activate_action_set(uint64_t controller, uint64_t action_set);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_steam_input_set_action_set_layer(uint64_t controller, uint64_t layer, SturdyBool active);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_steam_input_read_digital(uint64_t controller, uint64_t action, SturdyBool *out_active,
+                                                                      SturdyBool *out_pressed);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_steam_input_read_analog(uint64_t controller, uint64_t action, SturdyBool *out_active, float *out_x,
+                                                                     float *out_y);
+/// Where the player put an action, as the names Steam shows ("A", "Cross", ...), joined by '\n'.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_steam_input_action_origins(uint64_t controller, uint64_t action_set, uint64_t action, SturdyBool analog,
+                                                                        char *buffer, size_t capacity, size_t *out_length);
+/// The path of a PNG glyph for the action's first origin.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_steam_input_action_glyph(uint64_t controller, uint64_t action_set, uint64_t action, SturdyBool analog,
+                                                                      SturdyBool large, char *buffer, size_t capacity, size_t *out_length);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_steam_input_show_binding_panel(uint64_t controller);
+
+// -- Which controller it is, for button glyphs --
+//
+// `sturdy_gamepad_identity` says which brand of pad it closest matches and which family of glyphs to draw its buttons with (from the USB
+// ids, the product name and what the driver reported); `sturdy_gamepad_glyph_id` turns a glyph set and a button into a stable asset name
+// ("playstation_5/cross") the app maps to its own art. The answer is the closest match, not a promise: `confidence` says how sure it is.
+
+typedef enum SturdyControllerBrand {
+    STURDY_CONTROLLER_BRAND_UNKNOWN = 0,
+    STURDY_CONTROLLER_BRAND_MICROSOFT = 1,
+    STURDY_CONTROLLER_BRAND_SONY = 2,
+    STURDY_CONTROLLER_BRAND_NINTENDO = 3,
+    STURDY_CONTROLLER_BRAND_VALVE = 4,
+    STURDY_CONTROLLER_BRAND_EIGHT_BIT_DO = 5,
+    STURDY_CONTROLLER_BRAND_LOGITECH = 6,
+    STURDY_CONTROLLER_BRAND_RAZER = 7,
+    STURDY_CONTROLLER_BRAND_POWER_A = 8,
+    STURDY_CONTROLLER_BRAND_HORI = 9,
+    STURDY_CONTROLLER_BRAND_PDP = 10,
+    STURDY_CONTROLLER_BRAND_MAD_CATZ = 11,
+    STURDY_CONTROLLER_BRAND_THRUSTMASTER = 12,
+    STURDY_CONTROLLER_BRAND_GOOGLE = 13,
+    STURDY_CONTROLLER_BRAND_AMAZON = 14,
+    STURDY_CONTROLLER_BRAND_GAMESIR = 15,
+    STURDY_CONTROLLER_BRAND_HYPERKIN = 16,
+    STURDY_CONTROLLER_BRAND_OTHER = 17,
+    STURDY_CONTROLLER_BRAND_FORCE_U32 = 0x7fffffff
+} SturdyControllerBrand;
+
+/// The button glyphs a pad's buttons are drawn with.
+typedef enum SturdyGlyphSet {
+    /// No better match: the Xbox layout.
+    STURDY_GLYPH_SET_GENERIC = 0,
+    STURDY_GLYPH_SET_XBOX_360 = 1,
+    STURDY_GLYPH_SET_XBOX_ONE = 2,
+    STURDY_GLYPH_SET_XBOX_SERIES = 3,
+    STURDY_GLYPH_SET_PLAYSTATION_3 = 4,
+    STURDY_GLYPH_SET_PLAYSTATION_4 = 5,
+    STURDY_GLYPH_SET_PLAYSTATION_5 = 6,
+    STURDY_GLYPH_SET_SWITCH_PRO = 7,
+    STURDY_GLYPH_SET_JOYCON = 8,
+    STURDY_GLYPH_SET_GAMECUBE = 9,
+    STURDY_GLYPH_SET_STEAM_CONTROLLER = 10,
+    STURDY_GLYPH_SET_STEAM_DECK = 11,
+    STURDY_GLYPH_SET_STADIA = 12,
+    STURDY_GLYPH_SET_LUNA = 13,
+    STURDY_GLYPH_SET_FORCE_U32 = 0x7fffffff
+} SturdyGlyphSet;
+
+/// Where the four face buttons put their labels: the bottom one is A on Xbox, Cross on PlayStation, B on Nintendo.
+typedef enum SturdyFaceLayout {
+    STURDY_FACE_LAYOUT_XBOX = 0,
+    STURDY_FACE_LAYOUT_PLAYSTATION = 1,
+    STURDY_FACE_LAYOUT_NINTENDO = 2,
+    STURDY_FACE_LAYOUT_FORCE_U32 = 0x7fffffff
+} SturdyFaceLayout;
+
+typedef enum SturdyIdentityConfidence {
+    /// Nothing matched: the generic default.
+    STURDY_IDENTITY_CONFIDENCE_GUESS = 0,
+    /// The vendor id alone.
+    STURDY_IDENTITY_CONFIDENCE_VENDOR = 1,
+    /// The product name, or the pad kind the driver reported.
+    STURDY_IDENTITY_CONFIDENCE_NAME = 2,
+    /// The vendor and product ids are a known model.
+    STURDY_IDENTITY_CONFIDENCE_EXACT = 3,
+    STURDY_IDENTITY_CONFIDENCE_FORCE_U32 = 0x7fffffff
+} SturdyIdentityConfidence;
+
+typedef struct SturdyGamepadIdentity {
+    /// Set to `sizeof(SturdyGamepadIdentity)` before the call.
+    uint32_t struct_size;
+    SturdyControllerBrand brand;
+    SturdyGlyphSet glyphs;
+    SturdyGamepadFamily family;
+    SturdyFaceLayout layout;
+    SturdyIdentityConfidence confidence;
+    uint16_t vendor;
+    uint16_t product;
+    /// The pad presents as another brand's (an 8BitDo in Switch mode): `brand` is still the maker, `glyphs` what it presents as.
+    SturdyBool emulates;
+    /// "Sony", "Microsoft", ...; "" when unknown.
+    char brand_name[32];
+    /// "DualSense", "Xbox Series controller", ...; "" when the model is not known.
+    char model[64];
+    /// Why: which ids or name matched.
+    char reason[160];
+} SturdyGamepadIdentity;
+
+/// The closest match for a connected pad.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gamepad_identity(uint32_t id, SturdyGamepadIdentity *out_identity);
+/// The closest match for a pad described by its ids, name and kind, with no device needed (`name` may be null).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gamepad_identify(uint16_t vendor, uint16_t product, const char *name, SturdyGamepadKind kind,
+                                                              SturdyGamepadIdentity *out_identity);
+/// A stable name for one glyph of a set, to look an asset up by: "playstation_5/cross", "xbox_series/a", "switch_pro/b", "steam_deck/l4".
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gamepad_glyph_button_id(SturdyGlyphSet glyphs, SturdyGamepadButton button, char *buffer, size_t capacity,
+                                                                     size_t *out_length);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gamepad_glyph_axis_id(SturdyGlyphSet glyphs, SturdyGamepadAxis axis, char *buffer, size_t capacity,
+                                                                   size_t *out_length);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gamepad_glyph_set_name(SturdyGlyphSet glyphs, char *buffer, size_t capacity, size_t *out_length);
+
+// -- Asking the machine what input hardware it has --
+//
+// Answered from the system's own list when asked, so a device plugged in a moment ago is there. Keyboards, mice and touch devices can be
+// listed only once a window provider has started the windowing system (`out_windowing_ready`); gamepads always can.
+
+typedef enum SturdyTouchSurface {
+    STURDY_TOUCH_SURFACE_UNKNOWN = 0,
+    /// A touchscreen: a finger's position is a point in the window.
+    STURDY_TOUCH_SURFACE_TOUCHSCREEN = 1,
+    /// A trackpad reporting absolute positions on the pad.
+    STURDY_TOUCH_SURFACE_TRACKPAD_ABSOLUTE = 2,
+    /// A trackpad that moves the cursor.
+    STURDY_TOUCH_SURFACE_TRACKPAD_RELATIVE = 3,
+    STURDY_TOUCH_SURFACE_FORCE_U32 = 0x7fffffff
+} SturdyTouchSurface;
+
+typedef enum SturdyInputScheme {
+    STURDY_INPUT_SCHEME_NONE = 0,
+    STURDY_INPUT_SCHEME_KEYBOARD_MOUSE = 1,
+    STURDY_INPUT_SCHEME_TOUCH = 2,
+    STURDY_INPUT_SCHEME_GAMEPAD = 3,
+    /// More than one of the above.
+    STURDY_INPUT_SCHEME_MIXED = 4,
+    STURDY_INPUT_SCHEME_FORCE_U32 = 0x7fffffff
+} SturdyInputScheme;
+
+typedef struct SturdyInputHardware {
+    /// Set to `sizeof(SturdyInputHardware)` before the call.
+    uint32_t struct_size;
+    uint32_t keyboard_count;
+    uint32_t mouse_count;
+    uint32_t touch_device_count;
+    uint32_t gamepad_count;
+    SturdyBool has_keyboard;
+    SturdyBool has_mouse;
+    /// A touchscreen, as opposed to a trackpad.
+    SturdyBool has_touchscreen;
+    SturdyBool has_trackpad;
+    SturdyBool has_gamepad;
+    /// A pad with a gyroscope.
+    SturdyBool has_motion_gamepad;
+    SturdyBool has_screen_keyboard;
+    /// False when the windowing system is not running, so keyboards, mice and touch could not be listed.
+    SturdyBool windowing_ready;
+    SturdyInputScheme scheme;
+} SturdyInputHardware;
+
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_hardware_query(SturdyInputHardware *out_hardware);
+
+/// Which service describes a device. SDL's keyboards and mice are the ones events name as their source; GameInput's are described in more
+/// detail and can be read raw, but their ids are GameInput's own (0x80000000 and up), so one physical keyboard can appear once from each.
+typedef enum SturdyInputSource {
+    STURDY_INPUT_SOURCE_SDL = 0,
+    STURDY_INPUT_SOURCE_GAME_INPUT = 1,
+    STURDY_INPUT_SOURCE_FORCE_U32 = 0x7fffffff
+} SturdyInputSource;
+
+typedef struct SturdyInputKeyboardInfo {
+    /// The id keyboard events carry as their source (SDL's), or a GameInput id.
+    uint32_t id;
+    char name[128];
+    SturdyInputSource source;
+    /// GameInput only (0 when not told): keys, function keys, and how many can be held at once and still be told apart.
+    uint32_t key_count;
+    uint32_t function_key_count;
+    uint32_t max_simultaneous_keys;
+    /// 0 ANSI, 1 ISO, 2 Korean, 3 ABNT, 4 JIS, -1 unknown.
+    int32_t layout_kind;
+    uint16_t vendor;
+    uint16_t product;
+} SturdyInputKeyboardInfo;
+
+typedef struct SturdyInputMouseInfo {
+    uint32_t id;
+    char name[128];
+    SturdyInputSource source;
+    /// GameInput only: buttons (up to 5), how often the mouse reports in Hz (0 when unknown), and which wheels it has.
+    uint32_t button_count;
+    uint32_t sample_rate_hz;
+    SturdyBool has_wheel_x;
+    SturdyBool has_wheel_y;
+    uint16_t vendor;
+    uint16_t product;
+} SturdyInputMouseInfo;
+
+typedef struct SturdyInputTouchDeviceInfo {
+    uint64_t id;
+    SturdyTouchSurface surface;
+    /// Fingers on it right now.
+    uint32_t fingers;
+    char name[128];
+    SturdyInputSource source;
+    /// GameInput only: how many contacts the surface tracks, a touchpad's size in its own units, and the surface's index on its device.
+    uint32_t max_contacts;
+    uint32_t width;
+    uint32_t height;
+    uint32_t surface_index;
+} SturdyInputTouchDeviceInfo;
+
+/// A key held down on a GameInput keyboard, raw.
+typedef struct SturdyRawKey {
+    uint32_t scan_code;
+    /// The character the key makes now (0 for none).
+    uint32_t code_point;
+    uint8_t virtual_key;
+    SturdyBool dead_key;
+} SturdyRawKey;
+
+/// What a GameInput mouse did since the last call, raw and unaccelerated.
+typedef struct SturdyRawMouseSample {
+    /// Bit n is mouse button n + 1 (left, right, middle, side 1, side 2); bits 5 and 6 are wheel tilt left and right.
+    uint32_t buttons;
+    int64_t delta_x;
+    int64_t delta_y;
+    int64_t wheel_x;
+    int64_t wheel_y;
+} SturdyRawMouseSample;
+
+/// The keys held on a GameInput keyboard: reads the hardware directly, so it sees keys while the window is in the background and every key of a
+/// gaming keyboard's rollover. `out_count` is how many are down; `keys` takes up to `capacity` of them.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_raw_keyboard_keys(uint32_t keyboard_id, SturdyRawKey *keys, uint32_t capacity, uint32_t *out_count);
+/// The raw motion of a GameInput mouse since the last call, with no pointer acceleration, at the mouse's own polling rate.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_raw_mouse_sample(uint32_t mouse_id, SturdyRawMouseSample *out_sample);
+
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_keyboard_get(uint32_t index, SturdyInputKeyboardInfo *out_keyboard);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_mouse_get(uint32_t index, SturdyInputMouseInfo *out_mouse);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_touch_device_get(uint32_t index, SturdyInputTouchDeviceInfo *out_device);
+
+/// What the key at a physical position is called on the player's layout ("Q" on QWERTY, "A" on AZERTY at the same place), for prompts like
+/// "Press W to move"; the physical name is the same on every layout. `scancode` is the key event's scancode, `keycode` its key.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_key_name(int32_t scancode, char *buffer, size_t capacity, size_t *out_length);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_physical_key_name(int32_t scancode, char *buffer, size_t capacity, size_t *out_length);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_keycode_name(int32_t keycode, char *buffer, size_t capacity, size_t *out_length);
+
+// -- What the player is using, and touch gestures --
+
+typedef enum SturdyInputKind {
+    STURDY_INPUT_KIND_NONE = 0,
+    STURDY_INPUT_KIND_KEYBOARD = 1,
+    STURDY_INPUT_KIND_MOUSE = 2,
+    STURDY_INPUT_KIND_TOUCH = 3,
+    STURDY_INPUT_KIND_PEN = 4,
+    STURDY_INPUT_KIND_GAMEPAD = 5,
+    STURDY_INPUT_KIND_FORCE_U32 = 0x7fffffff
+} SturdyInputKind;
+
+/// Where this tick's mouse events came from: the system turns a touch or a pen into mouse events, and a handler that reads touches itself
+/// wants to ignore those.
+typedef enum SturdyMouseOrigin {
+    STURDY_MOUSE_ORIGIN_HARDWARE = 0,
+    STURDY_MOUSE_ORIGIN_TOUCH = 1,
+    STURDY_MOUSE_ORIGIN_PEN = 2,
+    STURDY_MOUSE_ORIGIN_FORCE_U32 = 0x7fffffff
+} SturdyMouseOrigin;
+
+typedef struct SturdyInputLast {
+    /// Set to `sizeof(SturdyInputLast)` before the call.
+    uint32_t struct_size;
+    /// What the player used last. Mouse events the system made from a touch or pen count as touch or pen.
+    SturdyInputKind kind;
+    /// The keyboard, mouse or gamepad id (0 when the source does not say).
+    uint32_t device;
+    /// Counts up each time the kind or device changes, so a UI can tell without remembering the last value.
+    uint64_t serial;
+    SturdyBool changed_this_tick;
+    SturdyMouseOrigin mouse_origin;
+    uint32_t last_keyboard;
+    uint32_t last_mouse;
+    /// When `kind` is the gamepad: the glyphs to show for it.
+    SturdyGlyphSet glyphs;
+    SturdyControllerBrand brand;
+    SturdyFaceLayout layout;
+    SturdyGamepadFamily family;
+} SturdyInputLast;
+
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_last(SturdyEngine engine, SturdyInputLast *out_last);
+
+/// A finger with the surface it is on.
+typedef struct SturdyTouchPointEx {
+    uint64_t window;
+    uint64_t device;
+    uint64_t finger;
+    float x;
+    float y;
+    float dx;
+    float dy;
+    float pressure;
+    SturdyBool down;
+    SturdyBool just_pressed;
+    SturdyBool just_released;
+    SturdyBool cancelled;
+    SturdyTouchSurface surface;
+} SturdyTouchPointEx;
+
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_touch_get_ex(SturdyEngine engine, uint32_t index, SturdyTouchPointEx *out_point);
+
+typedef enum SturdyGestureKind {
+    /// A quick touch that barely moved; `taps` counts consecutive ones (2 = double tap).
+    STURDY_GESTURE_TAP = 0,
+    STURDY_GESTURE_LONG_PRESS = 1,
+    STURDY_GESTURE_PAN_BEGIN = 2,
+    /// One finger dragging; `dx`, `dy` is this tick's movement.
+    STURDY_GESTURE_PAN = 3,
+    STURDY_GESTURE_PAN_END = 4,
+    /// A pan that ended fast; `vx`, `vy` is the speed it left at (pixels per second).
+    STURDY_GESTURE_SWIPE = 5,
+    /// Two fingers apart or together; `scale` is the size now over the size when they went down.
+    STURDY_GESTURE_PINCH = 6,
+    /// Two fingers turning; `rotation` is the angle since they went down (radians).
+    STURDY_GESTURE_ROTATE = 7,
+    STURDY_GESTURE_TWO_FINGER_TAP = 8,
+    STURDY_GESTURE_KIND_FORCE_U32 = 0x7fffffff
+} SturdyGestureKind;
+
+typedef struct SturdyGesture {
+    SturdyGestureKind kind;
+    /// Where: the finger, or the middle of two.
+    float x;
+    float y;
+    float dx;
+    float dy;
+    float vx;
+    float vy;
+    float scale;
+    float scale_delta;
+    float rotation;
+    float rotation_delta;
+    uint32_t taps;
+    uint32_t fingers;
+} SturdyGesture;
+
+/// Tuning for the recognizer; start from `sturdy_gesture_config_init`.
+typedef struct SturdyGestureConfig {
+    /// Set to `sizeof(SturdyGestureConfig)` (the init function does).
+    uint32_t struct_size;
+    float tap_max_distance;
+    float tap_max_seconds;
+    float multi_tap_seconds;
+    float multi_tap_distance;
+    float long_press_seconds;
+    float pan_start_distance;
+    float swipe_min_speed;
+    float rotate_threshold;
+} SturdyGestureConfig;
+
+STURDY_ABI void STURDY_ABI_CALL sturdy_gesture_config_init(SturdyGestureConfig *config);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_set_gesture_config(SturdyEngine engine, const SturdyGestureConfig *config);
+/// Gestures recognized on touchscreen fingers this tick (a trackpad's fingers never make them).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_gesture_count(SturdyEngine engine, uint32_t *out_count);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_gesture_get(SturdyEngine engine, uint32_t index, SturdyGesture *out_gesture);
+
+// -- Keyboard modifiers and locks --
+//
+// The same bits from every window provider, on every key event and in the live state. Shift, Control, Alt and Super are set when either key
+// is down, and the `*_LEFT` / `*_RIGHT` bit says which where the provider can (SDL can, GLFW cannot). The locks are whether they are *on*, not
+// whether the key is held: Caps Lock stays set while no key is down. Scroll Lock and AltGr come from SDL only.
+
+typedef enum SturdyKeyModifier {
+    STURDY_KEY_MOD_NONE = 0,
+    STURDY_KEY_MOD_SHIFT = 1 << 0,
+    STURDY_KEY_MOD_CONTROL = 1 << 1,
+    STURDY_KEY_MOD_ALT = 1 << 2,
+    /// The Windows / Command / Super key.
+    STURDY_KEY_MOD_SUPER = 1 << 3,
+    STURDY_KEY_MOD_CAPS_LOCK = 1 << 4,
+    STURDY_KEY_MOD_NUM_LOCK = 1 << 5,
+    STURDY_KEY_MOD_SHIFT_LEFT = 1 << 6,
+    STURDY_KEY_MOD_SHIFT_RIGHT = 1 << 7,
+    STURDY_KEY_MOD_CONTROL_LEFT = 1 << 8,
+    STURDY_KEY_MOD_CONTROL_RIGHT = 1 << 9,
+    STURDY_KEY_MOD_ALT_LEFT = 1 << 10,
+    STURDY_KEY_MOD_ALT_RIGHT = 1 << 11,
+    STURDY_KEY_MOD_SUPER_LEFT = 1 << 12,
+    STURDY_KEY_MOD_SUPER_RIGHT = 1 << 13,
+    /// The layout's third-level key; on most keyboards the right Alt.
+    STURDY_KEY_MOD_ALT_GR = 1 << 14,
+    STURDY_KEY_MOD_SCROLL_LOCK = 1 << 15,
+    STURDY_KEY_MOD_FORCE_U32 = 0x7fffffff
+} SturdyKeyModifier;
+
+/// The modifier state this tick (`SturdyKeyModifier` bits): the window system's live state when it can be asked, else the latest key event's,
+/// plus the modifier keys seen held.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_modifiers(SturdyEngine engine, uint32_t *out_modifiers);
+/// Whether Caps Lock, Num Lock and Scroll Lock are on.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_lock_keys(SturdyEngine engine, SturdyBool *out_caps_lock, SturdyBool *out_num_lock,
+                                                             SturdyBool *out_scroll_lock);
+/// The modifier state straight from the window system, with no engine: `STURDY_ERROR_NOT_AVAILABLE` until a window provider has started it
+/// (the GLFW provider cannot be asked; its key events still carry Caps Lock and Num Lock).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_current_modifiers(uint32_t *out_modifiers);
+
+/// One key press, release or repeat this tick, with the modifiers at that moment.
+typedef struct SturdyKeyEvent {
+    /// The engine's key code (`WindowManager::KeyboardKey`), the same value `sturdy_input_inject_key` takes.
+    int32_t key_code;
+    /// The provider's character keycode and physical scancode.
+    int32_t key;
+    int32_t scancode;
+    /// `SturdyKeyModifier` bits at the moment of the event; a modifier key's own event carries its own new state.
+    uint32_t modifiers;
+    SturdyBool pressed;
+    SturdyBool repeat;
+    /// The keyboard that produced it (see `sturdy_input_keyboard_get`), 0 when the provider does not say.
+    uint32_t device;
+    uint64_t timestamp_ns;
+} SturdyKeyEvent;
+
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_key_event_count(SturdyEngine engine, uint32_t *out_count);
+/// Events are in the order they happened.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_key_event_get(SturdyEngine engine, uint32_t index, SturdyKeyEvent *out_event);
+/// A key's state this tick.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_key_state(SturdyEngine engine, int32_t key_code, SturdyBool *out_down, SturdyBool *out_just_pressed,
+                                                             SturdyBool *out_just_released);
+
+// -- Input actions --
+//
+// Named actions bound to controls on any pad, however it is laid out: a mapped pad's buttons and axes, or the raw buttons, axes and
+// hats of anything else (flight sticks, wheels, pedals, odd pads). A player can rebind any of it while the game runs
+// (`sturdy_input_action_map_begin_capture`), and the bindings save to and load from text.
+
+typedef struct SturdyInputActionMap {
+    uint64_t token;
+} SturdyInputActionMap;
+
+typedef enum SturdyInputActionKind {
+    STURDY_INPUT_ACTION_BUTTON = 0,
+    STURDY_INPUT_ACTION_AXIS_1D = 1,
+    STURDY_INPUT_ACTION_AXIS_2D = 2,
+    STURDY_INPUT_ACTION_KIND_FORCE_U32 = 0x7fffffff
+} SturdyInputActionKind;
+
+typedef enum SturdyInputControlKind {
+    STURDY_INPUT_CONTROL_NONE = 0,
+    /// `index` is a `SturdyGamepadButton`.
+    STURDY_INPUT_CONTROL_BUTTON = 1,
+    /// `index` is a `SturdyGamepadAxis`.
+    STURDY_INPUT_CONTROL_AXIS = 2,
+    STURDY_INPUT_CONTROL_RAW_BUTTON = 3,
+    STURDY_INPUT_CONTROL_RAW_AXIS = 4,
+    /// `direction`: 1 up, 2 right, 4 down, 8 left.
+    STURDY_INPUT_CONTROL_RAW_HAT = 5,
+    /// `index` is the touchpad, `direction` 0 = x, 1 = y.
+    STURDY_INPUT_CONTROL_TOUCHPAD_AXIS = 6,
+    STURDY_INPUT_CONTROL_KIND_FORCE_U32 = 0x7fffffff
+} SturdyInputControlKind;
+
+/// One physical control bound to an action. Start from `sturdy_input_binding_init`.
+typedef struct SturdyInputBinding {
+    /// Set to `sizeof(SturdyInputBinding)` (the init function does).
+    uint32_t struct_size;
+    SturdyInputControlKind control_kind;
+    uint32_t index;
+    uint32_t direction;
+    /// Axes: 0 the whole -1..1 range, +1 the positive half, -1 the negative half.
+    int32_t half;
+    SturdyBool invert;
+    /// Raw axes: the range the hardware reaches, mapped onto -1..1.
+    float range_min;
+    float range_max;
+    /// 0 = any device; otherwise the gamepad id.
+    uint32_t device;
+    /// 0 = any family; otherwise a `SturdyGamepadFamily`.
+    SturdyGamepadFamily family;
+    float scale;
+    /// Axis2D actions: 0 binds the x direction, 1 the y direction.
+    uint32_t axis;
+} SturdyInputBinding;
+
+STURDY_ABI void STURDY_ABI_CALL sturdy_input_binding_init(SturdyInputBinding *binding);
+
+typedef struct SturdyInputActionState {
+    SturdyBool down;
+    SturdyBool just_pressed;
+    SturdyBool just_released;
+    float value;
+    float x;
+    float y;
+    float held_seconds;
+    /// The gamepad that drove it most strongly, or 0.
+    uint32_t last_device;
+} SturdyInputActionState;
+
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_action_map_create(SturdyInputActionMap *out_map);
+/// A map with the standard layout: Move and Look sticks, Jump, Confirm, Cancel, Action, Alt, Fire, Aim, tabs, Pause, Back, navigation.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_action_map_create_standard(SturdyInputActionMap *out_map);
+STURDY_ABI void STURDY_ABI_CALL sturdy_input_action_map_destroy(SturdyInputActionMap map);
+/// Adds or replaces an action. `dead_zone` 0.12, `outer_zone` 0.98, `curve` 1, press 0.5 / release 0.4 are good defaults.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_action_map_define(SturdyInputActionMap map, const char *name, SturdyInputActionKind kind,
+                                                                     float dead_zone, float outer_zone, float curve, float press_threshold,
+                                                                     float release_threshold);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_action_map_bind(SturdyInputActionMap map, const char *action, const SturdyInputBinding *binding);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_action_map_clear_bindings(SturdyInputActionMap map, const char *action);
+/// Computes every action from the pads this tick (call once per frame after the engine's input update).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_action_map_update(SturdyInputActionMap map, SturdyEngine engine, float delta_seconds);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_action_map_state(SturdyInputActionMap map, const char *action, SturdyInputActionState *out_state);
+/// Listens for the next control any pad moves; `sturdy_input_action_map_poll_capture` returns it as a binding (with `out_found`).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_action_map_begin_capture(SturdyInputActionMap map, float threshold);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_action_map_poll_capture(SturdyInputActionMap map, SturdyEngine engine, SturdyBool *out_found,
+                                                                           SturdyInputBinding *out_binding, SturdyGamepadKind *out_device_kind);
+/// A prompt for a binding as the pad prints it ("A", "Cross", "RT", "Axis 3", "Hat 0 Up").
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_binding_describe(const SturdyInputBinding *binding, SturdyGamepadKind kind, char *buffer,
+                                                                   size_t capacity, size_t *out_length);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_action_map_save(SturdyInputActionMap map, char *buffer, size_t capacity, size_t *out_length);
+/// Loads what `sturdy_input_action_map_save` wrote; `out_bad_lines` counts the lines that were skipped.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_action_map_load(SturdyInputActionMap map, const char *text, uint32_t *out_bad_lines);
 
 /// Requests that a window start or stop IME text composition (on-screen keyboards, CJK input
 /// methods, etc.). Most text fields need this active only while focused and editable.

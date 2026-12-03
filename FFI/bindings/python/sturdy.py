@@ -13,7 +13,7 @@ import glob
 import os
 import sys
 
-ABI_VERSION = (0, 49)
+ABI_VERSION = (0, 50)
 """The ABI version this binding was generated from; `load()` refuses a library that cannot satisfy it."""
 
 
@@ -202,6 +202,26 @@ class SturdyCompositeAlphaMode(enum.IntEnum):
     STURDY_COMPOSITE_ALPHA_MODE_POST_MULTIPLIED = 3
     STURDY_COMPOSITE_ALPHA_MODE_INHERIT = 4
 
+class SturdyControllerBrand(enum.IntEnum):
+    STURDY_CONTROLLER_BRAND_UNKNOWN = 0
+    STURDY_CONTROLLER_BRAND_MICROSOFT = 1
+    STURDY_CONTROLLER_BRAND_SONY = 2
+    STURDY_CONTROLLER_BRAND_NINTENDO = 3
+    STURDY_CONTROLLER_BRAND_VALVE = 4
+    STURDY_CONTROLLER_BRAND_EIGHT_BIT_DO = 5
+    STURDY_CONTROLLER_BRAND_LOGITECH = 6
+    STURDY_CONTROLLER_BRAND_RAZER = 7
+    STURDY_CONTROLLER_BRAND_POWER_A = 8
+    STURDY_CONTROLLER_BRAND_HORI = 9
+    STURDY_CONTROLLER_BRAND_PDP = 10
+    STURDY_CONTROLLER_BRAND_MAD_CATZ = 11
+    STURDY_CONTROLLER_BRAND_THRUSTMASTER = 12
+    STURDY_CONTROLLER_BRAND_GOOGLE = 13
+    STURDY_CONTROLLER_BRAND_AMAZON = 14
+    STURDY_CONTROLLER_BRAND_GAMESIR = 15
+    STURDY_CONTROLLER_BRAND_HYPERKIN = 16
+    STURDY_CONTROLLER_BRAND_OTHER = 17
+
 class SturdyCullMode(enum.IntEnum):
     STURDY_CULL_MODE_NONE = 0
     STURDY_CULL_MODE_FRONT = 1
@@ -283,6 +303,12 @@ class SturdyEditKind(enum.IntEnum):
     STURDY_EDIT_STANDALONE = 0
     STURDY_EDIT_TYPING = 1
     STURDY_EDIT_DELETION = 2
+
+class SturdyFaceLayout(enum.IntEnum):
+    """Where the four face buttons put their labels: the bottom one is A on Xbox, Cross on PlayStation, B on Nintendo."""
+    STURDY_FACE_LAYOUT_XBOX = 0
+    STURDY_FACE_LAYOUT_PLAYSTATION = 1
+    STURDY_FACE_LAYOUT_NINTENDO = 2
 
 class SturdyFieldKind(enum.IntEnum):
     """The scalar kinds a component field can have (since 0.35). These are what two languages must agree on to share a component's memory: a C `float`, a Rust `f32` and a C# `float` are all `STURDY_FIELD_F32`. Values never change."""
@@ -394,6 +420,11 @@ class SturdyGamepadAxis(enum.IntEnum):
     STURDY_GAMEPAD_AXIS_LEFT_TRIGGER = 4
     STURDY_GAMEPAD_AXIS_RIGHT_TRIGGER = 5
 
+class SturdyGamepadBackend(enum.IntEnum):
+    STURDY_GAMEPAD_BACKEND_SDL = 0
+    STURDY_GAMEPAD_BACKEND_SDL_WITH_STEAM_INPUT = 1
+    STURDY_GAMEPAD_BACKEND_GAME_INPUT = 2
+
 class SturdyGamepadButton(enum.IntEnum):
     """The standard layout's buttons; bit `n` of `SturdyGamepadState::buttons` is the button with value `n`."""
     STURDY_GAMEPAD_BUTTON_SOUTH = 0
@@ -428,9 +459,41 @@ class SturdyGamepadConnection(enum.IntEnum):
     STURDY_GAMEPAD_CONNECTION_WIRED = 1
     STURDY_GAMEPAD_CONNECTION_WIRELESS = 2
 
+class SturdyGamepadDeviceClass(enum.IntEnum):
+    """What sort of controller a device is, for choosing how to present it."""
+    STURDY_GAMEPAD_CLASS_GAMEPAD = 0
+    STURDY_GAMEPAD_CLASS_WHEEL = 1
+    STURDY_GAMEPAD_CLASS_FLIGHT_STICK = 2
+    STURDY_GAMEPAD_CLASS_ARCADE_STICK = 3
+    STURDY_GAMEPAD_CLASS_THROTTLE = 4
+    STURDY_GAMEPAD_CLASS_GUITAR = 5
+    STURDY_GAMEPAD_CLASS_DRUM_KIT = 6
+    STURDY_GAMEPAD_CLASS_DANCE_PAD = 7
+    STURDY_GAMEPAD_CLASS_OTHER = 8
+
 class SturdyGamepadEventKind(enum.IntEnum):
     STURDY_GAMEPAD_EVENT_CONNECTED = 0
     STURDY_GAMEPAD_EVENT_DISCONNECTED = 1
+
+class SturdyGamepadFamily(enum.IntEnum):
+    STURDY_GAMEPAD_FAMILY_UNKNOWN = 0
+    STURDY_GAMEPAD_FAMILY_XBOX = 1
+    STURDY_GAMEPAD_FAMILY_PLAYSTATION = 2
+    STURDY_GAMEPAD_FAMILY_NINTENDO = 3
+    STURDY_GAMEPAD_FAMILY_STEAM = 4
+    STURDY_GAMEPAD_FAMILY_GENERIC = 5
+
+class SturdyGamepadHapticMotor(enum.IntEnum):
+    """Where a haptic motor is."""
+    STURDY_GAMEPAD_HAPTIC_ALL = 0
+    STURDY_GAMEPAD_HAPTIC_LEFT_GRIP = 1
+    STURDY_GAMEPAD_HAPTIC_RIGHT_GRIP = 2
+    STURDY_GAMEPAD_HAPTIC_LEFT_TRIGGER = 3
+    STURDY_GAMEPAD_HAPTIC_RIGHT_TRIGGER = 4
+
+class SturdyGamepadHapticOutcome(enum.IntEnum):
+    STURDY_GAMEPAD_HAPTIC_OUTCOME_WAVEFORM = 0
+    STURDY_GAMEPAD_HAPTIC_OUTCOME_RUMBLE = 1
 
 class SturdyGamepadKind(enum.IntEnum):
     STURDY_GAMEPAD_KIND_UNKNOWN = 0
@@ -447,15 +510,79 @@ class SturdyGamepadKind(enum.IntEnum):
     STURDY_GAMEPAD_KIND_GAMECUBE = 11
     STURDY_GAMEPAD_KIND_STEAM = 12
 
+class SturdyGamepadLabel(enum.IntEnum):
+    """What a face button is printed as, for on-screen prompts. The pad's buttons are positional: `SOUTH` is the bottom button."""
+    STURDY_GAMEPAD_LABEL_UNKNOWN = 0
+    STURDY_GAMEPAD_LABEL_A = 1
+    STURDY_GAMEPAD_LABEL_B = 2
+    STURDY_GAMEPAD_LABEL_X = 3
+    STURDY_GAMEPAD_LABEL_Y = 4
+    STURDY_GAMEPAD_LABEL_CROSS = 5
+    STURDY_GAMEPAD_LABEL_CIRCLE = 6
+    STURDY_GAMEPAD_LABEL_SQUARE = 7
+    STURDY_GAMEPAD_LABEL_TRIANGLE = 8
+
 class SturdyGamepadSensor(enum.IntEnum):
     STURDY_GAMEPAD_SENSOR_ACCELEROMETER = 0
     STURDY_GAMEPAD_SENSOR_GYROSCOPE = 1
+
+class SturdyGamepadTriggerEffectKind(enum.IntEnum):
+    """What a trigger does. The set is the DualSense's, the superset of what other pads can do."""
+    STURDY_GAMEPAD_TRIGGER_EFFECT_OFF = 0
+    STURDY_GAMEPAD_TRIGGER_EFFECT_FEEDBACK = 1
+    STURDY_GAMEPAD_TRIGGER_EFFECT_WEAPON = 2
+    STURDY_GAMEPAD_TRIGGER_EFFECT_VIBRATION = 3
+    STURDY_GAMEPAD_TRIGGER_EFFECT_BOW = 4
+    STURDY_GAMEPAD_TRIGGER_EFFECT_GALLOPING = 5
+    STURDY_GAMEPAD_TRIGGER_EFFECT_MACHINE = 6
+    STURDY_GAMEPAD_TRIGGER_EFFECT_MULTI_FEEDBACK = 7
+    STURDY_GAMEPAD_TRIGGER_EFFECT_SLOPE = 8
+    STURDY_GAMEPAD_TRIGGER_EFFECT_MULTI_VIBRATION = 9
+
+class SturdyGamepadTriggerOutcome(enum.IntEnum):
+    """How a trigger's output is provided, best first."""
+    STURDY_GAMEPAD_TRIGGER_OUTCOME_NATIVE = 0
+    STURDY_GAMEPAD_TRIGGER_OUTCOME_EMULATED_IMPULSE = 1
+    STURDY_GAMEPAD_TRIGGER_OUTCOME_EMULATED_BODY = 2
+    STURDY_GAMEPAD_TRIGGER_OUTCOME_SOFTWARE_ONLY = 3
+
+class SturdyGamepadTriggerSide(enum.IntEnum):
+    STURDY_GAMEPAD_TRIGGER_LEFT = 0
+    STURDY_GAMEPAD_TRIGGER_RIGHT = 1
+
+class SturdyGestureKind(enum.IntEnum):
+    STURDY_GESTURE_TAP = 0
+    STURDY_GESTURE_LONG_PRESS = 1
+    STURDY_GESTURE_PAN_BEGIN = 2
+    STURDY_GESTURE_PAN = 3
+    STURDY_GESTURE_PAN_END = 4
+    STURDY_GESTURE_SWIPE = 5
+    STURDY_GESTURE_PINCH = 6
+    STURDY_GESTURE_ROTATE = 7
+    STURDY_GESTURE_TWO_FINGER_TAP = 8
 
 class SturdyGltfLightKind(enum.IntEnum):
     """What kind of light a glTF file declared."""
     STURDY_GLTF_LIGHT_DIRECTIONAL = 0
     STURDY_GLTF_LIGHT_POINT = 1
     STURDY_GLTF_LIGHT_SPOT = 2
+
+class SturdyGlyphSet(enum.IntEnum):
+    """The button glyphs a pad's buttons are drawn with."""
+    STURDY_GLYPH_SET_GENERIC = 0
+    STURDY_GLYPH_SET_XBOX_360 = 1
+    STURDY_GLYPH_SET_XBOX_ONE = 2
+    STURDY_GLYPH_SET_XBOX_SERIES = 3
+    STURDY_GLYPH_SET_PLAYSTATION_3 = 4
+    STURDY_GLYPH_SET_PLAYSTATION_4 = 5
+    STURDY_GLYPH_SET_PLAYSTATION_5 = 6
+    STURDY_GLYPH_SET_SWITCH_PRO = 7
+    STURDY_GLYPH_SET_JOYCON = 8
+    STURDY_GLYPH_SET_GAMECUBE = 9
+    STURDY_GLYPH_SET_STEAM_CONTROLLER = 10
+    STURDY_GLYPH_SET_STEAM_DECK = 11
+    STURDY_GLYPH_SET_STADIA = 12
+    STURDY_GLYPH_SET_LUNA = 13
 
 class SturdyHdrColorGamut(enum.IntEnum):
     """A display's reported color gamut. Matches `RHI::HdrColorGamut`."""
@@ -503,9 +630,49 @@ class SturdyHttpResponseKind(enum.IntEnum):
     STURDY_HTTP_RESPONSE_JSON = 2
     STURDY_HTTP_RESPONSE_REDIRECT = 3
 
+class SturdyIdentityConfidence(enum.IntEnum):
+    STURDY_IDENTITY_CONFIDENCE_GUESS = 0
+    STURDY_IDENTITY_CONFIDENCE_VENDOR = 1
+    STURDY_IDENTITY_CONFIDENCE_NAME = 2
+    STURDY_IDENTITY_CONFIDENCE_EXACT = 3
+
 class SturdyIndexFormat(enum.IntEnum):
     STURDY_INDEX_FORMAT_UINT16 = 0
     STURDY_INDEX_FORMAT_UINT32 = 1
+
+class SturdyInputActionKind(enum.IntEnum):
+    STURDY_INPUT_ACTION_BUTTON = 0
+    STURDY_INPUT_ACTION_AXIS_1D = 1
+    STURDY_INPUT_ACTION_AXIS_2D = 2
+
+class SturdyInputControlKind(enum.IntEnum):
+    STURDY_INPUT_CONTROL_NONE = 0
+    STURDY_INPUT_CONTROL_BUTTON = 1
+    STURDY_INPUT_CONTROL_AXIS = 2
+    STURDY_INPUT_CONTROL_RAW_BUTTON = 3
+    STURDY_INPUT_CONTROL_RAW_AXIS = 4
+    STURDY_INPUT_CONTROL_RAW_HAT = 5
+    STURDY_INPUT_CONTROL_TOUCHPAD_AXIS = 6
+
+class SturdyInputKind(enum.IntEnum):
+    STURDY_INPUT_KIND_NONE = 0
+    STURDY_INPUT_KIND_KEYBOARD = 1
+    STURDY_INPUT_KIND_MOUSE = 2
+    STURDY_INPUT_KIND_TOUCH = 3
+    STURDY_INPUT_KIND_PEN = 4
+    STURDY_INPUT_KIND_GAMEPAD = 5
+
+class SturdyInputScheme(enum.IntEnum):
+    STURDY_INPUT_SCHEME_NONE = 0
+    STURDY_INPUT_SCHEME_KEYBOARD_MOUSE = 1
+    STURDY_INPUT_SCHEME_TOUCH = 2
+    STURDY_INPUT_SCHEME_GAMEPAD = 3
+    STURDY_INPUT_SCHEME_MIXED = 4
+
+class SturdyInputSource(enum.IntEnum):
+    """Which service describes a device. SDL's keyboards and mice are the ones events name as their source; GameInput's are described in more detail and can be read raw, but their ids are GameInput's own (0x80000000 and up), so one physical keyboard can appear once from each."""
+    STURDY_INPUT_SOURCE_SDL = 0
+    STURDY_INPUT_SOURCE_GAME_INPUT = 1
 
 class SturdyIoError(enum.IntEnum):
     """Why an operation failed."""
@@ -524,6 +691,25 @@ class SturdyIoError(enum.IntEnum):
     STURDY_IO_TLS_FAILURE = 12
     STURDY_IO_LIMIT_EXCEEDED = 13
     STURDY_IO_PROTOCOL_ERROR = 14
+
+class SturdyKeyModifier(enum.IntEnum):
+    STURDY_KEY_MOD_NONE = 0
+    STURDY_KEY_MOD_SHIFT = 1
+    STURDY_KEY_MOD_CONTROL = 2
+    STURDY_KEY_MOD_ALT = 4
+    STURDY_KEY_MOD_SUPER = 8
+    STURDY_KEY_MOD_CAPS_LOCK = 16
+    STURDY_KEY_MOD_NUM_LOCK = 32
+    STURDY_KEY_MOD_SHIFT_LEFT = 64
+    STURDY_KEY_MOD_SHIFT_RIGHT = 128
+    STURDY_KEY_MOD_CONTROL_LEFT = 256
+    STURDY_KEY_MOD_CONTROL_RIGHT = 512
+    STURDY_KEY_MOD_ALT_LEFT = 1024
+    STURDY_KEY_MOD_ALT_RIGHT = 2048
+    STURDY_KEY_MOD_SUPER_LEFT = 4096
+    STURDY_KEY_MOD_SUPER_RIGHT = 8192
+    STURDY_KEY_MOD_ALT_GR = 16384
+    STURDY_KEY_MOD_SCROLL_LOCK = 32768
 
 class SturdyLatencyMode(enum.IntEnum):
     """Presentation latency policy. Matches `Core::LatencyMode`."""
@@ -621,6 +807,12 @@ class SturdyMouseButton(enum.IntEnum):
     STURDY_MOUSE_BUTTON_RIGHT = 3
     STURDY_MOUSE_BUTTON_EXTRA1 = 4
     STURDY_MOUSE_BUTTON_EXTRA2 = 5
+
+class SturdyMouseOrigin(enum.IntEnum):
+    """Where this tick's mouse events came from: the system turns a touch or a pen into mouse events, and a handler that reads touches itself wants to ignore those."""
+    STURDY_MOUSE_ORIGIN_HARDWARE = 0
+    STURDY_MOUSE_ORIGIN_TOUCH = 1
+    STURDY_MOUSE_ORIGIN_PEN = 2
 
 class SturdyNumericType(enum.IntEnum):
     """Element type for `sturdy_par_sort`."""
@@ -995,6 +1187,12 @@ class SturdyToneMapping(enum.IntEnum):
     STURDY_TONE_MAPPING_AGX = 3
     STURDY_TONE_MAPPING_HERMITE_SPLINE = 4
     STURDY_TONE_MAPPING_PSYCHO_V = 5
+
+class SturdyTouchSurface(enum.IntEnum):
+    STURDY_TOUCH_SURFACE_UNKNOWN = 0
+    STURDY_TOUCH_SURFACE_TOUCHSCREEN = 1
+    STURDY_TOUCH_SURFACE_TRACKPAD_ABSOLUTE = 2
+    STURDY_TOUCH_SURFACE_TRACKPAD_RELATIVE = 3
 
 class SturdyTraceDetail(enum.IntEnum):
     STURDY_TRACE_DETAIL_OFF = 0
@@ -1554,18 +1752,36 @@ class SturdyFrameInput(ctypes.Structure):
     """Per-frame timing and surface geometry, supplied by the engine to `request_render_frame`."""
 class SturdyFullscreenTarget(ctypes.Structure):
     """The display and mode a fullscreen window uses. Unset fields mean "the window's current display" / "the desktop mode"."""
+class SturdyGameInputStatus(ctypes.Structure):
+    """Windows GameInput, the engine's own backend for Xbox-class pads (impulse triggers, Guide and Share buttons, background input): whether it is running, and which GameInput API version (1 to 4) the engine was built against (0 when the build has none). Pads it serves have ids of 0x80000000 and up and work with every `sturdy_gamepad_*` function; where GameInput and SDL both see a pad it is listed once, as GameInput's."""
 class SturdyGameLogic(ctypes.Structure):
     """Callbacks implementing your application, mirroring the C++ `Engine::GameLogic` interface."""
 class SturdyGameModule(ctypes.Structure):
     """One game-logic module of a game written in several languages (since 0.35): your callbacks plus where it sits in the start order. A Rust module, a C# module and a C++ module can each pass their own `SturdyGameLogic` here."""
+class SturdyGamepadCapabilities(ctypes.Structure):
+    """What a pad has. Read with `sturdy_gamepad_capabilities`."""
 class SturdyGamepadEvent(ctypes.Structure):
     pass
 class SturdyGamepadFrame(ctypes.Structure):
     """One mapped gamepad as it is this tick; the masks hold the buttons that changed since the last tick."""
+class SturdyGamepadFrameEx(ctypes.Structure):
+    """A gamepad frame with its modern state: touchpad fingers (the first touchpad, up to two), motion, capabilities."""
+class SturdyGamepadIdentity(ctypes.Structure):
+    pass
 class SturdyGamepadInfo(ctypes.Structure):
     """One connected device. Read with `sturdy_gamepad_get`; the name comes from `sturdy_gamepad_name`."""
 class SturdyGamepadState(ctypes.Structure):
     pass
+class SturdyGamepadTouchFinger(ctypes.Structure):
+    """One finger on a pad's touchpad; x and y are 0..1 across it, (0, 0) at the top left."""
+class SturdyGamepadTriggerEffect(ctypes.Structure):
+    """A trigger feel. Positions are 0 (released) to 1 (fully pulled), strengths and amplitudes 0 to 1, frequencies in Hz; they are rounded to what the hardware can do (ten positions and eight strengths on a DualSense). Start from `sturdy_gamepad_trigger_effect_init`."""
+class SturdyGamepadTriggerSample(ctypes.Structure):
+    """What an effect feels like at one pull (0..1) and time (seconds since it started), computed in software: the same on every pad."""
+class SturdyGesture(ctypes.Structure):
+    pass
+class SturdyGestureConfig(ctypes.Structure):
+    """Tuning for the recognizer; start from `sturdy_gesture_config_init`."""
 class SturdyGlobalBarrier(ctypes.Structure):
     """A pipeline barrier with no specific resource — orders every matching access before/after it."""
 class SturdyGltfInstance(ctypes.Structure):
@@ -1598,6 +1814,24 @@ class SturdyHttpServerOptions(ctypes.Structure):
     pass
 class SturdyIndentStyle(ctypes.Structure):
     pass
+class SturdyInputActionMap(ctypes.Structure):
+    pass
+class SturdyInputActionState(ctypes.Structure):
+    pass
+class SturdyInputBinding(ctypes.Structure):
+    """One physical control bound to an action. Start from `sturdy_input_binding_init`."""
+class SturdyInputHardware(ctypes.Structure):
+    pass
+class SturdyInputKeyboardInfo(ctypes.Structure):
+    pass
+class SturdyInputLast(ctypes.Structure):
+    pass
+class SturdyInputMouseInfo(ctypes.Structure):
+    pass
+class SturdyInputTouchDeviceInfo(ctypes.Structure):
+    pass
+class SturdyKeyEvent(ctypes.Structure):
+    """One key press, release or repeat this tick, with the modifiers at that moment."""
 class SturdyKeyValue(ctypes.Structure):
     """A name/value pair (HTTP headers, environment variables). Both strings are null-terminated."""
 class SturdyLightingSettings(ctypes.Structure):
@@ -1736,6 +1970,10 @@ class SturdyRagdollOptions(ctypes.Structure):
     pass
 class SturdyRasterizationState(ctypes.Structure):
     """Rasterizer fixed-function state."""
+class SturdyRawKey(ctypes.Structure):
+    """A key held down on a GameInput keyboard, raw."""
+class SturdyRawMouseSample(ctypes.Structure):
+    """What a GameInput mouse did since the last call, raw and unaccelerated."""
 class SturdyRayTracingPipeline(ctypes.Structure):
     """Handle to a ray tracing pipeline."""
 class SturdyRayTracingPipelineDesc(ctypes.Structure):
@@ -1840,6 +2078,8 @@ class SturdySseEvent(ctypes.Structure):
     """One Server-Sent Event. Line breaks in `event` and `id` are dropped, so a hostile value cannot inject fields."""
 class SturdyStaticFilesOptions(ctypes.Structure):
     """Static file serving options. Zero means the default noted."""
+class SturdySteamController(ctypes.Structure):
+    pass
 class SturdyStencilFaceState(ctypes.Structure):
     """Stencil behavior for one face (front or back)."""
 class SturdySurface(ctypes.Structure):
@@ -1886,6 +2126,8 @@ class SturdyToneMappingSettings(ctypes.Structure):
     """Fine-grained tone-mapping settings. `sturdy_frame_set_tone_mapping` remains the quick path for just operator/exposure/white-point/saturation; use this instead to also reach HDR display mapping and the AGX/Hermite-spline/PsychoV curve-tuning knobs, which only apply when `operation` selects the matching operator."""
 class SturdyTouchPoint(ctypes.Structure):
     """One finger on a touch screen or pad. A lifted finger is listed for the tick it lifted in, then disappears."""
+class SturdyTouchPointEx(ctypes.Structure):
+    """A finger with the surface it is on."""
 class SturdyTraceFrame(ctypes.Structure):
     pass
 class SturdyTraceRaysDesc(ctypes.Structure):
@@ -2774,6 +3016,13 @@ SturdyFullscreenTarget._fields_ = [
     ('has_mode', ctypes.c_uint8),
     ('mode', SturdyDisplayMode),
 ]
+SturdyGameInputStatus._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('built', ctypes.c_uint8),
+    ('running', ctypes.c_uint8),
+    ('api_version', ctypes.c_uint32),
+    ('pad_count', ctypes.c_uint32),
+]
 SturdyGameLogic._fields_ = [
     ('struct_size', ctypes.c_uint32),
     ('reserved', ctypes.c_uint32),
@@ -2792,6 +3041,32 @@ SturdyGameModule._fields_ = [
     ('reserved', (ctypes.c_uint8 * 7)),
     ('logic', SturdyGameLogic),
 ]
+SturdyGamepadCapabilities._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('family', ctypes.c_int32),
+    ('kind', ctypes.c_int32),
+    ('buttons_present', ctypes.c_uint32),
+    ('rumble', ctypes.c_uint8),
+    ('trigger_rumble', ctypes.c_uint8),
+    ('adaptive_triggers', ctypes.c_uint8),
+    ('hd_haptics', ctypes.c_uint8),
+    ('rgb_led', ctypes.c_uint8),
+    ('mono_led', ctypes.c_uint8),
+    ('player_led', ctypes.c_uint8),
+    ('mic_led', ctypes.c_uint8),
+    ('accelerometer', ctypes.c_uint8),
+    ('gyroscope', ctypes.c_uint8),
+    ('battery', ctypes.c_uint8),
+    ('wireless', ctypes.c_uint8),
+    ('steam_input', ctypes.c_uint8),
+    ('player_led_count', ctypes.c_uint32),
+    ('touchpad_count', ctypes.c_uint32),
+    ('touchpad_fingers', ctypes.c_uint32),
+    ('firmware', ctypes.c_uint32),
+    ('backend', ctypes.c_int32),
+    ('lighting_groups', ctypes.c_uint32),
+    ('haptic_motors', ctypes.c_uint32),
+]
 SturdyGamepadEvent._fields_ = [
     ('kind', ctypes.c_int32),
     ('id', ctypes.c_uint32),
@@ -2802,6 +3077,38 @@ SturdyGamepadFrame._fields_ = [
     ('pressed_this_tick', ctypes.c_uint32),
     ('released_this_tick', ctypes.c_uint32),
     ('axes', (ctypes.c_float * 6)),
+]
+SturdyGamepadTouchFinger._fields_ = [
+    ('down', ctypes.c_uint8),
+    ('x', ctypes.c_float),
+    ('y', ctypes.c_float),
+    ('pressure', ctypes.c_float),
+]
+SturdyGamepadFrameEx._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('base', SturdyGamepadFrame),
+    ('family', ctypes.c_int32),
+    ('has_motion', ctypes.c_uint8),
+    ('touch_count', ctypes.c_uint32),
+    ('touch', (SturdyGamepadTouchFinger * 2)),
+    ('gyro', (ctypes.c_float * 3)),
+    ('accel', (ctypes.c_float * 3)),
+    ('orientation', (ctypes.c_float * 4)),
+    ('aim', (ctypes.c_float * 2)),
+]
+SturdyGamepadIdentity._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('brand', ctypes.c_int32),
+    ('glyphs', ctypes.c_int32),
+    ('family', ctypes.c_int32),
+    ('layout', ctypes.c_int32),
+    ('confidence', ctypes.c_int32),
+    ('vendor', ctypes.c_uint16),
+    ('product', ctypes.c_uint16),
+    ('emulates', ctypes.c_uint8),
+    ('brand_name', (ctypes.c_char * 32)),
+    ('model', (ctypes.c_char * 64)),
+    ('reason', (ctypes.c_char * 160)),
 ]
 SturdyGamepadInfo._fields_ = [
     ('struct_size', ctypes.c_uint32),
@@ -2825,6 +3132,54 @@ SturdyGamepadState._fields_ = [
     ('struct_size', ctypes.c_uint32),
     ('buttons', ctypes.c_uint32),
     ('axes', (ctypes.c_float * 6)),
+]
+SturdyGamepadTriggerEffect._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('kind', ctypes.c_int32),
+    ('position', ctypes.c_float),
+    ('end_position', ctypes.c_float),
+    ('strength', ctypes.c_float),
+    ('start_strength', ctypes.c_float),
+    ('snap_strength', ctypes.c_float),
+    ('amplitude', ctypes.c_float),
+    ('frequency', ctypes.c_float),
+    ('period', ctypes.c_float),
+    ('first_foot', ctypes.c_float),
+    ('second_foot', ctypes.c_float),
+    ('strengths', (ctypes.c_float * 10)),
+    ('amplitudes', (ctypes.c_float * 10)),
+]
+SturdyGamepadTriggerSample._fields_ = [
+    ('resistance', ctypes.c_float),
+    ('vibration', ctypes.c_float),
+    ('vibration_hz', ctypes.c_float),
+    ('past_break', ctypes.c_uint8),
+]
+SturdyGesture._fields_ = [
+    ('kind', ctypes.c_int32),
+    ('x', ctypes.c_float),
+    ('y', ctypes.c_float),
+    ('dx', ctypes.c_float),
+    ('dy', ctypes.c_float),
+    ('vx', ctypes.c_float),
+    ('vy', ctypes.c_float),
+    ('scale', ctypes.c_float),
+    ('scale_delta', ctypes.c_float),
+    ('rotation', ctypes.c_float),
+    ('rotation_delta', ctypes.c_float),
+    ('taps', ctypes.c_uint32),
+    ('fingers', ctypes.c_uint32),
+]
+SturdyGestureConfig._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('tap_max_distance', ctypes.c_float),
+    ('tap_max_seconds', ctypes.c_float),
+    ('multi_tap_seconds', ctypes.c_float),
+    ('multi_tap_distance', ctypes.c_float),
+    ('long_press_seconds', ctypes.c_float),
+    ('pan_start_distance', ctypes.c_float),
+    ('swipe_min_speed', ctypes.c_float),
+    ('rotate_threshold', ctypes.c_float),
 ]
 SturdyGlobalBarrier._fields_ = [
     ('src_stage', ctypes.c_uint64),
@@ -3006,6 +3361,106 @@ SturdyHttpServerOptions._fields_ = [
 SturdyIndentStyle._fields_ = [
     ('tabs', ctypes.c_uint8),
     ('width', ctypes.c_uint64),
+]
+SturdyInputActionMap._fields_ = [
+    ('token', ctypes.c_uint64),
+]
+SturdyInputActionState._fields_ = [
+    ('down', ctypes.c_uint8),
+    ('just_pressed', ctypes.c_uint8),
+    ('just_released', ctypes.c_uint8),
+    ('value', ctypes.c_float),
+    ('x', ctypes.c_float),
+    ('y', ctypes.c_float),
+    ('held_seconds', ctypes.c_float),
+    ('last_device', ctypes.c_uint32),
+]
+SturdyInputBinding._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('control_kind', ctypes.c_int32),
+    ('index', ctypes.c_uint32),
+    ('direction', ctypes.c_uint32),
+    ('half', ctypes.c_int32),
+    ('invert', ctypes.c_uint8),
+    ('range_min', ctypes.c_float),
+    ('range_max', ctypes.c_float),
+    ('device', ctypes.c_uint32),
+    ('family', ctypes.c_int32),
+    ('scale', ctypes.c_float),
+    ('axis', ctypes.c_uint32),
+]
+SturdyInputHardware._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('keyboard_count', ctypes.c_uint32),
+    ('mouse_count', ctypes.c_uint32),
+    ('touch_device_count', ctypes.c_uint32),
+    ('gamepad_count', ctypes.c_uint32),
+    ('has_keyboard', ctypes.c_uint8),
+    ('has_mouse', ctypes.c_uint8),
+    ('has_touchscreen', ctypes.c_uint8),
+    ('has_trackpad', ctypes.c_uint8),
+    ('has_gamepad', ctypes.c_uint8),
+    ('has_motion_gamepad', ctypes.c_uint8),
+    ('has_screen_keyboard', ctypes.c_uint8),
+    ('windowing_ready', ctypes.c_uint8),
+    ('scheme', ctypes.c_int32),
+]
+SturdyInputKeyboardInfo._fields_ = [
+    ('id', ctypes.c_uint32),
+    ('name', (ctypes.c_char * 128)),
+    ('source', ctypes.c_int32),
+    ('key_count', ctypes.c_uint32),
+    ('function_key_count', ctypes.c_uint32),
+    ('max_simultaneous_keys', ctypes.c_uint32),
+    ('layout_kind', ctypes.c_int32),
+    ('vendor', ctypes.c_uint16),
+    ('product', ctypes.c_uint16),
+]
+SturdyInputLast._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('kind', ctypes.c_int32),
+    ('device', ctypes.c_uint32),
+    ('serial', ctypes.c_uint64),
+    ('changed_this_tick', ctypes.c_uint8),
+    ('mouse_origin', ctypes.c_int32),
+    ('last_keyboard', ctypes.c_uint32),
+    ('last_mouse', ctypes.c_uint32),
+    ('glyphs', ctypes.c_int32),
+    ('brand', ctypes.c_int32),
+    ('layout', ctypes.c_int32),
+    ('family', ctypes.c_int32),
+]
+SturdyInputMouseInfo._fields_ = [
+    ('id', ctypes.c_uint32),
+    ('name', (ctypes.c_char * 128)),
+    ('source', ctypes.c_int32),
+    ('button_count', ctypes.c_uint32),
+    ('sample_rate_hz', ctypes.c_uint32),
+    ('has_wheel_x', ctypes.c_uint8),
+    ('has_wheel_y', ctypes.c_uint8),
+    ('vendor', ctypes.c_uint16),
+    ('product', ctypes.c_uint16),
+]
+SturdyInputTouchDeviceInfo._fields_ = [
+    ('id', ctypes.c_uint64),
+    ('surface', ctypes.c_int32),
+    ('fingers', ctypes.c_uint32),
+    ('name', (ctypes.c_char * 128)),
+    ('source', ctypes.c_int32),
+    ('max_contacts', ctypes.c_uint32),
+    ('width', ctypes.c_uint32),
+    ('height', ctypes.c_uint32),
+    ('surface_index', ctypes.c_uint32),
+]
+SturdyKeyEvent._fields_ = [
+    ('key_code', ctypes.c_int32),
+    ('key', ctypes.c_int32),
+    ('scancode', ctypes.c_int32),
+    ('modifiers', ctypes.c_uint32),
+    ('pressed', ctypes.c_uint8),
+    ('repeat', ctypes.c_uint8),
+    ('device', ctypes.c_uint32),
+    ('timestamp_ns', ctypes.c_uint64),
 ]
 SturdyKeyValue._fields_ = [
     ('name', ctypes.c_char_p),
@@ -3566,6 +4021,19 @@ SturdyRasterizationState._fields_ = [
     ('depth_bias_clamp', ctypes.c_float),
     ('line_width', ctypes.c_float),
 ]
+SturdyRawKey._fields_ = [
+    ('scan_code', ctypes.c_uint32),
+    ('code_point', ctypes.c_uint32),
+    ('virtual_key', ctypes.c_uint8),
+    ('dead_key', ctypes.c_uint8),
+]
+SturdyRawMouseSample._fields_ = [
+    ('buttons', ctypes.c_uint32),
+    ('delta_x', ctypes.c_int64),
+    ('delta_y', ctypes.c_int64),
+    ('wheel_x', ctypes.c_int64),
+    ('wheel_y', ctypes.c_int64),
+]
 SturdyRayTracingPipeline._fields_ = [
     ('id', ctypes.c_uint64),
 ]
@@ -3991,6 +4459,11 @@ SturdyStaticFilesOptions._fields_ = [
     ('mime_types', ctypes.POINTER(SturdyKeyValue)),
     ('mime_type_count', ctypes.c_uint32),
 ]
+SturdySteamController._fields_ = [
+    ('handle', ctypes.c_uint64),
+    ('input_type', ctypes.c_uint32),
+    ('gamepad_index', ctypes.c_int32),
+]
 SturdySurface._fields_ = [
     ('id', ctypes.c_uint64),
 ]
@@ -4140,6 +4613,21 @@ SturdyTouchPoint._fields_ = [
     ('just_pressed', ctypes.c_uint8),
     ('just_released', ctypes.c_uint8),
     ('cancelled', ctypes.c_uint8),
+]
+SturdyTouchPointEx._fields_ = [
+    ('window', ctypes.c_uint64),
+    ('device', ctypes.c_uint64),
+    ('finger', ctypes.c_uint64),
+    ('x', ctypes.c_float),
+    ('y', ctypes.c_float),
+    ('dx', ctypes.c_float),
+    ('dy', ctypes.c_float),
+    ('pressure', ctypes.c_float),
+    ('down', ctypes.c_uint8),
+    ('just_pressed', ctypes.c_uint8),
+    ('just_released', ctypes.c_uint8),
+    ('cancelled', ctypes.c_uint8),
+    ('surface', ctypes.c_int32),
 ]
 SturdyTraceFrame._fields_ = [
     ('struct_size', ctypes.c_uint32),
@@ -5019,19 +5507,49 @@ _FUNCTIONS = {
     'sturdy_fs_rename': (ctypes.c_int32, (ctypes.c_char_p, ctypes.c_char_p, ctypes.POINTER(SturdyAsyncOp))),
     'sturdy_fs_size': (ctypes.c_int32, (ctypes.c_char_p, ctypes.POINTER(SturdyAsyncOp))),
     'sturdy_fs_write_file': (ctypes.c_int32, (ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64, ctypes.c_uint8, ctypes.POINTER(SturdyAsyncOp))),
+    'sturdy_gamepad_add_mappings': (ctypes.c_int32, (ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_gamepad_axis_name': (ctypes.c_int32, (ctypes.c_int32, ctypes.c_int32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_gamepad_button_label': (ctypes.c_int32, (ctypes.c_int32, ctypes.c_int32, ctypes.POINTER(ctypes.c_int32))),
+    'sturdy_gamepad_button_name': (ctypes.c_int32, (ctypes.c_int32, ctypes.c_int32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_gamepad_capabilities': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(SturdyGamepadCapabilities))),
     'sturdy_gamepad_count': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_uint32),)),
+    'sturdy_gamepad_device_class': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(ctypes.c_int32))),
+    'sturdy_gamepad_game_input_status': (ctypes.c_int32, (ctypes.POINTER(SturdyGameInputStatus),)),
     'sturdy_gamepad_get': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(SturdyGamepadInfo))),
+    'sturdy_gamepad_glyph_axis_id': (ctypes.c_int32, (ctypes.c_int32, ctypes.c_int32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_gamepad_glyph_button_id': (ctypes.c_int32, (ctypes.c_int32, ctypes.c_int32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_gamepad_glyph_set_name': (ctypes.c_int32, (ctypes.c_int32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_gamepad_guid': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_gamepad_identify': (ctypes.c_int32, (ctypes.c_uint16, ctypes.c_uint16, ctypes.c_char_p, ctypes.c_int32, ctypes.POINTER(SturdyGamepadIdentity))),
+    'sturdy_gamepad_identity': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(SturdyGamepadIdentity))),
+    'sturdy_gamepad_lighting_groups': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_gamepad_mapping': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_gamepad_name': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_gamepad_play_haptic': (ctypes.c_int32, (ctypes.c_uint32, ctypes.c_int32, ctypes.c_float, ctypes.c_float, ctypes.c_uint32, ctypes.POINTER(ctypes.c_int32))),
     'sturdy_gamepad_raw_counts': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_gamepad_raw_read': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(ctypes.c_float), ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint32)),
+    'sturdy_gamepad_reset_lighting': (ctypes.c_int32, (ctypes.c_uint32,)),
     'sturdy_gamepad_rumble': (ctypes.c_int32, (ctypes.c_uint32, ctypes.c_float, ctypes.c_float, ctypes.c_uint32)),
     'sturdy_gamepad_rumble_triggers': (ctypes.c_int32, (ctypes.c_uint32, ctypes.c_float, ctypes.c_float, ctypes.c_uint32)),
+    'sturdy_gamepad_send_raw_effect': (ctypes.c_int32, (ctypes.c_uint32, ctypes.c_void_p, ctypes.c_uint64)),
     'sturdy_gamepad_sensor': (ctypes.c_int32, (ctypes.c_uint32, ctypes.c_int32, ctypes.POINTER(ctypes.c_float))),
+    'sturdy_gamepad_sensor_rate': (ctypes.c_int32, (ctypes.c_uint32, ctypes.c_int32, ctypes.POINTER(ctypes.c_float))),
     'sturdy_gamepad_set_led': (ctypes.c_int32, (ctypes.c_uint32, ctypes.c_uint8, ctypes.c_uint8, ctypes.c_uint8)),
+    'sturdy_gamepad_set_lightbar': (ctypes.c_int32, (ctypes.c_uint32, ctypes.c_uint8, ctypes.c_uint8, ctypes.c_uint8)),
+    'sturdy_gamepad_set_lighting': (ctypes.c_int32, (ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint8, ctypes.c_uint8, ctypes.c_uint8)),
+    'sturdy_gamepad_set_mapping': (ctypes.c_int32, (ctypes.c_uint32, ctypes.c_char_p)),
+    'sturdy_gamepad_set_mic_light': (ctypes.c_int32, (ctypes.c_uint32, ctypes.c_uint8)),
     'sturdy_gamepad_set_player_index': (ctypes.c_int32, (ctypes.c_uint32, ctypes.c_int32)),
+    'sturdy_gamepad_set_player_lights': (ctypes.c_int32, (ctypes.c_uint32, ctypes.c_uint8)),
     'sturdy_gamepad_set_sensor_enabled': (ctypes.c_int32, (ctypes.c_uint32, ctypes.c_int32, ctypes.c_uint8)),
+    'sturdy_gamepad_set_trigger_effect': (ctypes.c_int32, (ctypes.c_uint32, ctypes.c_int32, ctypes.POINTER(SturdyGamepadTriggerEffect), ctypes.POINTER(ctypes.c_int32))),
     'sturdy_gamepad_state': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(SturdyGamepadState))),
+    'sturdy_gamepad_stop_haptics': (ctypes.c_int32, (ctypes.c_uint32,)),
     'sturdy_gamepad_take_events': (ctypes.c_int32, (ctypes.POINTER(SturdyGamepadEvent), ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_gamepad_touchpad': (ctypes.c_int32, (ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(SturdyGamepadTouchFinger), ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_gamepad_trigger_effect_init': (None, (ctypes.POINTER(SturdyGamepadTriggerEffect),)),
+    'sturdy_gamepad_trigger_sample': (ctypes.c_int32, (ctypes.POINTER(SturdyGamepadTriggerEffect), ctypes.c_float, ctypes.c_float, ctypes.POINTER(SturdyGamepadTriggerSample))),
+    'sturdy_gesture_config_init': (None, (ctypes.POINTER(SturdyGestureConfig),)),
     'sturdy_gltf_import': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, SturdyAsset, ctypes.POINTER(SturdyGltfScene))),
     'sturdy_gltf_instance_at': (ctypes.c_int32, (SturdyGltfScene, ctypes.c_uint32, ctypes.POINTER(SturdyGltfInstance))),
     'sturdy_gltf_instance_count': (ctypes.c_int32, (SturdyGltfScene, ctypes.POINTER(ctypes.c_uint32))),
@@ -5071,20 +5589,57 @@ _FUNCTIONS = {
     'sturdy_http_server_start': (ctypes.c_int32, (ctypes.POINTER(SturdyHttpServerOptions), ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(SturdyAsyncObject))),
     'sturdy_http_server_start_router': (ctypes.c_int32, (ctypes.POINTER(SturdyHttpServerOptions), SturdyAsyncObject, ctypes.POINTER(SturdyAsyncObject))),
     'sturdy_http_server_stop': (ctypes.c_int32, (SturdyAsyncObject,)),
+    'sturdy_input_action_map_begin_capture': (ctypes.c_int32, (SturdyInputActionMap, ctypes.c_float)),
+    'sturdy_input_action_map_bind': (ctypes.c_int32, (SturdyInputActionMap, ctypes.c_char_p, ctypes.POINTER(SturdyInputBinding))),
+    'sturdy_input_action_map_clear_bindings': (ctypes.c_int32, (SturdyInputActionMap, ctypes.c_char_p)),
+    'sturdy_input_action_map_create': (ctypes.c_int32, (ctypes.POINTER(SturdyInputActionMap),)),
+    'sturdy_input_action_map_create_standard': (ctypes.c_int32, (ctypes.POINTER(SturdyInputActionMap),)),
+    'sturdy_input_action_map_define': (ctypes.c_int32, (SturdyInputActionMap, ctypes.c_char_p, ctypes.c_int32, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float)),
+    'sturdy_input_action_map_destroy': (None, (SturdyInputActionMap,)),
+    'sturdy_input_action_map_load': (ctypes.c_int32, (SturdyInputActionMap, ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_input_action_map_poll_capture': (ctypes.c_int32, (SturdyInputActionMap, SturdyEngine, ctypes.POINTER(ctypes.c_uint8), ctypes.POINTER(SturdyInputBinding), ctypes.POINTER(ctypes.c_int32))),
+    'sturdy_input_action_map_save': (ctypes.c_int32, (SturdyInputActionMap, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_input_action_map_state': (ctypes.c_int32, (SturdyInputActionMap, ctypes.c_char_p, ctypes.POINTER(SturdyInputActionState))),
+    'sturdy_input_action_map_update': (ctypes.c_int32, (SturdyInputActionMap, SturdyEngine, ctypes.c_float)),
+    'sturdy_input_binding_describe': (ctypes.c_int32, (ctypes.POINTER(SturdyInputBinding), ctypes.c_int32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_input_binding_init': (None, (ctypes.POINTER(SturdyInputBinding),)),
+    'sturdy_input_current_modifiers': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_uint32),)),
     'sturdy_input_gamepad_count': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_input_gamepad_event_count': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_input_gamepad_event_get': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.POINTER(SturdyGamepadEvent))),
     'sturdy_input_gamepad_get': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.POINTER(SturdyGamepadFrame))),
+    'sturdy_input_gamepad_get_ex': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.POINTER(SturdyGamepadFrameEx))),
+    'sturdy_input_gesture_count': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_input_gesture_get': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.POINTER(SturdyGesture))),
+    'sturdy_input_hardware_query': (ctypes.c_int32, (ctypes.POINTER(SturdyInputHardware),)),
     'sturdy_input_inject_key': (ctypes.c_int32, (SturdyEngine, SturdySurface, ctypes.c_int32, ctypes.c_uint8, ctypes.c_uint32, ctypes.c_uint8)),
     'sturdy_input_inject_mouse_button': (ctypes.c_int32, (SturdyEngine, SturdySurface, ctypes.c_int32, ctypes.c_uint8, ctypes.c_float, ctypes.c_float, ctypes.c_uint8)),
     'sturdy_input_inject_mouse_move': (ctypes.c_int32, (SturdyEngine, SturdySurface, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_uint32)),
     'sturdy_input_inject_mouse_wheel': (ctypes.c_int32, (SturdyEngine, SturdySurface, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float)),
     'sturdy_input_inject_text': (ctypes.c_int32, (SturdyEngine, SturdySurface, ctypes.c_char_p)),
+    'sturdy_input_key_event_count': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_input_key_event_get': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.POINTER(SturdyKeyEvent))),
+    'sturdy_input_key_name': (ctypes.c_int32, (ctypes.c_int32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_input_key_state': (ctypes.c_int32, (SturdyEngine, ctypes.c_int32, ctypes.POINTER(ctypes.c_uint8), ctypes.POINTER(ctypes.c_uint8), ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_input_keyboard_get': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(SturdyInputKeyboardInfo))),
+    'sturdy_input_keycode_name': (ctypes.c_int32, (ctypes.c_int32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_input_last': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyInputLast))),
+    'sturdy_input_lock_keys': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint8), ctypes.POINTER(ctypes.c_uint8), ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_input_modifiers': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_input_mouse_get': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(SturdyInputMouseInfo))),
     'sturdy_input_pen_count': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_input_pen_get': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.POINTER(SturdyPenPoint))),
+    'sturdy_input_physical_key_name': (ctypes.c_int32, (ctypes.c_int32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_input_raw_keyboard_keys': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(SturdyRawKey), ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_input_raw_mouse_sample': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(SturdyRawMouseSample))),
+    'sturdy_input_set_gamepad_motion_enabled': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint8)),
     'sturdy_input_set_gamepads_enabled': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint8)),
+    'sturdy_input_set_gesture_config': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyGestureConfig))),
+    'sturdy_input_set_steam_input_enabled': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint8, ctypes.POINTER(ctypes.c_uint8))),
     'sturdy_input_touch_count': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_input_touch_device_get': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(SturdyInputTouchDeviceInfo))),
     'sturdy_input_touch_get': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.POINTER(SturdyTouchPoint))),
+    'sturdy_input_touch_get_ex': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.POINTER(SturdyTouchPointEx))),
     'sturdy_interval_create': (ctypes.c_int32, (ctypes.c_int64, ctypes.POINTER(SturdyAsyncObject))),
     'sturdy_interval_tick': (ctypes.c_int32, (SturdyAsyncObject, ctypes.POINTER(SturdyAsyncOp))),
     'sturdy_io_copy': (ctypes.c_int32, (SturdyAsyncObject, ctypes.c_int32, SturdyAsyncObject, ctypes.c_int32, ctypes.POINTER(SturdyCopyOptions), ctypes.POINTER(SturdyAsyncOp))),
@@ -5639,6 +6194,18 @@ _FUNCTIONS = {
     'sturdy_sound_play': (ctypes.c_int32, (SturdyEngine, SturdySound, ctypes.POINTER(SturdyPlayOptions), ctypes.POINTER(SturdyVoice))),
     'sturdy_sound_release': (ctypes.c_int32, (SturdySound,)),
     'sturdy_spawn_options_init': (ctypes.c_int32, (ctypes.POINTER(SturdySpawnOptions),)),
+    'sturdy_steam_input_action_glyph': (ctypes.c_int32, (ctypes.c_uint64, ctypes.c_uint64, ctypes.c_uint64, ctypes.c_uint8, ctypes.c_uint8, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_steam_input_action_origins': (ctypes.c_int32, (ctypes.c_uint64, ctypes.c_uint64, ctypes.c_uint64, ctypes.c_uint8, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_steam_input_action_set': (ctypes.c_int32, (ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_steam_input_activate_action_set': (ctypes.c_int32, (ctypes.c_uint64, ctypes.c_uint64)),
+    'sturdy_steam_input_analog_action': (ctypes.c_int32, (ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_steam_input_controller_count': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_uint32),)),
+    'sturdy_steam_input_controller_get': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(SturdySteamController))),
+    'sturdy_steam_input_digital_action': (ctypes.c_int32, (ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_steam_input_read_analog': (ctypes.c_int32, (ctypes.c_uint64, ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint8), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float))),
+    'sturdy_steam_input_read_digital': (ctypes.c_int32, (ctypes.c_uint64, ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint8), ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_steam_input_set_action_set_layer': (ctypes.c_int32, (ctypes.c_uint64, ctypes.c_uint64, ctypes.c_uint8)),
+    'sturdy_steam_input_show_binding_panel': (ctypes.c_int32, (ctypes.c_uint64,)),
     'sturdy_stream_chain': (ctypes.c_int32, (SturdyAsyncObject, SturdyAsyncObject, ctypes.POINTER(SturdyAsyncObject))),
     'sturdy_stream_chunks': (ctypes.c_int32, (SturdyAsyncObject, ctypes.c_uint64, ctypes.POINTER(SturdyAsyncObject))),
     'sturdy_stream_chunks_timeout': (ctypes.c_int32, (SturdyAsyncObject, ctypes.c_uint64, ctypes.c_int64, ctypes.POINTER(SturdyAsyncObject))),
@@ -6158,12 +6725,24 @@ _DOCS = {
     'sturdy_fs_remove_file': 'Number: 1 if something was removed.',
     'sturdy_fs_size': 'Number: the size in bytes.',
     'sturdy_fs_write_file': 'Creates or replaces the file with `data`, or appends to it.',
+    'sturdy_gamepad_add_mappings': 'Adds a whole mapping database (`gamecontrollerdb.txt`, one mapping per line) for pads connected now or later.',
+    'sturdy_gamepad_button_name': '"A", "Cross", "Share", "L1", "LB", ... for a button or axis on a pad of this kind.',
     'sturdy_gamepad_count': 'How many devices are connected (also starts the joystick subsystem on first use).',
+    'sturdy_gamepad_glyph_button_id': 'A stable name for one glyph of a set, to look an asset up by: "playstation_5/cross", "xbox_series/a", "switch_pro/b", "steam_deck/l4".',
+    'sturdy_gamepad_identify': 'The closest match for a pad described by its ids, name and kind, with no device needed (`name` may be null).',
+    'sturdy_gamepad_identity': 'The closest match for a connected pad.',
+    'sturdy_gamepad_lighting_groups': "The lights of a pad or keyboard that can be colored separately (`lighting_groups` bits, see `SturdyGamepadCapabilities`), a way to color some of them, and a way to give them back to the system's pattern. A pad with one lightbar takes the color whichever groups are named.",
+    'sturdy_gamepad_mapping': "The mapping a pad uses (SDL's `guid,name,a:b0,...` text) and its GUID, and a way to give a pad another one: how any layout works. Pass an empty string to `sturdy_gamepad_set_mapping` to go back to the default.",
     'sturdy_gamepad_name': "The device's name. See the string-output convention above.",
+    'sturdy_gamepad_play_haptic': 'Plays a pulse on a haptic motor: `amplitude` 0..1, `frequency_hz` the pitch, for `duration_ms`. Pads whose service lets the engine play waveforms on their motors (Xbox pads through GameInput) get the real thing; every other pad with rumble gets the closest thing its motors can do. Fails only for an unknown pad or one with no motors at all.',
     'sturdy_gamepad_raw_counts': 'How many axes, buttons and hats a device reports raw.',
     'sturdy_gamepad_raw_read': 'A device as the hardware reports it. Each buffer may be null; axes are -1 to 1, buttons 0/1, hats a bit set (1 up, 2 right, 4 down, 8 left).',
     'sturdy_gamepad_rumble': 'Motor strengths are 0..1; the rumble stops after `duration_ms`.',
+    'sturdy_gamepad_send_raw_effect': "Sends a raw output report to a pad's driver, for a pad family the engine does not know. The data layout is the driver's.",
     'sturdy_gamepad_sensor': 'x, y, z of an enabled sensor (m/s^2 for the accelerometer, rad/s for the gyroscope).',
+    'sturdy_gamepad_sensor_rate': "The sensor's sample rate in Hz (0 when unknown).",
+    'sturdy_gamepad_set_lightbar': 'The RGB lightbar, the player lights (a bitmask, bit 0 the first light) and the microphone-mute light (0 off, 1 on, 2 pulsing).',
+    'sturdy_gamepad_set_trigger_effect': "Sets a trigger's feel on any pad and says how it was done. Pads without adaptive triggers are driven each frame from the trigger's pull (the engine does it while gamepads are enabled), so a game calls this on whatever is plugged in. Only an unknown pad fails.",
     'sturdy_gamepad_state': 'The current state of a mapped gamepad (`STURDY_ERROR_NOT_AVAILABLE` for an unknown or unmapped device).',
     'sturdy_gamepad_take_events': 'Devices connected or disconnected since the last call: writes up to `capacity` events and sets `*out_count`.',
     'sturdy_gltf_import': 'Imports a glTF or GLB file, creating a model asset for every mesh it contains.\n\nImporting does not put anything in the world — it produces assets and a description of how the file arranged them. Call `sturdy_gltf_spawn_all` to reproduce that arrangement, or walk the instances yourself if you want to filter or re-place them.',
@@ -6202,11 +6781,28 @@ _DOCS = {
     'sturdy_http_server_on_websocket': 'Upgrades requests whose path (without query) equals `path` to WebSockets, on the same port and over TLS when the server uses it. Call before `sturdy_http_server_begin`. `user_data` must stay valid until the server object is released.',
     'sturdy_http_server_start': 'Starts an HTTP(S) server. Object "http_server". Stops (and drains) when the object is released.',
     'sturdy_http_server_start_router': '`sturdy_http_server_create_router` and `sturdy_http_server_begin` in one step.',
+    'sturdy_input_action_map_begin_capture': 'Listens for the next control any pad moves; `sturdy_input_action_map_poll_capture` returns it as a binding (with `out_found`).',
+    'sturdy_input_action_map_create_standard': 'A map with the standard layout: Move and Look sticks, Jump, Confirm, Cancel, Action, Alt, Fire, Aim, tabs, Pause, Back, navigation.',
+    'sturdy_input_action_map_define': 'Adds or replaces an action. `dead_zone` 0.12, `outer_zone` 0.98, `curve` 1, press 0.5 / release 0.4 are good defaults.',
+    'sturdy_input_action_map_load': 'Loads what `sturdy_input_action_map_save` wrote; `out_bad_lines` counts the lines that were skipped.',
+    'sturdy_input_action_map_update': "Computes every action from the pads this tick (call once per frame after the engine's input update).",
+    'sturdy_input_binding_describe': 'A prompt for a binding as the pad prints it ("A", "Cross", "RT", "Axis 3", "Hat 0 Up").',
+    'sturdy_input_current_modifiers': 'The modifier state straight from the window system, with no engine: `STURDY_ERROR_NOT_AVAILABLE` until a window provider has started it (the GLFW provider cannot be asked; its key events still carry Caps Lock and Num Lock).',
     'sturdy_input_gamepad_event_count': 'Pads plugged or unplugged since the previous tick.',
+    'sturdy_input_gesture_count': "Gestures recognized on touchscreen fingers this tick (a trackpad's fingers never make them).",
     'sturdy_input_inject_key': "Synthetic input. Each call builds a platform-shaped window event and queues it exactly as a real device event, so the ECS input events, `InputState` and the UI see it on the next update. Meant for replay, tests, remote control and scripting. `modifiers` / `buttons` use the engine's modifier and mouse-button bit masks (the same values `SturdyWindowEvent` reports).",
     'sturdy_input_inject_mouse_wheel': '`x` / `y` are the scroll deltas, with the pointer at (`mouse_x`, `mouse_y`).',
     'sturdy_input_inject_text': 'Committed text (what a text-input method delivers after composition), UTF-8.',
+    'sturdy_input_key_event_get': 'Events are in the order they happened.',
+    'sturdy_input_key_name': 'What the key at a physical position is called on the player\'s layout ("Q" on QWERTY, "A" on AZERTY at the same place), for prompts like "Press W to move"; the physical name is the same on every layout. `scancode` is the key event\'s scancode, `keycode` its key.',
+    'sturdy_input_key_state': "A key's state this tick.",
+    'sturdy_input_lock_keys': 'Whether Caps Lock, Num Lock and Scroll Lock are on.',
+    'sturdy_input_modifiers': "The modifier state this tick (`SturdyKeyModifier` bits): the window system's live state when it can be asked, else the latest key event's, plus the modifier keys seen held.",
+    'sturdy_input_raw_keyboard_keys': "The keys held on a GameInput keyboard: reads the hardware directly, so it sees keys while the window is in the background and every key of a gaming keyboard's rollover. `out_count` is how many are down; `keys` takes up to `capacity` of them.",
+    'sturdy_input_raw_mouse_sample': "The raw motion of a GameInput mouse since the last call, with no pointer acceleration, at the mouse's own polling rate.",
+    'sturdy_input_set_gamepad_motion_enabled': 'Starts (or stops) reading gyroscopes and accelerometers every tick and fusing them. Off by default.',
     'sturdy_input_set_gamepads_enabled': 'Starts (or stops) sampling gamepads every tick. Off by default.',
+    'sturdy_input_set_steam_input_enabled': 'Connects to Steam Input when the Steam client is there and pumps it every tick; `out_available` says whether it is (the game carries on either way). Needs `sturdy_input_set_gamepads_enabled`.',
     'sturdy_interval_create': 'A periodic timer that does not drift. Object "interval"; `sturdy_interval_tick` finishes at each period boundary.',
     'sturdy_io_copy': 'Copies until the reader ends, overlapping each read with the previous write. Number: bytes copied.',
     'sturdy_io_lane_configure': 'Tunes the blocking-IO lane (0 workers: automatic; 0 `max_pending`: 1024). `out_applied` says whether it took effect (false once it started).',
@@ -6619,6 +7215,9 @@ _DOCS = {
     'sturdy_sound_load': 'Decodes a file (any supported codec; cached by path) without playing it.',
     'sturdy_sound_play': 'Plays a loaded sound. `out_voice` may be null for fire-and-forget; a returned voice must still be released.',
     'sturdy_spawn_options_init': 'Fills `options` with the defaults: auto-play, looping, speed 1, first clip, identity transform.',
+    'sturdy_steam_input_action_glyph': "The path of a PNG glyph for the action's first origin.",
+    'sturdy_steam_input_action_origins': 'Where the player put an action, as the names Steam shows ("A", "Cross", ...), joined by \' \'.',
+    'sturdy_steam_input_activate_action_set': 'Makes `action_set` current for `controller` (0 for every controller). Layers stack on it.',
     'sturdy_stream_chunks': 'Items become packed frames of up to `count` items; the `_timeout` form also emits a partial batch once `max_wait_ms` passed since its first item.',
     'sturdy_stream_collect': 'Drains the stream. Bytes: the items as packed frames. Number: how many.',
     'sturdy_stream_count': 'Number: how many items.',

@@ -33,6 +33,56 @@ if(WIN32 AND STURDY_OS STREQUAL "Windows")
     target_link_libraries(WindowManager PUBLIC dwmapi)
 endif()
 
+# Windows GameInput: the engine's own gamepad backend for Xbox-class pads (Gamepads/GameInputBackend.cpp). It needs GameInput.h at build time and
+# loads gameinput.dll at run time, so a machine without the service just has no GameInput pads. The header comes from, in order:
+#   - STURDY_GAMEINPUT_INCLUDE_DIR, a folder holding GameInput.h (a Microsoft.GameInput NuGet package's native/include/vN, or the GDK's);
+#   - the compiler's own include paths (a Windows SDK that has it);
+#   - the Microsoft.GameInput package from nuget.org, pinned by hash, whose headers are MIT licensed.
+# STURDY_GAMEINPUT_API picks which of the package's API versions (1-4) to build against; 3 runs on every runtime that has GameInput v3 or newer.
+if(WIN32 AND STURDY_OS STREQUAL "Windows")
+    option(STURDY_ENABLE_GAMEINPUT "Build the Windows GameInput gamepad backend." ON)
+    set(STURDY_GAMEINPUT_API "3" CACHE STRING "GameInput API version (1-4) to build against.")
+    set(STURDY_GAMEINPUT_INCLUDE_DIR "" CACHE PATH "A folder holding GameInput.h; empty finds or downloads one.")
+    set(STURDY_GAMEINPUT_NUGET_VERSION "4.1.315")
+    set(STURDY_GAMEINPUT_NUGET_SHA256 "7573fefd17c17969db561064cdfa6cdfdbc580067df91858423e70ef349e3214")
+    if(STURDY_ENABLE_GAMEINPUT)
+        set(_sturdy_gameinput_dir "${STURDY_GAMEINPUT_INCLUDE_DIR}")
+        if(NOT _sturdy_gameinput_dir)
+            include(CheckIncludeFileCXX)
+            unset(STURDY_HAVE_GAMEINPUT_H CACHE)
+            check_include_file_cxx("GameInput.h" STURDY_HAVE_GAMEINPUT_H)
+            if(NOT STURDY_HAVE_GAMEINPUT_H)
+                set(_sturdy_gameinput_root "${CMAKE_BINARY_DIR}/_gameinput/${STURDY_GAMEINPUT_NUGET_VERSION}")
+                set(_sturdy_gameinput_header "${_sturdy_gameinput_root}/native/include/v${STURDY_GAMEINPUT_API}/GameInput.h")
+                if(NOT EXISTS "${_sturdy_gameinput_header}")
+                    set(_sturdy_gameinput_package "${_sturdy_gameinput_root}/microsoft.gameinput.nupkg")
+                    file(DOWNLOAD
+                        "https://api.nuget.org/v3-flatcontainer/microsoft.gameinput/${STURDY_GAMEINPUT_NUGET_VERSION}/microsoft.gameinput.${STURDY_GAMEINPUT_NUGET_VERSION}.nupkg"
+                        "${_sturdy_gameinput_package}"
+                        EXPECTED_HASH SHA256=${STURDY_GAMEINPUT_NUGET_SHA256}
+                        STATUS _sturdy_gameinput_status)
+                    list(GET _sturdy_gameinput_status 0 _sturdy_gameinput_code)
+                    if(_sturdy_gameinput_code EQUAL 0)
+                        # A NuGet package is a zip file.
+                        file(ARCHIVE_EXTRACT INPUT "${_sturdy_gameinput_package}" DESTINATION "${_sturdy_gameinput_root}" PATTERNS "native/include/*")
+                    else()
+                        message(STATUS "GameInput: could not fetch the Microsoft.GameInput package (${_sturdy_gameinput_status}); building without the GameInput backend")
+                    endif()
+                endif()
+                if(EXISTS "${_sturdy_gameinput_header}")
+                    set(_sturdy_gameinput_dir "${_sturdy_gameinput_root}/native/include/v${STURDY_GAMEINPUT_API}")
+                endif()
+            endif()
+        endif()
+        if(_sturdy_gameinput_dir)
+            target_include_directories(WindowManager PRIVATE "${_sturdy_gameinput_dir}")
+            message(STATUS "GameInput: building the backend against ${_sturdy_gameinput_dir}")
+        elseif(STURDY_HAVE_GAMEINPUT_H)
+            message(STATUS "GameInput: building the backend against the compiler's GameInput.h")
+        endif()
+    endif()
+endif()
+
 if(STURDY_OS STREQUAL "Linux")
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(STURDY_WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)

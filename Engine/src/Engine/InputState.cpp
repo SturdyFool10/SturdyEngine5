@@ -30,6 +30,76 @@ namespace SFT::Engine {
         mouse_delta_y_ = 0.0f;
         wheel_delta_x_ = 0.0f;
         wheel_delta_y_ = 0.0f;
+        last_input_changed_ = false;
+        mouse_origin_ = WindowManager::EventOrigin::Hardware;
+        gestures_.clear();
+        key_events_.clear();
+        // Ask the window system for the true modifier and lock state, so Caps Lock and Num Lock are right from the first tick, before any key was
+        // pressed, and after the app was in the background while they changed.
+        if (const auto live = WindowManager::InputDevices::current_modifiers()) {
+            modifier_bits_ = static_cast<u32>(*live);
+        }
+    }
+
+    void InputState::note_mouse_event(const WindowManager::WindowEventSource &source, bool counts) noexcept {
+        // The origin of the tick's mouse events: a synthetic one wins over hardware so a handler can tell the tick was a touch.
+        if (source.origin != WindowManager::EventOrigin::Hardware) {
+            mouse_origin_ = source.origin;
+        }
+        if (!counts) {
+            return;
+        }
+        switch (source.origin) {
+            case WindowManager::EventOrigin::Touch: note_input(InputKind::Touch, 0); break;
+            case WindowManager::EventOrigin::Pen: note_input(InputKind::Pen, 0); break;
+            default:
+                last_mouse_ = source.device;
+                note_input(InputKind::Mouse, source.device);
+                break;
+        }
+    }
+
+    void InputState::note_input(InputKind kind, u32 device) noexcept {
+        if (last_input_.kind == kind && last_input_.device == device) {
+            return;
+        }
+        last_input_.kind = kind;
+        last_input_.device = device;
+        ++last_input_.serial;
+        last_input_changed_ = true;
+        last_input_.pad = Gamepads::Identity{};
+        if (kind == InputKind::Gamepad) {
+            if (const auto known = pad_identities_.find(device); known != pad_identities_.end()) {
+                last_input_.pad = known->second;
+            } else {
+                last_input_.pad = Gamepads::identify(device);
+                try {
+                    pad_identities_[device] = last_input_.pad;
+                } catch (...) {
+                }
+            }
+        }
+    }
+
+    void InputState::update_gestures() noexcept {
+        const auto now = std::chrono::steady_clock::now();
+        const f32 delta = last_gesture_update_.time_since_epoch().count() == 0
+                              ? 1.0f / 60.0f
+                              : std::min(std::chrono::duration<f32>(now - last_gesture_update_).count(), 0.25f);
+        last_gesture_update_ = now;
+        try {
+            std::vector<GestureFinger> fingers;
+            for (const TouchPoint &touch : touches_) {
+                // Only a touchscreen's fingers point at the window; a trackpad's do not make gestures on it.
+                if (touch.surface != WindowManager::TouchSurface::Touchscreen && touch.surface != WindowManager::TouchSurface::Unknown) {
+                    continue;
+                }
+                fingers.push_back(GestureFinger{touch.finger ^ (touch.device << 32), touch.x, touch.y, touch.down, touch.just_pressed, touch.just_released, touch.cancelled});
+            }
+            gesture_recognizer_.update(fingers, delta, gestures_);
+        } catch (...) {
+            gestures_.clear();
+        }
     }
 
     /// Applies the supplied operation or state to `Engine`.
@@ -39,6 +109,17 @@ namespace SFT::Engine {
     /// @return Returns the value produced by the operation.
     /// @note This function does not throw exceptions.
     void InputState::apply(const KeyboardEvent &event) noexcept {
+        // The state at this event, lock state included: the newest event is the truth about the modifiers.
+        modifier_bits_ = event.modifiers;
+        try {
+            key_events_.push_back(KeyEvent{event.key_code, event.key, event.scancode, event.modifiers, event.pressed(), event.repeat, event.source.device,
+                                           event.timestamp_ns});
+        } catch (...) {
+        }
+        if (event.action == ButtonAction::Pressed) {
+            last_keyboard_ = event.source.device;
+            note_input(InputKind::Keyboard, event.source.device);
+        }
         if (event.key_code == KeyboardKey::Unknown) {
             return;
         }
@@ -95,6 +176,7 @@ namespace SFT::Engine {
     /// @return Returns the value produced by the operation.
     /// @note This function does not throw exceptions.
     void InputState::apply(const MouseMoveEvent &event) noexcept {
+        note_mouse_event(event.source, true);
         mouse_x_ = event.mouse.x;
         mouse_y_ = event.mouse.y;
 
@@ -110,6 +192,7 @@ namespace SFT::Engine {
     /// @return Returns the value produced by the operation.
     /// @note This function does not throw exceptions.
     void InputState::apply(const MouseButtonEvent &event) noexcept {
+        note_mouse_event(event.source, event.action == ButtonAction::Pressed);
         if (event.mouse.button_code == WindowManager::MouseButton::Unknown) {
             return;
         }
@@ -135,6 +218,7 @@ namespace SFT::Engine {
     /// @return Returns the value produced by the operation.
     /// @note This function does not throw exceptions.
     void InputState::apply(const MouseWheelEvent &event) noexcept {
+        note_mouse_event(event.source, true);
         wheel_delta_x_ += event.wheel.x;
         wheel_delta_y_ += event.wheel.y;
     }
@@ -169,25 +253,22 @@ namespace SFT::Engine {
     /// @note This function does not throw exceptions.
     WindowManager::KeyModifiers InputState::modifiers() const noexcept {
         using WindowManager::KeyModifiers;
-        KeyModifiers mods = KeyModifiers::None;
-        if (key_down(KeyboardKey::LeftShift) || key_down(KeyboardKey::RightShift)) {
-            mods |= KeyModifiers::Shift;
-        }
-        if (key_down(KeyboardKey::LeftControl) || key_down(KeyboardKey::RightControl)) {
-            mods |= KeyModifiers::Control;
-        }
-        if (key_down(KeyboardKey::LeftAlt) || key_down(KeyboardKey::RightAlt)) {
-            mods |= KeyModifiers::Alt;
-        }
-        if (key_down(KeyboardKey::LeftSuper) || key_down(KeyboardKey::RightSuper)) {
-            mods |= KeyModifiers::Super;
-        }
-        if (key_down(KeyboardKey::CapsLock)) {
-            mods |= KeyModifiers::CapsLock;
-        }
-        if (key_down(KeyboardKey::NumLock)) {
-            mods |= KeyModifiers::NumLock;
-        }
+        // What the window system or the latest key event said (it carries the lock state, which no held key can tell), plus the modifier keys
+        // this state has seen go down.
+        KeyModifiers mods = static_cast<KeyModifiers>(modifier_bits_);
+        const auto add_if = [&](bool held, KeyModifiers bit) {
+            if (held) {
+                mods |= bit;
+            }
+        };
+        add_if(key_down(KeyboardKey::LeftShift), KeyModifiers::Shift | KeyModifiers::ShiftLeft);
+        add_if(key_down(KeyboardKey::RightShift), KeyModifiers::Shift | KeyModifiers::ShiftRight);
+        add_if(key_down(KeyboardKey::LeftControl), KeyModifiers::Control | KeyModifiers::ControlLeft);
+        add_if(key_down(KeyboardKey::RightControl), KeyModifiers::Control | KeyModifiers::ControlRight);
+        add_if(key_down(KeyboardKey::LeftAlt), KeyModifiers::Alt | KeyModifiers::AltLeft);
+        add_if(key_down(KeyboardKey::RightAlt), KeyModifiers::Alt | KeyModifiers::AltRight);
+        add_if(key_down(KeyboardKey::LeftSuper), KeyModifiers::Super | KeyModifiers::SuperLeft);
+        add_if(key_down(KeyboardKey::RightSuper), KeyModifiers::Super | KeyModifiers::SuperRight);
         return mods;
     }
 
@@ -316,6 +397,11 @@ namespace SFT::Engine {
             point->just_pressed = true;
         }
         point->window = event.window;
+        point->surface = event.touch.surface;
+        if (event.kind == Kind::TouchDown && (event.touch.surface == WindowManager::TouchSurface::Touchscreen ||
+                                              event.touch.surface == WindowManager::TouchSurface::Unknown)) {
+            note_input(InputKind::Touch, 0);
+        }
         point->dx += event.touch.dx;
         point->dy += event.touch.dy;
         point->x = event.touch.x;
@@ -330,6 +416,9 @@ namespace SFT::Engine {
 
     void InputState::apply(const PenEvent &event) noexcept {
         using Kind = WindowManager::WindowEventKind;
+        if (event.kind == Kind::PenDown || event.kind == Kind::PenProximityIn) {
+            note_input(InputKind::Pen, 0);
+        }
         auto found = std::find_if(pens_.begin(), pens_.end(), [&](const PenPoint &point) { return point.pen == event.pen.pen; });
         if (found == pens_.end()) {
             pens_.push_back(PenPoint{.window = event.window, .pen = event.pen.pen});
@@ -399,10 +488,19 @@ namespace SFT::Engine {
             gamepad_frames_.clear();
             return;
         }
+        const auto now = std::chrono::steady_clock::now();
+        const f32 delta = last_gamepad_poll_.time_since_epoch().count() == 0
+                              ? 0.0f
+                              : std::min(std::chrono::duration<f32>(now - last_gamepad_poll_).count(), 0.25f);
+        last_gamepad_poll_ = now;
+        if (steam_input_enabled_) {
+            WindowManager::SteamInput::run_frame();
+        }
         gamepad_events_ = Gamepads::take_events();
         for (const Gamepads::Event &event : gamepad_events_) {
             if (event.kind == Gamepads::EventKind::Disconnected) {
                 std::erase_if(gamepad_frames_, [&](const GamepadFrame &frame) { return frame.id == event.id; });
+                motion_.erase(event.id);
             }
         }
         // Every connected id is sampled; an id that is not a mapped gamepad has no state and is skipped.
@@ -424,9 +522,78 @@ namespace SFT::Engine {
             }
             const GamepadFrame *previous = gamepad(id);
             const u32 before = previous != nullptr ? previous->state.buttons : 0u;
-            next.push_back(GamepadFrame{id, *state, state->buttons & ~before, before & ~state->buttons});
+            GamepadFrame frame;
+            frame.id = id;
+            frame.state = *state;
+            frame.pressed_this_tick = state->buttons & ~before;
+            frame.released_this_tick = before & ~state->buttons;
+            // What the pad has does not change while it is plugged in, so it is read once.
+            if (previous != nullptr) {
+                frame.capabilities = previous->capabilities;
+            } else if (const auto caps = Gamepads::capabilities(id)) {
+                frame.capabilities = *caps;
+            }
+            {
+                // A press, or a stick or trigger pushed well off center, makes the pad the thing the player is using.
+                bool active = frame.pressed_this_tick != 0;
+                for (usize axis = 0; axis < frame.state.axes.size() && !active; ++axis) {
+                    active = std::fabs(frame.state.axes[axis]) > 0.6f && (previous == nullptr || std::fabs(previous->state.axes[axis]) <= 0.6f);
+                }
+                if (active) {
+                    note_input(InputKind::Gamepad, id);
+                }
+            }
+            if (frame.capabilities.touchpad_count > 0) {
+                if (auto fingers = Gamepads::touchpad(id, 0)) {
+                    frame.touch = std::move(*fingers);
+                }
+            }
+            if (gamepad_motion_enabled_ && frame.capabilities.gyroscope && frame.capabilities.accelerometer) {
+                if (previous == nullptr || !previous->has_motion) {
+                    (void)Gamepads::set_sensor_enabled(id, Gamepads::SensorKind::Gyroscope, true);
+                    (void)Gamepads::set_sensor_enabled(id, Gamepads::SensorKind::Accelerometer, true);
+                }
+                const auto gyro = Gamepads::sensor(id, Gamepads::SensorKind::Gyroscope);
+                const auto accel = Gamepads::sensor(id, Gamepads::SensorKind::Accelerometer);
+                if (gyro && accel) {
+                    frame.has_motion = true;
+                    frame.gyro = glm::vec3{(*gyro)[0], (*gyro)[1], (*gyro)[2]};
+                    frame.accel = glm::vec3{(*accel)[0], (*accel)[1], (*accel)[2]};
+                    MotionFusion &fusion = motion_[id];
+                    fusion.update(frame.gyro, frame.accel, delta);
+                    frame.orientation = fusion.orientation();
+                    frame.aim = fusion.aim_delta(delta);
+                }
+            } else if (gamepad_motion_enabled_ && steam_input_enabled_) {
+                // A pad whose virtual SDL pad has no sensors, but which Steam owns: Steam's own motion (degrees per second, g).
+                if (const auto steam = WindowManager::SteamInput::route_motion(id)) {
+                    constexpr f32 kDegrees = 0.0174532925f;
+                    constexpr f32 kGravity = 9.80665f;
+                    frame.has_motion = true;
+                    frame.gyro = glm::vec3{steam->angular_velocity[0], steam->angular_velocity[1], steam->angular_velocity[2]} * kDegrees;
+                    frame.accel = glm::vec3{steam->acceleration[0], steam->acceleration[1], steam->acceleration[2]} * kGravity;
+                    MotionFusion &fusion = motion_[id];
+                    fusion.update(frame.gyro, frame.accel, delta);
+                    frame.orientation = fusion.orientation();
+                    frame.aim = fusion.aim_delta(delta);
+                }
+            }
+            next.push_back(std::move(frame));
         }
         gamepad_frames_ = std::move(next);
+        if (trigger_emulation_enabled_) {
+            Gamepads::update_trigger_emulation(delta);
+        }
+    }
+
+    bool InputState::set_steam_input_enabled(bool enabled) noexcept {
+        if (enabled) {
+            steam_input_enabled_ = WindowManager::SteamInput::attach();
+        } else {
+            WindowManager::SteamInput::detach();
+            steam_input_enabled_ = false;
+        }
+        return steam_input_enabled_;
     }
 
     const InputState::GamepadFrame *InputState::gamepad(u32 id) const noexcept {
