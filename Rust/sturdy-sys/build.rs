@@ -290,6 +290,28 @@ fn feature_cmake_args() -> Vec<&'static str> {
     args
 }
 
+/// The store tree is shared by every engine source of the same version and configuration, but each git revision Cargo
+/// fetches is checked out at its own path (`.../checkouts/sturdyengine5-<hash>/<rev>/`), and CMake refuses a build tree
+/// configured from another source directory ("does not match the source ... used to generate cache"). When the cache
+/// names a different source, its cache and CMake's own files are dropped so this source configures the tree afresh.
+fn forget_other_source(engine_src: &Path, build_dir: &Path) {
+    let cache = build_dir.join("CMakeCache.txt");
+    let Ok(text) = fs::read_to_string(&cache) else { return };
+    let Some(cached) = text.lines().find_map(|line| line.strip_prefix("CMAKE_HOME_DIRECTORY:INTERNAL=")) else { return };
+    let same = match (fs::canonicalize(cached), fs::canonicalize(engine_src)) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
+    };
+    if !same {
+        println!("cargo:warning=the SturdyEngine build tree {} was configured from {cached}; configuring it again from {}", build_dir.display(), engine_src.display());
+        fs::remove_file(&cache).unwrap_or_else(|e| panic!("remove {}: {e}", cache.display()));
+        let files = build_dir.join("CMakeFiles");
+        if files.exists() {
+            fs::remove_dir_all(&files).unwrap_or_else(|e| panic!("remove {}: {e}", files.display()));
+        }
+    }
+}
+
 fn configure(
     manifest: &Path,
     out: &Path,
@@ -331,6 +353,7 @@ fn configure(
         .join(";");
     let include_dirs = format!("{};{}", cmake_path(&manifest.join("cpp")), cmake_path(gen_dir));
 
+    forget_other_source(engine_src, build_dir);
     let mut cmd = Command::new("cmake");
     cmd.arg("-S").arg(engine_src).arg("-B").arg(build_dir).args(["-G", "Ninja"]);
     // The engine's build matrix (cmake/SturdyMatrix.cmake) defaults to the build machine; say what the target is, so a
