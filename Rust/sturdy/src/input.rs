@@ -2,6 +2,7 @@ use sturdy_sys::window::ffi as window_ffi;
 use sturdy_sys::{ffi, EngineView};
 
 use crate::gamepad::{GamepadEvent, GamepadState};
+use crate::Engine;
 use crate::keys::Key;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -89,6 +90,24 @@ pub struct KeyEvent {
 pub fn live_modifiers() -> Option<Modifiers> {
     let r = window_ffi::input_live_modifiers();
     r.available.then(|| Modifiers::from_bits(r.bits))
+}
+
+// The input settings change engine state, so they are on `Engine` (which owns the mutable view); `Input` stays a read-only, `Copy` view of this tick.
+impl Engine<'_> {
+    /// Sets the thresholds the gesture recognizer uses (see [`Input::gesture_config`]).
+    pub fn set_gesture_config(&mut self, config: crate::input_devices::GestureConfig) {
+        window_ffi::input_set_gesture_config(self.view_mut(), &config.to_bridge());
+    }
+
+    /// Reads gyroscopes and accelerometers each tick and fuses them (off by default).
+    pub fn set_gamepad_motion_enabled(&mut self, enabled: bool) {
+        window_ffi::input_set_gamepad_motion_enabled(self.view_mut(), enabled);
+    }
+
+    /// Connects to Steam Input when the Steam client is there; returns whether it is.
+    pub fn set_steam_input_enabled(&mut self, enabled: bool) -> bool {
+        window_ffi::input_set_steam_input_enabled(self.view_mut(), enabled)
+    }
 }
 
 /// Read-only view of this tick's keyboard and mouse state.
@@ -210,20 +229,6 @@ impl<'a> Input<'a> {
     /// The thresholds the gesture recognizer uses.
     pub fn gesture_config(&self) -> crate::input_devices::GestureConfig {
         crate::input_devices::GestureConfig::from_bridge(window_ffi::input_gesture_config(self.view))
-    }
-
-    pub fn set_gesture_config(&mut self, config: crate::input_devices::GestureConfig) {
-        window_ffi::input_set_gesture_config(self.view_mut(), &config.to_bridge());
-    }
-
-    /// Reads gyroscopes and accelerometers each tick and fuses them (off by default).
-    pub fn set_gamepad_motion_enabled(&mut self, enabled: bool) {
-        window_ffi::input_set_gamepad_motion_enabled(self.view_mut(), enabled);
-    }
-
-    /// Connects to Steam Input when the Steam client is there; returns whether it is.
-    pub fn set_steam_input_enabled(&mut self, enabled: bool) -> bool {
-        window_ffi::input_set_steam_input_enabled(self.view_mut(), enabled)
     }
 
     /// Every pen in range this tick (and the ones that left it this tick). Needs a window provider that delivers pens
