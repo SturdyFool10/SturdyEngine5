@@ -353,7 +353,7 @@ namespace sturdy_rs {
         g_pending_logic.reset();
         // The draw hook owns the Rust UI state (effect handles, audio streams). Drop it now, not from the namespace-scope
         // destructor at process exit, where the engine's registries are already gone.
-        ui_clear_draw_hook();
+        ui::ui_clear_draw_hook();
         return exit_code;
     }
 
