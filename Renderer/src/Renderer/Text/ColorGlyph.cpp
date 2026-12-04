@@ -108,7 +108,50 @@ TextExpected<RasterizedGlyph> rasterize_bitmap_glyph(const Font &font, u32 glyph
             const u32 target_height = std::max(1u, params.height - 2u * padding);
 
 
+            // A strike is much larger than the glyph on screen (136 px down to ~20 px): four bilinear taps skip most of its pixels and alias.
+            // Downscaling averages every source pixel under the target pixel instead, weighted by how much of it the target pixel covers.
+            const f32 step_x = static_cast<f32>(decoded_width) / static_cast<f32>(target_width);
+            const f32 step_y = static_cast<f32>(decoded_height) / static_cast<f32>(target_height);
+            const bool averaging = step_x > 1.0f || step_y > 1.0f;
+
             for (u32 y = 0; y < target_height; ++y) {
+                if (averaging) {
+                    const f32 top = static_cast<f32>(y) * step_y;
+                    const f32 bottom = top + step_y;
+                    const int row_first = std::clamp(static_cast<int>(std::floor(top)), 0, decoded_height - 1);
+                    const int row_last = std::clamp(static_cast<int>(std::ceil(bottom)) - 1, row_first, decoded_height - 1);
+                    for (u32 x = 0; x < target_width; ++x) {
+                        const f32 left = static_cast<f32>(x) * step_x;
+                        const f32 right = left + step_x;
+                        const int col_first = std::clamp(static_cast<int>(std::floor(left)), 0, decoded_width - 1);
+                        const int col_last = std::clamp(static_cast<int>(std::ceil(right)) - 1, col_first, decoded_width - 1);
+                        f32 covered = 0.0f;
+                        f32 alpha_sum = 0.0f;
+                        array<f32, 3> color_sum{};
+                        for (int row = row_first; row <= row_last; ++row) {
+                            const f32 row_cover = std::max(0.0f, std::min(bottom, static_cast<f32>(row + 1)) - std::max(top, static_cast<f32>(row)));
+                            for (int col = col_first; col <= col_last; ++col) {
+                                const f32 cover = row_cover * std::max(0.0f, std::min(right, static_cast<f32>(col + 1)) - std::max(left, static_cast<f32>(col)));
+                                const usize at = (static_cast<usize>(row) * decoded_width + col) * 4;
+                                const f32 sample_alpha = static_cast<f32>(pixels[at + 3]) / 255.0f;
+                                covered += cover;
+                                alpha_sum += cover * sample_alpha;
+                                for (usize channel = 0; channel < color_sum.size(); ++channel) {
+                                    color_sum[channel] += cover * sample_alpha * static_cast<f32>(pixels[at + channel]);
+                                }
+                            }
+                        }
+                        const f32 alpha = covered > 0.0f ? alpha_sum / covered : 0.0f;
+                        const usize dst = (static_cast<usize>(y + padding) * params.width + x + padding) * 4;
+                        for (usize channel = 0; channel < color_sum.size(); ++channel) {
+                            result.pixels[dst + channel] = alpha_sum > 0.0f
+                                                              ? static_cast<u8>(std::clamp(color_sum[channel] / alpha_sum, 0.0f, 255.0f) + 0.5f)
+                                                              : 0;
+                        }
+                        result.pixels[dst + 3] = static_cast<u8>(std::clamp(alpha * 255.0f, 0.0f, 255.0f) + 0.5f);
+                    }
+                    continue;
+                }
                 const f32 source_y = (static_cast<f32>(y) + 0.5f) * static_cast<f32>(decoded_height) /
                                          static_cast<f32>(target_height) -
                                      0.5f;
