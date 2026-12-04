@@ -992,7 +992,10 @@ namespace SFT::UI {
                     if (!view) {
                         return unexpected(view.error());
                     }
-                    reads.push_back(Renderer::RenderGraphSampledTextureReadDesc{.texture = handle, .subresources = mip_range(desc.base_mip, desc.mip_count)});
+                    // The same clamp `view_for` made: a pass that asks for a coarser level than this (small) image has reads its last one, and the graph
+                    // is told that, not a level that does not exist (which fails the whole frame).
+                    const u32 base = std::min(desc.base_mip, image.mip_levels - 1u);
+                    reads.push_back(Renderer::RenderGraphSampledTextureReadDesc{.texture = handle, .subresources = mip_range(base, desc.mip_count)});
                     source_views.push_back(*view);
                     return {};
                 };
