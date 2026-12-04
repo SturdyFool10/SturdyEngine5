@@ -14,8 +14,9 @@ namespace SFT::Engine {
         };
 
         Async::Mutex<EffectRegistry> &registry() {
-            static Async::Mutex<EffectRegistry> instance;
-            return instance;
+            // Intentionally leaked: Rust handles can release effects from destructors that run during static destruction.
+            static auto *instance = new Async::Mutex<EffectRegistry>();
+            return *instance;
         }
 
         [[nodiscard]] std::unexpected<ForeignUiError> invalid(std::string message) {

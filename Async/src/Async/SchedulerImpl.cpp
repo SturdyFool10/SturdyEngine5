@@ -124,6 +124,9 @@ namespace SFT::Async {
                 }
             }
 
+            /// Serialises initialize() and shutdown(): foreign threads (Rust timers, audio reactors) can call enqueue() -- and so
+            /// initialize() -- while the owner is inside shutdown().
+            std::mutex lifecycle_mutex;
             vector<thread> threads;
             vector<unique_ptr<WorkerDeque>> deques;
             WorkerDeque injector{"Scheduler Injector"};
@@ -373,9 +376,14 @@ namespace SFT::Async {
     /// @note This function does not throw exceptions.
     void Scheduler::initialize(const SchedulerConfig &config) noexcept {
         Pool &p = pool();
+        std::lock_guard<std::mutex> lifecycle_lock(p.lifecycle_mutex);
         if (p.running.exchange(true, std::memory_order_acq_rel)) {
             return;
         }
+        // A restart after shutdown(): shutdown leaves the containers alive for late enqueue() calls, so drop them here.
+        p.threads.clear();
+        p.deques.clear();
+        p.injector.clear();
         Foundation::Cpu::IsaScopeSuspension isa_suspension;
 
         SchedulerConfig active_config = config;
@@ -461,6 +469,7 @@ namespace SFT::Async {
     /// @note This function does not throw exceptions.
     void Scheduler::shutdown() noexcept {
         Pool &p = pool();
+        std::lock_guard<std::mutex> lifecycle_lock(p.lifecycle_mutex);
         if (!p.running.exchange(false, std::memory_order_acq_rel)) {
             return;
         }
@@ -472,8 +481,8 @@ namespace SFT::Async {
             }
         }
         p.threads.clear();
-        p.deques.clear();
-        p.injector.clear();
+        // The deques and injector stay allocated: a foreign thread that passed enqueue()'s running check just before the flag
+        // flipped still indexes them. A later initialize() clears them.
         p.queued_count.store(0, std::memory_order_release);
     }
 
