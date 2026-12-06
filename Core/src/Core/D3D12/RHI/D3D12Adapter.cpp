@@ -787,7 +787,12 @@ namespace SFT::D3D12 {
             D3D12_FEATURE_DATA_ARCHITECTURE1 architecture{};
             const bool unified_memory = check_feature(device.Get(), D3D12_FEATURE_ARCHITECTURE1, architecture) &&
                                         architecture.UMA != FALSE;
-            info.device_type = software         ? rhi::DeviceType::Cpu
+            // Microsoft's own vendor id on a non-WARP adapter is a paravirtualised one (Hyper-V / GPU-PV / WSL / Remote Display), not hardware
+            // the driver can classify by memory architecture.
+            constexpr u32 microsoft_vendor_id = 0x1414;
+            const bool paravirtual = !software && desc.VendorId == microsoft_vendor_id;
+            info.device_type = software         ? rhi::DeviceType::Software
+                               : paravirtual    ? rhi::DeviceType::VirtualGpu
                                : unified_memory ? rhi::DeviceType::IntegratedGpu
                                                 : rhi::DeviceType::DiscreteGpu;
             info.is_discrete = info.device_type == rhi::DeviceType::DiscreteGpu;

@@ -2,10 +2,18 @@
 #include <Foundation/Trace.hpp>
 
 #include <algorithm>
+#include <chrono>
+#include <cstdlib>
+#include <format>
+#include <map>
 
 namespace SFT::Renderer {
 
     namespace {
+        std::map<std::string, f64> &perf_feature_sums() {
+            thread_local std::map<std::string, f64> sums;
+            return sums;
+        }
         [[nodiscard]] std::unexpected<FramePipelineError> fail(FramePipelineErrorCode code, std::string message) {
             return std::unexpected(FramePipelineError{.code = code, .message = std::move(message)});
         }
@@ -124,8 +132,26 @@ namespace SFT::Renderer {
             }
             // Feature names are the pipeline's own vocabulary ("shadow_maps", "bloom", a plug-in's), so they make good trace scopes.
             const Foundation::TraceScope scope{Foundation::intern_trace_name(entry.name)};
+            static const bool perf_log = std::getenv("STURDY_PERF_LOG") != nullptr;
+            const auto started = perf_log ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
             if (Core::RendererResult built = entry.build(context); !built.has_value()) {
                 return built;
+            }
+            if (perf_log) {
+                perf_feature_sums()[entry.name] += std::chrono::duration<f64, std::milli>(std::chrono::steady_clock::now() - started).count();
+            }
+        }
+        // STURDY_PERF_LOG: per-feature declare cost averaged over 2000 build() calls (two per frame: Scene and Post), logged as PERFFEATURE.
+        if (std::getenv("STURDY_PERF_LOG") != nullptr) {
+            thread_local u32 builds = 0;
+            if (++builds >= 2000) {
+                std::string line;
+                for (const auto &[name, total] : perf_feature_sums()) {
+                    line += std::format(" {}={:.4f}", name, total / static_cast<f64>(builds / 2));
+                }
+                Foundation::log_warn("PERFFEATURE{}", line);
+                perf_feature_sums().clear();
+                builds = 0;
             }
         }
         return {};

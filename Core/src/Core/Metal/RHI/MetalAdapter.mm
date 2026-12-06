@@ -38,7 +38,17 @@ namespace SFT::Core::Metal {
                 info_.vendor = vendor_from_name(info_.name);
                 info_.api_version = metal_api_version(device_);
                 info_.backend = rhi::BackendType::Metal;
-                if ([device_ hasUnifiedMemory]) {
+                // Paravirtual and software devices are only distinguishable by name: Metal has no property for them.
+                const bool paravirtual = info_.name.find("Paravirtual") != std::string::npos;
+                const bool software = info_.name.find("Software Renderer") != std::string::npos;
+                if (software) {
+                    info_.device_type = rhi::DeviceType::Software;
+                } else if (paravirtual) {
+                    info_.device_type = rhi::DeviceType::VirtualGpu;
+                } else if ([device_ isRemovable]) {
+                    // An eGPU has its own memory whatever else it reports.
+                    info_.device_type = rhi::DeviceType::DiscreteGpu;
+                } else if ([device_ hasUnifiedMemory]) {
                     info_.device_type = rhi::DeviceType::IntegratedGpu;
                 } else if ([device_ isLowPower]) {
                     info_.device_type = rhi::DeviceType::IntegratedGpu;

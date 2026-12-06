@@ -52,7 +52,7 @@ namespace SFT::Core::WebGpu {
             switch (type) {
                 case WGPUAdapterType_DiscreteGPU: return rhi::DeviceType::DiscreteGpu;
                 case WGPUAdapterType_IntegratedGPU: return rhi::DeviceType::IntegratedGpu;
-                case WGPUAdapterType_CPU: return rhi::DeviceType::Cpu;
+                case WGPUAdapterType_CPU: return rhi::DeviceType::Software;
                 default: return rhi::DeviceType::Other;
             }
         }

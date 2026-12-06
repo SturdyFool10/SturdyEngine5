@@ -75,7 +75,8 @@ pub enum DeviceType {
     Integrated,
     Discrete,
     Virtual,
-    Cpu,
+    Software,
+    Emulated,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -46,9 +46,10 @@ namespace SFT::RHI {
         IntegratedGpu = 1u << 1,
         DiscreteGpu = 1u << 2,
         VirtualGpu = 1u << 3,
-        Cpu = 1u << 4,
+        Software = 1u << 4,
+        Emulated = 1u << 5,
         AllHardware = Other | IntegratedGpu | DiscreteGpu | VirtualGpu,
-        All = AllHardware | Cpu,
+        All = AllHardware | Software | Emulated,
     };
     template <>
     struct enable_flag_ops<DeviceTypeMask> : std::true_type {};
@@ -66,7 +67,8 @@ namespace SFT::RHI {
             case DeviceType::IntegratedGpu: return DeviceTypeMask::IntegratedGpu;
             case DeviceType::DiscreteGpu: return DeviceTypeMask::DiscreteGpu;
             case DeviceType::VirtualGpu: return DeviceTypeMask::VirtualGpu;
-            case DeviceType::Cpu: return DeviceTypeMask::Cpu;
+            case DeviceType::Software: return DeviceTypeMask::Software;
+            case DeviceType::Emulated: return DeviceTypeMask::Emulated;
         }
         return DeviceTypeMask::Other;
     }
@@ -118,7 +120,8 @@ namespace SFT::RHI {
                     case DeviceType::IntegratedGpu: return 500;
                     case DeviceType::VirtualGpu: return 200;
                     case DeviceType::Other: return 100;
-                    case DeviceType::Cpu: return 10;
+                    case DeviceType::Emulated: return 50;
+                    case DeviceType::Software: return 10;
                 }
                 break;
             case PowerPreference::LowPower:
@@ -127,7 +130,8 @@ namespace SFT::RHI {
                     case DeviceType::DiscreteGpu: return 500;
                     case DeviceType::VirtualGpu: return 200;
                     case DeviceType::Other: return 100;
-                    case DeviceType::Cpu: return 10;
+                    case DeviceType::Emulated: return 50;
+                    case DeviceType::Software: return 10;
                 }
                 break;
             case PowerPreference::None:
@@ -136,7 +140,8 @@ namespace SFT::RHI {
                     case DeviceType::IntegratedGpu: return 700;
                     case DeviceType::VirtualGpu: return 200;
                     case DeviceType::Other: return 100;
-                    case DeviceType::Cpu: return 10;
+                    case DeviceType::Emulated: return 50;
+                    case DeviceType::Software: return 10;
                 }
                 break;
         }

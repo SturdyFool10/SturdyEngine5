@@ -627,7 +627,12 @@ typedef enum SturdyDeviceType {
     STURDY_DEVICE_TYPE_INTEGRATED_GPU = 1,
     STURDY_DEVICE_TYPE_DISCRETE_GPU = 2,
     STURDY_DEVICE_TYPE_VIRTUAL_GPU = 3,
+    /// A software rasteriser on the CPU (WARP, llvmpipe, SwiftShader).
+    STURDY_DEVICE_TYPE_SOFTWARE = 4,
+    /// Old name for `STURDY_DEVICE_TYPE_SOFTWARE`, kept so existing bindings keep compiling.
     STURDY_DEVICE_TYPE_CPU = 4,
+    /// A translation layer over another API (MoltenVK, Mesa Dozen, Vulkan Portability).
+    STURDY_DEVICE_TYPE_EMULATED = 5,
     STURDY_DEVICE_TYPE_FORCE_U32 = 0x7fffffff
 } SturdyDeviceType;
 

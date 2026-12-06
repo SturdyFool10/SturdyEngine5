@@ -4,6 +4,7 @@
 #pragma region Imports
 #include <Async/Async.hpp>
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <memory>
 #include <string>
@@ -33,6 +34,17 @@ using std::chrono::duration;
 using std::chrono::high_resolution_clock;
 
 namespace SFT::Engine {
+
+    namespace {
+        // STURDY_PERF_LOG stage accumulators: nanoseconds spent building the frame (main thread) and rendering it (render thread).
+        std::atomic<u64> perf_build_ns{0};
+        std::atomic<u64> perf_render_ns{0};
+        std::atomic<u64> perf_render_count{0};
+        [[nodiscard]] bool perf_log_on() noexcept {
+            static const bool on = std::getenv("STURDY_PERF_LOG") != nullptr;
+            return on;
+        }
+    } // namespace
 
     namespace {
 
@@ -723,6 +735,29 @@ namespace SFT::Engine {
         managed.last_frame_time = now;
         managed.last_delta_seconds = delta_seconds;
 
+        // STURDY_PERF_LOG=1: once a second, log this window's frame count and avg/p99/max frame time.
+        // Per-thread state because each window renders on its own thread. Off (a single cached bool test) otherwise.
+        static const bool perf_log_enabled = std::getenv("STURDY_PERF_LOG") != nullptr;
+        if (perf_log_enabled && managed.frame_index > 120) {
+            thread_local std::vector<f64> samples;
+            thread_local f64 accumulated = 0.0;
+            samples.push_back(delta_seconds);
+            accumulated += delta_seconds;
+            if (accumulated >= 1.0) {
+                std::ranges::sort(samples);
+                const f64 mean = accumulated / static_cast<f64>(samples.size());
+                const f64 frames = static_cast<f64>(samples.size());
+                const f64 renders = static_cast<f64>(std::max<u64>(perf_render_count.exchange(0), 1));
+                Foundation::log_warn("PERF frames={} avg_ms={:.4f} p50_ms={:.4f} p99_ms={:.4f} max_ms={:.4f} fps={:.0f} build_ms={:.4f} render_ms={:.4f}",
+                                     samples.size(), mean * 1e3, samples[samples.size() / 2] * 1e3,
+                                     samples[samples.size() * 99 / 100] * 1e3, samples.back() * 1e3, 1.0 / mean,
+                                     static_cast<f64>(perf_build_ns.exchange(0)) * 1e-6 / frames,
+                                     static_cast<f64>(perf_render_ns.exchange(0)) * 1e-6 / renders);
+                samples.clear();
+                accumulated = 0.0;
+            }
+        }
+
         // In on-demand mode the gap since the last frame is idle time by design, not a hitch.
         if (delta_seconds >= hitch_log_threshold_seconds && engine_->frame_mode() != FrameMode::OnDemand) {
             Foundation::log_warn("Long frame detected: {}", Foundation::human_readable_time(delta_seconds));
@@ -744,7 +779,12 @@ namespace SFT::Engine {
             // The application's (or a foreign language's) frame callback: a failure raised below it should say it was in there.
             SFT_TRACE_SCOPE("GameLogic::request_render_frame");
             if (watchdog_) watchdog_->beat("building the frame");
+            const auto build_started = perf_log_on() ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
             frame_parameters = client_->request_render_frame(*engine_, surface, frame_input);
+            if (perf_log_on()) {
+                perf_build_ns.fetch_add(static_cast<u64>(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - build_started).count()),
+                                        std::memory_order_relaxed);
+            }
             if (watchdog_) watchdog_->beat("submitting the frame");
         }
         if (!frame_parameters) {
@@ -767,7 +807,14 @@ namespace SFT::Engine {
                     engine_->on_surface_resize_needed(surface, extent);
                 }
             }
-            return engine_->render(prepared_frame);
+            const auto render_started = perf_log_on() ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+            auto render_result = engine_->render(prepared_frame);
+            if (perf_log_on()) {
+                perf_render_ns.fetch_add(static_cast<u64>(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - render_started).count()),
+                                         std::memory_order_relaxed);
+                perf_render_count.fetch_add(1, std::memory_order_relaxed);
+            }
+            return render_result;
         };
 
         if (managed.render_thread) {

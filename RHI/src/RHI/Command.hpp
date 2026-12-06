@@ -12,6 +12,7 @@
 #include <RHI/Types.hpp>
 #include <RHI/Handles.hpp>
 #include <RHI/Shader.hpp>
+#include <RHI/Pipeline.hpp> // CullMode, FrontFace
 #include <RHI/Resources.hpp>
 #include <RHI/Queues.hpp>
 #include <RHI/Barrier.hpp>

@@ -11,9 +11,8 @@
 #include <Async/NetInternal.hpp>
 
 #include <boost/process.hpp>
-#include <boost/process/v2/posix/vfork_launcher.hpp>
-
 #if !defined(_WIN32)
+#include <boost/process/v2/posix/vfork_launcher.hpp>
 #include <sys/wait.h>
 #endif
 
@@ -269,7 +268,7 @@ namespace SFT::Async {
             // Environment as plain "KEY=value" strings first (easy to filter), then handed to Boost.Process.
             std::vector<std::string> variables;
             if (!options.clear_environment) {
-                for (const auto &entry : bp::environment::current()) variables.emplace_back(entry.native().data(), entry.native().size());
+                for (const auto &entry : bp::environment::current()) variables.push_back(entry.string());
             }
             for (const auto &[key, value] : options.environment) {
                 std::erase_if(variables, [&](const std::string &v) { return v.size() > key.size() && v.compare(0, key.size(), key) == 0 && v[key.size()] == '='; });
@@ -283,7 +282,12 @@ namespace SFT::Async {
             // which re-registers every descriptor the reactor knows about -- and one that another reactor thread closed a
             // moment earlier fails that with EBADF ("epoll re-registration"), so a spawn racing with socket churn failed at
             // random. The child only execs, so it needs no reactor fix-up at all.
+#if defined(_WIN32)
+            // No fork on Windows: CreateProcess has no reactor fix-up to avoid, so the default launcher is correct.
+            boost::process::v2::default_process_launcher launcher;
+#else
             boost::process::v2::posix::vfork_launcher launcher;
+#endif
             if (custom_environment && custom_directory) {
                 core->process.emplace(launcher(reactor(), program, options.args, std::move(stdio), bp::process_environment(environment),
                                                bp::process_start_dir(options.working_directory)));

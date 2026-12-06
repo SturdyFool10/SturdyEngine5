@@ -4,6 +4,7 @@
 #include <Async/ParIter.hpp>
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstring>
@@ -628,7 +629,8 @@ namespace SFT::Renderer {
                                                      TextAtlasRetiredResources &out_retired_resources) {
         ZoneScopedN("TextAtlas::ensure_resident");
         out_slots.assign(requests.size(), GlyphSlot{});
-        vector<GlyphKey> request_keys(requests.size());
+        thread_local vector<GlyphKey> request_keys;
+        request_keys.resize(requests.size());
         vector<PendingUpload> misses;
 
 
@@ -655,15 +657,50 @@ namespace SFT::Renderer {
             RectLocation resident_rect{};
             RasterPlan raster_plan{};
         };
-        vector<Resolved> resolved(requests.size());
 
+        // A frame asks for the same glyph over and over (a few hundred requests, a few dozen distinct glyphs), so each distinct request is
+        // resolved once and its repeats copy the answer. `representative[i]` is the first request with request i's signature.
+        thread_local vector<Resolved> resolved;
+        thread_local vector<u32> representative;
+        thread_local vector<u32> signature_table;
+        resolved.resize(requests.size());
+        representative.resize(requests.size());
+        usize table_size = 16;
+        while (table_size < requests.size() * 2) {
+            table_size <<= 1;
+        }
+        signature_table.assign(table_size, 0u); // slot holds representative index + 1; 0 is empty
+        const auto same_signature = [](const GlyphRequest &a, const GlyphRequest &b) noexcept {
+            return a.font_id == b.font_id && a.glyph_id == b.glyph_id && a.format == b.format && a.units_per_em == b.units_per_em &&
+                   std::bit_cast<u32>(a.pixel_size) == std::bit_cast<u32>(b.pixel_size);
+        };
+        const auto signature_hash = [](const GlyphRequest &r) noexcept {
+            u64 h = r.font_id * 0x9e3779b97f4a7c15ULL;
+            h ^= (static_cast<u64>(r.glyph_id) << 32 | std::bit_cast<u32>(r.pixel_size)) + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
+            h ^= (static_cast<u64>(r.units_per_em) << 8 | static_cast<u64>(r.format)) + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
+            return static_cast<usize>(h ^ (h >> 29));
+        };
 
-        array<vector<GlyphKey>, 3> unique_batch_keys;
-
-
-        array<u64, 3> unique_miss_area{};
+        bool any_miss = false;
         for (usize i = 0; i < requests.size(); ++i) {
             const GlyphRequest &request = requests[i];
+            usize slot = signature_hash(request) & (table_size - 1);
+            bool repeated = false;
+            while (signature_table[slot] != 0u) {
+                const u32 candidate = signature_table[slot] - 1u;
+                if (same_signature(requests[candidate], request)) {
+                    representative[i] = candidate;
+                    repeated = true;
+                    break;
+                }
+                slot = (slot + 1) & (table_size - 1);
+            }
+            if (repeated) {
+                continue;
+            }
+            signature_table[slot] = static_cast<u32>(i) + 1u;
+            representative[i] = static_cast<u32>(i);
+
             const double rounded_ppem = std::round(static_cast<double>(std::max(request.pixel_size, 1.0f)));
             const u32 requested_ppem = rounded_ppem >= static_cast<double>(std::numeric_limits<u32>::max())
                                            ? std::numeric_limits<u32>::max()
@@ -687,32 +724,41 @@ namespace SFT::Renderer {
                 }
             }
 
-            const usize index = format_index(request.format);
-            vector<GlyphKey> &keys = unique_batch_keys[index];
-            const bool already_in_batch = std::ranges::find(keys, key) != keys.end();
             if (it != resident_.end()) {
-                if (!already_in_batch) {
-                    keys.push_back(key);
-                }
                 resolved[i] = Resolved{.key = key, .hit = true, .resident_rect = it->second};
                 continue;
             }
-
             if (!have_raster_plan) {
                 raster_plan = raster_plan_for(request, config_.padding_px, max_tile_size_);
             }
-            if (!already_in_batch) {
-                keys.push_back(key);
-                unique_miss_area[index] += static_cast<u64>(raster_plan.width) * raster_plan.height;
-            }
             resolved[i] = Resolved{.key = key, .hit = false, .raster_plan = raster_plan};
+            any_miss = true;
         }
-        for (usize i = 0; i < unique_miss_area.size(); ++i) {
-            const u64 capacity = static_cast<u64>(max_tile_size_) * max_tile_size_;
-            if (unique_miss_area[i] > capacity) {
-                return Core::graphics_backend_error(
-                    Core::GraphicsBackendErrorCode::OperationFailed,
-                    "One text batch has more glyph raster area than its atlas format can retain.");
+
+        // The distinct keys of the batch, and the raster area the missing ones need: only a frame with misses has any use for them (they
+        // bound what one batch may ask for and name the glyphs eviction must leave alone), so a frame of pure hits never builds them.
+        array<vector<GlyphKey>, 3> unique_batch_keys;
+        array<u64, 3> unique_miss_area{};
+        if (any_miss) {
+            for (usize i = 0; i < requests.size(); ++i) {
+                const Resolved &r = resolved[representative[i]];
+                const usize index = format_index(requests[i].format);
+                vector<GlyphKey> &keys = unique_batch_keys[index];
+                if (std::ranges::find(keys, r.key) != keys.end()) {
+                    continue;
+                }
+                keys.push_back(r.key);
+                if (!r.hit) {
+                    unique_miss_area[index] += static_cast<u64>(r.raster_plan.width) * r.raster_plan.height;
+                }
+            }
+            for (usize i = 0; i < unique_miss_area.size(); ++i) {
+                const u64 capacity = static_cast<u64>(max_tile_size_) * max_tile_size_;
+                if (unique_miss_area[i] > capacity) {
+                    return Core::graphics_backend_error(
+                        Core::GraphicsBackendErrorCode::OperationFailed,
+                        "One text batch has more glyph raster area than its atlas format can retain.");
+                }
             }
         }
 
@@ -729,14 +775,32 @@ namespace SFT::Renderer {
         };
 
 
+        // Hits: touch the LRU and fill the slots. Touching in order of each distinct request's last occurrence leaves the LRU exactly as
+        // touching at every occurrence would, with one touch per distinct request instead of one per request.
+        thread_local vector<u32> touch_order;
+        touch_order.clear();
+        thread_local vector<u8> touched;
+        touched.assign(requests.size(), u8{0});
+        for (usize i = requests.size(); i-- > 0;) {
+            const u32 rep = representative[i];
+            if (resolved[rep].hit && touched[rep] == 0) {
+                touched[rep] = 1;
+                touch_order.push_back(rep);
+            }
+        }
+        for (usize k = touch_order.size(); k-- > 0;) {
+            const u32 rep = touch_order[k];
+            format_lru(requests[rep].format).touch(resolved[rep].key);
+        }
+
         for (usize i = 0; i < requests.size(); ++i) {
             const GlyphRequest &request = requests[i];
-            const Resolved &r = resolved[i];
+            const Resolved &r = resolved[representative[i]];
             request_keys[i] = r.key;
 
             if (r.hit) {
-                format_lru(request.format).touch(r.key);
-                out_slots[i] = slot_from_rect(request.format, r.resident_rect);
+                // Repeats of a distinct request share its slot.
+                out_slots[i] = representative[i] == i ? slot_from_rect(request.format, r.resident_rect) : out_slots[representative[i]];
                 continue;
             }
             const auto already_pending = std::ranges::find(misses, r.key, &PendingUpload::key);

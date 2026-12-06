@@ -9,6 +9,7 @@
 #include <cmath>
 #include <expected>
 #include <format>
+#include <map>
 #include <optional>
 #include <span>
 #include <string>
@@ -1592,6 +1593,14 @@ namespace SFT::Renderer {
 
 
         vector<pair<string, f64>> current_frame_cpu_stage_timings_ms;
+        const auto perf_frame_started = steady_clock::now();
+        auto perf_last_mark = perf_frame_started;
+        // STURDY_PERF_LOG helper: records the time since the previous mark (or the frame function's start) under `name`.
+        const auto perf_mark = [&](const char *name) {
+            const auto now = steady_clock::now();
+            current_frame_cpu_stage_timings_ms.emplace_back(name, duration<f64>(now - perf_last_mark).count() * 1000.0);
+            perf_last_mark = now;
+        };
 
 
         if (slot.submitted) {
@@ -1629,7 +1638,10 @@ namespace SFT::Renderer {
             if (auto reset = device->reset_fences(span<const RHI::FenceHandle>{&slot.fence, 1}); !reset) {
                 return unexpected(graphics_error_from_rhi(reset.error(), "reset in-flight frame fence"));
             }
-            reclaim_frame_slot(slot, false);
+            {
+                ScopedRendererStageTimer timer{"x reclaim frame slot", &current_frame_cpu_stage_timings_ms};
+                reclaim_frame_slot(slot, false);
+            }
             slot.submitted = false;
         }
 
@@ -1705,6 +1717,35 @@ namespace SFT::Renderer {
                      [](const auto &a, const auto &b) { return a.second > b.second; });
             cpu_stage_timings_ms = slot.cpu_timing.stage_timings;
 
+            // STURDY_PERF_LOG: per-stage CPU and per-pass GPU averages over ~1 s, so a regression names its stage instead of only moving the frame time.
+            if (std::getenv("STURDY_PERF_LOG") != nullptr) {
+                thread_local bool adapter_logged = false;
+                if (!adapter_logged) {
+                    adapter_logged = true;
+                    const RHI::AdapterInfo &adapter = device->adapter_info();
+                    Foundation::log_warn("PERFADAPTER name='{}' type={} backend={} vendor_id=0x{:04X} device_id=0x{:04X} driver='{}'", adapter.name,
+                                         RHI::device_type_name(adapter.device_type), RHI::backend_type_name(adapter.backend), adapter.vendor_id,
+                                         adapter.device_id, adapter.driver_version);
+                }
+                thread_local std::map<std::string, f64> sums;
+                thread_local u32 samples = 0;
+                for (const auto &[name, ms] : cpu_stage_timings_ms) {
+                    sums["cpu:" + name] += ms;
+                }
+                for (const auto &[name, ms] : gpu_pass_timings_ms) {
+                    sums[std::string{"gpu:"} + name.c_str()] += ms;
+                }
+                if (++samples >= 2000) {
+                    std::string line;
+                    for (const auto &[name, total] : sums) {
+                        line += std::format(" {}={:.4f}", name, total / static_cast<f64>(samples));
+                    }
+                    Foundation::log_warn("PERFSTAGE{}", line);
+                    sums.clear();
+                    samples = 0;
+                }
+            }
+
             auto published_timings = record.last_frame_timings->lock();
             published_timings->cpu_pass_timings_ms = snapshot_timings(cpu_pass_timings_ms);
             published_timings->cpu_stage_timings_ms = cpu_stage_timings_ms;
@@ -1744,8 +1785,11 @@ namespace SFT::Renderer {
                 !drained.has_value()) {
                 return drained;
             }
-            reclaim_completed_presentation_fences(record);
-            update_present_feedback(record);
+            {
+                ScopedRendererStageTimer timer{"x present housekeeping", &current_frame_cpu_stage_timings_ms};
+                reclaim_completed_presentation_fences(record);
+                update_present_feedback(record);
+            }
             bound_present_queue(record, &current_frame_cpu_stage_timings_ms);
 
 
@@ -2107,7 +2151,9 @@ namespace SFT::Renderer {
         } acquired_image_guard;
 
 
+        perf_mark("m1 start to encoder");
         auto encoder = device->create_command_encoder(RHI::CommandEncoderDesc{.label = "renderer frame"});
+        perf_mark("m2 create encoder");
         if (!encoder) {
             return unexpected(graphics_error_from_rhi(encoder.error(), "create RHI command encoder"));
         }
@@ -2182,6 +2228,7 @@ namespace SFT::Renderer {
             }
         }
 
+        perf_mark("m3 acquire to graph");
         RenderGraph &graph = record.graph;
         graph.reset();
         RenderGraphBlackboard &graph_resources = record.graph_resources;
@@ -2551,6 +2598,7 @@ namespace SFT::Renderer {
         // Per-frame constant buffers come from (and go back to) the renderer's pool.
         submission.transient_buffers.pool = &transient_buffer_pool_;
         submission.transient_buffers.device_generation = device_generation_;
+        perf_mark("m4 graph setup");
         FrameBuildContext frame_context{
             .renderer = *this,
             .graph = graph,
@@ -2692,6 +2740,7 @@ namespace SFT::Renderer {
         vector<RHI::CommandBufferHandle> frame_command_buffers = std::move(prepare_command_buffers.handles);
         prepare_command_buffers.handles.clear();
         {
+            perf_mark("m5 after declare to execute");
             ScopedRendererStageTimer timer{"execute render graph", &current_frame_cpu_stage_timings_ms};
 
 
@@ -2764,6 +2813,7 @@ namespace SFT::Renderer {
         acquired_image_guard.resolved = true;
 
 
+        perf_mark("m6 execute end to bookkeeping");
         slot.command_buffers = std::move(frame_command_buffers);
         slot.transient_textures = std::move(submission.retired_text_atlas_resources.textures);
         slot.transient_texture_views = std::move(submission.retired_text_atlas_resources.texture_views);
@@ -2858,6 +2908,8 @@ namespace SFT::Renderer {
         }
 
 
+        current_frame_cpu_stage_timings_ms.emplace_back(
+            "x total in frame function", duration<f64>(steady_clock::now() - perf_frame_started).count() * 1000.0);
         if (gpu_timing_enabled) {
             slot.cpu_timing.stage_timings = std::move(current_frame_cpu_stage_timings_ms);
             slot.cpu_timing.stage_timings.insert(slot.cpu_timing.stage_timings.end(),

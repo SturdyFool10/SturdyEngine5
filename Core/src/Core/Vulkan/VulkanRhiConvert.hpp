@@ -20,6 +20,8 @@
 
 #include <RHI/RHI.hpp>
 
+#include <Core/Vulkan/VulkanPhysicalDevice.hpp>
+
 
 namespace SFT::Core::Vulkan {
 
@@ -836,9 +838,49 @@ namespace SFT::Core::Vulkan {
             case VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU: return rhi::DeviceType::IntegratedGpu;
             case VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU: return rhi::DeviceType::DiscreteGpu;
             case VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU: return rhi::DeviceType::VirtualGpu;
-            case VK_PHYSICAL_DEVICE_TYPE_CPU: return rhi::DeviceType::Cpu;
+            case VK_PHYSICAL_DEVICE_TYPE_CPU: return rhi::DeviceType::Software;
             default: return rhi::DeviceType::Other;
         }
+    }
+
+    /// Classifies a physical device for `AdapterInfo::device_type`. `VkPhysicalDeviceType` alone is not enough: a translation layer
+    /// (MoltenVK, Mesa Dozen) reports the type of the hardware underneath, and some software rasterisers report OTHER, so the driver id
+    /// and the portability-subset extension are consulted as well.
+    ///
+    /// @param device The physical device to classify.
+    ///
+    /// @return The classification; `Other` only when the device reports nothing usable.
+    /// @note This function does not throw exceptions.
+    [[nodiscard]] inline rhi::DeviceType classify_device_type(const VulkanPhysicalDevice &device) noexcept {
+        const VkPhysicalDeviceProperties &properties = device.properties();
+
+        VkDriverId driver_id = static_cast<VkDriverId>(0);
+        VkPhysicalDeviceDriverProperties driver{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
+        VkPhysicalDeviceProperties2 properties2{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &driver};
+        // Core in 1.2; before that it is VK_KHR_driver_properties, queried through the KHR entry point.
+        if (properties.apiVersion >= VK_API_VERSION_1_2 && vkGetPhysicalDeviceProperties2 != nullptr) {
+            vkGetPhysicalDeviceProperties2(device.vk_handle(), &properties2);
+            driver_id = driver.driverID;
+        } else if (vkGetPhysicalDeviceProperties2KHR != nullptr && device.supports_extension("VK_KHR_driver_properties")) {
+            vkGetPhysicalDeviceProperties2KHR(device.vk_handle(), &properties2);
+            driver_id = driver.driverID;
+        }
+
+        switch (driver_id) {
+            case VK_DRIVER_ID_MESA_LLVMPIPE:
+            case VK_DRIVER_ID_GOOGLE_SWIFTSHADER:
+                return rhi::DeviceType::Software;
+            case VK_DRIVER_ID_MOLTENVK:
+            case VK_DRIVER_ID_MESA_DOZEN:
+                return rhi::DeviceType::Emulated;
+            default:
+                break;
+        }
+        // The portability subset is advertised only by implementations layered on another API.
+        if (device.supports_extension("VK_KHR_portability_subset")) {
+            return rhi::DeviceType::Emulated;
+        }
+        return to_rhi_device_type(properties.deviceType);
     }
 
 } // namespace SFT::Core::Vulkan

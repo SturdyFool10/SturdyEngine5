@@ -131,8 +131,10 @@ namespace {
             return STURDY_DEVICE_TYPE_DISCRETE_GPU;
         case R::DeviceType::VirtualGpu:
             return STURDY_DEVICE_TYPE_VIRTUAL_GPU;
-        case R::DeviceType::Cpu:
-            return STURDY_DEVICE_TYPE_CPU;
+        case R::DeviceType::Software:
+            return STURDY_DEVICE_TYPE_SOFTWARE;
+        case R::DeviceType::Emulated:
+            return STURDY_DEVICE_TYPE_EMULATED;
         case R::DeviceType::Other:
         default:
             return STURDY_DEVICE_TYPE_OTHER;

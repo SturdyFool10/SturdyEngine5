@@ -332,7 +332,9 @@ namespace Sturdy
         STURDY_DEVICE_TYPE_INTEGRATED_GPU = 1,
         STURDY_DEVICE_TYPE_DISCRETE_GPU = 2,
         STURDY_DEVICE_TYPE_VIRTUAL_GPU = 3,
+        STURDY_DEVICE_TYPE_SOFTWARE = 4,
         STURDY_DEVICE_TYPE_CPU = 4,
+        STURDY_DEVICE_TYPE_EMULATED = 5,
     }
 
     public enum SturdyDisplayOrientation : int

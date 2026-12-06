@@ -62,12 +62,22 @@ namespace SFT::RHI {
     }
 
 
+    /// What kind of adapter a backend is talking to. Every backend fills `AdapterInfo::device_type` with one of these, so code above the RHI never
+    /// has to guess from names or API-specific flags. Numeric values are part of the C ABI (`SturdyDeviceType`) and must not be renumbered.
     enum class DeviceType : u32 {
+        /// Hardware the backend could not classify.
         Other,
+        /// A GPU that shares system memory with the CPU (APU / SoC graphics).
         IntegratedGpu,
+        /// A GPU with its own dedicated video memory.
         DiscreteGpu,
+        /// A GPU exposed through a virtual machine or paravirtualisation layer (GPU-PV, virtio-gpu / Venus, a hypervisor adapter).
         VirtualGpu,
-        Cpu,
+        /// A software rasteriser running on the CPU (WARP, llvmpipe, SwiftShader, a WebGPU fallback adapter).
+        Software,
+        /// A translation layer presenting one API on top of another (MoltenVK, Mesa Dozen, Vulkan Portability): real hardware underneath, but every
+        /// call is mapped through another API, so expect missing features and extra overhead compared with a native driver.
+        Emulated,
     };
 
     /// Returns a human-readable name for the supplied device type value.
@@ -86,8 +96,10 @@ namespace SFT::RHI {
                 return "Discrete GPU";
             case DeviceType::VirtualGpu:
                 return "Virtual GPU";
-            case DeviceType::Cpu:
-                return "CPU (software)";
+            case DeviceType::Software:
+                return "Software";
+            case DeviceType::Emulated:
+                return "Emulated";
         }
         return "<unknown>";
     }

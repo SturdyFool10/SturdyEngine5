@@ -1,4 +1,5 @@
 #include <Core/Vulkan/VulkanInventory.hpp>
+#include <Core/Vulkan/VulkanRhiConvert.hpp>
 
 #include <Core/Vulkan/VulkanApiLevel.hpp>
 #include <Core/Vulkan/VulkanFeatures.hpp>
@@ -11,27 +12,6 @@
 namespace SFT::Core::Vulkan {
 
     namespace {
-
-        /// Converts the backend-specific value to the corresponding RHI representation.
-        ///
-        /// @param type Type value to inspect, select, or convert.
-        ///
-        /// @return Returns the value converted to RHI device type representation.
-        /// @note This function does not throw exceptions.
-        [[nodiscard]] RHI::DeviceType to_rhi_device_type(VkPhysicalDeviceType type) noexcept {
-            switch (type) {
-                case VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU:
-                    return RHI::DeviceType::IntegratedGpu;
-                case VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU:
-                    return RHI::DeviceType::DiscreteGpu;
-                case VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU:
-                    return RHI::DeviceType::VirtualGpu;
-                case VK_PHYSICAL_DEVICE_TYPE_CPU:
-                    return RHI::DeviceType::Cpu;
-                default:
-                    return RHI::DeviceType::Other;
-            }
-        }
 
         class VulkanInventoryAdapter final : public RHI::RhiAdapter {
           public:
@@ -47,7 +27,7 @@ namespace SFT::Core::Vulkan {
                 info_.driver_version = device_.driver_version_string().cpp_string();
                 info_.api_version = device_.api_version_string().cpp_string();
                 info_.backend = RHI::BackendType::Vulkan;
-                info_.device_type = to_rhi_device_type(properties.deviceType);
+                info_.device_type = classify_device_type(device_);
                 info_.vendor_id = properties.vendorID;
                 info_.device_id = properties.deviceID;
                 info_.is_discrete = info_.device_type == RHI::DeviceType::DiscreteGpu;

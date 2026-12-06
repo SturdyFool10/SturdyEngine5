@@ -210,10 +210,10 @@ namespace SFT::Core::Vulkan {
         adapter_info_.driver_version = physical_device.driver_version_string().cpp_string();
         adapter_info_.api_version = physical_device.api_version_string().cpp_string();
         adapter_info_.backend = rhi::BackendType::Vulkan;
-        adapter_info_.device_type = to_rhi_device_type(props.deviceType);
+        adapter_info_.device_type = classify_device_type(physical_device);
         adapter_info_.vendor_id = props.vendorID;
         adapter_info_.device_id = props.deviceID;
-        adapter_info_.is_discrete = props.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU;
+        adapter_info_.is_discrete = adapter_info_.device_type == rhi::DeviceType::DiscreteGpu;
         // Without this the device's own adapter_info() reported an empty id while the
         // inventory path reported a real one, so a GPU chosen from the inventory could never be
         // matched back against the running device.

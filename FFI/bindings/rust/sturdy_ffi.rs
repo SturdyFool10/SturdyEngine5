@@ -271,7 +271,9 @@ pub const STURDY_DEVICE_TYPE_OTHER: SturdyDeviceType = 0;
 pub const STURDY_DEVICE_TYPE_INTEGRATED_GPU: SturdyDeviceType = 1;
 pub const STURDY_DEVICE_TYPE_DISCRETE_GPU: SturdyDeviceType = 2;
 pub const STURDY_DEVICE_TYPE_VIRTUAL_GPU: SturdyDeviceType = 3;
+pub const STURDY_DEVICE_TYPE_SOFTWARE: SturdyDeviceType = 4;
 pub const STURDY_DEVICE_TYPE_CPU: SturdyDeviceType = 4;
+pub const STURDY_DEVICE_TYPE_EMULATED: SturdyDeviceType = 5;
 
 pub type SturdyDisplayOrientation = i32;
 pub const STURDY_DISPLAY_ORIENTATION_UNKNOWN: SturdyDisplayOrientation = 0;

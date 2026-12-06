@@ -7,6 +7,10 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <chrono>
+#include <format>
+#include <map>
+#include <string>
 #include <cmath>
 #include <cstdlib>
 #include <glm/geometric.hpp>
@@ -17,6 +21,7 @@
 #pragma endregion
 
 #include <Renderer/UI/UiRenderer.hpp>
+#include <Renderer/UI/UiGroupGrid.hpp>
 #include <Async/ParIter.hpp>
 
 using std::unexpected;
@@ -348,6 +353,55 @@ namespace SFT::UI {
 
     } // namespace
 
+    namespace {
+        // STURDY_PERF_LOG: wall time between consecutive marks inside UiRenderer::prepare, averaged over 2000 frames and logged as PERFUI.
+        class PrepareMarks {
+          public:
+            PrepareMarks() : on_(enabled()), last_(on_ ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{}) {}
+            void mark(const char *name) {
+                if (!on_) {
+                    return;
+                }
+                const auto now = std::chrono::steady_clock::now();
+                sums()[name] += std::chrono::duration<f64, std::milli>(now - last_).count();
+                last_ = now;
+            }
+            void frame_done(u32 quads, u32 glyphs, u32 strokes) {
+                if (!on_) {
+                    return;
+                }
+                thread_local u32 frames = 0;
+                thread_local f64 quad_total = 0, glyph_total = 0, stroke_total = 0;
+                quad_total += quads;
+                glyph_total += glyphs;
+                stroke_total += strokes;
+                if (++frames >= 2000) {
+                    std::string line;
+                    for (const auto &[name, total] : sums()) {
+                        line += std::format(" {}={:.4f}", name, total / static_cast<f64>(frames));
+                    }
+                    Foundation::log_warn("PERFUI{} avg_quads={:.1f} avg_glyphs={:.1f} avg_strokes={:.1f}", line, quad_total / frames,
+                                         glyph_total / frames, stroke_total / frames);
+                    sums().clear();
+                    frames = 0;
+                    quad_total = glyph_total = stroke_total = 0;
+                }
+            }
+
+          private:
+            static bool enabled() noexcept {
+                static const bool on = std::getenv("STURDY_PERF_LOG") != nullptr;
+                return on;
+            }
+            static std::map<std::string, f64> &sums() {
+                thread_local std::map<std::string, f64> value;
+                return value;
+            }
+            bool on_;
+            std::chrono::steady_clock::time_point last_;
+        };
+    } // namespace
+
     void UiRenderer::assign_paint_groups(const FrameSnapshot &snapshot, Core::Extent2D viewport, vector<PaintEntry> &entries) {
         // The order entries were sorted into (paint order) is what has to look unchanged wherever two things overlap.
         // Work out, per entry, the rectangle it can draw into, then place each entry in the earliest group of its kind
@@ -357,19 +411,27 @@ namespace SFT::UI {
             const char *forced = std::getenv("STURDY_UI_REORDER");
             return forced == nullptr || std::string_view{forced} != "0";
         }();
+        PrepareMarks marks;
         constexpr f32 kEdgePad = 2.0f; // anti-aliased edges reach a little past the geometry
         constexpr i32 kCell = 8;
         const i32 columns = std::max<i32>(1, (static_cast<i32>(viewport.x) + kCell - 1) / kCell);
         const i32 rows = std::max<i32>(1, (static_cast<i32>(viewport.y) + kCell - 1) / kCell);
-        vector<i32> latest(static_cast<usize>(columns) * static_cast<usize>(rows), -1);
+        // Per thread: effect-group content is prepared on workers, and a frame must not pay to reallocate this every time.
+        thread_local GroupGrid latest;
+        // A group id is at most the number of entries, so that bounds every value raised into the grid.
+        latest.reset(columns, rows, static_cast<i32>(std::min<usize>(entries.size(), static_cast<usize>(std::numeric_limits<i32>::max()))));
         constexpr usize kKinds = 7;
-        std::array<vector<u32>, kKinds> groups_of_kind;
+        thread_local std::array<vector<u32>, kKinds> groups_of_kind;
+        for (vector<u32> &kind_groups : groups_of_kind) {
+            kind_groups.clear();
+        }
         u32 group_count = 0;
         // Plain fills go through the quad pipeline, so they group with quads.
         const auto kind_slot = [](PaintEntry::Kind kind) {
             return static_cast<usize>(kind == PaintEntry::Kind::Fill ? PaintEntry::Kind::Quad : kind);
         };
 
+        marks.mark("apg_setup");
         for (PaintEntry &entry : entries) {
             // Everything but the batched kinds (custom shader elements) is a barrier: it can neither move nor be moved past.
             bool barrier = false;
@@ -442,11 +504,7 @@ namespace SFT::UI {
                                     lo.y <= static_cast<f32>(viewport.y) && lo.x <= hi.x && lo.y <= hi.y;
             i32 after = -1;
             if (on_surface) {
-                for (i32 y = y0; y <= y1; ++y) {
-                    for (i32 x = x0; x <= x1; ++x) {
-                        after = std::max(after, latest[static_cast<usize>(y) * static_cast<usize>(columns) + static_cast<usize>(x)]);
-                    }
-                }
+                after = latest.query(x0, y0, x1, y1);
             }
             // The earliest group of this kind that is not before `after`; failing that, a new one at the end.
             vector<u32> &same_kind = groups_of_kind[kind_slot(entry.kind)];
@@ -460,15 +518,12 @@ namespace SFT::UI {
             }
             entry.group = group;
             if (on_surface) {
-                for (i32 y = y0; y <= y1; ++y) {
-                    for (i32 x = x0; x <= x1; ++x) {
-                        i32 &cell = latest[static_cast<usize>(y) * static_cast<usize>(columns) + static_cast<usize>(x)];
-                        cell = std::max(cell, static_cast<i32>(group));
-                    }
-                }
+                latest.raise(x0, y0, x1, y1, static_cast<i32>(group));
             }
         }
+        marks.mark("apg_loop");
         std::ranges::stable_sort(entries, {}, &PaintEntry::group);
+        marks.mark("apg_stable_sort");
     }
 
     void UiRenderer::destroy_effect_target(RHI::RhiDevice &device, FrameResources::EffectTarget &target) noexcept {
@@ -1254,8 +1309,10 @@ namespace SFT::UI {
                                              vector<Renderer::RenderGraphTextureHandle> &out_glow_bloom_outputs,
                                              Renderer::RenderGraphTextureHandle backdrop_target,
                                              vector<RHI::CommandBufferHandle> *extra_command_buffers) {
+        PrepareMarks marks;
         auto operation_guard = operation_mutex_->lock();
         (void)operation_guard;
+        marks.mark("lock");
         if (!ready_) {
 
 
@@ -1333,6 +1390,7 @@ namespace SFT::UI {
         // Effect groups (ElementDecl::effect) are rendered first, into their own images; what is prepared below is then the frame without
         // the claimed draws and with one composite quad per group. A group that cannot be rendered is drawn plainly, with the reason
         // logged, rather than failing the frame.
+        marks.mark("setup");
         FrameSnapshot effective;
         const FrameSnapshot *active_snapshot = &input_snapshot;
         const bool has_effect_groups = std::ranges::any_of(
@@ -1351,6 +1409,7 @@ namespace SFT::UI {
             }
         }
         const FrameSnapshot &snapshot = *active_snapshot;
+        marks.mark("effect_groups");
         if (!frame_resources.effect_targets.empty()) {
             // Give back the memory of targets no effect has used for a while (an effect that was removed, or resized away).
             if (!has_effect_groups) {
@@ -1447,7 +1506,9 @@ namespace SFT::UI {
         ordered_glyph_scissors.clear();
         glyph_groups.clear();
 
+        marks.mark("collect_entries_sort");
         assign_paint_groups(snapshot, snapshot.viewport_extent(), entries);
+        marks.mark("assign_paint_groups");
         for (const PaintEntry &entry : entries) {
             const u32 group_id = entry.group;
 
@@ -1598,6 +1659,7 @@ namespace SFT::UI {
             }
         }
 
+        marks.mark("classify_loop");
         if (!drawn_image_sizes.empty()) {
             auto &drawn = scratch.drawn_images;
             drawn.clear();
@@ -1607,6 +1669,7 @@ namespace SFT::UI {
             }
             texture_resolver->note_texture_demand(drawn);
         }
+        marks.mark("note_texture_demand");
         if (Core::RendererResult quad_prepared = quad_pipeline_.prepare(
                 device, quad_instances, quad_texture_views, quad_texture_revisions, quad_scissors, quad_groups,
                 frame_resources.quads, frame_resources.quad_batches, quad_blends);
@@ -1614,6 +1677,7 @@ namespace SFT::UI {
             return quad_prepared;
         }
 
+        marks.mark("quad_pipeline");
         if (Core::RendererResult stroke_prepared = stroke_pipeline_.prepare(
                 device, stroke_instances, stroke_scissors, stroke_groups,
                 frame_resources.strokes, frame_resources.stroke_batches);
@@ -1641,6 +1705,7 @@ namespace SFT::UI {
             return custom_stroke_prepared;
         }
 
+        marks.mark("stroke_sector_custom_pipelines");
         if (!ordered_glyphs.empty()) {
             auto &requests = scratch.glyph_requests;
             requests.clear();
@@ -1664,6 +1729,7 @@ namespace SFT::UI {
                 return unexpected(resident.error());
             }
 
+            marks.mark("text_ensure_resident");
             auto &instances = scratch.glyph_instances;
             instances.clear();
             instances.reserve(ordered_glyphs.size());
@@ -1681,6 +1747,8 @@ namespace SFT::UI {
             }
         }
 
+        marks.mark("text_pipeline");
+        marks.frame_done(frame_resources.quads.stats.instances, static_cast<u32>(ordered_glyphs.size()), static_cast<u32>(stroke_instances.size()));
         stats_ = UiRenderStats{
             .quads = frame_resources.quads.stats.instances,
             .glyphs = static_cast<u32>(ordered_glyphs.size()),

@@ -358,7 +358,9 @@ public final class Sturdy {
         public static final int STURDY_DEVICE_TYPE_INTEGRATED_GPU = 1;
         public static final int STURDY_DEVICE_TYPE_DISCRETE_GPU = 2;
         public static final int STURDY_DEVICE_TYPE_VIRTUAL_GPU = 3;
+        public static final int STURDY_DEVICE_TYPE_SOFTWARE = 4;
         public static final int STURDY_DEVICE_TYPE_CPU = 4;
+        public static final int STURDY_DEVICE_TYPE_EMULATED = 5;
     }
 
     /** SturdyDisplayOrientation */

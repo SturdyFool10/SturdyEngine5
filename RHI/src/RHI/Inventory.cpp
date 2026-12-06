@@ -90,6 +90,11 @@ namespace SFT::RHI {
                 discovered.physical_device_id = support.adapter.physical_device_id;
                 inventory.gpus.push_back(std::move(discovered));
                 gpu = &inventory.gpus.back();
+            } else if ((gpu->device_type == DeviceType::Emulated || gpu->device_type == DeviceType::Other) &&
+                     support.adapter.device_type != DeviceType::Emulated && support.adapter.device_type != DeviceType::Other) {
+                // The physical GPU is the hardware, not how one API reaches it: a translation layer (MoltenVK, Dozen) reports Emulated for the
+                // same GPU another API classifies natively, so a native classification replaces an emulated or unknown one.
+                gpu->device_type = support.adapter.device_type;
             }
             gpu->api_support.push_back(std::move(support));
         }
