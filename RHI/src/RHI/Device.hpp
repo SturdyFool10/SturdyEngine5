@@ -185,6 +185,26 @@ namespace SFT::RHI {
         span<const std::byte> data{};
     };
 
+    /// One memory heap of the device as the operating system sees this process's use of it.
+    struct MemoryHeapBudget {
+        /// The heap's physical capacity.
+        u64 size_bytes = 0;
+        /// How much of it this process may use before the OS starts evicting (paging) its allocations. Equal to `size_bytes` when not measured.
+        u64 budget_bytes = 0;
+        /// How much of it this process uses now. Zero when not measured.
+        u64 usage_bytes = 0;
+        /// Fast memory the GPU reads directly (VRAM on a discrete GPU) as opposed to system memory the GPU reaches over the bus.
+        bool device_local = false;
+    };
+
+    /// What the device reports about memory pressure; see `RhiDevice::memory_budget`.
+    struct MemoryBudget {
+        std::vector<MemoryHeapBudget> heaps;
+        /// True when `budget_bytes` and `usage_bytes` come from the operating system (VK_EXT_memory_budget, DXGI video memory info). False
+        /// when they are the device's own accounting or an estimate: usage then counts only what this device allocated.
+        bool measured = false;
+    };
+
     class RhiDevice {
       public:
         /// Destroys the `RhiDevice` and releases resources owned by it.
@@ -888,6 +908,20 @@ namespace SFT::RHI {
         /// @note Concrete implementations define backend-specific failure details and must honor this declaration's result/error contract.
         /// @note This function does not throw exceptions.
         virtual void wait_idle() noexcept = 0;
+
+        /// How much memory this process is using on the device and how much it may use before the operating system starts evicting, per heap.
+        /// Use it to shrink caches or lower texture quality before an allocation fails or the OS pages the working set out from under a frame.
+        /// Cheap enough to call once per frame.
+        ///
+        /// @return The heaps, or `RhiErrorCode::Unsupported` when the backend has no way to know (WebGPU).
+        [[nodiscard]] virtual RhiExpected<MemoryBudget> memory_budget() const {
+            return rhi_error(RhiErrorCode::Unsupported, "memory_budget: this backend does not report memory usage.");
+        }
+
+        /// What the driver can say about why the device was just lost: the fault description and faulting addresses (VK_EXT_device_fault),
+        /// or the removal reason and the last GPU work that ran (D3D12 device-removed reason and DRED). Call it after an operation reported
+        /// `RhiErrorCode::DeviceLost`, before the device is destroyed. Empty when the backend has nothing to report or the device is fine.
+        [[nodiscard]] virtual std::string device_lost_report() noexcept { return {}; }
 
       protected:
         /// Constructs a `RhiDevice` in its default state.

@@ -163,6 +163,10 @@ namespace SFT::Core::Vulkan {
         /// @return Returns the boolean result of the operation.
         /// @note This function does not throw exceptions.
         [[nodiscard]] bool hdr_metadata_enabled() const noexcept;
+        /// Whether the device was created with `VK_EXT_memory_budget`, so heap budgets and usage come from the operating system.
+        [[nodiscard]] bool memory_budget_enabled() const noexcept;
+        /// Whether the device was created with `VK_EXT_device_fault`, so `vkGetDeviceFaultInfoEXT` may be called after a device loss.
+        [[nodiscard]] bool device_fault_enabled() const noexcept;
 
         /// Which presentation-engine timing extensions the device offers (queried before device creation).
         struct PresentTimingSupport {
@@ -268,6 +272,8 @@ namespace SFT::Core::Vulkan {
         RHI::FeatureNegotiationReport feature_report_{};
         bool hdr_swapchain_colorspace_enabled_ = false;
         bool hdr_metadata_enabled_ = false;
+        bool memory_budget_enabled_ = false;
+        bool device_fault_enabled_ = false;
         /// `VMA_ALLOCATOR_CREATE_EXT_MEMORY_BUDGET_BIT` / `..._PRIORITY_BIT` for the device extensions that were actually enabled.
         u32 vma_extension_flags_ = 0;
 

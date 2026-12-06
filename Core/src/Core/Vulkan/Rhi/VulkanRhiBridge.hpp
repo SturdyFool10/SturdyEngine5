@@ -613,6 +613,8 @@ namespace SFT::Core::Vulkan {
         ///
         /// @note This function does not throw exceptions.
         void wait_idle() noexcept override;
+        [[nodiscard]] rhi::RhiExpected<rhi::MemoryBudget> memory_budget() const override;
+        [[nodiscard]] std::string device_lost_report() noexcept override;
 
       private:
 

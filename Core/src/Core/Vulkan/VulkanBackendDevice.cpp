@@ -1231,9 +1231,31 @@ namespace SFT::Core::Vulkan {
         // (instead of over-committing and being evicted, or failing late); the priority one lets large render targets outrank textures and
         // buffers when the OS has to evict. Both are cheap to enable, and ignored where absent.
         vma_extension_flags_ = 0;
+        memory_budget_enabled_ = false;
+        device_fault_enabled_ = false;
         if (this->physicalDevice.supports_extension(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME)) {
             extensions.push_back(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
             vma_extension_flags_ |= VMA_ALLOCATOR_CREATE_EXT_MEMORY_BUDGET_BIT;
+            memory_budget_enabled_ = true;
+        }
+        // Device fault: after a VK_ERROR_DEVICE_LOST, vkGetDeviceFaultInfoEXT says what the GPU faulted on (a description, the faulting
+        // addresses and how they were accessed) where the loss would otherwise be just a result code. The feature is queried before it is
+        // enabled, because a driver can list the extension without implementing it; where it is missing the engine behaves as before.
+        VkPhysicalDeviceFaultFeaturesEXT device_fault_features{
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FAULT_FEATURES_EXT,
+            .deviceFault = VK_TRUE,
+            .deviceFaultVendorBinary = VK_FALSE,
+        };
+        if (this->physicalDevice.supports_extension(VK_EXT_DEVICE_FAULT_EXTENSION_NAME)) {
+            VkPhysicalDeviceFaultFeaturesEXT queried_fault{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FAULT_FEATURES_EXT};
+            VkPhysicalDeviceFeatures2 query_fault{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &queried_fault};
+            vkGetPhysicalDeviceFeatures2(this->physicalDevice.vk_handle(), &query_fault);
+            if (queried_fault.deviceFault == VK_TRUE) {
+                extensions.push_back(VK_EXT_DEVICE_FAULT_EXTENSION_NAME);
+                device_fault_features.pNext = features.pNext;
+                features.pNext = &device_fault_features;
+                device_fault_enabled_ = true;
+            }
         }
         VkPhysicalDeviceMemoryPriorityFeaturesEXT memory_priority_features{
             .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PRIORITY_FEATURES_EXT,
