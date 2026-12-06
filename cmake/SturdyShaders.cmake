@@ -111,9 +111,10 @@ endfunction()
 # into the engine (#embed) and written out to a per-user cache the first time they are needed (Core/Slang/BundledDxc.cpp). Pinned by
 # SHA-256 like every prebuilt dependency; if the download, the hash or #embed is unavailable the generated table is empty and the engine
 # behaves as before (D3D12 is only offered when DXC happens to sit next to the program).
-set(_STURDY_DXC_TAG "v1.9.2609")
-set(_STURDY_DXC_URL "https://github.com/microsoft/DirectXShaderCompiler/releases/download/${_STURDY_DXC_TAG}/dxc_2026_09_29.zip")
-set(_STURDY_DXC_SHA256 "ad31b1fc8443175d204f77a611fdb3ef2ec42759bdc2f1167368de24a4a7e7f1")
+# v1.10.2611 is the first release that compiles Shader Model 6.10 (promoted to retail with Agility SDK 1.621, which the D3D12 runtime needs for it).
+set(_STURDY_DXC_TAG "v1.10.2611")
+set(_STURDY_DXC_URL "https://github.com/microsoft/DirectXShaderCompiler/releases/download/${_STURDY_DXC_TAG}/dxc_2026_11_26.zip")
+set(_STURDY_DXC_SHA256 "c3a3a2ae487b80907671eb2b141749a875fe316f50de228d1bf20eb96374f113")
 
 option(STURDY_BUNDLE_DXC "Embed Microsoft's DXC (dxcompiler.dll + dxil.dll) into the engine on Windows so D3D12 works without installing anything." ON)
 
@@ -206,4 +207,106 @@ ${_sturdy_dxc_table}} // namespace SFT::Core::Slang
 ")
 
     set(STURDY_DXC_EMBED_CPP "${_sturdy_generated_file}" CACHE INTERNAL "Generated Core::Slang::bundled_dxc() implementation.")
+endfunction()
+
+
+# ---- Bundled Agility SDK runtime ------------------------------------------------------------------------------------------------------
+# Shader Model 6.10 (and the other things newer than what the operating system ships) need Microsoft's DirectX 12 Agility SDK runtime
+# (D3D12Core.dll) in place of the one inside Windows. An application normally opts in by exporting D3D12SDKVersion/D3D12SDKPath and shipping the
+# DLL in a folder beside it; the engine instead embeds the DLLs of the pinned release exactly as it does DXC's, writes them to a per-user cache
+# the first time they are needed and asks the runtime for a device factory from there (ID3D12SDKConfiguration1::CreateDeviceFactory,
+# Core/D3D12/RHI/D3D12AgilitySdk.cpp). A program that exports D3D12SDKVersion itself keeps its own choice. If anything here is unavailable the
+# table is empty and D3D12 simply runs on the operating system's runtime, as before.
+set(_STURDY_AGILITY_VERSION "1.621.0")
+set(_STURDY_AGILITY_SDK_VERSION 621)
+set(_STURDY_AGILITY_URL "https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.d3d12/${_STURDY_AGILITY_VERSION}/microsoft.direct3d.d3d12.${_STURDY_AGILITY_VERSION}.nupkg")
+set(_STURDY_AGILITY_SHA256 "560fb6b1904812529fb505a71840674ec1f34bbe48fba47729170370cdaf0141")
+
+option(STURDY_BUNDLE_AGILITY "Embed Microsoft's DirectX 12 Agility SDK runtime (D3D12Core.dll) into the engine on Windows so Shader Model 6.10 and newer D3D12 features work without installing anything." ON)
+
+# Decides whether this build bundles the Agility SDK runtime and, only then, fetches it and registers its license. Must run before
+# sturdy_finalize_licenses(); sturdy_configure_dependencies() calls it. Always sets STURDY_AGILITY_UNAVAILABLE_REASON when nothing is bundled.
+function(sturdy_configure_bundled_agility)
+    set(_reason "")
+    set(_bin "")
+    set(_version "")
+
+    if(NOT STURDY_OS STREQUAL "Windows")
+        set(_reason "the Agility SDK is only used on Windows (D3D12), so this build does not carry it")
+    elseif(NOT STURDY_BUNDLE_AGILITY)
+        set(_reason "this build was configured with STURDY_BUNDLE_AGILITY=OFF")
+    elseif(NOT (STURDY_ARCH STREQUAL "x86-64" OR STURDY_ARCH STREQUAL "Arm64"))
+        set(_reason "Microsoft publishes the Agility SDK runtime for x64, arm64 and x86 Windows; this build is ${STURDY_ARCH}")
+    else()
+        sturdy_check_embed_support()
+        if(NOT STURDY_HAVE_CXX_EMBED)
+            set(_reason "the C++ compiler used for this build has no #embed, which is how the runtime DLLs are carried")
+        else()
+            sturdy_prebuilt_acquire(agility "${_STURDY_AGILITY_URL}" "${_STURDY_AGILITY_SHA256}" _root)
+            if(NOT _root)
+                set(_reason "the Agility SDK ${_STURDY_AGILITY_VERSION} package could not be downloaded or did not match its pinned SHA-256 (offline build, or the file changed); see the configure log")
+            else()
+                if(STURDY_ARCH STREQUAL "Arm64")
+                    set(_bin "${_root}/build/native/bin/arm64")
+                else()
+                    set(_bin "${_root}/build/native/bin/x64")
+                endif()
+                if(NOT EXISTS "${_bin}/D3D12Core.dll" OR NOT EXISTS "${_bin}/d3d12SDKLayers.dll")
+                    set(_reason "the Agility SDK ${_STURDY_AGILITY_VERSION} package has no D3D12Core.dll/d3d12SDKLayers.dll under ${_bin}")
+                    set(_bin "")
+                else()
+                    string(SUBSTRING "${_STURDY_AGILITY_SHA256}" 0 12 _short)
+                    set(_version "${_STURDY_AGILITY_VERSION}-${_short}")
+                    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_bin}/D3D12Core.dll" "${_bin}/d3d12SDKLayers.dll")
+                    sturdy_register_license_file(agility_sdk "${_root}/LICENSE.txt")
+                    message(STATUS "Agility SDK ${_STURDY_AGILITY_VERSION}: bundling D3D12Core.dll and d3d12SDKLayers.dll (${_bin})")
+                endif()
+            endif()
+        endif()
+    endif()
+
+    if(_reason)
+        message(STATUS "Agility SDK: not bundled - ${_reason}")
+    endif()
+    set(STURDY_AGILITY_BIN_DIR "${_bin}" CACHE INTERNAL "Directory holding the D3D12Core.dll and d3d12SDKLayers.dll that are embedded, or empty.")
+    set(STURDY_AGILITY_BUNDLE_VERSION "${_version}" CACHE INTERNAL "Version string of the embedded Agility SDK runtime.")
+    set(STURDY_AGILITY_SDK_VERSION "${_STURDY_AGILITY_SDK_VERSION}" CACHE INTERNAL "D3D12_SDK_VERSION of the embedded Agility SDK runtime.")
+    set(STURDY_AGILITY_UNAVAILABLE_REASON "${_reason}" CACHE INTERNAL "Why no Agility SDK runtime is embedded, or empty.")
+endfunction()
+
+function(sturdy_generate_agility_embed)
+    set(_sturdy_generated_file "${CMAKE_BINARY_DIR}/generated/Core/BundledAgilityEmbed.cpp")
+    file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/generated/Core")
+
+    if(STURDY_AGILITY_BIN_DIR)
+        set(_sturdy_agility_bytes
+            "        inline const unsigned char d3d12core_dll[] = {\n#embed \"${STURDY_AGILITY_BIN_DIR}/D3D12Core.dll\" if_empty(0)\n        };\n        inline const unsigned char d3d12sdklayers_dll[] = {\n#embed \"${STURDY_AGILITY_BIN_DIR}/d3d12SDKLayers.dll\" if_empty(0)\n        };\n")
+        set(_sturdy_agility_table
+            "    BundledAgility bundled_agility() noexcept {\n        return BundledAgility{\"${STURDY_AGILITY_BUNDLE_VERSION}\", ${STURDY_AGILITY_SDK_VERSION}, std::as_bytes(std::span{d3d12core_dll}), std::as_bytes(std::span{d3d12sdklayers_dll}), {}};\n    }\n")
+    else()
+        string(REPLACE "\\" "\\\\" _sturdy_reason_escaped "${STURDY_AGILITY_UNAVAILABLE_REASON}")
+        string(REPLACE "\"" "\\\"" _sturdy_reason_escaped "${_sturdy_reason_escaped}")
+        set(_sturdy_agility_bytes "")
+        set(_sturdy_agility_table
+            "    BundledAgility bundled_agility() noexcept {\n        return BundledAgility{{}, 0, {}, {}, \"${_sturdy_reason_escaped}\"};\n    }\n")
+    endif()
+
+    file(WRITE "${_sturdy_generated_file}" "\
+// GENERATED by cmake/SturdyShaders.cmake (sturdy_generate_agility_embed) at configure time. Do not hand-edit.
+#if defined(__clang__)
+#pragma clang diagnostic ignored \"-Wc23-extensions\"
+#endif
+#include <cstddef>
+#include <span>
+
+#include <Core/BundledAgility.hpp>
+
+namespace SFT::Core {
+    namespace {
+${_sturdy_agility_bytes}    } // namespace
+
+${_sturdy_agility_table}} // namespace SFT::Core
+")
+
+    set(STURDY_AGILITY_EMBED_CPP "${_sturdy_generated_file}" CACHE INTERNAL "Generated Core::bundled_agility() implementation.")
 endfunction()

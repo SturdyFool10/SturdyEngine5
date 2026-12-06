@@ -279,6 +279,8 @@ sturdy_configure_dependencies()
 sturdy_generate_shader_embeds()
 # The bundled DXC (Windows) is a Core source too; the table is empty everywhere else.
 sturdy_generate_dxc_embed()
+# And the bundled Agility SDK runtime (Windows); empty everywhere else.
+sturdy_generate_agility_embed()
 # Likewise for Renderer/CMakeLists.txt, which consumes STURDY_FONTS_EMBED_CPP as one of its SOURCES.
 sturdy_generate_font_embeds()
 

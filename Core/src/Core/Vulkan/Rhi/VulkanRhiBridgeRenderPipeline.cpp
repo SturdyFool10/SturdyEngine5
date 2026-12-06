@@ -141,6 +141,15 @@ namespace SFT::Core::Vulkan {
 
         builder.set_polygon_mode(to_vk(desc.rasterization.polygon_mode));
         builder.set_cull_mode(to_vk(desc.rasterization.cull_mode), to_vk(desc.rasterization.front_face));
+        if (desc.rasterization.cull_state_dynamic) {
+            // Extended dynamic state: one pipeline for every cull mode and winding, set per draw (see PipelineRecord::cull_state_dynamic).
+            if (!enabled_features_.has(rhi::Feature::ExtendedDynamicState)) {
+                return rhi::rhi_error(rhi::RhiErrorCode::Unsupported,
+                                      "create_render_pipeline: cull_state_dynamic was requested but Feature::ExtendedDynamicState is not enabled on this device.");
+            }
+            builder.add_dynamic_state(VK_DYNAMIC_STATE_CULL_MODE);
+            builder.add_dynamic_state(VK_DYNAMIC_STATE_FRONT_FACE);
+        }
         builder.set_depth_clamp(desc.rasterization.depth_clamp_enable);
         builder.set_line_width(desc.rasterization.line_width);
         if (desc.rasterization.depth_bias_constant != 0.0f || desc.rasterization.depth_bias_slope_scale != 0.0f ||
@@ -230,13 +239,36 @@ namespace SFT::Core::Vulkan {
 
         builder.set_view_mask(desc.view_mask);
 
+        // Without dynamic rendering the pipeline is built against a render pass of the same shape (formats and sample count are all that
+        // compatibility looks at), so any pass the renderer later begins with matching attachments can draw with it.
+        if (!dynamic_rendering_) {
+            if (desc.view_mask != 0) {
+                return rhi::rhi_error(rhi::RhiErrorCode::Unsupported,
+                                      "create_render_pipeline: multiview (view_mask) needs dynamic rendering, which this device lacks.");
+            }
+            VulkanRenderPassDesc shape;
+            shape.samples = to_vk(desc.multisample.samples);
+            for (const rhi::ColorTargetState &target : desc.color_targets) {
+                shape.colors.push_back(VulkanPassColorAttachment{.format = to_vk(target.format)});
+            }
+            if (rhi::format_has_depth(desc.depth_stencil.format) || rhi::format_has_stencil(desc.depth_stencil.format)) {
+                shape.depth_stencil.format = depth_stencil_format;
+            }
+            auto compatible = render_pass_cache_.compatible_render_pass(shape);
+            if (!compatible) {
+                return rhi_error_from_graphics(compatible.error());
+            }
+            builder.set_render_pass(*compatible);
+        }
+
         auto pipeline_cache_guard = pipeline_cache_mutex_.lock();
         (void)pipeline_cache_guard;
         auto pipeline = builder.create(logical_device_->vk_handle(), pipeline_cache_.vk_handle());
         if (!pipeline) {
             return rhi_error_from_graphics(pipeline.error());
         }
-        return render_pipelines_.insert(PipelineRecord{std::move(*pipeline), desc.layout});
+        return render_pipelines_.insert(PipelineRecord{std::move(*pipeline), desc.layout, desc.rasterization.cull_state_dynamic,
+                                                       to_vk(desc.rasterization.cull_mode), to_vk(desc.rasterization.front_face)});
     }
 
     /// Destroys the render pipeline identified by the supplied parameters.

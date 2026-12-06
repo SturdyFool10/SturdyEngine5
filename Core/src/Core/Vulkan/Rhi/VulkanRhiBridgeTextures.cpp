@@ -108,7 +108,7 @@ namespace SFT::Core::Vulkan {
             return rhi_error_from_graphics(image.error());
         }
 
-        return textures_.insert(TextureRecord{std::move(*image), desc.format});
+        return textures_.insert(TextureRecord{std::move(*image), desc.format, to_vk(desc.samples)});
     }
 
     /// Destroys the texture identified by the supplied parameters.
@@ -166,6 +166,7 @@ namespace SFT::Core::Vulkan {
             return rhi_error_from_graphics(view.error());
         }
 
+        view->set_samples(record->samples);
         return texture_views_.insert(std::move(*view));
     }
 

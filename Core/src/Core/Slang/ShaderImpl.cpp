@@ -331,6 +331,7 @@ namespace SFT::Core::Slang {
                 case ShaderTargetFormat::Glsl: return "GLSL";
                 case ShaderTargetFormat::Metal: return "Metal";
                 case ShaderTargetFormat::Wgsl: return "WGSL";
+                case ShaderTargetFormat::Dxbc: return "DXBC";
             }
             return "unknown";
         }
@@ -355,6 +356,8 @@ namespace SFT::Core::Slang {
                     return SLANG_METAL;
                 case ShaderTargetFormat::Wgsl:
                     return SLANG_WGSL;
+                case ShaderTargetFormat::Dxbc:
+                    return SLANG_DXBC;
             }
 
             return SLANG_TARGET_UNKNOWN;
@@ -379,6 +382,8 @@ namespace SFT::Core::Slang {
                     return "";
                 case ShaderTargetFormat::Wgsl:
                     return "";
+                case ShaderTargetFormat::Dxbc:
+                    return "sm_5_1";
             }
 
             return "";
@@ -1371,7 +1376,7 @@ namespace SFT::Core::Slang {
                 if (*profile != '\0' && desc.profile == SLANG_PROFILE_UNKNOWN) {
                     const string message = std::format("This Slang does not know the profile '{}' requested for a {} target.", profile,
                                                        shader_target_format_name(target.format));
-                    if (target.format == ShaderTargetFormat::Spirv || target.format == ShaderTargetFormat::Dxil ||
+                    if (target.format == ShaderTargetFormat::Spirv || is_direct3d_bytecode(target.format) ||
                         target.format == ShaderTargetFormat::Hlsl) {
                         return shader_error(ShaderErrorCode::InvalidArgument, message);
                     }
@@ -2116,7 +2121,7 @@ namespace SFT::Core::Slang {
                 [](const ShaderTarget &target) { return target.format == ShaderTargetFormat::Spirv; });
             const auto dxil_target = std::ranges::find_if(
                 options.targets,
-                [](const ShaderTarget &target) { return target.format == ShaderTargetFormat::Dxil; });
+                [](const ShaderTarget &target) { return is_direct3d_bytecode(target.format); });
             if (spirv_target != options.targets.end() && dxil_target != options.targets.end()) {
                 const usize dxil_index = static_cast<usize>(std::distance(options.targets.begin(), dxil_target));
                 // DXIL never needs a declared storage-image format any more than SPIR-V does (and this
@@ -2242,6 +2247,28 @@ namespace SFT::Core::Slang {
                 return result;
             }
             result.available = true;
+            // 6.6 is known to work (the probe above just did it); see how much newer the DXC in use goes. A model it does not know fails to
+            // compile, and a newer validator than the dxil.dll in use fails to sign, so both are checked rather than assumed.
+            result.highest_shader_model = 0x66;
+            for (const unsigned candidate : {0x6Au, 0x69u, 0x68u, 0x67u}) {
+                const std::string profile = std::format("sm_6_{}", candidate & 0xFu);
+                ShaderCompileOptions newer{};
+                newer.targets = {ShaderTarget{.format = ShaderTargetFormat::Dxil, .profile = profile}};
+                auto newer_shader = compiler.compile(
+                    ShaderSource::from_source(
+                        "sturdy_dxil_probe_" + profile,
+                        "[shader(\"compute\")] [numthreads(1, 1, 1)] void sturdyDxilProbe(uint3 id : SV_DispatchThreadID) {}"),
+                    newer);
+                if (!newer_shader) {
+                    continue;
+                }
+                auto newer_code = newer_shader->entry_point_code(0, 0);
+                if (newer_code && dxil_container_is_signed(newer_code->bytes)) {
+                    result.highest_shader_model = candidate;
+                    break;
+                }
+            }
+            Foundation::log_info("DXIL: the DXC in use compiles up to Shader Model 6.{}.", result.highest_shader_model & 0xFu);
             if (dxc.health == DxcHealth::Degraded) {
                 // It works, but not the way it was meant to; say so where a caller will see it rather than only in the setup log.
                 result.issue = DxilIssue::Degraded;
@@ -2259,5 +2286,10 @@ namespace SFT::Core::Slang {
     }
 
     bool dxil_generation_available() { return dxil_availability().available; }
+
+    unsigned highest_dxil_shader_model() {
+        const DxilAvailability &availability = dxil_availability();
+        return availability.available ? availability.highest_shader_model : 0u;
+    }
 
 } // namespace SFT::Core::Slang

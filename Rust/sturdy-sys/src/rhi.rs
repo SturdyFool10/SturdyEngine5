@@ -272,6 +272,7 @@ pub mod ffi {
         Dxil,
         Msl,
         Wgsl,
+        Dxbc,
     }
 
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]

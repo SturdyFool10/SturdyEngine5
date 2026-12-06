@@ -707,7 +707,9 @@ namespace SFT::Renderer {
         if (!(binding_state.pipeline == *pipeline)) {
             pass.set_pipeline(*pipeline);
             binding_state.pipeline = *pipeline;
+            binding_state.cull.pipeline_changed();
         }
+        bind_cull_state(pass, binding_state.cull, cull_state_is_dynamic(rhi_device()), CullState{item.cull_mode, item.front_face});
 
         if (use_object_history) {
 

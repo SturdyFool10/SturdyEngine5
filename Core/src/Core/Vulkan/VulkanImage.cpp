@@ -1,6 +1,7 @@
 #include <Core/Vulkan/VulkanImage.hpp>
 
 #include <Core/Vulkan/VulkanHelpers.hpp>
+#include <Core/Vulkan/VulkanRenderPasses.hpp>
 
 #include <tracy/Tracy.hpp>
 
@@ -17,7 +18,7 @@ VulkanImageView::~VulkanImageView() { destroy(); }
 ///
 /// @note This function does not throw exceptions.
 VulkanImageView::VulkanImageView(VulkanImageView &&o) noexcept
-            : device_(o.device_), view_(o.view_), format_(o.format_), view_type_(o.view_type_) {
+            : device_(o.device_), view_(o.view_), format_(o.format_), view_type_(o.view_type_), samples_(o.samples_) {
             ZoneScopedN("VulkanImageView::VulkanImageView");
             o.device_ = VK_NULL_HANDLE;
             o.view_ = VK_NULL_HANDLE;
@@ -37,6 +38,7 @@ VulkanImageView &VulkanImageView::operator=(VulkanImageView &&o) noexcept {
                 view_ = o.view_;
                 format_ = o.format_;
                 view_type_ = o.view_type_;
+                samples_ = o.samples_;
                 o.device_ = VK_NULL_HANDLE;
                 o.view_ = VK_NULL_HANDLE;
             }
@@ -99,6 +101,8 @@ void VulkanImageView::destroy() noexcept {
             ZoneScopedN("VulkanImageView::destroy");
             if (view_ == VK_NULL_HANDLE)
                 return;
+            // Framebuffers (render passes without dynamic rendering) that include this view go with it.
+            notify_image_view_destroyed(view_);
             vkDestroyImageView(device_, view_, nullptr);
             view_ = VK_NULL_HANDLE;
             device_ = VK_NULL_HANDLE;

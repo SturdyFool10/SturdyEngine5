@@ -1,4 +1,5 @@
 #include <Core/Vulkan/VulkanDevice.hpp>
+#include <Core/Vulkan/VulkanApiLevel.hpp>
 
 #include <Core/Vulkan/VulkanHelpers.hpp>
 
@@ -156,6 +157,7 @@ VulkanDevice &VulkanDevice::operator=(VulkanDevice &&o) noexcept {
             }
 
             volkLoadDevice(vk_device);
+            apply_promoted_entry_point_fallbacks(desc.api_version);
 
             auto get_queue = [&](optional<u32> fam, u32 index = 0) -> optional<VulkanQueue> {
                 if (!fam)

@@ -462,7 +462,7 @@ void ShaderVariantCache::release_compiler_memory() noexcept {
                             if (const auto dxil = std::ranges::find_if(
                                     requested_artifacts,
                                     [](const ShaderCacheTargetArtifact *artifact) {
-                                        return artifact->target.format == ShaderTargetFormat::Dxil;
+                                        return is_direct3d_bytecode(artifact->target.format);
                                     });
                                 dxil != requested_artifacts.end()) {
                                 reflection_artifact = *dxil;

@@ -27,7 +27,15 @@ namespace SFT::Core::Slang {
         Glsl,
         Metal,
         Wgsl,
+        /// Shader Model 5.1 bytecode (FXC): what Direct3D 12 drivers that predate DXIL (below Shader Model 6.0) take. Only produced on Windows,
+        /// where Slang finds the d3dcompiler.
+        Dxbc,
     };
+
+    /// The two formats Direct3D 12 consumes as compiled bytecode.
+    [[nodiscard]] constexpr bool is_direct3d_bytecode(ShaderTargetFormat format) noexcept {
+        return format == ShaderTargetFormat::Dxil || format == ShaderTargetFormat::Dxbc;
+    }
 
                                                                                                         
                                                                                                          

@@ -5,6 +5,7 @@
 #pragma clang diagnostic ignored "-Wmissing-designated-field-initializers"
 #endif
 #include "volk.h"
+#include <Core/Vulkan/VulkanApiLevel.hpp>
 
 #include <algorithm>
 #include <format>
@@ -95,12 +96,26 @@ namespace SFT::Core::Vulkan {
         }
 
 
+        // Ask for the newest Vulkan the backend knows, but never more than the loader has: the instance version caps what every device on it can
+        // use. A loader older than the floor cannot run the backend at all, which is worth saying plainly.
+        const u32 loader_version = volkGetInstanceVersion();
+        if (!vulkan_has_core(loader_version, VULKAN_MIN_API_VERSION)) {
+            return graphics_backend_error(
+                GraphicsBackendErrorCode::Unsupported,
+                std::format("The installed Vulkan loader only supports Vulkan {}, and Vulkan {} or newer is required; update the GPU driver or "
+                            "the Vulkan loader package, or choose another graphics API.",
+                            vulkan_version_label(loader_version), vulkan_version_label(VULKAN_MIN_API_VERSION)));
+        }
+        instance_api_version_ = resolve_vulkan_api_version(loader_version, VULKAN_API_VERSION);
+        Foundation::log_info("Vulkan loader supports {}; requesting Vulkan {} (minimum {}).", vulkan_version_label(loader_version),
+                             vulkan_version_label(instance_api_version_), vulkan_version_label(VULKAN_MIN_API_VERSION));
+
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wmissing-designated-field-initializers"
         VkApplicationInfo appInfo{
             .sType = VK_STRUCTURE_TYPE_APPLICATION_INFO,
             .pApplicationName = "SturdyEngine Application",
-            .apiVersion = VULKAN_API_VERSION,
+            .apiVersion = instance_api_version_,
         };
 
         if (init.window == nullptr) [[unlikely]] {

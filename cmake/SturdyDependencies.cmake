@@ -870,6 +870,7 @@ function(sturdy_configure_dependencies)
     sturdy_normalize_dependency_targets()
     # Before the licenses are finalized: a bundled DXC brings its licenses with it, and an unbundled build must not.
     sturdy_configure_bundled_dxc()
+    sturdy_configure_bundled_agility()
     sturdy_finalize_licenses()
 endfunction()
 

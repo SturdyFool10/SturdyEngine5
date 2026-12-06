@@ -57,7 +57,8 @@ namespace SFT::WindowManager::Gamepads {
                 SDL_SetHint(SDL_HINT_XINPUT_ENABLED, "0");
                 SDL_SetHint(SDL_HINT_JOYSTICK_WGI, "0");
             }
-            Detail::route_sdl_logging_to_foundation();
+            // Fully qualified: inside this namespace `Detail` is Gamepads::Detail, not the WindowManager one that holds the SDL log routing.
+            ::SFT::WindowManager::Detail::route_sdl_logging_to_foundation();
             if (!SDL_InitSubSystem(SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD | SDL_INIT_EVENTS)) {
                 return false;
             }

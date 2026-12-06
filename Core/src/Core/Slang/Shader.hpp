@@ -271,6 +271,10 @@ namespace SFT::Core::Slang {
         std::string message;
         /// Further specifics, one per entry: the compiler's own diagnostics, each DXC setup problem.
         std::vector<std::string> details;
+        /// The highest Shader Model the DXC in use compiles to signed DXIL, encoded like `D3D_SHADER_MODEL` (0x6A is 6.10), found by compiling a
+        /// trivial shader at 6.10, 6.9, 6.8 and 6.7 and falling back to 0x66 (6.6, which every DXC the engine has shipped does); 0 when no DXIL
+        /// can be generated at all. The renderer compiles for the lower of this and what the driver reports.
+        unsigned highest_shader_model = 0;
     };
 
     /// Whether signed DXIL (what D3D12 consumes) can be generated in this process, and if not (or not fully) why. On Windows the engine carries
@@ -280,5 +284,8 @@ namespace SFT::Core::Slang {
 
     /// `dxil_availability().available`.
     [[nodiscard]] bool dxil_generation_available();
+
+    /// `dxil_availability().highest_shader_model`: 0 when DXIL cannot be generated here (the caller keeps what it would have used).
+    [[nodiscard]] unsigned highest_dxil_shader_model();
 
 } // namespace SFT::Core::Slang

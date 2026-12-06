@@ -958,6 +958,25 @@ namespace SFT::RHI {
     /// @note This function does not throw exceptions.
     [[nodiscard]] FeatureSet features_of(std::initializer_list<Feature> features) noexcept;
 
+    /// The optional features every backend asks for: those that make rendering simpler, common work faster, or are the better way to do
+    /// something. A backend adds them to what the application requested, so each one turns on where the hardware has it and is reported
+    /// unavailable where it does not (dynamic rendering is the model: used when there, a fallback when not).
+    ///
+    /// Deliberately not "everything the device can do": a feature is only here if it earns its place by one of
+    ///  - a better paradigm: dynamic rendering (passes without render pass objects), synchronization2, timeline semaphores, buffer device
+    ///    addresses, extended dynamic state (the renderer keeps one pipeline per shape and sets cull mode and front face per draw instead of
+    ///    one pipeline per combination, see `RasterizationState::cull_state_dynamic`), render bundles;
+    ///  - simplicity: bindless resources and the descriptor indexing set (one table instead of a bind group per texture), storage images
+    ///    without a declared format, independent blend;
+    ///  - speed in common work: multi-draw and indirect-count draws (GPU-driven culling; a device without multi-draw takes one command per
+    ///    call), subgroup operations, timestamp and host-reset queries, async compute and transfer queues, variable rate shading, and the
+    ///    presentation features (swapchain maintenance, latest-ready, present id/wait/timing) that make frame pacing exact;
+    ///  - being plainly always wanted: full 32-bit indices, cube arrays, depth clamp, anisotropic filtering, BC compression.
+    /// Left out on purpose, requested only by an application that needs them: ray tracing and its family (the renderer allocates for it
+    /// once enabled), mesh shading, video, sparse resources, external memory, wireframe/wide lines/logic ops, 64-bit and 16-bit shader types,
+    /// multiview, tessellation and geometry shaders, and the like.
+    [[nodiscard]] FeatureSet wanted_features() noexcept;
+
 
     struct RayTracingProperties {
         u32 max_ray_recursion_depth = 0;

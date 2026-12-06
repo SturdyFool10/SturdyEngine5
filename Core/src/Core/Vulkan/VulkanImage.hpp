@@ -98,6 +98,11 @@ namespace SFT::Core::Vulkan {
         /// @return Returns the current view type value.
         /// @note This function does not throw exceptions.
         [[nodiscard]] VkImageViewType view_type() const noexcept;
+        /// The sample count of the image this view looks at (1 unless the creator said otherwise). Render passes built without dynamic
+        /// rendering need it, because an attachment view alone does not say.
+        [[nodiscard]] VkSampleCountFlagBits samples() const noexcept { return samples_; }
+        /// Records the sample count of the viewed image; called by whoever creates the view and knows the image.
+        void set_samples(VkSampleCountFlagBits samples) noexcept { samples_ = samples; }
 
         /// Destroys or releases the `VulkanImageView` resource represented by the supplied parameters.
         ///
@@ -109,6 +114,7 @@ namespace SFT::Core::Vulkan {
         VkImageView view_ = VK_NULL_HANDLE;
         VkFormat format_ = VK_FORMAT_UNDEFINED;
         VkImageViewType view_type_ = VK_IMAGE_VIEW_TYPE_2D;
+        VkSampleCountFlagBits samples_ = VK_SAMPLE_COUNT_1_BIT;
     };
 
 

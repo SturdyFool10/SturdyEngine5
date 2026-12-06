@@ -14,6 +14,7 @@
 #include <Core/Renderer.hpp>
 #include <Core/RenderSurface.hpp>
 #include <Core/Vulkan/VulkanAllocator.hpp>
+#include <Core/Vulkan/VulkanApiLevel.hpp>
 #include <Core/Vulkan/VulkanDevice.hpp>
 #include <Core/Vulkan/VulkanQueue.hpp>
 #include <Core/Vulkan/VulkanSurface.hpp>
@@ -256,6 +257,10 @@ namespace SFT::Core::Vulkan {
         bool initialized_ = false;
 
         VkInstance vulkan_instance = VK_NULL_HANDLE;
+        /// The Vulkan version the instance was created for: the newest the backend knows, capped by what the loader supports.
+        u32 instance_api_version_ = VULKAN_MIN_API_VERSION;
+        /// The Vulkan version the chosen device runs at (see `resolve_vulkan_api_version`): what the render paths select on.
+        u32 api_version_ = VULKAN_MIN_API_VERSION;
         VulkanPhysicalDevice physicalDevice;
         VulkanDevice logicalDevice;
         VulkanQueue gfxQueue;

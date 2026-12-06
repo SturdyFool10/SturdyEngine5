@@ -389,6 +389,26 @@ namespace SFT::Core::Vulkan {
             command_buffer_.bind_pipeline(bind_point, pipeline);
         }
 
+        /// Binds a render pipeline and, if its cull state is dynamic, puts that state at the values the pipeline was created with: so a draw is
+        /// valid whether or not the caller goes on to `set_cull_state`.
+        void bind_render_pipeline_impl(const VulkanRhiDeviceBridge::PipelineRecord &record) noexcept {
+            bind_pipeline_impl(VK_PIPELINE_BIND_POINT_GRAPHICS, record.pipeline.vk_handle(), pipeline_layout(record.layout));
+            if (record.cull_state_dynamic) {
+                command_buffer_.set_cull_mode(record.default_cull_mode);
+                command_buffer_.set_front_face(record.default_front_face);
+            }
+        }
+
+        /// `set_cull_state` for both encoders that draw. Only a pipeline created with `cull_state_dynamic` has the state to set, and that is the
+        /// only kind that can be bound when the feature is off, so the feature check is the whole guard.
+        void set_cull_state_impl(rhi::CullMode cull_mode, rhi::FrontFace front_face) noexcept {
+            if (!bridge_.enabled_features_.has(rhi::Feature::ExtendedDynamicState)) {
+                return;
+            }
+            command_buffer_.set_cull_mode(to_vk(cull_mode));
+            command_buffer_.set_front_face(to_vk(front_face));
+        }
+
         /// Forget what is bound: after something that leaves the command buffer's state undefined (executing secondary command buffers).
         void forget_bindings() noexcept {
             bound_pipeline_ = VK_NULL_HANDLE;
@@ -546,6 +566,13 @@ namespace SFT::Core::Vulkan {
         /// @note This function does not throw exceptions.
         void draw_indirect_impl(rhi::BufferHandle indirect_buffer, u64 offset, u32 draw_count, u32 stride) const noexcept {
             if (VulkanBuffer *record = buffer(indirect_buffer)) {
+                if (draw_count > 1 && !bridge_.enabled_features_.has(rhi::Feature::MultiDrawIndirect)) {
+                    // A device without multi-draw indirect takes one command per call: same result, one call per draw.
+                    for (u32 i = 0; i < draw_count; ++i) {
+                        command_buffer_.draw_indirect(record->vk_handle(), offset + static_cast<u64>(i) * stride, 1, stride);
+                    }
+                    return;
+                }
                 command_buffer_.draw_indirect(record->vk_handle(), offset, draw_count, stride);
             }
         }
@@ -559,6 +586,12 @@ namespace SFT::Core::Vulkan {
         /// @note This function does not throw exceptions.
         void draw_indexed_indirect_impl(rhi::BufferHandle indirect_buffer, u64 offset, u32 draw_count, u32 stride) const noexcept {
             if (VulkanBuffer *record = buffer(indirect_buffer)) {
+                if (draw_count > 1 && !bridge_.enabled_features_.has(rhi::Feature::MultiDrawIndirect)) {
+                    for (u32 i = 0; i < draw_count; ++i) {
+                        command_buffer_.draw_indexed_indirect(record->vk_handle(), offset + static_cast<u64>(i) * stride, 1, stride);
+                    }
+                    return;
+                }
                 command_buffer_.draw_indexed_indirect(record->vk_handle(), offset, draw_count, stride);
             }
         }
@@ -669,8 +702,9 @@ namespace SFT::Core::Vulkan {
             if (record == nullptr) {
                 return;
             }
-            bind_pipeline_impl(VK_PIPELINE_BIND_POINT_GRAPHICS, record->pipeline.vk_handle(), pipeline_layout(record->layout));
+            bind_render_pipeline_impl(*record);
         }
+        void set_cull_state(rhi::CullMode cull_mode, rhi::FrontFace front_face) override { set_cull_state_impl(cull_mode, front_face); }
         void set_bind_group(u32 index, rhi::BindGroupHandle bind_group, span<const u32> dynamic_offsets = {}) override {
             bind_group_impl(VK_PIPELINE_BIND_POINT_GRAPHICS, index, bind_group, dynamic_offsets);
         }
@@ -896,7 +930,13 @@ namespace SFT::Core::Vulkan {
         /// Returns the one-past-the-end iterator for the range.
         ///
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
-        void end() override { command_buffer_.end_rendering(); }
+        void end() override {
+            if (bridge_.dynamic_rendering_) {
+                command_buffer_.end_rendering();
+            } else {
+                command_buffer_.end_render_pass();
+            }
+        }
 
       private:
         VkQueryPool active_occlusion_query_pool_ = VK_NULL_HANDLE;
@@ -924,8 +964,9 @@ namespace SFT::Core::Vulkan {
             if (pipeline_record == nullptr) {
                 return;
             }
-            bind_pipeline_impl(VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline_record->pipeline.vk_handle(), pipeline_layout(pipeline_record->layout));
+            bind_render_pipeline_impl(*pipeline_record);
         }
+        void set_cull_state(rhi::CullMode cull_mode, rhi::FrontFace front_face) override { set_cull_state_impl(cull_mode, front_face); }
         void set_bind_group(u32 index, rhi::BindGroupHandle bind_group, span<const u32> dynamic_offsets = {}) override { bind_group_impl(VK_PIPELINE_BIND_POINT_GRAPHICS, index, bind_group, dynamic_offsets); }
         /// Sets the vertex buffer for this `VulkanRhiRenderBundleEncoder`.
         ///
@@ -1182,6 +1223,9 @@ namespace SFT::Core::Vulkan {
         /// @note Normal failures are returned through the type-specific error/status state; invalid input/state and underlying backend or resource failures are reported there when detected.
         /// @note Error/status alternatives explicitly produced by this implementation include `RhiErrorCode::InvalidArgument`.
         rhi::RhiExpected<unique_ptr<rhi::RenderPassEncoder>> begin_render_pass(const rhi::RenderPassDesc &desc) override {
+            if (!bridge_.dynamic_rendering_) {
+                return begin_render_pass_with_render_pass(desc);
+            }
             RenderingInfo rendering;
             rendering.set_render_area(to_vk_rect(desc.render_area)).set_view_mask(desc.view_mask);
             // Declared at function scope (not inside the `if` below) because RenderingInfo::set_next()
@@ -1276,6 +1320,113 @@ namespace SFT::Core::Vulkan {
 
             const VkRenderingInfo info = rendering.build();
             command_buffer_.begin_rendering(info);
+            return unique_ptr<rhi::RenderPassEncoder>(make_unique<VulkanRhiRenderPassEncoder>(bridge_, command_buffer_));
+        }
+
+        /// Begins a render pass on a device without dynamic rendering: the same attachments, load/store operations and resolves, expressed as a
+        /// render pass and a framebuffer (see VulkanRenderPassCache). The pipelines used inside were built against a compatible pass.
+        rhi::RhiExpected<unique_ptr<rhi::RenderPassEncoder>> begin_render_pass_with_render_pass(const rhi::RenderPassDesc &desc) {
+            if (desc.view_mask != 0) {
+                return rhi::rhi_error(rhi::RhiErrorCode::Unsupported,
+                                      "begin_render_pass: multiview (view_mask) needs dynamic rendering, which this device lacks.");
+            }
+            if (desc.shading_rate_attachment.is_valid()) {
+                return rhi::rhi_error(rhi::RhiErrorCode::Unsupported,
+                                      "begin_render_pass: a shading rate attachment needs dynamic rendering, which this device lacks.");
+            }
+
+            VulkanRenderPassDesc pass;
+            VulkanPassViews views;
+            std::vector<VkClearValue> clear_values;
+            bool have_samples = false;
+            const auto take_samples = [&](const VulkanImageView &view) {
+                if (!have_samples) {
+                    pass.samples = view.samples();
+                    have_samples = true;
+                }
+            };
+
+            for (const rhi::ColorAttachment &attachment : desc.color_attachments) {
+                VulkanImageView *view = bridge_.texture_views_.find(attachment.view);
+                if (view == nullptr) {
+                    return rhi::rhi_error(rhi::RhiErrorCode::InvalidArgument, "begin_render_pass: unknown color attachment view handle.");
+                }
+                take_samples(*view);
+                VulkanPassColorAttachment color{
+                    .format = view->format(),
+                    .load_op = to_vk(attachment.load_op),
+                    .store_op = to_vk(attachment.store_op),
+                };
+                VkImageView resolve_view = VK_NULL_HANDLE;
+                if (attachment.resolve_view.is_valid()) {
+                    VulkanImageView *resolve = bridge_.texture_views_.find(attachment.resolve_view);
+                    if (resolve == nullptr) {
+                        return rhi::rhi_error(rhi::RhiErrorCode::InvalidArgument, "begin_render_pass: unknown color resolve view handle.");
+                    }
+                    color.resolve_format = resolve->format();
+                    resolve_view = resolve->vk_handle();
+                }
+                pass.colors.push_back(color);
+                views.colors.push_back(view->vk_handle());
+                views.color_resolves.push_back(resolve_view);
+                VkClearValue clear{};
+                clear.color = to_vk_clear_color(attachment.clear_color);
+                clear_values.push_back(clear);
+            }
+
+            if (desc.depth_stencil.view.is_valid()) {
+                VulkanImageView *view = bridge_.texture_views_.find(desc.depth_stencil.view);
+                if (view == nullptr) {
+                    return rhi::rhi_error(rhi::RhiErrorCode::InvalidArgument, "begin_render_pass: unknown depth/stencil attachment view handle.");
+                }
+                take_samples(*view);
+                const bool has_depth = vulkan_format_has_depth(view->format());
+                const bool has_stencil = vulkan_format_has_stencil(view->format());
+                VulkanPassDepthStencilAttachment &depth_stencil = pass.depth_stencil;
+                depth_stencil.format = view->format();
+                if (has_depth) {
+                    depth_stencil.depth_load_op = to_vk(desc.depth_stencil.depth_load_op);
+                    depth_stencil.depth_store_op = to_vk(desc.depth_stencil.depth_store_op);
+                }
+                if (has_stencil) {
+                    depth_stencil.stencil_load_op = to_vk(desc.depth_stencil.stencil_load_op);
+                    depth_stencil.stencil_store_op = to_vk(desc.depth_stencil.stencil_store_op);
+                }
+                if (has_depth && desc.depth_stencil.resolve_view.is_valid()) {
+                    VulkanImageView *resolve = bridge_.texture_views_.find(desc.depth_stencil.resolve_view);
+                    if (resolve == nullptr) {
+                        return rhi::rhi_error(rhi::RhiErrorCode::InvalidArgument, "begin_render_pass: unknown depth resolve view handle.");
+                    }
+                    depth_stencil.resolve_format = resolve->format();
+                    depth_stencil.depth_resolve_mode = to_vk(desc.depth_stencil.depth_resolve_mode);
+                    views.depth_stencil_resolve = resolve->vk_handle();
+                }
+                views.depth_stencil = view->vk_handle();
+                VkClearValue clear{};
+                clear.depthStencil = VkClearDepthStencilValue{.depth = desc.depth_stencil.clear_value.depth,
+                                                              .stencil = desc.depth_stencil.clear_value.stencil};
+                clear_values.push_back(clear);
+            }
+
+            auto render_pass = bridge_.render_pass_cache_.render_pass(pass);
+            if (!render_pass) {
+                return VulkanRhiDeviceBridge::rhi_error_from_graphics(render_pass.error());
+            }
+            const VkRect2D area = to_vk_rect(desc.render_area);
+            auto framebuffer = bridge_.render_pass_cache_.framebuffer(*render_pass, pass, views, static_cast<u32>(area.offset.x) + area.extent.width,
+                                                                      static_cast<u32>(area.offset.y) + area.extent.height);
+            if (!framebuffer) {
+                return VulkanRhiDeviceBridge::rhi_error_from_graphics(framebuffer.error());
+            }
+            const VkRenderPassBeginInfo info{
+                .sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO,
+                .renderPass = *render_pass,
+                .framebuffer = *framebuffer,
+                .renderArea = area,
+                .clearValueCount = static_cast<u32>(clear_values.size()),
+                .pClearValues = clear_values.empty() ? nullptr : clear_values.data(),
+            };
+            command_buffer_.begin_render_pass(info, desc.allow_bundles ? VK_SUBPASS_CONTENTS_SECONDARY_COMMAND_BUFFERS : VK_SUBPASS_CONTENTS_INLINE);
             return unique_ptr<rhi::RenderPassEncoder>(make_unique<VulkanRhiRenderPassEncoder>(bridge_, command_buffer_));
         }
 
@@ -2038,6 +2189,27 @@ namespace SFT::Core::Vulkan {
         for (const rhi::Format format : desc.color_formats) {
             color_formats.push_back(to_vk(format));
         }
+        // Without dynamic rendering the bundle inherits a render pass of the same shape as the pass it will run inside.
+        VkRenderPass bundle_render_pass = VK_NULL_HANDLE;
+        if (!dynamic_rendering_) {
+            if (desc.view_mask != 0) {
+                return rhi::rhi_error(rhi::RhiErrorCode::Unsupported,
+                                      "create_render_bundle_encoder: multiview (view_mask) needs dynamic rendering, which this device lacks.");
+            }
+            VulkanRenderPassDesc shape;
+            shape.samples = to_vk(desc.samples);
+            for (const VkFormat format : color_formats) {
+                shape.colors.push_back(VulkanPassColorAttachment{.format = format});
+            }
+            if (rhi::format_has_depth(desc.depth_stencil_format) || rhi::format_has_stencil(desc.depth_stencil_format)) {
+                shape.depth_stencil.format = to_vk(desc.depth_stencil_format);
+            }
+            auto compatible = render_pass_cache_.compatible_render_pass(shape);
+            if (!compatible) {
+                return rhi_error_from_graphics(compatible.error());
+            }
+            bundle_render_pass = *compatible;
+        }
         const VkCommandBufferInheritanceRenderingInfo rendering_info{
             .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_INHERITANCE_RENDERING_INFO,
             .flags = 0,
@@ -2050,7 +2222,9 @@ namespace SFT::Core::Vulkan {
         };
         const VkCommandBufferInheritanceInfo inheritance{
             .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_INHERITANCE_INFO,
-            .pNext = &rendering_info,
+            .pNext = dynamic_rendering_ ? &rendering_info : nullptr,
+            .renderPass = bundle_render_pass,
+            .subpass = 0,
         };
         if (auto began = command_buffer->begin_inherited(VK_COMMAND_BUFFER_USAGE_RENDER_PASS_CONTINUE_BIT | VK_COMMAND_BUFFER_USAGE_SIMULTANEOUS_USE_BIT,
                                                          &inheritance); !began) {

@@ -300,10 +300,12 @@ VulkanPipeline &VulkanPipeline::operator=(VulkanPipeline &&o) noexcept {
                     GraphicsBackendErrorCode::OperationFailed,
                     "vkCreateGraphicsPipelines is not loaded. Call volkLoadDevice after device creation.");
             }
-            if (info.renderPass != VK_NULL_HANDLE) [[unlikely]] {
+            // A render pass is allowed here for devices without dynamic rendering (the pipeline then has no VkPipelineRenderingCreateInfo).
+            if (info.renderPass != VK_NULL_HANDLE && info.pNext != nullptr &&
+                static_cast<const VkBaseInStructure *>(info.pNext)->sType == VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO) [[unlikely]] {
                 return graphics_backend_error(
                     GraphicsBackendErrorCode::OperationFailed,
-                    "Dynamic-rendering graphics pipelines must have a null VkGraphicsPipelineCreateInfo::renderPass.");
+                    "A graphics pipeline is created either with dynamic rendering (null renderPass) or against a render pass, not both.");
             }
             const Foundation::Stopwatch stopwatch;
             VkPipeline pipeline = VK_NULL_HANDLE;
@@ -938,7 +940,7 @@ GraphicsPipelineBuilder &GraphicsPipelineBuilder::add_dynamic_state(VkDynamicSta
                 depth_format_ != VK_FORMAT_UNDEFINED || stencil_format_ != VK_FORMAT_UNDEFINED;
             const VkGraphicsPipelineCreateInfo info{
                 .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
-                .pNext = &rendering,
+                .pNext = render_pass_ != VK_NULL_HANDLE ? nullptr : &rendering,
                 .flags = flags_,
                 .stageCount = static_cast<u32>(stages_.size()),
                 .pStages = stages_.empty() ? nullptr : stages_.data(),
@@ -952,7 +954,7 @@ GraphicsPipelineBuilder &GraphicsPipelineBuilder::add_dynamic_state(VkDynamicSta
                 .pColorBlendState = &color_blend,
                 .pDynamicState = &dynamic,
                 .layout = layout_,
-                .renderPass = VK_NULL_HANDLE,
+                .renderPass = render_pass_,
             };
             return VulkanPipeline::create_graphics_dynamic(device, cache, info);
         }

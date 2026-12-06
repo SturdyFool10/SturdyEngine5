@@ -1,4 +1,5 @@
 #include <Core/D3D12/RHI/D3D12Adapter.hpp>
+#include <Core/D3D12/RHI/D3D12AgilitySdk.hpp>
 #include <Core/D3D12/RHI/D3D12Device.hpp>
 #include <Core/D3D12/RHI/D3D12NativeAccessExtension.hpp>
 
@@ -92,6 +93,8 @@ namespace SFT::D3D12 {
         /// @note This function does not throw exceptions.
         [[nodiscard]] const char *shader_model_name(D3D_SHADER_MODEL model) noexcept {
             switch (model) {
+                case D3D_SHADER_MODEL_6_10:
+                    return "Shader Model 6.10";
                 case D3D_SHADER_MODEL_6_9:
                     return "Shader Model 6.9";
                 case D3D_SHADER_MODEL_6_8:
@@ -110,10 +113,23 @@ namespace SFT::D3D12 {
                     return "Shader Model 6.2";
                 case D3D_SHADER_MODEL_6_1:
                     return "Shader Model 6.1";
-                default:
+                case D3D_SHADER_MODEL_6_0:
                     return "Shader Model 6.0";
+                default:
+                    return "Shader Model 5.1 or older";
             }
         }
+
+        /// The newest shader model the engine uses: its shaders are compiled for it where the driver (and the Agility SDK runtime and DXC that
+        /// 6.10 needs, see D3D12AgilitySdk.hpp) have it. Drivers with less are still
+        /// served, down to `kMinimumShaderModel`, with the shaders compiled for the highest model they report (see `shader_target_for_device`).
+        constexpr D3D_SHADER_MODEL kPreferredShaderModel = D3D_SHADER_MODEL_6_10;
+        /// The oldest shader model the backend accepts: 5.1, the one Direct3D 12 itself requires of every driver. From 6.0 up the shaders are
+        /// DXIL; a driver that stops at 5.1 gets DXBC (compiled through Slang and FXC), so the oldest Direct3D 12 hardware, which is about the
+        /// age of a Vulkan 1.2 GPU, still runs. Only something that cannot do 5.1 is skipped.
+        constexpr D3D_SHADER_MODEL kMinimumShaderModel = D3D_SHADER_MODEL_5_1;
+        /// The oldest shader model with DXIL; a driver below it needs DXBC shaders.
+        constexpr D3D_SHADER_MODEL kFirstDxilShaderModel = D3D_SHADER_MODEL_6_0;
 
 
         /// Performs the check feature operation for `D3D12` using the supplied arguments.
@@ -137,7 +153,10 @@ namespace SFT::D3D12 {
         /// @return Returns the value produced by the operation.
         /// @note This function does not throw exceptions.
         [[nodiscard]] D3D_SHADER_MODEL highest_shader_model(ID3D12Device *device) noexcept {
+            // 6.10 is asked for first: a runtime that predates it (the operating system's, without the Agility SDK) answers E_INVALIDARG and the
+            // loop moves on, so this is safe everywhere.
             constexpr D3D_SHADER_MODEL candidates[] = {
+                D3D_SHADER_MODEL_6_10,
                 D3D_SHADER_MODEL_6_9,
                 D3D_SHADER_MODEL_6_8,
                 D3D_SHADER_MODEL_6_7,
@@ -155,7 +174,8 @@ namespace SFT::D3D12 {
                     return data.HighestShaderModel;
                 }
             }
-            return D3D_SHADER_MODEL_6_0;
+            // Nothing from 6.0 up answered: the driver predates DXIL (or the query itself is unavailable on this Windows).
+            return D3D_SHADER_MODEL_5_1;
         }
 
         /// Builds a comma-separated, human-readable summary of a feature set, mirroring
@@ -254,7 +274,6 @@ namespace SFT::D3D12 {
                  rhi::Feature::SeparateDepthStencilLayouts,
                  rhi::Feature::BufferDeviceAddress,
                  rhi::Feature::CopyCommands2,
-                 rhi::Feature::ExtendedDynamicState,
                  rhi::Feature::AsyncCompute,
                  rhi::Feature::AsyncTransfer,
                  rhi::Feature::SwapchainColorspace,
@@ -738,15 +757,21 @@ namespace SFT::D3D12 {
 
 
             ComPtr<ID3D12Device> device;
-            if (FAILED(D3D12CreateDevice(adapter.Get(), minimum_feature_level, IID_PPV_ARGS(&device)))) {
+            if (FAILED(create_d3d12_device(adapter.Get(), minimum_feature_level, IID_PPV_ARGS(&device)))) {
                 continue;
             }
-            // Every shader of the renderer is compiled for Shader Model 6.6; an adapter whose driver stops short of it would be offered and then
-            // fail every pipeline it is asked to build. Other APIs (Vulkan, WebGPU) remain available for it.
-            if (const D3D_SHADER_MODEL model = highest_shader_model(device.Get()); model < D3D_SHADER_MODEL_6_6) {
-                Foundation::log_warn("D3D12: skipping '{}': its driver supports {} and the renderer needs Shader Model 6.6.",
-                                     narrow(desc.Description), shader_model_name(model));
+            // The renderer's shaders are compiled for Shader Model 6.6 where the driver has it and for the highest model it reports otherwise,
+            // down to 6.0 (the first DXIL). Only a driver below that is skipped; other APIs (Vulkan, WebGPU) remain available for it.
+            const D3D_SHADER_MODEL highest_model = highest_shader_model(device.Get());
+            if (highest_model < kMinimumShaderModel) {
+                Foundation::log_warn("D3D12: skipping '{}': its driver supports {} and the renderer needs {} or newer.",
+                                     narrow(desc.Description), shader_model_name(highest_model), shader_model_name(kMinimumShaderModel));
                 continue;
+            }
+            if (highest_model < kPreferredShaderModel) {
+                Foundation::log_info("D3D12: '{}' supports {}; its shaders will be compiled for that instead of {} ({}).",
+                                     narrow(desc.Description), shader_model_name(highest_model), shader_model_name(kPreferredShaderModel),
+                                     highest_model < kFirstDxilShaderModel ? "DXBC, as the driver predates DXIL" : "DXIL");
             }
 
             rhi::AdapterInfo info{};
@@ -756,6 +781,7 @@ namespace SFT::D3D12 {
             info.vendor_id = desc.VendorId;
             info.device_id = desc.DeviceId;
             info.physical_device_id = physical_device_id(desc.AdapterLuid);
+            info.shader_model = static_cast<u32>(highest_model);
 
             const bool software = (desc.Flags & DXGI_ADAPTER_FLAG3_SOFTWARE) != 0;
             D3D12_FEATURE_DATA_ARCHITECTURE1 architecture{};
@@ -799,11 +825,15 @@ namespace SFT::D3D12 {
         UINT factory_flags = 0;
         bool debug_layer_enabled = false;
 
+        // First, before anything creates a device: the embedded Agility SDK runtime (Shader Model 6.10 and newer features) is selected here
+        // when the program has not chosen a runtime itself. Failure is not an error; D3D12 then runs on the operating system's runtime.
+        (void)activate_agility_sdk();
+
         if (desc.enable_validation) {
 
 
             ComPtr<ID3D12Debug> debug;
-            if (SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(&debug)))) {
+            if (SUCCEEDED(get_d3d12_configuration_interface(CLSID_D3D12Debug, debug))) {
                 debug->EnableDebugLayer();
                 debug_layer_enabled = true;
                 factory_flags |= DXGI_CREATE_FACTORY_DEBUG;
@@ -825,7 +855,7 @@ namespace SFT::D3D12 {
 
 
             ComPtr<ID3D12DeviceRemovedExtendedDataSettings> dred;
-            if (SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(&dred)))) {
+            if (SUCCEEDED(get_d3d12_configuration_interface(CLSID_D3D12DeviceRemovedExtendedData, dred))) {
                 dred->SetAutoBreadcrumbsEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
                 dred->SetPageFaultEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
                 Foundation::log_info("D3D12: DRED auto-breadcrumbs and page-fault reporting enabled.");

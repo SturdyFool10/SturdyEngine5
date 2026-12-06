@@ -18,6 +18,21 @@ namespace SFT::Renderer {
     };
 
 
+    /// The Slang profile the renderer's DXIL shaders are compiled for, on a driver whose highest shader model is `shader_model` (encoded like
+    /// `D3D_SHADER_MODEL`: 0x6A is 6.10, as `RHI::AdapterInfo::shader_model` reports it). The newest model is used where the driver has it
+    /// (up to 6.10, which needs the Agility SDK runtime and DXC 1.10), otherwise the highest the driver supports, down to 6.0. 0 (not
+    /// reported) means 6.6.
+    [[nodiscard]] const char *dxil_profile_for_shader_model(u32 shader_model) noexcept;
+
+    /// The shader model to compile DXIL for: what the driver reports (see `dxil_profile_for_shader_model`), lowered to what the DXC in use can
+    /// compile (`Core::Slang::highest_dxil_shader_model()`, 0 when unknown, which lowers nothing).
+    [[nodiscard]] u32 effective_dxil_shader_model(u32 driver_shader_model, u32 compiler_shader_model) noexcept;
+
+    /// Whether a D3D12 driver whose highest shader model is `shader_model` (as `dxil_profile_for_shader_model` reads it) gets DXBC shaders
+    /// (Shader Model 5.1) because it predates DXIL (6.0). 0, not reported, is not that.
+    [[nodiscard]] constexpr bool shader_model_needs_dxbc(u32 shader_model) noexcept { return shader_model != 0 && shader_model < 0x60; }
+
+
     /// Performs the shader target for device operation using the supplied arguments.
     ///
     /// @param device Device used or affected by the operation.

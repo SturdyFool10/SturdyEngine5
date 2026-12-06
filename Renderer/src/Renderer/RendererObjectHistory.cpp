@@ -1,4 +1,5 @@
 #include <Foundation/Foundation.hpp>
+#include <Renderer/CullState.hpp>
 
 #include <algorithm>
 
@@ -141,6 +142,13 @@ namespace SFT::Renderer {
         RHI::Format depth_format, bool standard_depth_test, RHI::CullMode cull_mode,
         RHI::FrontFace front_face, RHI::SampleCount samples) {
         ZoneScopedN("Renderer::history_pipeline_for");
+        // Cull mode and front face are dynamic state of one pipeline where the device has it, and a variant per combination where not.
+        const bool dynamic_cull = cull_state_is_dynamic(rhi_device());
+        {
+            const CullState baked = pipeline_cull_state(dynamic_cull, CullState{cull_mode, front_face});
+            cull_mode = baked.cull_mode;
+            front_face = baked.front_face;
+        }
         if (color_formats.empty()) {
             return unexpected(object_history_error("Cannot build a history pipeline without at least one color target."));
         }
@@ -235,7 +243,7 @@ namespace SFT::Renderer {
                             : RHI::ShaderEntry{},
             .vertex_buffers = span<const RHI::VertexBufferLayout>{&vertex_layout, 1},
             .topology = RHI::PrimitiveTopology::TriangleList,
-            .rasterization = RHI::RasterizationState{.cull_mode = cull_mode, .front_face = front_face},
+            .rasterization = RHI::RasterizationState{.cull_mode = cull_mode, .front_face = front_face, .cull_state_dynamic = dynamic_cull},
             .multisample = RHI::MultisampleState{.samples = samples},
             .depth_stencil = depth_stencil,
             .color_targets = span<const RHI::ColorTargetState>{color_targets.data(), color_targets.size()},

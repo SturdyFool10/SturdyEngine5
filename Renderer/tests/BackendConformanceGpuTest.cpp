@@ -151,6 +151,12 @@ namespace {
         u32 instances = 1;
         std::optional<rhi::Viewport> viewport;
         std::optional<rhi::Rect2D> scissor;
+        /// Draw into a 4x multisampled target and resolve it into the texture that is read back.
+        bool msaa = false;
+        /// Record the draw into a render bundle and execute that, instead of drawing in the pass.
+        bool bundle = false;
+        /// Build the pipeline with `cull_state_dynamic` and set this cull state after binding it (needs Feature::ExtendedDynamicState).
+        std::optional<std::pair<rhi::CullMode, rhi::FrontFace>> dynamic_cull;
     };
 
     /// Renders the case into a kSize x kSize target and returns its bytes (4 per pixel, row 0 = top).
@@ -174,8 +180,11 @@ namespace {
         pipeline_desc.fragment = rhi::ShaderEntry{.module = program->modules[1], .entry_point = c.fragment, .stage = rhi::ShaderStage::Fragment};
         pipeline_desc.topology = rhi::PrimitiveTopology::TriangleList;
         pipeline_desc.rasterization = c.raster;
+        // A dynamic pipeline starts at the default state and is moved to the case's by set_cull_state, like the renderer does.
+        pipeline_desc.rasterization.cull_state_dynamic = c.dynamic_cull.has_value();
         pipeline_desc.depth_stencil = c.depth_state;
         pipeline_desc.color_targets = std::span<const rhi::ColorTargetState>{&color_target, 1};
+        pipeline_desc.multisample.samples = c.msaa ? rhi::SampleCount::X4 : rhi::SampleCount::X1;
         auto pipeline = h.device.create_render_pipeline(pipeline_desc);
         if (!pipeline) {
             error = "pipeline: " + pipeline.error().message;
@@ -190,6 +199,24 @@ namespace {
             return {};
         }
         auto color_view = h.device.create_texture_view(rhi::TextureViewDesc{.texture = *color, .format = c.format, .mip_level_count = 1, .array_layer_count = 1});
+        // With msaa the pass draws into this and resolves into `color`, which is what gets read back.
+        std::optional<rhi::TextureHandle> msaa_texture;
+        rhi::TextureViewHandle msaa_view{};
+        if (c.msaa) {
+            auto ms = h.device.create_texture(rhi::TextureDesc{.format = c.format, .extent = {kSize, kSize, 1}, .samples = rhi::SampleCount::X4,
+                                                               .usage = rhi::TextureUsage::ColorAttachment, .label = "conformance msaa color"});
+            if (!ms) {
+                error = "multisampled target: " + ms.error().message;
+                return {};
+            }
+            msaa_texture = *ms;
+            auto view = h.device.create_texture_view(rhi::TextureViewDesc{.texture = *ms, .format = c.format, .mip_level_count = 1, .array_layer_count = 1});
+            if (!view) {
+                error = "multisampled view";
+                return {};
+            }
+            msaa_view = *view;
+        }
         std::optional<rhi::TextureHandle> depth_texture;
         rhi::TextureViewHandle depth_view{};
         if (c.depth) {
@@ -220,6 +247,11 @@ namespace {
         std::vector<rhi::TextureBarrier> to_attach{{.texture = *color, .src_stage = rhi::PipelineStage::None, .src_access = rhi::AccessFlags::None,
                                                      .dst_stage = rhi::PipelineStage::ColorAttachmentOutput, .dst_access = rhi::AccessFlags::ColorAttachmentWrite,
                                                      .old_layout = rhi::TextureLayout::Undefined, .new_layout = rhi::TextureLayout::ColorAttachment}};
+        if (msaa_texture) {
+            to_attach.push_back({.texture = *msaa_texture, .src_stage = rhi::PipelineStage::None, .src_access = rhi::AccessFlags::None,
+                                 .dst_stage = rhi::PipelineStage::ColorAttachmentOutput, .dst_access = rhi::AccessFlags::ColorAttachmentWrite,
+                                 .old_layout = rhi::TextureLayout::Undefined, .new_layout = rhi::TextureLayout::ColorAttachment});
+        }
         if (depth_texture) {
             to_attach.push_back({.texture = *depth_texture, .src_stage = rhi::PipelineStage::None, .src_access = rhi::AccessFlags::None,
                                  .dst_stage = rhi::PipelineStage::EarlyFragmentTests | rhi::PipelineStage::LateFragmentTests,
@@ -228,7 +260,9 @@ namespace {
         }
         (*encoder)->barrier({}, {}, to_attach);
 
-        rhi::ColorAttachment attachment{.view = *color_view, .load_op = rhi::LoadOp::Clear, .store_op = rhi::StoreOp::Store, .clear_color = c.clear};
+        rhi::ColorAttachment attachment{.view = c.msaa ? msaa_view : *color_view, .resolve_view = c.msaa ? *color_view : rhi::TextureViewHandle{},
+                                        .load_op = rhi::LoadOp::Clear, .store_op = c.msaa ? rhi::StoreOp::DontCare : rhi::StoreOp::Store,
+                                        .clear_color = c.clear};
         rhi::RenderPassDesc pass_desc{};
         pass_desc.color_attachments = std::span<const rhi::ColorAttachment>{&attachment, 1};
         pass_desc.render_area = rhi::Rect2D{0, 0, kSize, kSize};
@@ -236,16 +270,46 @@ namespace {
             pass_desc.depth_stencil = rhi::DepthStencilAttachment{.view = depth_view, .depth_load_op = rhi::LoadOp::Clear,
                                                                   .depth_store_op = rhi::StoreOp::DontCare, .clear_value = {.depth = 1.0f, .stencil = 0}};
         }
+        const rhi::Viewport viewport = c.viewport.value_or(rhi::Viewport{.x = 0.0f, .y = 0.0f, .width = static_cast<f32>(kSize), .height = static_cast<f32>(kSize),
+                                                                          .min_depth = 0.0f, .max_depth = 1.0f});
+        const rhi::Rect2D scissor = c.scissor.value_or(rhi::Rect2D{0, 0, kSize, kSize});
+        const rhi::DrawArgs draw{.vertex_count = 3, .instance_count = c.instances, .first_vertex = 0, .first_instance = 0};
+        rhi::RenderBundleHandle bundle{};
+        if (c.bundle) {
+            const rhi::Format bundle_format = c.format;
+            auto recorder = h.device.create_render_bundle_encoder(rhi::RenderBundleDesc{.color_formats = std::span<const rhi::Format>{&bundle_format, 1},
+                                                                                        .samples = c.msaa ? rhi::SampleCount::X4 : rhi::SampleCount::X1});
+            if (!recorder) {
+                error = "render bundle encoder: " + recorder.error().message;
+                return {};
+            }
+            (*recorder)->set_pipeline(*pipeline);
+            if (c.dynamic_cull) (*recorder)->set_cull_state(c.dynamic_cull->first, c.dynamic_cull->second);
+            (*recorder)->set_viewport(viewport);
+            (*recorder)->set_scissor(scissor);
+            (*recorder)->draw(draw);
+            auto finished = (*recorder)->finish();
+            if (!finished) {
+                error = "render bundle finish: " + finished.error().message;
+                return {};
+            }
+            bundle = *finished;
+            pass_desc.allow_bundles = true;
+        }
         auto pass = (*encoder)->begin_render_pass(pass_desc);
         if (!pass) {
             error = "render pass: " + pass.error().message;
             return {};
         }
-        (*pass)->set_pipeline(*pipeline);
-        (*pass)->set_viewport(c.viewport.value_or(rhi::Viewport{.x = 0.0f, .y = 0.0f, .width = static_cast<f32>(kSize), .height = static_cast<f32>(kSize),
-                                                                .min_depth = 0.0f, .max_depth = 1.0f}));
-        (*pass)->set_scissor(c.scissor.value_or(rhi::Rect2D{0, 0, kSize, kSize}));
-        (*pass)->draw(rhi::DrawArgs{.vertex_count = 3, .instance_count = c.instances, .first_vertex = 0, .first_instance = 0});
+        if (c.bundle) {
+            (*pass)->execute_bundles(std::span<const rhi::RenderBundleHandle>{&bundle, 1});
+        } else {
+            (*pass)->set_pipeline(*pipeline);
+            if (c.dynamic_cull) (*pass)->set_cull_state(c.dynamic_cull->first, c.dynamic_cull->second);
+            (*pass)->set_viewport(viewport);
+            (*pass)->set_scissor(scissor);
+            (*pass)->draw(draw);
+        }
         (*pass)->end();
 
         const rhi::TextureBarrier to_copy{.texture = *color, .src_stage = rhi::PipelineStage::ColorAttachmentOutput,
@@ -265,6 +329,9 @@ namespace {
             }
         }
         h.device.destroy_buffer(*readback);
+        if (c.bundle) {
+            h.device.destroy_render_bundle(bundle);
+        }
         return pixels;
     }
 
@@ -323,6 +390,102 @@ namespace {
             const float margin = p.y - p.x;
             return std::abs(margin) < 0.2f ? 0 : (margin > 0.0f ? 1 : -1);
         }, "clip space +Y must be up with the origin top-left");
+    }
+
+    const char *kHalfScreenTriangle = R"(
+            [shader("vertex")] VOut vs(uint id : SV_VertexID) {
+                float2 p = id == 0 ? float2(-1.0, 1.0) : (id == 1 ? float2(-1.0, -1.0) : float2(1.0, 1.0));
+                VOut o; o.pos = float4(p, 0.5, 1.0); o.color = float3(1.0, 0.0, 0.0); o.uv = p; return o;
+            })";
+
+    std::optional<Failure> probe_msaa_resolve(Harness &h) {
+        // The half-screen triangle drawn into a 4x multisampled target and resolved: pixels well inside are fully red, pixels well outside black, and
+        // pixels on the diagonal edge are a blend, which only a real resolve of several samples produces.
+        RenderCase c;
+        c.msaa = true;
+        c.source = std::string{kCommon} + kHalfScreenTriangle;
+        std::string error;
+        const auto pixels = render(h, c, error);
+        if (pixels.empty()) return Failure{error};
+        if (auto failure = expect_red_mask(pixels, [](u32 x, u32 y) {
+                const glm::vec2 p = pixel_ndc(x, y);
+                const float margin = p.y - p.x;
+                return std::abs(margin) < 0.2f ? 0 : (margin > 0.0f ? 1 : -1);
+            }, "multisample resolve")) {
+            return failure;
+        }
+        bool blended = false;
+        for (u32 y = 0; y < kSize && !blended; ++y) {
+            for (u32 x = 0; x < kSize && !blended; ++x) {
+                const Pixel p = at(pixels, x, y);
+                blended = p.r > 40 && p.r < 215 && p.g < 50 && p.b < 50;
+            }
+        }
+        if (!blended) return Failure{"multisample resolve: no edge pixel is a blend of samples, so the target was not resolved from several samples"};
+        return std::nullopt;
+    }
+
+    std::optional<Failure> probe_dynamic_cull_state(Harness &h) {
+        // One pipeline whose cull mode and front face are set per draw must draw exactly what a pipeline with the same state baked in draws,
+        // for every combination, plain and recorded into a render bundle. Back and front culling of the same triangle must differ, or the
+        // comparison would pass for a backend that ignores the call.
+        if (!h.device.is_enabled(rhi::Feature::ExtendedDynamicState)) {
+            std::cout << "    (no extended dynamic state on this backend: cull state is baked into pipelines)\n";
+            return std::nullopt;
+        }
+        std::vector<u8> culled_back, culled_front;
+        for (const bool bundle : {false, true}) {
+            for (const rhi::CullMode cull : {rhi::CullMode::Back, rhi::CullMode::Front, rhi::CullMode::None}) {
+                for (const rhi::FrontFace front : {rhi::FrontFace::CounterClockwise, rhi::FrontFace::Clockwise}) {
+                    RenderCase baked;
+                    baked.bundle = bundle;
+                    baked.raster = rhi::RasterizationState{.cull_mode = cull, .front_face = front};
+                    baked.source = std::string{kCommon} + kHalfScreenTriangle;
+                    RenderCase dynamic = baked;
+                    dynamic.raster = rhi::RasterizationState{};
+                    dynamic.dynamic_cull = std::pair{cull, front};
+                    std::string error;
+                    const auto expected = render(h, baked, error);
+                    if (expected.empty()) return Failure{error};
+                    const auto actual = render(h, dynamic, error);
+                    if (actual.empty()) return Failure{error};
+                    if (actual != expected) {
+                        return Failure{std::string{"a dynamic cull state draws differently from the same state baked in (cull mode "} +
+                                       std::to_string(static_cast<int>(cull)) + ", front face " + std::to_string(static_cast<int>(front)) +
+                                       (bundle ? ", in a bundle)" : ")")};
+                    }
+                    if (!bundle && front == rhi::FrontFace::CounterClockwise) {
+                        if (cull == rhi::CullMode::Back) culled_back = actual;
+                        if (cull == rhi::CullMode::Front) culled_front = actual;
+                    }
+                }
+            }
+        }
+        if (culled_back.empty() || culled_back == culled_front) {
+            return Failure{"back and front culling of the same triangle drew the same image, so the cull state is not doing anything"};
+        }
+        return std::nullopt;
+    }
+
+    std::optional<Failure> probe_render_bundle(Harness &h) {
+        // The same triangle recorded once into a render bundle and executed inside a pass, plain and multisampled.
+        for (const bool msaa : {false, true}) {
+            RenderCase c;
+            c.bundle = true;
+            c.msaa = msaa;
+            c.source = std::string{kCommon} + kHalfScreenTriangle;
+            std::string error;
+            const auto pixels = render(h, c, error);
+            if (pixels.empty()) return Failure{error};
+            if (auto failure = expect_red_mask(pixels, [](u32 x, u32 y) {
+                    const glm::vec2 p = pixel_ndc(x, y);
+                    const float margin = p.y - p.x;
+                    return std::abs(margin) < 0.2f ? 0 : (margin > 0.0f ? 1 : -1);
+                }, msaa ? "render bundle (multisampled)" : "render bundle")) {
+                return failure;
+            }
+        }
+        return std::nullopt;
     }
 
     std::optional<Failure> probe_depth_range(Harness &h) {
@@ -970,6 +1133,9 @@ namespace {
         {"SV_Position and derivatives", probe_fragment_position_and_derivatives},
         {"sRGB render target encode", probe_srgb_target},
         {"alpha blending", probe_alpha_blend},
+        {"multisample resolve", probe_msaa_resolve},
+        {"render bundles", probe_render_bundle},
+        {"dynamic cull state", probe_dynamic_cull_state},
         {"integer semantics", probe_integer_semantics},
         {"float semantics", probe_float_semantics},
         {"dispatch ids, atomics, shared memory", probe_dispatch_ids_and_atomics},
@@ -1037,6 +1203,20 @@ int main() {
         ++ran;
         Harness harness{device, *target};
         std::cout << "[" << backend.name << "] " << device.adapter_info().name << "\n";
+        {
+            // What the backend turned on by asking for everything the hardware has (informational: a feature the hardware lacks is just absent).
+            std::string enabled;
+            for (const RHI::Feature feature : {RHI::Feature::DynamicRendering, RHI::Feature::BindlessResources, RHI::Feature::MeshShader,
+                                               RHI::Feature::SubgroupOperations, RHI::Feature::ImageCubeArray, RHI::Feature::HostQueryReset,
+                                               RHI::Feature::DrawIndirectCount, RHI::Feature::MultiDrawIndirect, RHI::Feature::IndependentBlend,
+                                               RHI::Feature::Multiview, RHI::Feature::ExtendedDynamicState, RHI::Feature::ShaderFloat16,
+                                               RHI::Feature::ShaderInt64, RHI::Feature::SampleRateShading, RHI::Feature::SwapchainMaintenance}) {
+                if (device.is_enabled(feature)) {
+                    enabled += std::string{enabled.empty() ? "" : ", "} + RHI::feature_name(feature);
+                }
+            }
+            std::cout << "  enabled fast paths: " << (enabled.empty() ? "none" : enabled) << "\n";
+        }
         for (const NamedProbe &probe : kProbes) {
             const auto failure = probe.run(harness);
             if (failure) {

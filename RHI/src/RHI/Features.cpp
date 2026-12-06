@@ -157,6 +157,58 @@ FeatureNegotiationReport negotiate_features(
 ///
 /// @return Returns the value produced by the operation.
 /// @note This function does not throw exceptions.
+FeatureSet wanted_features() noexcept {
+    return features_of({
+        // Better paradigms.
+        Feature::DynamicRendering,
+        Feature::Synchronization2,
+        Feature::TimelineSynchronization,
+        Feature::BufferDeviceAddress,
+        Feature::SeparateDepthStencilLayouts,
+        Feature::ExtendedDynamicState,
+        Feature::ExtendedDynamicState2,
+        Feature::RenderBundles,
+        // Simplicity: one descriptor table instead of a bind group per resource, plainer buffer layouts and storage images, per-target blend.
+        Feature::BindlessResources,
+        Feature::DescriptorIndexing,
+        Feature::RuntimeDescriptorArrays,
+        Feature::DescriptorBindingVariableCount,
+        Feature::DescriptorBindingPartiallyBound,
+        Feature::DescriptorBindingUpdateAfterBind,
+        Feature::NonUniformResourceIndexing,
+        Feature::SampledImageArrayNonUniformIndexing,
+        Feature::StorageImageReadWithoutFormat,
+        Feature::StorageImageWriteWithoutFormat,
+        Feature::IndependentBlend,
+        // Speed in common work.
+        Feature::MultiDrawIndirect,
+        Feature::DrawIndirectFirstInstance,
+        Feature::DrawIndirectCount,
+        Feature::SubgroupOperations,
+        Feature::TimestampQueries,
+        Feature::HostQueryReset,
+        Feature::AsyncCompute,
+        Feature::AsyncTransfer,
+        Feature::VariableRateShading,
+        Feature::PipelineFragmentShadingRate,
+        Feature::PrimitiveFragmentShadingRate,
+        Feature::AttachmentFragmentShadingRate,
+        Feature::SwapchainMaintenance,
+        Feature::PresentModeFifoLatestReady,
+        Feature::PresentId,
+        Feature::PresentWait,
+        Feature::PresentTiming,
+        // Always wanted.
+        Feature::FullDrawIndexUint32,
+        Feature::ImageCubeArray,
+        Feature::DepthClamp,
+        Feature::DepthBiasClamp,
+        Feature::DepthBoundsTest,
+        Feature::AnisotropicFiltering,
+        Feature::TextureCompressionBC,
+    });
+}
+
 FeatureSet features_of(std::initializer_list<Feature> features) noexcept {
         FeatureSet set;
         for (Feature feature : features) {

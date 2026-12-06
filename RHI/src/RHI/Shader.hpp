@@ -48,6 +48,8 @@ namespace SFT::RHI {
         Dxil,
         Msl,
         Wgsl,
+        /// Shader Model 5.1 bytecode for Direct3D 12 drivers that predate DXIL; stored in the same way as DXIL.
+        Dxbc,
     };
 
     struct ShaderModuleDesc {

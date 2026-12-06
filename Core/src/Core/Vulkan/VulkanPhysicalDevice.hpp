@@ -277,6 +277,10 @@ namespace SFT::Core::Vulkan {
         /// @return Returns `true` when the stated condition holds; otherwise returns `false`.
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
         [[nodiscard]] bool supports_extension(string_view name) const;
+        /// Whether the functionality of extension `name` is available to code running at `api_version`: the device lists the extension, or the
+        /// extension was promoted to a core version `api_version` includes (a Vulkan 1.3 device may not list `VK_KHR_dynamic_rendering`, yet
+        /// has it). Use this, not `supports_extension`, to ask "can I use this feature on the version I am running at".
+        [[nodiscard]] bool supports_extension_at(string_view name, u32 api_version) const;
 
 
         /// Performs the surface capabilities operation for `VulkanPhysicalDevice` using the supplied arguments.
@@ -321,6 +325,8 @@ namespace SFT::Core::Vulkan {
         /// @note This function does not throw exceptions.
         [[nodiscard]] optional<u32> find_queue_family_with(VkQueueFlags flags) const noexcept;
 
+        /// The device's extension list, enumerated on first use: `supports_extension` is asked dozens of times while a device is set up.
+        mutable std::optional<std::vector<VkExtensionProperties>> extension_cache_;
         VkPhysicalDevice device_ = VK_NULL_HANDLE;
         VkPhysicalDeviceProperties properties_ = {};
         VkPhysicalDeviceFeatures features_ = {};

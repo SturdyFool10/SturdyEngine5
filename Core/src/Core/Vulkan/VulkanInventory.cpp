@@ -1,5 +1,7 @@
 #include <Core/Vulkan/VulkanInventory.hpp>
 
+#include <Core/Vulkan/VulkanApiLevel.hpp>
+#include <Core/Vulkan/VulkanFeatures.hpp>
 #include <Core/Vulkan/VulkanPhysicalDevice.hpp>
 
 #include <cstring>
@@ -60,6 +62,22 @@ namespace SFT::Core::Vulkan {
                 limits_.timestamp_period_ns = properties.limits.timestampPeriod;
                 limits_.max_sampler_anisotropy =
                     device_.features().samplerAnisotropy == VK_TRUE ? properties.limits.maxSamplerAnisotropy : 0.0f;
+                // The extensions the adapter can be asked for: what the driver lists, plus what its Vulkan version made part of core (a 1.3
+                // device has dynamic rendering whether or not it lists VK_KHR_dynamic_rendering). The names listed by the driver are kept in
+                // `extension_storage_`, which must not reallocate once views point into it.
+                if (auto listed = device_.enumerate_extensions()) {
+                    extension_storage_.reserve(listed->size());
+                    for (const VkExtensionProperties &extension : *listed) {
+                        extension_storage_.emplace_back(extension.extensionName);
+                        extensions_.push_back(RHI::ExtensionId{"vulkan", extension_storage_.back(), 1});
+                    }
+                }
+                for_each_promoted_extension(resolve_vulkan_api_version(device_.api_version(), VULKAN_API_VERSION), [this](string_view name) {
+                    const bool listed = std::ranges::any_of(extensions_, [name](const RHI::ExtensionId &id) { return id.name == name; });
+                    if (!listed) {
+                        extensions_.push_back(RHI::ExtensionId{"vulkan", name, 1});
+                    }
+                });
                 queues_.push_back({.queue = RHI::QueueClass::Graphics,
                                    .capabilities = RHI::QueueCapability::Graphics | RHI::QueueCapability::Compute |
                                                    RHI::QueueCapability::Transfer,
@@ -116,6 +134,7 @@ namespace SFT::Core::Vulkan {
             RHI::FeatureSet features_{};
             RHI::FeatureProperties properties_{};
             RHI::DeviceLimits limits_{};
+            vector<std::string> extension_storage_;
             vector<RHI::ExtensionId> extensions_;
             vector<RHI::QueueInfo> queues_;
         };
@@ -147,8 +166,12 @@ namespace SFT::Core::Vulkan {
                 if (!devices)
                     return RHI::rhi_error(RHI::RhiErrorCode::OperationFailed, devices.error().message);
                 vector<unique_ptr<RHI::RhiAdapter>> adapters;
-                for (VulkanPhysicalDevice &device : *devices)
+                for (VulkanPhysicalDevice &device : *devices) {
+                    // The same floor as the backend: an adapter it cannot run is not offered.
+                    if (!vulkan_has_core(device.api_version(), VULKAN_MIN_API_VERSION))
+                        continue;
                     adapters.push_back(std::make_unique<VulkanInventoryAdapter>(std::move(device)));
+                }
                 return adapters;
             }
 

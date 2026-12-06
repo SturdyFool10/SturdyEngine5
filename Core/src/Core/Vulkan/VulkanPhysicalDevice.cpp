@@ -1,5 +1,8 @@
 #include <Core/Vulkan/VulkanPhysicalDevice.hpp>
 
+#include <Core/Vulkan/VulkanApiLevel.hpp>
+#include <Core/Vulkan/VulkanFeatures.hpp>
+
 #include <Core/Vulkan/VulkanHelpers.hpp>
 
 #include <tracy/Tracy.hpp>
@@ -418,11 +421,22 @@ void VulkanPhysicalDevice::query_features2(VkPhysicalDeviceFeatures2 &features) 
 /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
 [[nodiscard]] bool VulkanPhysicalDevice::supports_extension(string_view name) const {
             ZoneScopedN("VulkanPhysicalDevice::supports_extension");
-            auto extensions = enumerate_extensions();
-            if (!extensions) return false;
-            return std::ranges::any_of(*extensions, [&](const VkExtensionProperties &ext) {
+            if (!extension_cache_.has_value()) {
+                auto extensions = enumerate_extensions();
+                if (!extensions) return false;
+                extension_cache_ = std::move(*extensions);
+            }
+            return std::ranges::any_of(*extension_cache_, [&](const VkExtensionProperties &ext) {
                 return name == string_view{ext.extensionName};
             });
+        }
+
+/// Whether extension `name` is usable at `api_version`: listed by the device, or promoted to a core version that includes.
+[[nodiscard]] bool VulkanPhysicalDevice::supports_extension_at(string_view name, u32 api_version) const {
+            if (const u32 promoted = vulkan_extension_promoted_version(name); promoted != 0 && vulkan_has_core(api_version, promoted)) {
+                return true;
+            }
+            return supports_extension(name);
         }
 
 /// Performs the surface capabilities operation for `Vulkan` using the supplied arguments.

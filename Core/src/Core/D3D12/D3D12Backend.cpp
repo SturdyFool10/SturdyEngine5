@@ -161,6 +161,20 @@ namespace SFT::Core::D3D12 {
         if (init.features.enable_native_access_extension) {
             optional_extensions.push_back(::SFT::D3D12::D3D12NativeAccessExtension::id());
         }
+        const auto selected = std::ranges::find_if(*adapters, [&](const auto &candidate) {
+            return candidate->supported_features().contains_all(required_features) &&
+                   (init.physical_device_id.empty() || candidate->info().physical_device_id == init.physical_device_id);
+        });
+        if (selected == adapters->end()) [[unlikely]] {
+            return graphics_backend_error(GraphicsBackendErrorCode::Unsupported,
+                                          "No selected D3D12 adapter satisfies the required RHI features.");
+        }
+        RHI::RhiAdapter &adapter = **selected;
+
+        // The features that make rendering simpler, common work faster or are the better paradigm are wanted (RHI::wanted_features): each turns
+        // on where this adapter has it and is reported unavailable where it does not. Not everything the adapter can do: ray tracing, mesh
+        // shading and the like stay tied to the application asking for them.
+        optional_features |= RHI::wanted_features();
         const RHI::DeviceRequest device_request{
             .required_features = required_features,
             .optional_features = optional_features,
@@ -169,17 +183,6 @@ namespace SFT::Core::D3D12 {
             .queue_requests = {},
             .label = "SturdyEngine D3D12 device",
         };
-
-
-        const auto selected = std::ranges::find_if(*adapters, [&](const auto &candidate) {
-            return candidate->supported_features().contains_all(device_request.required_features) &&
-                   (init.physical_device_id.empty() || candidate->info().physical_device_id == init.physical_device_id);
-        });
-        if (selected == adapters->end()) [[unlikely]] {
-            return graphics_backend_error(GraphicsBackendErrorCode::Unsupported,
-                                          "No selected D3D12 adapter satisfies the required RHI features.");
-        }
-        RHI::RhiAdapter &adapter = **selected;
         auto device = adapter.create_device(device_request);
         if (!device) [[unlikely]] {
             return graphics_backend_error(to_graphics_error_code(device.error().code),

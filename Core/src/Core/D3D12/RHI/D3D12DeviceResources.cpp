@@ -763,10 +763,10 @@ namespace SFT::D3D12 {
     /// @note Normal failures are returned through the type-specific error/status state; invalid input/state and underlying backend or resource failures are reported there when detected.
     rhi::RhiExpected<rhi::ShaderModuleHandle> D3D12Device::create_shader_module(const rhi::ShaderModuleDesc &desc) {
         ZoneScopedN("D3D12Device::create_shader_module");
-        if (desc.language != rhi::ShaderLanguage::Dxil) {
+        if (desc.language != rhi::ShaderLanguage::Dxil && desc.language != rhi::ShaderLanguage::Dxbc) {
 
 
-            return unsupported("create_shader_module: the D3D12 backend requires ShaderLanguage::Dxil.");
+            return unsupported("create_shader_module: the D3D12 backend requires ShaderLanguage::Dxil (or Dxbc on a driver that predates DXIL).");
         }
         if (desc.code.empty()) {
             return invalid_argument("create_shader_module: empty shader bytecode.");

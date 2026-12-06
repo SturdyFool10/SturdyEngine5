@@ -102,6 +102,9 @@ namespace SFT::RHI {
         DeviceType device_type = DeviceType::Other;
         u32 vendor_id = 0;
         u32 device_id = 0;
+        /// The highest HLSL shader model the driver supports, encoded like `D3D_SHADER_MODEL` (0x66 is 6.6); 0 where the backend has no such
+        /// notion (everything but D3D12). The shader profile to compile for is chosen from it.
+        u32 shader_model = 0;
 
 
         string physical_device_id;

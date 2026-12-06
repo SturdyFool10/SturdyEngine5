@@ -1,7 +1,47 @@
 #include <Renderer/ShaderTarget.hpp>
 
+#include <algorithm>
+
 
 namespace SFT::Renderer {
+
+    const char *dxil_profile_for_shader_model(u32 shader_model) noexcept {
+        constexpr u32 preferred = 0x6A;
+        constexpr u32 minimum = 0x60;
+        const u32 model = shader_model == 0 ? 0x66u : std::clamp(shader_model, minimum, preferred);
+        switch (model) {
+            case 0x60:
+                return "sm_6_0";
+            case 0x61:
+                return "sm_6_1";
+            case 0x62:
+                return "sm_6_2";
+            case 0x63:
+                return "sm_6_3";
+            case 0x64:
+                return "sm_6_4";
+            case 0x65:
+                return "sm_6_5";
+            case 0x67:
+                return "sm_6_7";
+            case 0x68:
+                return "sm_6_8";
+            case 0x69:
+                return "sm_6_9";
+            case 0x6A:
+                return "sm_6_10";
+            default:
+                return "sm_6_6";
+        }
+    }
+
+    u32 effective_dxil_shader_model(u32 driver_shader_model, u32 compiler_shader_model) noexcept {
+        u32 model = driver_shader_model == 0 ? 0x66u : std::clamp(driver_shader_model, 0x60u, 0x6Au);
+        if (compiler_shader_model != 0 && model > compiler_shader_model) {
+            model = std::max(0x60u, compiler_shader_model);
+        }
+        return model;
+    }
 
     /// Performs the shader target for device operation for `Renderer` using the supplied arguments.
     ///
@@ -13,13 +53,25 @@ namespace SFT::Renderer {
     Core::RendererExpected<RendererShaderTarget> shader_target_for_device(const RHI::RhiDevice &device) {
         switch (device.backend_type()) {
             case RHI::BackendType::Vulkan:
+                // SPIR-V 1.5 is what Vulkan 1.2 (the lowest the backend runs on) accepts; newer Vulkan versions take it too, so one profile serves
+                // every device.
                 return RendererShaderTarget{
                     .slang_target = {.format = Core::Slang::ShaderTargetFormat::Spirv, .profile = "spirv_1_5"},
                     .module_language = RHI::ShaderLanguage::SpirV,
                 };
             case RHI::BackendType::D3D12:
+                // The highest shader model the driver reports, up to the 6.6 the renderer is written for (see dxil_profile_for_shader_model).
+                // A driver that stops short of 6.0 has no DXIL at all and is given Shader Model 5.1 bytecode instead.
+                if (shader_model_needs_dxbc(device.adapter_info().shader_model)) {
+                    return RendererShaderTarget{
+                        .slang_target = {.format = Core::Slang::ShaderTargetFormat::Dxbc, .profile = "sm_5_1"},
+                        .module_language = RHI::ShaderLanguage::Dxbc,
+                    };
+                }
                 return RendererShaderTarget{
-                    .slang_target = {.format = Core::Slang::ShaderTargetFormat::Dxil, .profile = "sm_6_6"},
+                    .slang_target = {.format = Core::Slang::ShaderTargetFormat::Dxil,
+                                     .profile = dxil_profile_for_shader_model(effective_dxil_shader_model(
+                                         device.adapter_info().shader_model, Core::Slang::highest_dxil_shader_model()))},
                     .module_language = RHI::ShaderLanguage::Dxil,
                 };
             case RHI::BackendType::WebGpu:
@@ -56,9 +108,17 @@ namespace SFT::Renderer {
     vector<Core::Slang::ShaderTarget> shader_compile_targets_for_device(
         const RHI::RhiDevice &device) {
         if (device.backend_type() == RHI::BackendType::D3D12) {
+            if (shader_model_needs_dxbc(device.adapter_info().shader_model)) {
+                return {
+                    {.format = Core::Slang::ShaderTargetFormat::Spirv, .profile = "spirv_1_5"},
+                    {.format = Core::Slang::ShaderTargetFormat::Dxbc, .profile = "sm_5_1"},
+                };
+            }
             return {
                 {.format = Core::Slang::ShaderTargetFormat::Spirv, .profile = "spirv_1_5"},
-                {.format = Core::Slang::ShaderTargetFormat::Dxil, .profile = "sm_6_6"},
+                {.format = Core::Slang::ShaderTargetFormat::Dxil,
+                 .profile = dxil_profile_for_shader_model(effective_dxil_shader_model(
+                     device.adapter_info().shader_model, Core::Slang::highest_dxil_shader_model()))},
             };
         }
         const auto target = shader_target_for_device(device);

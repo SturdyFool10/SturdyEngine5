@@ -167,6 +167,31 @@ namespace SFT::Core::Vulkan {
                                  candidate.score());
         }
 
+        // A GPU that cannot run the backend is not a candidate: below the version floor, or (below 1.3, where it is an extension) without
+        // synchronization2. Say so once per device, then pick among what is left, instead of choosing a GPU that is certain to fail device
+        // creation. Dynamic rendering is optional: without it passes are recorded as render passes.
+        const u32 instance_version = instance_api_version_;
+        std::erase_if(*devices_result, [instance_version](const VulkanPhysicalDevice &candidate) {
+            if (!vulkan_has_core(candidate.api_version(), VULKAN_MIN_API_VERSION)) {
+                Foundation::log_warn("Vulkan: skipping '{}': its driver supports Vulkan {} and the backend needs {} or newer.", candidate.name(),
+                                     vulkan_version_label(candidate.api_version()), vulkan_version_label(VULKAN_MIN_API_VERSION));
+                return true;
+            }
+            const u32 version = apply_api_version_override(resolve_vulkan_api_version(candidate.api_version(), instance_version));
+            if (!vulkan_has_core(version, VK_API_VERSION_1_3) && !candidate.supports_extension(VK_KHR_SYNCHRONIZATION_2_EXTENSION_NAME)) {
+                Foundation::log_warn("Vulkan: skipping '{}': it runs Vulkan {} and lacks VK_KHR_synchronization2, which the backend needs there.",
+                                     candidate.name(), vulkan_version_label(version));
+                return true;
+            }
+            return false;
+        });
+        if (devices_result->empty()) [[unlikely]] {
+            return graphics_backend_error(GraphicsBackendErrorCode::Unsupported,
+                                          std::format("No GPU can run the Vulkan backend (it needs Vulkan {} or newer with dynamic rendering and "
+                                                      "synchronization2); update the GPU driver or choose another graphics API.",
+                                                      vulkan_version_label(VULKAN_MIN_API_VERSION)));
+        }
+
         auto best = devices_result->end();
         if (!init.physical_device_id.empty()) {
             best = std::ranges::find_if(*devices_result, [&](const VulkanPhysicalDevice &candidate) {
@@ -180,11 +205,16 @@ namespace SFT::Core::Vulkan {
             best = std::ranges::max_element(*devices_result, {}, &VulkanPhysicalDevice::score);
         }
         physicalDevice = std::move(*best);
-        Foundation::log_info("Selected GPU: {} [{}] driver={} Vulkan API={}",
+        api_version_ = apply_api_version_override(resolve_vulkan_api_version(physicalDevice.api_version(), instance_api_version_));
+        Foundation::log_info("Selected GPU: {} [{}] driver={} Vulkan API={} (running at Vulkan {}: {})",
                              physicalDevice.name(),
                              physicalDevice.vendor_name(),
                              physicalDevice.driver_version_string(),
-                             physicalDevice.api_version_string());
+                             physicalDevice.api_version_string(),
+                             vulkan_version_label(api_version_),
+                             vulkan_has_core(api_version_, VK_API_VERSION_1_3)
+                                 ? "synchronization2 (and dynamic rendering, where present) from core"
+                                 : "synchronization2 (and dynamic rendering, where present) through their extensions");
 
 
         auto surface_formats_result = this->physicalDevice.surface_formats(primary_surface);
@@ -200,6 +230,32 @@ namespace SFT::Core::Vulkan {
 
         return {};
     }
+
+    namespace {
+
+        /// A core Vulkan 1.0 device feature and the RHI feature it is. Reported when the device has it, and switched on when it was negotiated.
+        struct CoreFeatureMapping {
+            RHI::Feature feature;
+            VkBool32 VkPhysicalDeviceFeatures::*member;
+        };
+
+        /// Only the core features `RHI::wanted_features()` has a use for (see there); the rest of the core feature list is left alone.
+        constexpr CoreFeatureMapping kCoreDeviceFeatures[] = {
+            {RHI::Feature::FullDrawIndexUint32, &VkPhysicalDeviceFeatures::fullDrawIndexUint32},
+            {RHI::Feature::ImageCubeArray, &VkPhysicalDeviceFeatures::imageCubeArray},
+            {RHI::Feature::IndependentBlend, &VkPhysicalDeviceFeatures::independentBlend},
+            {RHI::Feature::MultiDrawIndirect, &VkPhysicalDeviceFeatures::multiDrawIndirect},
+            {RHI::Feature::DrawIndirectFirstInstance, &VkPhysicalDeviceFeatures::drawIndirectFirstInstance},
+            {RHI::Feature::DepthClamp, &VkPhysicalDeviceFeatures::depthClamp},
+            {RHI::Feature::DepthBiasClamp, &VkPhysicalDeviceFeatures::depthBiasClamp},
+            {RHI::Feature::DepthBoundsTest, &VkPhysicalDeviceFeatures::depthBounds},
+            {RHI::Feature::AnisotropicFiltering, &VkPhysicalDeviceFeatures::samplerAnisotropy},
+            {RHI::Feature::TextureCompressionBC, &VkPhysicalDeviceFeatures::textureCompressionBC},
+            {RHI::Feature::StorageImageReadWithoutFormat, &VkPhysicalDeviceFeatures::shaderStorageImageReadWithoutFormat},
+            {RHI::Feature::StorageImageWriteWithoutFormat, &VkPhysicalDeviceFeatures::shaderStorageImageWriteWithoutFormat},
+        };
+
+    } // namespace
 
     /// Performs the discover graphics queue operation for `Vulkan` using the supplied arguments.
     ///
@@ -290,17 +346,69 @@ namespace SFT::Core::Vulkan {
             .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT,
             .pNext = &supportedAccelerationStructureFeatures,
         };
-        VkPhysicalDeviceVulkan14Features supportedFeatures14{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_4_FEATURES, .pNext = &supportedMeshFeatures};
-        VkPhysicalDeviceVulkan13Features supportedFeatures13{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES, .pNext = &supportedFeatures14};
-        VkPhysicalDeviceVulkan12Features supportedFeatures12{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, .pNext = &supportedFeatures13};
+        // Core feature structs exist only up to the version the device runs at; below it the same features come from the extension structs. A
+        // struct the device does not know would be left unfilled, which would read as "unsupported".
+        const bool core13 = vulkan_has_core(api_version_, VK_API_VERSION_1_3);
+        const bool core14 = vulkan_has_core(api_version_, VK_API_VERSION_1_4);
+        VkPhysicalDeviceVulkan14Features supportedFeatures14{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_4_FEATURES};
+        VkPhysicalDeviceVulkan13Features supportedFeatures13{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
+        VkPhysicalDeviceDynamicRenderingFeaturesKHR supportedDynamicRenderingKhr{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES_KHR};
+        VkPhysicalDeviceSynchronization2FeaturesKHR supportedSynchronization2Khr{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SYNCHRONIZATION_2_FEATURES_KHR};
+        VkPhysicalDeviceExtendedDynamicStateFeaturesEXT supportedExtendedDynamicState{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_FEATURES_EXT};
+        VkPhysicalDeviceExtendedDynamicState2FeaturesEXT supportedExtendedDynamicState2{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_2_FEATURES_EXT};
+        void *supported_chain = &supportedMeshFeatures;
+        if (core14) {
+            supportedFeatures14.pNext = supported_chain;
+            supported_chain = &supportedFeatures14;
+        }
+        if (core13) {
+            supportedFeatures13.pNext = supported_chain;
+            supported_chain = &supportedFeatures13;
+        } else {
+            if (this->physicalDevice.supports_extension(VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME)) {
+                supportedDynamicRenderingKhr.pNext = supported_chain;
+                supported_chain = &supportedDynamicRenderingKhr;
+            }
+            if (this->physicalDevice.supports_extension(VK_KHR_SYNCHRONIZATION_2_EXTENSION_NAME)) {
+                supportedSynchronization2Khr.pNext = supported_chain;
+                supported_chain = &supportedSynchronization2Khr;
+            }
+            if (this->physicalDevice.supports_extension(VK_EXT_EXTENDED_DYNAMIC_STATE_EXTENSION_NAME)) {
+                supportedExtendedDynamicState.pNext = supported_chain;
+                supported_chain = &supportedExtendedDynamicState;
+            }
+            if (this->physicalDevice.supports_extension(VK_EXT_EXTENDED_DYNAMIC_STATE_2_EXTENSION_NAME)) {
+                supportedExtendedDynamicState2.pNext = supported_chain;
+                supported_chain = &supportedExtendedDynamicState2;
+            }
+        }
+        VkPhysicalDeviceVulkan12Features supportedFeatures12{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, .pNext = supported_chain};
         VkPhysicalDeviceVulkan11Features supportedFeatures11{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES, .pNext = &supportedFeatures12};
         VkPhysicalDeviceFeatures2 supportedFeatures{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &supportedFeatures11};
         this->physicalDevice.query_features2(supportedFeatures);
 
-        if (not supportedFeatures13.dynamicRendering or not supportedFeatures13.synchronization2 or
-            not supportedFeatures12.timelineSemaphore or not supportedFeatures12.bufferDeviceAddress) [[unlikely]] {
-            return graphics_backend_error(GraphicsBackendErrorCode::InitializationFailed,
-                                          "Required Vulkan features missing: dynamicRendering, synchronization2, timelineSemaphore, and bufferDeviceAddress are all required.");
+        // Dynamic rendering and synchronization2 are core from 1.3; below that they come as the extensions they were promoted from.
+        // Synchronization2 is required; dynamic rendering is used where it exists and replaced by render passes where it does not.
+        const bool dynamic_rendering_supported =
+            !dynamic_rendering_disabled_by_environment() &&
+            (core13 ? supportedFeatures13.dynamicRendering == VK_TRUE
+                    : (this->physicalDevice.supports_extension(VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME) &&
+                       supportedDynamicRenderingKhr.dynamicRendering == VK_TRUE));
+        const bool synchronization2_supported =
+            core13 ? supportedFeatures13.synchronization2 == VK_TRUE
+                   : (this->physicalDevice.supports_extension(VK_KHR_SYNCHRONIZATION_2_EXTENSION_NAME) &&
+                      supportedSynchronization2Khr.synchronization2 == VK_TRUE);
+        if (not synchronization2_supported or not supportedFeatures12.timelineSemaphore or not supportedFeatures12.bufferDeviceAddress)
+            [[unlikely]] {
+            return graphics_backend_error(
+                GraphicsBackendErrorCode::InitializationFailed,
+                std::format("Required Vulkan features missing on this Vulkan {} device: synchronization2{}{}, timelineSemaphore, and "
+                            "bufferDeviceAddress are all required.",
+                            vulkan_version_label(api_version_),
+                            core13 ? "" : " (VK_KHR_synchronization2)", synchronization2_supported ? "" : " [missing]"));
+        }
+        if (!dynamic_rendering_supported) {
+            Foundation::log_info("Vulkan: dynamic rendering is not available on this device; the backend will record passes as render passes.");
         }
 
 
@@ -312,12 +420,14 @@ namespace SFT::Core::Vulkan {
         RHI::FeatureSet supported_rhi_features = RHI::features_of({
             RHI::Feature::TimelineSynchronization,
             RHI::Feature::Synchronization2,
-            RHI::Feature::DynamicRendering,
             RHI::Feature::ShaderDrawParameters,
 
             RHI::Feature::RenderBundles,
             RHI::Feature::BufferDeviceAddress,
         });
+        if (dynamic_rendering_supported) {
+            supported_rhi_features.set(RHI::Feature::DynamicRendering);
+        }
         // Subgroup (wave) operations are core in Vulkan 1.1 and need no feature to enable: what matters is whether compute shaders may use
         // the basic and ballot operations (wave-aggregated atomics, prefix counts), which is what the renderer's shaders ask for.
         {
@@ -336,6 +446,28 @@ namespace SFT::Core::Vulkan {
         if (supportedFeatures.features.depthBounds) {
             supported_rhi_features.set(RHI::Feature::DepthBoundsTest);
         }
+        // The core device features that are wanted (kCoreDeviceFeatures), reported as what they are. Each is only a switch on the device:
+        // enabling it costs nothing until a shader or pipeline uses it.
+        for (const CoreFeatureMapping &mapping : kCoreDeviceFeatures) {
+            if (supportedFeatures.features.*(mapping.member) == VK_TRUE) {
+                supported_rhi_features.set(mapping.feature);
+            }
+        }
+        const auto report_if = [&](RHI::Feature feature, bool supported) {
+            if (supported) {
+                supported_rhi_features.set(feature);
+            }
+        };
+        report_if(RHI::Feature::HostQueryReset, supportedFeatures12.hostQueryReset);
+        report_if(RHI::Feature::DrawIndirectCount, supportedFeatures12.drawIndirectCount);
+        report_if(RHI::Feature::SeparateDepthStencilLayouts, supportedFeatures12.separateDepthStencilLayouts);
+        if (core13) {
+            // Core since 1.3 and always usable then; below it they come from extensions, enabled further down where the device has them.
+            supported_rhi_features.set(RHI::Feature::ExtendedDynamicState).set(RHI::Feature::ExtendedDynamicState2);
+        } else {
+            report_if(RHI::Feature::ExtendedDynamicState, supportedExtendedDynamicState.extendedDynamicState);
+            report_if(RHI::Feature::ExtendedDynamicState2, supportedExtendedDynamicState2.extendedDynamicState2);
+        }
         // Core Vulkan: timestampComputeAndGraphics guarantees timestamp writes on every graphics and compute queue,
         // which is all the renderer's GPU pass timings (FrameTimings) need. Without it the feature stays off and the
         // renderer skips GPU timing, exactly as on WebGPU.
@@ -350,7 +482,8 @@ namespace SFT::Core::Vulkan {
         if (supportedFragmentShadingRateFeatures.primitiveFragmentShadingRate) {
             supported_rhi_features.set(RHI::Feature::PrimitiveFragmentShadingRate);
         }
-        if (supportedFragmentShadingRateFeatures.attachmentFragmentShadingRate) {
+        // A shading rate attachment is chained into a dynamic rendering pass; render passes would need their own subpass description for it.
+        if (supportedFragmentShadingRateFeatures.attachmentFragmentShadingRate && dynamic_rendering_supported) {
             supported_rhi_features.set(RHI::Feature::AttachmentFragmentShadingRate);
         }
         const bool supports_bindless_descriptor_heap =
@@ -528,10 +661,11 @@ namespace SFT::Core::Vulkan {
                                                 RHI::features_of({
                                                     RHI::Feature::TimelineSynchronization,
                                                     RHI::Feature::Synchronization2,
-                                                    RHI::Feature::DynamicRendering,
                                                     RHI::Feature::ShaderDrawParameters,
                                                 });
         RHI::FeatureSet optional_rhi_features = init.features.optional_rhi_features;
+        // Wanted, but a device without it is served through render passes (see VulkanRenderPassCache).
+        optional_rhi_features.set(RHI::Feature::DynamicRendering);
         if (init.features.raytracing) {
             optional_rhi_features.set(RHI::Feature::RayTracingPipeline)
                 .set(RHI::Feature::RayQuery)
@@ -652,6 +786,10 @@ namespace SFT::Core::Vulkan {
         optional_rhi_features.set(RHI::Feature::FullScreenExclusive);
 #endif
 
+        // The features that make rendering simpler, common work faster or are the better paradigm are wanted (RHI::wanted_features, which says
+        // why each is there): each turns on where the device has it and is reported unavailable where it does not, as dynamic rendering does.
+        // Not everything the device can do: ray tracing, mesh shading, video and the like are only asked for by an application that wants them.
+        optional_rhi_features |= RHI::wanted_features();
         feature_report_ = RHI::negotiate_features(supported_rhi_features, required_rhi_features, optional_rhi_features);
         if (!feature_report_.required_satisfied()) {
             return graphics_backend_error(GraphicsBackendErrorCode::Unsupported,
@@ -697,6 +835,7 @@ namespace SFT::Core::Vulkan {
             capabilities_.max_frames_in_flight = DEFAULT_FRAMES_IN_FLIGHT;
         }
 
+        const bool enable_dynamic_rendering = enabled_rhi_features.has(RHI::Feature::DynamicRendering);
         const bool enable_mesh_shader = enabled_rhi_features.has(RHI::Feature::MeshShader);
         const bool enable_task_shader = enabled_rhi_features.has(RHI::Feature::TaskShader);
         const bool enable_acceleration_structures = enabled_rhi_features.has(RHI::Feature::AccelerationStructures);
@@ -857,31 +996,79 @@ namespace SFT::Core::Vulkan {
         };
 
 
-        VkPhysicalDeviceVulkan14Features features14{
-            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_4_FEATURES,
-            .pNext = (enable_mesh_shader || enable_acceleration_structures || enable_ray_tracing_pipeline ||
-                      enable_ray_query || enable_swapchain_maintenance1 ||
-                      enable_present_mode_fifo_latest_ready || enable_fragment_shading_rate ||
-                      enable_opacity_micromap || enable_ray_tracing_invocation_reorder ||
-                      enable_any_present_timing_feature)
-                         ? &opacityMicromapFeatures
-                         : nullptr,
-        };
+        // The part of the chain that does not depend on the Vulkan version: everything the optional features above filled in.
+        void *enabled_chain = (enable_mesh_shader || enable_acceleration_structures || enable_ray_tracing_pipeline ||
+                               enable_ray_query || enable_swapchain_maintenance1 ||
+                               enable_present_mode_fifo_latest_ready || enable_fragment_shading_rate ||
+                               enable_opacity_micromap || enable_ray_tracing_invocation_reorder ||
+                               enable_any_present_timing_feature)
+                                  ? static_cast<void *>(&opacityMicromapFeatures)
+                                  : nullptr;
+        VkPhysicalDeviceVulkan14Features features14{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_4_FEATURES};
         VkPhysicalDeviceVulkan13Features features13{
             .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES,
-            .pNext = &features14,
             .synchronization2 = VK_TRUE,
+            .dynamicRendering = enable_dynamic_rendering ? VK_TRUE : VK_FALSE,
+        };
+        VkPhysicalDeviceDynamicRenderingFeaturesKHR dynamicRenderingKhr{
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES_KHR,
             .dynamicRendering = VK_TRUE,
         };
+        VkPhysicalDeviceSynchronization2FeaturesKHR synchronization2Khr{
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SYNCHRONIZATION_2_FEATURES_KHR,
+            .synchronization2 = VK_TRUE,
+        };
+        VkPhysicalDeviceExtendedDynamicStateFeaturesEXT extendedDynamicState{
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_FEATURES_EXT,
+            .extendedDynamicState = VK_TRUE,
+        };
+        VkPhysicalDeviceExtendedDynamicState2FeaturesEXT extendedDynamicState2{
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_2_FEATURES_EXT,
+            .extendedDynamicState2 = VK_TRUE,
+        };
+        // Below 1.3 the extended dynamic state commands (`vkCmdSetCullMode`, ...) are only there through their extensions; turn them on where the
+        // device has them so those wrappers keep working, and leave them off (null entry points) where it does not.
+        const bool enable_extended_dynamic_state_ext =
+            !core13 && this->physicalDevice.supports_extension(VK_EXT_EXTENDED_DYNAMIC_STATE_EXTENSION_NAME) &&
+            supportedExtendedDynamicState.extendedDynamicState == VK_TRUE;
+        const bool enable_extended_dynamic_state2_ext =
+            !core13 && this->physicalDevice.supports_extension(VK_EXT_EXTENDED_DYNAMIC_STATE_2_EXTENSION_NAME) &&
+            supportedExtendedDynamicState2.extendedDynamicState2 == VK_TRUE;
+        if (core14) {
+            features14.pNext = enabled_chain;
+            enabled_chain = &features14;
+        }
+        if (core13) {
+            features13.pNext = enabled_chain;
+            enabled_chain = &features13;
+        } else {
+            if (enable_dynamic_rendering) {
+                dynamicRenderingKhr.pNext = enabled_chain;
+                enabled_chain = &dynamicRenderingKhr;
+            }
+            synchronization2Khr.pNext = enabled_chain;
+            enabled_chain = &synchronization2Khr;
+            if (enable_extended_dynamic_state_ext) {
+                extendedDynamicState.pNext = enabled_chain;
+                enabled_chain = &extendedDynamicState;
+            }
+            if (enable_extended_dynamic_state2_ext) {
+                extendedDynamicState2.pNext = enabled_chain;
+                enabled_chain = &extendedDynamicState2;
+            }
+        }
         VkPhysicalDeviceVulkan12Features features12{
             .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
-            .pNext = &features13,
+            .pNext = enabled_chain,
             .descriptorIndexing = enable_bindless_descriptor_heap ? VK_TRUE : VK_FALSE,
             .shaderSampledImageArrayNonUniformIndexing = enable_bindless_descriptor_heap ? VK_TRUE : VK_FALSE,
             .descriptorBindingSampledImageUpdateAfterBind = enable_bindless_descriptor_heap ? VK_TRUE : VK_FALSE,
             .descriptorBindingPartiallyBound = enable_bindless_descriptor_heap ? VK_TRUE : VK_FALSE,
             .descriptorBindingVariableDescriptorCount = enable_bindless_descriptor_heap ? VK_TRUE : VK_FALSE,
             .runtimeDescriptorArray = enable_bindless_descriptor_heap ? VK_TRUE : VK_FALSE,
+            // The depth-only attachment layouts the renderer keeps depth images in (DEPTH_ATTACHMENT_OPTIMAL) are only valid with this, so it
+            // is switched on wherever the device has it, whether or not anything asked.
+            .separateDepthStencilLayouts = supportedFeatures12.separateDepthStencilLayouts,
             .timelineSemaphore = VK_TRUE,
             .bufferDeviceAddress = VK_TRUE,
         };
@@ -893,20 +1080,25 @@ namespace SFT::Core::Vulkan {
         VkPhysicalDeviceFeatures2 features{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &features11};
 
 
+        // Sampler anisotropy and BC compression have always been switched on where the device has them, whether or not they were asked for.
         if (supportedFeatures.features.samplerAnisotropy) {
             features.features.samplerAnisotropy = VK_TRUE;
         }
-
-
         if (supportedFeatures.features.textureCompressionBC) {
             features.features.textureCompressionBC = VK_TRUE;
         }
-        if (enabled_rhi_features.has(RHI::Feature::ImageCubeArray)) {
-            features.features.imageCubeArray = VK_TRUE;
+        for (const CoreFeatureMapping &mapping : kCoreDeviceFeatures) {
+            if (enabled_rhi_features.has(mapping.feature)) {
+                features.features.*(mapping.member) = VK_TRUE;
+            }
         }
-        if (enabled_rhi_features.has(RHI::Feature::DepthBoundsTest)) {
-            features.features.depthBounds = VK_TRUE;
-        }
+        const auto enable_if = [&](RHI::Feature feature, VkBool32 &field) {
+            if (enabled_rhi_features.has(feature)) {
+                field = VK_TRUE;
+            }
+        };
+        enable_if(RHI::Feature::HostQueryReset, features12.hostQueryReset);
+        enable_if(RHI::Feature::DrawIndirectCount, features12.drawIndirectCount);
 
 
         auto gfx_family = this->physicalDevice.findGraphicsQueue(primary_surface);
@@ -936,8 +1128,24 @@ namespace SFT::Core::Vulkan {
         hdr_metadata_enabled_ = false;
         vector<const char *> extensions{
             VK_KHR_SWAPCHAIN_EXTENSION_NAME,
-            VK_KHR_CALIBRATED_TIMESTAMPS_EXTENSION_NAME,
         };
+        // Older drivers have only the EXT flavour of calibrated timestamps (or none); asking for one that is absent would fail vkCreateDevice.
+        if (this->physicalDevice.supports_extension(VK_KHR_CALIBRATED_TIMESTAMPS_EXTENSION_NAME)) {
+            extensions.push_back(VK_KHR_CALIBRATED_TIMESTAMPS_EXTENSION_NAME);
+        }
+        // What 1.3 made core is requested as the extension it came from on a device that runs below it.
+        if (!core13) {
+            if (enable_dynamic_rendering) {
+                extensions.push_back(VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME);
+            }
+            extensions.push_back(VK_KHR_SYNCHRONIZATION_2_EXTENSION_NAME);
+            if (enable_extended_dynamic_state_ext) {
+                extensions.push_back(VK_EXT_EXTENDED_DYNAMIC_STATE_EXTENSION_NAME);
+            }
+            if (enable_extended_dynamic_state2_ext) {
+                extensions.push_back(VK_EXT_EXTENDED_DYNAMIC_STATE_2_EXTENSION_NAME);
+            }
+        }
         if (enable_mesh_shader) {
             extensions.push_back(VK_EXT_MESH_SHADER_EXTENSION_NAME);
         }
@@ -1066,6 +1274,7 @@ namespace SFT::Core::Vulkan {
             .video_decode_queue_count = preferred_lane_count(this->physicalDevice, video_decode_family),
             .video_encode_queue_count = preferred_lane_count(this->physicalDevice, video_encode_family),
             .extensions = extensions,
+            .api_version = api_version_,
             .features_pnext = &features,
         };
 
@@ -1131,7 +1340,7 @@ namespace SFT::Core::Vulkan {
             .physical_device = this->physicalDevice.vk_handle(),
             .device = this->logicalDevice.vk_handle(),
             .instance = this->vulkan_instance,
-            .api_version = VULKAN_API_VERSION,
+            .api_version = api_version_,
             .flags = VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT | vma_extension_flags_,
         };
 

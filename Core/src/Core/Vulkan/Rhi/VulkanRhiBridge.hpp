@@ -36,6 +36,7 @@
 #include <Core/Vulkan/Rhi/VulkanRhiBridgeComposition.hpp>
 #include <Core/Vulkan/Rhi/VulkanRhiBridgeFullScreenExclusive.hpp>
 #include <Core/Vulkan/VulkanQueryPool.hpp>
+#include <Core/Vulkan/VulkanRenderPasses.hpp>
 #include <Core/Vulkan/VulkanQueue.hpp>
 #include <Core/Vulkan/Rhi/VulkanRhiResourcePool.hpp>
 #include <Core/Vulkan/VulkanSampler.hpp>
@@ -632,6 +633,7 @@ namespace SFT::Core::Vulkan {
         struct TextureRecord {
             VulkanImage image;
             rhi::Format format = rhi::Format::Undefined;
+            VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT;
         };
 
 
@@ -657,6 +659,11 @@ namespace SFT::Core::Vulkan {
         struct PipelineRecord {
             VulkanPipeline pipeline;
             rhi::PipelineLayoutHandle layout{};
+            /// `RasterizationState::cull_state_dynamic`: cull mode and front face are dynamic state of this pipeline, which binding it resets to
+            /// the two values it was created with (so every draw is valid even if the caller never sets them).
+            bool cull_state_dynamic = false;
+            VkCullModeFlags default_cull_mode = VK_CULL_MODE_NONE;
+            VkFrontFace default_front_face = VK_FRONT_FACE_COUNTER_CLOCKWISE;
         };
 
         struct CommandBufferRecord {
@@ -947,6 +954,10 @@ namespace SFT::Core::Vulkan {
         rhi::DeviceLimits limits_{};
         rhi::FeatureNegotiationReport feature_report_{};
         rhi::FeatureSet enabled_features_{};
+        /// Whether passes are recorded with dynamic rendering (`Feature::DynamicRendering`). Without it they are render passes and framebuffers,
+        /// which `render_pass_cache_` creates; it is declared before the pools so the views that framebuffers refer to go first.
+        bool dynamic_rendering_ = true;
+        VulkanRenderPassCache render_pass_cache_;
         rhi::FeatureProperties feature_properties_{};
         vector<rhi::QueueInfo> queue_infos_{};
         vector<rhi::ExtensionId> enabled_extensions_{};

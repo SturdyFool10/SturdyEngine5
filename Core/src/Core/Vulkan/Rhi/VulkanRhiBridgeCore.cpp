@@ -174,6 +174,11 @@ namespace SFT::Core::Vulkan {
         ZoneScopedN("VulkanRhiDeviceBridge::VulkanRhiDeviceBridge");
         compute_queue_ = compute_queue;
         transfer_queue_ = transfer_queue;
+        dynamic_rendering_ = enabled_features_.has(rhi::Feature::DynamicRendering);
+        if (!dynamic_rendering_) {
+            render_pass_cache_.init(logical_device_->vk_handle());
+            Foundation::log_info("Vulkan: dynamic rendering is not available on this device; passes use render passes and framebuffers.");
+        }
         if (hdr_swapchain_colorspace_enabled_) {
             enabled_extensions_.push_back(rhi::ExtensionId{"vulkan", "VK_EXT_swapchain_colorspace", 1});
         }

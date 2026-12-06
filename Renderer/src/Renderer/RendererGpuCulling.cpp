@@ -1,4 +1,5 @@
 #include <Foundation/Foundation.hpp>
+#include <Renderer/CullState.hpp>
 
 #include <Renderer/ShaderTarget.hpp>
 
@@ -263,6 +264,13 @@ namespace SFT::Renderer {
         RHI::Format depth_format, RHI::CullMode cull_mode, RHI::FrontFace front_face,
         RHI::SampleCount samples) {
         ZoneScopedN("Renderer::instanced_pipeline_for");
+        // Cull mode and front face are dynamic state of one pipeline where the device has it, and a variant per combination where not.
+        const bool dynamic_cull = cull_state_is_dynamic(rhi_device());
+        {
+            const CullState baked = pipeline_cull_state(dynamic_cull, CullState{cull_mode, front_face});
+            cull_mode = baked.cull_mode;
+            front_face = baked.front_face;
+        }
         if (color_formats.empty()) {
             return unexpected(instance_cull_error("Cannot build an instanced pipeline without at least one color target."));
         }
@@ -349,7 +357,7 @@ namespace SFT::Renderer {
                             : RHI::ShaderEntry{},
             .vertex_buffers = span<const RHI::VertexBufferLayout>{&vertex_layout, 1},
             .topology = RHI::PrimitiveTopology::TriangleList,
-            .rasterization = RHI::RasterizationState{.cull_mode = cull_mode, .front_face = front_face},
+            .rasterization = RHI::RasterizationState{.cull_mode = cull_mode, .front_face = front_face, .cull_state_dynamic = dynamic_cull},
             .multisample = RHI::MultisampleState{.samples = samples},
             .depth_stencil = depth_stencil,
             .color_targets = span<const RHI::ColorTargetState>{color_targets.data(), color_targets.size()},
@@ -626,6 +634,8 @@ namespace SFT::Renderer {
         const u64 alignment = std::max<u64>(device->limits().min_storage_buffer_offset_alignment, sizeof(u32));
         u64 compacted_byte_offset = 0;
         RHI::RenderPipelineHandle bound_pipeline{};
+        CullStateBinding cull_binding;
+        const bool dynamic_cull = cull_state_is_dynamic(device);
         for (usize i = 0; i < batches.size(); ++i) {
             const InstancedBatch &batch = batches[i];
             MaterialInstanceResource *material_resource = material_instance(batch.material);
@@ -644,7 +654,9 @@ namespace SFT::Renderer {
             if (!(bound_pipeline == *pipeline)) {
                 pass.set_pipeline(*pipeline);
                 bound_pipeline = *pipeline;
+                cull_binding.pipeline_changed();
             }
+            bind_cull_state(pass, cull_binding, dynamic_cull, CullState{batch.cull_mode, batch.front_face});
 
             const u32 frame_slot = material_resource->frames.empty()
                                         ? 0u

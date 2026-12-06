@@ -1,4 +1,5 @@
 #include <Foundation/Foundation.hpp>
+#include <Renderer/CullState.hpp>
 
 #pragma region Imports
 #if defined(__clang__)
@@ -374,6 +375,13 @@ namespace SFT::Renderer {
         bool depth_only, bool shadow_map, f32 depth_bias, f32 slope_bias, RHI::CullMode cull_mode,
         RHI::FrontFace front_face, RHI::SampleCount samples) {
         ZoneScopedN("Renderer::displacement_mesh_pipeline_for");
+        // Cull mode and front face are dynamic state of one pipeline where the device has it, and a variant per combination where not.
+        const bool dynamic_cull = cull_state_is_dynamic(rhi_device());
+        {
+            const CullState baked = pipeline_cull_state(dynamic_cull, CullState{cull_mode, front_face});
+            cull_mode = baked.cull_mode;
+            front_face = baked.front_face;
+        }
         if (Core::RendererResult built = ensure_displacement_mesh_built(tmpl); !built.has_value()) {
             return unexpected(built.error());
         }
@@ -436,9 +444,9 @@ namespace SFT::Renderer {
                                    : RHI::ShaderEntry{})
                             : RHI::ShaderEntry{.module = state.fragment_module, .entry_point = "fragmentMain", .stage = RHI::ShaderStage::Fragment},
             .rasterization = shadow_map
-                ? RHI::RasterizationState{.cull_mode = cull_mode, .front_face = front_face,
+                ? RHI::RasterizationState{.cull_mode = cull_mode, .front_face = front_face, .cull_state_dynamic = dynamic_cull,
                                           .depth_bias_constant = depth_bias, .depth_bias_slope_scale = slope_bias}
-                : RHI::RasterizationState{.cull_mode = cull_mode, .front_face = front_face},
+                : RHI::RasterizationState{.cull_mode = cull_mode, .front_face = front_face, .cull_state_dynamic = dynamic_cull},
             .multisample = RHI::MultisampleState{.samples = samples},
             .depth_stencil = depth_stencil,
             .color_targets = span<const RHI::ColorTargetState>{color_targets.data(), color_targets.size()},
@@ -569,12 +577,14 @@ namespace SFT::Renderer {
         if (!(binding_state.pipeline == setup->pipeline)) {
             pass.set_pipeline(setup->pipeline);
             binding_state.pipeline = setup->pipeline;
+            binding_state.cull.pipeline_changed();
             // A different pipeline layout (no push constants, extra set 1) disturbs the sets a vertex
             // pipeline left bound; force them to be rebound by whoever draws next.
             binding_state.material = {};
             binding_state.material_frame_slot = ~0u;
             binding_state.bound_object_history_group = {};
         }
+        bind_cull_state(pass, binding_state.cull, cull_state_is_dynamic(device), CullState{item.cull_mode, item.front_face});
 
         const u32 frame_slot = material.frames.empty() ? 0u : static_cast<u32>(frame_index % material.frames.size());
         if (!material.frames.empty() &&

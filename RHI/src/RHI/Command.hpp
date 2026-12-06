@@ -261,6 +261,14 @@ namespace SFT::RHI {
         /// @note Concrete implementations define backend-specific failure details and must honor this declaration's result/error contract.
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
         virtual void set_blend_constant(const ClearColor &color) = 0;
+
+        /// Sets the cull mode and front face for the draws that follow, on a pipeline created with `RasterizationState::cull_state_dynamic`
+        /// (Feature::ExtendedDynamicState); binding such a pipeline starts it at the values it was created with. Backends without the feature
+        /// never see a pipeline with the flag, and ignore the call.
+        virtual void set_cull_state(CullMode cull_mode, FrontFace front_face) {
+            (void)cull_mode;
+            (void)front_face;
+        }
         /// Sets the stencil reference for this `RenderPassEncoder`.
         ///
         /// @param reference `reference` value used by the operation.
@@ -526,6 +534,14 @@ namespace SFT::RHI {
         /// @note Concrete implementations define backend-specific failure details and must honor this declaration's result/error contract.
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
         virtual void set_blend_constant(const ClearColor &color) = 0;
+
+        /// Sets the cull mode and front face for the draws that follow, on a pipeline created with `RasterizationState::cull_state_dynamic`
+        /// (Feature::ExtendedDynamicState); binding such a pipeline starts it at the values it was created with. Backends without the feature
+        /// never see a pipeline with the flag, and ignore the call.
+        virtual void set_cull_state(CullMode cull_mode, FrontFace front_face) {
+            (void)cull_mode;
+            (void)front_face;
+        }
         /// Sets the stencil reference for this `RenderBundleEncoder`.
         ///
         /// @param reference `reference` value used by the operation.

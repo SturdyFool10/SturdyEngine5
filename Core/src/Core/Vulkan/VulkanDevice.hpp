@@ -48,6 +48,8 @@ namespace SFT::Core::Vulkan {
             u32 video_decode_queue_count = 1;
             u32 video_encode_queue_count = 1;
             span<const char *> extensions{};
+            /// The Vulkan version the device runs at (`resolve_vulkan_api_version`); below 1.3 the promoted core entry points are bound to their extensions.
+            u32 api_version = VK_API_VERSION_1_4;
 
 
             const void *features_pnext = nullptr;

@@ -88,6 +88,8 @@ pub enum TargetFormat {
     Glsl,
     Metal,
     Wgsl,
+    /// Shader Model 5.1 bytecode for Direct3D 12 drivers that predate DXIL.
+    Dxbc,
 }
 
 impl TargetFormat {
@@ -98,6 +100,7 @@ impl TargetFormat {
             3 => Self::Glsl,
             4 => Self::Metal,
             5 => Self::Wgsl,
+            6 => Self::Dxbc,
             _ => Self::Spirv,
         }
     }

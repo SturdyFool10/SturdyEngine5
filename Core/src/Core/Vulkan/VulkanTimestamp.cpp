@@ -47,6 +47,10 @@ RendererExpected<CalibratedClocks> get_calibrated_clocks(
         };
         u64 timestamps[2]{};
         u64 max_deviation = 0;
+        // The extension is requested only where the driver has it; without it there is nothing to call.
+        if (vkGetCalibratedTimestampsKHR == nullptr)
+            return graphics_backend_error(GraphicsBackendErrorCode::Unsupported,
+                                  "VK_KHR_calibrated_timestamps is not available on this device.");
         if (vkGetCalibratedTimestampsKHR(device, 2, infos, timestamps, &max_deviation) != VK_SUCCESS)
             return graphics_backend_error(GraphicsBackendErrorCode::OperationFailed,
                                   "vkGetCalibratedTimestampsKHR failed.");

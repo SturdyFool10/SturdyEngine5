@@ -60,6 +60,11 @@ namespace SFT::RHI {
         // VK_EXT_conservative_rasterization underestimate mode is deliberately not surfaced here to
         // keep this one flag meaningful on both backends.
         bool conservative_rasterization_enable = false; // declared beside depth_clamp_enable so the two bools share one padding slot
+        // Requires Feature::ExtendedDynamicState. Makes `cull_mode` and `front_face` above only the state the pipeline starts with: binding the
+        // pipeline sets them, and `RenderPassEncoder::set_cull_state` / `RenderBundleEncoder::set_cull_state` change them for the draws that
+        // follow. One such pipeline then serves every cull mode and winding, instead of one pipeline per combination. A pipeline without this
+        // flag has them baked in and ignores set_cull_state.
+        bool cull_state_dynamic = false;
         // Constant/slope-scaled depth bias — the usual shadow-map peter-panning knobs. All zero
         // disables bias.
         f32 depth_bias_constant = 0.0f;

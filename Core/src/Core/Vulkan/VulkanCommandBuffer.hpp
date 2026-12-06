@@ -213,6 +213,11 @@ namespace SFT::Core::Vulkan {
         /// @note This function does not throw exceptions.
         void end_rendering() const noexcept;
 
+        /// Begins a render pass (devices without dynamic rendering). `contents` says whether the pass is recorded inline or from secondary buffers.
+        void begin_render_pass(const VkRenderPassBeginInfo &info, VkSubpassContents contents) const noexcept;
+        /// Ends the render pass begun with `begin_render_pass`.
+        void end_render_pass() const noexcept;
+
         /// Sets the viewport for this `VulkanCommandBuffer`.
         ///
         /// @param viewport `viewport` value used by the operation.

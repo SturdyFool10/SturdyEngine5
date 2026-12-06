@@ -840,6 +840,37 @@ namespace SFT::Core::Vulkan {
         return Detail::technique_catalog.front();
     }
 
+    /// The Vulkan version that made extension `name` part of core (`VK_API_VERSION_1_3`, ...), 0 when it is not (or not known to be) promoted.
+    /// Looked up in the extension catalog above, which records the version each entry was promoted in.
+    [[nodiscard]] constexpr u32 vulkan_extension_promoted_version(string_view name) noexcept {
+        for (const FeatureVulkanExtensionList &feature : Detail::feature_catalog) {
+            for (const VulkanExtensionRequirement &extension : feature.extensions) {
+                if (string_view{extension.name} == name) {
+                    return extension.promoted_to_core;
+                }
+            }
+        }
+        return 0;
+    }
+
+    /// Calls `visit(name)` for every cataloged extension that is part of core at `api_version`: functionality a device running at that version has
+    /// whether or not its driver lists the extension.
+    template <class Visit>
+    void for_each_promoted_extension(u32 api_version, Visit &&visit) {
+        for (const FeatureVulkanExtensionList &feature : Detail::feature_catalog) {
+            for (const VulkanExtensionRequirement &extension : feature.extensions) {
+                if (extension.promoted_to_core == 0) {
+                    continue;
+                }
+                const u32 have = (VK_API_VERSION_MAJOR(api_version) << 8) | VK_API_VERSION_MINOR(api_version);
+                const u32 promoted = (VK_API_VERSION_MAJOR(extension.promoted_to_core) << 8) | VK_API_VERSION_MINOR(extension.promoted_to_core);
+                if (have >= promoted) {
+                    visit(string_view{extension.name});
+                }
+            }
+        }
+    }
+
     /// Converts the value to string representation.
     ///
     /// @param stage `stage` value used by the operation.

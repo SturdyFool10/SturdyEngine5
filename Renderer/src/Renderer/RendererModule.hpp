@@ -24,6 +24,7 @@
 #include <Core/Core.hpp>
 #include <RHI/RHI.hpp>
 #include <WindowManager/WindowManager.hpp>
+#include <Renderer/CullState.hpp>
 #include <Renderer/FrameUpload.hpp>
 #include <Renderer/Text/Text.hpp>
 #include <Renderer/AutoExposure.hpp>
@@ -1523,6 +1524,9 @@ namespace SFT::Renderer {
 
 
             RHI::BindGroupHandle bound_object_history_group{};
+
+            /// The cull state set on the recording when the bound pipeline takes it dynamically (see CullState.hpp).
+            CullStateBinding cull{};
         };
 
 

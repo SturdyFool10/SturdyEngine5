@@ -537,6 +537,12 @@ namespace SFT::Core::Vulkan {
         /// @return Returns `*this` so the operation can be chained.
         /// @note This function does not throw exceptions.
         GraphicsPipelineBuilder &set_view_mask(u32 mask) noexcept;
+        /// Builds the pipeline against a render pass instead of dynamic rendering (for devices without it). The attachment formats and sample
+        /// count set on the builder must match the pass; `VK_NULL_HANDLE` (the default) means dynamic rendering.
+        GraphicsPipelineBuilder &set_render_pass(VkRenderPass render_pass) noexcept {
+            render_pass_ = render_pass;
+            return *this;
+        }
 
 
         /// Sets the dynamic states for this `GraphicsPipelineBuilder`.
@@ -607,6 +613,7 @@ namespace SFT::Core::Vulkan {
         VkStencilOpState stencil_front_{};
         VkStencilOpState stencil_back_{};
         u32 view_mask_ = 0;
+        VkRenderPass render_pass_ = VK_NULL_HANDLE;
         VkPipelineLayout layout_ = VK_NULL_HANDLE;
         VkPipelineCreateFlags flags_ = 0;
         const void *rendering_next_ = nullptr;

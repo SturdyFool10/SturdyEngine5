@@ -302,6 +302,18 @@ void VulkanCommandBuffer::end_rendering() const noexcept {
             vkCmdEndRendering(buffer_);
         }
 
+/// Begins a render pass, for devices that have no dynamic rendering.
+void VulkanCommandBuffer::begin_render_pass(const VkRenderPassBeginInfo &info, VkSubpassContents contents) const noexcept {
+            ZoneScopedN("VulkanCommandBuffer::begin_render_pass");
+            vkCmdBeginRenderPass(buffer_, &info, contents);
+        }
+
+/// Ends the render pass begun with `begin_render_pass`.
+void VulkanCommandBuffer::end_render_pass() const noexcept {
+            ZoneScopedN("VulkanCommandBuffer::end_render_pass");
+            vkCmdEndRenderPass(buffer_);
+        }
+
 /// Sets the viewport for this `Vulkan`.
 ///
 /// @param viewport `viewport` value used by the operation.

@@ -222,6 +222,7 @@ namespace sturdy_rs::rhi {
             case ShaderLanguage::Dxil: return R::ShaderLanguage::Dxil;
             case ShaderLanguage::Msl: return R::ShaderLanguage::Msl;
             case ShaderLanguage::Wgsl: return R::ShaderLanguage::Wgsl;
+            case ShaderLanguage::Dxbc: return R::ShaderLanguage::Dxbc;
             }
             return R::ShaderLanguage::SpirV;
         }
