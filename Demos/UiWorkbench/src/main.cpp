@@ -56,6 +56,44 @@ namespace {
                     name);
             }
         }
+
+        // Benchmark override: STURDY_LATENCY = normal | low | ultra (the workbench defaults to ultra).
+        if (const char *latency = std::getenv("STURDY_LATENCY"); latency != nullptr) {
+            const std::string_view name{latency};
+            if (name == "normal") {
+                config.application.engine.features.presentation.latency = SFT::Core::LatencyMode::Normal;
+            } else if (name == "low") {
+                config.application.engine.features.presentation.latency = SFT::Core::LatencyMode::Low;
+            } else if (name == "ultra") {
+                config.application.engine.features.presentation.latency = SFT::Core::LatencyMode::Ultra;
+            }
+        }
+
+        // Benchmark/test override: STURDY_TRANSPARENT=1 starts with the transparent (premultiplied-alpha) swapchain, where the UI's
+        // backgrounds are translucent (UiWorkbench's background opacity) instead of opaque.
+        if (const char *transparent = std::getenv("STURDY_TRANSPARENT"); transparent != nullptr && std::string_view{transparent} == "1") {
+            config.application.engine.features.presentation.transparent_composition = true;
+        }
+
+        // Benchmark override: start on a particular kind of GPU, e.g. the integrated one to stand in for a cheaper machine.
+        // STURDY_GPU = integrated | discrete | lowpower | highperformance. The API still comes from STURDY_GRAPHICS_BACKEND.
+        if (const char *requested = std::getenv("STURDY_GPU"); requested != nullptr) {
+            const std::string_view name{requested};
+            SFT::Engine::DeviceRequest request{};
+            request.backend = config.application.engine.graphics_backend;
+            if (name == "integrated") {
+                request.preference = SFT::Engine::DevicePreference::IntegratedOnly;
+            } else if (name == "discrete") {
+                request.preference = SFT::Engine::DevicePreference::DiscreteOnly;
+            } else if (name == "lowpower") {
+                request.preference = SFT::Engine::DevicePreference::LowPower;
+            } else if (name == "highperformance") {
+                request.preference = SFT::Engine::DevicePreference::HighPerformance;
+            } else {
+                SFT::Foundation::log_warn("STURDY_GPU='{}' is not one of integrated, discrete, lowpower, highperformance; ignored.", name);
+            }
+            config.application.engine.device_request = request;
+        }
         return config;
     }
 

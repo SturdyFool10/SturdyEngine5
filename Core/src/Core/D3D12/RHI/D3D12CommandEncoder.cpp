@@ -1147,6 +1147,40 @@ namespace SFT::D3D12 {
         // an interval, which is the safe direction for a profiling number.
         (void)stage;
         list_->EndQuery(record->heap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, index);
+        if (record->resolved_slots != nullptr && index < record->count) {
+            written_timestamps_.push_back(WrittenTimestamp{query_set, index});
+        }
+    }
+
+    void D3D12CommandEncoder::resolve_written_timestamps() {
+        if (written_timestamps_.empty()) {
+            return;
+        }
+        std::ranges::sort(written_timestamps_, [](const WrittenTimestamp &a, const WrittenTimestamp &b) {
+            return a.query_set.value != b.query_set.value ? a.query_set.value < b.query_set.value : a.index < b.index;
+        });
+        constexpr u64 timestamp_bytes = sizeof(u64);
+        for (usize begin = 0; begin < written_timestamps_.size();) {
+            // One run: consecutive slots of one query set (a repeated slot is resolved once).
+            usize end = begin + 1;
+            u32 last = written_timestamps_[begin].index;
+            while (end < written_timestamps_.size() && written_timestamps_[end].query_set.value == written_timestamps_[begin].query_set.value &&
+                   written_timestamps_[end].index <= last + 1) {
+                last = std::max(last, written_timestamps_[end].index);
+                ++end;
+            }
+            const u32 first = written_timestamps_[begin].index;
+            QuerySetRecord *record = device_->query_sets_.find(written_timestamps_[begin].query_set);
+            if (record != nullptr && record->readback != nullptr) {
+                list_->ResolveQueryData(record->heap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, first, last - first + 1, record->readback.Get(),
+                                        timestamp_bytes * first);
+                for (u32 slot = first; slot <= last; ++slot) {
+                    record->resolved_slots[slot].store(1, std::memory_order_release);
+                }
+            }
+            begin = end;
+        }
+        written_timestamps_.clear();
     }
 
     void D3D12CommandEncoder::begin_pipeline_statistics_query(rhi::QuerySetHandle query_set, u32 index) {
@@ -1239,6 +1273,7 @@ namespace SFT::D3D12 {
             }
             return std::unexpected(*deferred_error_);
         }
+        resolve_written_timestamps();
         if (const HRESULT hr = record_.list->Close(); FAILED(hr)) {
             std::string operation = "finish (Close)";
             ComPtr<ID3D12InfoQueue> info_queue;

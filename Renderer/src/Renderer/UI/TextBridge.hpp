@@ -134,14 +134,34 @@ namespace SFT::UI {
             [[nodiscard]] friend bool operator==(const ShapeCacheKey &, const ShapeCacheKey &) = default;
         };
 
+        /// A `ShapeCacheKey` that borrows its text, for looking a shape up without copying the string: a lookup runs for every text element of
+        /// every frame and almost always hits, and copying a string longer than the small-string buffer allocates.
+        struct ShapeCacheKeyView {
+            FontId font_id = 0;
+            u16 font_size = 0;
+            u16 letter_spacing = 0;
+            std::string_view content;
+        };
+
         struct ShapeCacheKeyHash {
-            /// Invokes the callable behavior provided by `ShapeCacheKeyHash`.
+            using is_transparent = void;
+            /// Invokes the callable behavior provided by `ShapeCacheKeyHash`; the two overloads hash equal keys equally.
             ///
             /// @param key Key used to identify the requested entry.
             ///
             /// @return Returns the value produced by the operation.
             /// @note This function does not throw exceptions.
             [[nodiscard]] usize operator()(const ShapeCacheKey &key) const noexcept;
+            [[nodiscard]] usize operator()(const ShapeCacheKeyView &key) const noexcept;
+        };
+
+        struct ShapeCacheKeyEqual {
+            using is_transparent = void;
+            [[nodiscard]] bool operator()(const ShapeCacheKey &a, const ShapeCacheKey &b) const noexcept { return a == b; }
+            [[nodiscard]] bool operator()(const ShapeCacheKey &a, const ShapeCacheKeyView &b) const noexcept {
+                return a.font_id == b.font_id && a.font_size == b.font_size && a.letter_spacing == b.letter_spacing && a.content == b.content;
+            }
+            [[nodiscard]] bool operator()(const ShapeCacheKeyView &a, const ShapeCacheKey &b) const noexcept { return (*this)(b, a); }
         };
 
         /// Finds font in the available state.
@@ -167,7 +187,7 @@ namespace SFT::UI {
         bool load_default_font_ = true;
         /// Font ids already reported as missing, so a bad id logs once instead of once per label.
         std::set<FontId> reported_missing_fonts_;
-        unordered_map<ShapeCacheKey, CachedShape, ShapeCacheKeyHash> cache_;
+        unordered_map<ShapeCacheKey, CachedShape, ShapeCacheKeyHash, ShapeCacheKeyEqual> cache_;
         /// Frames begun so far; the age `CachedShape::last_used_frame` is measured against.
         u64 frame_ = 0;
     };

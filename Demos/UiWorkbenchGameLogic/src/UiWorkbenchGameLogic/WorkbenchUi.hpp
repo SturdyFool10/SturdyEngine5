@@ -232,6 +232,7 @@ namespace SFT::UiWorkbench {
         ///
         /// @return Returns shared ownership of the created object; it remains alive until the final shared owner releases it.
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
+        void build_stress_layer(UI::Context &ctx, glm::vec2 viewport);
         [[nodiscard]] Renderer::OverlayPass build_overlay_pass(
             Engine::Engine &engine,
             Surface &surface,
@@ -307,6 +308,7 @@ namespace SFT::UiWorkbench {
 
         std::unordered_set<WindowManager::WindowId> legacy_window_transparency_applied_{};
         f64 ui_background_opacity_ = 0.78;
+        u32 stress_labels_ = 0; // STURDY_UI_STRESS: see build_stress_layer
         UI::SliderState ui_background_opacity_slider_state_{};
 
 

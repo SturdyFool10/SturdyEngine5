@@ -7,6 +7,8 @@
 #include <Core/D3D12/RHI/D3D12ResourcePool.hpp>
 
 #pragma region Imports
+#include <atomic>
+#include <memory>
 #include <dcomp.h>
 #include <memory>
 #include <optional>
@@ -285,6 +287,11 @@ namespace SFT::D3D12 {
 
         ComPtr<ID3D12Resource> readback;
         u64 readback_bytes = 0;
+
+        // Timestamp slots whose results were resolved into `readback` by the command list that wrote them (see
+        // `D3D12CommandEncoder::finish`), at their own byte offset (slot * 8). Reading such a slot needs no GPU round trip, only a Map once
+        // the caller knows the work finished. Slots not flagged here go through the synchronous resolve in `get_query_set_results`.
+        std::unique_ptr<std::atomic<u8>[]> resolved_slots;
     };
 
     struct SurfaceRecord {

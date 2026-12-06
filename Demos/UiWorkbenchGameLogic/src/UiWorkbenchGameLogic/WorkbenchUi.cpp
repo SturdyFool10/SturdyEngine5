@@ -1,5 +1,6 @@
 #include <Renderer/Text/EmbeddedFont.hpp>
 #include <UiWorkbenchGameLogic/WorkbenchUi.hpp>
+#include <Foundation/PerfPhases.hpp>
 
 #if defined(STURDY_UI_WORKBENCH_HAS_GLFW)
 #include <WindowManager/Providers/GLFW/GLFW.hpp>
@@ -392,6 +393,13 @@ namespace SFT::UiWorkbench {
     /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
     WorkbenchUi::WorkbenchUi() {
         render_graph_ = Engine::RenderGraph::overlay_only();
+        if (const char *stress = std::getenv("STURDY_UI_STRESS"); stress != nullptr) {
+            stress_labels_ = static_cast<u32>(std::max(0, std::atoi(stress)));
+        }
+        // Benchmark switch: frame timings (GPU timestamp queries, their readback, CPU stage timers) are on for every overlay-only window.
+        if (const char *timings = std::getenv("STURDY_FRAME_TIMINGS"); timings != nullptr && std::string_view{timings} == "0") {
+            render_graph_.disable(Engine::RenderFeature::FrameTimings);
+        }
     }
 
     /// Destroys the `UiWorkbench` and releases resources owned by it.
@@ -833,9 +841,13 @@ namespace SFT::UiWorkbench {
 
         const glm::vec2 viewport{static_cast<f32>(frame.framebuffer_width),
                                  static_cast<f32>(frame.framebuffer_height)};
+        Foundation::PerfPhases perf{"PERFMAIN"};
+        perf.skip();
         UI::Docking::DockWorkspaceEvents dock_events =
             build_frame(engine, *surface, viewport, static_cast<f32>(frame.delta_seconds));
+        perf.mark("build_frame(declare tree)");
         handle_dock_events(engine, *surface, std::move(dock_events));
+        perf.mark("handle_dock_events");
 
 
         if (frames_to_skip_after_graphics_reconstruction_ != 0) {
@@ -848,7 +860,10 @@ namespace SFT::UiWorkbench {
         engine.window_requests().set_cursor_icon(surface->handle.window_id,
                                                  to_platform_cursor_icon(surface->context.desired_cursor()));
         auto snapshot = std::make_shared<UI::FrameSnapshot>(surface->context.finish_frame());
+        perf.skip(); // finish_frame reports its own phases
         Renderer::OverlayPass overlay = build_overlay_pass(engine, *surface, snapshot);
+        perf.mark("build_overlay_pass");
+        perf.flush();
         return Engine::RenderFrameParameters{
             .camera = {},
             .lighting = {},
@@ -856,6 +871,40 @@ namespace SFT::UiWorkbench {
             .overlay_passes = {std::move(overlay)},
             .debug_label = UString{"UiWorkbench"},
         };
+    }
+
+    /// A benchmark scene whose size is a parameter (STURDY_UI_STRESS = number of labelled cells): a viewport-sized floating grid of
+    /// translucent cells, each a quad with a text label, squeezed to stay on screen. It exists to find which parts of the UI's cost grow
+    /// with content, since the normal workbench is too small for per-frame costs under about 0.02 ms to show up, and to test that the
+    /// size-gated parallel and wide-SIMD paths pay off where they should and cost nothing where they should not.
+    void WorkbenchUi::build_stress_layer(UI::Context &ctx, glm::vec2 viewport) {
+        constexpr u32 columns = 16;
+        const u32 rows = (stress_labels_ + columns - 1) / columns;
+        const f32 row_height = std::max(1.0f, viewport.y / static_cast<f32>(rows));
+        const f32 cell_width = viewport.x / static_cast<f32>(columns);
+        UI::ElementDecl layer{};
+        layer.sizing = {UI::SizingAxis::fixed(viewport.x), UI::SizingAxis::fixed(viewport.y)};
+        layer.direction = UI::LayoutDirection::TopToBottom;
+        layer.floating.attach_to = UI::FloatingAttachTo::Root;
+        layer.floating.parent_attach_point = UI::FloatingAttachPoint::LeftTop; // the default is the parent's bottom-left: off screen
+        layer.floating.z_index = 100;
+        layer.floating.capture_pointer = false;
+        auto layer_scope = ctx.element(layer);
+        std::string label;
+        for (u32 r = 0; r < rows; ++r) {
+            UI::ElementDecl row{};
+            row.sizing = {UI::SizingAxis::fixed(viewport.x), UI::SizingAxis::fixed(row_height)};
+            row.direction = UI::LayoutDirection::LeftToRight;
+            auto row_scope = ctx.element(row);
+            for (u32 c = 0; c < columns && r * columns + c < stress_labels_; ++c) {
+                UI::ElementDecl cell{};
+                cell.sizing = {UI::SizingAxis::fixed(cell_width), UI::SizingAxis::fixed(row_height)};
+                cell.background_color = UI::Color{0.2 + 0.05 * static_cast<f64>((r + c) % 8), 0.3, 0.5, 0.12};
+                auto cell_scope = ctx.element(cell);
+                label = "cell " + std::to_string(r) + "," + std::to_string(c) + " lorem ipsum";
+                draw_text(ctx, label, text_style(font_id_, text_secondary, 10));
+            }
+        }
     }
 
     /// Builds frame.
@@ -1085,6 +1134,10 @@ namespace SFT::UiWorkbench {
             (void)UI::scroll_area(surface.context, decl->id, *decl, scrollbar_style_, surface.graphs_scroll, delta_seconds, [&](UI::Context &ctx) {
                 build_graphs_panel(surface, ctx, delta_seconds);
             });
+        }
+
+        if (stress_labels_ > 0) {
+            build_stress_layer(surface.context, viewport);
         }
 
         UI::Docking::DockWorkspaceEvents events = surface.workspace.end_frame(surface.context);

@@ -20,6 +20,7 @@
 #include <unordered_map>
 #pragma endregion
 
+#include <Foundation/PerfPhases.hpp>
 #include <Renderer/UI/UiRenderer.hpp>
 #include <Renderer/UI/UiGroupGrid.hpp>
 #include <Async/ParIter.hpp>
@@ -132,6 +133,27 @@ namespace SFT::UI {
         ///
         /// @return Returns the boolean result of the operation.
         /// @note This function does not throw exceptions.
+        /// Glyph counts from which per-glyph loops run on the worker pool. Below it the loop runs inline: handing work to another thread
+        /// costs a few microseconds each way, about what ten thousand glyphs of this work take (measured: no gain at 10k glyphs, 40% at 41k),
+        /// so a normal UI never pays for it.
+        constexpr usize kParallelGlyphThreshold = 16384;
+        constexpr usize kParallelChunk = 2048;
+
+        /// Calls `fn(begin, end)` over [0, n) in order on this thread when `n` is under `threshold`, and otherwise over disjoint chunks on
+        /// the worker pool, returning when all are done. `fn` must only write to elements of its own range.
+        template <class Fn>
+        void for_each_chunk(usize n, usize threshold, Fn &&fn) {
+            if (n < threshold) {
+                fn(usize{0}, n);
+                return;
+            }
+            const usize chunks = (n + kParallelChunk - 1) / kParallelChunk;
+            Async::par_for(chunks, [&](usize chunk) {
+                const usize begin = chunk * kParallelChunk;
+                fn(begin, std::min(n, begin + kParallelChunk));
+            });
+        }
+
         [[nodiscard]] bool overlaps_scissor(const RHI::Rect2D &scissor, glm::vec2 position, glm::vec2 size) noexcept {
             if (scissor.width == 0 || scissor.height == 0) {
                 return false;
@@ -353,55 +375,6 @@ namespace SFT::UI {
 
     } // namespace
 
-    namespace {
-        // STURDY_PERF_LOG: wall time between consecutive marks inside UiRenderer::prepare, averaged over 2000 frames and logged as PERFUI.
-        class PrepareMarks {
-          public:
-            PrepareMarks() : on_(enabled()), last_(on_ ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{}) {}
-            void mark(const char *name) {
-                if (!on_) {
-                    return;
-                }
-                const auto now = std::chrono::steady_clock::now();
-                sums()[name] += std::chrono::duration<f64, std::milli>(now - last_).count();
-                last_ = now;
-            }
-            void frame_done(u32 quads, u32 glyphs, u32 strokes) {
-                if (!on_) {
-                    return;
-                }
-                thread_local u32 frames = 0;
-                thread_local f64 quad_total = 0, glyph_total = 0, stroke_total = 0;
-                quad_total += quads;
-                glyph_total += glyphs;
-                stroke_total += strokes;
-                if (++frames >= 2000) {
-                    std::string line;
-                    for (const auto &[name, total] : sums()) {
-                        line += std::format(" {}={:.4f}", name, total / static_cast<f64>(frames));
-                    }
-                    Foundation::log_warn("PERFUI{} avg_quads={:.1f} avg_glyphs={:.1f} avg_strokes={:.1f}", line, quad_total / frames,
-                                         glyph_total / frames, stroke_total / frames);
-                    sums().clear();
-                    frames = 0;
-                    quad_total = glyph_total = stroke_total = 0;
-                }
-            }
-
-          private:
-            static bool enabled() noexcept {
-                static const bool on = std::getenv("STURDY_PERF_LOG") != nullptr;
-                return on;
-            }
-            static std::map<std::string, f64> &sums() {
-                thread_local std::map<std::string, f64> value;
-                return value;
-            }
-            bool on_;
-            std::chrono::steady_clock::time_point last_;
-        };
-    } // namespace
-
     void UiRenderer::assign_paint_groups(const FrameSnapshot &snapshot, Core::Extent2D viewport, vector<PaintEntry> &entries) {
         // The order entries were sorted into (paint order) is what has to look unchanged wherever two things overlap.
         // Work out, per entry, the rectangle it can draw into, then place each entry in the earliest group of its kind
@@ -411,7 +384,7 @@ namespace SFT::UI {
             const char *forced = std::getenv("STURDY_UI_REORDER");
             return forced == nullptr || std::string_view{forced} != "0";
         }();
-        PrepareMarks marks;
+        Foundation::PerfPhases marks{"PERFUI"};
         constexpr f32 kEdgePad = 2.0f; // anti-aliased edges reach a little past the geometry
         constexpr i32 kCell = 8;
         const i32 columns = std::max<i32>(1, (static_cast<i32>(viewport.x) + kCell - 1) / kCell);
@@ -522,6 +495,8 @@ namespace SFT::UI {
             }
         }
         marks.mark("apg_loop");
+        marks.add("n_groups", static_cast<f64>(group_count));
+        marks.add("n_entries", static_cast<f64>(entries.size()));
         std::ranges::stable_sort(entries, {}, &PaintEntry::group);
         marks.mark("apg_stable_sort");
     }
@@ -1309,7 +1284,7 @@ namespace SFT::UI {
                                              vector<Renderer::RenderGraphTextureHandle> &out_glow_bloom_outputs,
                                              Renderer::RenderGraphTextureHandle backdrop_target,
                                              vector<RHI::CommandBufferHandle> *extra_command_buffers) {
-        PrepareMarks marks;
+        Foundation::PerfPhases marks{"PERFUI"};
         auto operation_guard = operation_mutex_->lock();
         (void)operation_guard;
         marks.mark("lock");
@@ -1465,6 +1440,83 @@ namespace SFT::UI {
         std::sort(entries.begin(), entries.end(),
                  [](const PaintEntry &a, const PaintEntry &b) noexcept { return a.paint < b.paint; });
 
+        // Occlusion of plain opaque rectangles, in paint order (the grouping below keeps the relative order of anything that overlaps, so what
+        // is "later" here is later in the draw too). A plain rect that a later opaque rect covers in part is drawn as the pieces around that
+        // part; see UiOcclusion.hpp for why this is exact, and why the cuts are on whole pixels. Only a fully opaque, Normal-blend, plain rect
+        // hides anything: a translucent surface, an image, an effect group's composite (a different kind) or a rect with a blend mode never does,
+        // so a backdrop effect, which reads what is behind the overlay and not this snapshot's own earlier rects, is untouched by all of it.
+        static const bool occlusion_enabled = [] {
+            const char *forced = std::getenv("STURDY_UI_OCCLUSION");
+            return forced == nullptr || std::string_view{forced} != "0";
+        }();
+        constexpr f32 kMinOccluderArea = 4096.0f;
+        constexpr f32 kMinVictimArea = 8192.0f;
+        f64 occlusion_saved_area = 0.0;
+        vector<u8> &quad_cut = scratch.occlusion_cut;
+        quad_cut.assign(snapshot.quads_.size(), u8{0});
+        if (occlusion_enabled && !snapshot.quads_.empty()) {
+            vector<PixelRect> &holes = scratch.occluder_holes;
+            vector<PixelRect> &relevant = scratch.occlusion_scratch_holes;
+            vector<PixelRect> &pieces = scratch.occlusion_pieces;
+            scratch.occlusion_first.assign(snapshot.quads_.size(), 0u);
+            scratch.occlusion_count.assign(snapshot.quads_.size(), 0u);
+            holes.clear();
+            pieces.clear();
+            for (usize e = entries.size(); e-- > 0;) {
+                const PaintEntry &entry = entries[e];
+                if (entry.kind != PaintEntry::Kind::Quad) {
+                    continue;
+                }
+                const QuadDraw &quad = snapshot.quads_[entry.index];
+                const UiQuadInstance &inst = quad.instance;
+                if (quad.image_ref != nullptr || quad.view_override || inst.kind != 0.0f) {
+                    continue; // only plain colored rects take part
+                }
+                const PixelRect shape{inst.position.x, inst.position.y, inst.position.x + inst.size.x, inst.position.y + inst.size.y};
+                const PixelRect scissor{static_cast<f32>(quad.scissor.x), static_cast<f32>(quad.scissor.y),
+                                        static_cast<f32>(quad.scissor.x) + static_cast<f32>(quad.scissor.width),
+                                        static_cast<f32>(quad.scissor.y) + static_cast<f32>(quad.scissor.height)};
+                const f32 max_radius = std::max(std::max(inst.corner_radius.x, inst.corner_radius.y), std::max(inst.corner_radius.z, inst.corner_radius.w));
+                const f32 max_border = std::max(std::max(inst.border_width.x, inst.border_width.y), std::max(inst.border_width.z, inst.border_width.w));
+
+                // As a victim: a square-cornered, borderless rect, carved around every later hole that overlaps it.
+                if (!holes.empty() && max_radius <= 0.0f && max_border <= 0.0f && shape.area() >= kMinVictimArea) {
+                    relevant.clear();
+                    for (const PixelRect &hole : holes) {
+                        // Only the part of the hole inside this rect's own scissor matters, and only if it overlaps the rect.
+                        const PixelRect clipped{std::max(hole.x0, std::max(shape.x0, scissor.x0)), std::max(hole.y0, std::max(shape.y0, scissor.y0)),
+                                                std::min(hole.x1, std::min(shape.x1, scissor.x1)), std::min(hole.y1, std::min(shape.y1, scissor.y1))};
+                        if (!clipped.empty()) {
+                            relevant.push_back(clipped);
+                        }
+                    }
+                    if (!relevant.empty()) {
+                        const usize first = pieces.size();
+                        carve(shape, relevant, pieces);
+                        f32 kept = 0.0f;
+                        for (usize i = first; i < pieces.size(); ++i) {
+                            kept += pieces[i].area();
+                        }
+                        if (pieces.size() - first == 1 && kept >= shape.area()) {
+                            pieces.resize(first); // nothing was cut (over budget): draw it as it is
+                        } else {
+                            quad_cut[entry.index] = 1;
+                            scratch.occlusion_first[entry.index] = static_cast<u32>(first);
+                            scratch.occlusion_count[entry.index] = static_cast<u32>(pieces.size() - first);
+                            occlusion_saved_area += static_cast<f64>(shape.area() - kept);
+                        }
+                    }
+                }
+
+                // As an occluder: fully opaque, Normal blend.
+                if (quad.blend == UiQuadBlend::Normal && inst.fill_color.a >= 0.9999f && shape.area() >= kMinOccluderArea) {
+                    if (const auto hole = occluder_hole(shape, std::max(max_radius, max_border), scissor)) {
+                        holes.push_back(*hole);
+                    }
+                }
+            }
+        }
+
 
         auto &quad_instances = scratch.quad_instances;
         auto &quad_texture_views = scratch.quad_texture_views;
@@ -1516,6 +1568,23 @@ namespace SFT::UI {
                 case PaintEntry::Kind::Quad: {
                     const QuadDraw &quad = snapshot.quads_[entry.index];
                     if (!overlaps_scissor(quad.scissor, quad.instance.position, quad.instance.size)) {
+                        break;
+                    }
+                    if (quad_cut[entry.index] != 0) {
+                        // A carved plain rect: its remaining pieces, each a rect of the same color, scissor and group.
+                        const u32 first = scratch.occlusion_first[entry.index];
+                        for (u32 piece_index = 0; piece_index < scratch.occlusion_count[entry.index]; ++piece_index) {
+                            const PixelRect &piece = scratch.occlusion_pieces[first + piece_index];
+                            UiQuadInstance instance = quad.instance;
+                            instance.position = glm::vec2{piece.x0, piece.y0};
+                            instance.size = glm::vec2{piece.x1 - piece.x0, piece.y1 - piece.y0};
+                            quad_blends.push_back(quad.blend);
+                            quad_instances.push_back(instance);
+                            quad_texture_views.push_back(white_view);
+                            quad_texture_revisions.push_back(0);
+                            quad_scissors.push_back(quad.scissor);
+                            quad_groups.push_back(group_id);
+                        }
                         break;
                     }
                     RHI::TextureViewHandle view = white_view;
@@ -1708,19 +1777,21 @@ namespace SFT::UI {
         marks.mark("stroke_sector_custom_pipelines");
         if (!ordered_glyphs.empty()) {
             auto &requests = scratch.glyph_requests;
-            requests.clear();
-            requests.reserve(ordered_glyphs.size());
-            for (const Renderer::GlyphPlacement &placement : ordered_glyphs) {
-                requests.push_back(Renderer::GlyphRequest{
-                    .font_id = placement.font_id,
-                    .glyph_id = placement.glyph_id,
-                    .units_per_em = placement.units_per_em,
-                    .pixel_size = placement.pixel_size,
-                    .format = placement.format,
-                    .outline = placement.outline,
-                    .font = placement.font,
-                });
-            }
+            requests.resize(ordered_glyphs.size());
+            for_each_chunk(ordered_glyphs.size(), kParallelGlyphThreshold, [&](usize begin, usize end) {
+                for (usize i = begin; i < end; ++i) {
+                    const Renderer::GlyphPlacement &placement = ordered_glyphs[i];
+                    requests[i] = Renderer::GlyphRequest{
+                        .font_id = placement.font_id,
+                        .glyph_id = placement.glyph_id,
+                        .units_per_em = placement.units_per_em,
+                        .pixel_size = placement.pixel_size,
+                        .format = placement.format,
+                        .outline = placement.outline,
+                        .font = placement.font,
+                    };
+                }
+            });
             auto &slots = scratch.glyph_slots;
             slots.clear();
             if (auto resident = surface_resources->text_atlas.ensure_resident(
@@ -1731,13 +1802,13 @@ namespace SFT::UI {
 
             marks.mark("text_ensure_resident");
             auto &instances = scratch.glyph_instances;
-            instances.clear();
-            instances.reserve(ordered_glyphs.size());
-            for (usize i = 0; i < ordered_glyphs.size(); ++i) {
-                instances.push_back(
-                    Renderer::make_glyph_instance(ordered_glyphs[i].position, ordered_glyphs[i], slots[i],
-                                                  surface_resources->text_atlas.pixel_range()));
-            }
+            instances.resize(ordered_glyphs.size());
+            const f32 pixel_range = surface_resources->text_atlas.pixel_range();
+            for_each_chunk(ordered_glyphs.size(), kParallelGlyphThreshold, [&](usize begin, usize end) {
+                for (usize i = begin; i < end; ++i) {
+                    instances[i] = Renderer::make_glyph_instance(ordered_glyphs[i].position, ordered_glyphs[i], slots[i], pixel_range);
+                }
+            });
             if (Core::RendererResult text_prepared =
                     text_pipeline_.prepare(device, surface_resources->text_atlas, instances, slots,
                                            ordered_glyph_scissors, glyph_groups,
@@ -1748,7 +1819,27 @@ namespace SFT::UI {
         }
 
         marks.mark("text_pipeline");
-        marks.frame_done(frame_resources.quads.stats.instances, static_cast<u32>(ordered_glyphs.size()), static_cast<u32>(stroke_instances.size()));
+        if (Foundation::perf_log_enabled()) {
+            // Overdraw: total quad/glyph pixel area as a multiple of the surface, and what was drawn, for GPU-bound (integrated GPU) analysis.
+            const f64 surface_area = std::max(1.0, static_cast<f64>(viewport_extent.x) * static_cast<f64>(viewport_extent.y));
+            f64 quad_area = 0.0;
+            for (const UiQuadInstance &quad : quad_instances) {
+                quad_area += static_cast<f64>(std::max(quad.size.x, 0.0f)) * static_cast<f64>(std::max(quad.size.y, 0.0f));
+            }
+            f64 glyph_area = 0.0;
+            for (const Renderer::GlyphPlacement &glyph : ordered_glyphs) {
+                glyph_area += static_cast<f64>(glyph.size.x) * static_cast<f64>(glyph.size.y);
+            }
+            marks.add("n_quads", static_cast<f64>(quad_instances.size()));
+            marks.add("n_glyphs", static_cast<f64>(ordered_glyphs.size()));
+            marks.add("n_strokes", static_cast<f64>(stroke_instances.size()));
+            marks.add("n_quad_batches", static_cast<f64>(frame_resources.quad_batches.size()));
+            marks.add("n_text_batches", static_cast<f64>(frame_resources.text_batches.size()));
+            marks.add("overdraw_quads_x", quad_area / surface_area);
+            marks.add("occlusion_saved_px_x", occlusion_saved_area / surface_area);
+            marks.add("overdraw_glyphs_x", glyph_area / surface_area);
+        }
+        marks.flush();
         stats_ = UiRenderStats{
             .quads = frame_resources.quads.stats.instances,
             .glyphs = static_cast<u32>(ordered_glyphs.size()),

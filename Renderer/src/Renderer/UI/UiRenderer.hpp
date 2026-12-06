@@ -21,6 +21,7 @@
 #include <Renderer/UI/Context.hpp>
 #include <Renderer/UI/CustomStrokeElementPipeline.hpp>
 #include <Renderer/UI/UiCustomElementPipeline.hpp>
+#include <Renderer/UI/UiOcclusion.hpp>
 #include <Renderer/UI/UiQuadPipeline.hpp>
 #include <Renderer/UI/UiSectorPipeline.hpp>
 #include <Renderer/UI/UiStrokePipeline.hpp>
@@ -193,6 +194,14 @@ namespace SFT::UI {
         /// again. Everything in it is cleared at the start of each `prepare`; `prepare` is serialized, so one set will do.
         struct PrepareScratch {
             vector<PaintEntry> entries;
+            /// Occlusion (see UiOcclusion.hpp): the whole-pixel hole each later opaque rect leaves, the pieces a plain rect keeps around
+            /// holes, and per quad of the snapshot where its pieces are (`first`, `count`; `cut` marks quads that have been carved).
+            vector<PixelRect> occluder_holes;
+            vector<PixelRect> occlusion_scratch_holes;
+            vector<PixelRect> occlusion_pieces;
+            vector<u32> occlusion_first;
+            vector<u32> occlusion_count;
+            vector<u8> occlusion_cut;
             vector<UiQuadInstance> quad_instances;
             vector<RHI::TextureViewHandle> quad_texture_views;
             vector<u64> quad_texture_revisions;

@@ -7,6 +7,7 @@
 #pragma clang diagnostic ignored "-Wmissing-designated-field-initializers"
 #endif
 #include <algorithm>
+#include <cstring>
 #include <array>
 #include <cstddef>
 #include <expected>
@@ -87,25 +88,6 @@ namespace SFT::Renderer {
         /// @note This function does not throw exceptions.
         [[nodiscard]] bool same_rect(const RHI::Rect2D &lhs, const RHI::Rect2D &rhs) noexcept {
             return lhs.x == rhs.x && lhs.y == rhs.y && lhs.width == rhs.width && lhs.height == rhs.height;
-        }
-
-        /// Performs the same glyph instance operation for `Renderer` using the supplied arguments.
-        ///
-        /// @param lhs Left-hand operand.
-        /// @param rhs Right-hand operand.
-        ///
-        /// @return Returns the boolean result of the operation.
-        /// @note This function does not throw exceptions.
-        [[nodiscard]] bool same_glyph_instance(const GlyphInstance &lhs, const GlyphInstance &rhs) noexcept {
-            return lhs.position.x == rhs.position.x && lhs.position.y == rhs.position.y &&
-                   lhs.size.x == rhs.size.x && lhs.size.y == rhs.size.y &&
-                   lhs.uv_min.x == rhs.uv_min.x && lhs.uv_min.y == rhs.uv_min.y &&
-                   lhs.uv_max.x == rhs.uv_max.x && lhs.uv_max.y == rhs.uv_max.y &&
-                   lhs.color.x == rhs.color.x && lhs.color.y == rhs.color.y &&
-                   lhs.color.z == rhs.color.z && lhs.color.w == rhs.color.w &&
-                   lhs.rotation == rhs.rotation && lhs.format_and_slant == rhs.format_and_slant &&
-                   lhs.distance_pixel_range == rhs.distance_pixel_range &&
-                   lhs.stem_darkening_px == rhs.stem_darkening_px;
         }
 
 
@@ -373,8 +355,11 @@ namespace SFT::Renderer {
             resources.instance_capacity_bytes = new_capacity;
         }
 
+        // One byte comparison over the whole array (a GlyphInstance is sixteen packed 32-bit words): identical bytes need no upload, and any
+        // difference, even a +0/-0 or NaN pattern a float compare would call equal, only costs an upload that was not strictly needed.
+        static_assert(sizeof(GlyphInstance) == 16 * sizeof(u32), "GlyphInstance must stay tightly packed for the byte comparison");
         const bool instances_unchanged = resources.uploaded_instances.size() == instances.size() &&
-            std::ranges::equal(resources.uploaded_instances, instances, same_glyph_instance);
+            std::memcmp(resources.uploaded_instances.data(), instances.data(), instances.size() * sizeof(GlyphInstance)) == 0;
         if (!instances_unchanged) {
             const auto *bytes = reinterpret_cast<const std::byte *>(instances.data());
             if (auto written = device.write_buffer(resources.instance_buffer, 0,

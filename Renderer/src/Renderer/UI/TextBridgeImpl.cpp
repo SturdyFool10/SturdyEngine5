@@ -170,16 +170,19 @@ namespace SFT::UI {
             return nullptr;
         }
 
+        // The hit path, which is nearly every call, looks the shape up by a borrowed view of the text: no string is built for it.
+        if (auto cached = cache_.find(ShapeCacheKeyView{.font_id = style.font_id, .font_size = style.font_size,
+                                                        .letter_spacing = style.letter_spacing, .content = utf8_content});
+            cached != cache_.end()) {
+            cached->second.last_used_frame = frame_;
+            return &cached->second;
+        }
         ShapeCacheKey key{
             .font_id = style.font_id,
             .font_size = style.font_size,
             .letter_spacing = style.letter_spacing,
             .content = string{utf8_content},
         };
-        if (auto cached = cache_.find(key); cached != cache_.end()) {
-            cached->second.last_used_frame = frame_;
-            return &cached->second;
-        }
 
         const UString content{utf8_content.data(), utf8_content.size()};
         const UString features{entry->features};

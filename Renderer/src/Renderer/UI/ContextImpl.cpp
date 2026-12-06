@@ -1,7 +1,9 @@
 #include <Foundation/Foundation.hpp>
+#include <Foundation/PerfPhases.hpp>
 
 #pragma region Imports
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 
 
@@ -2351,6 +2353,22 @@ namespace SFT::UI {
         }
 
 
+        /// A small direct-mapped memo of glyph outlines for one frame's snapshot build: (font, glyph) to the outline already in the Context's
+        /// cache. Entries are checked against their key, so a collision is just a miss.
+        struct OutlineMemo {
+            struct Slot {
+                u64 font_id = 0;
+                u32 glyph_id = 0;
+                const Text::GlyphOutline *outline = nullptr;
+            };
+            static constexpr usize size = 1024;
+            std::array<Slot, size> slots{};
+            [[nodiscard]] Slot &slot_for(u64 font_id, u32 glyph_id) noexcept {
+                const u64 h = (font_id * 0x9e3779b97f4a7c15ULL) ^ (static_cast<u64>(glyph_id) * 0xc2b2ae3d27d4eb4fULL);
+                return slots[static_cast<usize>(h >> 54) & (size - 1)];
+            }
+        };
+
         /// Performs the font for glyph operation for `UI` using the supplied arguments.
         ///
         /// @param fonts `fonts` value used by the operation.
@@ -2395,6 +2413,7 @@ namespace SFT::UI {
                                      vector<PaintKey> &out_paint, const RHI::Rect2D &scissor, const PaintKey &paint,
                                      const CachedShape &shape, u16 font_size, glm::vec4 color, glm::vec2 origin,
                                      unordered_map<OutlineCacheKey, Text::GlyphOutline, OutlineCacheKeyHash> &outline_cache,
+                                     OutlineMemo &outline_memo,
                                      Text::RasterPreference raster_preference, bool synthetic_bold = false, bool synthetic_italic = false) {
             // Synthesized faces: bold thickens each glyph by about 3.5% of the size on a side (a real bold face is about 10-15% heavier in
             // stem width, which is what the two edges together add up to); italic leans about 12 degrees, like a typical oblique.
@@ -2409,6 +2428,20 @@ namespace SFT::UI {
             const f32 ascender_px = static_cast<f32>(primary_font.ascender()) * scale;
             const glm::vec2 pen{origin.x, origin.y + ascender_px};
 
+            // The same for every glyph of this text, so decided once: it used to be re-derived per glyph.
+            const Text::RasterFormat text_format = Text::select_raster_format(static_cast<f32>(font_size), raster_preference);
+            const usize glyph_total = [&shape] {
+                usize total = 0;
+                for (const Text::ShapedRun &run : shape.shaped.runs) {
+                    total += run.glyphs.size();
+                }
+                return total;
+            }();
+            // One growth step per text at most, instead of the doubling of push_back copying the whole snapshot each time.
+            out.reserve(out.size() + glyph_total);
+            out_scissors.reserve(out_scissors.size() + glyph_total);
+            out_paint.reserve(out_paint.size() + glyph_total);
+
             f32 visual_run_x = pen.x;
             for (const Text::ShapedRun &run : shape.shaped.runs) {
                 const f32 run_scale = static_cast<f32>(font_size) / static_cast<f32>(std::max(run.units_per_em, 1u));
@@ -2417,16 +2450,24 @@ namespace SFT::UI {
                     const Text::Font *glyph_font = font_for_glyph(*shape.fonts, glyph.font_id, glyph.is_color);
                     const Text::GlyphOutline *outline = nullptr;
                     if (!glyph.is_color && glyph_font != nullptr) {
-                        const OutlineCacheKey key{.font_id = glyph.font_id, .glyph_id = glyph.glyph_id};
-                        auto cached = outline_cache.find(key);
-                        if (cached == outline_cache.end()) {
-                            if (auto extracted = Text::glyph_outline(*glyph_font, glyph.glyph_id)) {
-                                cached = outline_cache.emplace(key, std::move(*extracted)).first;
-                            } else {
-                                cached = outline_cache.emplace(key, Text::GlyphOutline{}).first;
+                        // A glyph drawn once is drawn again (letters repeat, and so do labels); the frame-local memo answers those without
+                        // hashing into the big cache. The pointer is stable: the cache is never cleared or erased from while a frame is built.
+                        OutlineMemo::Slot &slot = outline_memo.slot_for(glyph.font_id, glyph.glyph_id);
+                        if (slot.outline != nullptr && slot.font_id == glyph.font_id && slot.glyph_id == glyph.glyph_id) {
+                            outline = slot.outline;
+                        } else {
+                            const OutlineCacheKey key{.font_id = glyph.font_id, .glyph_id = glyph.glyph_id};
+                            auto cached = outline_cache.find(key);
+                            if (cached == outline_cache.end()) {
+                                if (auto extracted = Text::glyph_outline(*glyph_font, glyph.glyph_id)) {
+                                    cached = outline_cache.emplace(key, std::move(*extracted)).first;
+                                } else {
+                                    cached = outline_cache.emplace(key, Text::GlyphOutline{}).first;
+                                }
                             }
+                            outline = &cached->second;
+                            slot = OutlineMemo::Slot{glyph.font_id, glyph.glyph_id, outline};
                         }
-                        outline = &cached->second;
                     }
 
                     out.push_back(Renderer::GlyphPlacement{
@@ -2437,7 +2478,7 @@ namespace SFT::UI {
                         .glyph_id = glyph.glyph_id,
                         .units_per_em = run.units_per_em,
                         .pixel_size = static_cast<f32>(font_size),
-                        .format = glyph.is_color ? Text::RasterFormat::Color : Text::select_raster_format(static_cast<f32>(font_size), raster_preference),
+                        .format = glyph.is_color ? Text::RasterFormat::Color : text_format,
                         .outline = outline,
                         .font = glyph_font,
                         .embolden_px = embolden_px,
@@ -2474,7 +2515,9 @@ namespace SFT::UI {
             .height = layout_extent_.y,
         };
 
+        Foundation::PerfPhases perf{"PERFMAIN"};
         SEClay_RenderCommandArray commands = SEClay_EndLayout();
+        perf.mark("seclay_end_layout");
         if (diagnostics_) {
             // Capacity problems were noticed part-way through the frame, when only a lower bound of the need was known; now the
             // frame is complete, put the real totals in the reports.
@@ -2603,6 +2646,7 @@ namespace SFT::UI {
             pointer_capture_id_.clear();
         }
 
+        perf.mark("bounds_scroll_bookkeeping");
         if (!build_snapshot) {
             // A layout-only pass (`discard_frame`): sizes, bounds, scroll offsets, tweens and focus are all recorded; nothing is drawn.
             return snapshot;
@@ -2622,6 +2666,16 @@ namespace SFT::UI {
         unordered_map<u32, RHI::Rect2D> ambient_scissor_by_clip_id;
         // Indices into snapshot.effect_groups_ of the effect groups open at this point of the command stream, innermost last.
         vector<i32> effect_stack;
+
+        OutlineMemo outline_memo;
+        // The snapshot's per-glyph vectors start at last frame's size (they rarely change much frame to frame) so a text-heavy frame does not
+        // regrow them from empty every time. Per thread, since a Context is driven from one thread at a time.
+        static thread_local usize glyph_reserve_hint = 0;
+        static thread_local usize quad_reserve_hint = 0;
+        snapshot.glyphs_.reserve(glyph_reserve_hint);
+        snapshot.glyph_scissors_.reserve(glyph_reserve_hint);
+        snapshot.glyph_paint_.reserve(glyph_reserve_hint);
+        snapshot.quads_.reserve(quad_reserve_hint);
 
         for (i32 i = 0; i < commands.length; ++i) {
             const SEClay_RenderCommand &command = *SEClay_RenderCommandArray_Get(&commands, i);
@@ -2724,11 +2778,11 @@ namespace SFT::UI {
                                                     *shape, data.fontSize,
                                                     glm::vec4{static_cast<f32>(shadow.r), static_cast<f32>(shadow.g), static_cast<f32>(shadow.b),
                                                               static_cast<f32>(shadow.a)},
-                                                    text_origin + extras->shadow.offset * to_pixels, outline_cache_, text_raster_preference_);
+                                                    text_origin + extras->shadow.offset * to_pixels, outline_cache_, outline_memo, text_raster_preference_);
                         }
                         append_glyph_placements(snapshot.glyphs_, snapshot.glyph_scissors_, snapshot.glyph_paint_,
                                                active_scissor, paint, *shape, data.fontSize, text_color, text_origin, outline_cache_,
-                                               text_raster_preference_, extras != nullptr && extras->synthetic_bold,
+                                               outline_memo, text_raster_preference_, extras != nullptr && extras->synthetic_bold,
                                                extras != nullptr && extras->synthetic_italic);
                         if (extras != nullptr && extras->decoration.lines != TextDecorationLine::None && shape->fonts != nullptr &&
                             shape->fonts->primary != nullptr) {
@@ -2894,10 +2948,14 @@ namespace SFT::UI {
             }
         }
 
+        glyph_reserve_hint = snapshot.glyphs_.size() + snapshot.glyphs_.size() / 16;
+        quad_reserve_hint = snapshot.quads_.size() + snapshot.quads_.size() / 16;
+        perf.mark("render_commands_to_snapshot");
         if (pixel_scale_ != 1.0f) {
             scale_snapshot_to_pixels(snapshot);
         }
 
+        perf.mark("pixel_scale");
         snapshot.effect_storage_ = std::move(effect_storage_);
         effect_storage_.clear();
         snapshot.image_storage_ = std::move(image_storage_);

@@ -350,6 +350,15 @@ namespace SFT::D3D12 {
 
         bool pass_open_ = false;
         rhi::QuerySetHandle statistics_query_set_{};
+
+        /// Timestamp slots this encoder wrote, resolved into each query set's readback buffer by `finish()`.
+        struct WrittenTimestamp {
+            rhi::QuerySetHandle query_set;
+            u32 index;
+        };
+        std::vector<WrittenTimestamp> written_timestamps_;
+        /// Appends a `ResolveQueryData` for every written timestamp slot to the command list (contiguous slots become one resolve).
+        void resolve_written_timestamps();
         u32 statistics_query_index_ = 0;
         bool finished_ = false;
         std::optional<rhi::RhiError> deferred_error_;

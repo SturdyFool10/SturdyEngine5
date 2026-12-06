@@ -10,6 +10,8 @@
   Prints the median FPS, then the engine's own per-stage averages (PERFSTAGE / PERFFEATURE / PERFUI lines in Logs/UiWorkbench.log).
 
 .PARAMETER Backend   vulkan | d3d12 | webgpu
+.PARAMETER Gpu       integrated | discrete | lowpower | highperformance (default: the engine's own choice).
+.PARAMETER Stress    Number of labelled cells of the benchmark stress layer (STURDY_UI_STRESS); 0 = the normal workbench.
 .PARAMETER Exe       Path to UiWorkbench.exe (default: the dist build).
 .PARAMETER Seconds   How long to run (default 20); the first 4 seconds are warm-up and excluded from the median.
 .PARAMETER Detail    Also print the PERFSTAGE / PERFFEATURE / PERFUI lines.
@@ -19,6 +21,8 @@
 #>
 param(
     [ValidateSet('vulkan', 'd3d12', 'webgpu')] [string] $Backend = 'vulkan',
+    [ValidateSet('', 'integrated', 'discrete', 'lowpower', 'highperformance')] [string] $Gpu = '',
+    [int] $Stress = 0,
     [string] $Exe = (Join-Path $PSScriptRoot '..\build\x86-64\win\dist\bin\UiWorkbench.exe'),
     [int] $Seconds = 20,
     [switch] $Detail
@@ -40,6 +44,8 @@ $log = Join-Path $root 'Logs\UiWorkbench.log'
 Remove-Item $log -ErrorAction SilentlyContinue
 $env:STURDY_PERF_LOG = '1'
 $env:STURDY_GRAPHICS_BACKEND = $Backend
+if ($Stress -gt 0) { $env:STURDY_UI_STRESS = "$Stress" } else { Remove-Item Env:STURDY_UI_STRESS -ErrorAction SilentlyContinue }
+if ($Gpu) { $env:STURDY_GPU = $Gpu } else { Remove-Item Env:STURDY_GPU -ErrorAction SilentlyContinue }
 
 $process = Start-Process (Resolve-Path $Exe) -PassThru -WorkingDirectory $root
 try {

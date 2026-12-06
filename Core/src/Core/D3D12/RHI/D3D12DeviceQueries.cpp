@@ -49,6 +49,12 @@ namespace SFT::D3D12 {
             return hresult_error(hr, "create_query_set (readback CreateCommittedResource)");
         }
         set_debug_name(record.readback.Get(), "Sturdy query readback");
+        if (desc.type == rhi::QueryType::Timestamp) {
+            record.resolved_slots = std::make_unique<std::atomic<u8>[]>(desc.count);
+            for (u32 slot = 0; slot < desc.count; ++slot) {
+                record.resolved_slots[slot].store(0, std::memory_order_relaxed);
+            }
+        }
 
         return query_sets_.insert(std::move(record));
     }
@@ -114,35 +120,45 @@ namespace SFT::D3D12 {
         }
 
 
-        auto command = acquire_command_buffer(rhi::QueueLane{rhi::QueueClass::Graphics, 0});
-        if (!command) {
-            return std::unexpected(command.error());
+        // Fast path: every requested timestamp slot was resolved by the command list that wrote it, so the data is already in the readback
+        // buffer and this is a Map and a copy, with no queue round trip. (The caller waits for the frame's fence first, exactly as it must
+        // before vkGetQueryPoolResults on Vulkan.)
+        bool already_resolved = record->resolved_slots != nullptr;
+        for (u32 index = first; already_resolved && index < first + count; ++index) {
+            already_resolved = record->resolved_slots[index].load(std::memory_order_acquire) != 0;
         }
-        command->list->ResolveQueryData(record->heap.Get(),
-                                        to_d3d12_query_type(record->type,
-                                                            enabled_features_.has(rhi::Feature::PreciseOcclusionQueries)),
-                                        first,
-                                        count,
-                                        record->readback.Get(),
-                                        0);
-        if (const HRESULT hr = command->list->Close(); FAILED(hr)) {
+
+        if (!already_resolved) {
+            // Slow path: record a resolve, run it, and wait for it. Results land at the slot's own offset so both paths read the same place.
+            auto command = acquire_command_buffer(rhi::QueueLane{rhi::QueueClass::Graphics, 0});
+            if (!command) {
+                return std::unexpected(command.error());
+            }
+            command->list->ResolveQueryData(record->heap.Get(),
+                                            to_d3d12_query_type(record->type,
+                                                                enabled_features_.has(rhi::Feature::PreciseOcclusionQueries)),
+                                            first,
+                                            count,
+                                            record->readback.Get(),
+                                            element_bytes * first);
+            if (const HRESULT hr = command->list->Close(); FAILED(hr)) {
+                return_command_buffer(std::move(*command));
+                return hresult_error(hr, "get_query_set_results (Close)");
+            }
+
+            const rhi::RhiResult executed = execute_and_wait(command->list.Get(), rhi::QueueClass::Graphics);
             return_command_buffer(std::move(*command));
-            return hresult_error(hr, "get_query_set_results (Close)");
-        }
-
-
-        const rhi::RhiResult executed = execute_and_wait(command->list.Get(), rhi::QueueClass::Graphics);
-        return_command_buffer(std::move(*command));
-        if (!executed) {
-            return executed;
+            if (!executed) {
+                return executed;
+            }
         }
 
         void *mapped = nullptr;
-        const CD3DX12_RANGE read_range(0, static_cast<SIZE_T>(element_bytes * count));
+        const CD3DX12_RANGE read_range(static_cast<SIZE_T>(element_bytes * first), static_cast<SIZE_T>(element_bytes * (first + count)));
         if (const HRESULT hr = record->readback->Map(0, &read_range, &mapped); FAILED(hr)) {
             return hresult_error(hr, "get_query_set_results (Map)");
         }
-        const auto *source = static_cast<const std::byte *>(mapped);
+        const auto *source = static_cast<const std::byte *>(mapped) + element_bytes * first;
         for (u32 index = 0; index < count; ++index) {
             std::memcpy(dst.data() + effective_stride * index, source + element_bytes * index, static_cast<usize>(element_bytes));
         }

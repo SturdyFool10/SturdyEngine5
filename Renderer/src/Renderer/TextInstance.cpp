@@ -1,5 +1,7 @@
 #include <Renderer/TextInstance.hpp>
 
+#include <cmath>
+
 
 namespace SFT::Renderer {
 
@@ -20,8 +22,11 @@ namespace SFT::Renderer {
 
 
         const glm::vec2 bearing_offset = glm::vec2{slot.bearing_x, -slot.bearing_top} * instance_scale;
-        const f32 cosine = std::cos(placement.rotation);
-        const f32 sine = std::sin(placement.rotation);
+        // Nearly every glyph is upright. cos(+0) = 1 and sin(+0) = +0 exactly, so skipping the two library calls changes nothing; they were the
+        // largest single cost of building a glyph instance. (A negative zero takes the general path: its sine is -0.)
+        const bool upright = placement.rotation == 0.0f && !std::signbit(placement.rotation);
+        const f32 cosine = upright ? 1.0f : std::cos(placement.rotation);
+        const f32 sine = upright ? 0.0f : std::sin(placement.rotation);
         const glm::vec2 rotated_bearing{
             bearing_offset.x * cosine - bearing_offset.y * sine,
             bearing_offset.x * sine + bearing_offset.y * cosine,

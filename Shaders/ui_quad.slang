@@ -92,13 +92,13 @@ struct VertexOutput {
     float4 position : SV_Position;
     float2 uv : TEXCOORD0;
     float2 localPixelPos : TEXCOORD1; // pixel offset from the quad's top-left, for the SDF test
-    float2 halfSize : TEXCOORD2;
-    float4 cornerRadius : TEXCOORD3;
+    nointerpolation float2 halfSize : TEXCOORD2;
+    nointerpolation float4 cornerRadius : TEXCOORD3;
     nointerpolation float4 cornerShapeK : TEXCOORD7; // uiCornerShapeK() per corner, same order as cornerRadius
-    float4 borderWidth : TEXCOORD4;
-    float4 fillColor : COLOR0;
-    float4 borderColor : COLOR1;
-    float kind : TEXCOORD5;
+    nointerpolation float4 borderWidth : TEXCOORD4;
+    nointerpolation float4 fillColor : COLOR0;
+    nointerpolation float4 borderColor : COLOR1;
+    nointerpolation float kind : TEXCOORD5;
     nointerpolation uint textureIndex : TEXCOORD6;
 };
 
@@ -129,26 +129,74 @@ VertexOutput vertexMain(uint vertexId : SV_VertexID, uint instanceId : SV_Instan
 // roundedBoxSDF() now lives in sturdy_common.slang (shared with UI::Context::custom_element()
 // shaders that need the same rounded-corner mask — see its own doc comment there).
 
+// The antialiasing width of shapedBoxSDF() without derivatives. For an exact distance field fwidth(d) = |dd/dx| + |dd/dy| is the L1 norm of
+// the field's unit gradient: 1 along a straight edge and (|q.x| + |q.y|) / |q| around a corner centered at the point whose offset is q. That
+// is what fwidth() measured here, but it can be had inside a divergent branch, where a derivative is undefined (HLSL, SPIR-V) or rejected
+// (WGSL), which is what lets the fragment stage below skip the distance field for interior pixels.
+float shapedBoxSoftness(float2 centerPos, float2 halfSize, float4 cornerRadius) {
+    bool left = centerPos.x <= 0.0;
+    bool top = centerPos.y <= 0.0;
+    float radius = left ? (top ? cornerRadius.x : cornerRadius.z) : (top ? cornerRadius.y : cornerRadius.w);
+    radius = max(min(radius, min(halfSize.x, halfSize.y)), 0.0);
+    float2 e = max(abs(centerPos) - halfSize + radius, 0.0);
+    float len = length(e);
+    return len > 1.0e-4 ? (e.x + e.y) / len : 1.0;
+}
+
 [shader("fragment")]
 float4 fragmentMain(VertexOutput input) : SV_Target {
-    float2 centerPos = input.localPixelPos - input.halfSize;
-    float outerDist = shapedBoxSDF(centerPos, input.halfSize, input.cornerRadius, input.cornerShapeK);
-    float edgeSoftness = max(fwidth(outerDist), SFT_EPSILON);
-    float outerAlpha = clamp01(0.5 - outerDist / edgeSoftness);
+    // Derivatives are taken here, in control flow every invocation of the quad shares. Image quads sample with them (SampleGrad is the
+    // same sample as an implicit-LOD Sample with these derivatives) from inside the branch below: an implicit-LOD sample in a branch on a
+    // fragment input is rejected by WGSL's uniformity analysis even when the input is flat, and an explicit gradient is not.
+    float2 uvDx = ddx(input.uv);
+    float2 uvDy = ddy(input.uv);
 
-    // Sampled unconditionally, before the branch that actually wants it. An implicit-LOD sample is
-    // only defined when every invocation in the quad performs it, and `kind` varies per element, so
-    // sampling inside the branch is a uniformity violation: SPIR-V accepts it, WGSL rejects the
-    // shader outright. A quad's texture binding is always a valid texture -- UiRenderer binds a
-    // white fallback view for every untextured fill -- so the extra fetch on the non-image path is
-    // well-defined and its result simply goes unused.
-    // Both filters are fetched for the same reason, and the image kind picks one.
+    // Only image quads read a texture. A plain rect, most of the screen area of a typical UI, has none and used to pay for two bindless
+    // samples per pixel anyway.
+    float4 sampled = float4(0.0, 0.0, 0.0, 0.0);
+    [branch]
+    if (input.kind > 0.5) {
 #ifdef SFT_UI_BINDLESS
-    Texture2D<float4> quadTexture = quadTextures[NonUniformResourceIndex(input.textureIndex)];
+        Texture2D<float4> quadTexture = quadTextures[NonUniformResourceIndex(input.textureIndex)];
 #endif
-    float4 sampledLinear = quadTexture.Sample(quadSampler, input.uv);
-    float4 sampledNearest = quadTexture.Sample(quadSamplerNearest, input.uv);
-    float4 sampled = (input.kind > 1.5 && input.kind < 2.5) ? sampledNearest : sampledLinear;
+        // One sample with the filter the kind asks for, not both filters and a select.
+        if (input.kind > 1.5 && input.kind < 2.5) {
+            sampled = quadTexture.SampleGrad(quadSamplerNearest, input.uv, uvDx, uvDy);
+        } else {
+            sampled = quadTexture.SampleGrad(quadSampler, input.uv, uvDx, uvDy);
+        }
+    }
+
+    float2 centerPos = input.localPixelPos - input.halfSize;
+    float maxRadius = max(max(input.cornerRadius.x, input.cornerRadius.y), max(input.cornerRadius.z, input.cornerRadius.w));
+    float maxBorder = max(max(input.borderWidth.x, input.borderWidth.y), max(input.borderWidth.z, input.borderWidth.w));
+
+    // Interior pixels: further from every edge than the corner radius, the border and the antialiasing ramp together, so the shape's
+    // coverage there is exactly 1 and no border color shows. They skip the distance fields (the bulk of this shader's arithmetic)
+    // entirely; nothing in the branch below takes a derivative.
+    float2 interiorHalf = input.halfSize - (maxRadius + maxBorder + 2.0);
+    bool interior = interiorHalf.x > 0.0 && interiorHalf.y > 0.0 && abs(centerPos.x) < interiorHalf.x && abs(centerPos.y) < interiorHalf.y;
+
+    float outerAlpha = 1.0;
+    float borderWeight = 0.0;
+    float edgeSoftness = 1.0;
+    [branch]
+    if (!interior) {
+        float outerDist = shapedBoxSDF(centerPos, input.halfSize, input.cornerRadius, input.cornerShapeK);
+        edgeSoftness = max(shapedBoxSoftness(centerPos, input.halfSize, input.cornerRadius), SFT_EPSILON);
+        outerAlpha = clamp01(0.5 - outerDist / edgeSoftness);
+        if (input.kind < 0.5 && maxBorder > 0.0) {
+            float2 innerHalfSize = input.halfSize - float2(
+                (input.borderWidth.x + input.borderWidth.y) * 0.5,
+                (input.borderWidth.z + input.borderWidth.w) * 0.5);
+            float2 innerCenter = centerPos - float2(
+                (input.borderWidth.x - input.borderWidth.y) * 0.5,
+                (input.borderWidth.z - input.borderWidth.w) * 0.5);
+            float4 innerRadius = max(input.cornerRadius - maxBorder, 0.0);
+            float innerDist = shapedBoxSDF(innerCenter, max(innerHalfSize, 0.0), innerRadius, input.cornerShapeK);
+            borderWeight = clamp01(0.5 + innerDist / edgeSoftness);
+        }
+    }
 
     float4 color = input.fillColor;
     if (input.kind > 0.5) {
@@ -165,18 +213,7 @@ float4 fragmentMain(VertexOutput input) : SV_Target {
         bool premultipliedOut = input.kind > 3.5;
         float3 sampledRgb = (input.kind > 2.5 && !premultipliedOut) ? sampled.rgb / max(sampled.a, 1.0e-5) : sampled.rgb;
         color = float4(sampledRgb * tint.rgb * (premultipliedOut ? tint.a : 1.0), sampled.a * tint.a);
-    } else if (dot(input.borderWidth, input.borderWidth) > 0.0) {
-        float2 innerHalfSize = input.halfSize - float2(
-            (input.borderWidth.x + input.borderWidth.y) * 0.5,
-            (input.borderWidth.z + input.borderWidth.w) * 0.5);
-        float2 innerCenter = centerPos - float2(
-            (input.borderWidth.x - input.borderWidth.y) * 0.5,
-            (input.borderWidth.z - input.borderWidth.w) * 0.5);
-        float maxBorder = max(max(input.borderWidth.x, input.borderWidth.y),
-                              max(input.borderWidth.z, input.borderWidth.w));
-        float4 innerRadius = max(input.cornerRadius - maxBorder, 0.0);
-        float innerDist = shapedBoxSDF(innerCenter, max(innerHalfSize, 0.0), innerRadius, input.cornerShapeK);
-        float borderWeight = clamp01(0.5 + innerDist / edgeSoftness);
+    } else if (maxBorder > 0.0) {
         color = lerp(input.fillColor, input.borderColor, borderWeight);
     }
 
