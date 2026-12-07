@@ -105,8 +105,8 @@ namespace SFT::UI {
     /// rectangle); other values map `k` through `t = 2/pi * atan(k)`, which squeezes the whole line, infinities included, into
     /// [-1, 1] with 126 steps, centered on bevel (`k = 0`) at 127. Square is 253, notch 1.
     [[nodiscard]] inline u8 encode_corner_shape(CornerShape shape) noexcept {
-        if (std::isnan(shape.k)) {
-            return 0;
+        if (std::isnan(shape.k) || shape.k == 1.0f) {
+            return 0; // k = 1 is exactly round (t = 0.5, code 190, the default byte); nearly every corner is, and this runs four times per element
         }
         const f32 t = std::isinf(shape.k) ? (shape.k > 0.0f ? 1.0f : -1.0f)
                                            : static_cast<f32>(std::atan(static_cast<double>(shape.k)) * (2.0 / std::numbers::pi));

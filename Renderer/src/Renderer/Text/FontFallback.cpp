@@ -596,6 +596,51 @@ TextExpected<ShapedLine> shape_line_with_fallback(const FontStack &fonts, const 
         }
 
         const string_view bytes = utf8.cpp_string_view();
+
+        // Shapes one bidi run (itemizing it by font first) into `line`; a right-to-left run emits its font runs in reverse.
+        const auto shape_bidi_run = [&](ShapedLine &line, SBUInteger offset, SBUInteger length, SBLevel level) -> TextResult {
+            const bool right_to_left = (level & 1u) != 0;
+            const TextDirection direction = right_to_left ? TextDirection::RightToLeft : TextDirection::LeftToRight;
+            vector<FontRun> font_runs = itemize_fonts(fonts, utf8, offset, length);
+
+            auto append_run = [&](const FontRun &font_run) -> TextResult {
+                auto shaped = shape_font_run(utf8, font_run, direction, options);
+                if (!shaped) {
+                    return std::unexpected(shaped.error());
+                }
+                line.advance_em += shaped->advance_em;
+                line.runs.push_back(std::move(*shaped));
+                return {};
+            };
+
+            if (right_to_left) {
+                for (auto run = font_runs.rbegin(); run != font_runs.rend(); ++run) {
+                    if (TextResult appended = append_run(*run); !appended) {
+                        return appended;
+                    }
+                }
+            } else {
+                for (const FontRun &font_run : font_runs) {
+                    if (TextResult appended = append_run(font_run); !appended) {
+                        return appended;
+                    }
+                }
+            }
+            return {};
+        };
+
+        // Printable ASCII has no strong right-to-left character and no paragraph separator, so under a left-to-right (or auto) base direction
+        // the bidirectional algorithm can only resolve it to one level-0 run over the whole line. Skip building its state: most UI text,
+        // numbers and labels are exactly this, and it changes every frame for anything live.
+        if (options.direction != TextDirection::RightToLeft &&
+            std::ranges::all_of(bytes, [](char c) { return c >= 0x20 && c <= 0x7e; })) {
+            ShapedLine line{.runs = {}, .base_direction = TextDirection::LeftToRight, .advance_em = 0.0f};
+            if (TextResult shaped = shape_bidi_run(line, 0, static_cast<SBUInteger>(bytes.size()), 0); !shaped) {
+                return std::unexpected(shaped.error());
+            }
+            return line;
+        }
+
         const SBCodepointSequence sequence{
             .stringEncoding = SBStringEncodingUTF8,
             .stringBuffer = bytes.data(),
@@ -647,38 +692,11 @@ TextExpected<ShapedLine> shape_line_with_fallback(const FontStack &fonts, const 
         const SBRun *bidi_runs = SBLineGetRunsPtr(line);
         for (SBUInteger i = 0; i < bidi_run_count; ++i) {
             const SBRun &bidi_run = bidi_runs[i];
-            const bool right_to_left = (bidi_run.level & 1u) != 0;
-            const TextDirection direction = right_to_left ? TextDirection::RightToLeft : TextDirection::LeftToRight;
-            vector<FontRun> font_runs = itemize_fonts(fonts, utf8, bidi_run.offset, bidi_run.length);
-
-            auto append_run = [&](const FontRun &font_run) -> TextResult {
-                auto shaped = shape_font_run(utf8, font_run, direction, options);
-                if (!shaped) {
-                    return std::unexpected(shaped.error());
-                }
-                result.advance_em += shaped->advance_em;
-                result.runs.push_back(std::move(*shaped));
-                return {};
-            };
-
-            if (right_to_left) {
-                for (auto run = font_runs.rbegin(); run != font_runs.rend(); ++run) {
-                    if (TextResult appended = append_run(*run); !appended) {
-                        SBLineRelease(line);
-                        SBParagraphRelease(paragraph);
-                        SBAlgorithmRelease(algorithm);
-                        return std::unexpected(appended.error());
-                    }
-                }
-            } else {
-                for (const FontRun &font_run : font_runs) {
-                    if (TextResult appended = append_run(font_run); !appended) {
-                        SBLineRelease(line);
-                        SBParagraphRelease(paragraph);
-                        SBAlgorithmRelease(algorithm);
-                        return std::unexpected(appended.error());
-                    }
-                }
+            if (TextResult shaped = shape_bidi_run(result, bidi_run.offset, bidi_run.length, bidi_run.level); !shaped) {
+                SBLineRelease(line);
+                SBParagraphRelease(paragraph);
+                SBAlgorithmRelease(algorithm);
+                return std::unexpected(shaped.error());
             }
         }
 

@@ -33,11 +33,21 @@ namespace SFT::UI {
             target_color_ = target_color;
             target_progress_ = target_progress;
             elapsed_ = 0.0f;
+            settled_ = false;
         }
-        elapsed_ += delta_seconds;
+        // See `ColorTransition::update`: a finished transition re-blends the same colors every frame, so keep the answer.
+        elapsed_ += delta_seconds; // still counted while settled, so a later change of duration or easing sees the true elapsed time
+        if (settled_ && settled_space_ == style.color_space && settled_easing_ == style.easing &&
+            settled_seconds_ == style.transition_seconds) {
+            return;
+        }
         const f32 progress = Detail::eased_progress(elapsed_, style.transition_seconds, style.easing);
         color_ = blend_color(start_color_, target_color_, static_cast<f64>(progress), style.color_space);
         progress_ = std::lerp(start_progress_, target_progress_, progress);
+        settled_ = elapsed_ >= std::max(style.transition_seconds, 1.0e-4f);
+        settled_space_ = style.color_space;
+        settled_easing_ = style.easing;
+        settled_seconds_ = style.transition_seconds;
     }
 
     /// Returns the current or globally available current color value.

@@ -70,10 +70,21 @@ namespace SFT::UI {
             start_ = current_;
             target_ = target;
             elapsed_ = 0.0f;
+            settled_ = false;
         }
-        elapsed_ += delta_seconds;
+        // A finished transition blends the same start and target at the same progress every frame (an Oklab blend is a dozen `pow`/`cbrt`/
+        // `atan` calls, per button, per frame): once it has been evaluated at its end, `current_` already holds the answer until the target,
+        // the color space or the easing changes.
+        elapsed_ += delta_seconds; // still counted while settled, so a later change of duration or easing sees the true elapsed time
+        if (settled_ && settled_space_ == space && settled_easing_ == easing && settled_seconds_ == transition_seconds) {
+            return;
+        }
         const f32 progress = Detail::eased_progress(elapsed_, transition_seconds, easing);
         current_ = blend_color(start_, target_, static_cast<f64>(progress), space);
+        settled_ = elapsed_ >= std::max(transition_seconds, 1.0e-4f);
+        settled_space_ = space;
+        settled_easing_ = easing;
+        settled_seconds_ = transition_seconds;
     }
 
     /// Returns the current or globally available current value.

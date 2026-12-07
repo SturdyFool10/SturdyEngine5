@@ -88,6 +88,12 @@ namespace SFT::UI {
         Color target_{};
         f32 elapsed_ = 0.0f;
         bool initialized_ = false;
+        /// `current_` was evaluated at the end of the transition with `settled_space_` and `settled_easing_`; nothing needs recomputing until one
+        /// of those or the target changes.
+        bool settled_ = false;
+        ColorBlendSpace settled_space_ = ColorBlendSpace::Oklab;
+        EasingFn settled_easing_ = nullptr;
+        f32 settled_seconds_ = 0.0f;
     };
 
 

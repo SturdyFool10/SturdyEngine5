@@ -628,27 +628,10 @@ namespace SFT::Renderer {
                                                      vector<RHI::BufferHandle> &out_transient_buffers,
                                                      TextAtlasRetiredResources &out_retired_resources) {
         ZoneScopedN("TextAtlas::ensure_resident");
-        out_slots.assign(requests.size(), GlyphSlot{});
-        thread_local vector<GlyphKey> request_keys;
-        request_keys.resize(requests.size());
+        // Every slot is written before a successful return (hits below, misses by the final pass), so there is no zero-fill of a frame's
+        // worth of slots; an error return leaves the contents unspecified.
+        out_slots.resize(requests.size());
         vector<PendingUpload> misses;
-
-
-        for (const GlyphRequest &request : requests) {
-            if (!std::isfinite(request.pixel_size) || !(request.pixel_size > 0.0f) || request.units_per_em == 0) {
-                return Core::graphics_backend_error(Core::GraphicsBackendErrorCode::OperationFailed,
-                                                    "Text atlas request has an invalid pixel size or units-per-em.");
-            }
-            if (request.format == Text::RasterFormat::Color) {
-                if (request.font == nullptr) {
-                    return Core::graphics_backend_error(Core::GraphicsBackendErrorCode::OperationFailed,
-                                                        "Text atlas color glyph cache miss with no font to rasterize.");
-                }
-            } else if (request.outline == nullptr) {
-                return Core::graphics_backend_error(Core::GraphicsBackendErrorCode::OperationFailed,
-                                                    "Text atlas cache miss with no outline to rasterize.");
-            }
-        }
 
 
         struct Resolved {
@@ -663,10 +646,19 @@ namespace SFT::Renderer {
         thread_local vector<Resolved> resolved;
         thread_local vector<u32> representative;
         thread_local vector<u32> signature_table;
+        // The distinct requests in first-seen order, and the index each one was last seen at (for the LRU touch order below).
+        thread_local vector<u32> distinct;
+        thread_local vector<u32> last_seen;
+        thread_local usize distinct_hint = 0;
         resolved.resize(requests.size());
         representative.resize(requests.size());
-        usize table_size = 16;
-        while (table_size < requests.size() * 2) {
+        last_seen.resize(requests.size());
+        distinct.clear();
+        // The table is sized by how many distinct glyphs a frame has (remembered from the last one), not by how many requests it makes:
+        // a page of text is tens of thousands of requests for a few dozen glyphs, and a table of twice the requests is a half-megabyte
+        // clear and cache-cold probe every frame. It doubles if a frame turns out to have more.
+        usize table_size = 256;
+        while (table_size < distinct_hint * 2) {
             table_size <<= 1;
         }
         signature_table.assign(table_size, 0u); // slot holds representative index + 1; 0 is empty
@@ -684,12 +676,28 @@ namespace SFT::Renderer {
         bool any_miss = false;
         for (usize i = 0; i < requests.size(); ++i) {
             const GlyphRequest &request = requests[i];
+            // Checked here, in the same pass, so a batch with any invalid request still fails whole.
+            if (!std::isfinite(request.pixel_size) || !(request.pixel_size > 0.0f) || request.units_per_em == 0) {
+                return Core::graphics_backend_error(Core::GraphicsBackendErrorCode::OperationFailed,
+                                                    "Text atlas request has an invalid pixel size or units-per-em.");
+            }
+            if (request.format == Text::RasterFormat::Color) {
+                if (request.font == nullptr) {
+                    return Core::graphics_backend_error(Core::GraphicsBackendErrorCode::OperationFailed,
+                                                        "Text atlas color glyph cache miss with no font to rasterize.");
+                }
+            } else if (request.outline == nullptr) {
+                return Core::graphics_backend_error(Core::GraphicsBackendErrorCode::OperationFailed,
+                                                    "Text atlas cache miss with no outline to rasterize.");
+            }
+
             usize slot = signature_hash(request) & (table_size - 1);
             bool repeated = false;
             while (signature_table[slot] != 0u) {
                 const u32 candidate = signature_table[slot] - 1u;
                 if (same_signature(requests[candidate], request)) {
                     representative[i] = candidate;
+                    last_seen[candidate] = static_cast<u32>(i);
                     repeated = true;
                     break;
                 }
@@ -700,6 +708,19 @@ namespace SFT::Renderer {
             }
             signature_table[slot] = static_cast<u32>(i) + 1u;
             representative[i] = static_cast<u32>(i);
+            last_seen[i] = static_cast<u32>(i);
+            distinct.push_back(static_cast<u32>(i));
+            if (distinct.size() * 2 > table_size) {
+                table_size <<= 1;
+                signature_table.assign(table_size, 0u);
+                for (const u32 rep : distinct) {
+                    usize at = signature_hash(requests[rep]) & (table_size - 1);
+                    while (signature_table[at] != 0u) {
+                        at = (at + 1) & (table_size - 1);
+                    }
+                    signature_table[at] = rep + 1u;
+                }
+            }
 
             const double rounded_ppem = std::round(static_cast<double>(std::max(request.pixel_size, 1.0f)));
             const u32 requested_ppem = rounded_ppem >= static_cast<double>(std::numeric_limits<u32>::max())
@@ -734,15 +755,17 @@ namespace SFT::Renderer {
             resolved[i] = Resolved{.key = key, .hit = false, .raster_plan = raster_plan};
             any_miss = true;
         }
+        distinct_hint = distinct.size();
 
         // The distinct keys of the batch, and the raster area the missing ones need: only a frame with misses has any use for them (they
         // bound what one batch may ask for and name the glyphs eviction must leave alone), so a frame of pure hits never builds them.
+        // Walks the distinct requests (first-seen order, which is the order of first occurrence), not every request.
         array<vector<GlyphKey>, 3> unique_batch_keys;
         array<u64, 3> unique_miss_area{};
         if (any_miss) {
-            for (usize i = 0; i < requests.size(); ++i) {
-                const Resolved &r = resolved[representative[i]];
-                const usize index = format_index(requests[i].format);
+            for (const u32 rep : distinct) {
+                const Resolved &r = resolved[rep];
+                const usize index = format_index(requests[rep].format);
                 vector<GlyphKey> &keys = unique_batch_keys[index];
                 if (std::ranges::find(keys, r.key) != keys.end()) {
                     continue;
@@ -777,36 +800,39 @@ namespace SFT::Renderer {
 
         // Hits: touch the LRU and fill the slots. Touching in order of each distinct request's last occurrence leaves the LRU exactly as
         // touching at every occurrence would, with one touch per distinct request instead of one per request.
+        // Touch order is the order of last occurrence, oldest first; `last_seen` was recorded while resolving, so this sorts the handful of
+        // distinct requests instead of scanning every request backwards.
         thread_local vector<u32> touch_order;
         touch_order.clear();
-        thread_local vector<u8> touched;
-        touched.assign(requests.size(), u8{0});
-        for (usize i = requests.size(); i-- > 0;) {
-            const u32 rep = representative[i];
-            if (resolved[rep].hit && touched[rep] == 0) {
-                touched[rep] = 1;
+        for (const u32 rep : distinct) {
+            if (resolved[rep].hit) {
                 touch_order.push_back(rep);
             }
         }
-        for (usize k = touch_order.size(); k-- > 0;) {
-            const u32 rep = touch_order[k];
+        std::ranges::sort(touch_order, [&](u32 a, u32 b) { return last_seen[a] < last_seen[b]; });
+        for (const u32 rep : touch_order) {
             format_lru(requests[rep].format).touch(resolved[rep].key);
         }
 
+        // Each distinct request's slot is built once; its repeats copy it. A distinct request is always seen before its repeats.
         for (usize i = 0; i < requests.size(); ++i) {
-            const GlyphRequest &request = requests[i];
-            const Resolved &r = resolved[representative[i]];
-            request_keys[i] = r.key;
-
+            const u32 rep = representative[i];
+            const Resolved &r = resolved[rep];
+            if (!r.hit) {
+                continue;
+            }
+            out_slots[i] = rep == i ? slot_from_rect(requests[i].format, r.resident_rect) : out_slots[rep];
+        }
+        // The misses, one per distinct key, in the order their first requests appear.
+        for (const u32 rep : distinct) {
+            const Resolved &r = resolved[rep];
             if (r.hit) {
-                // Repeats of a distinct request share its slot.
-                out_slots[i] = representative[i] == i ? slot_from_rect(request.format, r.resident_rect) : out_slots[representative[i]];
                 continue;
             }
             const auto already_pending = std::ranges::find(misses, r.key, &PendingUpload::key);
             if (already_pending == misses.end()) {
                 misses.push_back(PendingUpload{
-                    .request_index = i,
+                    .request_index = rep,
                     .key = r.key,
                     .rect = RectLocation{
                         .raster_width = r.raster_plan.width,
@@ -857,16 +883,25 @@ namespace SFT::Renderer {
         }
 
 
-        for (usize i = 0; i < requests.size(); ++i) {
-            const GlyphRequest &request = requests[i];
-            const GlyphKey &key = request_keys[i];
-            const auto resident = resident_.find(key);
+        // Hits already have their slots; look each missing distinct request up once and let its repeats copy the result.
+        for (const u32 rep : distinct) {
+            const Resolved &r = resolved[rep];
+            if (r.hit) {
+                continue;
+            }
+            const auto resident = resident_.find(r.key);
             if (resident == resident_.end()) {
                 rollback_misses();
                 return Core::graphics_backend_error(Core::GraphicsBackendErrorCode::OperationFailed,
                                                     "Text atlas lost a glyph immediately after uploading it.");
             }
-            out_slots[i] = slot_from_rect(request.format, resident->second);
+            out_slots[rep] = slot_from_rect(requests[rep].format, resident->second);
+        }
+        for (usize i = 0; i < requests.size(); ++i) {
+            const u32 rep = representative[i];
+            if (rep != i && !resolved[rep].hit) {
+                out_slots[i] = out_slots[rep];
+            }
         }
         return {};
     }

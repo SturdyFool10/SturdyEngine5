@@ -62,44 +62,85 @@ namespace SFT::UI {
         }
 
         /// Largest value under the inclusive cell rectangle [x0,x1] x [y0,y1] (already clamped to the grid), or -1.
+        ///
+        /// Works one block row at a time. A block row the rectangle covers top to bottom uses the summary values of the blocks it covers
+        /// across, and cell scans only for its (at most two) side blocks. A block row the rectangle only cuts through (a text line, a table
+        /// row, a thin bar: the common shapes) is scanned as whole cell rows across all the blocks at once, so there is no per-block
+        /// bookkeeping for the several blocks such a rectangle spans.
         [[nodiscard]] i32 query(i32 x0, i32 y0, i32 x1, i32 y1) const {
             i32 result = -1;
+            const i32 bx0 = x0 / block;
+            const i32 bx1 = x1 / block;
             for (i32 by = y0 / block; by <= y1 / block; ++by) {
-                for (i32 bx = x0 / block; bx <= x1 / block; ++bx) {
-                    const usize b = static_cast<usize>(by) * static_cast<usize>(block_columns_) + static_cast<usize>(bx);
-                    result = std::max(result, tag_[b]);
-                    const Overlap o = overlap(bx, by, x0, y0, x1, y1);
-                    if (o.whole) {
-                        result = std::max(result, fine_max_[b]);
-                    } else if (stamp_[b] == epoch_) {
-                        result = std::max(result, wide_ ? scan_max(cells32_.data(), o) : scan_max(cells16_.data(), o));
+                const usize base = static_cast<usize>(by) * static_cast<usize>(block_columns_);
+                const i32 band_bottom = std::min(by * block + block, rows_) - 1;
+                const i32 row_lo = std::max(y0, by * block);
+                const i32 row_hi = std::min(y1, band_bottom);
+                for (i32 bx = bx0; bx <= bx1; ++bx) {
+                    result = std::max(result, tag_[base + static_cast<usize>(bx)]);
+                }
+                if (row_lo == by * block && row_hi == band_bottom) {
+                    for (i32 bx = bx0; bx <= bx1; ++bx) {
+                        const usize b = base + static_cast<usize>(bx);
+                        const i32 left = bx * block;
+                        const i32 right = std::min(left + block, columns_) - 1;
+                        if (x0 <= left && x1 >= right) {
+                            result = std::max(result, fine_max_[b]);
+                        } else if (stamp_[b] == epoch_) {
+                            const Overlap o{std::max(x0, left), row_lo, std::min(x1, right), row_hi, false};
+                            result = std::max(result, wide_ ? scan_max(cells32_.data(), o) : scan_max(cells16_.data(), o));
+                        }
                     }
+                    continue;
+                }
+                // Partial band: scan each maximal run of blocks written this frame as contiguous cell rows (the rest read as -1).
+                i32 bx = bx0;
+                while (bx <= bx1) {
+                    if (stamp_[base + static_cast<usize>(bx)] != epoch_) {
+                        ++bx;
+                        continue;
+                    }
+                    i32 run_end = bx;
+                    while (run_end < bx1 && stamp_[base + static_cast<usize>(run_end) + 1] == epoch_) {
+                        ++run_end;
+                    }
+                    const Overlap o{std::max(x0, bx * block), row_lo, std::min(x1, std::min(run_end * block + block, columns_) - 1), row_hi,
+                                    false};
+                    result = std::max(result, wide_ ? scan_max(cells32_.data(), o) : scan_max(cells16_.data(), o));
+                    bx = run_end + 1;
                 }
             }
             return result;
         }
 
-        /// Raises every cell under the inclusive cell rectangle to at least `value`.
+        /// Raises every cell under the inclusive cell rectangle to at least `value`. Walks block rows the same way `query` does.
         void raise(i32 x0, i32 y0, i32 x1, i32 y1, i32 value) {
+            const i32 bx0 = x0 / block;
+            const i32 bx1 = x1 / block;
             for (i32 by = y0 / block; by <= y1 / block; ++by) {
-                for (i32 bx = x0 / block; bx <= x1 / block; ++bx) {
-                    const usize b = static_cast<usize>(by) * static_cast<usize>(block_columns_) + static_cast<usize>(bx);
-                    const Overlap o = overlap(bx, by, x0, y0, x1, y1);
-                    if (o.whole) {
-                        tag_[b] = std::max(tag_[b], value);
-                        continue;
+                const usize base = static_cast<usize>(by) * static_cast<usize>(block_columns_);
+                const i32 band_bottom = std::min(by * block + block, rows_) - 1;
+                const i32 row_lo = std::max(y0, by * block);
+                const i32 row_hi = std::min(y1, band_bottom);
+                if (row_lo == by * block && row_hi == band_bottom) {
+                    for (i32 bx = bx0; bx <= bx1; ++bx) {
+                        const usize b = base + static_cast<usize>(bx);
+                        const i32 left = bx * block;
+                        const i32 right = std::min(left + block, columns_) - 1;
+                        if (x0 <= left && x1 >= right) {
+                            tag_[b] = std::max(tag_[b], value);
+                            continue;
+                        }
+                        touch_block(bx, by, b, value);
+                        const Overlap o{std::max(x0, left), row_lo, std::min(x1, right), row_hi, false};
+                        scan_raise_any(o, value);
                     }
-                    if (stamp_[b] != epoch_) {
-                        clear_block(bx, by);
-                        stamp_[b] = epoch_;
-                    }
-                    fine_max_[b] = std::max(fine_max_[b], value);
-                    if (wide_) {
-                        scan_raise(cells32_.data(), o, value);
-                    } else {
-                        scan_raise(cells16_.data(), o, static_cast<i16>(value));
-                    }
+                    continue;
                 }
+                for (i32 bx = bx0; bx <= bx1; ++bx) {
+                    touch_block(bx, by, base + static_cast<usize>(bx), value);
+                }
+                scan_raise_any(Overlap{x0, row_lo, x1, row_hi, false}, value);
             }
         }
 
@@ -117,6 +158,24 @@ namespace SFT::UI {
             Overlap o{std::max(x0, bx0), std::max(y0, by0), std::min(x1, bx1), std::min(y1, by1), false};
             o.whole = o.x0 == bx0 && o.y0 == by0 && o.x1 == bx1 && o.y1 == by1;
             return o;
+        }
+
+        /// Marks block `b` (at block coordinates bx, by) as partly written this frame: clears its cells the first time, and folds `value` into
+        /// its summary.
+        void touch_block(i32 bx, i32 by, usize b, i32 value) {
+            if (stamp_[b] != epoch_) {
+                clear_block(bx, by);
+                stamp_[b] = epoch_;
+            }
+            fine_max_[b] = std::max(fine_max_[b], value);
+        }
+
+        void scan_raise_any(const Overlap &o, i32 value) noexcept {
+            if (wide_) {
+                scan_raise(cells32_.data(), o, value);
+            } else {
+                scan_raise(cells16_.data(), o, static_cast<i16>(value));
+            }
         }
 
         template <typename Cell>

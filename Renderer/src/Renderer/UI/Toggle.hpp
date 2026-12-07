@@ -63,6 +63,11 @@ namespace SFT::UI {
         f32 target_progress_ = 0.0f;
         f32 elapsed_ = 0.0f;
         bool initialized_ = false;
+        /// `color_` and `progress_` were evaluated at the end of the transition with `settled_space_` and `settled_easing_`.
+        bool settled_ = false;
+        ColorBlendSpace settled_space_ = ColorBlendSpace::Oklab;
+        EasingFn settled_easing_ = nullptr;
+        f32 settled_seconds_ = 0.0f;
     };
 
     struct ToggleResult {

@@ -4,6 +4,7 @@
 #pragma region Imports
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstdlib>
 
 
@@ -19,6 +20,7 @@
 #include <Renderer/UI/Context.hpp>
 #include <Renderer/UI/Easing.hpp>
 #include <Renderer/UI/UiEffectLibrary.hpp>
+#include <Renderer/UI/UiPixelSnap.hpp>
 
 using std::string_view;
 using std::unordered_map;
@@ -613,6 +615,7 @@ namespace SFT::UI {
           layout_extent_(other.layout_extent_),
           layout_size_(other.layout_size_),
           pixel_scale_(other.pixel_scale_),
+          pixel_snap_(other.pixel_snap_),
           pointer_position_(other.pointer_position_),
           pointer_press_position_(other.pointer_press_position_),
           pointer_down_(other.pointer_down_),
@@ -670,6 +673,7 @@ namespace SFT::UI {
             layout_extent_ = other.layout_extent_;
             layout_size_ = other.layout_size_;
             pixel_scale_ = other.pixel_scale_;
+            pixel_snap_ = other.pixel_snap_;
             text_raster_preference_ = other.text_raster_preference_;
             pointer_position_ = other.pointer_position_;
             pointer_press_position_ = other.pointer_press_position_;
@@ -2326,10 +2330,32 @@ namespace SFT::UI {
         /// @return Returns the value produced by the operation.
         /// @note This function does not throw exceptions.
         [[nodiscard]] glm::vec4 clay_color_to_linear(SEClay_Color color) noexcept {
+            // A frame has a few dozen distinct colors across thousands of quads, and each conversion is three `pow` calls, so the last answers
+            // are kept in a small direct-mapped table keyed by the exact bits of the color. The conversion is a pure function, so a hit is
+            // exactly what a miss would compute.
+            struct Entry {
+                std::array<u32, 4> key{};
+                glm::vec4 value{};
+                bool used = false;
+            };
+            static thread_local std::array<Entry, 64> cache;
+            const std::array<u32, 4> key{std::bit_cast<u32>(static_cast<f32>(color.r)), std::bit_cast<u32>(static_cast<f32>(color.g)),
+                                         std::bit_cast<u32>(static_cast<f32>(color.b)), std::bit_cast<u32>(static_cast<f32>(color.a))};
+            u32 hash = key[0] * 0x9e3779b1u;
+            hash = (hash ^ key[1]) * 0x85ebca6bu;
+            hash = (hash ^ key[2]) * 0xc2b2ae35u;
+            hash = (hash ^ key[3]) * 0x27d4eb2fu;
+            Entry &entry = cache[(hash ^ (hash >> 15)) & 63u];
+            if (entry.used && entry.key == key) {
+                return entry.value;
+            }
             const Foundation::Color::Linear linear =
                 Foundation::Color::Srgb{color.r, color.g, color.b, color.a}.to_linear();
-            return glm::vec4{static_cast<f32>(linear.r), static_cast<f32>(linear.g), static_cast<f32>(linear.b),
-                             static_cast<f32>(linear.a)};
+            entry.value = glm::vec4{static_cast<f32>(linear.r), static_cast<f32>(linear.g), static_cast<f32>(linear.b),
+                                    static_cast<f32>(linear.a)};
+            entry.key = key;
+            entry.used = true;
+            return entry.value;
         }
 
         /// Performs the intersect rect operation for `UI` using the supplied arguments.
@@ -2953,6 +2979,11 @@ namespace SFT::UI {
         perf.mark("render_commands_to_snapshot");
         if (pixel_scale_ != 1.0f) {
             scale_snapshot_to_pixels(snapshot);
+        }
+        if (pixel_snap_) {
+            for (QuadDraw &quad : snapshot.quads_) {
+                snap_quad_to_pixels(quad.instance);
+            }
         }
 
         perf.mark("pixel_scale");

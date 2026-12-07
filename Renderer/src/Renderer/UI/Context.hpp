@@ -551,6 +551,12 @@ namespace SFT::UI {
         ///
         /// @note This function does not throw exceptions.
         void set_pixel_scale(f32 scale) noexcept;
+        /// Turns snapping of box edges to whole framebuffer pixels on (the default) or off. With it on, rectangles, borders and images are
+        /// rounded to the pixel grid when the frame is resolved (see `snap_quad_to_pixels`), so a fractional layout position or size does not
+        /// leave one side of a slider, switch, radio dot or border half covered. Turn it off to keep exact sub-pixel motion. Takes effect
+        /// at the next `finish_frame()`.
+        void set_pixel_snapping(bool enabled) noexcept { pixel_snap_ = enabled; }
+        [[nodiscard]] bool pixel_snapping() const noexcept { return pixel_snap_; }
         /// Chooses what decides where elements react to the pointer: `HitTestMode::Css` (the default) follows transforms and clip-paths and lets a
         /// drawn element cover the ones below; `Fixed` keeps every element's reactive area at its laid-out box. Takes effect immediately.
         void set_hit_test_mode(HitTestMode mode) noexcept { hit_test_mode_ = mode; }
@@ -1134,6 +1140,7 @@ namespace SFT::UI {
         /// Logical-unit size Clay lays out in: `layout_extent_ / pixel_scale_`.
         glm::vec2 layout_size_{1.0f};
         f32 pixel_scale_ = 1.0f;
+        bool pixel_snap_ = true;
         Text::RasterPreference text_raster_preference_ = Text::RasterPreference::Auto;
 
 
