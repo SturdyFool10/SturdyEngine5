@@ -138,6 +138,16 @@ int main() {
         check(g[0] > 0.99f && g[1] < 0.05f, "a source at the left speaker uses only it");
         stereo.gains(direction_from_angles(0.0f, 0.0f), 0.0f, g);
         check(near(g[0], g[1], 0.01f) && near(g[0] * g[0] + g[1] * g[1], 1.0f, 0.01f), "center pans equal power");
+        // Stereo has no rear speakers: a source behind is heard as its mirror in front, so it is centred directly
+        // behind and moves continuously through 180 degrees (no jump from one side to the other).
+        stereo.gains(direction_from_angles(180.0f, 0.0f), 0.0f, g);
+        check(near(g[0], g[1], 0.01f), "stereo: straight behind is centred");
+        stereo.gains(direction_from_angles(175.0f, 0.0f), 0.0f, g);
+        const float behind_left = g[0] - g[1];
+        stereo.gains(direction_from_angles(-175.0f, 0.0f), 0.0f, g);
+        check(behind_left > 0.0f && g[1] - g[0] > 0.0f && behind_left < 0.5f, "stereo: passing behind the listener is continuous");
+        stereo.gains(direction_from_angles(90.0f, 0.0f), 0.0f, g);
+        check(g[0] > 0.99f && g[1] < 0.05f, "stereo: a source at the side is fully on that side");
 
         VbapPanner surround(five);
         surround.gains(direction_from_angles(0.0f, 0.0f), 0.0f, g);
@@ -256,6 +266,138 @@ int main() {
         check(neutral[0].broadband_gain == 1.0f, "the null provider changes nothing");
         const RoomEstimate open_air = acoustics.estimate_room({0, 0, 0});
         check(open_air.openness > 0.5f, "a position beside one wall is mostly open");
+    }
+
+    // ---- a feed faster than the output is low-passed before it is resampled (otherwise it aliases) ------------------------
+    {
+        const auto level_after = [](float tone_hz) {
+            LiveSource feed(1, 96000, 48000, 1 << 16);
+            std::vector<float> samples(19200);
+            for (SFT::u32 i = 0; i < samples.size(); ++i) samples[i] = 0.5f * std::sin(6.2831853f * tone_hz * static_cast<float>(i) / 96000.0f);
+            feed.push(samples.data(), samples.size());
+            AudioBuffer out(1, 9000);
+            const SFT::u32 got = feed.read(out, 9000);
+            float peak = 0.0f;
+            for (SFT::u32 i = 2000; i < got; ++i) peak = std::max(peak, std::fabs(out.data(0)[i])); // past the filter's settling
+            return peak;
+        };
+        check(level_after(1000.0f) > 0.45f, "a 96 kHz feed keeps its audible band when resampled to 48 kHz");
+        check(level_after(40000.0f) < 0.08f, "and what the output cannot carry is filtered out instead of aliasing back");
+    }
+
+    // ---- master limiter: holds the ceiling, leaves quiet audio alone, adds no latency -----------------------------------------
+    {
+        Limiter limiter;
+        limiter.set(48000.0f, 0.5f, 0.05f);
+        AudioBuffer buffer(1, 4800);
+        for (SFT::u32 i = 0; i < 4800; ++i) {
+            const float amplitude = i < 2000 ? 0.1f : 3.0f; // quiet, then an abrupt loud burst
+            buffer.data(0)[i] = amplitude * std::sin(6.2831853f * 440.0f * static_cast<float>(i) / 48000.0f);
+        }
+        const float first = buffer.data(0)[10];
+        limiter.process(buffer);
+        float quiet_peak = 0.0f, loud_peak = 0.0f;
+        for (SFT::u32 i = 100; i < 1900; ++i) quiet_peak = std::max(quiet_peak, std::fabs(buffer.data(0)[i]));
+        for (SFT::u32 i = 0; i < 4800; ++i) loud_peak = std::max(loud_peak, std::fabs(buffer.data(0)[i]));
+        check(near(quiet_peak, 0.1f, 0.005f), "a limiter leaves audio under the ceiling alone");
+        check(loud_peak <= 0.5f + 1e-4f, "a limiter holds the ceiling through an abrupt burst");
+        check(near(buffer.data(0)[10], first, 1e-6f), "and it adds no latency (the master stays sample-accurate)");
+    }
+
+    // ---- injected audio: starved live feeds, foreign sample rates ---------------------------------------------------
+    {
+        // A live feed that has nothing yet (or underruns) keeps its voice; it plays once data arrives.
+        AudioEngine engine(config_for(SpeakerLayout::stereo()));
+        auto live = std::make_shared<LiveSource>(1, 48000, 48000, 16384);
+        PlayParams p;
+        p.source = live;
+        p.spatial = false;
+        const VoiceId id = engine.play(std::move(p));
+        check(id != 0, "a live feed starts");
+        for (int i = 0; i < 6; ++i) engine.render_block();
+        check(engine.pump().empty(), "a starved live feed does not end its voice");
+        std::vector<float> data(4800, 0.5f);
+        live->push(data.data(), data.size());
+        for (int i = 0; i < 4; ++i) engine.render_block();
+        check(std::fabs(engine.bed(0).data(0)[100]) > 0.1f, "a live feed plays once data arrives after an underrun");
+        for (int i = 0; i < 40; ++i) engine.render_block(); // drain, underrun again
+        check(engine.pump().empty(), "a live feed that underruns mid-stream keeps its voice");
+        live->close();
+        for (int i = 0; i < 4; ++i) engine.render_block();
+        check(!engine.pump().empty(), "a closed, drained live feed ends its voice");
+    }
+    {
+        // A source declared at another rate is resampled to the engine's rather than played slow or fast.
+        AudioEngine engine(config_for(SpeakerLayout::stereo()));
+        auto consumed = std::make_shared<SFT::u64>(0);
+        PlayParams p;
+        p.source = std::make_shared<CallbackSource>(1, 24000, [consumed](AudioBuffer &out, SFT::u32 frames) {
+            for (SFT::u32 i = 0; i < frames; ++i) out.data(0)[i] = 0.25f;
+            *consumed += frames;
+            return frames;
+        });
+        p.spatial = false;
+        engine.play(std::move(p));
+        constexpr int blocks = 200;
+        for (int i = 0; i < blocks; ++i) engine.render_block();
+        const double expected = 0.5 * blocks * 256.0; // 24 kHz source on a 48 kHz engine
+        check(static_cast<double>(*consumed) > expected * 0.95 && static_cast<double>(*consumed) < expected * 1.05 + 4096.0, "a 24 kHz callback source is resampled to the engine rate");
+    }
+
+    {
+        // A stereo source in the world keeps its two channels: left-only content stays on the left, instead of being
+        // averaged to a mono point in front.
+        AudioEngine engine(config_for(SpeakerLayout::stereo()));
+        engine.set_listener({});
+        PlayParams p;
+        p.source = std::make_shared<CallbackSource>(2, 48000, [](AudioBuffer &out, SFT::u32 frames) {
+            for (SFT::u32 i = 0; i < frames; ++i) {
+                out.data(0)[i] = 0.5f;
+                out.data(1)[i] = 0.0f;
+            }
+            return frames;
+        });
+        p.position = {0.0f, 0.0f, -1.0f};
+        p.distance.rolloff_factor = 0.0f;
+        engine.play(std::move(p));
+        for (int i = 0; i < 6; ++i) engine.render_block();
+        const float l = std::fabs(engine.bed(0).data(0)[200]), r = std::fabs(engine.bed(0).data(1)[200]);
+        check(l > 0.2f && r < 0.05f, "a stereo source in the world keeps left-only content on the left");
+    }
+
+    {
+        // Behind a wall the lows get through better than the mids: with the provider reporting that, a low tone comes out much
+        // louder than a mid tone of the same level (the occlusion gain follows the mids; the low shelf adds the lows back).
+        const auto level_of = [](float tone_hz) {
+            AudioEngine engine(config_for(SpeakerLayout::stereo()));
+            engine.set_listener({});
+            PlayParams p;
+            auto phase = std::make_shared<double>(0.0);
+            p.source = std::make_shared<CallbackSource>(1, 48000, [phase, tone_hz](AudioBuffer &out, SFT::u32 frames) {
+                for (SFT::u32 i = 0; i < frames; ++i) {
+                    out.data(0)[i] = 0.5f * static_cast<float>(std::sin(*phase));
+                    *phase += 6.283185307 * tone_hz / 48000.0;
+                }
+                return frames;
+            });
+            p.position = {0.0f, 0.0f, -2.0f};
+            p.distance.rolloff_factor = 0.0f;
+            const VoiceId id = engine.play(std::move(p));
+            AcousticsResult wall;
+            wall.broadband_gain = 0.1f;
+            wall.band_gain = {0.4f, 0.1f, 0.02f};
+            engine.set_acoustics(id, wall);
+            float peak = 0.0f;
+            for (int i = 0; i < 40; ++i) {
+                engine.render_block();
+                if (i >= 20) {
+                    for (SFT::u32 n = 0; n < 256; ++n) peak = std::max(peak, std::fabs(engine.bed(0).data(0)[n]));
+                }
+            }
+            return peak;
+        };
+        const float low = level_of(80.0f), mid = level_of(1000.0f);
+        check(mid > 0.01f && low > 2.0f * mid, "occlusion lets the lows through better than the mids (the low band is not ignored)");
     }
 
     // ---- mixer ---------------------------------------------------------------------------------------------------------------

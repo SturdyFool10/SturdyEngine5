@@ -46,6 +46,9 @@ namespace SFT::Audio {
         bool seek_frames(u64 frame) override;
         u64 position_frames() const override;
         u64 length_frames() const override;
+        ChannelLayoutInfo channel_layout() const override;
+        UString kind() const override { return "stream"; }
+        void describe(SourceInfo &out) const override;
 
         /// True when the last `read` could not get enough decoded audio (a slow disk or an overloaded worker).
         [[nodiscard]] bool starved() const noexcept;

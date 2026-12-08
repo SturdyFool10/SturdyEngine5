@@ -11,6 +11,7 @@
 #include <span>
 
 #include <glm/geometric.hpp>
+#include <glm/gtc/quaternion.hpp>
 
 #include <algorithm>
 #include <array>
@@ -113,10 +114,18 @@ namespace SFT::Audio {
 
         class LimiterEffect final : public BusEffect {
           public:
-            LimiterEffect(f32 sample_rate, f32 ceiling) { limiter_.set(sample_rate, ceiling); }
+            LimiterEffect(f32 sample_rate, f32 ceiling) : sample_rate_(sample_rate) { limiter_.set(sample_rate, ceiling); }
             void process(AudioBuffer &buffer) override { limiter_.process(buffer); }
+            [[nodiscard]] ustr name() const override { return "Master limiter"_ustr; }
+            [[nodiscard]] Format format() const override { return Format{static_cast<u32>(sample_rate_), 0, 0}; }
+            void meters(std::vector<Property> &out) const override {
+                const f32 gain = limiter_.published_gain();
+                out.push_back(Property::real("gain_reduction", gain > 1e-6f ? 20.0 * std::log10(static_cast<f64>(gain)) : -120.0, "dB"));
+                out.push_back(Property::real("ceiling", limiter_.ceiling() > 1e-6f ? 20.0 * std::log10(static_cast<f64>(limiter_.ceiling())) : -120.0, "dBFS"));
+            }
 
           private:
+            f32 sample_rate_;
             Limiter limiter_;
         };
 
@@ -126,6 +135,7 @@ namespace SFT::Audio {
                 compressor_.set(sample_rate, threshold_db, ratio, attack, release, makeup_db);
             }
             void process(AudioBuffer &buffer) override { compressor_.process(buffer); }
+            [[nodiscard]] ustr name() const override { return "Bus compressor"_ustr; }
 
           private:
             Compressor compressor_;
@@ -165,6 +175,9 @@ namespace SFT::Audio {
             i32 object_slot = -1;
             /// Source channels onto this output's bed (non-spatial voices, and ambisonic sources on outputs without a decoder).
             ChannelMatrix matrix;
+            /// Per source channel gains onto each speaker (`source_channel * max_channels + speaker`) for a multichannel source
+            /// placed in the world; empty when the source is panned as one point.
+            std::vector<f32> channel_gains;
         };
 
         struct Bus {
@@ -196,10 +209,44 @@ namespace SFT::Audio {
             std::array<std::atomic<f32>, 6> values{};
         };
 
-        struct BusInfo {
+        /// The game thread's copy of an effect it handed to the audio thread: the live object (read only for the atomics and constants
+        /// its `meters`, `format` and latency report) and the parameter values it asked for. The audio thread owns the effect and
+        /// destroys it only when the engine (or, for a voice's effect, the voice) is torn down.
+        struct EffectShadow {
+            const BusEffect *live = nullptr;
+            std::vector<f32> values;
+        };
+
+        /// The game thread's record of a bus: what it was made with and what it was told since.
+        struct BusRecord {
             OutputId output = 0;
             BusId parent = no_bus;
             u32 depth = 0;
+            UString name;
+            f32 volume = 1.0f;
+            bool muted = false;
+            std::vector<EffectShadow> effects;
+            /// A master's limiter, which always runs last, after the volume.
+            const BusEffect *final_effect = nullptr;
+        };
+
+        /// The game thread's record of a voice: what it was asked to do, kept until the voice is `pump`ed away.
+        struct VoiceShadow {
+            std::shared_ptr<DataSource> source;
+            std::vector<BusId> buses;
+            bool spatial = true;
+            SourceSpace space = SourceSpace::World;
+            Panner panner = Panner::Vbap;
+            glm::vec3 position{0.0f};
+            glm::vec3 velocity{0.0f};
+            DistanceModel distance{};
+            f32 spread = 0.0f;
+            f32 priority = 1.0f;
+            f32 doppler_factor = 1.0f;
+            BusId aux_bus = no_bus;
+            f32 aux_send = 0.0f;
+            bool use_acoustics = true;
+            std::vector<EffectShadow> effects;
         };
 
         struct Frame {
@@ -230,6 +277,9 @@ namespace SFT::Audio {
 
             AcousticsResult acoustics_target;
             AcousticsResult acoustics;
+            /// Whether the provider has answered for this voice yet; the first answer is taken at once (a voice starting behind
+            /// a wall must not fade in from "unobstructed" over the next few blocks).
+            bool acoustics_known = false;
 
             bool paused = false;
             bool stopping = false;
@@ -239,6 +289,11 @@ namespace SFT::Audio {
             Biquad lowpass;
             f32 applied_cutoff = 20000.0f;
             bool lowpass_active = false;
+            /// Walls pass lows better than mids: a shelf below ~250 Hz restores the low band's share once the occlusion has scaled
+            /// everything by the mid band (see `low_band_boost`). Active only while the provider reports a difference.
+            Biquad lowshelf;
+            f32 applied_boost = 1.0f;
+            bool shelf_active = false;
             DelayLine delay;
             bool delay_active = false;
             f32 aux_previous = 0.0f;
@@ -308,6 +363,12 @@ namespace SFT::Audio {
         }
 
         constexpr u32 kLoopMarkerId = 0xFFFFFFF0u;
+
+        /// How much more of the low band (under ~250 Hz) than of the mids gets through what is in the way, as a gain of at least 1
+        /// (+12 dB at most). The broadband occlusion gain follows the mid band, so this is what the low shelf adds back.
+        [[nodiscard]] f32 low_band_boost(const AcousticsResult &acoustics) noexcept {
+            return std::clamp(acoustics.band_gain[0] / std::max(acoustics.band_gain[1], 1e-3f), 1.0f, 4.0f);
+        }
 
         struct DuckRule {
             BusId target = no_bus;
@@ -478,13 +539,17 @@ namespace SFT::Audio {
         } compute;
 
         // Game-thread tables.
-        std::vector<BusInfo> bus_info;
+        std::vector<BusRecord> bus_info;
         /// Parameter tables of the effects added to each bus (game thread), to resolve parameter names to indices.
         std::vector<std::vector<std::span<const ParameterInfo>>> bus_effect_infos = std::vector<std::vector<std::span<const ParameterInfo>>>(kMaxBuses);
         std::vector<u32> free_slots;
         std::vector<u32> slot_generation;
         std::vector<std::shared_ptr<VoiceStatus>> status_by_slot;
         std::vector<VoiceId> status_owner;
+        /// The game thread's record of each live voice (see VoiceShadow); lives and dies with `status_by_slot`.
+        std::vector<std::unique_ptr<VoiceShadow>> voice_shadow;
+        /// The device each output plays on, as a sink reported it.
+        std::vector<UString> output_devices;
         std::vector<std::unique_ptr<Voice>> voice_pool;
 
         Async::SpscRingBuffer<Command> commands;
@@ -512,6 +577,15 @@ namespace SFT::Audio {
           events(cfg.command_capacity) {
         if (cfg.outputs.empty()) {
             cfg.outputs.push_back(OutputDesc{});
+        }
+        if (cfg.sample_rate < min_sample_rate || cfg.sample_rate > max_sample_rate) {
+            Foundation::log_warn("audio: engine sample rate {} Hz is outside {}..{}; using {}", cfg.sample_rate, min_sample_rate, max_sample_rate,
+                                 std::clamp(cfg.sample_rate, min_sample_rate, max_sample_rate));
+            cfg.sample_rate = std::clamp(cfg.sample_rate, min_sample_rate, max_sample_rate);
+        }
+        if (cfg.block_frames == 0) {
+            // About 5 ms: 256 frames at 48 kHz, 2048 at 384 kHz.
+            cfg.block_frames = 256 * std::max<u32>(1, (cfg.sample_rate + 24000) / 48000);
         }
         cfg.block_frames = std::max(cfg.block_frames, 16u);
         cfg.max_voices = std::clamp(cfg.max_voices, 1u, kVoiceSlotMask);
@@ -545,6 +619,8 @@ namespace SFT::Audio {
         slot_generation.assign(cfg.max_voices, 0);
         status_by_slot.assign(cfg.max_voices, nullptr);
         status_owner.assign(cfg.max_voices, 0);
+        voice_shadow.resize(cfg.max_voices);
+        output_devices.resize(cfg.outputs.size());
         position_table = std::make_unique<PositionSlot[]>(cfg.max_voices);
         bus_order.reserve(kMaxBuses);
         command_scratch.reserve(cfg.command_capacity);
@@ -590,8 +666,11 @@ namespace SFT::Audio {
             master->effects.reserve(kMaxEffectsPerBus);
             master->effects.push_back(make_limiter_effect(static_cast<f32>(cfg.sample_rate)));
             master->index = o;
+            BusRecord record{o, no_bus, 0};
+            record.name = master->name;
+            record.final_effect = master->effects.back().get(); // the master limiter, reported last; it is not in `effects`' numbering
             buses[o] = std::move(master);
-            bus_info.push_back(BusInfo{o, no_bus, 0});
+            bus_info.push_back(std::move(record));
             bus_order.push_back(buses[o].get());
         }
     }
@@ -698,7 +777,12 @@ namespace SFT::Audio {
             return no_bus;
         }
         bus.release(); // now owned by the audio side
-        impl_->bus_info.push_back(BusInfo{output, parent, depth});
+        {
+            BusRecord record{output, parent, depth};
+            record.name = name;
+            record.volume = volume;
+            impl_->bus_info.push_back(std::move(record));
+        }
         return id;
     }
 
@@ -724,9 +808,14 @@ namespace SFT::Audio {
         command.id = bus;
         command.ptr = effect.get();
         const std::span<const ParameterInfo> infos = effect->parameters();
+        EffectShadow shadow{effect.get(), {}};
+        for (u32 i = 0; i < infos.size(); ++i) {
+            shadow.values.push_back(effect->parameter(i));
+        }
         if (impl_->push(command)) {
             effect.release();
             impl_->bus_effect_infos[bus].push_back(infos);
+            impl_->bus_info[bus].effects.push_back(std::move(shadow));
         }
     }
 
@@ -744,6 +833,14 @@ namespace SFT::Audio {
     }
 
     void AudioEngine::set_effect_parameter(BusId bus, u32 effect_index, u32 parameter, f32 value) {
+        if (bus < impl_->bus_info.size() && effect_index < impl_->bus_info[bus].effects.size()) {
+            // Keep the game thread's copy in step, clamped the way the effect will clamp it.
+            EffectShadow &shadow = impl_->bus_info[bus].effects[effect_index];
+            if (parameter < shadow.values.size() && effect_index < impl_->bus_effect_infos[bus].size() && parameter < impl_->bus_effect_infos[bus][effect_index].size()) {
+                const ParameterInfo &info = impl_->bus_effect_infos[bus][effect_index][parameter];
+                shadow.values[parameter] = std::clamp(value, info.minimum, info.maximum);
+            }
+        }
         Command c;
         c.type = CommandType::SetEffectParameter;
         c.id = bus;
@@ -772,25 +869,48 @@ namespace SFT::Audio {
             Foundation::log_warn("audio: {}", effect.error());
             return false;
         }
+        return add_voice_effect(voice, std::move(*effect));
+    }
+
+    bool AudioEngine::add_voice_effect(VoiceId voice, std::unique_ptr<AudioEffect> effect) {
+        if (!effect) {
+            return false;
+        }
         const u32 slot = voice & kVoiceSlotMask;
         if (slot >= impl_->status_owner.size() || impl_->status_owner[slot] != voice) {
             return false;
         }
         // Prepared for the source's own channel count, which the voice's status records.
         const u32 channels = impl_->status_by_slot[slot]->channels();
-        (*effect)->prepare(static_cast<f32>(impl_->cfg.sample_rate), channels, impl_->cfg.block_frames);
+        effect->prepare(static_cast<f32>(impl_->cfg.sample_rate), channels, impl_->cfg.block_frames);
         Command c;
         c.type = CommandType::AddVoiceEffect;
         c.id = voice;
-        c.ptr = effect->get();
+        c.ptr = effect.get();
         if (!impl_->push(c)) {
             return false;
         }
-        effect->release();
+        if (impl_->voice_shadow[slot]) {
+            EffectShadow entry{effect.get(), {}};
+            for (u32 i = 0; i < effect->parameter_count(); ++i) {
+                entry.values.push_back(effect->parameter(i));
+            }
+            impl_->voice_shadow[slot]->effects.push_back(std::move(entry));
+        }
+        effect.release();
         return true;
     }
 
     void AudioEngine::set_voice_effect_parameter(VoiceId voice, u32 effect_index, u32 parameter, f32 value) {
+        const u32 slot = voice & kVoiceSlotMask;
+        if (slot < impl_->status_owner.size() && impl_->status_owner[slot] == voice && impl_->voice_shadow[slot] &&
+            effect_index < impl_->voice_shadow[slot]->effects.size()) {
+            EffectShadow &shadow = impl_->voice_shadow[slot]->effects[effect_index];
+            const std::span<const ParameterInfo> infos = shadow.live->parameters(); // static tables, safe to read
+            if (parameter < shadow.values.size() && parameter < infos.size()) {
+                shadow.values[parameter] = std::clamp(value, infos[parameter].minimum, infos[parameter].maximum);
+            }
+        }
         Command c;
         c.type = CommandType::SetVoiceEffectParameter;
         c.id = voice;
@@ -800,6 +920,9 @@ namespace SFT::Audio {
     }
 
     void AudioEngine::set_bus_volume(BusId bus, f32 volume) {
+        if (bus < impl_->bus_info.size()) {
+            impl_->bus_info[bus].volume = volume;
+        }
         Command c;
         c.type = CommandType::SetBusVolume;
         c.id = bus;
@@ -808,6 +931,9 @@ namespace SFT::Audio {
     }
 
     void AudioEngine::set_bus_muted(BusId bus, bool muted) {
+        if (bus < impl_->bus_info.size()) {
+            impl_->bus_info[bus].muted = muted;
+        }
         Command c;
         c.type = CommandType::SetBusMuted;
         c.id = bus;
@@ -826,7 +952,7 @@ namespace SFT::Audio {
         auto voice = m.acquire_voice();
         // Every source can be pitched: those that cannot resample themselves are wrapped in a rate converter.
         const ChannelLayoutInfo source_layout_hint = params.source_layout ? *params.source_layout : params.source->channel_layout();
-        voice->source = params.source->supports_rate() ? std::move(params.source) : std::make_shared<RateConverter>(std::move(params.source), m.cfg.block_frames);
+        voice->source = params.source->supports_rate() ? std::move(params.source) : std::make_shared<RateConverter>(std::move(params.source), m.cfg.block_frames, m.cfg.sample_rate);
         voice->plain_buffer = dynamic_cast<BufferSource *>(voice->source.get());
         const u32 source_channels = std::max(voice->source->channel_count(), 1u);
         // A layout must describe exactly the channels the source produces; anything else falls back to the conventional guess.
@@ -853,6 +979,13 @@ namespace SFT::Audio {
             // headphones) is folded onto the bed by channel role.
             if (!voice->ambisonic || out.desc.kind == OutputDesc::Kind::Binaural) {
                 voice->states[k].matrix = make_channel_matrix(voice->layout, out.desc.layout);
+            }
+            // A stereo or surround source in the world keeps its channels: each is panned from its own angle around the
+            // emitter instead of the whole thing collapsing to one mono point.
+            if (params.spatial && voice->layout.kind == ChannelKind::Speakers && source_channels > 1 && source_channels <= 32 &&
+                voice->layout.speakers.channel_count() == source_channels && out.desc.kind != OutputDesc::Kind::Binaural &&
+                out.desc.kind != OutputDesc::Kind::Objects) {
+                voice->states[k].channel_gains.assign(static_cast<usize>(source_channels) * max_channels, 0.0f);
             }
         }
         voice->volume = params.volume;
@@ -951,6 +1084,29 @@ namespace SFT::Audio {
         command.ptr = voice.get();
         const VoiceId id = voice->id;
         std::shared_ptr<VoiceStatus> status = voice->status;
+        // The game thread's record of what this voice was asked to be (read by `describe_voice`); built while the voice is still ours.
+        auto shadow = std::make_unique<VoiceShadow>();
+        shadow->source = voice->source;
+        shadow->buses = voice->buses;
+        shadow->spatial = voice->spatial;
+        shadow->space = voice->space;
+        shadow->panner = voice->panner;
+        shadow->position = voice->position;
+        shadow->velocity = voice->velocity;
+        shadow->distance = voice->distance;
+        shadow->spread = voice->spread;
+        shadow->priority = voice->priority;
+        shadow->doppler_factor = voice->doppler_factor;
+        shadow->aux_bus = voice->aux_bus;
+        shadow->aux_send = voice->aux_send;
+        shadow->use_acoustics = voice->use_acoustics;
+        for (const auto &effect : voice->effects) {
+            EffectShadow entry{effect.get(), {}};
+            for (u32 i = 0; i < effect->parameter_count(); ++i) {
+                entry.values.push_back(effect->parameter(i));
+            }
+            shadow->effects.push_back(std::move(entry));
+        }
         if (!m.push(command)) {
             m.free_slots.push_back(slot);
             m.give_back(std::move(voice));
@@ -959,6 +1115,7 @@ namespace SFT::Audio {
         voice.release();
         m.status_by_slot[slot] = std::move(status);
         m.status_owner[slot] = id;
+        m.voice_shadow[slot] = std::move(shadow);
         return id;
     }
 
@@ -1129,6 +1286,10 @@ namespace SFT::Audio {
         if (slot >= impl_->status_owner.size() || impl_->status_owner[slot] != voice) {
             return;
         }
+        if (impl_->voice_shadow[slot]) {
+            impl_->voice_shadow[slot]->position = position;
+            impl_->voice_shadow[slot]->velocity = velocity;
+        }
         PositionSlot &p = impl_->position_table[slot];
         const u32 sequence = p.sequence.load(std::memory_order_relaxed);
         p.sequence.store(sequence + 1, std::memory_order_relaxed);
@@ -1183,6 +1344,7 @@ namespace SFT::Audio {
             const u32 slot = id & kVoiceSlotMask;
             if (slot < m.status_owner.size() && m.status_owner[slot] == id) {
                 m.status_by_slot[slot].reset();
+                m.voice_shadow[slot].reset();
                 m.status_owner[slot] = 0;
                 m.free_slots.push_back(slot);
             }
@@ -1420,6 +1582,10 @@ namespace SFT::Audio {
                             r.reverb_rt60 = c.f[11];
                             r.doppler = c.f[12];
                             r.has_doppler = c.f[13] > 0.5f;
+                            if (!voice->acoustics_known) {
+                                voice->acoustics = r;
+                                voice->acoustics_known = true;
+                            }
                             break;
                         }
                         default: break;
@@ -1487,16 +1653,36 @@ namespace SFT::Audio {
                 }
             }
         }
-        // Smooth acoustics toward their target so an occluder appearing does not click.
-        const f32 s = 0.35f;
+        // Smooth acoustics toward their target so an occluder appearing does not click. One time constant (about 12 ms, what a
+        // fixed 0.35 per block came to at 256 frames and 48 kHz) so the feel does not change with the block size or rate.
+        const f32 s = 1.0f - std::exp(-static_cast<f32>(cfg.block_frames) / static_cast<f32>(std::max(cfg.sample_rate, 1u)) / 0.012f);
         v.acoustics.broadband_gain += (v.acoustics_target.broadband_gain - v.acoustics.broadband_gain) * s;
-        v.acoustics.lowpass_cutoff += (v.acoustics_target.lowpass_cutoff - v.acoustics.lowpass_cutoff) * s;
+        // The cutoff moves in octaves, not hertz: a drop from 20 kHz to 900 Hz sweeps evenly through what is heard.
+        {
+            const f32 from = std::max(v.acoustics.lowpass_cutoff, 20.0f), to = std::max(v.acoustics_target.lowpass_cutoff, 20.0f);
+            v.acoustics.lowpass_cutoff = std::exp(std::log(from) + (std::log(to) - std::log(from)) * s);
+        }
         v.acoustics.extra_delay_seconds += (v.acoustics_target.extra_delay_seconds - v.acoustics.extra_delay_seconds) * s;
         v.acoustics.reverb_send += (v.acoustics_target.reverb_send - v.acoustics.reverb_send) * s;
+        for (u32 band = 0; band < acoustic_bands; ++band) {
+            v.acoustics.band_gain[band] += (v.acoustics_target.band_gain[band] - v.acoustics.band_gain[band]) * s;
+        }
         v.acoustics.doppler += (v.acoustics_target.doppler - v.acoustics.doppler) * s;
         v.acoustics.has_doppler = v.acoustics_target.has_doppler;
-        v.acoustics.has_apparent_direction = v.acoustics_target.has_apparent_direction;
-        v.acoustics.apparent_direction = v.acoustics_target.apparent_direction;
+        {
+            // The direction a detour sounds from turns smoothly instead of snapping on every provider update; it appears
+            // at once when there was none before.
+            const glm::vec3 target = v.acoustics_target.apparent_direction;
+            glm::vec3 blended = target;
+            if (v.acoustics.has_apparent_direction && v.acoustics_target.has_apparent_direction) {
+                const glm::vec3 mixed = v.acoustics.apparent_direction + (target - v.acoustics.apparent_direction) * s;
+                if (std::isfinite(glm::length(mixed)) && glm::length(mixed) > 1e-4f) {
+                    blended = glm::normalize(mixed);
+                }
+            }
+            v.acoustics.has_apparent_direction = v.acoustics_target.has_apparent_direction;
+            v.acoustics.apparent_direction = blended;
+        }
 
         f.gain = v.volume * v.fade;
         f.doppler = 1.0f;
@@ -1515,7 +1701,12 @@ namespace SFT::Audio {
                 if (v.use_acoustics) {
                     f.gain *= v.acoustics.broadband_gain;
                     if (v.acoustics.has_apparent_direction) {
-                        f.direction = glm::normalize(inverse_listener_rotation * v.acoustics.apparent_direction);
+                        // A provider can hand back a zero or non-finite vector; that must not become NaN speaker gains.
+                        const glm::vec3 apparent = inverse_listener_rotation * v.acoustics.apparent_direction;
+                        const f32 length = glm::length(apparent);
+                        if (std::isfinite(length) && length > 1e-4f) {
+                            f.direction = apparent / length;
+                        }
                     }
                 }
                 // The acoustics provider's Doppler (measured along the path the sound really takes) replaces the straight-line one.
@@ -1668,7 +1859,8 @@ namespace SFT::Audio {
                     v.fade_in_remaining -= n;
                 }
                 written += got;
-                ended = got < chunk;
+                // A starved live feed pads with silence and keeps the voice; only finished() ends it.
+                ended = got < chunk && !(v.source->live() && !v.source->finished());
             }
 
             if (ended) {
@@ -1710,6 +1902,10 @@ namespace SFT::Audio {
         BufferSource *source = v.plain_buffer;
         if (source == nullptr || v.ambisonic || !v.markers.empty() || !v.effects.empty() || v.aux_bus != no_bus || v.delay_frames > 0 ||
             v.started_event_due || v.fade_in_remaining > 0 || v.delay_active || v.buses.empty()) {
+            return false;
+        }
+        // The device runs one filter per voice; the low shelf of an occluded voice is only on the CPU path.
+        if (v.use_acoustics && (v.shelf_active || low_band_boost(v.acoustics) > 1.05f)) {
             return false;
         }
         const std::shared_ptr<const SampleBuffer> &buffer = source->buffer();
@@ -1982,11 +2178,34 @@ namespace SFT::Audio {
         f32 *mono = w.mono.data();
 
         const bool world_spatial = v.spatial && v.space == SourceSpace::World;
+        // Muffling and the acoustic delay run on the single mixed signal, so a voice under them is panned as one point
+        // for as long as they apply (its channels are not lost for good, only while occluded).
+        bool shaped = false;
         if (world_spatial) {
             if (update_spatial_lowpass(v)) {
                 v.lowpass.process(std::span<f32>(mono, frames));
+                shaped = true;
+            }
+            if (v.use_acoustics) {
+                const f32 boost = low_band_boost(v.acoustics);
+                if (boost > 1.05f || v.shelf_active) {
+                    // Retuned only on a real change (a retune costs a few transcendental functions); the state carries over.
+                    if (!v.shelf_active || std::fabs(boost - v.applied_boost) > 0.03f) {
+                        v.lowshelf.set(FilterType::LowShelf, static_cast<f32>(cfg.sample_rate), 250.0f, 0.7071f, 20.0f * std::log10(std::max(boost, 1.0f)));
+                        v.applied_boost = boost;
+                        v.shelf_active = true;
+                    }
+                    v.lowshelf.process(std::span<f32>(mono, frames));
+                    shaped = true;
+                    if (boost <= 1.05f && v.applied_boost <= 1.05f) {
+                        // Settled back to flat: leave the filter out (and the voice free to take the multichannel/compute paths).
+                        v.shelf_active = false;
+                        v.lowshelf.reset();
+                    }
+                }
             }
             if (v.delay.capacity() > 0 && (v.acoustics.extra_delay_seconds > 0.0005f || v.delay_active)) {
+                shaped = true;
                 const f32 delay = 1.0f + v.acoustics.extra_delay_seconds * static_cast<f32>(cfg.sample_rate);
                 for (u32 i = 0; i < frames; ++i) {
                     v.delay.write(mono[i]);
@@ -2062,6 +2281,34 @@ namespace SFT::Audio {
                         Kernels::add_ramp(ambi.data(acn), mono, frames, start, target);
                         state.previous_gains[acn] = target;
                     }
+                } else if (!state.channel_gains.empty() && !shaped && v.panner != Panner::Ambisonic) {
+                    // Each non-LFE source channel is panned from its own angle around the emitter's direction, closing up to
+                    // a point as the emitter gets farther than its minimum distance (a far stereo source is narrow).
+                    const f32 width = std::clamp(v.distance.min_distance / std::max(f.distance, 1e-3f), 0.0f, 1.0f);
+                    u32 voiced = 0;
+                    for (u32 sc = 0; sc < channels; ++sc) {
+                        voiced += is_lfe(v.layout.speakers.speakers[sc].role) ? 0u : 1u;
+                    }
+                    const f32 norm = 1.0f / std::sqrt(static_cast<f32>(std::max(voiced, 1u)));
+                    const u32 layout_channels = out.desc.layout.channel_count();
+                    AudioBuffer &target_buffer = bus_target(*bus, w);
+                    for (u32 sc = 0; sc < channels; ++sc) {
+                        const Speaker &from = v.layout.speakers.speakers[sc];
+                        if (is_lfe(from.role)) {
+                            continue;
+                        }
+                        const glm::vec3 direction = glm::angleAxis(glm::radians(from.azimuth_degrees * width), glm::vec3(0.0f, 1.0f, 0.0f)) * f.direction;
+                        out.vbap.gains(direction, f.spread, w.gain_scratch);
+                        for (u32 c = 0; c < layout_channels && c < target_buffer.channels(); ++c) {
+                            const f32 target = gain * norm * w.gain_scratch[c];
+                            f32 &previous = state.channel_gains[static_cast<usize>(sc) * max_channels + c];
+                            const f32 start = state.initialized ? previous : target;
+                            if (target != 0.0f || start != 0.0f) {
+                                Kernels::add_ramp(target_buffer.data(c), v.src.data(sc), frames, start, target);
+                            }
+                            previous = target;
+                        }
+                    }
                 } else {
                     out.vbap.gains(f.direction, f.spread, w.gain_scratch);
                     const u32 layout_channels = out.desc.layout.channel_count();
@@ -2084,9 +2331,13 @@ namespace SFT::Audio {
         if (v.aux_bus != no_bus && buses[v.aux_bus]) {
             f32 send = v.aux_send;
             if (world_spatial && v.use_acoustics) {
-                send = std::max(send, v.acoustics.reverb_send * v.aux_send);
+                // The room adds to the author's send (the old max() with a fraction of it could never exceed it).
+                send += v.acoustics.reverb_send;
             }
-            const f32 level = f.gain * send * std::sqrt(std::max(0.0f, f.distance > 0.0f ? distance_gain(v.distance, f.distance) : 1.0f));
+            // The wet signal follows the source's own level and falls off with distance more slowly than the dry one (square
+            // root), but is not cut by occlusion: a source behind a wall is mostly heard through the room, which is why the
+            // provider raises its send then. `f.gain` already carries the full distance and occlusion, so it is not reused.
+            const f32 level = v.volume * v.fade * send * std::sqrt(std::max(0.0f, f.distance > 0.0f ? distance_gain(v.distance, f.distance) : 1.0f));
             const f32 start = v.aux_initialized ? v.aux_previous : level;
             Kernels::add_ramp(bus_target(*buses[v.aux_bus], w).data(0), mono, frames, start, level);
             v.aux_previous = level;
@@ -2331,6 +2582,9 @@ namespace SFT::Audio {
                 } else {
                     (void)v.source->skip(frames);
                 }
+            } else if (v.paused && v.source->live()) {
+                // A paused feed keeps arriving; discard it so resuming does not play stale audio.
+                (void)v.source->skip(frames);
             }
         }
 
@@ -2344,6 +2598,15 @@ namespace SFT::Audio {
                                              : v.delay_frames > 0 ? VoiceStatus::State::Pending
                                              : (v.physical ? VoiceStatus::State::Playing : VoiceStatus::State::Virtual);
             v.status->publish(static_cast<f64>(v.source->position_frames()) / static_cast<f64>(std::max(v.source->native_rate(), 1u)), state, v.volume, v.pitch);
+            VoiceStatus::Runtime runtime;
+            runtime.gain = v.frame.gain;
+            runtime.distance = v.frame.distance;
+            runtime.direction = {v.frame.direction.x, v.frame.direction.y, v.frame.direction.z};
+            runtime.doppler = v.frame.doppler;
+            runtime.occlusion_gain = v.acoustics.broadband_gain;
+            runtime.occlusion_cutoff = v.acoustics.lowpass_cutoff;
+            runtime.reverb_send = v.acoustics.reverb_send;
+            v.status->publish_runtime(runtime);
         }
 
         m.process_buses();
@@ -2458,6 +2721,181 @@ namespace SFT::Audio {
             m.stage_position += take;
             done += take;
         }
+    }
+
+    // ---- introspection --------------------------------------------------------------------------------------------------------
+
+    void AudioEngine::set_output_device(OutputId output, const UString &device) {
+        if (output < impl_->output_devices.size()) {
+            impl_->output_devices[output] = device;
+        }
+    }
+
+    std::optional<OutputInfo> AudioEngine::describe_output(OutputId output) const {
+        if (output >= impl_->outputs.size()) {
+            return std::nullopt;
+        }
+        const OutputState &state = impl_->outputs[output];
+        OutputInfo info;
+        info.id = output;
+        info.name = state.desc.name;
+        switch (state.desc.kind) {
+            case OutputDesc::Kind::Speakers: info.kind = "speakers"; break;
+            case OutputDesc::Kind::Binaural: info.kind = "binaural"; break;
+            case OutputDesc::Kind::Objects: info.kind = "objects"; break;
+        }
+        info.device = impl_->output_devices[output];
+        info.layout = describe_layout(state.desc.layout);
+        info.master_bus = output;
+        info.ambisonic_order = state.desc.ambisonic_order;
+        info.max_objects = state.desc.kind == OutputDesc::Kind::Objects ? state.desc.max_objects : 0;
+        info.objects_consumed = state.desc.objects_consumed;
+        const BusLevels levels = bus_levels(output);
+        info.peak = levels.peak;
+        info.rms = levels.rms;
+        return info;
+    }
+
+    std::optional<BusInfo> AudioEngine::describe_bus(BusId bus) const {
+        if (bus >= impl_->bus_info.size()) {
+            return std::nullopt;
+        }
+        const BusRecord &record = impl_->bus_info[bus];
+        BusInfo info;
+        info.id = bus;
+        info.name = record.name;
+        info.output = record.output;
+        info.parent = record.parent;
+        info.depth = record.depth;
+        info.master = record.parent == no_bus;
+        info.volume = record.volume;
+        info.muted = record.muted;
+        info.channels = impl_->outputs[record.output].desc.layout.channel_count();
+        const BusLevels levels = bus_levels(bus);
+        info.peak = levels.peak;
+        info.rms = levels.rms;
+        for (BusId other = 0; other < impl_->bus_info.size(); ++other) {
+            if (impl_->bus_info[other].parent == bus) {
+                info.children.push_back(other);
+            }
+        }
+        for (u32 i = 0; i < record.effects.size(); ++i) {
+            info.effects.push_back(describe_effect(*record.effects[i].live, i, &record.effects[i].values));
+        }
+        if (record.final_effect != nullptr) {
+            info.effects.push_back(describe_effect(*record.final_effect, static_cast<u32>(record.effects.size())));
+        }
+        for (const EffectInfo &effect : info.effects) {
+            info.latency_frames += effect.latency_frames;
+        }
+        return info;
+    }
+
+    std::vector<BusId> AudioEngine::bus_ids() const {
+        std::vector<BusId> ids;
+        ids.reserve(impl_->bus_info.size());
+        for (BusId bus = 0; bus < impl_->bus_info.size(); ++bus) {
+            ids.push_back(bus);
+        }
+        return ids;
+    }
+
+    std::vector<VoiceId> AudioEngine::voice_ids() const {
+        std::vector<VoiceId> ids;
+        for (usize slot = 0; slot < impl_->status_owner.size(); ++slot) {
+            if (impl_->status_owner[slot] != 0 && impl_->status_by_slot[slot] && impl_->voice_shadow[slot]) {
+                ids.push_back(impl_->status_owner[slot]);
+            }
+        }
+        return ids;
+    }
+
+    std::optional<VoiceInfo> AudioEngine::describe_voice(VoiceId voice) const {
+        const u32 slot = voice & kVoiceSlotMask;
+        if (slot >= impl_->status_owner.size() || impl_->status_owner[slot] != voice || !impl_->status_by_slot[slot] || !impl_->voice_shadow[slot]) {
+            return std::nullopt;
+        }
+        const VoiceStatus &status = *impl_->status_by_slot[slot];
+        const VoiceShadow &shadow = *impl_->voice_shadow[slot];
+        VoiceInfo info;
+        info.id = voice;
+        switch (status.state()) {
+            case VoiceStatus::State::Pending: info.state = "pending"; break;
+            case VoiceStatus::State::Playing: info.state = "playing"; break;
+            case VoiceStatus::State::Paused: info.state = "paused"; break;
+            case VoiceStatus::State::Virtual: info.state = "virtual"; break;
+            case VoiceStatus::State::Finished: info.state = "finished"; break;
+        }
+        info.source = shadow.source->inspect();
+        // The voice's own position in its sound is the authoritative one (the source's counters belong to the audio thread).
+        info.source.position_seconds = status.position_seconds();
+        info.source.position_frames = static_cast<u64>(status.position_seconds() * static_cast<f64>(std::max(info.source.native_rate, 1u)));
+        info.buses = shadow.buses;
+        info.volume = status.volume();
+        info.pitch = status.pitch();
+        info.spatial = shadow.spatial;
+        info.space = shadow.space == SourceSpace::World ? "world" : "listener_relative";
+        info.panner = shadow.panner == Panner::Vbap ? "vbap" : "ambisonic";
+        info.position = {shadow.position.x, shadow.position.y, shadow.position.z};
+        info.velocity = {shadow.velocity.x, shadow.velocity.y, shadow.velocity.z};
+        switch (shadow.distance.rolloff) {
+            case Rolloff::Inverse: info.rolloff = "inverse"; break;
+            case Rolloff::Linear: info.rolloff = "linear"; break;
+            case Rolloff::Exponential: info.rolloff = "exponential"; break;
+            case Rolloff::Logarithmic: info.rolloff = "logarithmic"; break;
+        }
+        info.min_distance = shadow.distance.min_distance;
+        info.max_distance = shadow.distance.max_distance;
+        info.rolloff_factor = shadow.distance.rolloff_factor;
+        info.spread = shadow.spread;
+        info.priority = shadow.priority;
+        info.doppler_factor = shadow.doppler_factor;
+        info.aux_bus = shadow.aux_bus;
+        info.aux_send = shadow.aux_send;
+        info.use_acoustics = shadow.use_acoustics;
+        info.position_seconds_now = status.position_seconds();
+        info.duration_seconds = status.duration_seconds();
+        const VoiceStatus::Runtime runtime = status.runtime();
+        info.effective_gain = runtime.gain;
+        info.distance = runtime.distance;
+        info.direction = runtime.direction;
+        info.doppler_ratio = runtime.doppler;
+        info.occlusion_gain = runtime.occlusion_gain;
+        info.occlusion_cutoff_hz = runtime.occlusion_cutoff;
+        info.reverb_send = runtime.reverb_send;
+        for (u32 i = 0; i < shadow.effects.size(); ++i) {
+            info.effects.push_back(describe_effect(*shadow.effects[i].live, i, &shadow.effects[i].values));
+        }
+        return info;
+    }
+
+    EngineInfo AudioEngine::describe() const {
+        const AudioStats counters = stats();
+        EngineInfo info;
+        info.sample_rate = impl_->cfg.sample_rate;
+        info.block_frames = impl_->cfg.block_frames;
+        info.block_seconds = static_cast<f64>(info.block_frames) / static_cast<f64>(std::max(info.sample_rate, 1u));
+        info.max_voices = impl_->cfg.max_voices;
+        info.max_physical_voices = impl_->cfg.max_physical_voices;
+        info.mix_threads = counters.mix_threads;
+        info.speed_of_sound = impl_->cfg.speed_of_sound;
+        info.acoustics_delay_seconds = impl_->acoustics_delay.load(std::memory_order_relaxed);
+        info.compute_backend = impl_->cfg.compute_backend != nullptr;
+        info.simd = counters.simd;
+        info.voices = counters.voices;
+        info.physical_voices = counters.physical;
+        info.virtual_voices = counters.virtualized;
+        info.compute_voices = counters.compute_voices;
+        info.dropped_commands = counters.dropped_commands;
+        info.master_peak = counters.master_peak;
+        info.clock_seconds = clock_seconds();
+        for (OutputId output = 0; output < impl_->outputs.size(); ++output) {
+            if (auto o = describe_output(output)) info.outputs.push_back(std::move(*o));
+        }
+        for (const BusId bus : bus_ids()) {
+            if (auto b = describe_bus(bus)) info.buses.push_back(std::move(*b));
+        }
+        return info;
     }
 
 } // namespace SFT::Audio

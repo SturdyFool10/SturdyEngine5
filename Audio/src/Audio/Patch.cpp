@@ -4,21 +4,41 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <memory>
 
 namespace SFT::Audio {
 
     namespace {
 
-        enum class Kind : u8 { Constant, Param, Oscillator, Noise, Envelope, Filter, Add, Multiply, Mix, Scale, Saturate, Delay, MidiToHz };
+        enum class Kind : u8 {
+            Constant, Param, Oscillator, Noise, Envelope, Filter, Add, Multiply, Mix, Scale, Saturate, Delay, MidiToHz,
+            // added later: appended so the numbering of the first group never changes
+            NoiseColored, Lfo, Random, SampleHold, Slew, EnvelopeSegments, Waveshape, ResonatorBank, Waveguide, Modal, Granular, Math, Clamp,
+        };
 
         struct NodeDef {
             Kind kind = Kind::Constant;
             std::array<PatchNode, 3> input{no_patch_node, no_patch_node, no_patch_node};
             f32 a = 0.0f, b = 0.0f, c = 0.0f, d = 0.0f; // kind-specific constants
-            u32 selector = 0;                           // waveform / band / pink flag
+            u32 selector = 0;                           // waveform / band / pink flag / shape / op
             u32 seed = 1;
             u32 param_index = 0;
+            std::vector<f32> data;                      // lists: envelope points, resonances, modes
+            std::shared_ptr<const std::vector<f32>> table; // granular: the sound, mixed to mono
+            f32 table_rate = 48000.0f;
+        };
+
+        /// xorshift32 in [0, 1) and [-1, 1].
+        struct Random {
+            u32 state = 1;
+            f32 unit() noexcept {
+                state ^= state << 13;
+                state ^= state >> 17;
+                state ^= state << 5;
+                return static_cast<f32>(state >> 8) * (1.0f / 16777216.0f);
+            }
+            f32 bipolar() noexcept { return unit() * 2.0f - 1.0f; }
         };
 
     } // namespace
@@ -26,17 +46,18 @@ namespace SFT::Audio {
     struct PatchDef {
         std::vector<NodeDef> nodes;
         std::vector<UString> param_names;
-        std::vector<f32> param_defaults;
-        PatchNode output = 0;
+        std::vector<f32> param_defaults, param_min, param_max;
+        std::vector<ParameterInfo> param_infos;
+        std::vector<PatchNode> outputs; // one per channel
     };
 
     struct PatchBuilder::Impl {
         std::vector<NodeDef> nodes;
         std::vector<UString> param_names;
-        std::vector<f32> param_defaults;
+        std::vector<f32> param_defaults, param_min, param_max;
 
         PatchNode add(NodeDef node) {
-            nodes.push_back(node);
+            nodes.push_back(std::move(node));
             return static_cast<PatchNode>(nodes.size() - 1);
         }
         // Inputs must name earlier nodes (or be absent); anything else becomes "absent" so a bad wire cannot form a cycle.
@@ -55,7 +76,9 @@ namespace SFT::Audio {
         return impl_->add(n);
     }
 
-    PatchNode PatchBuilder::param(const UString &name, f32 default_value) {
+    PatchNode PatchBuilder::param(const UString &name, f32 default_value) { return param(name, default_value, -1.0e6f, 1.0e6f); }
+
+    PatchNode PatchBuilder::param(const UString &name, f32 default_value, f32 minimum, f32 maximum) {
         for (usize i = 0; i < impl_->param_names.size(); ++i) {
             if (impl_->param_names[i] == name) {
                 NodeDef n;
@@ -68,7 +91,9 @@ namespace SFT::Audio {
         n.kind = Kind::Param;
         n.param_index = static_cast<u32>(impl_->param_names.size());
         impl_->param_names.push_back(name);
-        impl_->param_defaults.push_back(default_value);
+        impl_->param_defaults.push_back(std::clamp(default_value, minimum, maximum));
+        impl_->param_min.push_back(minimum);
+        impl_->param_max.push_back(std::max(minimum, maximum));
         return impl_->add(n);
     }
 
@@ -88,6 +113,14 @@ namespace SFT::Audio {
         return impl_->add(n);
     }
 
+    PatchNode PatchBuilder::noise(NoiseColor color, u32 seed) {
+        NodeDef n;
+        n.kind = Kind::NoiseColored;
+        n.selector = static_cast<u32>(color);
+        n.seed = seed;
+        return impl_->add(n);
+    }
+
     PatchNode PatchBuilder::envelope(PatchNode gate, f32 attack, f32 decay, f32 sustain, f32 release) {
         NodeDef n;
         n.kind = Kind::Envelope;
@@ -96,6 +129,23 @@ namespace SFT::Audio {
         n.b = decay;
         n.c = sustain;
         n.d = release;
+        return impl_->add(n);
+    }
+
+    PatchNode PatchBuilder::envelope_ar(PatchNode gate, f32 attack, f32 release) { return envelope(gate, attack, 0.001f, 1.0f, release); }
+
+    PatchNode PatchBuilder::envelope_segments(PatchNode gate, std::span<const EnvelopePoint> points, i32 sustain_index, bool loop, f32 release) {
+        NodeDef n;
+        n.kind = Kind::EnvelopeSegments;
+        n.input = {impl_->valid(gate), no_patch_node, no_patch_node};
+        for (const EnvelopePoint &p : points) {
+            n.data.push_back(std::max(p.seconds, 0.0f));
+            n.data.push_back(p.level);
+            n.data.push_back(std::clamp(p.curve, -0.99f, 0.99f));
+        }
+        n.a = static_cast<f32>(sustain_index);
+        n.b = std::max(release, 0.0f);
+        n.selector = loop ? 1u : 0u;
         return impl_->add(n);
     }
 
@@ -162,18 +212,163 @@ namespace SFT::Audio {
         return impl_->add(n);
     }
 
+    PatchNode PatchBuilder::lfo(Waveform waveform, PatchNode rate, f32 depth, f32 offset, PatchNode pulse_width) {
+        NodeDef n;
+        n.kind = Kind::Lfo;
+        n.selector = static_cast<u32>(waveform);
+        n.input = {impl_->valid(rate), impl_->valid(pulse_width), no_patch_node};
+        n.a = depth;
+        n.b = offset;
+        return impl_->add(n);
+    }
+
+    PatchNode PatchBuilder::random(PatchNode rate, PatchNode glide, u32 seed) {
+        NodeDef n;
+        n.kind = Kind::Random;
+        n.input = {impl_->valid(rate), impl_->valid(glide), no_patch_node};
+        n.seed = seed;
+        return impl_->add(n);
+    }
+
+    PatchNode PatchBuilder::sample_hold(PatchNode input, PatchNode trigger) {
+        NodeDef n;
+        n.kind = Kind::SampleHold;
+        n.input = {impl_->valid(input), impl_->valid(trigger), no_patch_node};
+        return impl_->add(n);
+    }
+
+    PatchNode PatchBuilder::slew(PatchNode input, f32 rise_seconds, f32 fall_seconds) {
+        NodeDef n;
+        n.kind = Kind::Slew;
+        n.input = {impl_->valid(input), no_patch_node, no_patch_node};
+        n.a = std::max(rise_seconds, 0.0f);
+        n.b = std::max(fall_seconds, 0.0f);
+        return impl_->add(n);
+    }
+
+    PatchNode PatchBuilder::waveshape(PatchNode input, Shape shape, PatchNode drive, f32 amount) {
+        NodeDef n;
+        n.kind = Kind::Waveshape;
+        n.selector = static_cast<u32>(shape);
+        n.input = {impl_->valid(input), impl_->valid(drive), no_patch_node};
+        n.a = amount;
+        return impl_->add(n);
+    }
+
+    PatchNode PatchBuilder::resonator_bank(PatchNode input, std::span<const Resonance> resonances, PatchNode frequency_scale) {
+        NodeDef n;
+        n.kind = Kind::ResonatorBank;
+        n.input = {impl_->valid(input), impl_->valid(frequency_scale), no_patch_node};
+        for (const Resonance &r : resonances) {
+            n.data.push_back(std::max(r.frequency, 20.0f));
+            n.data.push_back(std::max(r.q, 0.5f));
+            n.data.push_back(r.gain);
+        }
+        return impl_->add(n);
+    }
+
+    PatchNode PatchBuilder::waveguide(PatchNode excitation, PatchNode frequency, Waveguide kind, f32 decay, f32 brightness) {
+        NodeDef n;
+        n.kind = Kind::Waveguide;
+        n.selector = static_cast<u32>(kind);
+        n.input = {impl_->valid(excitation), impl_->valid(frequency), no_patch_node};
+        n.a = std::clamp(decay, 0.0f, 0.9999f);
+        n.b = std::clamp(brightness, 0.0f, 1.0f);
+        return impl_->add(n);
+    }
+
+    PatchNode PatchBuilder::modal(PatchNode strike, std::span<const Mode> modes, PatchNode frequency_scale) {
+        NodeDef n;
+        n.kind = Kind::Modal;
+        n.input = {impl_->valid(strike), impl_->valid(frequency_scale), no_patch_node};
+        for (const Mode &m : modes) {
+            n.data.push_back(m.frequency);
+            n.data.push_back(m.decay_seconds);
+            n.data.push_back(m.gain);
+        }
+        return impl_->add(n);
+    }
+
+    PatchNode PatchBuilder::granular(std::shared_ptr<const SampleBuffer> source, PatchNode position, PatchNode density, f32 grain_seconds, PatchNode pitch,
+                                     f32 position_jitter, f32 pitch_jitter, u32 seed) {
+        NodeDef n;
+        n.kind = Kind::Granular;
+        n.input = {impl_->valid(position), impl_->valid(density), impl_->valid(pitch)};
+        n.a = std::max(grain_seconds, 0.002f);
+        n.b = std::max(position_jitter, 0.0f);
+        n.c = std::max(pitch_jitter, 0.0f);
+        n.seed = seed;
+        if (source && source->samples && source->channels > 0 && !source->samples->empty()) {
+            auto mono = std::make_shared<std::vector<f32>>(source->samples->size() / source->channels);
+            for (usize i = 0; i < mono->size(); ++i) {
+                f32 sum = 0.0f;
+                for (u32 c = 0; c < source->channels; ++c) sum += (*source->samples)[i * source->channels + c];
+                (*mono)[i] = sum / static_cast<f32>(source->channels);
+            }
+            n.table = std::move(mono);
+            n.table_rate = static_cast<f32>(std::max(source->sample_rate, 1u));
+        }
+        return impl_->add(n);
+    }
+
+    PatchNode PatchBuilder::math(MathOp op, PatchNode a, PatchNode b) {
+        NodeDef n;
+        n.kind = Kind::Math;
+        n.selector = static_cast<u32>(op);
+        n.input = {impl_->valid(a), impl_->valid(b), no_patch_node};
+        return impl_->add(n);
+    }
+
+    PatchNode PatchBuilder::clamp(PatchNode input, f32 minimum, f32 maximum) {
+        NodeDef n;
+        n.kind = Kind::Clamp;
+        n.input = {impl_->valid(input), no_patch_node, no_patch_node};
+        n.a = std::min(minimum, maximum);
+        n.b = std::max(minimum, maximum);
+        return impl_->add(n);
+    }
+
     std::shared_ptr<const PatchDef> PatchBuilder::build(PatchNode output) {
+        const PatchNode single[1] = {output};
+        return build(std::span<const PatchNode>(single, 1));
+    }
+
+    std::shared_ptr<const PatchDef> PatchBuilder::build(std::span<const PatchNode> outputs) {
         auto def = std::make_shared<PatchDef>();
         def->nodes = impl_->nodes;
         def->param_names = impl_->param_names;
         def->param_defaults = impl_->param_defaults;
-        def->output = output < def->nodes.size() ? output : (def->nodes.empty() ? 0 : static_cast<PatchNode>(def->nodes.size() - 1));
+        def->param_min = impl_->param_min;
+        def->param_max = impl_->param_max;
+        for (usize i = 0; i < def->param_names.size(); ++i) {
+            ParameterInfo info;
+            info.name = def->param_names[i];
+            info.minimum = def->param_min[i];
+            info.maximum = def->param_max[i];
+            info.default_value = def->param_defaults[i];
+            def->param_infos.push_back(std::move(info));
+        }
+        // An output that names nothing falls back to the last node, as a single output always has.
+        const PatchNode fallback = def->nodes.empty() ? 0 : static_cast<PatchNode>(def->nodes.size() - 1);
+        for (const PatchNode output : outputs) {
+            def->outputs.push_back(output < def->nodes.size() ? output : fallback);
+        }
+        if (def->outputs.empty()) def->outputs.push_back(fallback);
+        if (def->outputs.size() > max_source_channels) def->outputs.resize(max_source_channels);
         return def;
     }
 
     // ---- runtime ---------------------------------------------------------------------------------------------------
 
     struct PatchSource::Runtime {
+        struct Grain {
+            bool active = false;
+            f64 position = 0.0; // in table samples
+            f32 step = 1.0f;    // table samples per output sample
+            u32 age = 0;
+            u32 length = 1;
+            f32 level = 1.0f;
+        };
         struct State {
             Oscillator oscillator;
             Noise noise;
@@ -185,6 +380,31 @@ namespace SFT::Audio {
             u32 control_counter = 0;
             f32 last_cutoff = -1.0f;
             bool gate_was_on = false;
+            // the later kinds
+            Random random;
+            f32 brown = 0.0f;
+            f32 held = 0.0f;
+            f32 target = 0.0f;
+            f32 phase = 0.0f;
+            bool trigger_was_on = false;
+            // segmented envelope
+            u32 segment = 0;
+            f32 segment_time = 0.0f;
+            f32 segment_from = 0.0f;
+            f32 level = 0.0f;
+            bool holding = false;
+            bool releasing = false;
+            bool running = false;
+            bool pass_sustain = false;
+            // resonator bank / modal
+            std::vector<StateVariableFilter> bank;
+            f32 last_scale = -1.0f;
+            ModalBank modal;
+            // waveguide
+            f32 loop_filter = 0.0f;
+            // granular
+            std::array<Grain, 32> grains{};
+            f32 grain_phase = 1.0f;
         };
         std::vector<State> states;
         std::vector<std::atomic<f32>> params;
@@ -192,6 +412,44 @@ namespace SFT::Audio {
 
         Runtime(usize node_count, usize param_count) : states(node_count), params(param_count) {}
     };
+
+    namespace {
+
+        f32 shape_sample(u32 shape, f32 x, f32 amount) noexcept {
+            switch (static_cast<PatchBuilder::Shape>(shape)) {
+                case PatchBuilder::Shape::Clip: return std::clamp(x, -1.0f, 1.0f);
+                case PatchBuilder::Shape::Fold: {
+                    // Triangle fold: reflect at +-1 until inside.
+                    const f32 t = std::fmod(x + 1.0f, 4.0f);
+                    const f32 u = t < 0.0f ? t + 4.0f : t;
+                    return u < 2.0f ? u - 1.0f : 3.0f - u;
+                }
+                case PatchBuilder::Shape::Tanh: return std::tanh(x);
+                case PatchBuilder::Shape::Sine: return std::sin(x * 1.5707963f);
+                case PatchBuilder::Shape::Chebyshev3: {
+                    const f32 c = std::clamp(x, -1.0f, 1.0f);
+                    return 4.0f * c * c * c - 3.0f * c;
+                }
+                case PatchBuilder::Shape::Asymmetric: {
+                    const f32 biased = x + amount;
+                    return biased >= 0.0f ? std::tanh(biased) : std::tanh(biased * 0.5f) * 2.0f;
+                }
+                case PatchBuilder::Shape::Crush: {
+                    const f32 levels = std::exp2(std::clamp(amount, 1.0f, 24.0f) - 1.0f);
+                    return std::round(std::clamp(x, -1.0f, 1.0f) * levels) / levels;
+                }
+                case PatchBuilder::Shape::Rectify: return std::fabs(x);
+            }
+            return x;
+        }
+
+        /// A point on a segment from `from` to `to` after `t` of the way (0..1), bent by `curve`.
+        f32 curve_point(f32 from, f32 to, f32 t, f32 curve) noexcept {
+            const f32 shaped = curve == 0.0f ? t : (curve > 0.0f ? std::pow(t, 1.0f + curve * 3.0f) : 1.0f - std::pow(1.0f - t, 1.0f - curve * 3.0f));
+            return from + (to - from) * shaped;
+        }
+
+    } // namespace
 
     PatchSource::PatchSource(std::shared_ptr<const PatchDef> def, u32 sample_rate)
         : def_(std::move(def)), runtime_(std::make_unique<Runtime>(def_->nodes.size(), def_->param_names.size())), sample_rate_(sample_rate) {
@@ -209,6 +467,22 @@ namespace SFT::Audio {
                 case Kind::Envelope: s.envelope.set(sr, n.a, n.b, n.c, n.d); break;
                 case Kind::Delay: s.delay.resize(static_cast<u32>(n.a * sr) + 2); break;
                 case Kind::Param: s.smoothed = def_->param_defaults[n.param_index]; break;
+                case Kind::NoiseColored: s.noise = Noise(n.seed); break;
+                case Kind::Lfo: s.oscillator.set(static_cast<Waveform>(n.selector), sr, 1.0f); break;
+                case Kind::Random:
+                    s.random.state = n.seed != 0 ? n.seed : 1;
+                    s.target = s.random.bipolar();
+                    s.held = s.target;
+                    break;
+                case Kind::Granular: s.random.state = n.seed != 0 ? n.seed : 1; break;
+                case Kind::ResonatorBank: s.bank.resize(n.data.size() / 3); break;
+                case Kind::Modal: {
+                    std::vector<Mode> modes;
+                    for (usize k = 0; k + 2 < n.data.size(); k += 3) modes.push_back(Mode{n.data[k], n.data[k + 1], n.data[k + 2]});
+                    s.modal.set(sr, modes);
+                    break;
+                }
+                case Kind::Waveguide: s.delay.resize(static_cast<u32>(sr / 20.0f) + 4); break; // down to 20 Hz
                 default: break;
             }
         }
@@ -216,16 +490,39 @@ namespace SFT::Audio {
 
     PatchSource::~PatchSource() = default;
 
+    u32 PatchSource::channel_count() const { return static_cast<u32>(def_->outputs.size()); }
+
     usize PatchSource::param_count() const noexcept { return def_->param_names.size(); }
+    std::span<const ParameterInfo> PatchSource::param_infos() const noexcept { return def_->param_infos; }
 
     bool PatchSource::set_param(const ustr &name, f32 value) noexcept {
         for (usize i = 0; i < def_->param_names.size(); ++i) {
             if (def_->param_names[i] == name) {
-                runtime_->params[i].store(value, std::memory_order_relaxed);
+                set_param(i, value);
                 return true;
             }
         }
         return false;
+    }
+
+    void PatchSource::set_param(usize index, f32 value) noexcept {
+        if (index < def_->param_names.size()) {
+            runtime_->params[index].store(std::clamp(value, def_->param_min[index], def_->param_max[index]), std::memory_order_relaxed);
+        }
+    }
+
+    f32 PatchSource::param_value(usize index) const noexcept {
+        return index < def_->param_names.size() ? runtime_->params[index].load(std::memory_order_relaxed) : 0.0f;
+    }
+
+    void PatchSource::describe(SourceInfo &out) const {
+        out.details.push_back(Property::integer("nodes", static_cast<i64>(def_->nodes.size())));
+        out.details.push_back(Property::integer("parameters", static_cast<i64>(param_count())));
+        for (usize i = 0; i < param_count(); ++i) {
+            out.details.push_back(Property::real(UString{std::format("parameter.{}", def_->param_names[i].cpp_string_view())}, param_value(i)));
+        }
+        out.details.push_back(Property::real("limit_seconds", static_cast<f64>(duration_frames_) / static_cast<f64>(std::max(sample_rate_, 1u)), "s"));
+        out.details.push_back(Property::real("played_seconds", static_cast<f64>(produced_) / static_cast<f64>(std::max(sample_rate_, 1u)), "s"));
     }
 
     u32 PatchSource::read(AudioBuffer &out, u32 frames) {
@@ -236,7 +533,7 @@ namespace SFT::Audio {
         if (duration_frames_ > 0) {
             count = static_cast<u32>(std::min<u64>(frames, duration_frames_ - std::min(duration_frames_, produced_)));
         }
-        f32 *dst = out.data(0);
+        const u32 channels = std::min<u32>(out.channels(), static_cast<u32>(def_->outputs.size()));
         const f32 sr = static_cast<f32>(sample_rate_);
         const usize node_count = def_->nodes.size();
 
@@ -260,6 +557,17 @@ namespace SFT::Audio {
                         s.value = s.oscillator.next();
                         break;
                     case Kind::Noise: s.value = node.selector == 1u ? s.noise.pink() : s.noise.white(); break;
+                    case Kind::NoiseColored: {
+                        const auto color = static_cast<PatchBuilder::NoiseColor>(node.selector);
+                        if (color == PatchBuilder::NoiseColor::Brown) {
+                            // A leaky integral of white noise: -6 dB/octave, scaled back toward unity peak.
+                            s.brown = (s.brown + 0.02f * s.noise.white()) / 1.02f;
+                            s.value = std::clamp(s.brown * 3.5f, -1.0f, 1.0f);
+                        } else {
+                            s.value = color == PatchBuilder::NoiseColor::Pink ? s.noise.pink() : s.noise.white();
+                        }
+                        break;
+                    }
                     case Kind::Envelope: {
                         const bool gate = in(0, 0.0f) > 0.5f;
                         if (gate && !s.gate_was_on) {
@@ -299,9 +607,223 @@ namespace SFT::Audio {
                         break;
                     }
                     case Kind::MidiToHz: s.value = 440.0f * std::exp2((in(0) - 69.0f) / 12.0f); break;
+
+                    case Kind::Lfo:
+                        s.oscillator.set_frequency(std::max(in(0, 1.0f), 0.0f));
+                        s.value = node.b + node.a * s.oscillator.next();
+                        break;
+                    case Kind::Random: {
+                        const f32 rate = std::max(in(0, 1.0f), 0.0f);
+                        s.phase += rate / sr;
+                        if (s.phase >= 1.0f) {
+                            s.phase -= std::floor(s.phase);
+                            s.target = s.random.bipolar();
+                        }
+                        const f32 glide = in(1, 0.0f);
+                        if (glide <= 0.0f) {
+                            s.held = s.target;
+                        } else {
+                            s.held += (s.target - s.held) * (1.0f - std::exp(-1.0f / (glide * sr)));
+                        }
+                        s.value = s.held;
+                        break;
+                    }
+                    case Kind::SampleHold: {
+                        const bool trigger = in(1, 0.0f) > 0.5f;
+                        if (trigger && !s.trigger_was_on) s.held = in(0);
+                        s.trigger_was_on = trigger;
+                        s.value = s.held;
+                        break;
+                    }
+                    case Kind::Slew: {
+                        const f32 target = in(0);
+                        const f32 seconds = target > s.held ? node.a : node.b;
+                        s.held = seconds <= 0.0f ? target : s.held + (target - s.held) * (1.0f - std::exp(-1.0f / (seconds * sr)));
+                        s.value = s.held;
+                        break;
+                    }
+                    case Kind::EnvelopeSegments: {
+                        const usize points = node.data.size() / 3;
+                        const bool gate = in(0, 0.0f) > 0.5f;
+                        if (gate && !s.gate_was_on) {
+                            s.running = points > 0;
+                            s.holding = false;
+                            s.releasing = false;
+                            s.segment = 0;
+                            s.segment_time = 0.0f;
+                            s.segment_from = s.level;
+                            s.pass_sustain = false;
+                        } else if (!gate && s.gate_was_on) {
+                            const i32 sustain = static_cast<i32>(node.a);
+                            if (!s.running) {
+                                // The points ran out while the gate was still held: the level has been waiting at the last one. Let it go.
+                                if (s.level > 1e-6f) {
+                                    s.running = true;
+                                    s.releasing = true;
+                                    s.segment_time = 0.0f;
+                                    s.segment_from = s.level;
+                                }
+                            } else if (sustain < 0) {
+                                // No sustain point: fall to zero over the release time, wherever it was.
+                                s.releasing = true;
+                                s.segment_time = 0.0f;
+                                s.segment_from = s.level;
+                            } else if (s.holding) {
+                                // Waiting at the sustain point: carry on with the points after it.
+                                s.holding = false;
+                                s.segment = static_cast<u32>(sustain) + 1;
+                                s.segment_time = 0.0f;
+                                s.segment_from = s.level;
+                                if (s.segment >= points) s.running = false;
+                            } else {
+                                // Let go before the sustain point was reached: do not wait there.
+                                s.pass_sustain = true;
+                            }
+                        }
+                        s.gate_was_on = gate;
+                        if (s.running) {
+                            if (s.releasing) {
+                                s.segment_time += 1.0f / sr;
+                                const f32 t = node.b <= 0.0f ? 1.0f : std::min(s.segment_time / node.b, 1.0f);
+                                s.level = s.segment_from * (1.0f - t);
+                                if (t >= 1.0f) {
+                                    s.running = false;
+                                    s.level = 0.0f;
+                                }
+                            } else if (!s.holding) {
+                                const f32 seconds = node.data[s.segment * 3], level = node.data[s.segment * 3 + 1], curve = node.data[s.segment * 3 + 2];
+                                s.segment_time += 1.0f / sr;
+                                const f32 t = seconds <= 0.0f ? 1.0f : std::min(s.segment_time / seconds, 1.0f);
+                                s.level = curve_point(s.segment_from, level, t, curve);
+                                if (t >= 1.0f) {
+                                    const i32 sustain = static_cast<i32>(node.a);
+                                    if (sustain >= 0 && static_cast<i32>(s.segment) == sustain && gate && !s.pass_sustain) {
+                                        s.holding = true;
+                                    } else if (s.segment + 1 < points) {
+                                        ++s.segment;
+                                        s.segment_time = 0.0f;
+                                        s.segment_from = s.level;
+                                    } else if (node.selector == 1u && gate) {
+                                        s.segment = 0; // loop
+                                        s.segment_time = 0.0f;
+                                        s.segment_from = s.level;
+                                    } else {
+                                        s.running = false;
+                                    }
+                                }
+                            }
+                        }
+                        s.value = s.level;
+                        break;
+                    }
+                    case Kind::Waveshape: {
+                        const f32 drive = in(1, 1.0f);
+                        s.value = shape_sample(node.selector, in(0) * drive, node.a);
+                        break;
+                    }
+                    case Kind::ResonatorBank: {
+                        const f32 scale = std::max(in(1, 1.0f), 0.01f);
+                        const f32 x = in(0);
+                        if (s.control_counter++ % 16u == 0u && std::fabs(scale - s.last_scale) > 1e-4f) {
+                            s.last_scale = scale;
+                            for (usize k = 0; k < s.bank.size(); ++k) {
+                                const f32 frequency = std::clamp(node.data[k * 3] * scale, 20.0f, sr * 0.45f);
+                                s.bank[k].set(sr, frequency, node.data[k * 3 + 1]);
+                            }
+                        }
+                        f32 sum = 0.0f;
+                        for (usize k = 0; k < s.bank.size(); ++k) {
+                            // Band-pass output; normalised so a resonance of any Q passes its centre at about the gain given.
+                            sum += s.bank[k].process(x).band * node.data[k * 3 + 2] / std::max(node.data[k * 3 + 1], 1.0f) * 2.0f;
+                        }
+                        s.value = sum;
+                        break;
+                    }
+                    case Kind::Waveguide: {
+                        const f32 frequency = std::clamp(in(1, 220.0f), 20.0f, sr * 0.4f);
+                        const bool tube = node.selector == static_cast<u32>(PatchBuilder::Waveguide::Tube);
+                        const f32 length = std::max(2.0f, sr / (tube ? 2.0f * frequency : frequency));
+                        const f32 returned = s.delay.read(length);
+                        // The loop's tone: a one-pole low-pass whose strength is the (inverse) brightness, and the loss per trip.
+                        s.loop_filter += (returned - s.loop_filter) * (0.15f + 0.85f * node.b);
+                        const f32 loop = s.loop_filter * node.a * (tube ? -1.0f : 1.0f);
+                        s.delay.write(in(0) + loop);
+                        s.value = returned;
+                        break;
+                    }
+                    case Kind::Modal: {
+                        const bool strike = in(0, 0.0f) > 0.5f;
+                        if (strike && !s.trigger_was_on) s.modal.excite(std::min(in(0), 1.0f));
+                        s.trigger_was_on = strike;
+                        s.value = s.modal.next();
+                        break;
+                    }
+                    case Kind::Granular: {
+                        if (!node.table || node.table->empty()) {
+                            s.value = 0.0f;
+                            break;
+                        }
+                        const usize size = node.table->size();
+                        const f32 density = std::max(in(1, 20.0f), 0.0f);
+                        s.grain_phase += density / sr;
+                        if (s.grain_phase >= 1.0f) {
+                            s.grain_phase -= std::floor(s.grain_phase);
+                            for (Runtime::Grain &g : s.grains) {
+                                if (!g.active) {
+                                    const f32 position = std::clamp(in(0, 0.0f) + node.b * s.random.bipolar(), 0.0f, 1.0f);
+                                    const f32 pitch = std::max(in(2, 1.0f) * (1.0f + node.c * s.random.bipolar()), 0.05f);
+                                    g.active = true;
+                                    g.position = static_cast<f64>(position) * static_cast<f64>(size - 1);
+                                    g.step = pitch * node.table_rate / sr;
+                                    g.age = 0;
+                                    g.length = std::max(static_cast<u32>(node.a * sr), 8u);
+                                    g.level = 1.0f / std::sqrt(std::max(1.0f, density * node.a));
+                                    break;
+                                }
+                            }
+                        }
+                        f32 sum = 0.0f;
+                        for (Runtime::Grain &g : s.grains) {
+                            if (!g.active) continue;
+                            const f64 position = g.position;
+                            const usize i0 = static_cast<usize>(position);
+                            if (i0 + 1 >= size) {
+                                g.active = false;
+                                continue;
+                            }
+                            const f32 frac = static_cast<f32>(position - static_cast<f64>(i0));
+                            const f32 sample = (*node.table)[i0] + ((*node.table)[i0 + 1] - (*node.table)[i0]) * frac;
+                            const f32 w = std::sin(3.14159265f * static_cast<f32>(g.age) / static_cast<f32>(g.length));
+                            sum += sample * w * w * g.level;
+                            g.position += g.step;
+                            if (++g.age >= g.length) g.active = false;
+                        }
+                        s.value = sum;
+                        break;
+                    }
+                    case Kind::Math: {
+                        const f32 a = in(0), b = in(1);
+                        switch (static_cast<PatchBuilder::MathOp>(node.selector)) {
+                            case PatchBuilder::MathOp::Subtract: s.value = a - b; break;
+                            case PatchBuilder::MathOp::Divide: s.value = std::fabs(b) < 1e-9f ? 0.0f : a / b; break;
+                            case PatchBuilder::MathOp::Min: s.value = std::min(a, b); break;
+                            case PatchBuilder::MathOp::Max: s.value = std::max(a, b); break;
+                            case PatchBuilder::MathOp::Abs: s.value = std::fabs(a); break;
+                            case PatchBuilder::MathOp::Power: s.value = a >= 0.0f ? std::pow(a, b) : -std::pow(-a, b); break;
+                            case PatchBuilder::MathOp::Greater: s.value = a > b ? 1.0f : 0.0f; break;
+                            case PatchBuilder::MathOp::Less: s.value = a < b ? 1.0f : 0.0f; break;
+                            case PatchBuilder::MathOp::Sign: s.value = a > 0.0f ? 1.0f : (a < 0.0f ? -1.0f : 0.0f); break;
+                            case PatchBuilder::MathOp::Floor: s.value = std::floor(a); break;
+                            case PatchBuilder::MathOp::Modulo: s.value = std::fabs(b) < 1e-9f ? 0.0f : a - b * std::floor(a / b); break;
+                        }
+                        break;
+                    }
+                    case Kind::Clamp: s.value = std::clamp(in(0), node.a, node.b); break;
                 }
             }
-            dst[n] = runtime_->states[def_->output].value;
+            for (u32 c = 0; c < channels; ++c) {
+                out.data(c)[n] = runtime_->states[def_->outputs[c]].value;
+            }
         }
         produced_ += count;
         if (duration_frames_ > 0 && produced_ >= duration_frames_) {

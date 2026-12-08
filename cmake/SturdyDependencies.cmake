@@ -40,6 +40,9 @@ set(STURDY_LIBOGG_TAG "v1.3.6" CACHE STRING "libogg git tag to fetch.")
 set(STURDY_LIBVORBIS_TAG "v1.3.7" CACHE STRING "libvorbis git tag to fetch.")
 set(STURDY_LIBOPUS_TAG "v1.5.2" CACHE STRING "libopus git tag to fetch.")
 set(STURDY_LIBFLAC_TAG "1.5.0" CACHE STRING "libFLAC git tag to fetch.")
+# Apple's reference ALAC codec (Apache-2.0, ships no tags, so a pinned commit). The checkout stays pristine apart from
+# cmake/patches/alac-bounds-checks.patch (decoder hardening for hostile files), applied at configure time.
+set(STURDY_ALAC_TAG "c38887c5c5e64a4b31108733bd79ca9b2496d987" CACHE STRING "Apple ALAC git commit to fetch.")
 # Slang is built from source so we get a static library with SPIRV-Tools baked in.
 # The first configure is slow because Slang's CMake fetches and builds spirv-tools.
 # Python3 must be available on the build machine for that step.
@@ -785,6 +788,9 @@ function(sturdy_configure_dependencies)
             sturdy_fetch_openexr()
         endif()
         sturdy_fetch_audio_codecs()
+        if(STURDY_AUDIO_ALAC)
+            sturdy_fetch_alac()
+        endif()
         if(STURDY_ENABLE_WEBGPU AND NOT STURDY_OS STREQUAL "Web")
             # Web reaches WebGPU through sturdy_configure_webgpu()'s Emscripten port below instead
             # (STURDY_ENABLE_WEBGPU is forced ON for Web in the root CMakeLists.txt purely to gate
@@ -847,6 +853,9 @@ function(sturdy_configure_dependencies)
             sturdy_find_openexr()
         endif()
         sturdy_find_audio_codecs()
+        if(STURDY_AUDIO_ALAC)
+            sturdy_fetch_alac()
+        endif()
         sturdy_find_gdeflate()
         find_package(Tracy 0.13.1 EXACT CONFIG REQUIRED)
 
@@ -2064,6 +2073,55 @@ function(sturdy_fetch_audio_codecs)
         sturdy_mark_dependency_targets_exclude_from_all(FLAC)
         sturdy_register_license(flac "${flac_SOURCE_DIR}")
     endif()
+endfunction()
+
+function(sturdy_fetch_alac)
+    # Apple's ALAC decoder/encoder is plain C/C++ with no CMake of its own and no packaged system copy, so this is
+    # fetched in both the fetched and system-dependency modes: populated only (no add_subdirectory, see
+    # sturdy_fetch_bc7enc()) and built as one small static library that is compiled once per build tree and never
+    # touched again (the sources are pinned and only changed by the patch below).
+    sturdy_fetchcontent_declare(alac
+        GIT_REPOSITORY https://github.com/macosforge/alac.git
+        GIT_TAG ${STURDY_ALAC_TAG}
+    )
+    cmake_policy(PUSH)
+    if(POLICY CMP0169)
+        cmake_policy(SET CMP0169 OLD)
+    endif()
+    FetchContent_GetProperties(alac)
+    if(NOT alac_POPULATED)
+        FetchContent_Populate(alac)
+    endif()
+    cmake_policy(POP)
+
+    # Bounds-check hardening, applied to the gitignored checkout. Already-applied is detected with a reverse dry run so
+    # reconfiguring never fails or double-patches.
+    set(_alac_patch "${CMAKE_SOURCE_DIR}/cmake/patches/alac-bounds-checks.patch")
+    find_package(Git REQUIRED)
+    execute_process(COMMAND "${GIT_EXECUTABLE}" apply --check --reverse "${_alac_patch}"
+        WORKING_DIRECTORY "${alac_SOURCE_DIR}" RESULT_VARIABLE _alac_applied OUTPUT_QUIET ERROR_QUIET)
+    if(NOT _alac_applied EQUAL 0)
+        execute_process(COMMAND "${GIT_EXECUTABLE}" apply "${_alac_patch}"
+            WORKING_DIRECTORY "${alac_SOURCE_DIR}" RESULT_VARIABLE _alac_patch_result ERROR_VARIABLE _alac_patch_error)
+        if(NOT _alac_patch_result EQUAL 0)
+            message(FATAL_ERROR "Could not apply ${_alac_patch} to ${alac_SOURCE_DIR}: ${_alac_patch_error}")
+        endif()
+    endif()
+
+    if(NOT TARGET sturdy_alac)
+        set(_alac_dir "${alac_SOURCE_DIR}/codec")
+        add_library(sturdy_alac STATIC
+            "${_alac_dir}/ALACDecoder.cpp" "${_alac_dir}/ALACEncoder.cpp" "${_alac_dir}/ALACBitUtilities.c"
+            "${_alac_dir}/EndianPortable.c" "${_alac_dir}/ag_dec.c" "${_alac_dir}/ag_enc.c" "${_alac_dir}/dp_dec.c"
+            "${_alac_dir}/dp_enc.c" "${_alac_dir}/matrix_dec.c" "${_alac_dir}/matrix_enc.c")
+        target_include_directories(sturdy_alac SYSTEM PUBLIC "${_alac_dir}")
+        # -w: pinned upstream code we do not edit beyond the patch; -fwrapv: its predictors rely on wrapping int32 sums.
+        target_compile_options(sturdy_alac PRIVATE $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-w -fwrapv>)
+        set_target_properties(sturdy_alac PROPERTIES POSITION_INDEPENDENT_CODE ON)
+        add_library(Sturdy::Alac ALIAS sturdy_alac)
+    endif()
+    sturdy_mark_dependency_targets_exclude_from_all(sturdy_alac)
+    sturdy_register_license(alac "${alac_SOURCE_DIR}")
 endfunction()
 
 function(sturdy_find_audio_codecs)

@@ -61,7 +61,32 @@ namespace SFT::Audio {
         [[nodiscard]] u32 parameter_count() const { return static_cast<u32>(parameters().size()); }
         /// `set_parameter` by name; false when the name is unknown.
         bool set_parameter(const ustr &name, f32 value);
+
+        // ---- sidechain ----------------------------------------------------------------------------------------------
+        /// True for effects that can listen to another signal instead of their own input (a compressor, gate or ducker keyed by a voice,
+        /// a kick drum, a microphone). A graph routes the key to them; on a bus without one they listen to their own input.
+        [[nodiscard]] virtual bool accepts_sidechain() const { return false; }
+        /// The key for the next `process` call (same channel layout rules as the audio: channel `c` listens to key channel `c`, a mono key
+        /// feeds all of them). Null goes back to listening to the input. The buffer must outlive that call.
+        virtual void set_sidechain(const AudioBuffer * /*key*/) {}
+
+        // ---- introspection ----------------------------------------------------------------------------------------
+        /// What the effect was prepared for (all zero before `prepare`).
+        struct Format {
+            u32 sample_rate = 0;
+            u32 channels = 0;
+            u32 max_frames = 0;
+        };
+        [[nodiscard]] virtual Format format() const { return {}; }
+        /// Live readings (a compressor's gain reduction, a gate's state). Implementations read atomics the audio thread updates,
+        /// so this is safe from any thread.
+        virtual void meters(std::vector<Property> & /*out*/) const {}
     };
+
+    /// Everything about an effect as plain data: name, catalog kind, format, latency and tail, every parameter with its range and
+    /// current value, and live meters. `values`, when given, replaces the effect's own parameter values (the game thread's copy of what
+    /// it asked for, which is race-free to read while the audio thread runs the effect).
+    [[nodiscard]] EffectInfo describe_effect(const AudioEffect &effect, u32 index = 0, const std::vector<f32> *values = nullptr);
 
     /// The mixer's historical name for an effect on a bus.
     using BusEffect = AudioEffect;
@@ -84,6 +109,9 @@ namespace SFT::Audio {
         StereoWidth,  ///< mid/side width and balance of the first two channels
         GainPan,      ///< gain, constant-power pan, polarity, mono sum
         NoiseReduction, ///< spectral noise reduction (see Denoise.hpp for profile learning)
+        Doppler,      ///< pitch shift from a relative velocity (or a plain ratio): the sound of something passing, on any signal
+        Ducker,       ///< lowers the signal while a key (its own input, or a sidechain) is loud: music under dialogue
+        EchoCanceller, ///< removes the far end's voice from the microphone (the far end is the sidechain); see EchoCancel.hpp
     };
 
     /// An effect described by data: its kind plus parameter values by name (unlisted ones keep their defaults).
@@ -115,6 +143,9 @@ namespace SFT::Audio {
     /// Every kind with its parameters, for building a UI or documentation. Parameter metadata of an instance is the same.
     [[nodiscard]] std::vector<EffectKind> all_effect_kinds();
     [[nodiscard]] std::span<const ParameterInfo> effect_parameters(EffectKind kind);
+    /// What a catalog effect is before any instance exists: its name and every parameter with range, default and choices (the value is
+    /// the default). For building an effect picker or a parameter UI.
+    [[nodiscard]] EffectInfo describe_effect_kind(EffectKind kind);
 
     // ---- named constructors for the most common cases ---------------------------------------------------------------------------
 

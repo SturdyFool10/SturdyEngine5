@@ -259,6 +259,10 @@ namespace SFT::Audio {
             return std::unexpected(UString{std::format("audio: the {} audio in this container needs a decoder this build does not have", codec)});
         }
 
+        bool codec_is_decodable(std::string_view codec) {
+            return codec == "opus" || codec == "vorbis" || codec == "flac" || codec == "mp3" || codec == "mp2" || codec == "alac" || codec.rfind("pcm_", 0) == 0;
+        }
+
         class ContainerBackend final : public DecoderBackend {
           public:
             [[nodiscard]] ustr name() const override { return "Container (Matroska/WebM/MP4)"_ustr; }
@@ -271,11 +275,32 @@ namespace SFT::Audio {
                 (void)extension;
                 return 0;
             }
+            [[nodiscard]] UString diagnose(EncodedBytes bytes) const override {
+                auto demuxer = Demuxer::open(bytes);
+                if (!demuxer) return UString{std::format("the container could not be read ({})", demuxer.error().cpp_string_view())};
+                const auto tracks = (*demuxer)->tracks();
+                if (tracks.empty()) return UString{"the file has no audio track"};
+                // The most useful explanation is for the first track that has one; a file with several unsupported tracks
+                // reports the first.
+                for (const DemuxTrack &track : tracks) {
+                    const std::string_view codec = track.codec.cpp_string_view();
+                    if (const char *reason = unsupported_codec_reason(codec)) return UString{reason};
+                    if (codec == "alac") return UString{"the ALAC audio in this file has damaged or unsupported setup data (channel count, bit depth or frame length)"};
+                }
+                const std::string_view first = tracks[0].codec.cpp_string_view();
+                if (!codec_is_decodable(first)) return UString{std::format("the '{}' audio in this container is not a format the engine can decode", first)};
+                return UString{std::format("the {} audio in this container could not be decoded (damaged or truncated file)", first)};
+            }
             [[nodiscard]] std::unique_ptr<StreamDecoder> open(EncodedBytes bytes) const override {
                 auto demuxer = Demuxer::open(bytes);
                 if (!demuxer) return nullptr;
                 // The first track the engine can decode.
                 for (const DemuxTrack &track : (*demuxer)->tracks()) {
+                    // ALAC has no file format of its own to re-wrap into, so it is decoded straight from the packets.
+                    if (track.codec.cpp_string_view() == "alac") {
+                        const DemuxTrack alac_track = track;
+                        return make_alac_decoder(bytes, std::move(*demuxer), alac_track);
+                    }
                     (*demuxer)->seek(0.0);
                     auto wrapped = rewrap(**demuxer, track);
                     if (!wrapped) continue;

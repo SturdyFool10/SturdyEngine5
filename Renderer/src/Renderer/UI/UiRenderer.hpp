@@ -188,6 +188,10 @@ namespace SFT::UI {
         /// a UI that alternates panels and text would otherwise draw once per alternation. An entry moves into an earlier
         /// group of its own kind when nothing it would be drawn in front of overlaps it; entries that overlap keep their
         /// paint order. Entries of one group end up next to each other in the result.
+        ///
+        /// A text entry's rectangle is the union of where its glyphs can put ink (`glyph_ink_bounds`, from the outlines), not the quads around
+        /// them, which are mostly empty padding; that is what lets two rows of labels and controls share draws. A glyph with no known bound
+        /// (a colour glyph, a rotated one) still gets a rectangle a whole em larger than its box.
         static void assign_paint_groups(const FrameSnapshot &snapshot, Core::Extent2D viewport, vector<PaintEntry> &entries);
 
         /// Working vectors of `prepare`, kept so a frame reuses the memory of the last instead of allocating it all

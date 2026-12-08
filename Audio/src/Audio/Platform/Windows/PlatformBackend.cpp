@@ -3,6 +3,8 @@
 
 #include <Audio/Decoder.hpp>
 
+#include "MediaFoundationApi.hpp"
+
 #include <windows.h>
 #include <mfapi.h>
 #include <mfidl.h>
@@ -27,7 +29,8 @@ namespace SFT::Audio {
                 if (FAILED(com) && com != RPC_E_CHANGED_MODE) {
                     return false;
                 }
-                return SUCCEEDED(MFStartup(MF_VERSION, MFSTARTUP_LITE));
+                const MediaFoundationApi &mf = MediaFoundationApi::get();
+                return mf.ok && SUCCEEDED(mf.startup(MF_VERSION, MFSTARTUP_LITE));
             }();
             return ready;
         }
@@ -45,10 +48,11 @@ namespace SFT::Audio {
                     return false;
                 }
                 ComPtr<IMFByteStream> byte_stream;
-                if (FAILED(MFCreateMFByteStreamOnStream(stream.Get(), &byte_stream))) {
+                const MediaFoundationApi &mf = MediaFoundationApi::get();
+                if (FAILED(mf.create_byte_stream_on_stream(stream.Get(), &byte_stream))) {
                     return false;
                 }
-                if (FAILED(MFCreateSourceReaderFromByteStream(byte_stream.Get(), nullptr, &reader_))) {
+                if (FAILED(mf.create_source_reader_from_byte_stream(byte_stream.Get(), nullptr, &reader_))) {
                     return false;
                 }
                 reader_->SetStreamSelection(static_cast<DWORD>(MF_SOURCE_READER_ALL_STREAMS), FALSE);
@@ -66,7 +70,7 @@ namespace SFT::Audio {
                 }
 
                 ComPtr<IMFMediaType> type;
-                if (FAILED(MFCreateMediaType(&type))) {
+                if (FAILED(MediaFoundationApi::get().create_media_type(&type))) {
                     return false;
                 }
                 type->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio);

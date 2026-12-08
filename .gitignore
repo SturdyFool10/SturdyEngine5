@@ -112,3 +112,4 @@ FFI/api/sturdy_abi.json
 # Python bytecode caches (written next to the generator scripts whenever they run).
 __pycache__/
 *.py[cod]
+Audio/third_party/alac

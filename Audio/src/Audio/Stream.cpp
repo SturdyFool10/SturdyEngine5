@@ -359,6 +359,31 @@ namespace SFT::Audio {
 
     u64 StreamingSource::position_frames() const { return impl_->published_position.load(std::memory_order_relaxed); }
 
+    ChannelLayoutInfo StreamingSource::channel_layout() const {
+        const AudioStreamInfo &file = impl_->info;
+        return file.layout.channels == file.channels && file.channels > 0 ? file.layout : ChannelLayoutInfo::guess(file.channels);
+    }
+
+    void StreamingSource::describe(SourceInfo &out) const {
+        const Impl &m = *impl_;
+        out.details.push_back(Property::text("codec", m.info.codec));
+        out.details.push_back(Property::integer("file_sample_rate", m.info.sample_rate, "Hz"));
+        out.details.push_back(Property::integer("output_rate", m.output_rate, "Hz"));
+        out.details.push_back(Property::real("buffer_seconds", m.options.buffer_seconds, "s"));
+        out.details.push_back(Property::boolean("looping", m.loop));
+        out.details.push_back(Property::boolean("starved", m.starved_flag.load(std::memory_order_relaxed)));
+        const usize written = m.write_index.load(std::memory_order_relaxed), consumed = m.read_index.load(std::memory_order_relaxed);
+        out.details.push_back(Property::integer("decoded_chunks_ahead", static_cast<i64>(written >= consumed ? written - consumed : 0)));
+        out.details.push_back(Property::integer("markers", static_cast<i64>(m.info.markers.size())));
+        if (m.info.loop) {
+            out.details.push_back(Property::integer("loop_start_frames", static_cast<i64>(m.info.loop->start)));
+            out.details.push_back(Property::integer("loop_end_frames", static_cast<i64>(m.info.loop->end)));
+        }
+        for (const auto &[key, value] : m.info.tags) {
+            out.details.push_back(Property::text(UString{std::format("tag.{}", key.cpp_string_view())}, value));
+        }
+    }
+
     bool StreamingSource::seek_frames(u64 frame) {
         impl_->pending_skip = 0;
         impl_->request_seek(impl_->info.total_frames > 0 ? std::min(frame, impl_->info.total_frames) : frame);

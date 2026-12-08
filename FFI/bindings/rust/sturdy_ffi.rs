@@ -9,7 +9,7 @@
 use core::ffi::{c_char, c_void};
 
 pub const ABI_VERSION_MAJOR: u32 = 0;
-pub const ABI_VERSION_MINOR: u32 = 50;
+pub const ABI_VERSION_MINOR: u32 = 53;
 
 /// Matches `RHI::AccelerationStructureCopyMode`.
 pub type SturdyAccelerationStructureCopyMode = i32;
@@ -87,6 +87,20 @@ pub const STURDY_AUDIO_ATTACH_ENTITY: SturdyAudioAttachment = 1;
 pub const STURDY_AUDIO_ATTACH_LISTENER: SturdyAudioAttachment = 2;
 pub const STURDY_AUDIO_ATTACH_FORCE_32_BIT: SturdyAudioAttachment = 2147483647;
 
+pub type SturdyAudioCurveShape = i32;
+pub const STURDY_AUDIO_CURVE_LINEAR: SturdyAudioCurveShape = 0;
+pub const STURDY_AUDIO_CURVE_SMOOTH: SturdyAudioCurveShape = 1;
+pub const STURDY_AUDIO_CURVE_STEP: SturdyAudioCurveShape = 2;
+pub const STURDY_AUDIO_CURVE_LOGARITHMIC: SturdyAudioCurveShape = 3;
+pub const STURDY_AUDIO_CURVE_FORCE_32_BIT: SturdyAudioCurveShape = 2147483647;
+
+pub type SturdyAudioInfoKind = i32;
+pub const STURDY_AUDIO_INFO_ENGINE: SturdyAudioInfoKind = 0;
+pub const STURDY_AUDIO_INFO_OUTPUT: SturdyAudioInfoKind = 1;
+pub const STURDY_AUDIO_INFO_BUS: SturdyAudioInfoKind = 2;
+pub const STURDY_AUDIO_INFO_VOICE: SturdyAudioInfoKind = 3;
+pub const STURDY_AUDIO_INFO_FORCE_32_BIT: SturdyAudioInfoKind = 2147483647;
+
 pub type SturdyAudioLayout = i32;
 pub const STURDY_AUDIO_LAYOUT_STEREO: SturdyAudioLayout = 0;
 pub const STURDY_AUDIO_LAYOUT_MONO: SturdyAudioLayout = 1;
@@ -98,6 +112,22 @@ pub const STURDY_AUDIO_LAYOUT_9_1_6: SturdyAudioLayout = 6;
 pub const STURDY_AUDIO_LAYOUT_22_2: SturdyAudioLayout = 7;
 pub const STURDY_AUDIO_LAYOUT_CHANNEL_COUNT: SturdyAudioLayout = 8;
 pub const STURDY_AUDIO_LAYOUT_FORCE_32_BIT: SturdyAudioLayout = 2147483647;
+
+pub type SturdyAudioListKind = i32;
+pub const STURDY_AUDIO_LIST_BUSES: SturdyAudioListKind = 0;
+pub const STURDY_AUDIO_LIST_VOICES: SturdyAudioListKind = 1;
+pub const STURDY_AUDIO_LIST_FORCE_32_BIT: SturdyAudioListKind = 2147483647;
+
+/// What the channels of a stream are. A stream is a stream: a voice call, a music service and a decoder all create one the same way. The engine mixes it onto whatever the output is (mono, stereo, 5.1, 7.1, headphones, spatial) by these roles.
+pub type SturdyAudioStreamLayout = i32;
+pub const STURDY_AUDIO_STREAM_LAYOUT_AUTO: SturdyAudioStreamLayout = 0;
+pub const STURDY_AUDIO_STREAM_LAYOUT_DISCRETE: SturdyAudioStreamLayout = 1;
+pub const STURDY_AUDIO_STREAM_LAYOUT_MONO: SturdyAudioStreamLayout = 2;
+pub const STURDY_AUDIO_STREAM_LAYOUT_STEREO: SturdyAudioStreamLayout = 3;
+pub const STURDY_AUDIO_STREAM_LAYOUT_QUAD: SturdyAudioStreamLayout = 4;
+pub const STURDY_AUDIO_STREAM_LAYOUT_SURROUND_5_1: SturdyAudioStreamLayout = 5;
+pub const STURDY_AUDIO_STREAM_LAYOUT_SURROUND_7_1: SturdyAudioStreamLayout = 6;
+pub const STURDY_AUDIO_STREAM_LAYOUT_FORCE_32_BIT: SturdyAudioStreamLayout = 2147483647;
 
 /// Graphics backend to request.
 ///
@@ -1567,8 +1597,35 @@ pub type SturdyArcDestroyFn = unsafe extern "C" fn(*mut c_void);
 /// Called when an operation finishes. Runs on a network, timer or worker thread. The op is still owned by you; read its result here or later. Called exactly once for every registration — also when the op was released or cancelled meanwhile, so the `user_data` you attached can always be freed here. In that case `op` is no longer a valid handle (its getters report an expired handle); check with `sturdy_op_status` first.
 pub type SturdyAsyncOpFn = unsafe extern "C" fn(*mut c_void, SturdyAsyncOp);
 
+/// Called on the game thread before the effect goes live (and when its format changes): allocate here.
+pub type SturdyAudioEffectPrepareFn = unsafe extern "C" fn(*mut c_void, f32, u32, u32);
+
+/// Processes `frames` samples of each of `channels` channels in place; `planes[c]` is channel `c`.
+pub type SturdyAudioEffectProcessFn = unsafe extern "C" fn(*mut c_void, *mut *mut f32, u32, u32);
+
+/// The same with a sidechain key: `key_planes[c]` is key channel `c`. Used instead of `process` while a key is connected.
+pub type SturdyAudioEffectProcessKeyedFn = unsafe extern "C" fn(*mut c_void, *mut *mut f32, u32, u32, *const *const f32, u32);
+
+/// A parameter changed; `value` is inside the parameter's range.
+pub type SturdyAudioEffectSetParameterFn = unsafe extern "C" fn(*mut c_void, u32, f32);
+
+/// Called once when the node is destroyed (release `user_data` here).
+pub type SturdyAudioNodeDestroyFn = unsafe extern "C" fn(*mut c_void);
+
+/// Frames of look-ahead / frames the effect keeps sounding after its input stops.
+pub type SturdyAudioNodeFramesFn = unsafe extern "C" fn(*mut c_void) -> u32;
+
+pub type SturdyAudioNodeResetFn = unsafe extern "C" fn(*mut c_void);
+
+pub type SturdyAudioParameterCallback = unsafe extern "C" fn(*mut c_void, f32);
+
 /// Receives mixed audio from a custom sink. Runs on a thread of the engine's, never the audio thread; `interleaved` holds `frames * channels` floats and is only valid during the call.
 pub type SturdyAudioSinkCallback = unsafe extern "C" fn(*mut c_void, *const f32, u32, u32, u32);
+
+pub type SturdyAudioSourceFinishedFn = unsafe extern "C" fn(*mut c_void) -> u8;
+
+/// Fills `frames` samples of each of `channels` channels (`planes[c]`) and returns how many it wrote.
+pub type SturdyAudioSourceReadFn = unsafe extern "C" fn(*mut c_void, *mut *mut f32, u32, u32) -> u32;
 
 /// Body of a system registered with `sturdy_ecs_add_chunk_system_ex` (since 0.35): called once per matching archetype with that archetype's contiguous arrays, instead of once per entity.
 ///
@@ -2183,6 +2240,21 @@ impl Default for SturdyAsyncOp {
 const _: () = assert!(core::mem::size_of::<SturdyAsyncOp>() == 8 && core::mem::align_of::<SturdyAsyncOp>() == 8);
 const _: () = assert!(core::mem::offset_of!(SturdyAsyncOp, token) == 0);
 
+/// A mix bus: voices sent to it share its volume, mute, effects and meter, and it feeds its parent (ultimately its output's master). Typical use: one bus per call participant, one for music, one for effects. Buses live as long as the engine.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyAudioBus {
+    pub id: u32,
+}
+impl Default for SturdyAudioBus {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioBus>() == 4 && core::mem::align_of::<SturdyAudioBus>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioBus, id) == 0);
+
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct SturdyAudioCapture {
@@ -2225,6 +2297,127 @@ const _: () = assert!(core::mem::offset_of!(SturdyAudioConfig, max_physical_voic
 const _: () = assert!(core::mem::offset_of!(SturdyAudioConfig, mix_threads) == 24);
 const _: () = assert!(core::mem::offset_of!(SturdyAudioConfig, open_device) == 28);
 
+/// How a game value becomes an audio value: piecewise through `points` (pairs of `x, y`, sorted by x), clamped at both ends.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyAudioCurve {
+    pub struct_size: u32,
+    pub shape: i32,
+    pub point_count: u32,
+    pub points: *const f32,
+}
+impl Default for SturdyAudioCurve {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioCurve>() == 24 && core::mem::align_of::<SturdyAudioCurve>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioCurve, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioCurve, shape) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioCurve, point_count) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioCurve, points) == 16);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyAudioEffect {
+    pub token: u64,
+}
+impl Default for SturdyAudioEffect {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioEffect>() == 8 && core::mem::align_of::<SturdyAudioEffect>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioEffect, token) == 0);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyAudioEffectCallbacks {
+    pub struct_size: u32,
+    pub user_data: *mut c_void,
+    pub prepare: Option<SturdyAudioEffectPrepareFn>,
+    pub process: Option<SturdyAudioEffectProcessFn>,
+    pub process_keyed: Option<SturdyAudioEffectProcessKeyedFn>,
+    pub accepts_sidechain: u8,
+    pub reset: Option<SturdyAudioNodeResetFn>,
+    pub set_parameter: Option<SturdyAudioEffectSetParameterFn>,
+    pub latency_frames: Option<SturdyAudioNodeFramesFn>,
+    pub tail_frames: Option<SturdyAudioNodeFramesFn>,
+    pub destroy: Option<SturdyAudioNodeDestroyFn>,
+}
+impl Default for SturdyAudioEffectCallbacks {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioEffectCallbacks>() == 88 && core::mem::align_of::<SturdyAudioEffectCallbacks>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioEffectCallbacks, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioEffectCallbacks, user_data) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioEffectCallbacks, prepare) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioEffectCallbacks, process) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioEffectCallbacks, process_keyed) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioEffectCallbacks, accepts_sidechain) == 40);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioEffectCallbacks, reset) == 48);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioEffectCallbacks, set_parameter) == 56);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioEffectCallbacks, latency_frames) == 64);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioEffectCallbacks, tail_frames) == 72);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioEffectCallbacks, destroy) == 80);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyAudioGraph {
+    pub token: u64,
+}
+impl Default for SturdyAudioGraph {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioGraph>() == 8 && core::mem::align_of::<SturdyAudioGraph>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioGraph, token) == 0);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyAudioParameterDesc {
+    pub name: *const c_char,
+    pub unit: *const c_char,
+    pub minimum: f32,
+    pub maximum: f32,
+    pub default_value: f32,
+    pub logarithmic: u8,
+}
+impl Default for SturdyAudioParameterDesc {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioParameterDesc>() == 32 && core::mem::align_of::<SturdyAudioParameterDesc>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioParameterDesc, name) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioParameterDesc, unit) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioParameterDesc, minimum) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioParameterDesc, maximum) == 20);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioParameterDesc, default_value) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioParameterDesc, logarithmic) == 28);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyAudioParameters {
+    pub token: u64,
+}
+impl Default for SturdyAudioParameters {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioParameters>() == 8 && core::mem::align_of::<SturdyAudioParameters>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioParameters, token) == 0);
+
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct SturdyAudioSink {
@@ -2238,6 +2431,48 @@ impl Default for SturdyAudioSink {
 }
 const _: () = assert!(core::mem::size_of::<SturdyAudioSink>() == 8 && core::mem::align_of::<SturdyAudioSink>() == 8);
 const _: () = assert!(core::mem::offset_of!(SturdyAudioSink, token) == 0);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyAudioSource {
+    pub token: u64,
+}
+impl Default for SturdyAudioSource {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioSource>() == 8 && core::mem::align_of::<SturdyAudioSource>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioSource, token) == 0);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyAudioSourceCallbacks {
+    pub struct_size: u32,
+    pub user_data: *mut c_void,
+    pub channels: u32,
+    pub sample_rate: u32,
+    pub read: Option<SturdyAudioSourceReadFn>,
+    pub live: u8,
+    pub finished: Option<SturdyAudioSourceFinishedFn>,
+    pub destroy: Option<SturdyAudioNodeDestroyFn>,
+}
+impl Default for SturdyAudioSourceCallbacks {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioSourceCallbacks>() == 56 && core::mem::align_of::<SturdyAudioSourceCallbacks>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioSourceCallbacks, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioSourceCallbacks, user_data) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioSourceCallbacks, channels) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioSourceCallbacks, sample_rate) == 20);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioSourceCallbacks, read) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioSourceCallbacks, live) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioSourceCallbacks, finished) == 40);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioSourceCallbacks, destroy) == 48);
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -2272,6 +2507,60 @@ impl Default for SturdyAudioStream {
 }
 const _: () = assert!(core::mem::size_of::<SturdyAudioStream>() == 8 && core::mem::align_of::<SturdyAudioStream>() == 8);
 const _: () = assert!(core::mem::offset_of!(SturdyAudioStream, token) == 0);
+
+/// How a stream is created and buffered (`sturdy_audio_stream_create_ex`).
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyAudioStreamOptions {
+    pub struct_size: u32,
+    pub channels: u32,
+    pub sample_rate: u32,
+    pub buffer_seconds: f32,
+    pub prefill_seconds: f32,
+    pub max_latency_seconds: f32,
+    pub adaptive_rate: u8,
+    pub layout: i32,
+}
+impl Default for SturdyAudioStreamOptions {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioStreamOptions>() == 32 && core::mem::align_of::<SturdyAudioStreamOptions>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioStreamOptions, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioStreamOptions, channels) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioStreamOptions, sample_rate) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioStreamOptions, buffer_seconds) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioStreamOptions, prefill_seconds) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioStreamOptions, max_latency_seconds) == 20);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioStreamOptions, adaptive_rate) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioStreamOptions, layout) == 28);
+
+/// Health of a stream, for diagnostics and adaptive bitrate decisions.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyAudioStreamStats {
+    pub struct_size: u32,
+    pub buffered_seconds: f64,
+    pub underruns: u64,
+    pub dropped_frames: u64,
+    pub overflowed_frames: u64,
+    pub rate_adjustment: f64,
+}
+impl Default for SturdyAudioStreamStats {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioStreamStats>() == 48 && core::mem::align_of::<SturdyAudioStreamStats>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioStreamStats, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioStreamStats, buffered_seconds) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioStreamStats, underruns) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioStreamStats, dropped_frames) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioStreamStats, overflowed_frames) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioStreamStats, rate_adjustment) == 40);
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -10452,42 +10741,142 @@ unsafe extern "C" {
     ///
     /// Zero when it is not running. Useful for sizing your own work splitting to the machine.
     pub fn sturdy_async_worker_count(out_count: *mut u32) -> i32;
+    /// Appends the effect to `bus`; the engine owns it from here and the handle is consumed.
+    pub fn sturdy_audio_bus_add_effect(engine: SturdyEngine, bus: SturdyAudioBus, effect: SturdyAudioEffect) -> i32;
+    /// Creates a bus on `output` feeding `parent` (null: the output's master). `volume` 1 is unity.
+    pub fn sturdy_audio_bus_create(engine: SturdyEngine, output: u32, name: *const c_char, parent: *const SturdyAudioBus, volume: f32, out_bus: *mut SturdyAudioBus) -> i32;
+    /// Peak and RMS of the last mixed block of a bus (for level meters).
+    pub fn sturdy_audio_bus_levels(engine: SturdyEngine, bus: SturdyAudioBus, out_peak: *mut f32, out_rms: *mut f32) -> i32;
+    /// The master bus of `output` (0 is the primary output).
+    pub fn sturdy_audio_bus_master(engine: SturdyEngine, output: u32, out_bus: *mut SturdyAudioBus) -> i32;
+    pub fn sturdy_audio_bus_set_muted(engine: SturdyEngine, bus: SturdyAudioBus, muted: u8) -> i32;
+    pub fn sturdy_audio_bus_set_volume(engine: SturdyEngine, bus: SturdyAudioBus, volume: f32) -> i32;
+    /// A microphone: device, channels, rate, layout, dropped samples and the source it feeds.
+    pub fn sturdy_audio_capture_describe_json(capture: SturdyAudioCapture, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
     pub fn sturdy_audio_capture_info(capture: SturdyAudioCapture, out_channels: *mut u32, out_sample_rate: *mut u32) -> i32;
     /// Highest absolute sample of a channel since the last call (for level meters).
     pub fn sturdy_audio_capture_peak(capture: SturdyAudioCapture, channel: u32, out_peak: *mut f32) -> i32;
     /// Plays the capture through the engine (voice chat monitoring, effects chains).
     pub fn sturdy_audio_capture_play(engine: SturdyEngine, capture: SturdyAudioCapture, options: *const SturdyPlayOptions, out_voice: *mut SturdyVoice) -> i32;
+    /// Reads up to `frames` interleaved float frames the microphone has captured since the last read (the first call starts a private copy of the stream, so playing the capture and reading it do not take audio from one another). `out_frames` receives how many were written; call it from one thread, at least as often as the device fills its buffer, to encode or send what was captured.
+    pub fn sturdy_audio_capture_read(capture: SturdyAudioCapture, out: *mut f32, frames: u32, out_frames: *mut u32) -> i32;
     /// Opens a microphone or audio interface at any channel count it offers. `device_name` null or empty selects the default input. The capture is playable and readable through the stream it exposes.
     pub fn sturdy_audio_capture_start(device_name: *const c_char, sample_rate: u32, channels: u32, out_capture: *mut SturdyAudioCapture) -> i32;
     /// Closes the device. Voices playing the capture end.
     pub fn sturdy_audio_capture_stop(capture: SturdyAudioCapture) -> i32;
+    pub fn sturdy_audio_describe_json(engine: SturdyEngine, kind: i32, id: u32, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    /// The playback (`capture` false) or capture devices on this machine, as a JSON array of `{name, is_default, max_channels, sample_rates}`.
+    pub fn sturdy_audio_devices_json(capture: u8, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
     pub fn sturdy_audio_disable(engine: SturdyEngine) -> i32;
+    /// Every catalog effect with its parameters (range, unit, default, choices): a JSON array of effect descriptions, for building a picker.
+    pub fn sturdy_audio_effect_catalog_json(buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
     pub fn sturdy_audio_effect_count(out_count: *mut u32) -> i32;
+    /// A catalog effect by token (see `sturdy_audio_effect_name`), with named parameters (`count` pairs of `names[i]`/`values[i]`).
+    pub fn sturdy_audio_effect_create(kind: *const c_char, names: *const *const c_char, values: *const f32, count: u32, out_effect: *mut SturdyAudioEffect) -> i32;
+    /// An effect of your own. `parameters` (may be null when `parameter_count` is 0) are copied. The engine passes values already clamped to range.
+    pub fn sturdy_audio_effect_create_custom(name: *const c_char, callbacks: *const SturdyAudioEffectCallbacks, parameters: *const SturdyAudioParameterDesc, parameter_count: u32, out_effect: *mut SturdyAudioEffect) -> i32;
     /// Reads the catalog name of effect `index`. See the string-output convention above.
     pub fn sturdy_audio_effect_name(index: u32, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    /// Releases an effect that was not handed to a bus or graph (those take ownership and invalidate the handle).
+    pub fn sturdy_audio_effect_release(effect: SturdyAudioEffect) -> i32;
     /// Turns audio on (replacing any previous setup). Returns `STURDY_ERROR_NOT_AVAILABLE` when the playback device would not open; the mixer is then running silently anyway, so sinks, streams and offline use keep working.
     pub fn sturdy_audio_enable(engine: SturdyEngine, config: *const SturdyAudioConfig) -> i32;
+    pub fn sturdy_audio_graph_add_delay(graph: SturdyAudioGraph, channels: u32, max_seconds: f32, seconds: f32, feedback: f32, mix: f32, name: *const c_char, out_node: *mut u32) -> i32;
+    /// Lowers the signal on port 0 while the key on port 1 is above `threshold_db`, by up to `depth_db`.
+    pub fn sturdy_audio_graph_add_ducker(graph: SturdyAudioGraph, channels: u32, threshold_db: f32, depth_db: f32, attack_ms: f32, release_ms: f32, name: *const c_char, out_node: *mut u32) -> i32;
+    /// Adds an effect (the handle is consumed) working on `channels` channels. A null/empty name uses the effect's own.
+    pub fn sturdy_audio_graph_add_effect(graph: SturdyAudioGraph, effect: SturdyAudioEffect, channels: u32, name: *const c_char, out_node: *mut u32) -> i32;
+    /// A one-block delay: the way back around a loop (the only place a graph may feed back on itself).
+    pub fn sturdy_audio_graph_add_feedback(graph: SturdyAudioGraph, channels: u32, name: *const c_char, out_node: *mut u32) -> i32;
+    /// External input / output nodes: the n-th input node added is fed by the n-th input of whatever runs the graph (for an effect: the audio on its bus).
+    pub fn sturdy_audio_graph_add_input(graph: SturdyAudioGraph, channels: u32, name: *const c_char, out_node: *mut u32) -> i32;
+    /// `gains` is row-major `[output][input]`: `outputs * inputs` values.
+    pub fn sturdy_audio_graph_add_matrix(graph: SturdyAudioGraph, inputs: u32, outputs: u32, gains: *const f32, name: *const c_char, out_node: *mut u32) -> i32;
+    pub fn sturdy_audio_graph_add_mixer(graph: SturdyAudioGraph, channels: u32, name: *const c_char, out_node: *mut u32) -> i32;
+    pub fn sturdy_audio_graph_add_output(graph: SturdyAudioGraph, channels: u32, name: *const c_char, out_node: *mut u32) -> i32;
+    /// Adds a generator (shared: the handle stays yours).
+    pub fn sturdy_audio_graph_add_source(graph: SturdyAudioGraph, source: SturdyAudioSource, name: *const c_char, out_node: *mut u32) -> i32;
+    /// Adds a pushed stream as a generator, so audio from the outside can be mixed, ducked and processed in the graph.
+    pub fn sturdy_audio_graph_add_stream(graph: SturdyAudioGraph, stream: SturdyAudioStream, name: *const c_char, out_node: *mut u32) -> i32;
+    /// The graph as an effect (one input, one output): give it to `sturdy_audio_bus_add_effect`. The graph handle stays valid, for parameters.
+    pub fn sturdy_audio_graph_as_effect(graph: SturdyAudioGraph, name: *const c_char, out_effect: *mut SturdyAudioEffect) -> i32;
+    /// The graph as a generator (no inputs, one output) at the engine's rate: play it with `sturdy_audio_source_play`.
+    pub fn sturdy_audio_graph_as_source(engine: SturdyEngine, graph: SturdyAudioGraph, out_source: *mut SturdyAudioSource) -> i32;
+    /// Orders the nodes. On failure (a loop with no feedback node) the error message is written to `error_buffer` (may be null) and `STURDY_ERROR_INVALID_ARGUMENT` is returned.
+    pub fn sturdy_audio_graph_compile(graph: SturdyAudioGraph, error_buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    /// `port` 0 is the signal; port 1 is the key of a ducker or of an effect that accepts a sidechain.
+    pub fn sturdy_audio_graph_connect(graph: SturdyAudioGraph, from: u32, to: u32, port: u32, gain: f32) -> i32;
+    pub fn sturdy_audio_graph_create(out_graph: *mut SturdyAudioGraph) -> i32;
+    pub fn sturdy_audio_graph_describe_json(graph: SturdyAudioGraph, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    pub fn sturdy_audio_graph_disconnect(graph: SturdyAudioGraph, from: u32, to: u32, port: u32) -> i32;
+    pub fn sturdy_audio_graph_release(graph: SturdyAudioGraph) -> i32;
+    /// Sets a parameter by its `node.parameter` name; safe while the graph runs.
+    pub fn sturdy_audio_graph_set_parameter(graph: SturdyAudioGraph, name: *const c_char, value: f32) -> i32;
+    pub fn sturdy_audio_list_json(engine: SturdyEngine, kind: i32, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
     /// Makes `entity` the listener (the highest `priority` wins when several exist). The entity needs a world transform.
     pub fn sturdy_audio_listener_attach(engine: SturdyEngine, entity: SturdyEntity, priority: f32) -> i32;
     /// Appends an effect to the master bus by catalog name ("filter", "equalizer", "noise_reduction", "compressor", "limiter", ...; see `sturdy_audio_effect_name`) with named parameters (`count` pairs of `names[i]`/`values[i]`).
     pub fn sturdy_audio_master_effect_add(engine: SturdyEngine, kind: *const c_char, names: *const *const c_char, values: *const f32, count: u32) -> i32;
+    pub fn sturdy_audio_parameters_bind_bus_effect(parameters: SturdyAudioParameters, id: u32, bus: SturdyAudioBus, effect_index: u32, effect_parameter: *const c_char, curve: *const SturdyAudioCurve, smoothing_seconds: f32, out_binding: *mut u32) -> i32;
+    /// Each `bind_*` takes a time constant `smoothing_seconds` (0 follows at once) and returns a binding id for `sturdy_audio_parameters_unbind`.
+    pub fn sturdy_audio_parameters_bind_bus_volume(parameters: SturdyAudioParameters, id: u32, bus: SturdyAudioBus, curve: *const SturdyAudioCurve, smoothing_seconds: f32, out_binding: *mut u32) -> i32;
+    pub fn sturdy_audio_parameters_bind_callback(parameters: SturdyAudioParameters, id: u32, callback: Option<SturdyAudioParameterCallback>, user_data: *mut c_void, curve: *const SturdyAudioCurve, smoothing_seconds: f32, out_binding: *mut u32) -> i32;
+    pub fn sturdy_audio_parameters_bind_graph(parameters: SturdyAudioParameters, id: u32, graph: SturdyAudioGraph, graph_parameter: *const c_char, curve: *const SturdyAudioCurve, smoothing_seconds: f32, out_binding: *mut u32) -> i32;
+    pub fn sturdy_audio_parameters_bind_voice_pitch(parameters: SturdyAudioParameters, id: u32, voice: SturdyVoice, curve: *const SturdyAudioCurve, smoothing_seconds: f32, out_binding: *mut u32) -> i32;
+    pub fn sturdy_audio_parameters_bind_voice_volume(parameters: SturdyAudioParameters, id: u32, voice: SturdyVoice, curve: *const SturdyAudioCurve, smoothing_seconds: f32, out_binding: *mut u32) -> i32;
+    /// Game-state parameters: named values the game sets, mapped through curves onto buses, effects, voices, graphs and callbacks. Release before disabling audio.
+    pub fn sturdy_audio_parameters_create(engine: SturdyEngine, out_parameters: *mut SturdyAudioParameters) -> i32;
+    /// Defines (or finds) a parameter; values are clamped to [minimum, maximum].
+    pub fn sturdy_audio_parameters_define(parameters: SturdyAudioParameters, name: *const c_char, minimum: f32, maximum: f32, default_value: f32, out_id: *mut u32) -> i32;
+    /// A JSON array of every parameter with its value, range and bindings (target, smoothing, curve, last output).
+    pub fn sturdy_audio_parameters_describe_json(parameters: SturdyAudioParameters, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    pub fn sturdy_audio_parameters_get(parameters: SturdyAudioParameters, id: u32, out_value: *mut f32) -> i32;
+    pub fn sturdy_audio_parameters_release(parameters: SturdyAudioParameters) -> i32;
+    /// Lock-free; callable from any thread.
+    pub fn sturdy_audio_parameters_set(parameters: SturdyAudioParameters, id: u32, value: f32) -> i32;
+    pub fn sturdy_audio_parameters_set_named(parameters: SturdyAudioParameters, name: *const c_char, value: f32) -> i32;
+    pub fn sturdy_audio_parameters_unbind(parameters: SturdyAudioParameters, binding: u32) -> i32;
+    /// Smooths and applies every binding that moved. Call once a frame from one thread; `dt` is the frame time in seconds.
+    pub fn sturdy_audio_parameters_update(parameters: SturdyAudioParameters, dt: f32) -> i32;
+    /// A synthesis patch described as JSON (the same format as `load_patch_json`; `//` comments are allowed), as a source at the engine's rate. Node types: constant, param, oscillator, noise (white/pink/brown), envelope, envelope_ar, envelope_segments, filter, add, multiply, mix, scale, saturate, delay, midi_to_hz, lfo, random, sample_hold, slew, waveshape (clip, fold, tanh, sine, chebyshev3, asymmetric, crush, rectify), resonator_bank, waveguide (string, tube), modal, granular, math, clamp. A mistake is reported (with the node's id) in `error_buffer` and `STURDY_ERROR_INVALID_ARGUMENT` is returned. The patch's `param` nodes are its live controls: `sturdy_audio_source_set_parameter`.
+    pub fn sturdy_audio_patch_create(engine: SturdyEngine, json: *const c_char, error_buffer: *mut c_char, capacity: u64, out_length: *mut u64, out_source: *mut SturdyAudioSource) -> i32;
+    /// `sturdy_audio_patch_create` with sounds a `granular` node can name: `sounds[i]` is found as `names[i]`.
+    pub fn sturdy_audio_patch_create_with_sounds(engine: SturdyEngine, json: *const c_char, names: *const *const c_char, sounds: *const SturdySound, sound_count: u32, error_buffer: *mut c_char, capacity: u64, out_length: *mut u64, out_source: *mut SturdyAudioSource) -> i32;
     /// Sends one engine output to `callback`. Output 0 is the primary output: the sink then drives the mix itself (real-time, or as fast as possible when `realtime` is false), so combine it with `open_device = false`.
     pub fn sturdy_audio_sink_start(engine: SturdyEngine, output: u32, callback: Option<SturdyAudioSinkCallback>, user_data: *mut c_void, block_frames: u32, realtime: u8, out_sink: *mut SturdyAudioSink) -> i32;
     pub fn sturdy_audio_sink_stop(sink: SturdyAudioSink) -> i32;
     /// Gives an entity a sound source that follows it (the engine's audio systems keep it positioned).
     pub fn sturdy_audio_source_attach(engine: SturdyEngine, entity: SturdyEntity, sound: SturdySound, attachment: i32, offset: *const f32, options: *const SturdyPlayOptions) -> i32;
+    /// A generator of your own (a synthesizer, a network feed, a decoder you run yourself). Different sample rates are converted.
+    pub fn sturdy_audio_source_create_custom(callbacks: *const SturdyAudioSourceCallbacks, out_source: *mut SturdyAudioSource) -> i32;
+    /// A source as JSON: kind, format, layout, timeline and kind-specific details (a patch lists its controls and their values).
+    pub fn sturdy_audio_source_describe_json(source: SturdyAudioSource, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    /// Plays a source on `bus`. The source is shared with the voice, so release the handle whenever you like.
+    pub fn sturdy_audio_source_play(engine: SturdyEngine, source: SturdyAudioSource, bus: SturdyAudioBus, options: *const SturdyPlayOptions, out_voice: *mut SturdyVoice) -> i32;
+    pub fn sturdy_audio_source_release(source: SturdyAudioSource) -> i32;
+    /// Sets a control of a patch (a `param` node) or of a graph played as a source (`node.parameter`); safe while it plays.
+    pub fn sturdy_audio_source_set_parameter(source: SturdyAudioSource, name: *const c_char, value: f32) -> i32;
     pub fn sturdy_audio_stats(engine: SturdyEngine, out_stats: *mut SturdyAudioStats) -> i32;
     pub fn sturdy_audio_stream_buffered_seconds(stream: SturdyAudioStream, out_seconds: *mut f64) -> i32;
     /// Marks the end of the stream; the voice finishes when it has drained.
     pub fn sturdy_audio_stream_close(stream: SturdyAudioStream) -> i32;
     /// A source you feed yourself: voice chat, a video soundtrack, procedural audio. Interleaved float frames in, any channel count up to 256; sample-rate differences and clock drift are corrected on playback.
     pub fn sturdy_audio_stream_create(engine: SturdyEngine, channels: u32, sample_rate: u32, buffer_seconds: f32, out_stream: *mut SturdyAudioStream) -> i32;
+    /// `sturdy_audio_stream_create` with prefill, latency cap, drift control and an explicit channel layout.
+    pub fn sturdy_audio_stream_create_ex(engine: SturdyEngine, options: *const SturdyAudioStreamOptions, out_stream: *mut SturdyAudioStream) -> i32;
+    /// A stream you push into: format, layout, rates, backlog, underruns, dropped and overflowed frames, drift correction, prefill.
+    pub fn sturdy_audio_stream_describe_json(stream: SturdyAudioStream, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
     /// Streams a long file (music, ambience) from a decode thread instead of loading it whole.
     pub fn sturdy_audio_stream_file(engine: SturdyEngine, path: *const c_char, options: *const SturdyPlayOptions, out_voice: *mut SturdyVoice) -> i32;
     pub fn sturdy_audio_stream_play(engine: SturdyEngine, stream: SturdyAudioStream, options: *const SturdyPlayOptions, out_voice: *mut SturdyVoice) -> i32;
+    /// `sturdy_audio_stream_play` into `bus` instead of the primary master.
+    pub fn sturdy_audio_stream_play_on_bus(engine: SturdyEngine, stream: SturdyAudioStream, bus: SturdyAudioBus, options: *const SturdyPlayOptions, out_voice: *mut SturdyVoice) -> i32;
     /// Appends frames; `out_accepted` (may be null) receives how many fit.
     pub fn sturdy_audio_stream_push(stream: SturdyAudioStream, interleaved: *const f32, frames: u32, out_accepted: *mut u32) -> i32;
+    /// `sturdy_audio_stream_push` for 16-bit PCM (what most codecs and capture APIs produce); converted to float on the way in.
+    pub fn sturdy_audio_stream_push_i16(stream: SturdyAudioStream, interleaved: *const i16, frames: u32, out_accepted: *mut u32) -> i32;
     pub fn sturdy_audio_stream_release(stream: SturdyAudioStream) -> i32;
+    pub fn sturdy_audio_stream_stats(stream: SturdyAudioStream, out_stats: *mut SturdyAudioStreamStats) -> i32;
     /// Fills `settings` with `struct_size` and engine defaults (disabled — auto exposure is opt-in).
     pub fn sturdy_auto_exposure_settings_init(settings: *mut SturdyAutoExposureSettings) -> i32;
     /// A rendezvous of `parties` callers. Object "barrier"; `sturdy_barrier_wait` has number 1 for exactly one of them (the last to arrive).
@@ -12200,6 +12589,8 @@ unsafe extern "C" {
     pub fn sturdy_sound_load(engine: SturdyEngine, path: *const c_char, out_sound: *mut SturdySound) -> i32;
     /// Plays a loaded sound. `out_voice` may be null for fire-and-forget; a returned voice must still be released.
     pub fn sturdy_sound_play(engine: SturdyEngine, sound: SturdySound, options: *const SturdyPlayOptions, out_voice: *mut SturdyVoice) -> i32;
+    /// `sturdy_sound_play` into `bus`.
+    pub fn sturdy_sound_play_on_bus(engine: SturdyEngine, sound: SturdySound, bus: SturdyAudioBus, options: *const SturdyPlayOptions, out_voice: *mut SturdyVoice) -> i32;
     pub fn sturdy_sound_release(sound: SturdySound) -> i32;
     /// Fills `options` with the defaults: auto-play, looping, speed 1, first clip, identity transform.
     pub fn sturdy_spawn_options_init(options: *mut SturdySpawnOptions) -> i32;
@@ -12507,6 +12898,10 @@ unsafe extern "C" {
     pub fn sturdy_ui_tree_spawn(engine: SturdyEngine, desc: *const SturdyUiTreeDesc, out_entity: *mut SturdyEntity) -> i32;
     pub fn sturdy_ui_tree_stats(engine: SturdyEngine, entity: SturdyEntity, out_stats: *mut SturdyUiTreeStats) -> i32;
     pub fn sturdy_ui_tree_target(engine: SturdyEngine, entity: SturdyEntity, out_target: *mut SturdyUiTreeTarget) -> i32;
+    /// Puts the effect on one voice (the handle is consumed): it processes that voice alone, before it is placed in the mix, on the voice's own channels. It starts with the next block. Use `sturdy_audio_effect_create` / `_create_custom` / `sturdy_audio_graph_as_effect` to make one.
+    pub fn sturdy_voice_add_effect(engine: SturdyEngine, voice: SturdyVoice, effect: SturdyAudioEffect) -> i32;
+    /// A voice by its handle (what `sturdy_sound_play` and friends returned).
+    pub fn sturdy_voice_describe_json(engine: SturdyEngine, voice: SturdyVoice, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
     pub fn sturdy_voice_fade_volume(voice: SturdyVoice, target: f32, seconds: f32) -> i32;
     pub fn sturdy_voice_pause(voice: SturdyVoice) -> i32;
     pub fn sturdy_voice_release(voice: SturdyVoice) -> i32;

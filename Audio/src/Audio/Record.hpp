@@ -41,6 +41,7 @@ namespace SFT::Audio {
         [[nodiscard]] f64 seconds_recorded() const noexcept;
         [[nodiscard]] bool failed() const noexcept;
         [[nodiscard]] UString error() const;
+        [[nodiscard]] ComponentInfo describe() const;
 
       private:
         struct Impl;

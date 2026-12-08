@@ -93,4 +93,8 @@ namespace SFT::Audio {
 
     [[nodiscard]] std::unique_ptr<DecoderBackend> make_container_backend();
 
+    /// Apple Lossless packets of an MP4 track decoded with the reference codec (null when this build has no ALAC or the
+    /// track's setup is invalid). Takes the demuxer because it indexes the track's packets and keeps them alive.
+    [[nodiscard]] std::unique_ptr<StreamDecoder> make_alac_decoder(EncodedBytes bytes, std::unique_ptr<Demuxer> demuxer, const DemuxTrack &track);
+
 } // namespace SFT::Audio

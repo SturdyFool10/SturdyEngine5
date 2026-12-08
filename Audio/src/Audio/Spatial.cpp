@@ -313,18 +313,26 @@ namespace SFT::Audio {
             }
         }
         if (!found && !ring_pairs_.empty()) {
-            glm::vec2 p(d.x, d.z);
-            const f32 plane = glm::length(p);
-            p = plane > 1e-6f ? p / plane : glm::vec2(0.0f, -1.0f);
-            for (const Pair &pair : ring_pairs_) {
-                const f32 g0 = pair.inverse[0] * p.x + pair.inverse[2] * p.y;
-                const f32 g1 = pair.inverse[1] * p.x + pair.inverse[3] * p.y;
-                if (g0 >= -1e-4f && g1 >= -1e-4f) {
-                    out[pair.speaker[0]] = std::max(g0, 0.0f);
-                    out[pair.speaker[1]] = std::max(g1, 0.0f);
-                    found = true;
-                    break;
+            const auto try_pairs = [&](glm::vec2 p) {
+                const f32 plane = glm::length(p);
+                p = plane > 1e-6f ? p / plane : glm::vec2(0.0f, -1.0f);
+                for (const Pair &pair : ring_pairs_) {
+                    const f32 g0 = pair.inverse[0] * p.x + pair.inverse[2] * p.y;
+                    const f32 g1 = pair.inverse[1] * p.x + pair.inverse[3] * p.y;
+                    if (g0 >= -1e-4f && g1 >= -1e-4f) {
+                        out[pair.speaker[0]] = std::max(g0, 0.0f);
+                        out[pair.speaker[1]] = std::max(g1, 0.0f);
+                        return true;
+                    }
                 }
+                return false;
+            };
+            found = try_pairs(glm::vec2(d.x, d.z));
+            if (!found && d.z > 0.0f) {
+                // A layout with nothing behind the listener (stereo) cannot place a rear source; it is heard where its
+                // mirror image in front would be, so passing behind a listener is continuous instead of flipping to
+                // one side at 180 degrees.
+                found = try_pairs(glm::vec2(d.x, -d.z));
             }
         }
         if (!found) {

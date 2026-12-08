@@ -30,7 +30,20 @@ namespace SFT::Audio {
     /// noise (pink, seed), envelope (gate, attack, decay, sustain, release), filter (band low|band|high, input, cutoff, q), add (a, b),
     /// multiply (a, b), mix (a, b, t), scale (input, scale, offset), saturate (input, drive), delay (input, max_seconds, time, feedback),
     /// midi_to_hz (note). Inputs name earlier nodes.
-    [[nodiscard]] std::expected<std::shared_ptr<const PatchDef>, UString> load_patch_json(const ustr &text);
+    ///
+    /// More node types, for procedural sound design:
+    ///  - noise (color white|pink|brown, seed): the original `pink` flag still works.
+    ///  - lfo (waveform, rate, depth, offset, pulse_width), random (rate, glide, seed), sample_hold (input, trigger), slew (input, rise, fall).
+    ///  - envelope_ar (gate, attack, release); envelope_segments (gate, points [{seconds, level, curve}], sustain_index, loop, release).
+    ///  - waveshape (input, shape clip|fold|tanh|sine|chebyshev3|asymmetric|crush|rectify, drive, amount).
+    ///  - resonator_bank (input, resonances [{frequency, q, gain}], frequency_scale); waveguide (excitation, frequency, kind string|tube,
+    ///    decay, brightness); modal (strike, modes [{frequency, decay, gain}], frequency_scale).
+    ///  - granular (sound, position, density, grain_seconds, pitch, position_jitter, pitch_jitter, seed): `sound` is named to `resolve`.
+    ///  - math (op subtract|divide|min|max|abs|power|greater|less|sign|floor|modulo, a, b), clamp (input, min, max).
+    ///  - param takes optional min and max.
+    ///  - `"outputs": ["left", "right"]` instead of `"output"` makes a multichannel patch, one node per channel.
+    [[nodiscard]] std::expected<std::shared_ptr<const PatchDef>, UString> load_patch_json(
+        const ustr &text, const std::function<std::shared_ptr<const SampleBuffer>(const UString &)> &resolve = {});
 
     /// Finds the decoded recording a cue names.
     using SoundResolver = std::function<std::shared_ptr<const SampleBuffer>(const UString &name)>;

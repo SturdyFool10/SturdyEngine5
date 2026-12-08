@@ -3,6 +3,7 @@
 #include <Audio/AudioBuffer.hpp>
 #include <Audio/Channels.hpp>
 #include <Audio/Dsp.hpp>
+#include <Audio/Introspect.hpp>
 
 #include <Foundation/Foundation.hpp>
 
@@ -35,6 +36,11 @@ namespace SFT::Audio {
         /// True once nothing more will be produced.
         [[nodiscard]] virtual bool finished() const { return false; }
 
+        /// True for feeds whose data arrives from outside (a microphone, a network stream, a decoder thread). A short
+        /// `read` from such a source means it is starved, not over: the mixer pads with silence and keeps the voice,
+        /// which ends only when `finished()` says so. Other sources end on their first short read.
+        [[nodiscard]] virtual bool live() const { return false; }
+
         /// Playback-rate multiplier (pitch and speed together); sources that cannot resample ignore it.
         virtual void set_rate(f32 /*rate*/) {}
 
@@ -55,6 +61,17 @@ namespace SFT::Audio {
         [[nodiscard]] virtual u64 position_frames() const { return 0; }
         /// Total frames; 0 for endless or unknown.
         [[nodiscard]] virtual u64 length_frames() const { return 0; }
+
+        // ---- introspection ----------------------------------------------------------------------------------------
+        /// What kind of source this is: "buffer", "stream", "live", "rate_converter", "callback", "patch", "modal_impact"; custom
+        /// subclasses report "custom" unless they say otherwise.
+        [[nodiscard]] virtual UString kind() const { return "custom"; }
+        /// Adds what is particular to this kind of source (a live feed's underruns, a file's loop region). Called by `inspect()`; it may
+        /// read only state that is safe from any thread (atomics, immutable data).
+        virtual void describe(SourceInfo & /*info*/) const {}
+        /// Everything about this source as plain data: format, layout, timeline, capabilities and kind-specific details, and for a
+        /// wrapper the sources it reads from. Fields that change while it plays (position, buffered audio) are as of this call.
+        [[nodiscard]] SourceInfo inspect() const;
     };
 
     /// A named position in a piece of audio (a cue point authored in the file or added by code), in the file's own frames.
@@ -107,6 +124,11 @@ namespace SFT::Audio {
         bool seek_frames(u64 frame) override;
         u64 position_frames() const override { return position_ < 0.0 ? 0 : static_cast<u64>(position_); }
         u64 length_frames() const override { return buffer_->frames(); }
+        ChannelLayoutInfo channel_layout() const override {
+            return buffer_->layout.channels == buffer_->channels && buffer_->channels > 0 ? buffer_->layout : ChannelLayoutInfo::guess(buffer_->channels);
+        }
+        UString kind() const override { return "buffer"; }
+        void describe(SourceInfo &info) const override;
 
         /// What `read` would do for the next `frames` output frames, described instead of performed, so another executor (a
         /// compute backend) can do the arithmetic. Advances the source exactly as `read` does.
@@ -141,13 +163,16 @@ namespace SFT::Audio {
     /// streamed files pitch up and down like samples do.
     class RateConverter final : public DataSource {
       public:
-        /// `max_block_frames` is the largest `read` request that will be made.
-        RateConverter(std::shared_ptr<DataSource> inner, u32 max_block_frames);
+        /// `max_block_frames` is the largest `read` request that will be made. `engine_rate` is the rate the output is
+        /// consumed at; when it differs from the inner source's `sample_rate()` the conversion is folded into the step,
+        /// so a 44.1 kHz callback on a 48 kHz engine plays at the right speed. 0 means "same as the source".
+        RateConverter(std::shared_ptr<DataSource> inner, u32 max_block_frames, u32 engine_rate = 0);
 
         u32 channel_count() const override { return inner_->channel_count(); }
         u32 sample_rate() const override { return inner_->sample_rate(); }
         u32 read(AudioBuffer &out, u32 frames) override;
         bool finished() const override { return inner_->finished() && static_cast<u64>(input_position_) + 2 >= input_length_; }
+        bool live() const override { return inner_->live(); }
         void set_rate(f32 rate) override { rate_ = rate > 0.0f ? static_cast<f64>(rate) : 0.0; }
         bool supports_rate() const override { return true; }
         bool skip(u64 frames) override;
@@ -156,6 +181,9 @@ namespace SFT::Audio {
         bool seek_frames(u64 frame) override;
         u64 position_frames() const override;
         u64 length_frames() const override { return inner_->length_frames(); }
+        ChannelLayoutInfo channel_layout() const override { return inner_->channel_layout(); }
+        UString kind() const override { return "rate_converter"; }
+        void describe(SourceInfo &info) const override;
 
       private:
         /// Refills the input window so frames [floor(pos)-1, floor(pos)+2] are available; false at the end of the source.
@@ -167,6 +195,7 @@ namespace SFT::Audio {
         u64 input_length_ = 0;   // valid frames in `input_`
         f64 input_position_ = 0; // read position inside `input_`
         f64 rate_ = 1.0;
+        f64 ratio_ = 1.0; // source rate / engine rate
         bool ended_ = false;
     };
 
@@ -179,6 +208,7 @@ namespace SFT::Audio {
         u32 channel_count() const override { return channels_; }
         u32 sample_rate() const override { return sample_rate_; }
         u32 read(AudioBuffer &out, u32 frames) override { return fn_ ? fn_(out, frames) : 0; }
+        UString kind() const override { return "callback"; }
 
       private:
         u32 channels_;
@@ -226,8 +256,14 @@ namespace SFT::Audio {
         ChannelLayoutInfo channel_layout() const override;
         u32 read(AudioBuffer &out, u32 frames) override;
         bool finished() const override;
+        bool live() const override { return true; }
         bool supports_rate() const override { return true; }
         void set_rate(f32 rate) override { rate_ = rate > 0.0f ? rate : 0.0f; }
+        bool skip(u64 frames) override;
+        UString kind() const override { return "live"; }
+        void describe(SourceInfo &info) const override;
+        /// Frames of the feed played so far (counted in the rate of what was pushed), readable from any thread.
+        u64 position_frames() const override;
 
         // ---- health
         /// Frames waiting to be played.

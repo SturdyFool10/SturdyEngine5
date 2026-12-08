@@ -11,6 +11,7 @@
 
 pub mod app;
 pub mod assets;
+pub mod audio;
 pub mod camera;
 pub mod color;
 pub mod device;

@@ -174,12 +174,23 @@ namespace SFT::Audio {
             ChannelMatrix m;
             m.inputs = from.channel_count();
             m.outputs = to.channel_count();
+            const f32 half = 0.70710678f;
+            // A single mono speaker: every non-LFE role folds in at its ITU-style weight (fronts and centre at -3 dB,
+            // surrounds and heights lower), so correlated content does not clip and the centre is not lost.
+            const u32 mono_out = to.channel_of(ChannelRole::Mono);
+            const bool to_mono = mono_out != ~0u && to.channel_of(ChannelRole::FrontLeft) == ~0u && to.channel_of(ChannelRole::FrontRight) == ~0u;
+            u32 non_lfe_inputs = 0;
+            for (u32 in = 0; in < from.channel_count(); ++in) {
+                non_lfe_inputs += is_lfe(from.speakers[in].role) ? 0u : 1u;
+            }
             for (u32 in = 0; in < from.channel_count(); ++in) {
                 const ChannelRole role = from.speakers[in].role;
                 const u32 direct = to.channel_of(role);
                 if (is_lfe(role)) {
                     if (direct != ~0u) {
                         add_tap(m, direct, in, options.lfe_gain);
+                    } else if (to_mono) {
+                        if (options.fold_lfe) add_tap(m, mono_out, in, options.lfe_gain * half);
                     } else if (options.fold_lfe) {
                         const u32 l = to.channel_of(ChannelRole::FrontLeft), r = to.channel_of(ChannelRole::FrontRight);
                         if (l != ~0u) add_tap(m, l, in, options.lfe_gain * 0.70710678f);
@@ -192,6 +203,20 @@ namespace SFT::Audio {
                     add_tap(m, direct, in, 1.0f);
                     continue;
                 }
+                if (to_mono) {
+                    f32 weight = half;
+                    switch (role) {
+                        case ChannelRole::Center: weight = options.center_downmix; break;
+                        case ChannelRole::SideLeft: case ChannelRole::SideRight: case ChannelRole::RearLeft: case ChannelRole::RearRight:
+                            weight = options.surround_downmix * half; break;
+                        case ChannelRole::BackCenter: weight = options.surround_downmix; break;
+                        default:
+                            if (is_height(role)) weight = options.height_downmix * half;
+                            break;
+                    }
+                    add_tap(m, mono_out, in, weight);
+                    continue;
+                }
                 std::array<Substitute, 4> subs{};
                 const usize count = substitutes(role, options, subs);
                 bool placed = false;
@@ -202,7 +227,9 @@ namespace SFT::Audio {
                     }
                     // Roles that split a signal across a pair (Mono, Center, BackCenter) place on every available member.
                     if (role == ChannelRole::Mono || role == ChannelRole::Center || role == ChannelRole::BackCenter || (is_height(role) && !is_left(role) && !is_right(role))) {
-                        for (usize j = k; j < count; ++j) {
+                        // BackCenter goes to the first pair that exists (rears, else sides), not to all four.
+                        const usize end = role == ChannelRole::BackCenter ? std::min(count, k + 2) : count;
+                        for (usize j = k; j < end; ++j) {
                             const u32 t = to.channel_of(subs[j].role);
                             if (t != ~0u) {
                                 add_tap(m, t, in, subs[j].scale);
@@ -211,12 +238,24 @@ namespace SFT::Audio {
                         placed = true;
                         break;
                     }
-                    add_tap(m, target, in, subs[k].scale);
+                    // Side and rear channels folding onto one another (7.1 -> 5.1 or quad) must not double up when the
+                    // source carries both: the pair shares the speaker at -3 dB each.
+                    f32 scale = subs[k].scale;
+                    const bool rear = role == ChannelRole::RearLeft || role == ChannelRole::RearRight;
+                    const bool side = role == ChannelRole::SideLeft || role == ChannelRole::SideRight;
+                    if ((rear || side) && subs[k].role != ChannelRole::FrontLeft && subs[k].role != ChannelRole::FrontRight) {
+                        const ChannelRole partner = rear ? (role == ChannelRole::RearLeft ? ChannelRole::SideLeft : ChannelRole::SideRight)
+                                                         : (role == ChannelRole::SideLeft ? ChannelRole::RearLeft : ChannelRole::RearRight);
+                        if (from.channel_of(partner) != ~0u) {
+                            scale *= half;
+                        }
+                    }
+                    add_tap(m, target, in, scale);
                     placed = true;
                 }
                 if (!placed && to.channel_count() > 0) {
-                    // Last resort for exotic targets (a lone mono speaker): share the signal equally.
-                    add_tap(m, 0, in, 1.0f / std::sqrt(static_cast<f32>(std::max(from.channel_count(), 1u))));
+                    // Last resort for exotic targets: share the signal equally across the non-LFE inputs.
+                    add_tap(m, 0, in, 1.0f / std::sqrt(static_cast<f32>(std::max(non_lfe_inputs, 1u))));
                 }
             }
             return m;
@@ -262,9 +301,12 @@ namespace SFT::Audio {
             for (const MatrixTap &t : m.taps) {
                 row_sum[t.destination] += std::fabs(t.gain);
             }
-            for (MatrixTap &t : m.taps) {
-                if (row_sum[t.destination] > 1.0f) {
-                    t.gain /= row_sum[t.destination];
+            // One common scale from the loudest row: no output can exceed full scale, and the balance between outputs
+            // (a centre against the surrounds) is kept, unlike scaling every row to its own sum.
+            const f32 worst = row_sum.empty() ? 0.0f : *std::max_element(row_sum.begin(), row_sum.end());
+            if (worst > 1.0f) {
+                for (MatrixTap &t : m.taps) {
+                    t.gain /= worst;
                 }
             }
         }
@@ -527,6 +569,50 @@ namespace SFT::Audio {
             }
         }
         return mask;
+    }
+
+    std::vector<u32> wave_channel_bits(const SpeakerLayout &layout) {
+        std::vector<u32> bits(layout.speakers.size(), 0);
+        for (usize i = 0; i < layout.speakers.size(); ++i) {
+            for (const MaskBit &bit : kMaskBits) {
+                if (bit.role == layout.speakers[i].role) {
+                    bits[i] = bit.bit;
+                    break;
+                }
+            }
+        }
+        return bits;
+    }
+
+    std::vector<u32> wave_channel_permutation(const ChannelLayoutInfo &source) {
+        std::vector<u32> order(source.channels);
+        std::iota(order.begin(), order.end(), u32{0});
+        if (source.kind != ChannelKind::Speakers || source.speakers.channel_count() != source.channels) {
+            return order;
+        }
+        const std::vector<u32> bits = wave_channel_bits(source.speakers);
+        for (usize i = 0; i < bits.size(); ++i) {
+            // A role without a mask bit, or two channels with the same role, has no defined place: leave the order alone.
+            if (bits[i] == 0 || std::count(bits.begin(), bits.end(), bits[i]) != 1) {
+                std::iota(order.begin(), order.end(), u32{0});
+                return order;
+            }
+        }
+        std::sort(order.begin(), order.end(), [&](u32 a, u32 b) { return bits[a] < bits[b]; });
+        return order;
+    }
+
+    ChannelLayoutInfo layout_from_wave_bits(std::span<const u32> bits) {
+        SpeakerLayout layout;
+        layout.name = UString{std::format("{} channels", bits.size())};
+        for (const u32 wanted : bits) {
+            const auto found = std::find_if(kMaskBits.begin(), kMaskBits.end(), [wanted](const MaskBit &b) { return b.bit == wanted; });
+            if (found == kMaskBits.end()) {
+                return ChannelLayoutInfo{}; // channels == 0: not understood
+            }
+            layout.speakers.push_back(Speaker{found->role, found->azimuth, found->elevation});
+        }
+        return ChannelLayoutInfo::from_speakers(std::move(layout));
     }
 
     namespace {

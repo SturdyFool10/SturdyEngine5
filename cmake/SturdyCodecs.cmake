@@ -19,7 +19,7 @@ endforeach()
 option(STURDY_AUDIO_CODECS "Build the optional audio codecs. WAV and AIFF stay in-house." ON)
 # MP3 and FLAC ride on miniaudio's decoders, Vorbis on stb_vorbis, Opus on libopus (+libogg), the encoders on libFLAC,
 # libvorbis/libogg and libopus, and PLATFORM is the OS framework (AAC/M4A/ALAC/WMA; Media Foundation, AudioToolbox).
-set(STURDY_AUDIO_CODEC_LIST MP3 FLAC VORBIS OPUS PLATFORM)
+set(STURDY_AUDIO_CODEC_LIST MP3 FLAC VORBIS OPUS ALAC PLATFORM)
 foreach(_codec IN LISTS STURDY_AUDIO_CODEC_LIST)
     option(STURDY_AUDIO_${_codec} "Build the ${_codec} audio codec." ON)
     if(NOT STURDY_AUDIO_CODECS)

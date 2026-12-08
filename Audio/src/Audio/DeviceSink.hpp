@@ -61,6 +61,7 @@ namespace SFT::Audio {
         /// Seconds between the engine producing a sample on the primary output and it leaving the speakers (the device's buffer);
         /// give it to `MediaAudioStream::set_output_latency` so video lines up with what is heard.
         [[nodiscard]] f64 output_latency_seconds() const noexcept;
+        [[nodiscard]] ComponentInfo describe() const;
 
         /// Opaque; named here (not defined) so the implementation's helpers can build one.
         struct Impl;
@@ -114,6 +115,7 @@ namespace SFT::Audio {
         [[nodiscard]] const UString &device_name() const noexcept;
         [[nodiscard]] ChannelLayoutInfo layout() const;
         [[nodiscard]] u64 dropped_samples() const noexcept;
+        [[nodiscard]] ComponentInfo describe() const;
         /// Highest absolute sample of a channel since the last call (for level meters); resets the meter.
         [[nodiscard]] f32 take_channel_peak(u32 channel) noexcept;
 

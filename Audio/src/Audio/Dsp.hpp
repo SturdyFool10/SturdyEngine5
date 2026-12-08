@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <span>
 #include <vector>
 
@@ -223,14 +224,20 @@ namespace SFT::Audio {
     class Limiter {
       public:
         void set(f32 sample_rate, f32 ceiling = 0.98f, f32 release_seconds = 0.08f) noexcept;
-        /// Limits all channels together (so the stereo image does not shift).
+        /// Limits all channels together (so the stereo image does not shift). Zero latency, so the master mix stays sample-accurate
+        /// (markers, delays and video sync depend on that): the attack is instant. For a look-ahead limiter that glides into a peak
+        /// at the price of a declared latency, use the catalog's `Limiter` effect on a bus.
         void process(AudioBuffer &buffer) noexcept;
         [[nodiscard]] f32 gain() const noexcept { return gain_; }
+        /// The gain at the end of the last block, readable from any thread (a meter).
+        [[nodiscard]] f32 published_gain() const noexcept { return published_gain_.load(std::memory_order_relaxed); }
+        [[nodiscard]] f32 ceiling() const noexcept { return ceiling_; }
 
       private:
         f32 ceiling_ = 0.98f;
         f32 release_coefficient_ = 0.0005f;
         f32 gain_ = 1.0f;
+        std::atomic<f32> published_gain_{1.0f};
     };
 
     /// Feed-forward compressor (peak detector, dB-domain gain computer, hard knee).

@@ -129,6 +129,7 @@ TextExpected<GlyphOutline> glyph_outline(const Font &font, u32 glyph_id) {
 
         Detail::DrawContext context;
         hb_font_draw_glyph(font.handle(), static_cast<hb_codepoint_t>(glyph_id), Detail::shared_draw_funcs(), &context);
+        compute_outline_hull(context.outline);
         return std::move(context.outline);
     }
 

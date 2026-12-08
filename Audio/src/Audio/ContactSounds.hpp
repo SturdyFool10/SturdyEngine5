@@ -46,6 +46,10 @@ namespace SFT::Audio {
         u32 sample_rate() const override { return sample_rate_; }
         u32 read(AudioBuffer &out, u32 frames) override;
         bool finished() const override { return finished_; }
+        UString kind() const override { return "modal_impact"; }
+        void describe(SourceInfo &out) const override {
+            out.details.push_back(Property::real("elapsed_seconds", static_cast<f64>(elapsed_) / static_cast<f64>(std::max(sample_rate_, 1u)), "s"));
+        }
 
       private:
         u32 sample_rate_;

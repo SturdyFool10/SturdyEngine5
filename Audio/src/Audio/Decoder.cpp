@@ -25,7 +25,50 @@ namespace SFT::Audio {
             return static_cast<u32>(p[0]) | (static_cast<u32>(p[1]) << 8) | (static_cast<u32>(p[2]) << 16) | (static_cast<u32>(p[3]) << 24);
         }
 
+        struct CodecNote {
+            std::string_view codec;
+            std::string_view extensions; // space separated
+            const char *os_reason;       // platform has an OS decoder
+            const char *bare_reason;     // it does not
+        };
+
+        // Codecs the engine deliberately does not bundle (no permissively licensed, patent-clear decoder) and what to tell the user.
+        constexpr CodecNote kCodecNotes[] = {
+            {"aac", ".aac .adts",
+             "AAC audio could not be opened by this operating system's decoder (the file may be damaged or use an AAC profile the OS lacks)",
+             "AAC audio cannot be decoded on this platform: the engine bundles no AAC decoder (no royalty-free, permissively licensed one exists) and this OS has no built-in one; convert the file to FLAC, ALAC, Opus, Vorbis or MP3"},
+            {"wma", ".wma .asf",
+             "WMA audio could not be opened by this operating system's decoder",
+             "WMA audio cannot be decoded on this platform: the engine bundles no WMA decoder and this OS has no built-in one; convert the file to FLAC, Opus or Vorbis"},
+            {"ac3", ".ac3 .eac3",
+             "Dolby Digital audio could not be opened by this operating system's decoder",
+             "Dolby Digital (AC-3/E-AC-3) audio cannot be decoded on this platform: it is a licensed codec the engine does not bundle; convert the file to FLAC or Opus"},
+            {"eac3", ".eac3",
+             "Dolby Digital Plus audio could not be opened by this operating system's decoder",
+             "Dolby Digital Plus (E-AC-3) audio cannot be decoded on this platform: it is a licensed codec the engine does not bundle; convert the file to FLAC or Opus"},
+            {"dts", ".dts",
+             "DTS audio could not be opened by this operating system's decoder",
+             "DTS audio cannot be decoded on this platform: it is a licensed codec the engine does not bundle; convert the file to FLAC or Opus"},
+        };
+
+        const CodecNote *find_note(std::string_view codec, std::string_view extension) {
+            for (const CodecNote &note : kCodecNotes) {
+                if (!codec.empty() && note.codec == codec) return &note;
+                if (!extension.empty() && note.extensions.find(extension) != std::string_view::npos) return &note;
+            }
+            return nullptr;
+        }
+
+        const char *note_text(const CodecNote *note) {
+            if (note == nullptr) return nullptr;
+            const bool os = make_platform_backend() != nullptr;
+            return os ? note->os_reason : note->bare_reason;
+        }
+
     } // namespace
+
+    const char *unsupported_codec_reason(std::string_view codec) { return note_text(find_note(codec, {})); }
+    const char *unsupported_extension_reason(std::string_view extension) { return note_text(find_note({}, extension)); }
 
     // ---- registry ---------------------------------------------------------------------------------------------------
 
@@ -91,7 +134,15 @@ namespace SFT::Audio {
             tried += tried.empty() ? UString{} : UString{", "};
             tried += c.backend->name();
         }
+        for (const Candidate &c : candidates) {
+            if (UString reason = c.backend->diagnose(bytes); !reason.empty()) {
+                return std::unexpected(UString{std::format("audio: {}", reason.cpp_string_view())});
+            }
+        }
         if (tried.empty()) {
+            if (const char *why = unsupported_extension_reason(extension.cpp_string_view())) {
+                return std::unexpected(UString{std::format("audio: {}", why)});
+            }
             return std::unexpected(extension.empty() ? UString{"audio: no decoder recognizes this format"} : UString{std::format("audio: no decoder recognizes this format ({})", extension)});
         }
         return std::unexpected(UString{std::format("audio: the data looked like a supported format but failed to open (tried: {})", tried)});

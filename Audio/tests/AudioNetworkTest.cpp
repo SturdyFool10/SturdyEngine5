@@ -128,6 +128,19 @@ int main() {
         check(parsed && parsed->layout.kind == ChannelKind::Speakers && parsed->layout.speakers.speakers[3].role == ChannelRole::Lfe, "the speaker layout travels in the SDP");
         check(parsed && std::fabs(parsed->packet_ms - 0.25f) < 1e-4f, "and so does the packet time");
 
+        // SMPTE 7.1 has the sides before the rears; the mask alone loses that, so the channel order travels as well.
+        StreamDescription surround;
+        surround.codec = RtpCodec::Pcm24;
+        surround.channels = 8;
+        surround.layout = ChannelLayoutInfo::from_speakers(SpeakerLayout::surround_7_1());
+        surround.payload_type = 98;
+        surround.packet_ms = 1.0f;
+        const UString surround_sdp = surround.to_sdp("239.69.1.3", 5006);
+        const auto round = StreamDescription::from_sdp(surround_sdp);
+        bool same = round && round->layout.channels == 8;
+        for (SFT::u32 i = 0; same && i < 8; ++i) same = round->layout.speakers.speakers[i].role == surround.layout.speakers.speakers[i].role;
+        check(same, "a 7.1 stream keeps its channel order through the SDP");
+
         const std::string aes67 =
             "v=0\r\no=- 1 1 IN IP4 192.168.1.20\r\ns=Console\r\nc=IN IP4 239.1.2.3/32\r\nt=0 0\r\nm=audio 5004 RTP/AVP 97\r\n"
             "a=rtpmap:97 L24/48000/8\r\na=ptime:1\r\n";
@@ -275,6 +288,12 @@ int main() {
                 check(info.reports_received > 0 && info.packets_sent > 0 && !info.cname.empty(), "the receiver hears the sender's reports and CNAME");
                 check(peer.reports_received > 0, "the sender hears the receiver's reports");
                 check(peer.packets_lost == 0 && peer.fraction_lost == 0.0f && peer.round_trip_ms < 1000.0, "reports describe a clean loopback with a sane round trip");
+                // The same facts as plain data, for a status screen.
+                const std::string sender_json = to_json((*sender)->describe()), receiver_json = to_json((*receiver)->describe());
+                check(sender_json.contains("\"kind\":\"rtp_sender\"") && sender_json.contains("\"name\":\"packets_sent\"") && sender_json.contains("\"name\":\"peer_round_trip_ms\"") && sender_json.contains("\"name\":\"channels\",\"value\":12"),
+                      "an RTP sender describes its stream and its peer's reports");
+                check(receiver_json.contains("\"kind\":\"rtp_receiver\"") && receiver_json.contains("\"name\":\"packets_received\"") && receiver_json.contains("\"name\":\"jitter_ms\"") && receiver_json.contains("\"name\":\"underruns\"") && receiver_json.contains("\"name\":\"sender_cname\""),
+                      "an RTP receiver describes loss, jitter, underruns and what the sender said");
             }
         }
     }

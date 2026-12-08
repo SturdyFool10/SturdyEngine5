@@ -31,6 +31,9 @@ endif()
 if(STURDY_AUDIO_OPUS)
     list(APPEND _sturdy_audio_private_deps Sturdy::Opus)
 endif()
+if(STURDY_AUDIO_ALAC)
+    list(APPEND _sturdy_audio_private_deps Sturdy::Alac)
+endif()
 set(_sturdy_audio_encode_flac 0)
 set(_sturdy_audio_encode_vorbis 0)
 set(_sturdy_audio_encode_opus 0)
@@ -49,7 +52,8 @@ endif()
 set(_sturdy_audio_public_defines
     STURDY_AUDIO_ENCODE_FLAC=${_sturdy_audio_encode_flac}
     STURDY_AUDIO_ENCODE_VORBIS=${_sturdy_audio_encode_vorbis}
-    STURDY_AUDIO_ENCODE_OPUS=${_sturdy_audio_encode_opus})
+    STURDY_AUDIO_ENCODE_OPUS=${_sturdy_audio_encode_opus}
+    STURDY_AUDIO_HAS_ALAC=$<BOOL:${STURDY_AUDIO_ALAC}>)
 
 sturdy_add_package(Audio
     ENGINE_OPTIMIZED
@@ -74,7 +78,9 @@ sturdy_add_package(Audio
 )
 
 if(STURDY_OS STREQUAL "Windows")
-    target_link_libraries(Audio PRIVATE mfplat mfreadwrite mfuuid shlwapi ole32 avrt ws2_32)
+    # mfplat/mfreadwrite are deliberately NOT linked: Media Foundation is resolved at run time (Platform/Windows/MediaFoundationApi.hpp)
+    # because Windows N editions lack those DLLs. mfuuid is a static table of GUIDs (no DLL); the rest ship in every Windows.
+    target_link_libraries(Audio PRIVATE mfuuid shlwapi ole32 avrt ws2_32)
 elseif(STURDY_OS STREQUAL "MacOS")
     target_link_libraries(Audio PRIVATE "-framework AudioToolbox" "-framework CoreFoundation")
 endif()

@@ -22,6 +22,7 @@
 
 #include <Foundation/PerfPhases.hpp>
 #include <Renderer/UI/UiRenderer.hpp>
+#include <Renderer/UI/UiGlyphBounds.hpp>
 #include <Renderer/UI/UiGroupGrid.hpp>
 #include <Async/ParIter.hpp>
 
@@ -451,9 +452,21 @@ namespace SFT::UI {
                     break;
                 }
                 case PaintEntry::Kind::Text: {
+                    GlyphInkScale ink_scale; // glyphs of a run share a size, so the scale is rebuilt only when it changes
+                    bool have_scale = false;
                     for (usize k = 0; k < entry.count; ++k) {
                         const Renderer::GlyphPlacement &glyph = snapshot.glyphs_[entry.index + k];
-                        // A glyph's quad can sit anywhere near its pen position (bearings, outlines, SDF spread).
+                        glm::vec2 glyph_lo;
+                        glm::vec2 glyph_hi;
+                        if (!(have_scale && ink_scale.matches(glyph))) {
+                            ink_scale = GlyphInkScale::make(glyph);
+                            have_scale = true;
+                        }
+                        if (ink_scale.bounds(glyph, glyph_lo, glyph_hi)) {
+                            grow(glyph_lo, glyph_hi - glyph_lo, kEdgePad);
+                            continue;
+                        }
+                        // No known bound: the quad can sit anywhere near its pen position (bearings, outlines, SDF spread).
                         const f32 pad = glyph.pixel_size + kEdgePad;
                         grow(glyph.position, glyph.size, pad);
                     }

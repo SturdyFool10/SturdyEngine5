@@ -300,6 +300,16 @@ namespace SFT::Audio {
             char mask[16];
             std::snprintf(mask, sizeof(mask), "0x%X", wave_channel_mask(layout.speakers));
             sdp << "a=x-channel-layout:speakers:" << mask << "\r\n";
+            // The mask says which speakers there are but not in what order the channels come (SMPTE 7.1 puts the sides before
+            // the rears, the mask's own order the reverse); the explicit list lets a receiver label each channel correctly.
+            const std::vector<u32> bits = wave_channel_bits(layout.speakers);
+            if (std::find(bits.begin(), bits.end(), 0u) == bits.end()) {
+                sdp << "a=x-channel-order:";
+                for (usize i = 0; i < bits.size(); ++i) {
+                    sdp << (i ? "," : "") << std::hex << bits[i] << std::dec;
+                }
+                sdp << "\r\n";
+            }
         } else if (layout.kind == ChannelKind::Ambisonic) {
             sdp << "a=x-channel-layout:ambisonic:" << layout.ambisonic_order << "\r\n";
         }
@@ -311,7 +321,7 @@ namespace SFT::Audio {
         stream.layout = ChannelLayoutInfo{};
         bool have_media = false, have_rtpmap = false;
         UString connection;
-        UString layout_attribute, multistream_attribute;
+        UString layout_attribute, multistream_attribute, order_attribute;
         f32 ptime = 0.0f;
         for (const UString &raw : split(description, '\n')) {
             const UString line = trim_end(raw);
@@ -356,6 +366,8 @@ namespace SFT::Audio {
                 ptime = number_or<f32>(*p, 0.0f);
             } else if (const auto attribute = value_of("a=x-channel-layout:"_ustr)) {
                 layout_attribute = *attribute;
+            } else if (const auto attribute = value_of("a=x-channel-order:"_ustr)) {
+                order_attribute = *attribute;
             } else if (const auto attribute = value_of("a=x-opus-multistream:"_ustr)) {
                 multistream_attribute = *attribute;
             }
@@ -397,9 +409,32 @@ namespace SFT::Audio {
         // SMPTE order).
         if (layout_attribute.starts_with("speakers:"_ustr)) {
             u32 mask = 0;
-            const std::string_view hex = layout_attribute.cpp_string_view().substr(9);
+            std::string_view hex = layout_attribute.cpp_string_view().substr(9);
+            // The sender writes "0x63F"; from_chars wants the digits alone (with the prefix the mask was read as 0 and only
+            // the conventional layout for the channel count ever came out).
+            if (hex.size() > 2 && hex[0] == '0' && (hex[1] == 'x' || hex[1] == 'X')) {
+                hex.remove_prefix(2);
+            }
             std::from_chars(hex.data(), hex.data() + hex.size(), mask, 16);
             stream.layout = layout_from_wave_mask(mask, stream.channels);
+            // The sender's own channel order, when it said (hex mask bits in channel order); it must name exactly the
+            // speakers of the mask and as many as there are channels, or it is ignored.
+            if (!order_attribute.empty()) {
+                std::vector<u32> bits;
+                for (const UString &item : split(order_attribute, ',')) {
+                    u32 bit = 0;
+                    const std::string_view text = item.cpp_string_view();
+                    std::from_chars(text.data(), text.data() + text.size(), bit, 16);
+                    bits.push_back(bit);
+                }
+                u32 combined = 0;
+                for (const u32 bit : bits) combined |= bit;
+                if (bits.size() == stream.channels && combined == mask) {
+                    if (ChannelLayoutInfo ordered = layout_from_wave_bits(bits); ordered.channels == stream.channels) {
+                        stream.layout = std::move(ordered);
+                    }
+                }
+            }
         } else if (layout_attribute.starts_with("ambisonic:"_ustr)) {
             stream.layout = ChannelLayoutInfo::ambisonic(number_or<u32>(layout_attribute.substr(10), 0));
             if (stream.layout.channels != stream.channels) {
@@ -892,6 +927,51 @@ namespace SFT::Audio {
         return impl_->stats;
     }
 
+    namespace {
+        const char *rtp_codec_name(RtpCodec codec) {
+            switch (codec) {
+                case RtpCodec::Pcm16: return "L16";
+                case RtpCodec::Pcm24: return "L24";
+                case RtpCodec::Opus: return "opus";
+            }
+            return "unknown";
+        }
+
+        void add_stream_details(std::vector<Property> &out, const StreamDescription &stream) {
+            out.push_back(Property::text("codec", UString{rtp_codec_name(stream.codec)}));
+            out.push_back(Property::integer("sample_rate", stream.sample_rate, "Hz"));
+            out.push_back(Property::integer("channels", stream.channels));
+            out.push_back(Property::text("layout", stream.layout.describe()));
+            out.push_back(Property::integer("payload_type", stream.payload_type));
+            out.push_back(Property::real("packet_ms", stream.packet_ms, "ms"));
+            if (stream.codec == RtpCodec::Opus) {
+                out.push_back(Property::integer("opus_bitrate", stream.opus_bitrate_bps, "bps"));
+                out.push_back(Property::real("opus_frame_ms", stream.opus_frame_ms, "ms"));
+            }
+        }
+
+        void add_receive_details(std::vector<Property> &out, const RtpStats &s) {
+            out.push_back(Property::integer("packets_received", static_cast<i64>(s.packets_received)));
+            out.push_back(Property::integer("packets_lost", static_cast<i64>(s.packets_lost)));
+            out.push_back(Property::integer("packets_late", static_cast<i64>(s.packets_late)));
+            out.push_back(Property::integer("packets_duplicate", static_cast<i64>(s.packets_duplicate)));
+            out.push_back(Property::integer("packets_reordered", static_cast<i64>(s.packets_reordered)));
+            out.push_back(Property::integer("packets_invalid", static_cast<i64>(s.packets_invalid)));
+            out.push_back(Property::integer("concealed_frames", static_cast<i64>(s.concealed_frames)));
+            out.push_back(Property::real("jitter_ms", s.jitter_ms, "ms"));
+        }
+    } // namespace
+
+    ComponentInfo RtpStreamDecoder::describe() const {
+        ComponentInfo info{UString{"rtp_decoder"}, impl_->stream.name, {}};
+        add_stream_details(info.details, impl_->stream);
+        add_receive_details(info.details, stats());
+        if (const auto live = source()) {
+            info.details.push_back(Property::integer("underruns", static_cast<i64>(live->underruns())));
+        }
+        return info;
+    }
+
     // ================================================================================================================
     // Sender / receiver
     // ================================================================================================================
@@ -1007,6 +1087,20 @@ namespace SFT::Audio {
     RtpPeerStats RtpSender::peer_stats() const {
         std::scoped_lock lock(impl_->peer_mutex);
         return impl_->peer;
+    }
+
+    ComponentInfo RtpSender::describe() const {
+        ComponentInfo info{UString{"rtp_sender"}, stream().name, {}};
+        add_stream_details(info.details, stream());
+        info.details.push_back(Property::integer("packets_sent", static_cast<i64>(packets_sent())));
+        info.details.push_back(Property::integer("bytes_sent", static_cast<i64>(bytes_sent())));
+        const RtpPeerStats peer = peer_stats();
+        info.details.push_back(Property::integer("peer_reports", static_cast<i64>(peer.reports_received)));
+        info.details.push_back(Property::real("peer_round_trip_ms", peer.round_trip_ms, "ms"));
+        info.details.push_back(Property::real("peer_fraction_lost", peer.fraction_lost));
+        info.details.push_back(Property::integer("peer_packets_lost", peer.packets_lost));
+        info.details.push_back(Property::real("peer_jitter_ms", peer.jitter_ms, "ms"));
+        return info;
     }
 
     void RtpSender::flush() { impl_->packetizer->flush(); }
@@ -1137,6 +1231,18 @@ namespace SFT::Audio {
         std::scoped_lock lock(impl_->info_mutex);
         return impl_->info;
     }
+    ComponentInfo RtpReceiver::describe() const {
+        ComponentInfo info = impl_->decoder->describe();
+        info.kind = UString{"rtp_receiver"};
+        info.details.push_back(Property::integer("port", port()));
+        const RtpSenderInfo sender = sender_info();
+        info.details.push_back(Property::integer("sender_reports", static_cast<i64>(sender.reports_received)));
+        info.details.push_back(Property::integer("sender_packets", static_cast<i64>(sender.packets_sent)));
+        info.details.push_back(Property::integer("sender_octets", static_cast<i64>(sender.octets_sent)));
+        if (!sender.cname.empty()) info.details.push_back(Property::text("sender_cname", sender.cname));
+        return info;
+    }
+
     u16 RtpReceiver::port() const noexcept { return impl_->socket->local_port(); }
     const StreamDescription &RtpReceiver::stream() const noexcept { return impl_->decoder->stream(); }
 
@@ -1186,5 +1292,10 @@ namespace SFT::Audio {
 
     u64 NetworkOutputSink::packets_sent() const noexcept { return impl_->sink->sender().packets_sent(); }
     UString NetworkOutputSink::sdp() const { return impl_->sink->sender().sdp(); }
+    ComponentInfo NetworkOutputSink::describe() const {
+        ComponentInfo info = impl_->sink->sender().describe();
+        info.kind = UString{"network_output"};
+        return info;
+    }
 
 } // namespace SFT::Audio

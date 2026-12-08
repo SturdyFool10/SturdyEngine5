@@ -18,7 +18,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public final class Sturdy {
     public static final int ABI_MAJOR = 0;
-    public static final int ABI_MINOR = 50;
+    public static final int ABI_MINOR = 53;
 
     private Sturdy() {}
 
@@ -128,6 +128,26 @@ public final class Sturdy {
         public static final int STURDY_AUDIO_ATTACH_FORCE_32_BIT = 2147483647;
     }
 
+    /** SturdyAudioCurveShape */
+    public static final class SturdyAudioCurveShape {
+        private SturdyAudioCurveShape() {}
+        public static final int STURDY_AUDIO_CURVE_LINEAR = 0;
+        public static final int STURDY_AUDIO_CURVE_SMOOTH = 1;
+        public static final int STURDY_AUDIO_CURVE_STEP = 2;
+        public static final int STURDY_AUDIO_CURVE_LOGARITHMIC = 3;
+        public static final int STURDY_AUDIO_CURVE_FORCE_32_BIT = 2147483647;
+    }
+
+    /** SturdyAudioInfoKind */
+    public static final class SturdyAudioInfoKind {
+        private SturdyAudioInfoKind() {}
+        public static final int STURDY_AUDIO_INFO_ENGINE = 0;
+        public static final int STURDY_AUDIO_INFO_OUTPUT = 1;
+        public static final int STURDY_AUDIO_INFO_BUS = 2;
+        public static final int STURDY_AUDIO_INFO_VOICE = 3;
+        public static final int STURDY_AUDIO_INFO_FORCE_32_BIT = 2147483647;
+    }
+
     /** SturdyAudioLayout */
     public static final class SturdyAudioLayout {
         private SturdyAudioLayout() {}
@@ -141,6 +161,27 @@ public final class Sturdy {
         public static final int STURDY_AUDIO_LAYOUT_22_2 = 7;
         public static final int STURDY_AUDIO_LAYOUT_CHANNEL_COUNT = 8;
         public static final int STURDY_AUDIO_LAYOUT_FORCE_32_BIT = 2147483647;
+    }
+
+    /** SturdyAudioListKind */
+    public static final class SturdyAudioListKind {
+        private SturdyAudioListKind() {}
+        public static final int STURDY_AUDIO_LIST_BUSES = 0;
+        public static final int STURDY_AUDIO_LIST_VOICES = 1;
+        public static final int STURDY_AUDIO_LIST_FORCE_32_BIT = 2147483647;
+    }
+
+    /** What the channels of a stream are. A stream is a stream: a voice call, a music service and a decoder all create one the same way. The engine mixes it onto whatever the output is (mono, stereo, 5.1, 7.1, headphones, spatial) by these roles. */
+    public static final class SturdyAudioStreamLayout {
+        private SturdyAudioStreamLayout() {}
+        public static final int STURDY_AUDIO_STREAM_LAYOUT_AUTO = 0;
+        public static final int STURDY_AUDIO_STREAM_LAYOUT_DISCRETE = 1;
+        public static final int STURDY_AUDIO_STREAM_LAYOUT_MONO = 2;
+        public static final int STURDY_AUDIO_STREAM_LAYOUT_STEREO = 3;
+        public static final int STURDY_AUDIO_STREAM_LAYOUT_QUAD = 4;
+        public static final int STURDY_AUDIO_STREAM_LAYOUT_SURROUND_5_1 = 5;
+        public static final int STURDY_AUDIO_STREAM_LAYOUT_SURROUND_7_1 = 6;
+        public static final int STURDY_AUDIO_STREAM_LAYOUT_FORCE_32_BIT = 2147483647;
     }
 
     /** Graphics backend to request. */
@@ -2280,6 +2321,12 @@ public final class Sturdy {
     public static final long OFFSET_SturdyAsyncOp_token = 0L;
     public static final long SIZE_SturdyAsyncOp = 8L;
 
+    /** A mix bus: voices sent to it share its volume, mute, effects and meter, and it feeds its parent (ultimately its output's master). Typical use: one bus per call participant, one for music, one for effects. Buses live as long as the engine. (size 4, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyAudioBus = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("id")).withName("SturdyAudioBus");
+    public static final long OFFSET_SturdyAudioBus_id = 0L;
+    public static final long SIZE_SturdyAudioBus = 4L;
+
     /** SturdyAudioCapture (size 8, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyAudioCapture = MemoryLayout.structLayout(
             ValueLayout.JAVA_LONG.withName("token")).withName("SturdyAudioCapture");
@@ -2307,11 +2354,115 @@ public final class Sturdy {
     public static final long OFFSET_SturdyAudioConfig_open_device = 28L;
     public static final long SIZE_SturdyAudioConfig = 32L;
 
+    /** How a game value becomes an audio value: piecewise through `points` (pairs of `x, y`, sorted by x), clamped at both ends. (size 24, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyAudioCurve = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            ValueLayout.JAVA_INT.withName("shape"),
+            ValueLayout.JAVA_INT.withName("point_count"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.ADDRESS.withName("points")).withName("SturdyAudioCurve");
+    public static final long OFFSET_SturdyAudioCurve_struct_size = 0L;
+    public static final long OFFSET_SturdyAudioCurve_shape = 4L;
+    public static final long OFFSET_SturdyAudioCurve_point_count = 8L;
+    public static final long OFFSET_SturdyAudioCurve_points = 16L;
+    public static final long SIZE_SturdyAudioCurve = 24L;
+
+    /** SturdyAudioEffect (size 8, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyAudioEffect = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("token")).withName("SturdyAudioEffect");
+    public static final long OFFSET_SturdyAudioEffect_token = 0L;
+    public static final long SIZE_SturdyAudioEffect = 8L;
+
+    /** SturdyAudioEffectCallbacks (size 88, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyAudioEffectCallbacks = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.ADDRESS.withName("user_data"),
+            ValueLayout.ADDRESS.withName("prepare"),
+            ValueLayout.ADDRESS.withName("process"),
+            ValueLayout.ADDRESS.withName("process_keyed"),
+            ValueLayout.JAVA_BYTE.withName("accepts_sidechain"),
+            MemoryLayout.paddingLayout(7),
+            ValueLayout.ADDRESS.withName("reset"),
+            ValueLayout.ADDRESS.withName("set_parameter"),
+            ValueLayout.ADDRESS.withName("latency_frames"),
+            ValueLayout.ADDRESS.withName("tail_frames"),
+            ValueLayout.ADDRESS.withName("destroy")).withName("SturdyAudioEffectCallbacks");
+    public static final long OFFSET_SturdyAudioEffectCallbacks_struct_size = 0L;
+    public static final long OFFSET_SturdyAudioEffectCallbacks_user_data = 8L;
+    public static final long OFFSET_SturdyAudioEffectCallbacks_prepare = 16L;
+    public static final long OFFSET_SturdyAudioEffectCallbacks_process = 24L;
+    public static final long OFFSET_SturdyAudioEffectCallbacks_process_keyed = 32L;
+    public static final long OFFSET_SturdyAudioEffectCallbacks_accepts_sidechain = 40L;
+    public static final long OFFSET_SturdyAudioEffectCallbacks_reset = 48L;
+    public static final long OFFSET_SturdyAudioEffectCallbacks_set_parameter = 56L;
+    public static final long OFFSET_SturdyAudioEffectCallbacks_latency_frames = 64L;
+    public static final long OFFSET_SturdyAudioEffectCallbacks_tail_frames = 72L;
+    public static final long OFFSET_SturdyAudioEffectCallbacks_destroy = 80L;
+    public static final long SIZE_SturdyAudioEffectCallbacks = 88L;
+
+    /** SturdyAudioGraph (size 8, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyAudioGraph = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("token")).withName("SturdyAudioGraph");
+    public static final long OFFSET_SturdyAudioGraph_token = 0L;
+    public static final long SIZE_SturdyAudioGraph = 8L;
+
+    /** SturdyAudioParameterDesc (size 32, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyAudioParameterDesc = MemoryLayout.structLayout(
+            ValueLayout.ADDRESS.withName("name"),
+            ValueLayout.ADDRESS.withName("unit"),
+            ValueLayout.JAVA_FLOAT.withName("minimum"),
+            ValueLayout.JAVA_FLOAT.withName("maximum"),
+            ValueLayout.JAVA_FLOAT.withName("default_value"),
+            ValueLayout.JAVA_BYTE.withName("logarithmic"),
+            MemoryLayout.paddingLayout(3)).withName("SturdyAudioParameterDesc");
+    public static final long OFFSET_SturdyAudioParameterDesc_name = 0L;
+    public static final long OFFSET_SturdyAudioParameterDesc_unit = 8L;
+    public static final long OFFSET_SturdyAudioParameterDesc_minimum = 16L;
+    public static final long OFFSET_SturdyAudioParameterDesc_maximum = 20L;
+    public static final long OFFSET_SturdyAudioParameterDesc_default_value = 24L;
+    public static final long OFFSET_SturdyAudioParameterDesc_logarithmic = 28L;
+    public static final long SIZE_SturdyAudioParameterDesc = 32L;
+
+    /** SturdyAudioParameters (size 8, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyAudioParameters = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("token")).withName("SturdyAudioParameters");
+    public static final long OFFSET_SturdyAudioParameters_token = 0L;
+    public static final long SIZE_SturdyAudioParameters = 8L;
+
     /** SturdyAudioSink (size 8, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyAudioSink = MemoryLayout.structLayout(
             ValueLayout.JAVA_LONG.withName("token")).withName("SturdyAudioSink");
     public static final long OFFSET_SturdyAudioSink_token = 0L;
     public static final long SIZE_SturdyAudioSink = 8L;
+
+    /** SturdyAudioSource (size 8, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyAudioSource = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("token")).withName("SturdyAudioSource");
+    public static final long OFFSET_SturdyAudioSource_token = 0L;
+    public static final long SIZE_SturdyAudioSource = 8L;
+
+    /** SturdyAudioSourceCallbacks (size 56, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyAudioSourceCallbacks = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.ADDRESS.withName("user_data"),
+            ValueLayout.JAVA_INT.withName("channels"),
+            ValueLayout.JAVA_INT.withName("sample_rate"),
+            ValueLayout.ADDRESS.withName("read"),
+            ValueLayout.JAVA_BYTE.withName("live"),
+            MemoryLayout.paddingLayout(7),
+            ValueLayout.ADDRESS.withName("finished"),
+            ValueLayout.ADDRESS.withName("destroy")).withName("SturdyAudioSourceCallbacks");
+    public static final long OFFSET_SturdyAudioSourceCallbacks_struct_size = 0L;
+    public static final long OFFSET_SturdyAudioSourceCallbacks_user_data = 8L;
+    public static final long OFFSET_SturdyAudioSourceCallbacks_channels = 16L;
+    public static final long OFFSET_SturdyAudioSourceCallbacks_sample_rate = 20L;
+    public static final long OFFSET_SturdyAudioSourceCallbacks_read = 24L;
+    public static final long OFFSET_SturdyAudioSourceCallbacks_live = 32L;
+    public static final long OFFSET_SturdyAudioSourceCallbacks_finished = 40L;
+    public static final long OFFSET_SturdyAudioSourceCallbacks_destroy = 48L;
+    public static final long SIZE_SturdyAudioSourceCallbacks = 56L;
 
     /** SturdyAudioStats (size 16, alignment 4) */
     public static final MemoryLayout LAYOUT_SturdyAudioStats = MemoryLayout.structLayout(
@@ -2330,6 +2481,44 @@ public final class Sturdy {
             ValueLayout.JAVA_LONG.withName("token")).withName("SturdyAudioStream");
     public static final long OFFSET_SturdyAudioStream_token = 0L;
     public static final long SIZE_SturdyAudioStream = 8L;
+
+    /** How a stream is created and buffered (`sturdy_audio_stream_create_ex`). (size 32, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyAudioStreamOptions = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            ValueLayout.JAVA_INT.withName("channels"),
+            ValueLayout.JAVA_INT.withName("sample_rate"),
+            ValueLayout.JAVA_FLOAT.withName("buffer_seconds"),
+            ValueLayout.JAVA_FLOAT.withName("prefill_seconds"),
+            ValueLayout.JAVA_FLOAT.withName("max_latency_seconds"),
+            ValueLayout.JAVA_BYTE.withName("adaptive_rate"),
+            MemoryLayout.paddingLayout(3),
+            ValueLayout.JAVA_INT.withName("layout")).withName("SturdyAudioStreamOptions");
+    public static final long OFFSET_SturdyAudioStreamOptions_struct_size = 0L;
+    public static final long OFFSET_SturdyAudioStreamOptions_channels = 4L;
+    public static final long OFFSET_SturdyAudioStreamOptions_sample_rate = 8L;
+    public static final long OFFSET_SturdyAudioStreamOptions_buffer_seconds = 12L;
+    public static final long OFFSET_SturdyAudioStreamOptions_prefill_seconds = 16L;
+    public static final long OFFSET_SturdyAudioStreamOptions_max_latency_seconds = 20L;
+    public static final long OFFSET_SturdyAudioStreamOptions_adaptive_rate = 24L;
+    public static final long OFFSET_SturdyAudioStreamOptions_layout = 28L;
+    public static final long SIZE_SturdyAudioStreamOptions = 32L;
+
+    /** Health of a stream, for diagnostics and adaptive bitrate decisions. (size 48, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyAudioStreamStats = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.JAVA_DOUBLE.withName("buffered_seconds"),
+            ValueLayout.JAVA_LONG.withName("underruns"),
+            ValueLayout.JAVA_LONG.withName("dropped_frames"),
+            ValueLayout.JAVA_LONG.withName("overflowed_frames"),
+            ValueLayout.JAVA_DOUBLE.withName("rate_adjustment")).withName("SturdyAudioStreamStats");
+    public static final long OFFSET_SturdyAudioStreamStats_struct_size = 0L;
+    public static final long OFFSET_SturdyAudioStreamStats_buffered_seconds = 8L;
+    public static final long OFFSET_SturdyAudioStreamStats_underruns = 16L;
+    public static final long OFFSET_SturdyAudioStreamStats_dropped_frames = 24L;
+    public static final long OFFSET_SturdyAudioStreamStats_overflowed_frames = 32L;
+    public static final long OFFSET_SturdyAudioStreamStats_rate_adjustment = 40L;
+    public static final long SIZE_SturdyAudioStreamStats = 48L;
 
     /** SturdyAutoExposureSettings (size 52, alignment 4) */
     public static final MemoryLayout LAYOUT_SturdyAutoExposureSettings = MemoryLayout.structLayout(
@@ -7928,7 +8117,17 @@ public final class Sturdy {
     // ---- callbacks: descriptors for Linker.upcallStub ----
     public static final FunctionDescriptor DESCRIPTOR_SturdyArcDestroyFn = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS);
     public static final FunctionDescriptor DESCRIPTOR_SturdyAsyncOpFn = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, LAYOUT_SturdyAsyncOp);
+    public static final FunctionDescriptor DESCRIPTOR_SturdyAudioEffectPrepareFn = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT);
+    public static final FunctionDescriptor DESCRIPTOR_SturdyAudioEffectProcessFn = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT);
+    public static final FunctionDescriptor DESCRIPTOR_SturdyAudioEffectProcessKeyedFn = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT);
+    public static final FunctionDescriptor DESCRIPTOR_SturdyAudioEffectSetParameterFn = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_FLOAT);
+    public static final FunctionDescriptor DESCRIPTOR_SturdyAudioNodeDestroyFn = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS);
+    public static final FunctionDescriptor DESCRIPTOR_SturdyAudioNodeFramesFn = FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS);
+    public static final FunctionDescriptor DESCRIPTOR_SturdyAudioNodeResetFn = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS);
+    public static final FunctionDescriptor DESCRIPTOR_SturdyAudioParameterCallback = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.JAVA_FLOAT);
     public static final FunctionDescriptor DESCRIPTOR_SturdyAudioSinkCallback = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT);
+    public static final FunctionDescriptor DESCRIPTOR_SturdyAudioSourceFinishedFn = FunctionDescriptor.of(ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS);
+    public static final FunctionDescriptor DESCRIPTOR_SturdyAudioSourceReadFn = FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT);
     public static final FunctionDescriptor DESCRIPTOR_SturdyChunkSystemFn = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, LAYOUT_SturdyCommands, ValueLayout.ADDRESS);
     public static final FunctionDescriptor DESCRIPTOR_SturdyDeferredAction = FunctionDescriptor.ofVoid(LAYOUT_SturdyEngine, ValueLayout.ADDRESS);
     public static final FunctionDescriptor DESCRIPTOR_SturdyDeviceObserver = FunctionDescriptor.ofVoid(LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS);
@@ -8307,6 +8506,46 @@ public final class Sturdy {
         return (int) h.invokeExact(out_count);
     }
 
+    // Appends the effect to `bus`; the engine owns it from here and the handle is consumed.
+    public static int sturdy_audio_bus_add_effect(MemorySegment engine, MemorySegment bus, MemorySegment effect) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_bus_add_effect", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyAudioBus, LAYOUT_SturdyAudioEffect));
+        return (int) h.invokeExact(engine, bus, effect);
+    }
+
+    // Creates a bus on `output` feeding `parent` (null: the output's master). `volume` 1 is unity.
+    public static int sturdy_audio_bus_create(MemorySegment engine, int output, MemorySegment name, MemorySegment parent, float volume, MemorySegment out_bus) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_bus_create", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, output, name, parent, volume, out_bus);
+    }
+
+    // Peak and RMS of the last mixed block of a bus (for level meters).
+    public static int sturdy_audio_bus_levels(MemorySegment engine, MemorySegment bus, MemorySegment out_peak, MemorySegment out_rms) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_bus_levels", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyAudioBus, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, bus, out_peak, out_rms);
+    }
+
+    // The master bus of `output` (0 is the primary output).
+    public static int sturdy_audio_bus_master(MemorySegment engine, int output, MemorySegment out_bus) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_bus_master", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, output, out_bus);
+    }
+
+    public static int sturdy_audio_bus_set_muted(MemorySegment engine, MemorySegment bus, byte muted) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_bus_set_muted", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyAudioBus, ValueLayout.JAVA_BYTE));
+        return (int) h.invokeExact(engine, bus, muted);
+    }
+
+    public static int sturdy_audio_bus_set_volume(MemorySegment engine, MemorySegment bus, float volume) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_bus_set_volume", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyAudioBus, ValueLayout.JAVA_FLOAT));
+        return (int) h.invokeExact(engine, bus, volume);
+    }
+
+    // A microphone: device, channels, rate, layout, dropped samples and the source it feeds.
+    public static int sturdy_audio_capture_describe_json(MemorySegment capture, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_capture_describe_json", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioCapture, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(capture, buffer, capacity, out_length);
+    }
+
     public static int sturdy_audio_capture_info(MemorySegment capture, MemorySegment out_channels, MemorySegment out_sample_rate) throws Throwable {
         MethodHandle h = handle("sturdy_audio_capture_info", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioCapture, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
         return (int) h.invokeExact(capture, out_channels, out_sample_rate);
@@ -8324,6 +8563,12 @@ public final class Sturdy {
         return (int) h.invokeExact(engine, capture, options, out_voice);
     }
 
+    // Reads up to `frames` interleaved float frames the microphone has captured since the last read (the first call starts a private copy of the stream, so playing the capture and reading it do not take audio from one another). `out_frames` receives how many were written; call it from one thread, at least as often as the device fills its buffer, to encode or send what was captured.
+    public static int sturdy_audio_capture_read(MemorySegment capture, MemorySegment out, int frames, MemorySegment out_frames) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_capture_read", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioCapture, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(capture, out, frames, out_frames);
+    }
+
     // Opens a microphone or audio interface at any channel count it offers. `device_name` null or empty selects the default input. The capture is playable and readable through the stream it exposes.
     public static int sturdy_audio_capture_start(MemorySegment device_name, int sample_rate, int channels, MemorySegment out_capture) throws Throwable {
         MethodHandle h = handle("sturdy_audio_capture_start", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
@@ -8336,14 +8581,43 @@ public final class Sturdy {
         return (int) h.invokeExact(capture);
     }
 
+    public static int sturdy_audio_describe_json(MemorySegment engine, int kind, int id, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_describe_json", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, kind, id, buffer, capacity, out_length);
+    }
+
+    // The playback (`capture` false) or capture devices on this machine, as a JSON array of `{name, is_default, max_channels, sample_rates}`.
+    public static int sturdy_audio_devices_json(byte capture, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_devices_json", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(capture, buffer, capacity, out_length);
+    }
+
     public static int sturdy_audio_disable(MemorySegment engine) throws Throwable {
         MethodHandle h = handle("sturdy_audio_disable", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine));
         return (int) h.invokeExact(engine);
     }
 
+    // Every catalog effect with its parameters (range, unit, default, choices): a JSON array of effect descriptions, for building a picker.
+    public static int sturdy_audio_effect_catalog_json(MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_effect_catalog_json", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(buffer, capacity, out_length);
+    }
+
     public static int sturdy_audio_effect_count(MemorySegment out_count) throws Throwable {
         MethodHandle h = handle("sturdy_audio_effect_count", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
         return (int) h.invokeExact(out_count);
+    }
+
+    // A catalog effect by token (see `sturdy_audio_effect_name`), with named parameters (`count` pairs of `names[i]`/`values[i]`).
+    public static int sturdy_audio_effect_create(MemorySegment kind, MemorySegment names, MemorySegment values, int count, MemorySegment out_effect) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_effect_create", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(kind, names, values, count, out_effect);
+    }
+
+    // An effect of your own. `parameters` (may be null when `parameter_count` is 0) are copied. The engine passes values already clamped to range.
+    public static int sturdy_audio_effect_create_custom(MemorySegment name, MemorySegment callbacks, MemorySegment parameters, int parameter_count, MemorySegment out_effect) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_effect_create_custom", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(name, callbacks, parameters, parameter_count, out_effect);
     }
 
     // Reads the catalog name of effect `index`. See the string-output convention above.
@@ -8352,10 +8626,128 @@ public final class Sturdy {
         return (int) h.invokeExact(index, buffer, capacity, out_length);
     }
 
+    // Releases an effect that was not handed to a bus or graph (those take ownership and invalidate the handle).
+    public static int sturdy_audio_effect_release(MemorySegment effect) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_effect_release", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioEffect));
+        return (int) h.invokeExact(effect);
+    }
+
     // Turns audio on (replacing any previous setup). Returns `STURDY_ERROR_NOT_AVAILABLE` when the playback device would not open; the mixer is then running silently anyway, so sinks, streams and offline use keep working.
     public static int sturdy_audio_enable(MemorySegment engine, MemorySegment config) throws Throwable {
         MethodHandle h = handle("sturdy_audio_enable", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
         return (int) h.invokeExact(engine, config);
+    }
+
+    public static int sturdy_audio_graph_add_delay(MemorySegment graph, int channels, float max_seconds, float seconds, float feedback, float mix, MemorySegment name, MemorySegment out_node) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_graph_add_delay", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioGraph, ValueLayout.JAVA_INT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(graph, channels, max_seconds, seconds, feedback, mix, name, out_node);
+    }
+
+    // Lowers the signal on port 0 while the key on port 1 is above `threshold_db`, by up to `depth_db`.
+    public static int sturdy_audio_graph_add_ducker(MemorySegment graph, int channels, float threshold_db, float depth_db, float attack_ms, float release_ms, MemorySegment name, MemorySegment out_node) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_graph_add_ducker", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioGraph, ValueLayout.JAVA_INT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(graph, channels, threshold_db, depth_db, attack_ms, release_ms, name, out_node);
+    }
+
+    // Adds an effect (the handle is consumed) working on `channels` channels. A null/empty name uses the effect's own.
+    public static int sturdy_audio_graph_add_effect(MemorySegment graph, MemorySegment effect, int channels, MemorySegment name, MemorySegment out_node) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_graph_add_effect", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioGraph, LAYOUT_SturdyAudioEffect, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(graph, effect, channels, name, out_node);
+    }
+
+    // A one-block delay: the way back around a loop (the only place a graph may feed back on itself).
+    public static int sturdy_audio_graph_add_feedback(MemorySegment graph, int channels, MemorySegment name, MemorySegment out_node) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_graph_add_feedback", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioGraph, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(graph, channels, name, out_node);
+    }
+
+    // External input / output nodes: the n-th input node added is fed by the n-th input of whatever runs the graph (for an effect: the audio on its bus).
+    public static int sturdy_audio_graph_add_input(MemorySegment graph, int channels, MemorySegment name, MemorySegment out_node) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_graph_add_input", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioGraph, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(graph, channels, name, out_node);
+    }
+
+    // `gains` is row-major `[output][input]`: `outputs * inputs` values.
+    public static int sturdy_audio_graph_add_matrix(MemorySegment graph, int inputs, int outputs, MemorySegment gains, MemorySegment name, MemorySegment out_node) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_graph_add_matrix", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioGraph, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(graph, inputs, outputs, gains, name, out_node);
+    }
+
+    public static int sturdy_audio_graph_add_mixer(MemorySegment graph, int channels, MemorySegment name, MemorySegment out_node) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_graph_add_mixer", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioGraph, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(graph, channels, name, out_node);
+    }
+
+    public static int sturdy_audio_graph_add_output(MemorySegment graph, int channels, MemorySegment name, MemorySegment out_node) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_graph_add_output", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioGraph, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(graph, channels, name, out_node);
+    }
+
+    // Adds a generator (shared: the handle stays yours).
+    public static int sturdy_audio_graph_add_source(MemorySegment graph, MemorySegment source, MemorySegment name, MemorySegment out_node) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_graph_add_source", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioGraph, LAYOUT_SturdyAudioSource, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(graph, source, name, out_node);
+    }
+
+    // Adds a pushed stream as a generator, so audio from the outside can be mixed, ducked and processed in the graph.
+    public static int sturdy_audio_graph_add_stream(MemorySegment graph, MemorySegment stream, MemorySegment name, MemorySegment out_node) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_graph_add_stream", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioGraph, LAYOUT_SturdyAudioStream, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(graph, stream, name, out_node);
+    }
+
+    // The graph as an effect (one input, one output): give it to `sturdy_audio_bus_add_effect`. The graph handle stays valid, for parameters.
+    public static int sturdy_audio_graph_as_effect(MemorySegment graph, MemorySegment name, MemorySegment out_effect) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_graph_as_effect", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioGraph, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(graph, name, out_effect);
+    }
+
+    // The graph as a generator (no inputs, one output) at the engine's rate: play it with `sturdy_audio_source_play`.
+    public static int sturdy_audio_graph_as_source(MemorySegment engine, MemorySegment graph, MemorySegment out_source) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_graph_as_source", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyAudioGraph, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, graph, out_source);
+    }
+
+    // Orders the nodes. On failure (a loop with no feedback node) the error message is written to `error_buffer` (may be null) and `STURDY_ERROR_INVALID_ARGUMENT` is returned.
+    public static int sturdy_audio_graph_compile(MemorySegment graph, MemorySegment error_buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_graph_compile", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioGraph, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(graph, error_buffer, capacity, out_length);
+    }
+
+    // `port` 0 is the signal; port 1 is the key of a ducker or of an effect that accepts a sidechain.
+    public static int sturdy_audio_graph_connect(MemorySegment graph, int from, int to, int port, float gain) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_graph_connect", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioGraph, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_FLOAT));
+        return (int) h.invokeExact(graph, from, to, port, gain);
+    }
+
+    public static int sturdy_audio_graph_create(MemorySegment out_graph) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_graph_create", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(out_graph);
+    }
+
+    public static int sturdy_audio_graph_describe_json(MemorySegment graph, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_graph_describe_json", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioGraph, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(graph, buffer, capacity, out_length);
+    }
+
+    public static int sturdy_audio_graph_disconnect(MemorySegment graph, int from, int to, int port) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_graph_disconnect", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioGraph, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT));
+        return (int) h.invokeExact(graph, from, to, port);
+    }
+
+    public static int sturdy_audio_graph_release(MemorySegment graph) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_graph_release", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioGraph));
+        return (int) h.invokeExact(graph);
+    }
+
+    // Sets a parameter by its `node.parameter` name; safe while the graph runs.
+    public static int sturdy_audio_graph_set_parameter(MemorySegment graph, MemorySegment name, float value) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_graph_set_parameter", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioGraph, ValueLayout.ADDRESS, ValueLayout.JAVA_FLOAT));
+        return (int) h.invokeExact(graph, name, value);
+    }
+
+    public static int sturdy_audio_list_json(MemorySegment engine, int kind, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_list_json", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, kind, buffer, capacity, out_length);
     }
 
     // Makes `entity` the listener (the highest `priority` wins when several exist). The entity needs a world transform.
@@ -8368,6 +8760,99 @@ public final class Sturdy {
     public static int sturdy_audio_master_effect_add(MemorySegment engine, MemorySegment kind, MemorySegment names, MemorySegment values, int count) throws Throwable {
         MethodHandle h = handle("sturdy_audio_master_effect_add", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
         return (int) h.invokeExact(engine, kind, names, values, count);
+    }
+
+    public static int sturdy_audio_parameters_bind_bus_effect(MemorySegment parameters, int id, MemorySegment bus, int effect_index, MemorySegment effect_parameter, MemorySegment curve, float smoothing_seconds, MemorySegment out_binding) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_parameters_bind_bus_effect", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioParameters, ValueLayout.JAVA_INT, LAYOUT_SturdyAudioBus, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(parameters, id, bus, effect_index, effect_parameter, curve, smoothing_seconds, out_binding);
+    }
+
+    // Each `bind_*` takes a time constant `smoothing_seconds` (0 follows at once) and returns a binding id for `sturdy_audio_parameters_unbind`.
+    public static int sturdy_audio_parameters_bind_bus_volume(MemorySegment parameters, int id, MemorySegment bus, MemorySegment curve, float smoothing_seconds, MemorySegment out_binding) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_parameters_bind_bus_volume", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioParameters, ValueLayout.JAVA_INT, LAYOUT_SturdyAudioBus, ValueLayout.ADDRESS, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(parameters, id, bus, curve, smoothing_seconds, out_binding);
+    }
+
+    public static int sturdy_audio_parameters_bind_callback(MemorySegment parameters, int id, MemorySegment callback, MemorySegment user_data, MemorySegment curve, float smoothing_seconds, MemorySegment out_binding) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_parameters_bind_callback", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioParameters, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(parameters, id, callback, user_data, curve, smoothing_seconds, out_binding);
+    }
+
+    public static int sturdy_audio_parameters_bind_graph(MemorySegment parameters, int id, MemorySegment graph, MemorySegment graph_parameter, MemorySegment curve, float smoothing_seconds, MemorySegment out_binding) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_parameters_bind_graph", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioParameters, ValueLayout.JAVA_INT, LAYOUT_SturdyAudioGraph, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(parameters, id, graph, graph_parameter, curve, smoothing_seconds, out_binding);
+    }
+
+    public static int sturdy_audio_parameters_bind_voice_pitch(MemorySegment parameters, int id, MemorySegment voice, MemorySegment curve, float smoothing_seconds, MemorySegment out_binding) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_parameters_bind_voice_pitch", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioParameters, ValueLayout.JAVA_INT, LAYOUT_SturdyVoice, ValueLayout.ADDRESS, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(parameters, id, voice, curve, smoothing_seconds, out_binding);
+    }
+
+    public static int sturdy_audio_parameters_bind_voice_volume(MemorySegment parameters, int id, MemorySegment voice, MemorySegment curve, float smoothing_seconds, MemorySegment out_binding) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_parameters_bind_voice_volume", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioParameters, ValueLayout.JAVA_INT, LAYOUT_SturdyVoice, ValueLayout.ADDRESS, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(parameters, id, voice, curve, smoothing_seconds, out_binding);
+    }
+
+    // Game-state parameters: named values the game sets, mapped through curves onto buses, effects, voices, graphs and callbacks. Release before disabling audio.
+    public static int sturdy_audio_parameters_create(MemorySegment engine, MemorySegment out_parameters) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_parameters_create", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out_parameters);
+    }
+
+    // Defines (or finds) a parameter; values are clamped to [minimum, maximum].
+    public static int sturdy_audio_parameters_define(MemorySegment parameters, MemorySegment name, float minimum, float maximum, float default_value, MemorySegment out_id) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_parameters_define", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioParameters, ValueLayout.ADDRESS, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(parameters, name, minimum, maximum, default_value, out_id);
+    }
+
+    // A JSON array of every parameter with its value, range and bindings (target, smoothing, curve, last output).
+    public static int sturdy_audio_parameters_describe_json(MemorySegment parameters, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_parameters_describe_json", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioParameters, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(parameters, buffer, capacity, out_length);
+    }
+
+    public static int sturdy_audio_parameters_get(MemorySegment parameters, int id, MemorySegment out_value) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_parameters_get", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioParameters, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(parameters, id, out_value);
+    }
+
+    public static int sturdy_audio_parameters_release(MemorySegment parameters) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_parameters_release", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioParameters));
+        return (int) h.invokeExact(parameters);
+    }
+
+    // Lock-free; callable from any thread.
+    public static int sturdy_audio_parameters_set(MemorySegment parameters, int id, float value) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_parameters_set", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioParameters, ValueLayout.JAVA_INT, ValueLayout.JAVA_FLOAT));
+        return (int) h.invokeExact(parameters, id, value);
+    }
+
+    public static int sturdy_audio_parameters_set_named(MemorySegment parameters, MemorySegment name, float value) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_parameters_set_named", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioParameters, ValueLayout.ADDRESS, ValueLayout.JAVA_FLOAT));
+        return (int) h.invokeExact(parameters, name, value);
+    }
+
+    public static int sturdy_audio_parameters_unbind(MemorySegment parameters, int binding) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_parameters_unbind", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioParameters, ValueLayout.JAVA_INT));
+        return (int) h.invokeExact(parameters, binding);
+    }
+
+    // Smooths and applies every binding that moved. Call once a frame from one thread; `dt` is the frame time in seconds.
+    public static int sturdy_audio_parameters_update(MemorySegment parameters, float dt) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_parameters_update", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioParameters, ValueLayout.JAVA_FLOAT));
+        return (int) h.invokeExact(parameters, dt);
+    }
+
+    // A synthesis patch described as JSON (the same format as `load_patch_json`; `//` comments are allowed), as a source at the engine's rate. Node types: constant, param, oscillator, noise (white/pink/brown), envelope, envelope_ar, envelope_segments, filter, add, multiply, mix, scale, saturate, delay, midi_to_hz, lfo, random, sample_hold, slew, waveshape (clip, fold, tanh, sine, chebyshev3, asymmetric, crush, rectify), resonator_bank, waveguide (string, tube), modal, granular, math, clamp. A mistake is reported (with the node's id) in `error_buffer` and `STURDY_ERROR_INVALID_ARGUMENT` is returned. The patch's `param` nodes are its live controls: `sturdy_audio_source_set_parameter`.
+    public static int sturdy_audio_patch_create(MemorySegment engine, MemorySegment json, MemorySegment error_buffer, long capacity, MemorySegment out_length, MemorySegment out_source) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_patch_create", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, json, error_buffer, capacity, out_length, out_source);
+    }
+
+    // `sturdy_audio_patch_create` with sounds a `granular` node can name: `sounds[i]` is found as `names[i]`.
+    public static int sturdy_audio_patch_create_with_sounds(MemorySegment engine, MemorySegment json, MemorySegment names, MemorySegment sounds, int sound_count, MemorySegment error_buffer, long capacity, MemorySegment out_length, MemorySegment out_source) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_patch_create_with_sounds", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, json, names, sounds, sound_count, error_buffer, capacity, out_length, out_source);
     }
 
     // Sends one engine output to `callback`. Output 0 is the primary output: the sink then drives the mix itself (real-time, or as fast as possible when `realtime` is false), so combine it with `open_device = false`.
@@ -8385,6 +8870,35 @@ public final class Sturdy {
     public static int sturdy_audio_source_attach(MemorySegment engine, MemorySegment entity, MemorySegment sound, int attachment, MemorySegment offset, MemorySegment options) throws Throwable {
         MethodHandle h = handle("sturdy_audio_source_attach", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyEntity, LAYOUT_SturdySound, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
         return (int) h.invokeExact(engine, entity, sound, attachment, offset, options);
+    }
+
+    // A generator of your own (a synthesizer, a network feed, a decoder you run yourself). Different sample rates are converted.
+    public static int sturdy_audio_source_create_custom(MemorySegment callbacks, MemorySegment out_source) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_source_create_custom", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(callbacks, out_source);
+    }
+
+    // A source as JSON: kind, format, layout, timeline and kind-specific details (a patch lists its controls and their values).
+    public static int sturdy_audio_source_describe_json(MemorySegment source, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_source_describe_json", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioSource, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(source, buffer, capacity, out_length);
+    }
+
+    // Plays a source on `bus`. The source is shared with the voice, so release the handle whenever you like.
+    public static int sturdy_audio_source_play(MemorySegment engine, MemorySegment source, MemorySegment bus, MemorySegment options, MemorySegment out_voice) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_source_play", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyAudioSource, LAYOUT_SturdyAudioBus, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, source, bus, options, out_voice);
+    }
+
+    public static int sturdy_audio_source_release(MemorySegment source) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_source_release", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioSource));
+        return (int) h.invokeExact(source);
+    }
+
+    // Sets a control of a patch (a `param` node) or of a graph played as a source (`node.parameter`); safe while it plays.
+    public static int sturdy_audio_source_set_parameter(MemorySegment source, MemorySegment name, float value) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_source_set_parameter", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioSource, ValueLayout.ADDRESS, ValueLayout.JAVA_FLOAT));
+        return (int) h.invokeExact(source, name, value);
     }
 
     public static int sturdy_audio_stats(MemorySegment engine, MemorySegment out_stats) throws Throwable {
@@ -8409,6 +8923,18 @@ public final class Sturdy {
         return (int) h.invokeExact(engine, channels, sample_rate, buffer_seconds, out_stream);
     }
 
+    // `sturdy_audio_stream_create` with prefill, latency cap, drift control and an explicit channel layout.
+    public static int sturdy_audio_stream_create_ex(MemorySegment engine, MemorySegment options, MemorySegment out_stream) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_stream_create_ex", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, options, out_stream);
+    }
+
+    // A stream you push into: format, layout, rates, backlog, underruns, dropped and overflowed frames, drift correction, prefill.
+    public static int sturdy_audio_stream_describe_json(MemorySegment stream, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_stream_describe_json", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioStream, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(stream, buffer, capacity, out_length);
+    }
+
     // Streams a long file (music, ambience) from a decode thread instead of loading it whole.
     public static int sturdy_audio_stream_file(MemorySegment engine, MemorySegment path, MemorySegment options, MemorySegment out_voice) throws Throwable {
         MethodHandle h = handle("sturdy_audio_stream_file", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
@@ -8420,15 +8946,32 @@ public final class Sturdy {
         return (int) h.invokeExact(engine, stream, options, out_voice);
     }
 
+    // `sturdy_audio_stream_play` into `bus` instead of the primary master.
+    public static int sturdy_audio_stream_play_on_bus(MemorySegment engine, MemorySegment stream, MemorySegment bus, MemorySegment options, MemorySegment out_voice) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_stream_play_on_bus", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyAudioStream, LAYOUT_SturdyAudioBus, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, stream, bus, options, out_voice);
+    }
+
     // Appends frames; `out_accepted` (may be null) receives how many fit.
     public static int sturdy_audio_stream_push(MemorySegment stream, MemorySegment interleaved, int frames, MemorySegment out_accepted) throws Throwable {
         MethodHandle h = handle("sturdy_audio_stream_push", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioStream, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
         return (int) h.invokeExact(stream, interleaved, frames, out_accepted);
     }
 
+    // `sturdy_audio_stream_push` for 16-bit PCM (what most codecs and capture APIs produce); converted to float on the way in.
+    public static int sturdy_audio_stream_push_i16(MemorySegment stream, MemorySegment interleaved, int frames, MemorySegment out_accepted) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_stream_push_i16", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioStream, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(stream, interleaved, frames, out_accepted);
+    }
+
     public static int sturdy_audio_stream_release(MemorySegment stream) throws Throwable {
         MethodHandle h = handle("sturdy_audio_stream_release", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioStream));
         return (int) h.invokeExact(stream);
+    }
+
+    public static int sturdy_audio_stream_stats(MemorySegment stream, MemorySegment out_stats) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_stream_stats", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioStream, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(stream, out_stats);
     }
 
     // Fills `settings` with `struct_size` and engine defaults (disabled — auto exposure is opt-in).
@@ -13951,6 +14494,12 @@ public final class Sturdy {
         return (int) h.invokeExact(engine, sound, options, out_voice);
     }
 
+    // `sturdy_sound_play` into `bus`.
+    public static int sturdy_sound_play_on_bus(MemorySegment engine, MemorySegment sound, MemorySegment bus, MemorySegment options, MemorySegment out_voice) throws Throwable {
+        MethodHandle h = handle("sturdy_sound_play_on_bus", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdySound, LAYOUT_SturdyAudioBus, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, sound, bus, options, out_voice);
+    }
+
     public static int sturdy_sound_release(MemorySegment sound) throws Throwable {
         MethodHandle h = handle("sturdy_sound_release", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdySound));
         return (int) h.invokeExact(sound);
@@ -14952,6 +15501,18 @@ public final class Sturdy {
     public static int sturdy_ui_tree_target(MemorySegment engine, MemorySegment entity, MemorySegment out_target) throws Throwable {
         MethodHandle h = handle("sturdy_ui_tree_target", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyEntity, ValueLayout.ADDRESS));
         return (int) h.invokeExact(engine, entity, out_target);
+    }
+
+    // Puts the effect on one voice (the handle is consumed): it processes that voice alone, before it is placed in the mix, on the voice's own channels. It starts with the next block. Use `sturdy_audio_effect_create` / `_create_custom` / `sturdy_audio_graph_as_effect` to make one.
+    public static int sturdy_voice_add_effect(MemorySegment engine, MemorySegment voice, MemorySegment effect) throws Throwable {
+        MethodHandle h = handle("sturdy_voice_add_effect", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyVoice, LAYOUT_SturdyAudioEffect));
+        return (int) h.invokeExact(engine, voice, effect);
+    }
+
+    // A voice by its handle (what `sturdy_sound_play` and friends returned).
+    public static int sturdy_voice_describe_json(MemorySegment engine, MemorySegment voice, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_voice_describe_json", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyVoice, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, voice, buffer, capacity, out_length);
     }
 
     public static int sturdy_voice_fade_volume(MemorySegment voice, float target, float seconds) throws Throwable {

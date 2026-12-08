@@ -168,6 +168,8 @@ namespace SFT::Audio {
         void tick(Clock::time_point now = Clock::now());
         [[nodiscard]] std::shared_ptr<LiveSource> source() const;
         [[nodiscard]] RtpStats stats() const;
+        /// Everything about the stream and its health as plain data (see Introspect.hpp).
+        [[nodiscard]] ComponentInfo describe() const;
         /// What a receiver report needs to say about the sender it is locked to (zero ssrc: nobody heard yet).
         [[nodiscard]] RtcpReportBlock report_block() const;
         [[nodiscard]] const StreamDescription &stream() const noexcept;
@@ -217,6 +219,7 @@ namespace SFT::Audio {
         /// RTCP feedback from the receiver(s): loss, jitter and round-trip time. Sender reports go out about once a second
         /// to the destination port + 1 while `write` is being called, and receiver reports come back to the same socket.
         [[nodiscard]] RtpPeerStats peer_stats() const;
+        [[nodiscard]] ComponentInfo describe() const;
 
       private:
         struct Impl;
@@ -255,6 +258,7 @@ namespace SFT::Audio {
         [[nodiscard]] RtpStats stats() const;
         /// What the sender said about itself in RTCP sender reports (port + 1); empty until one arrives.
         [[nodiscard]] RtpSenderInfo sender_info() const;
+        [[nodiscard]] ComponentInfo describe() const;
         /// The port actually bound (useful when `port` was 0).
         [[nodiscard]] u16 port() const noexcept;
         [[nodiscard]] const StreamDescription &stream() const noexcept;
@@ -275,6 +279,7 @@ namespace SFT::Audio {
 
         [[nodiscard]] u64 packets_sent() const noexcept;
         [[nodiscard]] UString sdp() const;
+        [[nodiscard]] ComponentInfo describe() const;
 
       private:
         struct Impl;

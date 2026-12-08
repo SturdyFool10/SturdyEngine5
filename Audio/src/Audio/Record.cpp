@@ -124,4 +124,15 @@ namespace SFT::Audio {
         return impl_->error;
     }
 
+    ComponentInfo AudioRecorder::describe() const {
+        ComponentInfo info{UString{"recorder"}, UString{}, {}};
+        info.details.push_back(Property::integer("frames_recorded", static_cast<i64>(frames_recorded())));
+        info.details.push_back(Property::real("seconds_recorded", seconds_recorded(), "s"));
+        info.details.push_back(Property::integer("sample_rate", impl_->sample_rate, "Hz"));
+        info.details.push_back(Property::boolean("paused", impl_->paused.load(std::memory_order_relaxed)));
+        info.details.push_back(Property::boolean("failed", failed()));
+        if (const UString message = error(); !message.empty()) info.details.push_back(Property::text("error", message));
+        return info;
+    }
+
 } // namespace SFT::Audio

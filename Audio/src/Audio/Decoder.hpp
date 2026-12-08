@@ -63,6 +63,9 @@ namespace SFT::Audio {
         /// How sure the backend is that `header` (the first bytes of the file) is its format: 0 = not mine, 100 = certain.
         [[nodiscard]] virtual int probe(std::span<const std::byte> header, const UString &extension) const = 0;
         [[nodiscard]] virtual std::unique_ptr<StreamDecoder> open(EncodedBytes bytes) const = 0;
+        /// Called after `open` failed on a file this backend probed for: why it cannot be played (codec not available on this
+        /// platform, damaged setup data, ...) in a sentence a user can act on. Empty when the backend has nothing specific to say.
+        [[nodiscard]] virtual UString diagnose(EncodedBytes bytes) const { (void)bytes; return {}; }
     };
 
     class DecoderRegistry {
@@ -105,6 +108,12 @@ namespace SFT::Audio {
     [[nodiscard]] std::unique_ptr<DecoderBackend> make_opus_backend();
     /// Null on platforms without a system codec framework.
     [[nodiscard]] std::unique_ptr<DecoderBackend> make_platform_backend();
+
+    /// Why a codec the engine does not decode itself cannot be played here, as a sentence ("AAC audio cannot be decoded on this
+    /// platform: ..."); nullptr for a codec this does not know. `codec` is a demuxer name ("aac", "ac3", "wma", ...).
+    [[nodiscard]] const char *unsupported_codec_reason(std::string_view codec);
+    /// The same for a file extension (".aac", ".wma", ...), for data no backend even recognized.
+    [[nodiscard]] const char *unsupported_extension_reason(std::string_view extension);
 
     /// Parses RIFF/WAVE chunks for cue points (`cue ` + `LIST adtl labl`) and the `smpl` loop, adding them to `info`.
     void parse_wav_metadata(std::span<const std::byte> data, AudioStreamInfo &info);

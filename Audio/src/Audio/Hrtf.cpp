@@ -120,9 +120,10 @@ namespace SFT::Audio {
                     std::vector<f32> converted;
                     resampler.process(response.data(), response.size(), converted);
                     resampler.flush(converted);
-                    // The converter's own look-ahead delays everything equally; both ears share it, so only trim the common lead.
-                    const usize latency = static_cast<usize>(resampler.latency_frames() * static_cast<f64>(sample_rate) / file_rate);
-                    if (latency < converted.size()) converted.erase(converted.begin(), converted.begin() + static_cast<std::ptrdiff_t>(latency));
+                    // The resampler pre-pads its history, so output frame 0 already is input frame 0 (as `resample()` relies on):
+                    // nothing is trimmed. (Trimming its look-ahead here used to cut the start of every response, where the
+                    // onset and main peak are.) Convert back to the exact length so the response keeps its duration.
+                    converted.resize(static_cast<usize>(std::llround(static_cast<f64>(response.size()) * static_cast<f64>(sample_rate) / file_rate)), 0.0f);
                     response = std::move(converted);
                 }
                 (ear == 0 ? left : right)[m] = std::move(response);

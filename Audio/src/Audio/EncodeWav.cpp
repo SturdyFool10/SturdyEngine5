@@ -50,7 +50,13 @@ namespace SFT::Audio {
 
         class WavFamilyEncoder final : public detail::EncoderBase {
           public:
-            WavFamilyEncoder(bool wave64, const EncoderConfig &config) : wave64_(wave64), config_(config), packer_(config.options.sample_format, false, config.options.dither) {}
+            WavFamilyEncoder(bool wave64, const EncoderConfig &config)
+                : wave64_(wave64), config_(config), packer_(config.options.sample_format, false, config.options.dither), permutation_(wave_channel_permutation(config.layout)) {
+                reorder_ = false;
+                for (u32 i = 0; i < permutation_.size(); ++i) {
+                    reorder_ = reorder_ || permutation_[i] != i;
+                }
+            }
 
             [[nodiscard]] std::expected<void, UString> start() {
                 WriteOptions write_options;
@@ -108,6 +114,18 @@ namespace SFT::Audio {
             bool write(const f32 *interleaved, usize frames) override {
                 return write_chunked(interleaved, frames, config_.channels, [this](const f32 *chunk, usize n) {
                     scratch_.clear();
+                    if (reorder_) {
+                        // The file's channels are in WAVE order (the order of the mask's bits), which is not always the layout's
+                        // own: SMPTE 7.1 has the sides before the rears, WAVE the other way round.
+                        const usize channels = config_.channels;
+                        reordered_.resize(n * channels);
+                        for (usize i = 0; i < n; ++i) {
+                            for (usize slot = 0; slot < channels; ++slot) {
+                                reordered_[i * channels + slot] = chunk[i * channels + permutation_[slot]];
+                            }
+                        }
+                        chunk = reordered_.data();
+                    }
                     packer_.pack(chunk, n * config_.channels, scratch_);
                     return writer_.write(scratch_) || fail(io_error(writer_.error()));
                 });
@@ -294,6 +312,9 @@ namespace SFT::Audio {
             bool wave64_;
             EncoderConfig config_;
             PcmPacker packer_;
+            std::vector<u32> permutation_; // WAVE slot -> layout channel
+            bool reorder_ = false;
+            std::vector<f32> reordered_;
             Foundation::Io::FileWriter writer_;
             std::vector<std::byte> scratch_;
             u32 frame_bytes_ = 0;

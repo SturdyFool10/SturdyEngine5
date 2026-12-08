@@ -66,7 +66,7 @@ namespace SFT::Audio {
 
         void data_callback(ma_device *device, void *output, const void *, ma_uint32 frames) {
             // The device thread is the audio thread: flush denormals and ask for audio scheduling (both once per thread).
-            prepare_realtime_thread(RealtimeOptions{.period_seconds = static_cast<f64>(frames) / 48000.0});
+            prepare_realtime_thread(RealtimeOptions{.period_seconds = static_cast<f64>(frames) / static_cast<f64>(std::max<ma_uint32>(device->sampleRate, 1))});
             auto *cb = static_cast<Callback *>(device->pUserData);
             cb->engine->pull(cb->output, static_cast<f32 *>(output), frames);
         }
@@ -272,6 +272,15 @@ namespace SFT::Audio {
 
     bool DeviceSink::is_silent() const noexcept { return impl_->silent; }
 
+    ComponentInfo DeviceSink::describe() const {
+        ComponentInfo info{UString{"device_sink"}, UString{backend_name()}, {}};
+        info.details.push_back(Property::text("backend", UString{backend_name()}));
+        info.details.push_back(Property::integer("devices", device_count()));
+        info.details.push_back(Property::boolean("silent", is_silent()));
+        info.details.push_back(Property::real("output_latency_seconds", output_latency_seconds(), "s"));
+        return info;
+    }
+
     f64 DeviceSink::output_latency_seconds() const noexcept {
         if (impl_->devices.empty()) {
             return 0.0;
@@ -314,6 +323,21 @@ namespace SFT::Audio {
                 const OutputDesc &desc = engine.config().outputs[output];
                 const SpeakerLayout layout = desc.kind == OutputDesc::Kind::Binaural ? SpeakerLayout::stereo() : desc.layout;
                 auto running = std::make_unique<DeviceSink::Impl::Running>();
+                {
+                    // Say which device this output plays on (the default device by its name when the backend lists it), so the
+                    // engine's description of the output can tell an application.
+                    UString device = name;
+                    if (device.empty()) {
+                        device = "default";
+                        for (ma_uint32 i = 0; i < playback_count; ++i) {
+                            if (playback[i].isDefault) {
+                                device = text_from_bytes(playback[i].name);
+                                break;
+                            }
+                        }
+                    }
+                    engine.set_output_device(output, device);
+                }
 
 #if defined(__linux__)
                 if (candidate.pipewire) {
@@ -403,7 +427,7 @@ namespace SFT::Audio {
         };
 
         void capture_callback(ma_device *device, void *, const void *input, ma_uint32 frames) {
-            prepare_realtime_thread(RealtimeOptions{.period_seconds = static_cast<f64>(frames) / 48000.0});
+            prepare_realtime_thread(RealtimeOptions{.period_seconds = static_cast<f64>(frames) / static_cast<f64>(std::max<ma_uint32>(device->sampleRate, 1))});
             auto *context = static_cast<CaptureContext *>(device->pUserData);
             const f32 *samples = static_cast<const f32 *>(input);
             for (auto &slot : context->sinks) {
@@ -462,6 +486,18 @@ namespace SFT::Audio {
     const UString &CaptureDevice::device_name() const noexcept { return impl_->name; }
     ChannelLayoutInfo CaptureDevice::layout() const { return impl_->layout; }
     u64 CaptureDevice::dropped_samples() const noexcept { return impl_->callback_context.dropped.load(std::memory_order_relaxed); }
+
+    ComponentInfo CaptureDevice::describe() const {
+        ComponentInfo info{UString{"capture_device"}, impl_->name, {}};
+        info.details.push_back(Property::integer("channels", channels()));
+        info.details.push_back(Property::integer("sample_rate", sample_rate(), "Hz"));
+        info.details.push_back(Property::text("layout", layout().describe()));
+        info.details.push_back(Property::integer("dropped_samples", static_cast<i64>(dropped_samples())));
+        if (const auto live = source()) {
+            info.details.push_back(Property::integer("underruns", static_cast<i64>(live->underruns())));
+        }
+        return info;
+    }
 
     f32 CaptureDevice::take_channel_peak(u32 channel) noexcept {
         return channel < impl_->channels ? impl_->callback_context.peaks[channel].exchange(0.0f, std::memory_order_relaxed) : 0.0f;

@@ -43,6 +43,44 @@ int main() {
         check(!load_patch_json(R"({"nodes":[{"id":"a","type":"constant"}],"output":"b"})"_ustr).has_value(), "an unknown output is an error");
         const auto bad = load_patch_json(R"({"nodes":[{"id":"o","type":"oscillator","waveform":"zigzag","frequency":100}],"output":"o"})"_ustr);
         check(!bad.has_value() && bad.error().contains("zigzag"_ustr), "errors name the offending value");
+
+        // The procedural nodes: a wind (brown noise, band-passed, swelling with an LFO), and a struck bell, written as data.
+        const auto wind = load_patch_json(R"({
+            "nodes": [
+              {"id": "gust", "type": "param", "name": "gust", "default": 0.5, "min": 0, "max": 1},
+              {"id": "air", "type": "noise", "color": "brown", "seed": 4},
+              {"id": "swell", "type": "lfo", "waveform": "sine", "rate": 0.2, "depth": 0.4, "offset": 0.6},
+              {"id": "cut", "type": "scale", "input": "gust", "scale": 1500, "offset": 200},
+              {"id": "band", "type": "filter", "band": "band", "input": "air", "cutoff": "cut", "q": 1.2},
+              {"id": "shaped", "type": "waveshape", "input": "band", "shape": "tanh", "drive": 2},
+              {"id": "out", "type": "multiply", "a": "shaped", "b": "swell"} ],
+            "output": "out" })"_ustr);
+        check(wind.has_value(), "a patch with brown noise, an LFO and a waveshaper loads");
+        if (wind) {
+            PatchSource source(*wind, 48000);
+            check(source.param_infos().size() == 1 && source.param_infos()[0].maximum == 1.0f, "its control keeps the range the data gave it");
+            AudioBuffer out(1, 4096);
+            source.read(out, 4096);
+            check(out.peak() > 0.01f && out.peak() <= 1.0f, "and makes sound");
+        }
+        const auto bell = load_patch_json(R"({
+            "nodes": [
+              {"id": "hit", "type": "param", "name": "hit", "default": 0},
+              {"id": "ring", "type": "modal", "strike": "hit", "modes": [ {"frequency": 800, "decay": 0.5, "gain": 1}, {"frequency": 2140, "decay": 0.3, "gain": 0.4} ]} ],
+            "output": "ring" })"_ustr);
+        check(bell.has_value(), "a modal bell loads");
+        check(!load_patch_json(R"({"nodes":[{"id":"o","type":"waveshape","input":1,"shape":"zigzag"}],"output":"o"})"_ustr).has_value(), "an unknown shape is an error");
+        check(!load_patch_json(R"({"nodes":[{"id":"o","type":"math","a":1,"op":"wobble"}],"output":"o"})"_ustr).has_value(), "an unknown math op is an error");
+        check(!load_patch_json(R"({"nodes":[{"id":"o","type":"modal","strike":1}],"output":"o"})"_ustr).has_value(), "a modal node with no modes is an error");
+        check(!load_patch_json(R"({"nodes":[{"id":"o","type":"granular","sound":"rain","position":0.5,"density":20}],"output":"o"})"_ustr).has_value(),
+              "a granular node whose sound the host cannot find is an error");
+        auto rain = std::make_shared<SampleBuffer>();
+        rain->channels = 1;
+        rain->sample_rate = 48000;
+        rain->samples = std::make_shared<const std::vector<float>>(48000, 0.2f);
+        const auto cloud = load_patch_json(R"({"nodes":[{"id":"o","type":"granular","sound":"rain","position":0.5,"density":30}],"output":"o"})"_ustr,
+                                           [&](const UString &name) { return name.cpp_string_view() == "rain" ? rain : nullptr; });
+        check(cloud.has_value(), "and one the host resolves is fine");
     }
 
     // ---- cues ----

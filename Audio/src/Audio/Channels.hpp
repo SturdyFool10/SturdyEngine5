@@ -7,6 +7,7 @@
 
 #include <glm/gtc/quaternion.hpp>
 
+#include <span>
 #include <string>
 #include <vector>
 
@@ -18,6 +19,10 @@ namespace SFT::Audio {
 
     /// Practical ceiling for a source's channel count (WAVE_FORMAT_EXTENSIBLE, Dante, MADI-over-USB interfaces).
     inline constexpr u32 max_source_channels = 256;
+    /// The sample rates the engine mixes at and streams may carry: 8 kHz telephony up to 384 kHz ultra-high-fidelity audio (samples
+    /// are 32-bit float throughout, so 384 kHz / 32 bit passes through untouched when the engine runs at the stream's rate).
+    inline constexpr u32 min_sample_rate = 8000;
+    inline constexpr u32 max_sample_rate = 384000;
 
     enum class ChannelKind : u8 {
         /// Independent signals with no spatial meaning (mic inputs, stems, tracks): channel i goes to output i.
@@ -134,6 +139,14 @@ namespace SFT::Audio {
 
     /// WAVE_FORMAT_EXTENSIBLE speaker mask for a layout (roles the format cannot express are skipped).
     [[nodiscard]] u32 wave_channel_mask(const SpeakerLayout &layout) noexcept;
+    /// The mask bit of each channel of `layout` in its own order (0 for a role the format cannot express). Unlike the mask,
+    /// this keeps the channel order, which a file in WAVE order and a layout in another order (SMPTE 7.1) do not share.
+    [[nodiscard]] std::vector<u32> wave_channel_bits(const SpeakerLayout &layout);
+    /// For each channel of a file in WAVE order (ascending mask bit), the index of the `source` channel that supplies it. Identity
+    /// when the layout has no roles or a role the format cannot place.
+    [[nodiscard]] std::vector<u32> wave_channel_permutation(const ChannelLayoutInfo &source);
+    /// A layout from per-channel mask bits in channel order (`wave_channel_bits`); `channels == 0` if a bit is unknown.
+    [[nodiscard]] ChannelLayoutInfo layout_from_wave_bits(std::span<const u32> bits);
     /// Layout for a WAVE_FORMAT_EXTENSIBLE mask with `channels` channels; channels beyond the mask's bits are appended as
     /// discrete (mono role) so the count always matches. A zero mask falls back to `ChannelLayoutInfo::guess`.
     [[nodiscard]] ChannelLayoutInfo layout_from_wave_mask(u32 mask, u32 channels);

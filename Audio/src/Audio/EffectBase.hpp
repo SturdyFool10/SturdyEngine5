@@ -21,6 +21,8 @@ namespace SFT::Audio::detail {
         }
         [[nodiscard]] f32 parameter(u32 index) const override { return index < values_.size() ? values_[index] : 0.0f; }
         using AudioEffect::set_parameter;
+        [[nodiscard]] Format format() const override { return Format{static_cast<u32>(sample_rate_), channels_, max_frames_}; }
+        void set_sidechain(const AudioBuffer *key) override { sidechain_ = key; }
 
         void prepare(f32 sample_rate, u32 channels, u32 max_frames) override {
             sample_rate_ = sample_rate;
@@ -45,6 +47,15 @@ namespace SFT::Audio::detail {
             dirty_ = false;
             return d;
         }
+        /// The samples a detector should look at for `channel`: the sidechain key when one is set, else the input itself.
+        [[nodiscard]] const f32 *detector_input(const AudioBuffer &buffer, u32 channel) const noexcept {
+            if (sidechain_ != nullptr && sidechain_->channels() > 0 && sidechain_->frames() >= buffer.frames()) {
+                return sidechain_->data(std::min(channel, sidechain_->channels() - 1));
+            }
+            return buffer.data(channel);
+        }
+        const AudioBuffer *sidechain_ = nullptr;
+
         /// Channels both prepared for and present in `buffer`.
         [[nodiscard]] u32 active_channels(const AudioBuffer &buffer) const noexcept { return std::min(channels_, buffer.channels()); }
         [[nodiscard]] f32 ms_to_samples(f32 ms) const noexcept { return ms * 0.001f * sample_rate_; }

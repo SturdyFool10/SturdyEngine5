@@ -406,6 +406,7 @@ namespace SFT::Audio {
                 buffer.data(c)[n] *= gain_;
             }
         }
+        published_gain_.store(gain_, std::memory_order_relaxed);
     }
 
     void Compressor::set(f32 sample_rate, f32 threshold_db, f32 ratio, f32 attack_seconds, f32 release_seconds, f32 makeup_db) noexcept {

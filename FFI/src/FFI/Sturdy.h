@@ -115,7 +115,7 @@ typedef uint8_t SturdyBool;
 /// changes when declarations are appended. Check it at load time with
 /// `sturdy_abi_version_major()` / `sturdy_abi_version_minor()` before calling anything else.
 #define STURDY_ABI_VERSION_MAJOR 0u
-#define STURDY_ABI_VERSION_MINOR 50u
+#define STURDY_ABI_VERSION_MINOR 53u
 
 // ---------------------------------------------------------------------------------------------
 // Results
@@ -2798,7 +2798,8 @@ typedef enum SturdyAudioLayout {
 typedef struct SturdyAudioConfig {
     /// Set to `sizeof(SturdyAudioConfig)`.
     uint32_t struct_size;
-    /// 0 selects 48000.
+    /// 0 selects 48000; up to 384000 for ultra-high-fidelity streams (a stream at the engine's rate passes through unchanged; at
+    /// another rate it is resampled with a 16-tap windowed sinc). The mix block scales with the rate to stay near 5 ms.
     uint32_t sample_rate;
     SturdyAudioLayout layout;
     /// Used with `STURDY_AUDIO_LAYOUT_CHANNEL_COUNT`.
@@ -2893,6 +2894,86 @@ STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_stream_buffered_seconds(Stu
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_stream_play(SturdyEngine engine, SturdyAudioStream stream, const SturdyPlayOptions *options, SturdyVoice *out_voice);
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_stream_release(SturdyAudioStream stream);
 
+/// What the channels of a stream are. A stream is a stream: a voice call, a music service and a decoder all create one the same
+/// way. The engine mixes it onto whatever the output is (mono, stereo, 5.1, 7.1, headphones, spatial) by these roles.
+typedef enum SturdyAudioStreamLayout {
+    /// The conventional layout for the channel count (1 mono, 2 stereo, 4 quad, 6 5.1, 8 7.1); anything else is discrete.
+    STURDY_AUDIO_STREAM_LAYOUT_AUTO = 0,
+    /// Independent signals: channel i goes to speaker i and nothing is folded or panned between them.
+    STURDY_AUDIO_STREAM_LAYOUT_DISCRETE = 1,
+    STURDY_AUDIO_STREAM_LAYOUT_MONO = 2,
+    STURDY_AUDIO_STREAM_LAYOUT_STEREO = 3,
+    STURDY_AUDIO_STREAM_LAYOUT_QUAD = 4,
+    STURDY_AUDIO_STREAM_LAYOUT_SURROUND_5_1 = 5,
+    STURDY_AUDIO_STREAM_LAYOUT_SURROUND_7_1 = 6,
+    STURDY_AUDIO_STREAM_LAYOUT_FORCE_32_BIT = 0x7fffffff
+} SturdyAudioStreamLayout;
+
+/// How a stream is created and buffered (`sturdy_audio_stream_create_ex`).
+typedef struct SturdyAudioStreamOptions {
+    uint32_t struct_size;
+    /// 1..256.
+    uint32_t channels;
+    /// The rate of the frames you push; the engine resamples to its own.
+    uint32_t sample_rate;
+    /// Capacity of the ring between your thread and the mixer (clamped to at least 0.1 s).
+    float buffer_seconds;
+    /// Audio collected before playback starts, and the level the clock-drift control steers to. 0 starts at once; ~0.04 is
+    /// typical for network audio. After an underrun the stream waits for this much again instead of stuttering.
+    float prefill_seconds;
+    /// If the backlog ever exceeds this the oldest audio is dropped to get back to `prefill_seconds`, so a stalled consumer
+    /// never turns into seconds of latency. 0 never drops.
+    float max_latency_seconds;
+    /// Nudge the playback rate by up to 0.2% to absorb the difference between your clock and the output's.
+    SturdyBool adaptive_rate;
+    SturdyAudioStreamLayout layout;
+} SturdyAudioStreamOptions;
+
+/// `sturdy_audio_stream_create` with prefill, latency cap, drift control and an explicit channel layout.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_stream_create_ex(SturdyEngine engine, const SturdyAudioStreamOptions *options,
+                                                                      SturdyAudioStream *out_stream);
+
+/// Health of a stream, for diagnostics and adaptive bitrate decisions.
+typedef struct SturdyAudioStreamStats {
+    uint32_t struct_size;
+    /// Audio waiting to be played, in seconds of the pushed rate.
+    double buffered_seconds;
+    /// Times the mixer found too little data and played silence.
+    uint64_t underruns;
+    /// Frames discarded to stay under `max_latency_seconds`.
+    uint64_t dropped_frames;
+    /// Frames `push` could not store because the ring was full.
+    uint64_t overflowed_frames;
+    /// Current clock-drift correction (a fraction; 0.001 plays 0.1% faster).
+    double rate_adjustment;
+} SturdyAudioStreamStats;
+
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_stream_stats(SturdyAudioStream stream, SturdyAudioStreamStats *out_stats);
+
+/// A mix bus: voices sent to it share its volume, mute, effects and meter, and it feeds its parent (ultimately its output's
+/// master). Typical use: one bus per call participant, one for music, one for effects. Buses live as long as the engine.
+typedef struct SturdyAudioBus { uint32_t id; } SturdyAudioBus;
+
+/// The master bus of `output` (0 is the primary output).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_bus_master(SturdyEngine engine, uint32_t output, SturdyAudioBus *out_bus);
+/// Creates a bus on `output` feeding `parent` (null: the output's master). `volume` 1 is unity.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_bus_create(SturdyEngine engine, uint32_t output, const char *name, const SturdyAudioBus *parent,
+                                                                float volume, SturdyAudioBus *out_bus);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_bus_set_volume(SturdyEngine engine, SturdyAudioBus bus, float volume);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_bus_set_muted(SturdyEngine engine, SturdyAudioBus bus, SturdyBool muted);
+/// Peak and RMS of the last mixed block of a bus (for level meters).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_bus_levels(SturdyEngine engine, SturdyAudioBus bus, float *out_peak, float *out_rms);
+/// `sturdy_audio_stream_play` into `bus` instead of the primary master.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_stream_play_on_bus(SturdyEngine engine, SturdyAudioStream stream, SturdyAudioBus bus,
+                                                                        const SturdyPlayOptions *options, SturdyVoice *out_voice);
+/// `sturdy_sound_play` into `bus`.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_sound_play_on_bus(SturdyEngine engine, SturdySound sound, SturdyAudioBus bus,
+                                                                 const SturdyPlayOptions *options, SturdyVoice *out_voice);
+
+/// `sturdy_audio_stream_push` for 16-bit PCM (what most codecs and capture APIs produce); converted to float on the way in.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_stream_push_i16(SturdyAudioStream stream, const int16_t *interleaved, uint32_t frames,
+                                                                     uint32_t *out_accepted);
+
 /// Opens a microphone or audio interface at any channel count it offers. `device_name` null or empty selects the default input.
 /// The capture is playable and readable through the stream it exposes.
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_capture_start(const char *device_name, uint32_t sample_rate, uint32_t channels,
@@ -2900,6 +2981,10 @@ STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_capture_start(const char *d
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_capture_info(SturdyAudioCapture capture, uint32_t *out_channels, uint32_t *out_sample_rate);
 /// Highest absolute sample of a channel since the last call (for level meters).
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_capture_peak(SturdyAudioCapture capture, uint32_t channel, float *out_peak);
+/// Reads up to `frames` interleaved float frames the microphone has captured since the last read (the first call starts a private
+/// copy of the stream, so playing the capture and reading it do not take audio from one another). `out_frames` receives how many
+/// were written; call it from one thread, at least as often as the device fills its buffer, to encode or send what was captured.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_capture_read(SturdyAudioCapture capture, float *out, uint32_t frames, uint32_t *out_frames);
 /// Plays the capture through the engine (voice chat monitoring, effects chains).
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_capture_play(SturdyEngine engine, SturdyAudioCapture capture, const SturdyPlayOptions *options, SturdyVoice *out_voice);
 /// Closes the device. Voices playing the capture end.
@@ -2921,6 +3006,253 @@ STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_master_effect_add(SturdyEng
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_effect_count(uint32_t *out_count);
 /// Reads the catalog name of effect `index`. See the string-output convention above.
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_effect_name(uint32_t index, char *buffer, size_t capacity, size_t *out_length);
+
+// ---- introspection: everything the engine knows about its parts, as JSON -------------------------------------------------------------
+//
+// Every source, effect, bus, voice, output and the engine itself can describe its state; these return it as one JSON document each
+// (string-output convention: pass a buffer, or null/0 to learn the length in `out_length`). The field names are stable, snake_case,
+// and numbers are numbers. Values the mixer changes by itself (a voice's position in its sound, a compressor's gain reduction) are the
+// last ones it published, at most one block old, so these never wait for or disturb the audio thread.
+
+typedef enum SturdyAudioInfoKind {
+    /// The engine: format, limits, live counters, every output and every bus. `id` is ignored.
+    STURDY_AUDIO_INFO_ENGINE = 0,
+    /// One output (`id`): its speakers by role, kind, device and levels.
+    STURDY_AUDIO_INFO_OUTPUT = 1,
+    /// One bus (`id`): volume, mute, levels, children, and its effect chain with every parameter, latency and meters.
+    STURDY_AUDIO_INFO_BUS = 2,
+    /// One voice (`id` is its engine voice id, as listed by `STURDY_AUDIO_LIST_VOICES`): state, placement, distance model, what the
+    /// mixer is doing with it (gain, distance, direction, occlusion), its source and its per-voice effects.
+    STURDY_AUDIO_INFO_VOICE = 3,
+    STURDY_AUDIO_INFO_FORCE_32_BIT = 0x7fffffff
+} SturdyAudioInfoKind;
+
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_describe_json(SturdyEngine engine, SturdyAudioInfoKind kind, uint32_t id, char *buffer,
+                                                                   size_t capacity, size_t *out_length);
+
+typedef enum SturdyAudioListKind {
+    /// A JSON array of bus ids (masters first).
+    STURDY_AUDIO_LIST_BUSES = 0,
+    /// A JSON array of the ids of the voices that can be described.
+    STURDY_AUDIO_LIST_VOICES = 1,
+    STURDY_AUDIO_LIST_FORCE_32_BIT = 0x7fffffff
+} SturdyAudioListKind;
+
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_list_json(SturdyEngine engine, SturdyAudioListKind kind, char *buffer, size_t capacity,
+                                                               size_t *out_length);
+
+/// A voice by its handle (what `sturdy_sound_play` and friends returned).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_voice_describe_json(SturdyEngine engine, SturdyVoice voice, char *buffer, size_t capacity,
+                                                                   size_t *out_length);
+/// A stream you push into: format, layout, rates, backlog, underruns, dropped and overflowed frames, drift correction, prefill.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_stream_describe_json(SturdyAudioStream stream, char *buffer, size_t capacity, size_t *out_length);
+/// A microphone: device, channels, rate, layout, dropped samples and the source it feeds.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_capture_describe_json(SturdyAudioCapture capture, char *buffer, size_t capacity,
+                                                                           size_t *out_length);
+/// The playback (`capture` false) or capture devices on this machine, as a JSON array of
+/// `{name, is_default, max_channels, sample_rates}`.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_devices_json(SturdyBool capture, char *buffer, size_t capacity, size_t *out_length);
+/// Every catalog effect with its parameters (range, unit, default, choices): a JSON array of effect descriptions, for building a picker.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_effect_catalog_json(char *buffer, size_t capacity, size_t *out_length);
+
+// ---- your own nodes, routing graphs and game-parameter mappings ----------------------------------------------------------------------
+//
+// A node is either an effect (audio in, audio out) or a source (audio out). The engine ships a catalog of effects (`sturdy_audio_effect_create`)
+// and any program can add its own by passing function pointers: it then goes on a bus, into a graph, shows up in introspection with its
+// parameters, and can be driven by parameter mappings like a built-in one. A graph wires effects, sources, mixers, channel matrices, delays, a
+// sidechain ducker and feedback loops together and then runs as one effect or one source.
+//
+// The callbacks run on the audio thread, in real time: they must not allocate, lock, perform I/O, call back into the engine or throw/unwind.
+
+typedef struct SturdyAudioEffect { uint64_t token; } SturdyAudioEffect;
+typedef struct SturdyAudioSource { uint64_t token; } SturdyAudioSource;
+typedef struct SturdyAudioGraph { uint64_t token; } SturdyAudioGraph;
+typedef struct SturdyAudioParameters { uint64_t token; } SturdyAudioParameters;
+
+/// Called on the game thread before the effect goes live (and when its format changes): allocate here.
+typedef void(STURDY_ABI_CALL *SturdyAudioEffectPrepareFn)(void *user_data, float sample_rate, uint32_t channels, uint32_t max_frames);
+/// Processes `frames` samples of each of `channels` channels in place; `planes[c]` is channel `c`.
+typedef void(STURDY_ABI_CALL *SturdyAudioEffectProcessFn)(void *user_data, float *const *planes, uint32_t channels, uint32_t frames);
+/// The same with a sidechain key: `key_planes[c]` is key channel `c`. Used instead of `process` while a key is connected.
+typedef void(STURDY_ABI_CALL *SturdyAudioEffectProcessKeyedFn)(void *user_data, float *const *planes, uint32_t channels, uint32_t frames,
+                                                               const float *const *key_planes, uint32_t key_channels);
+typedef void(STURDY_ABI_CALL *SturdyAudioNodeResetFn)(void *user_data);
+/// A parameter changed; `value` is inside the parameter's range.
+typedef void(STURDY_ABI_CALL *SturdyAudioEffectSetParameterFn)(void *user_data, uint32_t index, float value);
+/// Frames of look-ahead / frames the effect keeps sounding after its input stops.
+typedef uint32_t(STURDY_ABI_CALL *SturdyAudioNodeFramesFn)(void *user_data);
+/// Called once when the node is destroyed (release `user_data` here).
+typedef void(STURDY_ABI_CALL *SturdyAudioNodeDestroyFn)(void *user_data);
+
+typedef struct SturdyAudioEffectCallbacks {
+    uint32_t struct_size;
+    void *user_data;
+    SturdyAudioEffectPrepareFn prepare;               ///< optional
+    SturdyAudioEffectProcessFn process;               ///< required
+    SturdyAudioEffectProcessKeyedFn process_keyed;    ///< optional; needed for `accepts_sidechain`
+    SturdyBool accepts_sidechain;
+    SturdyAudioNodeResetFn reset;                     ///< optional
+    SturdyAudioEffectSetParameterFn set_parameter;    ///< optional
+    SturdyAudioNodeFramesFn latency_frames;           ///< optional
+    SturdyAudioNodeFramesFn tail_frames;              ///< optional
+    SturdyAudioNodeDestroyFn destroy;                 ///< optional
+} SturdyAudioEffectCallbacks;
+
+typedef struct SturdyAudioParameterDesc {
+    const char *name;
+    const char *unit; ///< may be null
+    float minimum;
+    float maximum;
+    float default_value;
+    SturdyBool logarithmic;
+} SturdyAudioParameterDesc;
+
+/// An effect of your own. `parameters` (may be null when `parameter_count` is 0) are copied. The engine passes values already clamped to range.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_effect_create_custom(const char *name, const SturdyAudioEffectCallbacks *callbacks,
+                                                                          const SturdyAudioParameterDesc *parameters, uint32_t parameter_count,
+                                                                          SturdyAudioEffect *out_effect);
+/// A catalog effect by token (see `sturdy_audio_effect_name`), with named parameters (`count` pairs of `names[i]`/`values[i]`).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_effect_create(const char *kind, const char *const *names, const float *values, uint32_t count,
+                                                                   SturdyAudioEffect *out_effect);
+/// Releases an effect that was not handed to a bus or graph (those take ownership and invalidate the handle).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_effect_release(SturdyAudioEffect effect);
+/// Appends the effect to `bus`; the engine owns it from here and the handle is consumed.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_bus_add_effect(SturdyEngine engine, SturdyAudioBus bus, SturdyAudioEffect effect);
+
+/// Puts the effect on one voice (the handle is consumed): it processes that voice alone, before it is placed in the mix, on the voice's own channels.
+/// It starts with the next block. Use `sturdy_audio_effect_create` / `_create_custom` / `sturdy_audio_graph_as_effect` to make one.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_voice_add_effect(SturdyEngine engine, SturdyVoice voice, SturdyAudioEffect effect);
+
+/// Fills `frames` samples of each of `channels` channels (`planes[c]`) and returns how many it wrote.
+typedef uint32_t(STURDY_ABI_CALL *SturdyAudioSourceReadFn)(void *user_data, float *const *planes, uint32_t channels, uint32_t frames);
+typedef SturdyBool(STURDY_ABI_CALL *SturdyAudioSourceFinishedFn)(void *user_data);
+
+typedef struct SturdyAudioSourceCallbacks {
+    uint32_t struct_size;
+    void *user_data;
+    uint32_t channels;
+    uint32_t sample_rate;
+    SturdyAudioSourceReadFn read;               ///< required
+    /// A short read ends the source unless this is set: then it means "starved" and the engine plays silence and asks again.
+    SturdyBool live;
+    SturdyAudioSourceFinishedFn finished;       ///< optional
+    SturdyAudioNodeDestroyFn destroy;           ///< optional
+} SturdyAudioSourceCallbacks;
+
+/// A generator of your own (a synthesizer, a network feed, a decoder you run yourself). Different sample rates are converted.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_source_create_custom(const SturdyAudioSourceCallbacks *callbacks, SturdyAudioSource *out_source);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_source_release(SturdyAudioSource source);
+/// Plays a source on `bus`. The source is shared with the voice, so release the handle whenever you like.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_source_play(SturdyEngine engine, SturdyAudioSource source, SturdyAudioBus bus,
+                                                                 const SturdyPlayOptions *options, SturdyVoice *out_voice);
+
+/// A synthesis patch described as JSON (the same format as `load_patch_json`; `//` comments are allowed), as a source at the engine's rate. Node
+/// types: constant, param, oscillator, noise (white/pink/brown), envelope, envelope_ar, envelope_segments, filter, add, multiply, mix, scale,
+/// saturate, delay, midi_to_hz, lfo, random, sample_hold, slew, waveshape (clip, fold, tanh, sine, chebyshev3, asymmetric, crush, rectify),
+/// resonator_bank, waveguide (string, tube), modal, granular, math, clamp. A mistake is reported (with the node's id) in `error_buffer` and
+/// `STURDY_ERROR_INVALID_ARGUMENT` is returned. The patch's `param` nodes are its live controls: `sturdy_audio_source_set_parameter`.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_patch_create(SturdyEngine engine, const char *json, char *error_buffer, size_t capacity, size_t *out_length,
+                                                                  SturdyAudioSource *out_source);
+/// `sturdy_audio_patch_create` with sounds a `granular` node can name: `sounds[i]` is found as `names[i]`.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_patch_create_with_sounds(SturdyEngine engine, const char *json, const char *const *names, const SturdySound *sounds,
+                                                                              uint32_t sound_count, char *error_buffer, size_t capacity, size_t *out_length,
+                                                                              SturdyAudioSource *out_source);
+/// Sets a control of a patch (a `param` node) or of a graph played as a source (`node.parameter`); safe while it plays.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_source_set_parameter(SturdyAudioSource source, const char *name, float value);
+/// A source as JSON: kind, format, layout, timeline and kind-specific details (a patch lists its controls and their values).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_source_describe_json(SturdyAudioSource source, char *buffer, size_t capacity, size_t *out_length);
+
+typedef uint32_t SturdyAudioNode;
+#define STURDY_AUDIO_NO_NODE 0xFFFFFFFFu
+
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_graph_create(SturdyAudioGraph *out_graph);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_graph_release(SturdyAudioGraph graph);
+/// External input / output nodes: the n-th input node added is fed by the n-th input of whatever runs the graph (for an effect: the audio on its bus).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_graph_add_input(SturdyAudioGraph graph, uint32_t channels, const char *name, SturdyAudioNode *out_node);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_graph_add_output(SturdyAudioGraph graph, uint32_t channels, const char *name, SturdyAudioNode *out_node);
+/// Adds an effect (the handle is consumed) working on `channels` channels. A null/empty name uses the effect's own.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_graph_add_effect(SturdyAudioGraph graph, SturdyAudioEffect effect, uint32_t channels, const char *name,
+                                                                      SturdyAudioNode *out_node);
+/// Adds a generator (shared: the handle stays yours).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_graph_add_source(SturdyAudioGraph graph, SturdyAudioSource source, const char *name, SturdyAudioNode *out_node);
+/// Adds a pushed stream as a generator, so audio from the outside can be mixed, ducked and processed in the graph.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_graph_add_stream(SturdyAudioGraph graph, SturdyAudioStream stream, const char *name, SturdyAudioNode *out_node);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_graph_add_mixer(SturdyAudioGraph graph, uint32_t channels, const char *name, SturdyAudioNode *out_node);
+/// `gains` is row-major `[output][input]`: `outputs * inputs` values.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_graph_add_matrix(SturdyAudioGraph graph, uint32_t inputs, uint32_t outputs, const float *gains,
+                                                                      const char *name, SturdyAudioNode *out_node);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_graph_add_delay(SturdyAudioGraph graph, uint32_t channels, float max_seconds, float seconds, float feedback,
+                                                                     float mix, const char *name, SturdyAudioNode *out_node);
+/// A one-block delay: the way back around a loop (the only place a graph may feed back on itself).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_graph_add_feedback(SturdyAudioGraph graph, uint32_t channels, const char *name, SturdyAudioNode *out_node);
+/// Lowers the signal on port 0 while the key on port 1 is above `threshold_db`, by up to `depth_db`.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_graph_add_ducker(SturdyAudioGraph graph, uint32_t channels, float threshold_db, float depth_db,
+                                                                      float attack_ms, float release_ms, const char *name, SturdyAudioNode *out_node);
+/// `port` 0 is the signal; port 1 is the key of a ducker or of an effect that accepts a sidechain.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_graph_connect(SturdyAudioGraph graph, SturdyAudioNode from, SturdyAudioNode to, uint32_t port, float gain);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_graph_disconnect(SturdyAudioGraph graph, SturdyAudioNode from, SturdyAudioNode to, uint32_t port);
+/// Orders the nodes. On failure (a loop with no feedback node) the error message is written to `error_buffer` (may be null) and
+/// `STURDY_ERROR_INVALID_ARGUMENT` is returned.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_graph_compile(SturdyAudioGraph graph, char *error_buffer, size_t capacity, size_t *out_length);
+/// Sets a parameter by its `node.parameter` name; safe while the graph runs.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_graph_set_parameter(SturdyAudioGraph graph, const char *name, float value);
+/// The graph as an effect (one input, one output): give it to `sturdy_audio_bus_add_effect`. The graph handle stays valid, for parameters.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_graph_as_effect(SturdyAudioGraph graph, const char *name, SturdyAudioEffect *out_effect);
+/// The graph as a generator (no inputs, one output) at the engine's rate: play it with `sturdy_audio_source_play`.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_graph_as_source(SturdyEngine engine, SturdyAudioGraph graph, SturdyAudioSource *out_source);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_graph_describe_json(SturdyAudioGraph graph, char *buffer, size_t capacity, size_t *out_length);
+
+typedef enum SturdyAudioCurveShape {
+    STURDY_AUDIO_CURVE_LINEAR = 0,
+    STURDY_AUDIO_CURVE_SMOOTH = 1,
+    STURDY_AUDIO_CURVE_STEP = 2,
+    /// Geometric between points (frequencies, gains); values must be positive.
+    STURDY_AUDIO_CURVE_LOGARITHMIC = 3,
+    STURDY_AUDIO_CURVE_FORCE_32_BIT = 0x7fffffff
+} SturdyAudioCurveShape;
+
+/// How a game value becomes an audio value: piecewise through `points` (pairs of `x, y`, sorted by x), clamped at both ends.
+typedef struct SturdyAudioCurve {
+    uint32_t struct_size;
+    SturdyAudioCurveShape shape;
+    uint32_t point_count;
+    const float *points; ///< `point_count` pairs: x0, y0, x1, y1, ...
+} SturdyAudioCurve;
+
+typedef void(STURDY_ABI_CALL *SturdyAudioParameterCallback)(void *user_data, float value);
+
+/// Game-state parameters: named values the game sets, mapped through curves onto buses, effects, voices, graphs and callbacks. Release before
+/// disabling audio.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_parameters_create(SturdyEngine engine, SturdyAudioParameters *out_parameters);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_parameters_release(SturdyAudioParameters parameters);
+/// Defines (or finds) a parameter; values are clamped to [minimum, maximum].
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_parameters_define(SturdyAudioParameters parameters, const char *name, float minimum, float maximum,
+                                                                       float default_value, uint32_t *out_id);
+/// Lock-free; callable from any thread.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_parameters_set(SturdyAudioParameters parameters, uint32_t id, float value);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_parameters_set_named(SturdyAudioParameters parameters, const char *name, float value);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_parameters_get(SturdyAudioParameters parameters, uint32_t id, float *out_value);
+/// Each `bind_*` takes a time constant `smoothing_seconds` (0 follows at once) and returns a binding id for `sturdy_audio_parameters_unbind`.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_parameters_bind_bus_volume(SturdyAudioParameters parameters, uint32_t id, SturdyAudioBus bus,
+                                                                                const SturdyAudioCurve *curve, float smoothing_seconds, uint32_t *out_binding);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_parameters_bind_bus_effect(SturdyAudioParameters parameters, uint32_t id, SturdyAudioBus bus,
+                                                                                uint32_t effect_index, const char *effect_parameter, const SturdyAudioCurve *curve,
+                                                                                float smoothing_seconds, uint32_t *out_binding);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_parameters_bind_voice_volume(SturdyAudioParameters parameters, uint32_t id, SturdyVoice voice,
+                                                                                  const SturdyAudioCurve *curve, float smoothing_seconds, uint32_t *out_binding);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_parameters_bind_voice_pitch(SturdyAudioParameters parameters, uint32_t id, SturdyVoice voice,
+                                                                                 const SturdyAudioCurve *curve, float smoothing_seconds, uint32_t *out_binding);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_parameters_bind_graph(SturdyAudioParameters parameters, uint32_t id, SturdyAudioGraph graph,
+                                                                           const char *graph_parameter, const SturdyAudioCurve *curve, float smoothing_seconds,
+                                                                           uint32_t *out_binding);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_parameters_bind_callback(SturdyAudioParameters parameters, uint32_t id, SturdyAudioParameterCallback callback,
+                                                                              void *user_data, const SturdyAudioCurve *curve, float smoothing_seconds,
+                                                                              uint32_t *out_binding);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_parameters_unbind(SturdyAudioParameters parameters, uint32_t binding);
+/// Smooths and applies every binding that moved. Call once a frame from one thread; `dt` is the frame time in seconds.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_parameters_update(SturdyAudioParameters parameters, float dt);
+/// A JSON array of every parameter with its value, range and bindings (target, smoothing, curve, last output).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_parameters_describe_json(SturdyAudioParameters parameters, char *buffer, size_t capacity, size_t *out_length);
 
 // ---------------------------------------------------------------------------------------------
 // Model import, animation and animation graphs

@@ -248,6 +248,22 @@ int main() {
             check(acoustics.listener_room(room), "the provider reports the room it surveyed");
             return std::pair{r, room};
         };
+        {
+            // Against Eyring's formula for a known room: a closed 12 x 8 x 12 m box of carpet (V = 1152, S = 672 m^2), whatever the
+            // position of the listener in it. Per band: RT60 = 0.161 V / (-S ln(1 - a)).
+            auto bvh = std::make_shared<TriangleBvh>();
+            add_box(*bvh, {0, 0, 0}, {6, 4, 6}, carpet);
+            bvh->build();
+            RaycastAcoustics acoustics(bvh, materials, {});
+            const float carpet_absorption[3] = {0.08f, 0.30f, 0.60f};
+            for (const glm::vec3 &at : {glm::vec3(0, 0, 0), glm::vec3(2.5f, -1.0f, 3.5f), glm::vec3(-4.0f, 2.0f, -3.0f)}) {
+                const RoomEstimate room = acoustics.estimate_room(at);
+                for (int band = 0; band < 3; ++band) {
+                    const float expected = 0.161f * 1152.0f / (672.0f * -std::log(1.0f - carpet_absorption[band]));
+                    check(std::fabs(room.rt60_bands[band] - expected) < 0.2f * expected, "the room's RT60 matches Eyring's formula within 20% anywhere in a box");
+                }
+            }
+        }
         const auto [hall, hall_room] = room_rt60(concrete);
         const auto [lounge, lounge_room] = room_rt60(carpet);
         check(hall.reverb_rt60 > 1.0f && hall.reverb_send > 0.2f && hall.reverb_rt60 > lounge.reverb_rt60 * 2.0f, "a concrete room rings far longer than a carpeted one");
@@ -325,6 +341,19 @@ int main() {
         RoomEstimate again;
         check(restored.has_value() && (*restored)->lookup({1.1f, 0.3f, -0.7f}, again) && std::fabs(again.rt60 - between.rt60) < 1e-6f, "it round-trips through bytes");
         check(!AcousticField::deserialize(std::span<const std::byte>(bytes).first(bytes.size() / 2)).has_value(), "a truncated field is refused");
+        {
+            // Hostile headers: dimensions that wrap the cell count, and a cell size that would divide by zero.
+            auto huge = bytes;
+            const SFT::u32 big = 0xFFFFFFFFu;
+            std::memcpy(huge.data() + 36, &big, 4);
+            std::memcpy(huge.data() + 40, &big, 4);
+            std::memcpy(huge.data() + 44, &big, 4);
+            check(!AcousticField::deserialize(huge).has_value(), "a field whose dimensions overflow is refused");
+            auto flat = bytes;
+            const float zero = 0.0f;
+            std::memcpy(flat.data() + 32, &zero, 4);
+            check(!AcousticField::deserialize(flat).has_value(), "a field with a zero cell size is refused");
+        }
         // The provider takes the baked room instead of tracing.
         acoustics.set_baked_field(field);
         AcousticsQuery q;

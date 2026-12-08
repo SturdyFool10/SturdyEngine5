@@ -42,7 +42,7 @@ boundaries, never allocating or blocking; retired voices and effects travel back
 ## Codecs
 
 Everything is on by default and can be switched off at configure time: `-DSTURDY_AUDIO_CODECS=OFF` drops the whole family
-(WAV and AIFF stay), or switch single ones with `STURDY_AUDIO_MP3`, `_FLAC`, `_VORBIS`, `_OPUS`, `_PLATFORM`, and
+(WAV and AIFF stay), or switch single ones with `STURDY_AUDIO_MP3`, `_FLAC`, `_VORBIS`, `_OPUS`, `_ALAC`, `_PLATFORM`, and
 `STURDY_AUDIO_ENCODERS` for the writers. Image codecs follow the same pattern (`STURDY_IMAGE_CODECS`, `STURDY_IMAGE_WEBP`, `_AVIF`,
 `_JXL`, `_JP2`, `_TIFF`, `_EXR`), and the GLFW window provider is now on by default (`-DSTURDY_BUILD_GLFW_WINDOW_PROVIDER=OFF`).
 
@@ -55,8 +55,31 @@ Everything is on by default and can be switched off at configure time: `-DSTURDY
 | MP3 | miniaudio | libmp3lame loaded at run time (LGPL, never linked), `STURDY_LAME_PATH` to point at it |
 | Ogg Vorbis (any channel count, loop tags) | stb_vorbis | libvorbis (quality or ABR/CBR bitrate) |
 | Opus (1-255 channels: stereo, surround, ambisonics, discrete) | libopus + libogg, sample-accurate seek | libopus (bitrate, VBR, complexity, frame size) |
-| AAC / M4A / ALAC / WMA | the OS (Media Foundation, AudioToolbox) | AAC via the OS; ALAC on macOS |
+| ALAC (in M4A/MP4, 16/20/24/32-bit, 1-8 channels) | Apple's reference codec (Apache-2.0), same on every platform | ALAC on macOS (OS) |
+| AAC / WMA (M4A, MP4, ADTS) | the OS only (Media Foundation, AudioToolbox); **not supported on Linux/Web** | AAC via the OS |
 | raw PCM | - | in-house |
+
+Policy: a format ships only when a permissively licensed (public domain, MIT/BSD/Apache) decoder can be compiled in and linked
+statically, with no host library at run time. AAC has none (FAAD2 is GPL, fdk-aac has no patent grant, FFmpeg's decoder is LGPL), so
+it is left to the operating system and reports a clear error where there is none. The MP4 and Matroska demuxers are in-house, so
+Opus, Vorbis, FLAC, MP3 and ALAC inside `.mp4/.m4a/.mka/.webm` work everywhere too.
+
+A file in a format the engine cannot play fails with the reason and what to convert it to (`DecoderBackend::diagnose`,
+`unsupported_codec_reason`), e.g. "AAC audio cannot be decoded on this platform: ... convert the file to FLAC, ALAC, Opus, Vorbis or
+MP3", instead of a generic open failure.
+
+Host libraries: the engine links nothing but the C library (Linux) and OS libraries every install has. Everything optional is looked
+up by name at run time and degrades with a clear error when absent: audio devices (miniaudio's own dynamic loading of
+PulseAudio/ALSA/JACK, PipeWire via `dlopen`), Media Foundation on Windows (`Platform/Windows/MediaFoundationApi.hpp`, loaded from
+System32 so Windows N editions still start), and the MP3 encoder (libmp3lame, LGPL, so it is never linked or shipped; MP3 export
+reports that it is missing).
+
+Third-party codecs are fetched as pinned sources into the git-ignored `.cache/deps` (shared across build trees), built once as
+static libraries, and their licences are collected into `thirdparty/licenses/` by the licence collector (`sturdy_register_license`).
+They are not edited; the one exception is `cmake/patches/alac-bounds-checks.patch`, applied to the ALAC checkout at configure time:
+Apple's decoder trusts frame lengths and filter parameters read from the file, and the patch rejects those that would overrun its
+buffers or shift out of range (checked with a fuzzer under ASan/UBSan, 300k mutated streams). Test fixtures live in
+`tests/data` (made by `tests/data/generate.sh`, ffmpeg only needed to regenerate them).
 
 One options struct covers every writer (`EncodeOptions`: format, sample format, dither, bitrate, quality, VBR, per-codec settings,
 sample-rate and channel conversion, gain, tags, markers, loop). `encode_buffer` writes a decoded buffer, `open_encoder` takes a
@@ -245,6 +268,67 @@ for rays, results are applied at the next `end_frame` after the job finishes, an
 `AudioData.hpp` loads synthesis patches, sound cues, effect chains and tempo maps from JSON (comments allowed; errors name the offending node, parameter or file).
 `TempoMap` (`Tempo.hpp`) handles music whose tempo or time signature changes: beats and seconds convert both ways across changes, bar lines restart at a new signature, and
 `beat_markers` lays named waypoints on the grid. `MusicTrack::tempo` replaces the single `bpm` for quantized transitions, stingers and `beat_position()`.
+
+## Nodes, graphs and game parameters
+
+**Effects** (`Effects.hpp`, the catalog, 18 kinds): filter (low/high/band-pass, notch, shelves, up to 48 dB/oct), equalizer, DC blocker, noise gate,
+expander, compressor, limiter, de-esser, hum filter, delay, modulation, distortion, stereo width, gain/pan, noise reduction, **Doppler** (pitch shift
+from a relative velocity or a ratio, smoothed, on any signal), **Ducker** and **Echo canceller** (for calls: put it on the microphone with the far end,
+what the speakers play, as its sidechain; a two-filter MDF adaptive canceller, 40 dB of echo return loss on a synthetic room, keeps a near-end talker
+intact under double talk and re-learns when the room changes; one block, 2.7 ms, of latency; see `EchoCancel.hpp`). The compressor, gate, ducker and
+echo canceller take a **sidechain** key (an
+`AudioEffect::set_sidechain`, routed by a graph; on a bus without one they listen to their own input). Convolution reverb is `make_convolution`
+(partitioned FFT, any impulse). The master bus ends in a zero-latency limiter. Bus-level ducking is `AudioEngine::add_ducking`.
+
+**Your own nodes, in any language** (`Foreign.hpp`): an effect or a source supplied as a table of function pointers plus a parameter list behaves like
+a built-in one (bus, voice, graph, introspection, automation, parameter mappings). C ABI: `sturdy_audio_effect_create_custom`,
+`sturdy_audio_source_create_custom`. Rust: implement `EffectNode` / `SourceNode` and use `Effect::custom` / `Source::custom` (panics in a node are
+caught). The callbacks run on the audio thread and must not allocate, lock or call back into the engine. That contract cannot be enforced, but it is
+watched (`RealtimeWatch`): every callback is timed against its block's duration, the readings are meters in introspection (`callback_time`,
+`callback_peak_time`, `block_budget`, `overruns`, `bypassed`), and a node that overruns 32 blocks in a row is bypassed (an effect passes its input
+through, a source plays silence) until reset, so one slow node cannot drag the mix into underruns. A custom effect can also go on a single voice:
+`AudioEngine::add_voice_effect(voice, effect)`, `sturdy_voice_add_effect`, `Audio::add_voice_effect`.
+
+**Routing graph** (`Graph.hpp`): effects, sources, mixers, channel matrices, delays, a sidechain ducker and one-block feedback nodes wired freely;
+acyclic except through a feedback node. A graph is an effect (`GraphEffect`) or a source (`GraphSource`), and its parameters (`node.parameter`) can be
+set from any thread. Parallel chains, sends and returns, sidechains and loops are wiring.
+
+**Procedural sound** (`Patch.hpp`, data format in `AudioData.hpp`): a mono per-sample graph of generators and modulators: oscillators, white/pink/brown
+noise, LFOs, random and sample-and-hold modulators, slew, ADSR/AR/multi-segment envelopes, state-variable filters, waveshapers (clip, fold, tanh, sine,
+Chebyshev, asymmetric, bit crush, rectify), resonator banks, waveguides (string, closed tube), modal synthesis, granular synthesis over a recording,
+feedback delays, arithmetic and clamps. Build it in C++ (`PatchBuilder`), or describe it as JSON from any language
+(`sturdy_audio_patch_create`, `Source::patch`); its `param` nodes are live controls with ranges. A patch is mono unless it names several output
+nodes (`build(outputs)`, `"outputs": ["left", "right"]`): one node per channel, evaluated together so shared modulators stay coherent. Granular nodes
+cut a recording; from Rust, load one with `Sound::load` / `Sound::from_pcm` and give it to `Source::patch_with_sounds` (C ABI:
+`sturdy_audio_patch_create_with_sounds`). `Audio::play_sound` plays a `Sound` directly (optionally looped).
+
+**Game-state mappings** (`GameParameters.hpp`): named game values set from any thread, mapped through curves (linear, smooth, step, logarithmic,
+piecewise) with an optional time constant onto bus volumes, bus-effect parameters, voice volume/pitch (the mapping ends with the voice), graph
+parameters or callbacks; `update(dt)` once a frame applies what moved. C ABI: `sturdy_audio_parameters_*`; Rust: `GameParameters`.
+
+## Asking the engine about itself
+
+Every source, effect, bus, voice, output and the engine report their state as plain data (`Audio/Introspect.hpp`) and as JSON with the
+same field names (`to_json`; the C ABI's `sturdy_audio_describe_json` family; `sturdy::audio` in Rust returns the JSON).
+
+- `DataSource::inspect()`: kind (`buffer`, `stream`, `live`, `rate_converter`, `callback`, `patch`, `modal_impact`, `custom`), channels, both
+  rates, the layout role by role, seekable/live/supports-rate, position and length, kind-specific `details` (a live feed's backlog, underruns,
+  dropped frames, drift correction; a file's codec, tags, loop region) and, for a wrapper, the sources it reads.
+- `describe_effect(effect)`: name, catalog kind, what it was prepared for, latency and tail in frames and seconds, every parameter with unit,
+  range, default, current value and choices, and live meters (a compressor's or limiter's gain reduction). `describe_effect_kind(kind)`
+  gives the same for a catalog entry that has no instance yet, to build an effect picker.
+- `AudioEngine::describe()`, `describe_bus(id)`, `describe_output(id)`, `describe_voice(id)`, `voice_ids()`, `bus_ids()`: the engine's format,
+  limits and counters; a bus's volume, mute, levels, children and whole effect chain; an output's speakers and device; a voice's state,
+  placement, distance model and what the mixer is doing with it (gain, distance, direction, occlusion, reverb send).
+
+These are built from game-thread copies of what was asked for plus atomics the audio thread publishes once per block, so they never wait for
+or disturb the mixer. A finished voice is described until `pump()` reports it.
+
+## Sample rates
+
+The engine mixes 32-bit float at 8 kHz to 384 kHz (`AudioEngineConfig::sample_rate`). A stream at the engine's rate passes through sample for
+sample, ultrasonic content included; at another rate it goes through a 16-tap Kaiser-windowed sinc (a feed faster than the engine is first
+low-passed so it does not alias). `block_frames = 0` picks about 5 ms for the rate. Opus is 48 kHz by definition; WAV, AIFF and FLAC carry 384 kHz.
 
 ## Not done yet
 

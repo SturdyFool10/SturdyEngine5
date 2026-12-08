@@ -154,6 +154,37 @@ namespace SFT::Audio {
             volume_.store(volume, std::memory_order_relaxed);
             pitch_.store(pitch, std::memory_order_relaxed);
         }
+
+        /// What the mixer worked out for the voice in its last block.
+        struct Runtime {
+            f32 gain = 0.0f;               ///< volume, fades, distance and occlusion together
+            f32 distance = 0.0f;           ///< to the listener
+            std::array<f32, 3> direction{0.0f, 0.0f, -1.0f}; ///< unit, in the listener's frame
+            f32 doppler = 1.0f;
+            f32 occlusion_gain = 1.0f;
+            f32 occlusion_cutoff = 20000.0f;
+            f32 reverb_send = 0.0f;
+        };
+        [[nodiscard]] Runtime runtime() const noexcept {
+            Runtime r;
+            r.gain = gain_.load(std::memory_order_relaxed);
+            r.distance = distance_.load(std::memory_order_relaxed);
+            for (usize i = 0; i < 3; ++i) r.direction[i] = direction_[i].load(std::memory_order_relaxed);
+            r.doppler = doppler_.load(std::memory_order_relaxed);
+            r.occlusion_gain = occlusion_gain_.load(std::memory_order_relaxed);
+            r.occlusion_cutoff = occlusion_cutoff_.load(std::memory_order_relaxed);
+            r.reverb_send = reverb_send_.load(std::memory_order_relaxed);
+            return r;
+        }
+        void publish_runtime(const Runtime &r) noexcept {
+            gain_.store(r.gain, std::memory_order_relaxed);
+            distance_.store(r.distance, std::memory_order_relaxed);
+            for (usize i = 0; i < 3; ++i) direction_[i].store(r.direction[i], std::memory_order_relaxed);
+            doppler_.store(r.doppler, std::memory_order_relaxed);
+            occlusion_gain_.store(r.occlusion_gain, std::memory_order_relaxed);
+            occlusion_cutoff_.store(r.occlusion_cutoff, std::memory_order_relaxed);
+            reverb_send_.store(r.reverb_send, std::memory_order_relaxed);
+        }
         void set_duration(f64 seconds) noexcept { duration_.store(seconds, std::memory_order_relaxed); }
         void set_channels(u32 channels) noexcept { channels_.store(channels, std::memory_order_relaxed); }
 
@@ -164,6 +195,8 @@ namespace SFT::Audio {
         std::atomic<f32> volume_{1.0f};
         std::atomic<f32> pitch_{1.0f};
         std::atomic<u32> channels_{0};
+        std::atomic<f32> gain_{0.0f}, distance_{0.0f}, doppler_{1.0f}, occlusion_gain_{1.0f}, occlusion_cutoff_{20000.0f}, reverb_send_{0.0f};
+        std::array<std::atomic<f32>, 3> direction_{{{0.0f}, {0.0f}, {-1.0f}}};
     };
 
     struct BusLevels {
@@ -239,8 +272,11 @@ namespace SFT::Audio {
                                                                    f32 release_seconds, f32 makeup_db = 0.0f);
 
     struct AudioEngineConfig {
+        /// 8000..384000; 384 kHz / 32-bit float streams pass through unchanged when this matches their rate.
         u32 sample_rate = 48000;
-        u32 block_frames = 256;
+        /// Frames mixed per block (the latency/overhead trade-off). 0 chooses about 5 ms: 256 at 48 kHz, 2048 at 384 kHz, so a
+        /// high-rate engine does not wake its threads eight times as often. The engine's `config()` reports the chosen value.
+        u32 block_frames = 0;
         /// Voices actually mixed each block; the loudest (by gain x priority) win and the rest keep their place silently.
         /// Mixing is cheap and spreads over `mix_threads`, so thousands of simultaneous sounds are routine.
         u32 max_physical_voices = 512;
@@ -309,6 +345,10 @@ namespace SFT::Audio {
         void set_effect_parameter(BusId bus, u32 effect_index, const ustr &parameter, f32 value);
         /// Adds an effect to a playing voice / changes one of its parameters (`effect_index` counts PlayParams::effects first).
         bool add_voice_effect(VoiceId voice, const EffectSpec &spec);
+        /// The same for an effect you built (a custom node, a graph): it runs on this voice only, prepared for the voice's own channel count. It
+        /// starts with the next block, so the first block of a voice that was just started may play without it: for effects that must be there from
+        /// the first sample, build the voice's source with the effect already inside (a graph source).
+        bool add_voice_effect(VoiceId voice, std::unique_ptr<AudioEffect> effect);
         void set_voice_effect_parameter(VoiceId voice, u32 effect_index, u32 parameter, f32 value);
         void set_bus_volume(BusId bus, f32 volume);
         void set_bus_muted(BusId bus, bool muted);
@@ -356,6 +396,24 @@ namespace SFT::Audio {
         /// Frees what the audio thread retired and returns the voices that finished since the last call.
         std::vector<VoiceId> pump();
         [[nodiscard]] AudioStats stats() const noexcept;
+
+        // ---- introspection (game thread) -------------------------------------------------------------------------
+        // Everything the engine knows about its parts as plain data (see Introspect.hpp). Game-thread copies of what was asked for,
+        // plus what the audio thread publishes once per block, so none of these wait for or disturb the mixer.
+
+        /// The engine: format, limits, counters, every output and every bus.
+        [[nodiscard]] EngineInfo describe() const;
+        [[nodiscard]] std::optional<OutputInfo> describe_output(OutputId output) const;
+        /// A bus with its effect chain (parameters at their current values, latency, meters) and its levels.
+        [[nodiscard]] std::optional<BusInfo> describe_bus(BusId bus) const;
+        /// Buses on `output`, masters first, in creation order.
+        [[nodiscard]] std::vector<BusId> bus_ids() const;
+        /// A voice that has not yet been `pump`ed away: what was asked of it, what its source is, and what the mixer is doing with it.
+        [[nodiscard]] std::optional<VoiceInfo> describe_voice(VoiceId voice) const;
+        /// Every voice `describe_voice` can describe.
+        [[nodiscard]] std::vector<VoiceId> voice_ids() const;
+        /// Tells the engine which device an output plays on (a device sink does this), so `OutputInfo::device` can say.
+        void set_output_device(OutputId output, const UString &device);
 
         // ---- audio thread ----------------------------------------------------------------------------------------
         /// Mixes one block of `config().block_frames` frames into every output.

@@ -1,6 +1,7 @@
 #include <Audio/Effects.hpp>
 
 #include <Audio/Denoise.hpp>
+#include <Audio/EchoCancel.hpp>
 #include <Audio/EffectBase.hpp>
 #include <Audio/Fft.hpp>
 #include <Audio/Kernels.hpp>
@@ -324,7 +325,9 @@ namespace SFT::Audio {
           public:
             NoiseGateEffect() : ParametricEffect(kGateParams) {}
             [[nodiscard]] ustr name() const override { return "Noise gate"_ustr; }
-            [[nodiscard]] u32 latency_frames() const override { return delay_.length(); }
+            [[nodiscard]] bool accepts_sidechain() const override { return true; }
+            // What the look-ahead will be once the next block applies a changed value, so the answer is right before the first block too.
+            [[nodiscard]] u32 latency_frames() const override { return dirty_ ? static_cast<u32>(ms_to_samples(value(6))) : delay_.length(); }
 
             void on_prepare() override {
                 delay_.allocate(channels_, static_cast<u32>(sample_rate_ * 0.02f) + 1);
@@ -358,7 +361,7 @@ namespace SFT::Audio {
                     // The detector listens to the live signal; the audio itself is delayed, so the gate opens before a transient lands.
                     f32 detected_all = 0.0f;
                     for (u32 c = 0; c < channels; ++c) {
-                        const f32 det = std::fabs(detector_filter_.process(c, buffer.data(c)[i]));
+                        const f32 det = std::fabs(detector_filter_.process(c, detector_input(buffer, c)[i]));
                         if (linked_) {
                             detected_all = std::max(detected_all, det);
                         } else {
@@ -500,7 +503,8 @@ namespace SFT::Audio {
           public:
             CompressorEffect() : ParametricEffect(kCompressorParams) {}
             [[nodiscard]] ustr name() const override { return "Compressor"_ustr; }
-            [[nodiscard]] u32 latency_frames() const override { return delay_.length(); }
+            [[nodiscard]] bool accepts_sidechain() const override { return true; }
+            [[nodiscard]] u32 latency_frames() const override { return dirty_ ? static_cast<u32>(ms_to_samples(value(9))) : delay_.length(); }
             void on_prepare() override {
                 delay_.allocate(channels_, static_cast<u32>(sample_rate_ * 0.02f) + 1);
                 detector_filter_.allocate(channels_);
@@ -532,10 +536,11 @@ namespace SFT::Audio {
                 const f32 slope = 1.0f / ratio - 1.0f;
                 const f32 makeup = db_to_linear(makeup_db_);
                 std::array<f32, max_source_levels> level{};
+                f32 last_reduction = reduction_meter_.load(std::memory_order_relaxed);
                 for (u32 i = 0; i < frames; ++i) {
                     f32 linked_level = 0.0f;
                     for (u32 c = 0; c < channels; ++c) {
-                        const f32 det = detector_filter_.process(c, buffer.data(c)[i]);
+                        const f32 det = detector_filter_.process(c, detector_input(buffer, c)[i]);
                         f32 amount;
                         if (rms_) {
                             energy_[c] = det * det + (energy_[c] - det * det) * rms_decay_;
@@ -558,15 +563,22 @@ namespace SFT::Audio {
                         }
                         // Attack when the reduction deepens, release when it recovers.
                         const f32 smoothed = smoothers_[c].step(reduction_db, attack_, release_);
+                        if (c == 0) last_reduction = smoothed;
                         const f32 dry = delay_.push_pop(c, buffer.data(c)[i]);
                         const f32 wet = dry * db_to_linear(smoothed) * makeup;
                         buffer.data(c)[i] = dry + (wet - dry) * mix_;
                     }
                 }
+                reduction_meter_.store(last_reduction, std::memory_order_relaxed);
+            }
+
+            void meters(std::vector<Property> &out) const override {
+                out.push_back(Property::real("gain_reduction", reduction_meter_.load(std::memory_order_relaxed), "dB"));
             }
 
           private:
             static constexpr u32 max_source_levels = 64;
+            std::atomic<f32> reduction_meter_{0.0f}; // the first channel's gain change, last sample of the last block
             SampleDelay delay_;
             DetectorFilter detector_filter_;
             std::vector<GainSmoother> smoothers_;
@@ -587,7 +599,10 @@ namespace SFT::Audio {
           public:
             LimiterEffect() : ParametricEffect(kLimiterParams) {}
             [[nodiscard]] ustr name() const override { return "Limiter"_ustr; }
-            [[nodiscard]] u32 latency_frames() const override { return lookahead_; }
+            [[nodiscard]] u32 latency_frames() const override {
+                // The look-ahead the next block will apply when a value changed (before the first block, or after a parameter change).
+                return dirty_ ? std::clamp(static_cast<u32>(ms_to_samples(value(2))), 1u, std::max(max_lookahead_, 1u)) : lookahead_;
+            }
 
             void on_prepare() override {
                 max_lookahead_ = static_cast<u32>(sample_rate_ * 0.010f) + 2;
@@ -666,9 +681,16 @@ namespace SFT::Audio {
                         buffer.data(c)[i] = delay_.push_pop(c, buffer.data(c)[i]) * gain_;
                     }
                 }
+                gain_meter_.store(gain_, std::memory_order_relaxed);
+            }
+
+            void meters(std::vector<Property> &out) const override {
+                const f32 gain = gain_meter_.load(std::memory_order_relaxed);
+                out.push_back(Property::real("gain_reduction", gain > 1e-6f ? 20.0 * std::log10(static_cast<f64>(gain)) : -120.0, "dB"));
             }
 
           private:
+            std::atomic<f32> gain_meter_{1.0f}; // the limiter's gain at the end of the last block
             SampleDelay delay_;
             std::vector<f32> min_value_;
             std::vector<u32> min_index_;
@@ -1052,6 +1074,125 @@ namespace SFT::Audio {
         };
 
         // ================================================================================================================
+        // Ducker
+        // ================================================================================================================
+
+        const ParameterInfo kDuckerParams[] = {
+            {"threshold", "dB", -80, 0, -30}, {"depth", "dB", 0, 80, 12}, {"attack", "ms", 0.1f, 500, 10, true},
+            {"hold", "ms", 0, 1000, 0},       {"release", "ms", 1, 3000, 200, true},
+        };
+
+        /// Lowers the signal by `depth` while the key is louder than `threshold`: the key is the sidechain when there is one, the signal itself
+        /// otherwise. Gain moves in dB, so the dip is even whatever the level of the key.
+        class DuckerEffect final : public ParametricEffect {
+          public:
+            DuckerEffect() : ParametricEffect(kDuckerParams) {}
+            [[nodiscard]] ustr name() const override { return "Ducker"_ustr; }
+            [[nodiscard]] bool accepts_sidechain() const override { return true; }
+            void reset() override {
+                gain_db_ = 0.0f;
+                hold_left_ = 0;
+                reduction_meter_.store(0.0f, std::memory_order_relaxed);
+            }
+
+            void process(AudioBuffer &buffer) override {
+                const f32 attack = time_coefficient(value(2)), release = time_coefficient(value(4));
+                const u32 hold = static_cast<u32>(ms_to_samples(value(3)));
+                const f32 threshold = db_to_linear(value(0));
+                const f32 depth_db = value(1);
+                const u32 channels = active_channels(buffer);
+                const u32 frames = buffer.frames();
+                for (u32 i = 0; i < frames; ++i) {
+                    f32 level = 0.0f;
+                    for (u32 c = 0; c < channels; ++c) level = std::max(level, std::fabs(detector_input(buffer, c)[i]));
+                    if (level > threshold) hold_left_ = hold + 1;
+                    const f32 target_db = hold_left_ > 0 ? -depth_db : 0.0f;
+                    if (hold_left_ > 0) --hold_left_;
+                    const f32 coefficient = target_db < gain_db_ ? attack : release;
+                    gain_db_ = target_db + (gain_db_ - target_db) * coefficient;
+                    const f32 gain = db_to_linear(gain_db_);
+                    for (u32 c = 0; c < channels; ++c) buffer.data(c)[i] *= gain;
+                }
+                reduction_meter_.store(gain_db_, std::memory_order_relaxed);
+            }
+
+            void meters(std::vector<Property> &out) const override {
+                out.push_back(Property::real("gain_reduction", reduction_meter_.load(std::memory_order_relaxed), "dB"));
+            }
+
+          private:
+            f32 gain_db_ = 0.0f;
+            u32 hold_left_ = 0;
+            std::atomic<f32> reduction_meter_{0.0f};
+        };
+
+        // ================================================================================================================
+        // Doppler
+        // ================================================================================================================
+
+        const ParameterInfo kDopplerParams[] = {
+            {"ratio", "", 0.25f, 4.0f, 1.0f, true}, {"velocity", "m/s", -300, 300, 0},   {"speed_of_sound", "m/s", 200, 400, 343},
+            {"smoothing", "ms", 1, 2000, 50, true}, {"window", "ms", 10, 200, 40},       {"mix", "", 0, 1, 1},
+        };
+
+        /// Pitch shift by a moving read position in a delay line: two heads half a window apart, crossfaded with raised-cosine weights, so
+        /// the delay can drift for as long as the pitch is off without the signal running out or clicking. The ratio comes from `velocity`
+        /// (positive: the source approaches the listener, `c / (c - v)`) when that is not zero, else from `ratio` directly; either is smoothed so
+        /// a moving source sweeps instead of stepping. At ratio 1 it is a plain delay of half the window.
+        class DopplerEffect final : public ParametricEffect {
+          public:
+            DopplerEffect() : ParametricEffect(kDopplerParams) {}
+            [[nodiscard]] ustr name() const override { return "Doppler"_ustr; }
+            [[nodiscard]] u32 latency_frames() const override { return static_cast<u32>(ms_to_samples(value(4)) * 0.5f); }
+            [[nodiscard]] u32 tail_frames() const override { return static_cast<u32>(ms_to_samples(value(4))); }
+
+            void on_prepare() override {
+                const u32 capacity = static_cast<u32>(sample_rate_ * 0.2f) + 8;
+                lines_.assign(std::max(channels_, 1u), DelayLine(capacity));
+                smoothed_ = -1.0f;
+                phase_ = 0.0f;
+            }
+            void reset() override {
+                for (DelayLine &line : lines_) line.clear();
+                smoothed_ = -1.0f;
+                phase_ = 0.0f;
+            }
+
+            void process(AudioBuffer &buffer) override {
+                (void)take_dirty();
+                const u32 channels = std::min(active_channels(buffer), static_cast<u32>(lines_.size()));
+                const u32 frames = buffer.frames();
+                const f32 window = std::max(ms_to_samples(value(4)), 16.0f);
+                const f32 speed = value(2), velocity = value(1);
+                const f32 wanted = std::fabs(velocity) > 1e-6f ? std::clamp(speed / std::max(speed - velocity, 1.0f), 0.25f, 4.0f) : value(0);
+                if (smoothed_ < 0.0f) smoothed_ = wanted;
+                const f32 smoothing = time_coefficient(value(3));
+                const f32 mix = value(5);
+                constexpr f32 pi = 3.14159265358979f;
+                for (u32 i = 0; i < frames; ++i) {
+                    smoothed_ = wanted + (smoothed_ - wanted) * smoothing;
+                    phase_ += (1.0f - smoothed_) / window;
+                    phase_ -= std::floor(phase_);
+                    const f32 other = phase_ + 0.5f - std::floor(phase_ + 0.5f);
+                    const f32 sine = std::sin(pi * phase_), cosine = std::cos(pi * phase_);
+                    const f32 weight_a = sine * sine, weight_b = cosine * cosine;
+                    const f32 delay_a = 1.0f + phase_ * window, delay_b = 1.0f + other * window;
+                    for (u32 c = 0; c < channels; ++c) {
+                        const f32 dry = buffer.data(c)[i];
+                        lines_[c].write(dry);
+                        const f32 shifted = weight_a * lines_[c].read(delay_a) + weight_b * lines_[c].read(delay_b);
+                        buffer.data(c)[i] = dry + (shifted - dry) * mix;
+                    }
+                }
+            }
+
+          private:
+            std::vector<DelayLine> lines_;
+            f32 smoothed_ = -1.0f;
+            f32 phase_ = 0.0f;
+        };
+
+        // ================================================================================================================
         // Convolution
         // ================================================================================================================
 
@@ -1270,8 +1411,8 @@ namespace SFT::Audio {
             return std::make_unique<T>();
         }
 
-        const std::array<KindEntry, 15> &registry() {
-            static const std::array<KindEntry, 15> entries{{
+        const std::array<KindEntry, 18> &registry() {
+            static const std::array<KindEntry, 18> entries{{
                 {EffectKind::Filter, "Filter", kFilterParams, create<FilterEffect>},
                 {EffectKind::Equalizer, "Equalizer", kEqParams, create<EqualizerEffect>},
                 {EffectKind::DcBlocker, "DC blocker", kDcParams, create<DcBlockerEffect>},
@@ -1287,6 +1428,9 @@ namespace SFT::Audio {
                 {EffectKind::StereoWidth, "Stereo width", kWidthParams, create<StereoWidthEffect>},
                 {EffectKind::GainPan, "Gain / pan", kGainPanParams, create<GainPanEffect>},
                 {EffectKind::NoiseReduction, "Noise reduction", noise_reduction_parameters(), [] { return std::unique_ptr<AudioEffect>(make_noise_reduction()); }},
+                {EffectKind::Doppler, "Doppler", kDopplerParams, create<DopplerEffect>},
+                {EffectKind::Ducker, "Ducker", kDuckerParams, create<DuckerEffect>},
+                {EffectKind::EchoCanceller, "Echo canceller", echo_canceller_parameters(), [] { return make_echo_canceller(); }},
             }};
             return entries;
         }
@@ -1437,6 +1581,71 @@ namespace SFT::Audio {
         result->markers = buffer.markers;
         result->loop = buffer.loop;
         return result;
+    }
+
+    EffectInfo describe_effect_kind(EffectKind kind) {
+        EffectInfo info;
+        info.name = UString{effect_kind_name(kind).cpp_string_view()};
+        info.kind = UString{effect_kind_token(kind)};
+        u32 index = 0;
+        for (const ParameterInfo &p : effect_parameters(kind)) {
+            ParameterState state;
+            state.index = index++;
+            state.name = p.name;
+            state.unit = p.unit;
+            state.minimum = p.minimum;
+            state.maximum = p.maximum;
+            state.default_value = p.default_value;
+            state.value = p.default_value;
+            state.logarithmic = p.logarithmic;
+            for (const UString &choice : p.choices) {
+                state.choices.push_back(choice);
+            }
+            info.parameters.push_back(std::move(state));
+        }
+        return info;
+    }
+
+    EffectInfo describe_effect(const AudioEffect &effect, u32 index, const std::vector<f32> *values) {
+        EffectInfo info;
+        info.index = index;
+        info.name = UString{effect.name().cpp_string_view()};
+        info.kind = "custom";
+        for (const EffectKind kind : all_effect_kinds()) {
+            if (effect_kind_name(kind) == effect.name()) {
+                info.kind = UString{effect_kind_token(kind)};
+                break;
+            }
+        }
+        const AudioEffect::Format format = effect.format();
+        info.sample_rate = format.sample_rate;
+        info.channels = format.channels;
+        info.max_block_frames = format.max_frames;
+        info.latency_frames = effect.latency_frames();
+        info.tail_frames = effect.tail_frames();
+        if (format.sample_rate > 0) {
+            info.latency_seconds = static_cast<f64>(info.latency_frames) / format.sample_rate;
+            info.tail_seconds = static_cast<f64>(info.tail_frames) / format.sample_rate;
+        }
+        const std::span<const ParameterInfo> parameters = effect.parameters();
+        for (u32 i = 0; i < parameters.size(); ++i) {
+            const ParameterInfo &p = parameters[i];
+            ParameterState state;
+            state.index = i;
+            state.name = p.name;
+            state.unit = p.unit;
+            state.minimum = p.minimum;
+            state.maximum = p.maximum;
+            state.default_value = p.default_value;
+            state.value = values != nullptr && i < values->size() ? (*values)[i] : effect.parameter(i);
+            state.logarithmic = p.logarithmic;
+            for (const UString &choice : p.choices) {
+                state.choices.push_back(choice);
+            }
+            info.parameters.push_back(std::move(state));
+        }
+        effect.meters(info.meters);
+        return info;
     }
 
 } // namespace SFT::Audio

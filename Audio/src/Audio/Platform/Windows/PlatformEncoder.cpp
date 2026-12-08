@@ -3,6 +3,8 @@
 
 #include <Audio/EncodeCommon.hpp>
 
+#include "MediaFoundationApi.hpp"
+
 #include <windows.h>
 #include <mfapi.h>
 #include <mferror.h>
@@ -26,7 +28,8 @@ namespace SFT::Audio {
                 if (FAILED(com) && com != RPC_E_CHANGED_MODE) {
                     return false;
                 }
-                return SUCCEEDED(MFStartup(MF_VERSION, MFSTARTUP_LITE));
+                const MediaFoundationApi &mf = MediaFoundationApi::get();
+                return mf.ok && SUCCEEDED(mf.startup(MF_VERSION, MFSTARTUP_LITE));
             }();
             return ready;
         }
@@ -45,7 +48,7 @@ namespace SFT::Audio {
                 }
                 temp_path_ = config_.path;
                 temp_path_ += L".part.m4a";
-                if (FAILED(MFCreateSinkWriterFromURL(temp_path_.c_str(), nullptr, nullptr, &writer_))) {
+                if (FAILED(MediaFoundationApi::get().create_sink_writer_from_url(temp_path_.c_str(), nullptr, nullptr, &writer_))) {
                     return std::unexpected("audio: could not create the M4A writer");
                 }
                 static constexpr std::array<u32, 4> kBytesPerSecond = {12000, 16000, 20000, 24000}; // 96, 128, 160, 192 kbps
@@ -57,7 +60,7 @@ namespace SFT::Audio {
                     }
                 }
                 ComPtr<IMFMediaType> out;
-                MFCreateMediaType(&out);
+                MediaFoundationApi::get().create_media_type(&out);
                 out->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio);
                 out->SetGUID(MF_MT_SUBTYPE, MFAudioFormat_AAC);
                 out->SetUINT32(MF_MT_AUDIO_BITS_PER_SAMPLE, 16);
@@ -70,7 +73,7 @@ namespace SFT::Audio {
                     return std::unexpected("audio: the AAC encoder rejected the format (rate must be 44100 or 48000)");
                 }
                 ComPtr<IMFMediaType> in;
-                MFCreateMediaType(&in);
+                MediaFoundationApi::get().create_media_type(&in);
                 in->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio);
                 in->SetGUID(MF_MT_SUBTYPE, MFAudioFormat_PCM);
                 in->SetUINT32(MF_MT_AUDIO_BITS_PER_SAMPLE, 16);
@@ -93,7 +96,7 @@ namespace SFT::Audio {
                     const usize n = std::min(chunk, frames - done);
                     const DWORD bytes = static_cast<DWORD>(n * config_.channels * 2);
                     ComPtr<IMFMediaBuffer> buffer;
-                    if (FAILED(MFCreateMemoryBuffer(bytes, &buffer))) {
+                    if (FAILED(MediaFoundationApi::get().create_memory_buffer(bytes, &buffer))) {
                         return fail("audio: out of memory in the AAC encoder");
                     }
                     BYTE *data = nullptr;
@@ -105,7 +108,7 @@ namespace SFT::Audio {
                     buffer->Unlock();
                     buffer->SetCurrentLength(bytes);
                     ComPtr<IMFSample> sample;
-                    MFCreateSample(&sample);
+                    MediaFoundationApi::get().create_sample(&sample);
                     sample->AddBuffer(buffer.Get());
                     sample->SetSampleTime(static_cast<LONGLONG>(written_frames_) * 10000000LL / config_.sample_rate);
                     sample->SetSampleDuration(static_cast<LONGLONG>(n) * 10000000LL / config_.sample_rate);

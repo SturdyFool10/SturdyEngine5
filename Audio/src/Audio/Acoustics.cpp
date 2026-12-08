@@ -474,15 +474,39 @@ namespace SFT::Audio {
     RoomEstimate RaycastAcoustics::estimate_room(const glm::vec3 &position) const {
         RoomEstimate room;
         const u32 rays = std::max(settings_.reverb.room_rays, 8u);
-        u32 hits = 0;
-        f64 distance_sum = 0.0;
-        std::array<f64, acoustic_bands> absorption_sum{0.0, 0.0, 0.0};
+        u32 hits = 0, chords = 0;
+        f64 distance_sum = 0.0, chord_sum = 0.0;
+        std::array<f64, acoustic_bands> absorption_sum{0.0, 0.0, 0.0}, chord_absorption_sum{0.0, 0.0, 0.0};
         for (u32 i = 0; i < rays; ++i) {
             const glm::vec3 direction = fibonacci_direction(i, rays, 0.0f);
             AudioRayHit hit;
             if (scene_->closest_hit(position, direction, settings_.max_distance, hit)) {
                 ++hits;
                 distance_sum += hit.distance;
+                // The chord that continues from the wall: a diffuse (cosine-weighted) bounce, measured to the next wall. Averaged,
+                // these are the mean free path between reflections, which is what Eyring's formula wants (4 V / S); the distance
+                // from the listener to the nearest wall in each direction is not it (it depends on where the listener stands).
+                {
+                    glm::vec3 normal = hit.normal;
+                    if (glm::dot(normal, direction) > 0.0f) normal = -normal;
+                    const f32 u1 = std::fmod(static_cast<f32>(i) * 0.7548776662f + 0.31f, 1.0f), u2 = std::fmod(static_cast<f32>(i) * 0.5698402910f + 0.17f, 1.0f);
+                    const f32 radius = std::sqrt(u1), angle = 6.2831853f * u2;
+                    const glm::vec3 helper = std::fabs(normal.y) < 0.9f ? glm::vec3(0.0f, 1.0f, 0.0f) : glm::vec3(1.0f, 0.0f, 0.0f);
+                    const glm::vec3 tangent = glm::normalize(glm::cross(helper, normal));
+                    const glm::vec3 bitangent = glm::cross(normal, tangent);
+                    const glm::vec3 bounce = glm::normalize(tangent * (radius * std::cos(angle)) + bitangent * (radius * std::sin(angle)) + normal * std::sqrt(std::max(0.0f, 1.0f - u1)));
+                    AudioRayHit next;
+                    if (scene_->closest_hit(position + direction * hit.distance + normal * 1e-3f, bounce, settings_.max_distance, next)) {
+                        ++chords;
+                        chord_sum += next.distance;
+                        // Where a diffuse bounce lands follows the surfaces' areas, which the listener's own rays (spread over angle)
+                        // do not: a big wall behind a small window counts for its size here.
+                        const AcousticMaterial *landed = materials_ ? materials_->get(next.material) : nullptr;
+                        for (u32 b = 0; b < acoustic_bands; ++b) {
+                            chord_absorption_sum[b] += landed != nullptr ? landed->absorption[b] : 0.2f;
+                        }
+                    }
+                }
                 const AcousticMaterial *material = materials_ ? materials_->get(hit.material) : nullptr;
                 for (u32 b = 0; b < acoustic_bands; ++b) {
                     absorption_sum[b] += material != nullptr ? material->absorption[b] : 0.2f;
@@ -492,10 +516,13 @@ namespace SFT::Audio {
         room.openness = 1.0f - static_cast<f32>(hits) / static_cast<f32>(rays);
         if (hits > 0) {
             room.mean_distance = static_cast<f32>(distance_sum / hits);
+            // With too few chords to average (a nearly open space), the distance to the walls stands in.
+            const f32 free_path = chords >= 4 ? static_cast<f32>(chord_sum / chords) : room.mean_distance;
             for (u32 b = 0; b < acoustic_bands; ++b) {
-                const f32 absorption = std::clamp(static_cast<f32>(absorption_sum[b] / hits), 0.01f, 0.99f);
+                const f64 mean_absorption = chords >= 4 ? chord_absorption_sum[b] / chords : absorption_sum[b] / hits;
+                const f32 absorption = std::clamp(static_cast<f32>(mean_absorption), 0.01f, 0.99f);
                 // Eyring: RT60 = 0.161 V / (-S ln(1 - a)), with V/S = mean free path / 4 for a diffuse enclosure.
-                const f32 enclosed = 0.161f * (room.mean_distance * 0.25f) / (-std::log(1.0f - absorption));
+                const f32 enclosed = 0.161f * (free_path * 0.25f) / (-std::log(1.0f - absorption));
                 room.rt60_bands[b] = std::min(enclosed, 10.0f) * (1.0f - room.openness);
             }
             room.rt60 = room.rt60_bands[1];
@@ -582,6 +609,15 @@ namespace SFT::Audio {
         if (!take(magic, 4) || std::memcmp(magic, "SAFD", 4) != 0 || !take(&version, 4) || version != 1) return std::unexpected("audio: not an acoustic field (or a newer version)");
         if (!take(&field->settings_.min, sizeof(glm::vec3)) || !take(&field->settings_.max, sizeof(glm::vec3)) || !take(&field->settings_.cell_size, 4) || !take(&field->dims_, sizeof(glm::uvec3))) {
             return std::unexpected("audio: the acoustic field is truncated");
+        }
+        // Each dimension is bounded first so the product cannot wrap, and the geometry must be usable for lookups
+        // (a zero or NaN cell size would divide by zero there).
+        constexpr u32 max_dim = 1u << 20;
+        const glm::vec3 &lo = field->settings_.min, &hi = field->settings_.max;
+        const f32 cell = field->settings_.cell_size;
+        if (field->dims_.x > max_dim || field->dims_.y > max_dim || field->dims_.z > max_dim || !(cell > 0.0f) || !std::isfinite(cell) ||
+            !std::isfinite(lo.x + lo.y + lo.z + hi.x + hi.y + hi.z)) {
+            return std::unexpected("audio: the acoustic field is damaged");
         }
         const u64 count = static_cast<u64>(field->dims_.x) * field->dims_.y * field->dims_.z;
         if (field->dims_.x < 2 || field->dims_.y < 2 || field->dims_.z < 2 || count > (u64{1} << 28) || (bytes.size() - pos) / 24 < count) return std::unexpected("audio: the acoustic field is damaged");

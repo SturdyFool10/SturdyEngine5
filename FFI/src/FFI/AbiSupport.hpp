@@ -120,6 +120,12 @@ namespace SFT::Ffi {
         Ragdoll = 32,
         /// Also owned: a set of input actions and their bindings, until `sturdy_input_action_map_destroy`.
         InputActionMap = 33,
+        /// Also owned (audio nodes): an effect, a source (custom, or a graph playing as one), a routing graph and a set of game parameters. Each lives
+        /// until it is handed to the engine (which takes ownership of effects, sources and graphs) or released.
+        AudioEffect = 34,
+        AudioSource = 35,
+        AudioGraph = 36,
+        AudioParameters = 37,
     };
 
     /// Mints a token referring to `pointer`, valid until `revoke_handle`.

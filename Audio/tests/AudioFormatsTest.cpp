@@ -182,6 +182,32 @@ int main() {
         check(near(dense[0], 1.0f) && near(dense[3], 0.0f), "front left passes through, LFE is dropped");
         check(near(dense[4], 0.7071f, 1e-3f) && near(dense[6 + 5], 0.7071f, 1e-3f), "surrounds fold to their side");
         check(near(dense[1], 0.0f) && near(dense[6 + 4], 0.0f), "and not to the opposite side");
+        // 7.1 -> 5.1: the rears share the side speakers instead of stacking on top of the sides at unity.
+        {
+            const auto seven_one = ChannelLayoutInfo::from_speakers(SpeakerLayout::surround_7_1());
+            const auto d = make_channel_matrix(seven_one, SpeakerLayout::surround_5_1()).dense(); // 6 rows x 8 columns
+            check(near(d[4 * 8 + 4], 1.0f) && near(d[4 * 8 + 6], 0.7071f, 1e-3f), "7.1 -> 5.1: left rear joins the left surround at -3 dB");
+            check(near(d[5 * 8 + 5], 1.0f) && near(d[5 * 8 + 7], 0.7071f, 1e-3f), "7.1 -> 5.1: right rear joins the right surround at -3 dB");
+            // Quad has no side channels, so its rears keep unity on a 5.1 target.
+            const auto q = make_channel_matrix(ChannelLayoutInfo::from_speakers(SpeakerLayout::quad()), SpeakerLayout::surround_5_1()).dense();
+            check(near(q[4 * 4 + 2], 1.0f), "quad -> 5.1: rears pass to the surrounds unchanged");
+
+            // Anything -> mono: fronts and centre at -3 dB, surrounds lower, LFE dropped, and nothing is lost.
+            const auto mono = make_channel_matrix(seven_one, SpeakerLayout::mono()).dense(); // 1 row x 8 columns
+            check(near(mono[0], 0.7071f, 1e-3f) && near(mono[1], 0.7071f, 1e-3f) && near(mono[2], 0.7071f, 1e-3f), "7.1 -> mono: L, R and C each at -3 dB");
+            check(near(mono[3], 0.0f) && mono[4] > 0.3f && mono[6] > 0.3f, "7.1 -> mono: LFE dropped, surrounds and rears present");
+            const auto stereo_mono = make_channel_matrix(ChannelLayoutInfo::guess(2), SpeakerLayout::mono()).dense();
+            check(near(stereo_mono[0], 0.7071f, 1e-3f) && near(stereo_mono[1], 0.7071f, 1e-3f), "stereo -> mono: -3 dB each");
+        }
+        {
+            // normalize keeps the balance between outputs and never exceeds full scale.
+            ChannelMixOptions options;
+            options.normalize = true;
+            const auto d = make_channel_matrix(five_one, stereo, options).dense();
+            float row0 = 0, row1 = 0;
+            for (int c = 0; c < 6; ++c) { row0 += std::fabs(d[c]); row1 += std::fabs(d[6 + c]); }
+            check(row0 <= 1.0001f && row1 <= 1.0001f && near(row0, row1, 1e-3f), "normalized 5.1 -> stereo stays within full scale and balanced");
+        }
         const ChannelMatrix mono_to_stereo = make_channel_matrix(ChannelLayoutInfo::guess(1), stereo);
         check(mono_to_stereo.taps.size() == 2 && near(mono_to_stereo.taps[0].gain, 0.7071f, 1e-3f), "mono spreads over a stereo pair at -3 dB");
         const ChannelMatrix discrete = make_channel_matrix(ChannelLayoutInfo::discrete(32), SpeakerLayout::surround_7_1());
@@ -194,6 +220,20 @@ int main() {
         check(round_trip.kind == ChannelKind::Speakers && round_trip.speakers.channel_count() == 8 && round_trip.speakers.speakers[3].role == ChannelRole::Lfe,
               "wave masks round trip");
         check(layout_from_wave_mask(0, 6).speakers.speakers[3].role == ChannelRole::Lfe, "an unlabeled 6-channel file is 5.1");
+
+        // SMPTE 7.1 (FL FR C LFE SL SR RL RR) has its sides before its rears; WAVE order (FL FR C LFE BL BR SL SR) the other way.
+        {
+            const auto seven_one = ChannelLayoutInfo::from_speakers(SpeakerLayout::surround_7_1());
+            const auto permutation = wave_channel_permutation(seven_one);
+            check(permutation.size() == 8 && permutation[4] == 6 && permutation[5] == 7 && permutation[6] == 4 && permutation[7] == 5,
+                  "7.1 is written with the rears before the sides, as WAVE orders them");
+            const auto bits = wave_channel_bits(seven_one.speakers);
+            const auto restored = layout_from_wave_bits(bits);
+            bool same = restored.channels == 8;
+            for (u32 i = 0; same && i < 8; ++i) same = restored.speakers.speakers[i].role == seven_one.speakers.speakers[i].role;
+            check(same, "channel bits in layout order rebuild the same layout (the order survives)");
+            check(wave_channel_permutation(ChannelLayoutInfo::discrete(8)) == std::vector<u32>({0, 1, 2, 3, 4, 5, 6, 7}), "discrete channels are not reordered");
+        }
 
         // A WAVE-order 5.1 layout reordered for Vorbis: FL C FR RL RR LFE.
         const auto permutation = vorbis_channel_permutation(ChannelLayoutInfo::from_speakers(SpeakerLayout::surround_5_1()));
@@ -460,7 +500,7 @@ int main() {
         check(spec.has_value() && (*spec)->parameter((*spec)->find_parameter("threshold")) == -30.0f, "effects are built from specs by parameter name");
         auto typo = make_effect(EffectSpec(EffectKind::Compressor, {{"thresold", -30.0f}}));
         check(!typo.has_value() && typo.error().find(std::string_view{"valid:"}) != std::string::npos, "an unknown parameter name is reported with the valid ones");
-        check(effect_parameters(EffectKind::Equalizer).size() == 32 && all_effect_kinds().size() == 15, "the catalog lists every kind and its parameters");
+        check(effect_parameters(EffectKind::Equalizer).size() == 32 && all_effect_kinds().size() == 18, "the catalog lists every kind (eighteen, with the Doppler, the Ducker and the echo canceller) and its parameters");
 
         // Offline application keeps the length and removes look-ahead delay.
         auto sine = make_buffer(2, rate, 0.5, {300.0, 300.0}, 0.9f);
