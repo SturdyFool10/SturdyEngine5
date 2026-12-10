@@ -412,6 +412,15 @@ namespace SFT::Audio {
         [[nodiscard]] std::optional<VoiceInfo> describe_voice(VoiceId voice) const;
         /// Every voice `describe_voice` can describe.
         [[nodiscard]] std::vector<VoiceId> voice_ids() const;
+        /// What an acoustics driver needs of one voice: where it is and whether it takes part.
+        struct SpatialVoice {
+            VoiceId id = 0;
+            glm::vec3 position{0.0f};
+            glm::vec3 velocity{0.0f};
+        };
+        /// The playing voices that are placed in the world (not listener-relative, not finished) and have not opted out of acoustics: a system with no
+        /// entities driving it (a standalone audio system, the C ABI, Rust) hands these to the acoustics provider.
+        void spatial_voices(std::vector<SpatialVoice> &out) const;
         /// Tells the engine which device an output plays on (a device sink does this), so `OutputInfo::device` can say.
         void set_output_device(OutputId output, const UString &device);
 

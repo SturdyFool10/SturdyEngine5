@@ -115,7 +115,7 @@ typedef uint8_t SturdyBool;
 /// changes when declarations are appended. Check it at load time with
 /// `sturdy_abi_version_major()` / `sturdy_abi_version_minor()` before calling anything else.
 #define STURDY_ABI_VERSION_MAJOR 0u
-#define STURDY_ABI_VERSION_MINOR 53u
+#define STURDY_ABI_VERSION_MINOR 54u
 
 // ---------------------------------------------------------------------------------------------
 // Results
@@ -2792,6 +2792,9 @@ typedef enum SturdyAudioLayout {
     STURDY_AUDIO_LAYOUT_22_2 = 7,
     /// Whatever the conventional layout is for `channel_count` speakers (3, 5, 7, 9, 11 ... any count up to 32).
     STURDY_AUDIO_LAYOUT_CHANNEL_COUNT = 8,
+    /// Headphones: a binaural stereo output rendered through an HRTF (the built-in spherical-head model, or a measured SOFA set from
+    /// `SturdyAudioSystemOptions::hrtf_path`). Only for audio systems (`sturdy_audio_system_create`).
+    STURDY_AUDIO_LAYOUT_BINAURAL = 9,
     STURDY_AUDIO_LAYOUT_FORCE_32_BIT = 0x7fffffff
 } SturdyAudioLayout;
 
@@ -2816,6 +2819,43 @@ typedef struct SturdyAudioConfig {
 /// the mixer is then running silently anyway, so sinks, streams and offline use keep working.
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_enable(SturdyEngine engine, const SturdyAudioConfig *config);
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_disable(SturdyEngine engine);
+
+/// A standalone audio system: the same backend as the engine's (the mixer, devices, sounds, voices, buses, effects, graphs, acoustics, physical
+/// reverbs, recorders and network), with no engine, window or ECS behind it, for audio tools, servers, voice-chat clients and anything that wants
+/// the audio stack alone. It is returned as an audio-only `SturdyEngine` handle: every `sturdy_audio_*`, `sturdy_sound_*`, `sturdy_voice_*`
+/// and acoustics function accepts it exactly as it accepts the engine's; the functions that need entities (`sturdy_audio_source_attach`,
+/// `sturdy_audio_listener_attach`) refuse it. Drive it once per frame with `sturdy_audio_system_update`.
+typedef struct SturdyAudioSystemOptions {
+    /// Set to `sizeof(SturdyAudioSystemOptions)`.
+    uint32_t struct_size;
+    /// Sample rate, voice limits, mix threads and `open_device` (false renders silently: pull the output yourself with `sturdy_audio_system_pull`).
+    /// Its layout is the layout of the first output when `output_count` is 0.
+    SturdyAudioConfig config;
+    /// Frames per mix block; 0 picks about 5 ms for the rate.
+    uint32_t block_frames;
+    /// 0 or 1: one output with `config.layout`. More: one output each, described by the arrays below (each `output_count` long).
+    uint32_t output_count;
+    const SturdyAudioLayout *output_layouts;
+    /// Channel counts for outputs whose layout is `STURDY_AUDIO_LAYOUT_CHANNEL_COUNT` (may be null otherwise).
+    const uint32_t *output_channel_counts;
+    /// The playback device of each output by name (null entries or a null array: the default device).
+    const char *const *device_names;
+    /// A SOFA file of measured head-related impulse responses for the binaural outputs (null: the built-in head model).
+    const char *hrtf_path;
+} SturdyAudioSystemOptions;
+
+/// Fills `options` with the defaults: one stereo output on the default device at 48 kHz.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_system_options_init(SturdyAudioSystemOptions *options);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_system_create(const SturdyAudioSystemOptions *options, SturdyEngine *out_system);
+/// Stops the devices and frees the system (every handle made from it expires).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_system_release(SturdyEngine system);
+/// One frame: sets the listener (`position[3]`, `rotation[4]` as a unit quaternion x y z w, both may be null for the origin and no rotation), hands the
+/// spatial voices to the acoustics provider, advances the physical reverbs, collects finished voices and runs callbacks. `delta_seconds` is the time
+/// since the last call. Call it regularly (every frame, or at least every 50 ms).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_system_update(SturdyEngine system, float delta_seconds, const float *position, const float *rotation);
+/// Renders `frames` frames of an output into `out` (`capacity` floats, `frames * channels` needed): for systems with no device. Fails when a device
+/// is pulling the output.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_system_pull(SturdyEngine system, uint32_t output, float *out, uint32_t capacity, uint32_t frames);
 
 /// Makes `entity` the listener (the highest `priority` wins when several exist). The entity needs a world transform.
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_listener_attach(SturdyEngine engine, SturdyEntity entity, float priority);
@@ -3253,6 +3293,534 @@ STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_parameters_unbind(SturdyAud
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_parameters_update(SturdyAudioParameters parameters, float dt);
 /// A JSON array of every parameter with its value, range and bindings (target, smoothing, curve, last output).
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_parameters_describe_json(SturdyAudioParameters parameters, char *buffer, size_t capacity, size_t *out_length);
+
+// ---- the acoustic scene as voxels, and physically based reverb ----------------------------------------------------------------------------
+//
+// Raytraced acoustics (occlusion, directionality, propagation delay, room reverb) works on a voxelized copy of the world, not on its triangles. A
+// voxel grid is a sparse set of cubes, each empty or holding one acoustic material; fill it from meshes (`..._voxelize_mesh`) or directly, save it
+// with the level, and `..._scene_build` turns it into a bounding-volume hierarchy the engine traces. The physical reverb solves the actual impulse
+// response of the room the listener stands in (rays carrying per-band energy, absorbed and scattered by each material, recorded with their arrival
+// time and direction) and plays it with a convolution reverb on a bus of your choosing.
+
+typedef struct SturdyAudioMaterials { uint64_t token; } SturdyAudioMaterials;
+typedef struct SturdyAudioVoxelGrid { uint64_t token; } SturdyAudioVoxelGrid;
+typedef struct SturdyAudioVoxelScene { uint64_t token; } SturdyAudioVoxelScene;
+typedef struct SturdyAudioRoomResponse { uint64_t token; } SturdyAudioRoomResponse;
+typedef struct SturdyAudioPhysicalReverb { uint64_t token; } SturdyAudioPhysicalReverb;
+
+/// The material id meaning "empty" in a voxel grid.
+#define STURDY_AUDIO_NO_MATERIAL 0xFFFFFFFFu
+
+/// A table of acoustic materials. With `with_defaults` it starts with concrete, brick, wood, glass, drywall, carpet, metal, fabric and foliage
+/// (ids 0..8 in that order); otherwise it is empty. Frequency bands everywhere are: below 250 Hz, 250 Hz - 4 kHz, above 4 kHz.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_materials_create(SturdyBool with_defaults, SturdyAudioMaterials *out_materials);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_materials_release(SturdyAudioMaterials materials);
+/// Adds (or replaces, by name) a material. `absorption[3]`: fraction of incident energy absorbed per band; `transmission[3]`: fraction of amplitude
+/// passing through one surface per band; `scattering`: 0 mirror ... 1 fully diffuse. All in 0..1.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_materials_add(SturdyAudioMaterials materials, const char *name, const float *absorption,
+                                                                   const float *transmission, float scattering, uint32_t *out_id);
+/// `STURDY_ERROR_OUT_OF_RANGE` when there is no material of that name.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_materials_find(SturdyAudioMaterials materials, const char *name, uint32_t *out_id);
+
+/// A sparse grid of cubes `voxel_size` meters wide whose lowest corner is at `origin + coordinate * voxel_size`. `origin` may be null (zero).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_voxel_grid_create(float voxel_size, const float *origin, SturdyAudioVoxelGrid *out_grid);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_voxel_grid_release(SturdyAudioVoxelGrid grid);
+/// Puts a material in a voxel (`STURDY_AUDIO_NO_MATERIAL` empties it).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_voxel_grid_set(SturdyAudioVoxelGrid grid, int32_t x, int32_t y, int32_t z, uint32_t material);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_voxel_grid_get(SturdyAudioVoxelGrid grid, int32_t x, int32_t y, int32_t z, uint32_t *out_material);
+/// Fills the box of voxels between two corners, both inclusive: `low[3]`, `high[3]`.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_voxel_grid_fill_box(SturdyAudioVoxelGrid grid, const int32_t *low, const int32_t *high, uint32_t material);
+/// Voxelizes a triangle mesh: every voxel a triangle touches gets `material`. `positions` is `vertex_count` x 3 floats, `indices` three per triangle.
+/// `transform` (column-major 4x4, may be null for identity) places the mesh in the world. With `keep_existing` voxels that already hold a material
+/// keep it. `out_added` (may be null) receives the number of voxels newly filled.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_voxel_grid_voxelize_mesh(SturdyAudioVoxelGrid grid, const float *positions, uint32_t vertex_count,
+                                                                              const uint32_t *indices, uint32_t index_count, uint32_t material,
+                                                                              const float *transform, SturdyBool keep_existing, uint64_t *out_added);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_voxel_grid_count(SturdyAudioVoxelGrid grid, uint64_t *out_count);
+/// The grid's bounds in meters (`low[3]`, `high[3]`); `STURDY_ERROR_NOT_AVAILABLE` when it is empty.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_voxel_grid_bounds(SturdyAudioVoxelGrid grid, float *low, float *high);
+/// Saves / loads a grid (a compact run-length coded form to ship with a level). `serialize` follows the usual size-query convention: a null buffer
+/// returns the size in `out_length`; a short buffer returns `STURDY_ERROR_BUFFER_TOO_SMALL`. `deserialize` refuses damaged data.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_voxel_grid_serialize(SturdyAudioVoxelGrid grid, uint8_t *buffer, size_t capacity, size_t *out_length);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_voxel_grid_deserialize(const uint8_t *bytes, size_t length, SturdyAudioVoxelGrid *out_grid);
+
+/// Builds the bounding-volume hierarchy over a grid's voxels (neighbours of one material merged into boxes). A snapshot: later edits to the grid do
+/// not change it.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_voxel_scene_build(SturdyAudioVoxelGrid grid, SturdyAudioVoxelScene *out_scene);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_voxel_scene_release(SturdyAudioVoxelScene scene);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_voxel_scene_box_count(SturdyAudioVoxelScene scene, uint64_t *out_boxes, uint64_t *out_voxels);
+
+typedef struct SturdyAudioRayHit {
+    float distance;
+    float normal[3];
+    uint32_t material;
+} SturdyAudioRayHit;
+
+/// Nearest surface along `direction` (unit) within `max_distance`. `out_hit` is filled only when `*out_hit_found` is set.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_voxel_scene_raycast(SturdyAudioVoxelScene scene, const float *origin, const float *direction,
+                                                                         float max_distance, SturdyBool *out_hit_found, SturdyAudioRayHit *out_hit);
+
+/// Makes the engine's audio world trace this scene for occlusion, directionality, propagation delay and bounces (default settings).
+/// Pass the scene and materials; the engine keeps its own references, so you may release your handles.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_enable_acoustics(SturdyEngine engine, SturdyAudioVoxelScene scene, SturdyAudioMaterials materials);
+/// Back to plain distance attenuation.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_disable_acoustics(SturdyEngine engine);
+
+typedef struct SturdyAudioReverbSettings {
+    uint32_t struct_size;
+    /// Rays traced per solve (noise falls with its square root): 5000 draft, 20000 clean.
+    uint32_t rays;
+    /// Safety limit on bounces per ray.
+    uint32_t max_bounces;
+    /// Length of the response and the longest path traced.
+    float max_seconds;
+    uint32_t sample_rate;
+    /// The listener is a sphere this big (meters).
+    float receiver_radius;
+    float speed_of_sound;
+    /// Reflections before this are individual arrivals; later energy is rendered from the energy-time curve.
+    float early_seconds;
+    /// Air absorption per band in dB per meter (zeros turn it off).
+    float air_absorption_db_per_meter[3];
+    uint32_t seed;
+    /// Worker threads (0: all but a couple of cores).
+    uint32_t threads;
+    /// Include the direct sound (offline solves only; the engine's reverb leaves it to the mixer).
+    SturdyBool include_direct;
+    /// 0 mono (omnidirectional pressure only), 1 first-order ambisonic (4 channels: W, Y, Z, X; SN3D).
+    uint8_t output;
+    uint16_t reserved;
+    /// For the engine's reverb: how far the listener may move (meters) before the room is solved again, how far in front of the listener the
+    /// response's source is placed (late reverberation is nearly the same everywhere), the shortest time between solves, and the crossfade time.
+    float listener_distance;
+    float source_offset;
+    float min_interval_seconds;
+    float fade_ms;
+} SturdyAudioReverbSettings;
+
+/// Fills `settings` with the defaults (and the right `struct_size`).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_reverb_settings_init(SturdyAudioReverbSettings *settings);
+
+/// What the room measured (ISO 3382 style, from the energy-time curve). A band's RT60 is 0 when the response ends before it falls far enough.
+typedef struct SturdyAudioRoomParameters {
+    float rt60[3];
+    float rt60_broadband;
+    float early_decay_time;
+    float clarity_c80_db;
+    float definition_d50;
+    float total_energy;
+    float mean_bounce_interval;
+} SturdyAudioRoomParameters;
+
+typedef struct SturdyAudioRoomInfo {
+    uint32_t channels;
+    uint32_t sample_rate;
+    uint64_t frames;
+    uint64_t early_arrivals;
+    uint64_t rays_traced;
+    uint64_t paths_to_listener;
+    double solve_seconds;
+    float direct_distance;
+    SturdyBool direct_visible;
+} SturdyAudioRoomInfo;
+
+typedef struct SturdyAudioReverbArrival {
+    float seconds;
+    float energy[3];
+    /// Unit vector from the listener toward where the sound comes from.
+    float direction[3];
+} SturdyAudioReverbArrival;
+
+/// Solves the room impulse response between a source and a listener position, off the audio thread (it blocks the caller for the solve: tens of
+/// milliseconds to a second). `settings` may be null for the defaults.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_room_solve(SturdyAudioVoxelScene scene, SturdyAudioMaterials materials, const float *source,
+                                                                const float *listener, const SturdyAudioReverbSettings *settings,
+                                                                SturdyAudioRoomResponse *out_response);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_room_response_release(SturdyAudioRoomResponse response);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_room_response_parameters(SturdyAudioRoomResponse response, SturdyAudioRoomParameters *out_parameters);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_room_response_info(SturdyAudioRoomResponse response, SturdyAudioRoomInfo *out_info);
+/// Copies up to `capacity_frames` interleaved frames of the response (`info.channels` per frame). `out_frames` receives the frames written; with a null
+/// `out` it receives the frames available.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_room_response_read(SturdyAudioRoomResponse response, float *out, uint64_t capacity_frames, uint64_t *out_frames);
+/// The response decoded to loudspeakers: `azimuths_degrees[i]` (positive to the left of forward), `elevations_degrees[i]` and `is_lfe[i]` describe speaker
+/// `i`. Needs a first-order ambisonic response. Same copy convention as `..._read` (`speaker_count` channels per frame).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_room_response_read_decoded(SturdyAudioRoomResponse response, const float *azimuths_degrees,
+                                                                                const float *elevations_degrees, const uint8_t *is_lfe,
+                                                                                uint32_t speaker_count, float *out, uint64_t capacity_frames,
+                                                                                uint64_t *out_frames);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_room_response_early(SturdyAudioRoomResponse response, SturdyAudioReverbArrival *out, uint64_t capacity,
+                                                                         uint64_t *out_count);
+/// The energy-time curve of one band (0..2): energy per millisecond relative to the direct sound at 1 m.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_room_response_energy_time(SturdyAudioRoomResponse response, uint32_t band, float *out, uint64_t capacity,
+                                                                               uint64_t *out_count);
+
+/// Puts a physical reverb on `bus`: a convolution reverb whose response is the room the listener stands in, solved in the background and refreshed
+/// as the listener moves. Send sounds to the bus (`aux_bus`) to hear it. The engine owns the reverb; the handle is for reading its measurements.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_reverb_attach(SturdyEngine engine, SturdyAudioBus bus, SturdyAudioVoxelScene scene,
+                                                                   SturdyAudioMaterials materials, const SturdyAudioReverbSettings *settings,
+                                                                   SturdyAudioPhysicalReverb *out_reverb);
+/// Replaces the geometry (the level changed); the room is solved again at the next frame.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_reverb_set_scene(SturdyAudioPhysicalReverb reverb, SturdyAudioVoxelScene scene);
+/// Ties the reverb to one sound source: the room is solved from `position` (3 floats) instead of from a point near the listener, and again whenever the
+/// source or the listener moves far enough. Attach one reverb per important source, each to its own bus that the source sends to, and call this every
+/// frame with the source's position; the cost is one convolution per source. Null `position` goes back to the shared, listener-centred response.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_reverb_set_source(SturdyAudioPhysicalReverb reverb, const float *position);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_reverb_parameters(SturdyAudioPhysicalReverb reverb, SturdyAudioRoomParameters *out_parameters,
+                                                                       uint64_t *out_solves, SturdyBool *out_solving);
+/// Stops updating the reverb (the effect stays on its bus with the last response) and drops the handle.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_reverb_release(SturdyEngine engine, SturdyAudioPhysicalReverb reverb);
+
+// ---- signal analysis -------------------------------------------------------------------------------------------------------------------------
+//
+// Fast spectral and musical analysis for visualizers and editors. All take mono float samples; windows and FFTs work at any length.
+
+/// Window types: 0 rectangular, 1 Hann, 2 Hamming, 3 Blackman, 4 Blackman-Harris, 5 Nuttall, 6 flat-top, 7 Kaiser, 8 Gaussian, 9 Tukey, 10 sine.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_window(uint32_t type, uint32_t size, SturdyBool periodic, float parameter, float *out);
+/// Real FFT of `n` (any length >= 2) samples to `n / 2 + 1` bins in `re` / `im` (unscaled), and back (scaled: the round trip is exact).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_fft_real(const float *input, uint32_t n, float *re, float *im);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_ifft_real(const float *re, const float *im, uint32_t n, float *out);
+
+typedef struct SturdyAudioStftOptions {
+    uint32_t struct_size;
+    uint32_t window_size;
+    uint32_t hop;
+    /// 0: `window_size`; larger zero-pads each frame.
+    uint32_t fft_size;
+    uint32_t window_type;
+    SturdyBool center;
+} SturdyAudioStftOptions;
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_stft_options_init(SturdyAudioStftOptions *options);
+
+/// Magnitude spectrogram (a full-scale sine reads about 1 at its bin): `frames * bins` floats, frame-major, into `out` (null to just learn the sizes).
+/// `out_frames` and `out_bins` receive the dimensions; `capacity` is the length of `out` in floats (`STURDY_ERROR_BUFFER_TOO_SMALL` when short).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_spectrogram(const float *samples, uint64_t count, uint32_t sample_rate, const SturdyAudioStftOptions *options,
+                                                                 float *out, uint64_t capacity, uint32_t *out_frames, uint32_t *out_bins);
+
+typedef struct SturdyAudioSpectralFeatures {
+    float centroid_hz;
+    float spread_hz;
+    float rolloff_hz;
+    float flatness;
+    float flux;
+    float crest;
+    float slope;
+    float energy;
+} SturdyAudioSpectralFeatures;
+/// Features of one magnitude spectrum (`fft_size / 2 + 1` bins). `previous` (same size, may be null) is the frame before, for the flux.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_spectral_features(const float *magnitudes, uint32_t bins, uint32_t fft_size, uint32_t sample_rate,
+                                                                       const float *previous, SturdyAudioSpectralFeatures *out_features);
+
+/// YIN fundamental frequency of one frame (a few periods of the lowest pitch wanted). Frequency 0 means no clear pitch.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_estimate_pitch(const float *samples, uint64_t count, uint32_t sample_rate, float min_hz, float max_hz,
+                                                                    float threshold, float *out_frequency_hz, float *out_confidence);
+/// Onset times in seconds. Same copy convention as the other lists: `out_count` receives how many there are; at most `capacity` are written.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_detect_onsets(const float *samples, uint64_t count, uint32_t sample_rate, double *out, uint64_t capacity,
+                                                                   uint64_t *out_count);
+/// Tempo in beats per minute between `min_bpm` and `max_bpm`, with a confidence 0..1.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_estimate_tempo(const float *samples, uint64_t count, uint32_t sample_rate, double min_bpm, double max_bpm,
+                                                                    double *out_bpm, float *out_confidence);
+/// Beat times in seconds for a tempo (0: estimate it first).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_track_beats(const float *samples, uint64_t count, uint32_t sample_rate, double bpm, double *out,
+                                                                 uint64_t capacity, uint64_t *out_count);
+/// How much later `b` is than `a` (negative: earlier), by GCC-PHAT: for microphone arrays, echo and latency measurement. `max_delay_seconds` 0 searches all.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_estimate_delay(const float *a, uint64_t a_count, const float *b, uint64_t b_count, uint32_t sample_rate,
+                                                                    double max_delay_seconds, double *out_seconds, float *out_peak);
+
+/// A live visualizer: push audio as it arrives, read smoothed log-spaced bars with peak hold.
+typedef struct SturdyAudioSpectrum { uint64_t token; } SturdyAudioSpectrum;
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_spectrum_create(uint32_t fft_size, uint32_t hop, uint32_t sample_rate, uint32_t window_type,
+                                                                     SturdyAudioSpectrum *out_spectrum);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_spectrum_release(SturdyAudioSpectrum spectrum);
+/// Adds mono samples; `out_spectra` (may be null) receives how many new spectra were computed.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_spectrum_push(SturdyAudioSpectrum spectrum, const float *samples, uint64_t count, uint32_t *out_spectra);
+/// `count` bars between `low_hz` and `high_hz`, each 0..1 on a decibel scale from `floor_db` to 0; `peaks` (may be null) receives the held peak markers.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_spectrum_bars(SturdyAudioSpectrum spectrum, uint32_t count, float low_hz, float high_hz, float floor_db,
+                                                                   float *levels, float *peaks);
+/// The latest magnitude spectrum (`fft_size / 2 + 1` bins), and its features.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_spectrum_magnitudes(SturdyAudioSpectrum spectrum, float *out, uint32_t capacity, uint32_t *out_bins);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_spectrum_features(SturdyAudioSpectrum spectrum, SturdyAudioSpectralFeatures *out_features);
+
+// ---- files, encoding, recording, loudness, editing and the network -------------------------------------------------------------------------
+//
+// The rest of the audio package, with no gaps: reading any file's properties, writing any supported format (a streaming encoder, a whole-sound
+// save, file-to-file transcoding), recording a microphone or a stream to a file, loudness measurement (EBU R128), the sound editing operations,
+// waveform summaries, noise reduction, and audio over the network (RTP: PCM or Opus, any channel count; a receiver is a stream you can play).
+// Everything here works on a standalone audio system or on the engine's, and on no audio system at all where it does not need one.
+
+typedef struct SturdyAudioEncoder { uint64_t token; } SturdyAudioEncoder;
+typedef struct SturdyAudioRecorder { uint64_t token; } SturdyAudioRecorder;
+typedef struct SturdyAudioLoudnessMeter { uint64_t token; } SturdyAudioLoudnessMeter;
+typedef struct SturdyAudioRtpSender { uint64_t token; } SturdyAudioRtpSender;
+typedef struct SturdyAudioRtpReceiver { uint64_t token; } SturdyAudioRtpReceiver;
+typedef struct SturdyAudioNetworkSink { uint64_t token; } SturdyAudioNetworkSink;
+
+typedef enum SturdyAudioFormat {
+    STURDY_AUDIO_FORMAT_WAV = 0,      ///< RIFF/WAVE (RF64 beyond 4 GB), any channel count
+    STURDY_AUDIO_FORMAT_WAVE64 = 1,
+    STURDY_AUDIO_FORMAT_AIFF = 2,
+    STURDY_AUDIO_FORMAT_FLAC = 3,
+    STURDY_AUDIO_FORMAT_OGG_VORBIS = 4,
+    STURDY_AUDIO_FORMAT_OPUS = 5,
+    STURDY_AUDIO_FORMAT_MP3 = 6,      ///< needs libmp3lame at run time (looked up by name, never linked) or an OS encoder
+    STURDY_AUDIO_FORMAT_AAC = 7,      ///< through the operating system's encoder only
+    STURDY_AUDIO_FORMAT_ALAC = 8,     ///< Apple Lossless in M4A
+    STURDY_AUDIO_FORMAT_RAW_PCM = 9,
+    STURDY_AUDIO_FORMAT_FORCE_32_BIT = 0x7fffffff
+} SturdyAudioFormat;
+
+typedef enum SturdyAudioSampleFormat {
+    STURDY_AUDIO_SAMPLE_U8 = 0,
+    STURDY_AUDIO_SAMPLE_I16 = 1,
+    STURDY_AUDIO_SAMPLE_I24 = 2,
+    STURDY_AUDIO_SAMPLE_I32 = 3,
+    STURDY_AUDIO_SAMPLE_F32 = 4,
+    STURDY_AUDIO_SAMPLE_F64 = 5,
+    STURDY_AUDIO_SAMPLE_FORCE_32_BIT = 0x7fffffff
+} SturdyAudioSampleFormat;
+
+typedef struct SturdyAudioEncodeOptions {
+    /// Set to `sizeof(SturdyAudioEncodeOptions)`.
+    uint32_t struct_size;
+    SturdyAudioFormat format;
+    /// How PCM is stored (WAV, AIFF, Wave64, raw) and the depth of FLAC and ALAC input.
+    SturdyAudioSampleFormat sample_format;
+    /// Triangular dither when reducing to 16 bits or fewer.
+    SturdyBool dither;
+    SturdyBool variable_bitrate;
+    /// Target average bitrate in bits per second; 0 lets the codec choose from `quality`.
+    uint32_t bitrate_bps;
+    /// 0..1, higher is better; negative means unset.
+    float quality;
+    /// FLAC effort 0 (fastest) to 8 (smallest).
+    uint32_t flac_compression;
+    /// Opus: 0 music, 1 speech, 2 lowest delay; complexity 0..10; frame length in ms (2.5, 5, 10, 20, 40, 60).
+    uint32_t opus_application;
+    uint32_t opus_complexity;
+    float opus_frame_ms;
+    /// Resample / remix on the way in (0 keeps the source's).
+    uint32_t sample_rate;
+    uint32_t channels;
+    /// Linear gain applied before encoding.
+    float gain;
+    /// Metadata: `tag_count` keys and values ("title", "artist", "album", "comment", "date", "genre", "track"); may be null with a count of 0.
+    const char *const *tag_keys;
+    const char *const *tag_values;
+    uint32_t tag_count;
+} SturdyAudioEncodeOptions;
+
+/// Defaults: WAV, 16-bit with dither, nothing converted.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_encode_options_init(SturdyAudioEncodeOptions *options);
+/// The formats this build can write and read: `{"encoders":[{"format":3,"name":"FLAC","extension":".flac"}...],"decoder_extensions":[...]}`.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_formats_json(char *buffer, size_t capacity, size_t *out_length);
+/// What a file is, without decoding it: codec, channels, sample rate, length, layout, tags, markers and loop region, as JSON.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_probe_json(const char *path, char *buffer, size_t capacity, size_t *out_length);
+/// Converts a file to another format in constant memory, whatever its length. Tags, markers and the loop region of the source are carried over unless
+/// the options carry tags.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_transcode(const char *input_path, const char *output_path, const SturdyAudioEncodeOptions *options);
+/// Writes a loaded or created sound to a file.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_sound_save(SturdySound sound, const char *path, const SturdyAudioEncodeOptions *options);
+
+/// A streaming encoder: write blocks of interleaved float frames as they arrive, finish at the end.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_encoder_open(const char *path, uint32_t channels, uint32_t sample_rate, const SturdyAudioEncodeOptions *options,
+                                                                  SturdyAudioEncoder *out_encoder);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_encoder_write(SturdyAudioEncoder encoder, const float *interleaved, uint64_t frames);
+/// Finishes and closes the file (headers patched, moved into place). The handle is spent; release it.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_encoder_finish(SturdyAudioEncoder encoder);
+/// Frees the encoder; one that was not finished abandons its file.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_encoder_release(SturdyAudioEncoder encoder);
+
+/// Records a microphone, or a stream you feed, to a file on a worker thread, in any format and channel count. The recorder keeps taking audio until
+/// stopped. `..._start_stream` records what is pushed into a stream (use it for decoded call audio or a bus tap).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_recorder_start_capture(SturdyAudioCapture capture, const char *path, const SturdyAudioEncodeOptions *options,
+                                                                            SturdyAudioRecorder *out_recorder);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_recorder_start_stream(SturdyAudioStream stream, const char *path, const SturdyAudioEncodeOptions *options,
+                                                                           SturdyAudioRecorder *out_recorder);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_recorder_pause(SturdyAudioRecorder recorder, SturdyBool paused);
+/// Writes what is buffered and finishes the file. Returns the encoder's error if the recording failed.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_recorder_stop(SturdyAudioRecorder recorder);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_recorder_status(SturdyAudioRecorder recorder, uint64_t *out_frames, double *out_seconds, SturdyBool *out_failed);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_recorder_describe_json(SturdyAudioRecorder recorder, char *buffer, size_t capacity, size_t *out_length);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_recorder_release(SturdyAudioRecorder recorder);
+
+/// A sound from samples you have (interleaved float frames), its properties, and a copy of its samples.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_sound_create(uint32_t channels, uint32_t sample_rate, const float *interleaved, uint64_t frames, SturdySound *out_sound);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_sound_info(SturdySound sound, uint32_t *out_channels, uint32_t *out_sample_rate, uint64_t *out_frames);
+/// Copies `frames` frames starting at `start_frame` (fewer at the end; `out_frames` says how many). A null `out` only reports how many would be copied.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_sound_read(SturdySound sound, uint64_t start_frame, float *out, uint64_t frames, uint64_t *out_frames);
+
+/// Loudness per ITU-R BS.1770 / EBU R128 (K-weighted, gated), in LUFS; peaks in dBFS (true peak is 4x oversampled).
+typedef struct SturdyAudioLoudness {
+    double integrated;
+    double momentary_max;
+    double short_term_max;
+    double range;
+    double sample_peak_db;
+    double true_peak_db;
+} SturdyAudioLoudness;
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_sound_loudness(SturdySound sound, SturdyAudioLoudness *out_loudness);
+/// A streaming meter: feed interleaved blocks as they arrive, read results any time (`true_peak_db` is only filled by `sturdy_sound_loudness`).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_loudness_meter_create(uint32_t channels, uint32_t sample_rate, SturdyAudioLoudnessMeter *out_meter);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_loudness_meter_process(SturdyAudioLoudnessMeter meter, const float *interleaved, uint64_t frames);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_loudness_meter_read(SturdyAudioLoudnessMeter meter, double *out_momentary, double *out_short_term,
+                                                                         SturdyAudioLoudness *out_result);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_loudness_meter_reset(SturdyAudioLoudnessMeter meter);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_loudness_meter_release(SturdyAudioLoudnessMeter meter);
+
+/// What one column of a waveform view shows: the lowest and highest sample and the RMS level.
+typedef struct SturdyAudioPeak {
+    float min;
+    float max;
+    float rms;
+} SturdyAudioPeak;
+/// `columns` equal slices of frames [start_frame, end_frame) of one channel (`channel` 0xFFFFFFFF merges all channels) into `out`.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_sound_peaks(SturdySound sound, uint64_t start_frame, uint64_t end_frame, uint32_t columns, uint32_t channel,
+                                                           SturdyAudioPeak *out);
+
+/// Editing operations on a sound; each makes a new sound and leaves the original alone. `a` and `b` are the operation's numbers:
+typedef enum SturdyAudioEditOp {
+    STURDY_AUDIO_EDIT_SLICE = 0,          ///< keep seconds [a, b)
+    STURDY_AUDIO_EDIT_REMOVE = 1,         ///< cut seconds [a, b) out
+    STURDY_AUDIO_EDIT_REVERSE = 2,
+    STURDY_AUDIO_EDIT_GAIN_DB = 3,        ///< a decibels
+    STURDY_AUDIO_EDIT_FADE_IN = 4,        ///< over a seconds
+    STURDY_AUDIO_EDIT_FADE_OUT = 5,       ///< over a seconds
+    STURDY_AUDIO_EDIT_NORMALIZE_PEAK = 6, ///< to a dBFS
+    STURDY_AUDIO_EDIT_NORMALIZE_LUFS = 7, ///< to a LUFS (b: ceiling dBFS, 0 means -1)
+    STURDY_AUDIO_EDIT_REMOVE_DC = 8,
+    STURDY_AUDIO_EDIT_TRIM_SILENCE = 9,   ///< below a dBFS (0 means -60), keeping b milliseconds (0 means 10)
+    STURDY_AUDIO_EDIT_CONVERT_CHANNELS = 10, ///< to a channels
+    STURDY_AUDIO_EDIT_CONVERT_RATE = 11,  ///< to a hertz
+    STURDY_AUDIO_EDIT_CHANGE_SPEED = 12,  ///< by factor a (pitch follows)
+    STURDY_AUDIO_EDIT_TIME_STRETCH = 13,  ///< to a times the length, keeping the pitch
+    STURDY_AUDIO_EDIT_PITCH_SHIFT = 14,   ///< by a semitones, keeping the length
+    STURDY_AUDIO_EDIT_PAN = 15,           ///< balance a in -1..1
+    STURDY_AUDIO_EDIT_REPEAT = 16,        ///< a times
+    STURDY_AUDIO_EDIT_MID_SIDE_ENCODE = 17,
+    STURDY_AUDIO_EDIT_MID_SIDE_DECODE = 18,
+    STURDY_AUDIO_EDIT_QUANTIZE = 19,      ///< to a bits (with dither when b is non-zero)
+    STURDY_AUDIO_EDIT_FORCE_32_BIT = 0x7fffffff
+} SturdyAudioEditOp;
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_sound_edit(SturdySound sound, SturdyAudioEditOp operation, double a, double b, SturdySound *out_sound);
+/// `a` with `b` mixed in starting `offset_seconds` in, each with its own linear gain.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_sound_mix(SturdySound a, SturdySound b, double offset_seconds, float gain_a, float gain_b, SturdySound *out_sound);
+/// The sounds one after another with an equal-power crossfade of `crossfade_seconds` between them (0 for none).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_sound_concat(const SturdySound *sounds, uint32_t count, double crossfade_seconds, SturdySound *out_sound);
+/// Spectral noise reduction. The noise floor is measured from seconds [noise_start, noise_end) of the sound when that range is non-empty (a stretch that
+/// holds only the noise), otherwise tracked automatically. `reduction_db` is how far the noise is pushed down.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_sound_reduce_noise(SturdySound sound, double noise_start_seconds, double noise_end_seconds, float reduction_db,
+                                                                  SturdySound *out_sound);
+
+/// A stream on the network (RTP, RFC 3550): PCM (16 or 24 bit, big endian, any channel count, AES67-style) or Opus (mono to 255 channels).
+typedef enum SturdyAudioRtpCodec {
+    STURDY_AUDIO_RTP_PCM16 = 0,
+    STURDY_AUDIO_RTP_PCM24 = 1,
+    STURDY_AUDIO_RTP_OPUS = 2,
+    STURDY_AUDIO_RTP_FORCE_32_BIT = 0x7fffffff
+} SturdyAudioRtpCodec;
+typedef struct SturdyAudioRtpStream {
+    uint32_t struct_size;
+    SturdyAudioRtpCodec codec;
+    uint32_t sample_rate;
+    uint32_t channels;
+    uint32_t payload_type;
+    /// Packet duration in ms for PCM (1 by default, as AES67 does).
+    float packet_ms;
+    uint32_t opus_bitrate_bps;
+    float opus_frame_ms;
+    /// 0 music, 1 speech, 2 lowest delay.
+    uint32_t opus_application;
+    /// Session name carried in the SDP; may be null.
+    const char *name;
+} SturdyAudioRtpStream;
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_rtp_stream_init(SturdyAudioRtpStream *stream);
+
+typedef struct SturdyAudioRtpStats {
+    uint64_t packets;           ///< sent, or received
+    uint64_t bytes;             ///< sent (0 for a receiver)
+    uint64_t packets_lost;      ///< receiver: never arrived in time; sender: lost according to the peer's reports
+    uint64_t packets_late;
+    uint64_t packets_duplicate;
+    uint64_t packets_reordered;
+    uint64_t packets_invalid;
+    uint64_t concealed_frames;
+    double jitter_ms;
+    double round_trip_ms;       ///< sender: from the peer's receiver reports (0 until one arrives)
+    float fraction_lost;        ///< sender: of the interval before the latest report
+    uint64_t reports;           ///< RTCP reports heard from the other side
+} SturdyAudioRtpStats;
+
+/// Sends audio to `host:port` as it is written (a microphone, the engine's output, a file). `local_port` 0 picks one; `paced` holds writes back to the
+/// stream's natural rate (for sending a file faster than real time).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_rtp_sender_create(const char *host, uint16_t port, const SturdyAudioRtpStream *stream, uint16_t local_port,
+                                                                       SturdyBool paced, SturdyAudioRtpSender *out_sender);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_rtp_sender_write(SturdyAudioRtpSender sender, const float *interleaved, uint64_t frames);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_rtp_sender_flush(SturdyAudioRtpSender sender);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_rtp_sender_stats(SturdyAudioRtpSender sender, SturdyAudioRtpStats *out_stats);
+/// The session description a receiver needs to join this stream.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_rtp_sender_sdp(SturdyAudioRtpSender sender, char *buffer, size_t capacity, size_t *out_length);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_rtp_sender_describe_json(SturdyAudioRtpSender sender, char *buffer, size_t capacity, size_t *out_length);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_rtp_sender_release(SturdyAudioRtpSender sender);
+
+/// Receives a stream on a worker thread: packets are reordered inside `jitter_ms`, lost ones concealed (silence for PCM, the codec's own for Opus), and the
+/// audio appears in a stream you play like any other (`sturdy_audio_rtp_receiver_stream` + `sturdy_audio_stream_play`). `port` 0 picks one;
+/// `bind_address` may be null for all interfaces; `multicast_group` (may be null) joins a group. `engine_rate` is the rate the stream is delivered at.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_rtp_receiver_create(const char *bind_address, uint16_t port, const char *multicast_group, const SturdyAudioRtpStream *stream,
+                                                                         uint32_t engine_rate, float jitter_ms, float cushion_ms, SturdyAudioRtpReceiver *out_receiver);
+/// The received audio as a stream handle (shared with the receiver; release it independently).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_rtp_receiver_stream(SturdyAudioRtpReceiver receiver, SturdyAudioStream *out_stream);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_rtp_receiver_port(SturdyAudioRtpReceiver receiver, uint16_t *out_port);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_rtp_receiver_stats(SturdyAudioRtpReceiver receiver, SturdyAudioRtpStats *out_stats);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_rtp_receiver_describe_json(SturdyAudioRtpReceiver receiver, char *buffer, size_t capacity, size_t *out_length);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_rtp_receiver_release(SturdyAudioRtpReceiver receiver);
+
+/// Sends one of the engine's outputs (the layout you gave it: stereo, 5.1, 7.1.4, ...) onto the network as it is produced. Create the system with a
+/// second output (`SturdyAudioSystemOptions`) for this: the primary output belongs to the device, secondary outputs follow it.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_network_sink_start(SturdyEngine engine, uint32_t output, const char *host, uint16_t port, const SturdyAudioRtpStream *stream,
+                                                                        SturdyAudioNetworkSink *out_sink);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_network_sink_sdp(SturdyAudioNetworkSink sink, char *buffer, size_t capacity, size_t *out_length);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_network_sink_describe_json(SturdyAudioNetworkSink sink, char *buffer, size_t capacity, size_t *out_length);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_network_sink_stop(SturdyAudioNetworkSink sink);
+
+/// The playback devices of an audio system (backend name, device count, latency, whether it fell back to silence), as JSON.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_device_describe_json(SturdyEngine engine, char *buffer, size_t capacity, size_t *out_length);
+
+/// How the raytraced acoustics behave (all of `RaycastAcousticsSettings`). Get the defaults with `sturdy_audio_acoustics_settings_init`, change what you
+/// want, and apply with `sturdy_audio_acoustics_configure` (needs acoustics enabled with `sturdy_audio_enable_acoustics`).
+typedef struct SturdyAudioAcousticsSettings {
+    uint32_t struct_size;
+    float max_distance;
+    // Muffling (occlusion).
+    SturdyBool muffling_enabled;
+    float muffling_strength;
+    float muffling_min_cutoff_hz;
+    float muffling_max_cutoff_hz;
+    uint32_t occlusion_rays;
+    uint32_t diffraction_probes;
+    // Directionality (sound arrives from where it last bounced).
+    SturdyBool directionality_enabled;
+    float directionality_bounce_blend;
+    // Propagation delay.
+    SturdyBool propagation_enabled;
+    float speed_of_sound;
+    float delay_scale;
+    float max_delay_seconds;
+    // Material bounces.
+    SturdyBool bounces_enabled;
+    uint32_t bounce_rays;
+    uint32_t max_bounces;
+    float bounce_gain;
+    SturdyBool specular_paths;
+    // The algorithmic room estimate that drives `sturdy_audio_enable_acoustics`'s reverb send (a physical reverb replaces it).
+    SturdyBool reverb_enabled;
+    uint32_t room_rays;
+    float rt60_scale;
+    float send_scale;
+    // Doppler: 0 off, 1 pitch (resampling), 2 delay (the changing propagation delay bends the pitch).
+    uint32_t doppler_mode;
+    float doppler_factor;
+} SturdyAudioAcousticsSettings;
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_acoustics_settings_init(SturdyAudioAcousticsSettings *settings);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_acoustics_configure(SturdyEngine engine, const SturdyAudioAcousticsSettings *settings);
 
 // ---------------------------------------------------------------------------------------------
 // Model import, animation and animation graphs

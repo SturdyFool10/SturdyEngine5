@@ -10,6 +10,7 @@
 #include <ALACDecoder.h>
 #endif
 
+#include <Audio/AlacChannels.hpp>
 #include <Audio/Channels.hpp>
 
 #include <algorithm>
@@ -25,26 +26,9 @@ namespace SFT::Audio {
 
         u32 be32(const u8 *p) { return (u32{p[0]} << 24) | (u32{p[1]} << 16) | (u32{p[2]} << 8) | u32{p[3]}; }
 
-        struct ChannelMap {
-            u32 wave_mask = 0;
-            std::array<u8, 8> destination{}; // where ALAC channel i lands in WAVE order
-        };
-
-        // ALAC stores channels in Apple's layout order (C L R ..., see ALACAudioTypes.h); the engine's order for a layout
-        // follows WAVE_FORMAT_EXTENSIBLE (FL FR FC LFE BL BR ...), so decoded channels are permuted into that.
-        std::optional<ChannelMap> channel_map(u32 channels) {
-            switch (channels) {
-            case 1: return ChannelMap{0x4, {0}};
-            case 2: return ChannelMap{0x3, {0, 1}};
-            case 3: return ChannelMap{0x7, {2, 0, 1}};                  // C L R
-            case 4: return ChannelMap{0x107, {2, 0, 1, 3}};             // C L R Cs
-            case 5: return ChannelMap{0x37, {2, 0, 1, 3, 4}};           // C L R Ls Rs
-            case 6: return ChannelMap{0x3F, {2, 0, 1, 4, 5, 3}};        // C L R Ls Rs LFE
-            case 7: return ChannelMap{0x13F, {2, 0, 1, 4, 5, 6, 3}};    // C L R Ls Rs Cs LFE
-            case 8: return ChannelMap{0xFF, {2, 6, 7, 0, 1, 4, 5, 3}};  // C Lc Rc L R Ls Rs LFE
-            default: return std::nullopt;
-            }
-        }
+        // Decoded channels are permuted from ALAC's layout order into the engine's WAVE order (see AlacChannels.hpp).
+        using ChannelMap = detail::AlacChannelMap;
+        std::optional<ChannelMap> channel_map(u32 channels) { return detail::alac_channel_map(channels); }
 
         struct IndexedPacket {
             std::span<const std::byte> data;

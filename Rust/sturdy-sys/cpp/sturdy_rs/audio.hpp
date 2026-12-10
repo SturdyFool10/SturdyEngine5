@@ -16,6 +16,7 @@
 #include <Audio/Graph.hpp>
 #include <Audio/Mixer.hpp>
 #include <Audio/Source.hpp>
+#include <Engine/EcsAudio.hpp>
 
 namespace sturdy_rs::audio {
 
@@ -23,11 +24,12 @@ namespace sturdy_rs::audio {
     struct StreamStatsDesc;
     struct PlayDesc;
 
-    /// The engine and the device driving it. Declared in this order so the device (which calls into the engine from its own
-    /// thread) is stopped before the engine goes away.
+    /// The audio system: the very same `AudioWorld` the engine and the C ABI run (mixer, device, sound manager, acoustics driver, physical
+    /// reverbs), with no entities behind it. `engine` and `sink` are views into it. The world stops its device before the engine goes away.
     struct SystemBox {
-        std::unique_ptr<SFT::Audio::AudioEngine> engine;
-        std::unique_ptr<SFT::Audio::DeviceSink> sink;
+        std::unique_ptr<SFT::Engine::AudioWorld> world;
+        SFT::Audio::AudioEngine *engine = nullptr;
+        const SFT::Audio::DeviceSink *sink = nullptr;
         SFT::u32 sample_rate = 48000;
         SFT::u32 block_frames = 256;
         /// Channels of each output, in order.
@@ -100,6 +102,7 @@ namespace sturdy_rs::audio {
     void voice_set_position(const SystemBox &system, std::uint64_t voice, std::array<float, 3> position, std::array<float, 3> velocity);
     void voice_set_paused(const SystemBox &system, std::uint64_t voice, bool paused);
     void set_listener(const SystemBox &system, std::array<float, 3> position, std::array<float, 4> rotation, std::array<float, 3> velocity);
+    void system_update(const SystemBox &system, float delta_seconds, std::array<float, 3> position, std::array<float, 4> rotation);
 
     // ---- nodes, graphs, game parameters ----------------------------------------------------------------------------------------
 

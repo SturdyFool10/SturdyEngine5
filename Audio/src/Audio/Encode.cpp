@@ -84,6 +84,7 @@ namespace SFT::Audio {
         registry.add(make_vorbis_encoder());
         registry.add(make_opus_encoder());
         registry.add(make_mp3_encoder());
+        registry.add(make_alac_encoder()); // the OS's own encoder, registered below where there is one, replaces it
         registry.add(make_platform_aac_encoder());
         registry.add(make_platform_alac_encoder());
         return registry;

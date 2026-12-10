@@ -2810,6 +2810,17 @@ namespace SFT::Audio {
         return ids;
     }
 
+    void AudioEngine::spatial_voices(std::vector<SpatialVoice> &out) const {
+        out.clear();
+        for (usize slot = 0; slot < impl_->status_owner.size(); ++slot) {
+            if (impl_->status_owner[slot] == 0 || !impl_->status_by_slot[slot] || !impl_->voice_shadow[slot]) continue;
+            const VoiceShadow &shadow = *impl_->voice_shadow[slot];
+            if (!shadow.spatial || !shadow.use_acoustics || shadow.space != SourceSpace::World) continue;
+            if (impl_->status_by_slot[slot]->state() == VoiceStatus::State::Finished) continue;
+            out.push_back({impl_->status_owner[slot], shadow.position, shadow.velocity});
+        }
+    }
+
     std::optional<VoiceInfo> AudioEngine::describe_voice(VoiceId voice) const {
         const u32 slot = voice & kVoiceSlotMask;
         if (slot >= impl_->status_owner.size() || impl_->status_owner[slot] != voice || !impl_->status_by_slot[slot] || !impl_->voice_shadow[slot]) {

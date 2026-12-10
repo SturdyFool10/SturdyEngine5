@@ -13,7 +13,7 @@ import glob
 import os
 import sys
 
-ABI_VERSION = (0, 53)
+ABI_VERSION = (0, 54)
 """The ABI version this binding was generated from; `load()` refuses a library that cannot satisfy it."""
 
 
@@ -101,6 +101,43 @@ class SturdyAudioCurveShape(enum.IntEnum):
     STURDY_AUDIO_CURVE_LOGARITHMIC = 3
     STURDY_AUDIO_CURVE_FORCE_32_BIT = 2147483647
 
+class SturdyAudioEditOp(enum.IntEnum):
+    """Editing operations on a sound; each makes a new sound and leaves the original alone. `a` and `b` are the operation's numbers:"""
+    STURDY_AUDIO_EDIT_SLICE = 0
+    STURDY_AUDIO_EDIT_REMOVE = 1
+    STURDY_AUDIO_EDIT_REVERSE = 2
+    STURDY_AUDIO_EDIT_GAIN_DB = 3
+    STURDY_AUDIO_EDIT_FADE_IN = 4
+    STURDY_AUDIO_EDIT_FADE_OUT = 5
+    STURDY_AUDIO_EDIT_NORMALIZE_PEAK = 6
+    STURDY_AUDIO_EDIT_NORMALIZE_LUFS = 7
+    STURDY_AUDIO_EDIT_REMOVE_DC = 8
+    STURDY_AUDIO_EDIT_TRIM_SILENCE = 9
+    STURDY_AUDIO_EDIT_CONVERT_CHANNELS = 10
+    STURDY_AUDIO_EDIT_CONVERT_RATE = 11
+    STURDY_AUDIO_EDIT_CHANGE_SPEED = 12
+    STURDY_AUDIO_EDIT_TIME_STRETCH = 13
+    STURDY_AUDIO_EDIT_PITCH_SHIFT = 14
+    STURDY_AUDIO_EDIT_PAN = 15
+    STURDY_AUDIO_EDIT_REPEAT = 16
+    STURDY_AUDIO_EDIT_MID_SIDE_ENCODE = 17
+    STURDY_AUDIO_EDIT_MID_SIDE_DECODE = 18
+    STURDY_AUDIO_EDIT_QUANTIZE = 19
+    STURDY_AUDIO_EDIT_FORCE_32_BIT = 2147483647
+
+class SturdyAudioFormat(enum.IntEnum):
+    STURDY_AUDIO_FORMAT_WAV = 0
+    STURDY_AUDIO_FORMAT_WAVE64 = 1
+    STURDY_AUDIO_FORMAT_AIFF = 2
+    STURDY_AUDIO_FORMAT_FLAC = 3
+    STURDY_AUDIO_FORMAT_OGG_VORBIS = 4
+    STURDY_AUDIO_FORMAT_OPUS = 5
+    STURDY_AUDIO_FORMAT_MP3 = 6
+    STURDY_AUDIO_FORMAT_AAC = 7
+    STURDY_AUDIO_FORMAT_ALAC = 8
+    STURDY_AUDIO_FORMAT_RAW_PCM = 9
+    STURDY_AUDIO_FORMAT_FORCE_32_BIT = 2147483647
+
 class SturdyAudioInfoKind(enum.IntEnum):
     STURDY_AUDIO_INFO_ENGINE = 0
     STURDY_AUDIO_INFO_OUTPUT = 1
@@ -118,12 +155,29 @@ class SturdyAudioLayout(enum.IntEnum):
     STURDY_AUDIO_LAYOUT_9_1_6 = 6
     STURDY_AUDIO_LAYOUT_22_2 = 7
     STURDY_AUDIO_LAYOUT_CHANNEL_COUNT = 8
+    STURDY_AUDIO_LAYOUT_BINAURAL = 9
     STURDY_AUDIO_LAYOUT_FORCE_32_BIT = 2147483647
 
 class SturdyAudioListKind(enum.IntEnum):
     STURDY_AUDIO_LIST_BUSES = 0
     STURDY_AUDIO_LIST_VOICES = 1
     STURDY_AUDIO_LIST_FORCE_32_BIT = 2147483647
+
+class SturdyAudioRtpCodec(enum.IntEnum):
+    """A stream on the network (RTP, RFC 3550): PCM (16 or 24 bit, big endian, any channel count, AES67-style) or Opus (mono to 255 channels)."""
+    STURDY_AUDIO_RTP_PCM16 = 0
+    STURDY_AUDIO_RTP_PCM24 = 1
+    STURDY_AUDIO_RTP_OPUS = 2
+    STURDY_AUDIO_RTP_FORCE_32_BIT = 2147483647
+
+class SturdyAudioSampleFormat(enum.IntEnum):
+    STURDY_AUDIO_SAMPLE_U8 = 0
+    STURDY_AUDIO_SAMPLE_I16 = 1
+    STURDY_AUDIO_SAMPLE_I24 = 2
+    STURDY_AUDIO_SAMPLE_I32 = 3
+    STURDY_AUDIO_SAMPLE_F32 = 4
+    STURDY_AUDIO_SAMPLE_F64 = 5
+    STURDY_AUDIO_SAMPLE_FORCE_32_BIT = 2147483647
 
 class SturdyAudioStreamLayout(enum.IntEnum):
     """What the channels of a stream are. A stream is a stream: a voice call, a music service and a decoder all create one the same way. The engine mixes it onto whatever the output is (mono, stereo, 5.1, 7.1, headphones, spatial) by these roles."""
@@ -1632,6 +1686,8 @@ class SturdyAsyncObject(ctypes.Structure):
     """A long-lived object (connection, listener, server, file, ...). Owned until `sturdy_object_release`, which closes it."""
 class SturdyAsyncOp(ctypes.Structure):
     """A pending or finished operation. Owned until `sturdy_op_release`."""
+class SturdyAudioAcousticsSettings(ctypes.Structure):
+    """How the raytraced acoustics behave (all of `RaycastAcousticsSettings`). Get the defaults with `sturdy_audio_acoustics_settings_init`, change what you want, and apply with `sturdy_audio_acoustics_configure` (needs acoustics enabled with `sturdy_audio_enable_acoustics`)."""
 class SturdyAudioBus(ctypes.Structure):
     """A mix bus: voices sent to it share its volume, mute, effects and meter, and it feeds its parent (ultimately its output's master). Typical use: one bus per call participant, one for music, one for effects. Buses live as long as the engine."""
 class SturdyAudioCapture(ctypes.Structure):
@@ -1644,11 +1700,49 @@ class SturdyAudioEffect(ctypes.Structure):
     pass
 class SturdyAudioEffectCallbacks(ctypes.Structure):
     pass
+class SturdyAudioEncodeOptions(ctypes.Structure):
+    pass
+class SturdyAudioEncoder(ctypes.Structure):
+    pass
 class SturdyAudioGraph(ctypes.Structure):
+    pass
+class SturdyAudioLoudness(ctypes.Structure):
+    """Loudness per ITU-R BS.1770 / EBU R128 (K-weighted, gated), in LUFS; peaks in dBFS (true peak is 4x oversampled)."""
+class SturdyAudioLoudnessMeter(ctypes.Structure):
+    pass
+class SturdyAudioMaterials(ctypes.Structure):
+    pass
+class SturdyAudioNetworkSink(ctypes.Structure):
     pass
 class SturdyAudioParameterDesc(ctypes.Structure):
     pass
 class SturdyAudioParameters(ctypes.Structure):
+    pass
+class SturdyAudioPeak(ctypes.Structure):
+    """What one column of a waveform view shows: the lowest and highest sample and the RMS level."""
+class SturdyAudioPhysicalReverb(ctypes.Structure):
+    pass
+class SturdyAudioRayHit(ctypes.Structure):
+    pass
+class SturdyAudioRecorder(ctypes.Structure):
+    pass
+class SturdyAudioReverbArrival(ctypes.Structure):
+    pass
+class SturdyAudioReverbSettings(ctypes.Structure):
+    pass
+class SturdyAudioRoomInfo(ctypes.Structure):
+    pass
+class SturdyAudioRoomParameters(ctypes.Structure):
+    """What the room measured (ISO 3382 style, from the energy-time curve). A band's RT60 is 0 when the response ends before it falls far enough."""
+class SturdyAudioRoomResponse(ctypes.Structure):
+    pass
+class SturdyAudioRtpReceiver(ctypes.Structure):
+    pass
+class SturdyAudioRtpSender(ctypes.Structure):
+    pass
+class SturdyAudioRtpStats(ctypes.Structure):
+    pass
+class SturdyAudioRtpStream(ctypes.Structure):
     pass
 class SturdyAudioSink(ctypes.Structure):
     pass
@@ -1656,7 +1750,13 @@ class SturdyAudioSource(ctypes.Structure):
     pass
 class SturdyAudioSourceCallbacks(ctypes.Structure):
     pass
+class SturdyAudioSpectralFeatures(ctypes.Structure):
+    pass
+class SturdyAudioSpectrum(ctypes.Structure):
+    """A live visualizer: push audio as it arrives, read smoothed log-spaced bars with peak hold."""
 class SturdyAudioStats(ctypes.Structure):
+    pass
+class SturdyAudioStftOptions(ctypes.Structure):
     pass
 class SturdyAudioStream(ctypes.Structure):
     pass
@@ -1664,6 +1764,12 @@ class SturdyAudioStreamOptions(ctypes.Structure):
     """How a stream is created and buffered (`sturdy_audio_stream_create_ex`)."""
 class SturdyAudioStreamStats(ctypes.Structure):
     """Health of a stream, for diagnostics and adaptive bitrate decisions."""
+class SturdyAudioSystemOptions(ctypes.Structure):
+    """A standalone audio system: the same backend as the engine's (the mixer, devices, sounds, voices, buses, effects, graphs, acoustics, physical reverbs, recorders and network), with no engine, window or ECS behind it, for audio tools, servers, voice-chat clients and anything that wants the audio stack alone. It is returned as an audio-only `SturdyEngine` handle: every `sturdy_audio_*`, `sturdy_sound_*`, `sturdy_voice_*` and acoustics function accepts it exactly as it accepts the engine's; the functions that need entities (`sturdy_audio_source_attach`, `sturdy_audio_listener_attach`) refuse it. Drive it once per frame with `sturdy_audio_system_update`."""
+class SturdyAudioVoxelGrid(ctypes.Structure):
+    pass
+class SturdyAudioVoxelScene(ctypes.Structure):
+    pass
 class SturdyAutoExposureSettings(ctypes.Structure):
     pass
 class SturdyBackendOffer(ctypes.Structure):
@@ -2516,6 +2622,33 @@ SturdyAsyncObject._fields_ = [
 SturdyAsyncOp._fields_ = [
     ('token', ctypes.c_uint64),
 ]
+SturdyAudioAcousticsSettings._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('max_distance', ctypes.c_float),
+    ('muffling_enabled', ctypes.c_uint8),
+    ('muffling_strength', ctypes.c_float),
+    ('muffling_min_cutoff_hz', ctypes.c_float),
+    ('muffling_max_cutoff_hz', ctypes.c_float),
+    ('occlusion_rays', ctypes.c_uint32),
+    ('diffraction_probes', ctypes.c_uint32),
+    ('directionality_enabled', ctypes.c_uint8),
+    ('directionality_bounce_blend', ctypes.c_float),
+    ('propagation_enabled', ctypes.c_uint8),
+    ('speed_of_sound', ctypes.c_float),
+    ('delay_scale', ctypes.c_float),
+    ('max_delay_seconds', ctypes.c_float),
+    ('bounces_enabled', ctypes.c_uint8),
+    ('bounce_rays', ctypes.c_uint32),
+    ('max_bounces', ctypes.c_uint32),
+    ('bounce_gain', ctypes.c_float),
+    ('specular_paths', ctypes.c_uint8),
+    ('reverb_enabled', ctypes.c_uint8),
+    ('room_rays', ctypes.c_uint32),
+    ('rt60_scale', ctypes.c_float),
+    ('send_scale', ctypes.c_float),
+    ('doppler_mode', ctypes.c_uint32),
+    ('doppler_factor', ctypes.c_float),
+]
 SturdyAudioBus._fields_ = [
     ('id', ctypes.c_uint32),
 ]
@@ -2554,7 +2687,46 @@ SturdyAudioEffectCallbacks._fields_ = [
     ('tail_frames', SturdyAudioNodeFramesFn),
     ('destroy', SturdyAudioNodeDestroyFn),
 ]
+SturdyAudioEncodeOptions._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('format', ctypes.c_int32),
+    ('sample_format', ctypes.c_int32),
+    ('dither', ctypes.c_uint8),
+    ('variable_bitrate', ctypes.c_uint8),
+    ('bitrate_bps', ctypes.c_uint32),
+    ('quality', ctypes.c_float),
+    ('flac_compression', ctypes.c_uint32),
+    ('opus_application', ctypes.c_uint32),
+    ('opus_complexity', ctypes.c_uint32),
+    ('opus_frame_ms', ctypes.c_float),
+    ('sample_rate', ctypes.c_uint32),
+    ('channels', ctypes.c_uint32),
+    ('gain', ctypes.c_float),
+    ('tag_keys', ctypes.POINTER(ctypes.c_char_p)),
+    ('tag_values', ctypes.POINTER(ctypes.c_char_p)),
+    ('tag_count', ctypes.c_uint32),
+]
+SturdyAudioEncoder._fields_ = [
+    ('token', ctypes.c_uint64),
+]
 SturdyAudioGraph._fields_ = [
+    ('token', ctypes.c_uint64),
+]
+SturdyAudioLoudness._fields_ = [
+    ('integrated', ctypes.c_double),
+    ('momentary_max', ctypes.c_double),
+    ('short_term_max', ctypes.c_double),
+    ('range', ctypes.c_double),
+    ('sample_peak_db', ctypes.c_double),
+    ('true_peak_db', ctypes.c_double),
+]
+SturdyAudioLoudnessMeter._fields_ = [
+    ('token', ctypes.c_uint64),
+]
+SturdyAudioMaterials._fields_ = [
+    ('token', ctypes.c_uint64),
+]
+SturdyAudioNetworkSink._fields_ = [
     ('token', ctypes.c_uint64),
 ]
 SturdyAudioParameterDesc._fields_ = [
@@ -2567,6 +2739,102 @@ SturdyAudioParameterDesc._fields_ = [
 ]
 SturdyAudioParameters._fields_ = [
     ('token', ctypes.c_uint64),
+]
+SturdyAudioPeak._fields_ = [
+    ('min', ctypes.c_float),
+    ('max', ctypes.c_float),
+    ('rms', ctypes.c_float),
+]
+SturdyAudioPhysicalReverb._fields_ = [
+    ('token', ctypes.c_uint64),
+]
+SturdyAudioRayHit._fields_ = [
+    ('distance', ctypes.c_float),
+    ('normal', (ctypes.c_float * 3)),
+    ('material', ctypes.c_uint32),
+]
+SturdyAudioRecorder._fields_ = [
+    ('token', ctypes.c_uint64),
+]
+SturdyAudioReverbArrival._fields_ = [
+    ('seconds', ctypes.c_float),
+    ('energy', (ctypes.c_float * 3)),
+    ('direction', (ctypes.c_float * 3)),
+]
+SturdyAudioReverbSettings._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('rays', ctypes.c_uint32),
+    ('max_bounces', ctypes.c_uint32),
+    ('max_seconds', ctypes.c_float),
+    ('sample_rate', ctypes.c_uint32),
+    ('receiver_radius', ctypes.c_float),
+    ('speed_of_sound', ctypes.c_float),
+    ('early_seconds', ctypes.c_float),
+    ('air_absorption_db_per_meter', (ctypes.c_float * 3)),
+    ('seed', ctypes.c_uint32),
+    ('threads', ctypes.c_uint32),
+    ('include_direct', ctypes.c_uint8),
+    ('output', ctypes.c_uint8),
+    ('reserved', ctypes.c_uint16),
+    ('listener_distance', ctypes.c_float),
+    ('source_offset', ctypes.c_float),
+    ('min_interval_seconds', ctypes.c_float),
+    ('fade_ms', ctypes.c_float),
+]
+SturdyAudioRoomInfo._fields_ = [
+    ('channels', ctypes.c_uint32),
+    ('sample_rate', ctypes.c_uint32),
+    ('frames', ctypes.c_uint64),
+    ('early_arrivals', ctypes.c_uint64),
+    ('rays_traced', ctypes.c_uint64),
+    ('paths_to_listener', ctypes.c_uint64),
+    ('solve_seconds', ctypes.c_double),
+    ('direct_distance', ctypes.c_float),
+    ('direct_visible', ctypes.c_uint8),
+]
+SturdyAudioRoomParameters._fields_ = [
+    ('rt60', (ctypes.c_float * 3)),
+    ('rt60_broadband', ctypes.c_float),
+    ('early_decay_time', ctypes.c_float),
+    ('clarity_c80_db', ctypes.c_float),
+    ('definition_d50', ctypes.c_float),
+    ('total_energy', ctypes.c_float),
+    ('mean_bounce_interval', ctypes.c_float),
+]
+SturdyAudioRoomResponse._fields_ = [
+    ('token', ctypes.c_uint64),
+]
+SturdyAudioRtpReceiver._fields_ = [
+    ('token', ctypes.c_uint64),
+]
+SturdyAudioRtpSender._fields_ = [
+    ('token', ctypes.c_uint64),
+]
+SturdyAudioRtpStats._fields_ = [
+    ('packets', ctypes.c_uint64),
+    ('bytes', ctypes.c_uint64),
+    ('packets_lost', ctypes.c_uint64),
+    ('packets_late', ctypes.c_uint64),
+    ('packets_duplicate', ctypes.c_uint64),
+    ('packets_reordered', ctypes.c_uint64),
+    ('packets_invalid', ctypes.c_uint64),
+    ('concealed_frames', ctypes.c_uint64),
+    ('jitter_ms', ctypes.c_double),
+    ('round_trip_ms', ctypes.c_double),
+    ('fraction_lost', ctypes.c_float),
+    ('reports', ctypes.c_uint64),
+]
+SturdyAudioRtpStream._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('codec', ctypes.c_int32),
+    ('sample_rate', ctypes.c_uint32),
+    ('channels', ctypes.c_uint32),
+    ('payload_type', ctypes.c_uint32),
+    ('packet_ms', ctypes.c_float),
+    ('opus_bitrate_bps', ctypes.c_uint32),
+    ('opus_frame_ms', ctypes.c_float),
+    ('opus_application', ctypes.c_uint32),
+    ('name', ctypes.c_char_p),
 ]
 SturdyAudioSink._fields_ = [
     ('token', ctypes.c_uint64),
@@ -2584,11 +2852,32 @@ SturdyAudioSourceCallbacks._fields_ = [
     ('finished', SturdyAudioSourceFinishedFn),
     ('destroy', SturdyAudioNodeDestroyFn),
 ]
+SturdyAudioSpectralFeatures._fields_ = [
+    ('centroid_hz', ctypes.c_float),
+    ('spread_hz', ctypes.c_float),
+    ('rolloff_hz', ctypes.c_float),
+    ('flatness', ctypes.c_float),
+    ('flux', ctypes.c_float),
+    ('crest', ctypes.c_float),
+    ('slope', ctypes.c_float),
+    ('energy', ctypes.c_float),
+]
+SturdyAudioSpectrum._fields_ = [
+    ('token', ctypes.c_uint64),
+]
 SturdyAudioStats._fields_ = [
     ('voices', ctypes.c_uint32),
     ('audible', ctypes.c_uint32),
     ('virtualized', ctypes.c_uint32),
     ('master_peak', ctypes.c_float),
+]
+SturdyAudioStftOptions._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('window_size', ctypes.c_uint32),
+    ('hop', ctypes.c_uint32),
+    ('fft_size', ctypes.c_uint32),
+    ('window_type', ctypes.c_uint32),
+    ('center', ctypes.c_uint8),
 ]
 SturdyAudioStream._fields_ = [
     ('token', ctypes.c_uint64),
@@ -2610,6 +2899,22 @@ SturdyAudioStreamStats._fields_ = [
     ('dropped_frames', ctypes.c_uint64),
     ('overflowed_frames', ctypes.c_uint64),
     ('rate_adjustment', ctypes.c_double),
+]
+SturdyAudioSystemOptions._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('config', SturdyAudioConfig),
+    ('block_frames', ctypes.c_uint32),
+    ('output_count', ctypes.c_uint32),
+    ('output_layouts', ctypes.POINTER(ctypes.c_int32)),
+    ('output_channel_counts', ctypes.POINTER(ctypes.c_uint32)),
+    ('device_names', ctypes.POINTER(ctypes.c_char_p)),
+    ('hrtf_path', ctypes.c_char_p),
+]
+SturdyAudioVoxelGrid._fields_ = [
+    ('token', ctypes.c_uint64),
+]
+SturdyAudioVoxelScene._fields_ = [
+    ('token', ctypes.c_uint64),
 ]
 SturdyAutoExposureSettings._fields_ = [
     ('struct_size', ctypes.c_uint32),
@@ -5352,6 +5657,8 @@ _FUNCTIONS = {
     'sturdy_async_spawn': (ctypes.c_int32, (ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int32, ctypes.POINTER(SturdyTask))),
     'sturdy_async_wait': (ctypes.c_int32, (SturdyTask,)),
     'sturdy_async_worker_count': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_uint32),)),
+    'sturdy_audio_acoustics_configure': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyAudioAcousticsSettings))),
+    'sturdy_audio_acoustics_settings_init': (ctypes.c_int32, (ctypes.POINTER(SturdyAudioAcousticsSettings),)),
     'sturdy_audio_bus_add_effect': (ctypes.c_int32, (SturdyEngine, SturdyAudioBus, SturdyAudioEffect)),
     'sturdy_audio_bus_create': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.c_char_p, ctypes.POINTER(SturdyAudioBus), ctypes.c_float, ctypes.POINTER(SturdyAudioBus))),
     'sturdy_audio_bus_levels': (ctypes.c_int32, (SturdyEngine, SturdyAudioBus, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float))),
@@ -5366,8 +5673,11 @@ _FUNCTIONS = {
     'sturdy_audio_capture_start': (ctypes.c_int32, (ctypes.c_char_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(SturdyAudioCapture))),
     'sturdy_audio_capture_stop': (ctypes.c_int32, (SturdyAudioCapture,)),
     'sturdy_audio_describe_json': (ctypes.c_int32, (SturdyEngine, ctypes.c_int32, ctypes.c_uint32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_audio_detect_onsets': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.c_uint32, ctypes.POINTER(ctypes.c_double), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_audio_device_describe_json': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_audio_devices_json': (ctypes.c_int32, (ctypes.c_uint8, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_audio_disable': (ctypes.c_int32, (SturdyEngine,)),
+    'sturdy_audio_disable_acoustics': (ctypes.c_int32, (SturdyEngine,)),
     'sturdy_audio_effect_catalog_json': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_audio_effect_count': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_uint32),)),
     'sturdy_audio_effect_create': (ctypes.c_int32, (ctypes.c_char_p, ctypes.POINTER(ctypes.c_char_p), ctypes.POINTER(ctypes.c_float), ctypes.c_uint32, ctypes.POINTER(SturdyAudioEffect))),
@@ -5375,6 +5685,17 @@ _FUNCTIONS = {
     'sturdy_audio_effect_name': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_audio_effect_release': (ctypes.c_int32, (SturdyAudioEffect,)),
     'sturdy_audio_enable': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyAudioConfig))),
+    'sturdy_audio_enable_acoustics': (ctypes.c_int32, (SturdyEngine, SturdyAudioVoxelScene, SturdyAudioMaterials)),
+    'sturdy_audio_encode_options_init': (ctypes.c_int32, (ctypes.POINTER(SturdyAudioEncodeOptions),)),
+    'sturdy_audio_encoder_finish': (ctypes.c_int32, (SturdyAudioEncoder,)),
+    'sturdy_audio_encoder_open': (ctypes.c_int32, (ctypes.c_char_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(SturdyAudioEncodeOptions), ctypes.POINTER(SturdyAudioEncoder))),
+    'sturdy_audio_encoder_release': (ctypes.c_int32, (SturdyAudioEncoder,)),
+    'sturdy_audio_encoder_write': (ctypes.c_int32, (SturdyAudioEncoder, ctypes.POINTER(ctypes.c_float), ctypes.c_uint64)),
+    'sturdy_audio_estimate_delay': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.c_uint32, ctypes.c_double, ctypes.POINTER(ctypes.c_double), ctypes.POINTER(ctypes.c_float))),
+    'sturdy_audio_estimate_pitch': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.c_uint32, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float))),
+    'sturdy_audio_estimate_tempo': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.c_uint32, ctypes.c_double, ctypes.c_double, ctypes.POINTER(ctypes.c_double), ctypes.POINTER(ctypes.c_float))),
+    'sturdy_audio_fft_real': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.c_uint32, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float))),
+    'sturdy_audio_formats_json': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_audio_graph_add_delay': (ctypes.c_int32, (SturdyAudioGraph, ctypes.c_uint32, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_audio_graph_add_ducker': (ctypes.c_int32, (SturdyAudioGraph, ctypes.c_uint32, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_audio_graph_add_effect': (ctypes.c_int32, (SturdyAudioGraph, SturdyAudioEffect, ctypes.c_uint32, ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint32))),
@@ -5394,9 +5715,23 @@ _FUNCTIONS = {
     'sturdy_audio_graph_disconnect': (ctypes.c_int32, (SturdyAudioGraph, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32)),
     'sturdy_audio_graph_release': (ctypes.c_int32, (SturdyAudioGraph,)),
     'sturdy_audio_graph_set_parameter': (ctypes.c_int32, (SturdyAudioGraph, ctypes.c_char_p, ctypes.c_float)),
+    'sturdy_audio_ifft_real': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.c_uint32, ctypes.POINTER(ctypes.c_float))),
     'sturdy_audio_list_json': (ctypes.c_int32, (SturdyEngine, ctypes.c_int32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_audio_listener_attach': (ctypes.c_int32, (SturdyEngine, SturdyEntity, ctypes.c_float)),
+    'sturdy_audio_loudness_meter_create': (ctypes.c_int32, (ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(SturdyAudioLoudnessMeter))),
+    'sturdy_audio_loudness_meter_process': (ctypes.c_int32, (SturdyAudioLoudnessMeter, ctypes.POINTER(ctypes.c_float), ctypes.c_uint64)),
+    'sturdy_audio_loudness_meter_read': (ctypes.c_int32, (SturdyAudioLoudnessMeter, ctypes.POINTER(ctypes.c_double), ctypes.POINTER(ctypes.c_double), ctypes.POINTER(SturdyAudioLoudness))),
+    'sturdy_audio_loudness_meter_release': (ctypes.c_int32, (SturdyAudioLoudnessMeter,)),
+    'sturdy_audio_loudness_meter_reset': (ctypes.c_int32, (SturdyAudioLoudnessMeter,)),
     'sturdy_audio_master_effect_add': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.POINTER(ctypes.c_char_p), ctypes.POINTER(ctypes.c_float), ctypes.c_uint32)),
+    'sturdy_audio_materials_add': (ctypes.c_int32, (SturdyAudioMaterials, ctypes.c_char_p, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.c_float, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_audio_materials_create': (ctypes.c_int32, (ctypes.c_uint8, ctypes.POINTER(SturdyAudioMaterials))),
+    'sturdy_audio_materials_find': (ctypes.c_int32, (SturdyAudioMaterials, ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_audio_materials_release': (ctypes.c_int32, (SturdyAudioMaterials,)),
+    'sturdy_audio_network_sink_describe_json': (ctypes.c_int32, (SturdyAudioNetworkSink, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_audio_network_sink_sdp': (ctypes.c_int32, (SturdyAudioNetworkSink, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_audio_network_sink_start': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.c_char_p, ctypes.c_uint16, ctypes.POINTER(SturdyAudioRtpStream), ctypes.POINTER(SturdyAudioNetworkSink))),
+    'sturdy_audio_network_sink_stop': (ctypes.c_int32, (SturdyAudioNetworkSink,)),
     'sturdy_audio_parameters_bind_bus_effect': (ctypes.c_int32, (SturdyAudioParameters, ctypes.c_uint32, SturdyAudioBus, ctypes.c_uint32, ctypes.c_char_p, ctypes.POINTER(SturdyAudioCurve), ctypes.c_float, ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_audio_parameters_bind_bus_volume': (ctypes.c_int32, (SturdyAudioParameters, ctypes.c_uint32, SturdyAudioBus, ctypes.POINTER(SturdyAudioCurve), ctypes.c_float, ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_audio_parameters_bind_callback': (ctypes.c_int32, (SturdyAudioParameters, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(SturdyAudioCurve), ctypes.c_float, ctypes.POINTER(ctypes.c_uint32))),
@@ -5414,6 +5749,42 @@ _FUNCTIONS = {
     'sturdy_audio_parameters_update': (ctypes.c_int32, (SturdyAudioParameters, ctypes.c_float)),
     'sturdy_audio_patch_create': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64), ctypes.POINTER(SturdyAudioSource))),
     'sturdy_audio_patch_create_with_sounds': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.POINTER(ctypes.c_char_p), ctypes.POINTER(SturdySound), ctypes.c_uint32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64), ctypes.POINTER(SturdyAudioSource))),
+    'sturdy_audio_probe_json': (ctypes.c_int32, (ctypes.c_char_p, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_audio_recorder_describe_json': (ctypes.c_int32, (SturdyAudioRecorder, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_audio_recorder_pause': (ctypes.c_int32, (SturdyAudioRecorder, ctypes.c_uint8)),
+    'sturdy_audio_recorder_release': (ctypes.c_int32, (SturdyAudioRecorder,)),
+    'sturdy_audio_recorder_start_capture': (ctypes.c_int32, (SturdyAudioCapture, ctypes.c_char_p, ctypes.POINTER(SturdyAudioEncodeOptions), ctypes.POINTER(SturdyAudioRecorder))),
+    'sturdy_audio_recorder_start_stream': (ctypes.c_int32, (SturdyAudioStream, ctypes.c_char_p, ctypes.POINTER(SturdyAudioEncodeOptions), ctypes.POINTER(SturdyAudioRecorder))),
+    'sturdy_audio_recorder_status': (ctypes.c_int32, (SturdyAudioRecorder, ctypes.POINTER(ctypes.c_uint64), ctypes.POINTER(ctypes.c_double), ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_audio_recorder_stop': (ctypes.c_int32, (SturdyAudioRecorder,)),
+    'sturdy_audio_reverb_attach': (ctypes.c_int32, (SturdyEngine, SturdyAudioBus, SturdyAudioVoxelScene, SturdyAudioMaterials, ctypes.POINTER(SturdyAudioReverbSettings), ctypes.POINTER(SturdyAudioPhysicalReverb))),
+    'sturdy_audio_reverb_parameters': (ctypes.c_int32, (SturdyAudioPhysicalReverb, ctypes.POINTER(SturdyAudioRoomParameters), ctypes.POINTER(ctypes.c_uint64), ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_audio_reverb_release': (ctypes.c_int32, (SturdyEngine, SturdyAudioPhysicalReverb)),
+    'sturdy_audio_reverb_set_scene': (ctypes.c_int32, (SturdyAudioPhysicalReverb, SturdyAudioVoxelScene)),
+    'sturdy_audio_reverb_set_source': (ctypes.c_int32, (SturdyAudioPhysicalReverb, ctypes.POINTER(ctypes.c_float))),
+    'sturdy_audio_reverb_settings_init': (ctypes.c_int32, (ctypes.POINTER(SturdyAudioReverbSettings),)),
+    'sturdy_audio_room_response_early': (ctypes.c_int32, (SturdyAudioRoomResponse, ctypes.POINTER(SturdyAudioReverbArrival), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_audio_room_response_energy_time': (ctypes.c_int32, (SturdyAudioRoomResponse, ctypes.c_uint32, ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_audio_room_response_info': (ctypes.c_int32, (SturdyAudioRoomResponse, ctypes.POINTER(SturdyAudioRoomInfo))),
+    'sturdy_audio_room_response_parameters': (ctypes.c_int32, (SturdyAudioRoomResponse, ctypes.POINTER(SturdyAudioRoomParameters))),
+    'sturdy_audio_room_response_read': (ctypes.c_int32, (SturdyAudioRoomResponse, ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_audio_room_response_read_decoded': (ctypes.c_int32, (SturdyAudioRoomResponse, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint32, ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_audio_room_response_release': (ctypes.c_int32, (SturdyAudioRoomResponse,)),
+    'sturdy_audio_room_solve': (ctypes.c_int32, (SturdyAudioVoxelScene, SturdyAudioMaterials, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(SturdyAudioReverbSettings), ctypes.POINTER(SturdyAudioRoomResponse))),
+    'sturdy_audio_rtp_receiver_create': (ctypes.c_int32, (ctypes.c_char_p, ctypes.c_uint16, ctypes.c_char_p, ctypes.POINTER(SturdyAudioRtpStream), ctypes.c_uint32, ctypes.c_float, ctypes.c_float, ctypes.POINTER(SturdyAudioRtpReceiver))),
+    'sturdy_audio_rtp_receiver_describe_json': (ctypes.c_int32, (SturdyAudioRtpReceiver, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_audio_rtp_receiver_port': (ctypes.c_int32, (SturdyAudioRtpReceiver, ctypes.POINTER(ctypes.c_uint16))),
+    'sturdy_audio_rtp_receiver_release': (ctypes.c_int32, (SturdyAudioRtpReceiver,)),
+    'sturdy_audio_rtp_receiver_stats': (ctypes.c_int32, (SturdyAudioRtpReceiver, ctypes.POINTER(SturdyAudioRtpStats))),
+    'sturdy_audio_rtp_receiver_stream': (ctypes.c_int32, (SturdyAudioRtpReceiver, ctypes.POINTER(SturdyAudioStream))),
+    'sturdy_audio_rtp_sender_create': (ctypes.c_int32, (ctypes.c_char_p, ctypes.c_uint16, ctypes.POINTER(SturdyAudioRtpStream), ctypes.c_uint16, ctypes.c_uint8, ctypes.POINTER(SturdyAudioRtpSender))),
+    'sturdy_audio_rtp_sender_describe_json': (ctypes.c_int32, (SturdyAudioRtpSender, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_audio_rtp_sender_flush': (ctypes.c_int32, (SturdyAudioRtpSender,)),
+    'sturdy_audio_rtp_sender_release': (ctypes.c_int32, (SturdyAudioRtpSender,)),
+    'sturdy_audio_rtp_sender_sdp': (ctypes.c_int32, (SturdyAudioRtpSender, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_audio_rtp_sender_stats': (ctypes.c_int32, (SturdyAudioRtpSender, ctypes.POINTER(SturdyAudioRtpStats))),
+    'sturdy_audio_rtp_sender_write': (ctypes.c_int32, (SturdyAudioRtpSender, ctypes.POINTER(ctypes.c_float), ctypes.c_uint64)),
+    'sturdy_audio_rtp_stream_init': (ctypes.c_int32, (ctypes.POINTER(SturdyAudioRtpStream),)),
     'sturdy_audio_sink_start': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint8, ctypes.POINTER(SturdyAudioSink))),
     'sturdy_audio_sink_stop': (ctypes.c_int32, (SturdyAudioSink,)),
     'sturdy_audio_source_attach': (ctypes.c_int32, (SturdyEngine, SturdyEntity, SturdySound, ctypes.c_int32, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(SturdyPlayOptions))),
@@ -5422,7 +5793,16 @@ _FUNCTIONS = {
     'sturdy_audio_source_play': (ctypes.c_int32, (SturdyEngine, SturdyAudioSource, SturdyAudioBus, ctypes.POINTER(SturdyPlayOptions), ctypes.POINTER(SturdyVoice))),
     'sturdy_audio_source_release': (ctypes.c_int32, (SturdyAudioSource,)),
     'sturdy_audio_source_set_parameter': (ctypes.c_int32, (SturdyAudioSource, ctypes.c_char_p, ctypes.c_float)),
+    'sturdy_audio_spectral_features': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(SturdyAudioSpectralFeatures))),
+    'sturdy_audio_spectrogram': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.c_uint32, ctypes.POINTER(SturdyAudioStftOptions), ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_audio_spectrum_bars': (ctypes.c_int32, (SturdyAudioSpectrum, ctypes.c_uint32, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float))),
+    'sturdy_audio_spectrum_create': (ctypes.c_int32, (ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(SturdyAudioSpectrum))),
+    'sturdy_audio_spectrum_features': (ctypes.c_int32, (SturdyAudioSpectrum, ctypes.POINTER(SturdyAudioSpectralFeatures))),
+    'sturdy_audio_spectrum_magnitudes': (ctypes.c_int32, (SturdyAudioSpectrum, ctypes.POINTER(ctypes.c_float), ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_audio_spectrum_push': (ctypes.c_int32, (SturdyAudioSpectrum, ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_audio_spectrum_release': (ctypes.c_int32, (SturdyAudioSpectrum,)),
     'sturdy_audio_stats': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyAudioStats))),
+    'sturdy_audio_stft_options_init': (ctypes.c_int32, (ctypes.POINTER(SturdyAudioStftOptions),)),
     'sturdy_audio_stream_buffered_seconds': (ctypes.c_int32, (SturdyAudioStream, ctypes.POINTER(ctypes.c_double))),
     'sturdy_audio_stream_close': (ctypes.c_int32, (SturdyAudioStream,)),
     'sturdy_audio_stream_create': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_float, ctypes.POINTER(SturdyAudioStream))),
@@ -5435,6 +5815,28 @@ _FUNCTIONS = {
     'sturdy_audio_stream_push_i16': (ctypes.c_int32, (SturdyAudioStream, ctypes.POINTER(ctypes.c_int16), ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_audio_stream_release': (ctypes.c_int32, (SturdyAudioStream,)),
     'sturdy_audio_stream_stats': (ctypes.c_int32, (SturdyAudioStream, ctypes.POINTER(SturdyAudioStreamStats))),
+    'sturdy_audio_system_create': (ctypes.c_int32, (ctypes.POINTER(SturdyAudioSystemOptions), ctypes.POINTER(SturdyEngine))),
+    'sturdy_audio_system_options_init': (ctypes.c_int32, (ctypes.POINTER(SturdyAudioSystemOptions),)),
+    'sturdy_audio_system_pull': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.POINTER(ctypes.c_float), ctypes.c_uint32, ctypes.c_uint32)),
+    'sturdy_audio_system_release': (ctypes.c_int32, (SturdyEngine,)),
+    'sturdy_audio_system_update': (ctypes.c_int32, (SturdyEngine, ctypes.c_float, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float))),
+    'sturdy_audio_track_beats': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.c_uint32, ctypes.c_double, ctypes.POINTER(ctypes.c_double), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_audio_transcode': (ctypes.c_int32, (ctypes.c_char_p, ctypes.c_char_p, ctypes.POINTER(SturdyAudioEncodeOptions))),
+    'sturdy_audio_voxel_grid_bounds': (ctypes.c_int32, (SturdyAudioVoxelGrid, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float))),
+    'sturdy_audio_voxel_grid_count': (ctypes.c_int32, (SturdyAudioVoxelGrid, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_audio_voxel_grid_create': (ctypes.c_int32, (ctypes.c_float, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(SturdyAudioVoxelGrid))),
+    'sturdy_audio_voxel_grid_deserialize': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64, ctypes.POINTER(SturdyAudioVoxelGrid))),
+    'sturdy_audio_voxel_grid_fill_box': (ctypes.c_int32, (SturdyAudioVoxelGrid, ctypes.POINTER(ctypes.c_int32), ctypes.POINTER(ctypes.c_int32), ctypes.c_uint32)),
+    'sturdy_audio_voxel_grid_get': (ctypes.c_int32, (SturdyAudioVoxelGrid, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_audio_voxel_grid_release': (ctypes.c_int32, (SturdyAudioVoxelGrid,)),
+    'sturdy_audio_voxel_grid_serialize': (ctypes.c_int32, (SturdyAudioVoxelGrid, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_audio_voxel_grid_set': (ctypes.c_int32, (SturdyAudioVoxelGrid, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32, ctypes.c_uint32)),
+    'sturdy_audio_voxel_grid_voxelize_mesh': (ctypes.c_int32, (SturdyAudioVoxelGrid, ctypes.POINTER(ctypes.c_float), ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32), ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(ctypes.c_float), ctypes.c_uint8, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_audio_voxel_scene_box_count': (ctypes.c_int32, (SturdyAudioVoxelScene, ctypes.POINTER(ctypes.c_uint64), ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_audio_voxel_scene_build': (ctypes.c_int32, (SturdyAudioVoxelGrid, ctypes.POINTER(SturdyAudioVoxelScene))),
+    'sturdy_audio_voxel_scene_raycast': (ctypes.c_int32, (SturdyAudioVoxelScene, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.c_float, ctypes.POINTER(ctypes.c_uint8), ctypes.POINTER(SturdyAudioRayHit))),
+    'sturdy_audio_voxel_scene_release': (ctypes.c_int32, (SturdyAudioVoxelScene,)),
+    'sturdy_audio_window': (ctypes.c_int32, (ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint8, ctypes.c_float, ctypes.POINTER(ctypes.c_float))),
     'sturdy_auto_exposure_settings_init': (ctypes.c_int32, (ctypes.POINTER(SturdyAutoExposureSettings),)),
     'sturdy_barrier_create': (ctypes.c_int32, (ctypes.c_uint64, ctypes.POINTER(SturdyAsyncObject))),
     'sturdy_barrier_wait': (ctypes.c_int32, (SturdyAsyncObject, ctypes.POINTER(SturdyAsyncOp))),
@@ -6385,10 +6787,20 @@ _FUNCTIONS = {
     'sturdy_signal_ctrl_c': (ctypes.c_int32, (ctypes.POINTER(SturdyAsyncOp),)),
     'sturdy_signal_shutdown': (ctypes.c_int32, (ctypes.POINTER(SturdyAsyncOp),)),
     'sturdy_signal_wait': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_int32), ctypes.c_uint32, ctypes.POINTER(SturdyAsyncOp))),
+    'sturdy_sound_concat': (ctypes.c_int32, (ctypes.POINTER(SturdySound), ctypes.c_uint32, ctypes.c_double, ctypes.POINTER(SturdySound))),
+    'sturdy_sound_create': (ctypes.c_int32, (ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.POINTER(SturdySound))),
+    'sturdy_sound_edit': (ctypes.c_int32, (SturdySound, ctypes.c_int32, ctypes.c_double, ctypes.c_double, ctypes.POINTER(SturdySound))),
+    'sturdy_sound_info': (ctypes.c_int32, (SturdySound, ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_sound_load': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.POINTER(SturdySound))),
+    'sturdy_sound_loudness': (ctypes.c_int32, (SturdySound, ctypes.POINTER(SturdyAudioLoudness))),
+    'sturdy_sound_mix': (ctypes.c_int32, (SturdySound, SturdySound, ctypes.c_double, ctypes.c_float, ctypes.c_float, ctypes.POINTER(SturdySound))),
+    'sturdy_sound_peaks': (ctypes.c_int32, (SturdySound, ctypes.c_uint64, ctypes.c_uint64, ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(SturdyAudioPeak))),
     'sturdy_sound_play': (ctypes.c_int32, (SturdyEngine, SturdySound, ctypes.POINTER(SturdyPlayOptions), ctypes.POINTER(SturdyVoice))),
     'sturdy_sound_play_on_bus': (ctypes.c_int32, (SturdyEngine, SturdySound, SturdyAudioBus, ctypes.POINTER(SturdyPlayOptions), ctypes.POINTER(SturdyVoice))),
+    'sturdy_sound_read': (ctypes.c_int32, (SturdySound, ctypes.c_uint64, ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_sound_reduce_noise': (ctypes.c_int32, (SturdySound, ctypes.c_double, ctypes.c_double, ctypes.c_float, ctypes.POINTER(SturdySound))),
     'sturdy_sound_release': (ctypes.c_int32, (SturdySound,)),
+    'sturdy_sound_save': (ctypes.c_int32, (SturdySound, ctypes.c_char_p, ctypes.POINTER(SturdyAudioEncodeOptions))),
     'sturdy_spawn_options_init': (ctypes.c_int32, (ctypes.POINTER(SturdySpawnOptions),)),
     'sturdy_steam_input_action_glyph': (ctypes.c_int32, (ctypes.c_uint64, ctypes.c_uint64, ctypes.c_uint64, ctypes.c_uint8, ctypes.c_uint8, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_steam_input_action_origins': (ctypes.c_int32, (ctypes.c_uint64, ctypes.c_uint64, ctypes.c_uint64, ctypes.c_uint8, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
@@ -6734,13 +7146,26 @@ _DOCS = {
     'sturdy_audio_capture_read': 'Reads up to `frames` interleaved float frames the microphone has captured since the last read (the first call starts a private copy of the stream, so playing the capture and reading it do not take audio from one another). `out_frames` receives how many were written; call it from one thread, at least as often as the device fills its buffer, to encode or send what was captured.',
     'sturdy_audio_capture_start': 'Opens a microphone or audio interface at any channel count it offers. `device_name` null or empty selects the default input. The capture is playable and readable through the stream it exposes.',
     'sturdy_audio_capture_stop': 'Closes the device. Voices playing the capture end.',
+    'sturdy_audio_detect_onsets': 'Onset times in seconds. Same copy convention as the other lists: `out_count` receives how many there are; at most `capacity` are written.',
+    'sturdy_audio_device_describe_json': 'The playback devices of an audio system (backend name, device count, latency, whether it fell back to silence), as JSON.',
     'sturdy_audio_devices_json': 'The playback (`capture` false) or capture devices on this machine, as a JSON array of `{name, is_default, max_channels, sample_rates}`.',
+    'sturdy_audio_disable_acoustics': 'Back to plain distance attenuation.',
     'sturdy_audio_effect_catalog_json': 'Every catalog effect with its parameters (range, unit, default, choices): a JSON array of effect descriptions, for building a picker.',
     'sturdy_audio_effect_create': 'A catalog effect by token (see `sturdy_audio_effect_name`), with named parameters (`count` pairs of `names[i]`/`values[i]`).',
     'sturdy_audio_effect_create_custom': 'An effect of your own. `parameters` (may be null when `parameter_count` is 0) are copied. The engine passes values already clamped to range.',
     'sturdy_audio_effect_name': 'Reads the catalog name of effect `index`. See the string-output convention above.',
     'sturdy_audio_effect_release': 'Releases an effect that was not handed to a bus or graph (those take ownership and invalidate the handle).',
     'sturdy_audio_enable': 'Turns audio on (replacing any previous setup). Returns `STURDY_ERROR_NOT_AVAILABLE` when the playback device would not open; the mixer is then running silently anyway, so sinks, streams and offline use keep working.',
+    'sturdy_audio_enable_acoustics': "Makes the engine's audio world trace this scene for occlusion, directionality, propagation delay and bounces (default settings). Pass the scene and materials; the engine keeps its own references, so you may release your handles.",
+    'sturdy_audio_encode_options_init': 'Defaults: WAV, 16-bit with dither, nothing converted.',
+    'sturdy_audio_encoder_finish': 'Finishes and closes the file (headers patched, moved into place). The handle is spent; release it.',
+    'sturdy_audio_encoder_open': 'A streaming encoder: write blocks of interleaved float frames as they arrive, finish at the end.',
+    'sturdy_audio_encoder_release': 'Frees the encoder; one that was not finished abandons its file.',
+    'sturdy_audio_estimate_delay': 'How much later `b` is than `a` (negative: earlier), by GCC-PHAT: for microphone arrays, echo and latency measurement. `max_delay_seconds` 0 searches all.',
+    'sturdy_audio_estimate_pitch': 'YIN fundamental frequency of one frame (a few periods of the lowest pitch wanted). Frequency 0 means no clear pitch.',
+    'sturdy_audio_estimate_tempo': 'Tempo in beats per minute between `min_bpm` and `max_bpm`, with a confidence 0..1.',
+    'sturdy_audio_fft_real': 'Real FFT of `n` (any length >= 2) samples to `n / 2 + 1` bins in `re` / `im` (unscaled), and back (scaled: the round trip is exact).',
+    'sturdy_audio_formats_json': 'The formats this build can write and read: `{"encoders":[{"format":3,"name":"FLAC","extension":".flac"}...],"decoder_extensions":[...]}`.',
     'sturdy_audio_graph_add_ducker': 'Lowers the signal on port 0 while the key on port 1 is above `threshold_db`, by up to `depth_db`.',
     'sturdy_audio_graph_add_effect': "Adds an effect (the handle is consumed) working on `channels` channels. A null/empty name uses the effect's own.",
     'sturdy_audio_graph_add_feedback': 'A one-block delay: the way back around a loop (the only place a graph may feed back on itself).',
@@ -6754,7 +7179,12 @@ _DOCS = {
     'sturdy_audio_graph_connect': '`port` 0 is the signal; port 1 is the key of a ducker or of an effect that accepts a sidechain.',
     'sturdy_audio_graph_set_parameter': 'Sets a parameter by its `node.parameter` name; safe while the graph runs.',
     'sturdy_audio_listener_attach': 'Makes `entity` the listener (the highest `priority` wins when several exist). The entity needs a world transform.',
+    'sturdy_audio_loudness_meter_create': 'A streaming meter: feed interleaved blocks as they arrive, read results any time (`true_peak_db` is only filled by `sturdy_sound_loudness`).',
     'sturdy_audio_master_effect_add': 'Appends an effect to the master bus by catalog name ("filter", "equalizer", "noise_reduction", "compressor", "limiter", ...; see `sturdy_audio_effect_name`) with named parameters (`count` pairs of `names[i]`/`values[i]`).',
+    'sturdy_audio_materials_add': 'Adds (or replaces, by name) a material. `absorption[3]`: fraction of incident energy absorbed per band; `transmission[3]`: fraction of amplitude passing through one surface per band; `scattering`: 0 mirror ... 1 fully diffuse. All in 0..1.',
+    'sturdy_audio_materials_create': 'A table of acoustic materials. With `with_defaults` it starts with concrete, brick, wood, glass, drywall, carpet, metal, fabric and foliage (ids 0..8 in that order); otherwise it is empty. Frequency bands everywhere are: below 250 Hz, 250 Hz - 4 kHz, above 4 kHz.',
+    'sturdy_audio_materials_find': '`STURDY_ERROR_OUT_OF_RANGE` when there is no material of that name.',
+    'sturdy_audio_network_sink_start': "Sends one of the engine's outputs (the layout you gave it: stereo, 5.1, 7.1.4, ...) onto the network as it is produced. Create the system with a second output (`SturdyAudioSystemOptions`) for this: the primary output belongs to the device, secondary outputs follow it.",
     'sturdy_audio_parameters_bind_bus_volume': 'Each `bind_*` takes a time constant `smoothing_seconds` (0 follows at once) and returns a binding id for `sturdy_audio_parameters_unbind`.',
     'sturdy_audio_parameters_create': 'Game-state parameters: named values the game sets, mapped through curves onto buses, effects, voices, graphs and callbacks. Release before disabling audio.',
     'sturdy_audio_parameters_define': 'Defines (or finds) a parameter; values are clamped to [minimum, maximum].',
@@ -6763,12 +7193,33 @@ _DOCS = {
     'sturdy_audio_parameters_update': 'Smooths and applies every binding that moved. Call once a frame from one thread; `dt` is the frame time in seconds.',
     'sturdy_audio_patch_create': "A synthesis patch described as JSON (the same format as `load_patch_json`; `//` comments are allowed), as a source at the engine's rate. Node types: constant, param, oscillator, noise (white/pink/brown), envelope, envelope_ar, envelope_segments, filter, add, multiply, mix, scale, saturate, delay, midi_to_hz, lfo, random, sample_hold, slew, waveshape (clip, fold, tanh, sine, chebyshev3, asymmetric, crush, rectify), resonator_bank, waveguide (string, tube), modal, granular, math, clamp. A mistake is reported (with the node's id) in `error_buffer` and `STURDY_ERROR_INVALID_ARGUMENT` is returned. The patch's `param` nodes are its live controls: `sturdy_audio_source_set_parameter`.",
     'sturdy_audio_patch_create_with_sounds': '`sturdy_audio_patch_create` with sounds a `granular` node can name: `sounds[i]` is found as `names[i]`.',
+    'sturdy_audio_probe_json': 'What a file is, without decoding it: codec, channels, sample rate, length, layout, tags, markers and loop region, as JSON.',
+    'sturdy_audio_recorder_start_capture': 'Records a microphone, or a stream you feed, to a file on a worker thread, in any format and channel count. The recorder keeps taking audio until stopped. `..._start_stream` records what is pushed into a stream (use it for decoded call audio or a bus tap).',
+    'sturdy_audio_recorder_stop': "Writes what is buffered and finishes the file. Returns the encoder's error if the recording failed.",
+    'sturdy_audio_reverb_attach': 'Puts a physical reverb on `bus`: a convolution reverb whose response is the room the listener stands in, solved in the background and refreshed as the listener moves. Send sounds to the bus (`aux_bus`) to hear it. The engine owns the reverb; the handle is for reading its measurements.',
+    'sturdy_audio_reverb_release': 'Stops updating the reverb (the effect stays on its bus with the last response) and drops the handle.',
+    'sturdy_audio_reverb_set_scene': 'Replaces the geometry (the level changed); the room is solved again at the next frame.',
+    'sturdy_audio_reverb_set_source': "Ties the reverb to one sound source: the room is solved from `position` (3 floats) instead of from a point near the listener, and again whenever the source or the listener moves far enough. Attach one reverb per important source, each to its own bus that the source sends to, and call this every frame with the source's position; the cost is one convolution per source. Null `position` goes back to the shared, listener-centred response.",
+    'sturdy_audio_reverb_settings_init': 'Fills `settings` with the defaults (and the right `struct_size`).',
+    'sturdy_audio_room_response_energy_time': 'The energy-time curve of one band (0..2): energy per millisecond relative to the direct sound at 1 m.',
+    'sturdy_audio_room_response_read': 'Copies up to `capacity_frames` interleaved frames of the response (`info.channels` per frame). `out_frames` receives the frames written; with a null `out` it receives the frames available.',
+    'sturdy_audio_room_response_read_decoded': 'The response decoded to loudspeakers: `azimuths_degrees[i]` (positive to the left of forward), `elevations_degrees[i]` and `is_lfe[i]` describe speaker `i`. Needs a first-order ambisonic response. Same copy convention as `..._read` (`speaker_count` channels per frame).',
+    'sturdy_audio_room_solve': 'Solves the room impulse response between a source and a listener position, off the audio thread (it blocks the caller for the solve: tens of milliseconds to a second). `settings` may be null for the defaults.',
+    'sturdy_audio_rtp_receiver_create': "Receives a stream on a worker thread: packets are reordered inside `jitter_ms`, lost ones concealed (silence for PCM, the codec's own for Opus), and the audio appears in a stream you play like any other (`sturdy_audio_rtp_receiver_stream` + `sturdy_audio_stream_play`). `port` 0 picks one; `bind_address` may be null for all interfaces; `multicast_group` (may be null) joins a group. `engine_rate` is the rate the stream is delivered at.",
+    'sturdy_audio_rtp_receiver_stream': 'The received audio as a stream handle (shared with the receiver; release it independently).',
+    'sturdy_audio_rtp_sender_create': "Sends audio to `host:port` as it is written (a microphone, the engine's output, a file). `local_port` 0 picks one; `paced` holds writes back to the stream's natural rate (for sending a file faster than real time).",
+    'sturdy_audio_rtp_sender_sdp': 'The session description a receiver needs to join this stream.',
     'sturdy_audio_sink_start': 'Sends one engine output to `callback`. Output 0 is the primary output: the sink then drives the mix itself (real-time, or as fast as possible when `realtime` is false), so combine it with `open_device = false`.',
     'sturdy_audio_source_attach': "Gives an entity a sound source that follows it (the engine's audio systems keep it positioned).",
     'sturdy_audio_source_create_custom': 'A generator of your own (a synthesizer, a network feed, a decoder you run yourself). Different sample rates are converted.',
     'sturdy_audio_source_describe_json': 'A source as JSON: kind, format, layout, timeline and kind-specific details (a patch lists its controls and their values).',
     'sturdy_audio_source_play': 'Plays a source on `bus`. The source is shared with the voice, so release the handle whenever you like.',
     'sturdy_audio_source_set_parameter': 'Sets a control of a patch (a `param` node) or of a graph played as a source (`node.parameter`); safe while it plays.',
+    'sturdy_audio_spectral_features': 'Features of one magnitude spectrum (`fft_size / 2 + 1` bins). `previous` (same size, may be null) is the frame before, for the flux.',
+    'sturdy_audio_spectrogram': 'Magnitude spectrogram (a full-scale sine reads about 1 at its bin): `frames * bins` floats, frame-major, into `out` (null to just learn the sizes). `out_frames` and `out_bins` receive the dimensions; `capacity` is the length of `out` in floats (`STURDY_ERROR_BUFFER_TOO_SMALL` when short).',
+    'sturdy_audio_spectrum_bars': '`count` bars between `low_hz` and `high_hz`, each 0..1 on a decibel scale from `floor_db` to 0; `peaks` (may be null) receives the held peak markers.',
+    'sturdy_audio_spectrum_magnitudes': 'The latest magnitude spectrum (`fft_size / 2 + 1` bins), and its features.',
+    'sturdy_audio_spectrum_push': 'Adds mono samples; `out_spectra` (may be null) receives how many new spectra were computed.',
     'sturdy_audio_stream_close': 'Marks the end of the stream; the voice finishes when it has drained.',
     'sturdy_audio_stream_create': 'A source you feed yourself: voice chat, a video soundtrack, procedural audio. Interleaved float frames in, any channel count up to 256; sample-rate differences and clock drift are corrected on playback.',
     'sturdy_audio_stream_create_ex': '`sturdy_audio_stream_create` with prefill, latency cap, drift control and an explicit channel layout.',
@@ -6777,6 +7228,21 @@ _DOCS = {
     'sturdy_audio_stream_play_on_bus': '`sturdy_audio_stream_play` into `bus` instead of the primary master.',
     'sturdy_audio_stream_push': 'Appends frames; `out_accepted` (may be null) receives how many fit.',
     'sturdy_audio_stream_push_i16': '`sturdy_audio_stream_push` for 16-bit PCM (what most codecs and capture APIs produce); converted to float on the way in.',
+    'sturdy_audio_system_options_init': 'Fills `options` with the defaults: one stereo output on the default device at 48 kHz.',
+    'sturdy_audio_system_pull': 'Renders `frames` frames of an output into `out` (`capacity` floats, `frames * channels` needed): for systems with no device. Fails when a device is pulling the output.',
+    'sturdy_audio_system_release': 'Stops the devices and frees the system (every handle made from it expires).',
+    'sturdy_audio_system_update': 'One frame: sets the listener (`position[3]`, `rotation[4]` as a unit quaternion x y z w, both may be null for the origin and no rotation), hands the spatial voices to the acoustics provider, advances the physical reverbs, collects finished voices and runs callbacks. `delta_seconds` is the time since the last call. Call it regularly (every frame, or at least every 50 ms).',
+    'sturdy_audio_track_beats': 'Beat times in seconds for a tempo (0: estimate it first).',
+    'sturdy_audio_transcode': 'Converts a file to another format in constant memory, whatever its length. Tags, markers and the loop region of the source are carried over unless the options carry tags.',
+    'sturdy_audio_voxel_grid_bounds': "The grid's bounds in meters (`low[3]`, `high[3]`); `STURDY_ERROR_NOT_AVAILABLE` when it is empty.",
+    'sturdy_audio_voxel_grid_create': 'A sparse grid of cubes `voxel_size` meters wide whose lowest corner is at `origin + coordinate * voxel_size`. `origin` may be null (zero).',
+    'sturdy_audio_voxel_grid_fill_box': 'Fills the box of voxels between two corners, both inclusive: `low[3]`, `high[3]`.',
+    'sturdy_audio_voxel_grid_serialize': 'Saves / loads a grid (a compact run-length coded form to ship with a level). `serialize` follows the usual size-query convention: a null buffer returns the size in `out_length`; a short buffer returns `STURDY_ERROR_BUFFER_TOO_SMALL`. `deserialize` refuses damaged data.',
+    'sturdy_audio_voxel_grid_set': 'Puts a material in a voxel (`STURDY_AUDIO_NO_MATERIAL` empties it).',
+    'sturdy_audio_voxel_grid_voxelize_mesh': 'Voxelizes a triangle mesh: every voxel a triangle touches gets `material`. `positions` is `vertex_count` x 3 floats, `indices` three per triangle. `transform` (column-major 4x4, may be null for identity) places the mesh in the world. With `keep_existing` voxels that already hold a material keep it. `out_added` (may be null) receives the number of voxels newly filled.',
+    'sturdy_audio_voxel_scene_build': "Builds the bounding-volume hierarchy over a grid's voxels (neighbours of one material merged into boxes). A snapshot: later edits to the grid do not change it.",
+    'sturdy_audio_voxel_scene_raycast': 'Nearest surface along `direction` (unit) within `max_distance`. `out_hit` is filled only when `*out_hit_found` is set.',
+    'sturdy_audio_window': 'Window types: 0 rectangular, 1 Hann, 2 Hamming, 3 Blackman, 4 Blackman-Harris, 5 Nuttall, 6 flat-top, 7 Kaiser, 8 Gaussian, 9 Tukey, 10 sine.',
     'sturdy_auto_exposure_settings_init': 'Fills `settings` with `struct_size` and engine defaults (disabled — auto exposure is opt-in).',
     'sturdy_barrier_create': 'A rendezvous of `parties` callers. Object "barrier"; `sturdy_barrier_wait` has number 1 for exactly one of them (the last to arrive).',
     'sturdy_bloom_settings_init': 'Fills `settings` with `struct_size` and engine defaults.',
@@ -7449,9 +7915,16 @@ _DOCS = {
     'sturdy_shadow_settings_init': 'Fills `settings` with `struct_size` and engine defaults (4 cascades, 4096 atlas, contact shadows on, contact hardening off).',
     'sturdy_signal_shutdown': 'Finishes when the process receives SIGINT or SIGTERM (Ctrl+C / termination). Number: the signal.',
     'sturdy_signal_wait': 'Number: the first of `signals` (SIGINT, SIGTERM, ...) delivered to the process.',
+    'sturdy_sound_concat': 'The sounds one after another with an equal-power crossfade of `crossfade_seconds` between them (0 for none).',
+    'sturdy_sound_create': 'A sound from samples you have (interleaved float frames), its properties, and a copy of its samples.',
     'sturdy_sound_load': 'Decodes a file (any supported codec; cached by path) without playing it.',
+    'sturdy_sound_mix': '`a` with `b` mixed in starting `offset_seconds` in, each with its own linear gain.',
+    'sturdy_sound_peaks': '`columns` equal slices of frames [start_frame, end_frame) of one channel (`channel` 0xFFFFFFFF merges all channels) into `out`.',
     'sturdy_sound_play': 'Plays a loaded sound. `out_voice` may be null for fire-and-forget; a returned voice must still be released.',
     'sturdy_sound_play_on_bus': '`sturdy_sound_play` into `bus`.',
+    'sturdy_sound_read': 'Copies `frames` frames starting at `start_frame` (fewer at the end; `out_frames` says how many). A null `out` only reports how many would be copied.',
+    'sturdy_sound_reduce_noise': 'Spectral noise reduction. The noise floor is measured from seconds [noise_start, noise_end) of the sound when that range is non-empty (a stretch that holds only the noise), otherwise tracked automatically. `reduction_db` is how far the noise is pushed down.',
+    'sturdy_sound_save': 'Writes a loaded or created sound to a file.',
     'sturdy_spawn_options_init': 'Fills `options` with the defaults: auto-play, looping, speed 1, first clip, identity transform.',
     'sturdy_steam_input_action_glyph': "The path of a PNG glyph for the action's first origin.",
     'sturdy_steam_input_action_origins': 'Where the player put an action, as the names Steam shows ("A", "Cross", ...), joined by \' \'.',

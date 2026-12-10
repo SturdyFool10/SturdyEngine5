@@ -9,7 +9,7 @@
 use core::ffi::{c_char, c_void};
 
 pub const ABI_VERSION_MAJOR: u32 = 0;
-pub const ABI_VERSION_MINOR: u32 = 53;
+pub const ABI_VERSION_MINOR: u32 = 54;
 
 /// Matches `RHI::AccelerationStructureCopyMode`.
 pub type SturdyAccelerationStructureCopyMode = i32;
@@ -94,6 +94,43 @@ pub const STURDY_AUDIO_CURVE_STEP: SturdyAudioCurveShape = 2;
 pub const STURDY_AUDIO_CURVE_LOGARITHMIC: SturdyAudioCurveShape = 3;
 pub const STURDY_AUDIO_CURVE_FORCE_32_BIT: SturdyAudioCurveShape = 2147483647;
 
+/// Editing operations on a sound; each makes a new sound and leaves the original alone. `a` and `b` are the operation's numbers:
+pub type SturdyAudioEditOp = i32;
+pub const STURDY_AUDIO_EDIT_SLICE: SturdyAudioEditOp = 0;
+pub const STURDY_AUDIO_EDIT_REMOVE: SturdyAudioEditOp = 1;
+pub const STURDY_AUDIO_EDIT_REVERSE: SturdyAudioEditOp = 2;
+pub const STURDY_AUDIO_EDIT_GAIN_DB: SturdyAudioEditOp = 3;
+pub const STURDY_AUDIO_EDIT_FADE_IN: SturdyAudioEditOp = 4;
+pub const STURDY_AUDIO_EDIT_FADE_OUT: SturdyAudioEditOp = 5;
+pub const STURDY_AUDIO_EDIT_NORMALIZE_PEAK: SturdyAudioEditOp = 6;
+pub const STURDY_AUDIO_EDIT_NORMALIZE_LUFS: SturdyAudioEditOp = 7;
+pub const STURDY_AUDIO_EDIT_REMOVE_DC: SturdyAudioEditOp = 8;
+pub const STURDY_AUDIO_EDIT_TRIM_SILENCE: SturdyAudioEditOp = 9;
+pub const STURDY_AUDIO_EDIT_CONVERT_CHANNELS: SturdyAudioEditOp = 10;
+pub const STURDY_AUDIO_EDIT_CONVERT_RATE: SturdyAudioEditOp = 11;
+pub const STURDY_AUDIO_EDIT_CHANGE_SPEED: SturdyAudioEditOp = 12;
+pub const STURDY_AUDIO_EDIT_TIME_STRETCH: SturdyAudioEditOp = 13;
+pub const STURDY_AUDIO_EDIT_PITCH_SHIFT: SturdyAudioEditOp = 14;
+pub const STURDY_AUDIO_EDIT_PAN: SturdyAudioEditOp = 15;
+pub const STURDY_AUDIO_EDIT_REPEAT: SturdyAudioEditOp = 16;
+pub const STURDY_AUDIO_EDIT_MID_SIDE_ENCODE: SturdyAudioEditOp = 17;
+pub const STURDY_AUDIO_EDIT_MID_SIDE_DECODE: SturdyAudioEditOp = 18;
+pub const STURDY_AUDIO_EDIT_QUANTIZE: SturdyAudioEditOp = 19;
+pub const STURDY_AUDIO_EDIT_FORCE_32_BIT: SturdyAudioEditOp = 2147483647;
+
+pub type SturdyAudioFormat = i32;
+pub const STURDY_AUDIO_FORMAT_WAV: SturdyAudioFormat = 0;
+pub const STURDY_AUDIO_FORMAT_WAVE64: SturdyAudioFormat = 1;
+pub const STURDY_AUDIO_FORMAT_AIFF: SturdyAudioFormat = 2;
+pub const STURDY_AUDIO_FORMAT_FLAC: SturdyAudioFormat = 3;
+pub const STURDY_AUDIO_FORMAT_OGG_VORBIS: SturdyAudioFormat = 4;
+pub const STURDY_AUDIO_FORMAT_OPUS: SturdyAudioFormat = 5;
+pub const STURDY_AUDIO_FORMAT_MP3: SturdyAudioFormat = 6;
+pub const STURDY_AUDIO_FORMAT_AAC: SturdyAudioFormat = 7;
+pub const STURDY_AUDIO_FORMAT_ALAC: SturdyAudioFormat = 8;
+pub const STURDY_AUDIO_FORMAT_RAW_PCM: SturdyAudioFormat = 9;
+pub const STURDY_AUDIO_FORMAT_FORCE_32_BIT: SturdyAudioFormat = 2147483647;
+
 pub type SturdyAudioInfoKind = i32;
 pub const STURDY_AUDIO_INFO_ENGINE: SturdyAudioInfoKind = 0;
 pub const STURDY_AUDIO_INFO_OUTPUT: SturdyAudioInfoKind = 1;
@@ -111,12 +148,29 @@ pub const STURDY_AUDIO_LAYOUT_7_1_4: SturdyAudioLayout = 5;
 pub const STURDY_AUDIO_LAYOUT_9_1_6: SturdyAudioLayout = 6;
 pub const STURDY_AUDIO_LAYOUT_22_2: SturdyAudioLayout = 7;
 pub const STURDY_AUDIO_LAYOUT_CHANNEL_COUNT: SturdyAudioLayout = 8;
+pub const STURDY_AUDIO_LAYOUT_BINAURAL: SturdyAudioLayout = 9;
 pub const STURDY_AUDIO_LAYOUT_FORCE_32_BIT: SturdyAudioLayout = 2147483647;
 
 pub type SturdyAudioListKind = i32;
 pub const STURDY_AUDIO_LIST_BUSES: SturdyAudioListKind = 0;
 pub const STURDY_AUDIO_LIST_VOICES: SturdyAudioListKind = 1;
 pub const STURDY_AUDIO_LIST_FORCE_32_BIT: SturdyAudioListKind = 2147483647;
+
+/// A stream on the network (RTP, RFC 3550): PCM (16 or 24 bit, big endian, any channel count, AES67-style) or Opus (mono to 255 channels).
+pub type SturdyAudioRtpCodec = i32;
+pub const STURDY_AUDIO_RTP_PCM16: SturdyAudioRtpCodec = 0;
+pub const STURDY_AUDIO_RTP_PCM24: SturdyAudioRtpCodec = 1;
+pub const STURDY_AUDIO_RTP_OPUS: SturdyAudioRtpCodec = 2;
+pub const STURDY_AUDIO_RTP_FORCE_32_BIT: SturdyAudioRtpCodec = 2147483647;
+
+pub type SturdyAudioSampleFormat = i32;
+pub const STURDY_AUDIO_SAMPLE_U8: SturdyAudioSampleFormat = 0;
+pub const STURDY_AUDIO_SAMPLE_I16: SturdyAudioSampleFormat = 1;
+pub const STURDY_AUDIO_SAMPLE_I24: SturdyAudioSampleFormat = 2;
+pub const STURDY_AUDIO_SAMPLE_I32: SturdyAudioSampleFormat = 3;
+pub const STURDY_AUDIO_SAMPLE_F32: SturdyAudioSampleFormat = 4;
+pub const STURDY_AUDIO_SAMPLE_F64: SturdyAudioSampleFormat = 5;
+pub const STURDY_AUDIO_SAMPLE_FORCE_32_BIT: SturdyAudioSampleFormat = 2147483647;
 
 /// What the channels of a stream are. A stream is a stream: a voice call, a music service and a decoder all create one the same way. The engine mixes it onto whatever the output is (mono, stereo, 5.1, 7.1, headphones, spatial) by these roles.
 pub type SturdyAudioStreamLayout = i32;
@@ -2240,6 +2294,69 @@ impl Default for SturdyAsyncOp {
 const _: () = assert!(core::mem::size_of::<SturdyAsyncOp>() == 8 && core::mem::align_of::<SturdyAsyncOp>() == 8);
 const _: () = assert!(core::mem::offset_of!(SturdyAsyncOp, token) == 0);
 
+/// How the raytraced acoustics behave (all of `RaycastAcousticsSettings`). Get the defaults with `sturdy_audio_acoustics_settings_init`, change what you want, and apply with `sturdy_audio_acoustics_configure` (needs acoustics enabled with `sturdy_audio_enable_acoustics`).
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyAudioAcousticsSettings {
+    pub struct_size: u32,
+    pub max_distance: f32,
+    pub muffling_enabled: u8,
+    pub muffling_strength: f32,
+    pub muffling_min_cutoff_hz: f32,
+    pub muffling_max_cutoff_hz: f32,
+    pub occlusion_rays: u32,
+    pub diffraction_probes: u32,
+    pub directionality_enabled: u8,
+    pub directionality_bounce_blend: f32,
+    pub propagation_enabled: u8,
+    pub speed_of_sound: f32,
+    pub delay_scale: f32,
+    pub max_delay_seconds: f32,
+    pub bounces_enabled: u8,
+    pub bounce_rays: u32,
+    pub max_bounces: u32,
+    pub bounce_gain: f32,
+    pub specular_paths: u8,
+    pub reverb_enabled: u8,
+    pub room_rays: u32,
+    pub rt60_scale: f32,
+    pub send_scale: f32,
+    pub doppler_mode: u32,
+    pub doppler_factor: f32,
+}
+impl Default for SturdyAudioAcousticsSettings {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioAcousticsSettings>() == 96 && core::mem::align_of::<SturdyAudioAcousticsSettings>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioAcousticsSettings, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioAcousticsSettings, max_distance) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioAcousticsSettings, muffling_enabled) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioAcousticsSettings, muffling_strength) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioAcousticsSettings, muffling_min_cutoff_hz) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioAcousticsSettings, muffling_max_cutoff_hz) == 20);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioAcousticsSettings, occlusion_rays) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioAcousticsSettings, diffraction_probes) == 28);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioAcousticsSettings, directionality_enabled) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioAcousticsSettings, directionality_bounce_blend) == 36);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioAcousticsSettings, propagation_enabled) == 40);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioAcousticsSettings, speed_of_sound) == 44);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioAcousticsSettings, delay_scale) == 48);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioAcousticsSettings, max_delay_seconds) == 52);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioAcousticsSettings, bounces_enabled) == 56);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioAcousticsSettings, bounce_rays) == 60);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioAcousticsSettings, max_bounces) == 64);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioAcousticsSettings, bounce_gain) == 68);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioAcousticsSettings, specular_paths) == 72);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioAcousticsSettings, reverb_enabled) == 73);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioAcousticsSettings, room_rays) == 76);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioAcousticsSettings, rt60_scale) == 80);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioAcousticsSettings, send_scale) == 84);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioAcousticsSettings, doppler_mode) == 88);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioAcousticsSettings, doppler_factor) == 92);
+
 /// A mix bus: voices sent to it share its volume, mute, effects and meter, and it feeds its parent (ultimately its output's master). Typical use: one bus per call participant, one for music, one for effects. Buses live as long as the engine.
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -2368,6 +2485,66 @@ const _: () = assert!(core::mem::offset_of!(SturdyAudioEffectCallbacks, destroy)
 
 #[repr(C)]
 #[derive(Clone, Copy)]
+pub struct SturdyAudioEncodeOptions {
+    pub struct_size: u32,
+    pub format: i32,
+    pub sample_format: i32,
+    pub dither: u8,
+    pub variable_bitrate: u8,
+    pub bitrate_bps: u32,
+    pub quality: f32,
+    pub flac_compression: u32,
+    pub opus_application: u32,
+    pub opus_complexity: u32,
+    pub opus_frame_ms: f32,
+    pub sample_rate: u32,
+    pub channels: u32,
+    pub gain: f32,
+    pub tag_keys: *const *const c_char,
+    pub tag_values: *const *const c_char,
+    pub tag_count: u32,
+}
+impl Default for SturdyAudioEncodeOptions {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioEncodeOptions>() == 80 && core::mem::align_of::<SturdyAudioEncodeOptions>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioEncodeOptions, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioEncodeOptions, format) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioEncodeOptions, sample_format) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioEncodeOptions, dither) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioEncodeOptions, variable_bitrate) == 13);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioEncodeOptions, bitrate_bps) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioEncodeOptions, quality) == 20);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioEncodeOptions, flac_compression) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioEncodeOptions, opus_application) == 28);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioEncodeOptions, opus_complexity) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioEncodeOptions, opus_frame_ms) == 36);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioEncodeOptions, sample_rate) == 40);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioEncodeOptions, channels) == 44);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioEncodeOptions, gain) == 48);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioEncodeOptions, tag_keys) == 56);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioEncodeOptions, tag_values) == 64);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioEncodeOptions, tag_count) == 72);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyAudioEncoder {
+    pub token: u64,
+}
+impl Default for SturdyAudioEncoder {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioEncoder>() == 8 && core::mem::align_of::<SturdyAudioEncoder>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioEncoder, token) == 0);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
 pub struct SturdyAudioGraph {
     pub token: u64,
 }
@@ -2379,6 +2556,73 @@ impl Default for SturdyAudioGraph {
 }
 const _: () = assert!(core::mem::size_of::<SturdyAudioGraph>() == 8 && core::mem::align_of::<SturdyAudioGraph>() == 8);
 const _: () = assert!(core::mem::offset_of!(SturdyAudioGraph, token) == 0);
+
+/// Loudness per ITU-R BS.1770 / EBU R128 (K-weighted, gated), in LUFS; peaks in dBFS (true peak is 4x oversampled).
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyAudioLoudness {
+    pub integrated: f64,
+    pub momentary_max: f64,
+    pub short_term_max: f64,
+    pub range: f64,
+    pub sample_peak_db: f64,
+    pub true_peak_db: f64,
+}
+impl Default for SturdyAudioLoudness {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioLoudness>() == 48 && core::mem::align_of::<SturdyAudioLoudness>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioLoudness, integrated) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioLoudness, momentary_max) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioLoudness, short_term_max) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioLoudness, range) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioLoudness, sample_peak_db) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioLoudness, true_peak_db) == 40);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyAudioLoudnessMeter {
+    pub token: u64,
+}
+impl Default for SturdyAudioLoudnessMeter {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioLoudnessMeter>() == 8 && core::mem::align_of::<SturdyAudioLoudnessMeter>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioLoudnessMeter, token) == 0);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyAudioMaterials {
+    pub token: u64,
+}
+impl Default for SturdyAudioMaterials {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioMaterials>() == 8 && core::mem::align_of::<SturdyAudioMaterials>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioMaterials, token) == 0);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyAudioNetworkSink {
+    pub token: u64,
+}
+impl Default for SturdyAudioNetworkSink {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioNetworkSink>() == 8 && core::mem::align_of::<SturdyAudioNetworkSink>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioNetworkSink, token) == 0);
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -2417,6 +2661,304 @@ impl Default for SturdyAudioParameters {
 }
 const _: () = assert!(core::mem::size_of::<SturdyAudioParameters>() == 8 && core::mem::align_of::<SturdyAudioParameters>() == 8);
 const _: () = assert!(core::mem::offset_of!(SturdyAudioParameters, token) == 0);
+
+/// What one column of a waveform view shows: the lowest and highest sample and the RMS level.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyAudioPeak {
+    pub min: f32,
+    pub max: f32,
+    pub rms: f32,
+}
+impl Default for SturdyAudioPeak {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioPeak>() == 12 && core::mem::align_of::<SturdyAudioPeak>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioPeak, min) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioPeak, max) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioPeak, rms) == 8);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyAudioPhysicalReverb {
+    pub token: u64,
+}
+impl Default for SturdyAudioPhysicalReverb {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioPhysicalReverb>() == 8 && core::mem::align_of::<SturdyAudioPhysicalReverb>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioPhysicalReverb, token) == 0);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyAudioRayHit {
+    pub distance: f32,
+    pub normal: [f32; 3],
+    pub material: u32,
+}
+impl Default for SturdyAudioRayHit {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioRayHit>() == 20 && core::mem::align_of::<SturdyAudioRayHit>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRayHit, distance) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRayHit, normal) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRayHit, material) == 16);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyAudioRecorder {
+    pub token: u64,
+}
+impl Default for SturdyAudioRecorder {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioRecorder>() == 8 && core::mem::align_of::<SturdyAudioRecorder>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRecorder, token) == 0);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyAudioReverbArrival {
+    pub seconds: f32,
+    pub energy: [f32; 3],
+    pub direction: [f32; 3],
+}
+impl Default for SturdyAudioReverbArrival {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioReverbArrival>() == 28 && core::mem::align_of::<SturdyAudioReverbArrival>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioReverbArrival, seconds) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioReverbArrival, energy) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioReverbArrival, direction) == 16);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyAudioReverbSettings {
+    pub struct_size: u32,
+    pub rays: u32,
+    pub max_bounces: u32,
+    pub max_seconds: f32,
+    pub sample_rate: u32,
+    pub receiver_radius: f32,
+    pub speed_of_sound: f32,
+    pub early_seconds: f32,
+    pub air_absorption_db_per_meter: [f32; 3],
+    pub seed: u32,
+    pub threads: u32,
+    pub include_direct: u8,
+    pub output: u8,
+    pub reserved: u16,
+    pub listener_distance: f32,
+    pub source_offset: f32,
+    pub min_interval_seconds: f32,
+    pub fade_ms: f32,
+}
+impl Default for SturdyAudioReverbSettings {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioReverbSettings>() == 72 && core::mem::align_of::<SturdyAudioReverbSettings>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioReverbSettings, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioReverbSettings, rays) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioReverbSettings, max_bounces) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioReverbSettings, max_seconds) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioReverbSettings, sample_rate) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioReverbSettings, receiver_radius) == 20);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioReverbSettings, speed_of_sound) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioReverbSettings, early_seconds) == 28);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioReverbSettings, air_absorption_db_per_meter) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioReverbSettings, seed) == 44);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioReverbSettings, threads) == 48);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioReverbSettings, include_direct) == 52);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioReverbSettings, output) == 53);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioReverbSettings, reserved) == 54);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioReverbSettings, listener_distance) == 56);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioReverbSettings, source_offset) == 60);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioReverbSettings, min_interval_seconds) == 64);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioReverbSettings, fade_ms) == 68);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyAudioRoomInfo {
+    pub channels: u32,
+    pub sample_rate: u32,
+    pub frames: u64,
+    pub early_arrivals: u64,
+    pub rays_traced: u64,
+    pub paths_to_listener: u64,
+    pub solve_seconds: f64,
+    pub direct_distance: f32,
+    pub direct_visible: u8,
+}
+impl Default for SturdyAudioRoomInfo {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioRoomInfo>() == 56 && core::mem::align_of::<SturdyAudioRoomInfo>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRoomInfo, channels) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRoomInfo, sample_rate) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRoomInfo, frames) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRoomInfo, early_arrivals) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRoomInfo, rays_traced) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRoomInfo, paths_to_listener) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRoomInfo, solve_seconds) == 40);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRoomInfo, direct_distance) == 48);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRoomInfo, direct_visible) == 52);
+
+/// What the room measured (ISO 3382 style, from the energy-time curve). A band's RT60 is 0 when the response ends before it falls far enough.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyAudioRoomParameters {
+    pub rt60: [f32; 3],
+    pub rt60_broadband: f32,
+    pub early_decay_time: f32,
+    pub clarity_c80_db: f32,
+    pub definition_d50: f32,
+    pub total_energy: f32,
+    pub mean_bounce_interval: f32,
+}
+impl Default for SturdyAudioRoomParameters {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioRoomParameters>() == 36 && core::mem::align_of::<SturdyAudioRoomParameters>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRoomParameters, rt60) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRoomParameters, rt60_broadband) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRoomParameters, early_decay_time) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRoomParameters, clarity_c80_db) == 20);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRoomParameters, definition_d50) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRoomParameters, total_energy) == 28);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRoomParameters, mean_bounce_interval) == 32);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyAudioRoomResponse {
+    pub token: u64,
+}
+impl Default for SturdyAudioRoomResponse {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioRoomResponse>() == 8 && core::mem::align_of::<SturdyAudioRoomResponse>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRoomResponse, token) == 0);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyAudioRtpReceiver {
+    pub token: u64,
+}
+impl Default for SturdyAudioRtpReceiver {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioRtpReceiver>() == 8 && core::mem::align_of::<SturdyAudioRtpReceiver>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRtpReceiver, token) == 0);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyAudioRtpSender {
+    pub token: u64,
+}
+impl Default for SturdyAudioRtpSender {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioRtpSender>() == 8 && core::mem::align_of::<SturdyAudioRtpSender>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRtpSender, token) == 0);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyAudioRtpStats {
+    pub packets: u64,
+    pub bytes: u64,
+    pub packets_lost: u64,
+    pub packets_late: u64,
+    pub packets_duplicate: u64,
+    pub packets_reordered: u64,
+    pub packets_invalid: u64,
+    pub concealed_frames: u64,
+    pub jitter_ms: f64,
+    pub round_trip_ms: f64,
+    pub fraction_lost: f32,
+    pub reports: u64,
+}
+impl Default for SturdyAudioRtpStats {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioRtpStats>() == 96 && core::mem::align_of::<SturdyAudioRtpStats>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRtpStats, packets) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRtpStats, bytes) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRtpStats, packets_lost) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRtpStats, packets_late) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRtpStats, packets_duplicate) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRtpStats, packets_reordered) == 40);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRtpStats, packets_invalid) == 48);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRtpStats, concealed_frames) == 56);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRtpStats, jitter_ms) == 64);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRtpStats, round_trip_ms) == 72);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRtpStats, fraction_lost) == 80);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRtpStats, reports) == 88);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyAudioRtpStream {
+    pub struct_size: u32,
+    pub codec: i32,
+    pub sample_rate: u32,
+    pub channels: u32,
+    pub payload_type: u32,
+    pub packet_ms: f32,
+    pub opus_bitrate_bps: u32,
+    pub opus_frame_ms: f32,
+    pub opus_application: u32,
+    pub name: *const c_char,
+}
+impl Default for SturdyAudioRtpStream {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioRtpStream>() == 48 && core::mem::align_of::<SturdyAudioRtpStream>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRtpStream, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRtpStream, codec) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRtpStream, sample_rate) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRtpStream, channels) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRtpStream, payload_type) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRtpStream, packet_ms) == 20);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRtpStream, opus_bitrate_bps) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRtpStream, opus_frame_ms) == 28);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRtpStream, opus_application) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioRtpStream, name) == 40);
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -2476,6 +3018,49 @@ const _: () = assert!(core::mem::offset_of!(SturdyAudioSourceCallbacks, destroy)
 
 #[repr(C)]
 #[derive(Clone, Copy)]
+pub struct SturdyAudioSpectralFeatures {
+    pub centroid_hz: f32,
+    pub spread_hz: f32,
+    pub rolloff_hz: f32,
+    pub flatness: f32,
+    pub flux: f32,
+    pub crest: f32,
+    pub slope: f32,
+    pub energy: f32,
+}
+impl Default for SturdyAudioSpectralFeatures {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioSpectralFeatures>() == 32 && core::mem::align_of::<SturdyAudioSpectralFeatures>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioSpectralFeatures, centroid_hz) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioSpectralFeatures, spread_hz) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioSpectralFeatures, rolloff_hz) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioSpectralFeatures, flatness) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioSpectralFeatures, flux) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioSpectralFeatures, crest) == 20);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioSpectralFeatures, slope) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioSpectralFeatures, energy) == 28);
+
+/// A live visualizer: push audio as it arrives, read smoothed log-spaced bars with peak hold.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyAudioSpectrum {
+    pub token: u64,
+}
+impl Default for SturdyAudioSpectrum {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioSpectrum>() == 8 && core::mem::align_of::<SturdyAudioSpectrum>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioSpectrum, token) == 0);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
 pub struct SturdyAudioStats {
     pub voices: u32,
     pub audible: u32,
@@ -2493,6 +3078,30 @@ const _: () = assert!(core::mem::offset_of!(SturdyAudioStats, voices) == 0);
 const _: () = assert!(core::mem::offset_of!(SturdyAudioStats, audible) == 4);
 const _: () = assert!(core::mem::offset_of!(SturdyAudioStats, virtualized) == 8);
 const _: () = assert!(core::mem::offset_of!(SturdyAudioStats, master_peak) == 12);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyAudioStftOptions {
+    pub struct_size: u32,
+    pub window_size: u32,
+    pub hop: u32,
+    pub fft_size: u32,
+    pub window_type: u32,
+    pub center: u8,
+}
+impl Default for SturdyAudioStftOptions {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioStftOptions>() == 24 && core::mem::align_of::<SturdyAudioStftOptions>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioStftOptions, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioStftOptions, window_size) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioStftOptions, hop) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioStftOptions, fft_size) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioStftOptions, window_type) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioStftOptions, center) == 20);
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -2561,6 +3170,63 @@ const _: () = assert!(core::mem::offset_of!(SturdyAudioStreamStats, underruns) =
 const _: () = assert!(core::mem::offset_of!(SturdyAudioStreamStats, dropped_frames) == 24);
 const _: () = assert!(core::mem::offset_of!(SturdyAudioStreamStats, overflowed_frames) == 32);
 const _: () = assert!(core::mem::offset_of!(SturdyAudioStreamStats, rate_adjustment) == 40);
+
+/// A standalone audio system: the same backend as the engine's (the mixer, devices, sounds, voices, buses, effects, graphs, acoustics, physical reverbs, recorders and network), with no engine, window or ECS behind it, for audio tools, servers, voice-chat clients and anything that wants the audio stack alone. It is returned as an audio-only `SturdyEngine` handle: every `sturdy_audio_*`, `sturdy_sound_*`, `sturdy_voice_*` and acoustics function accepts it exactly as it accepts the engine's; the functions that need entities (`sturdy_audio_source_attach`, `sturdy_audio_listener_attach`) refuse it. Drive it once per frame with `sturdy_audio_system_update`.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyAudioSystemOptions {
+    pub struct_size: u32,
+    pub config: SturdyAudioConfig,
+    pub block_frames: u32,
+    pub output_count: u32,
+    pub output_layouts: *const i32,
+    pub output_channel_counts: *const u32,
+    pub device_names: *const *const c_char,
+    pub hrtf_path: *const c_char,
+}
+impl Default for SturdyAudioSystemOptions {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioSystemOptions>() == 80 && core::mem::align_of::<SturdyAudioSystemOptions>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioSystemOptions, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioSystemOptions, config) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioSystemOptions, block_frames) == 36);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioSystemOptions, output_count) == 40);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioSystemOptions, output_layouts) == 48);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioSystemOptions, output_channel_counts) == 56);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioSystemOptions, device_names) == 64);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioSystemOptions, hrtf_path) == 72);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyAudioVoxelGrid {
+    pub token: u64,
+}
+impl Default for SturdyAudioVoxelGrid {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioVoxelGrid>() == 8 && core::mem::align_of::<SturdyAudioVoxelGrid>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioVoxelGrid, token) == 0);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyAudioVoxelScene {
+    pub token: u64,
+}
+impl Default for SturdyAudioVoxelScene {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyAudioVoxelScene>() == 8 && core::mem::align_of::<SturdyAudioVoxelScene>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyAudioVoxelScene, token) == 0);
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -10741,6 +11407,8 @@ unsafe extern "C" {
     ///
     /// Zero when it is not running. Useful for sizing your own work splitting to the machine.
     pub fn sturdy_async_worker_count(out_count: *mut u32) -> i32;
+    pub fn sturdy_audio_acoustics_configure(engine: SturdyEngine, settings: *const SturdyAudioAcousticsSettings) -> i32;
+    pub fn sturdy_audio_acoustics_settings_init(settings: *mut SturdyAudioAcousticsSettings) -> i32;
     /// Appends the effect to `bus`; the engine owns it from here and the handle is consumed.
     pub fn sturdy_audio_bus_add_effect(engine: SturdyEngine, bus: SturdyAudioBus, effect: SturdyAudioEffect) -> i32;
     /// Creates a bus on `output` feeding `parent` (null: the output's master). `volume` 1 is unity.
@@ -10765,9 +11433,15 @@ unsafe extern "C" {
     /// Closes the device. Voices playing the capture end.
     pub fn sturdy_audio_capture_stop(capture: SturdyAudioCapture) -> i32;
     pub fn sturdy_audio_describe_json(engine: SturdyEngine, kind: i32, id: u32, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    /// Onset times in seconds. Same copy convention as the other lists: `out_count` receives how many there are; at most `capacity` are written.
+    pub fn sturdy_audio_detect_onsets(samples: *const f32, count: u64, sample_rate: u32, out: *mut f64, capacity: u64, out_count: *mut u64) -> i32;
+    /// The playback devices of an audio system (backend name, device count, latency, whether it fell back to silence), as JSON.
+    pub fn sturdy_audio_device_describe_json(engine: SturdyEngine, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
     /// The playback (`capture` false) or capture devices on this machine, as a JSON array of `{name, is_default, max_channels, sample_rates}`.
     pub fn sturdy_audio_devices_json(capture: u8, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
     pub fn sturdy_audio_disable(engine: SturdyEngine) -> i32;
+    /// Back to plain distance attenuation.
+    pub fn sturdy_audio_disable_acoustics(engine: SturdyEngine) -> i32;
     /// Every catalog effect with its parameters (range, unit, default, choices): a JSON array of effect descriptions, for building a picker.
     pub fn sturdy_audio_effect_catalog_json(buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
     pub fn sturdy_audio_effect_count(out_count: *mut u32) -> i32;
@@ -10781,6 +11455,27 @@ unsafe extern "C" {
     pub fn sturdy_audio_effect_release(effect: SturdyAudioEffect) -> i32;
     /// Turns audio on (replacing any previous setup). Returns `STURDY_ERROR_NOT_AVAILABLE` when the playback device would not open; the mixer is then running silently anyway, so sinks, streams and offline use keep working.
     pub fn sturdy_audio_enable(engine: SturdyEngine, config: *const SturdyAudioConfig) -> i32;
+    /// Makes the engine's audio world trace this scene for occlusion, directionality, propagation delay and bounces (default settings). Pass the scene and materials; the engine keeps its own references, so you may release your handles.
+    pub fn sturdy_audio_enable_acoustics(engine: SturdyEngine, scene: SturdyAudioVoxelScene, materials: SturdyAudioMaterials) -> i32;
+    /// Defaults: WAV, 16-bit with dither, nothing converted.
+    pub fn sturdy_audio_encode_options_init(options: *mut SturdyAudioEncodeOptions) -> i32;
+    /// Finishes and closes the file (headers patched, moved into place). The handle is spent; release it.
+    pub fn sturdy_audio_encoder_finish(encoder: SturdyAudioEncoder) -> i32;
+    /// A streaming encoder: write blocks of interleaved float frames as they arrive, finish at the end.
+    pub fn sturdy_audio_encoder_open(path: *const c_char, channels: u32, sample_rate: u32, options: *const SturdyAudioEncodeOptions, out_encoder: *mut SturdyAudioEncoder) -> i32;
+    /// Frees the encoder; one that was not finished abandons its file.
+    pub fn sturdy_audio_encoder_release(encoder: SturdyAudioEncoder) -> i32;
+    pub fn sturdy_audio_encoder_write(encoder: SturdyAudioEncoder, interleaved: *const f32, frames: u64) -> i32;
+    /// How much later `b` is than `a` (negative: earlier), by GCC-PHAT: for microphone arrays, echo and latency measurement. `max_delay_seconds` 0 searches all.
+    pub fn sturdy_audio_estimate_delay(a: *const f32, a_count: u64, b: *const f32, b_count: u64, sample_rate: u32, max_delay_seconds: f64, out_seconds: *mut f64, out_peak: *mut f32) -> i32;
+    /// YIN fundamental frequency of one frame (a few periods of the lowest pitch wanted). Frequency 0 means no clear pitch.
+    pub fn sturdy_audio_estimate_pitch(samples: *const f32, count: u64, sample_rate: u32, min_hz: f32, max_hz: f32, threshold: f32, out_frequency_hz: *mut f32, out_confidence: *mut f32) -> i32;
+    /// Tempo in beats per minute between `min_bpm` and `max_bpm`, with a confidence 0..1.
+    pub fn sturdy_audio_estimate_tempo(samples: *const f32, count: u64, sample_rate: u32, min_bpm: f64, max_bpm: f64, out_bpm: *mut f64, out_confidence: *mut f32) -> i32;
+    /// Real FFT of `n` (any length >= 2) samples to `n / 2 + 1` bins in `re` / `im` (unscaled), and back (scaled: the round trip is exact).
+    pub fn sturdy_audio_fft_real(input: *const f32, n: u32, re: *mut f32, im: *mut f32) -> i32;
+    /// The formats this build can write and read: `{"encoders":[{"format":3,"name":"FLAC","extension":".flac"}...],"decoder_extensions":[...]}`.
+    pub fn sturdy_audio_formats_json(buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
     pub fn sturdy_audio_graph_add_delay(graph: SturdyAudioGraph, channels: u32, max_seconds: f32, seconds: f32, feedback: f32, mix: f32, name: *const c_char, out_node: *mut u32) -> i32;
     /// Lowers the signal on port 0 while the key on port 1 is above `threshold_db`, by up to `depth_db`.
     pub fn sturdy_audio_graph_add_ducker(graph: SturdyAudioGraph, channels: u32, threshold_db: f32, depth_db: f32, attack_ms: f32, release_ms: f32, name: *const c_char, out_node: *mut u32) -> i32;
@@ -10812,11 +11507,30 @@ unsafe extern "C" {
     pub fn sturdy_audio_graph_release(graph: SturdyAudioGraph) -> i32;
     /// Sets a parameter by its `node.parameter` name; safe while the graph runs.
     pub fn sturdy_audio_graph_set_parameter(graph: SturdyAudioGraph, name: *const c_char, value: f32) -> i32;
+    pub fn sturdy_audio_ifft_real(re: *const f32, im: *const f32, n: u32, out: *mut f32) -> i32;
     pub fn sturdy_audio_list_json(engine: SturdyEngine, kind: i32, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
     /// Makes `entity` the listener (the highest `priority` wins when several exist). The entity needs a world transform.
     pub fn sturdy_audio_listener_attach(engine: SturdyEngine, entity: SturdyEntity, priority: f32) -> i32;
+    /// A streaming meter: feed interleaved blocks as they arrive, read results any time (`true_peak_db` is only filled by `sturdy_sound_loudness`).
+    pub fn sturdy_audio_loudness_meter_create(channels: u32, sample_rate: u32, out_meter: *mut SturdyAudioLoudnessMeter) -> i32;
+    pub fn sturdy_audio_loudness_meter_process(meter: SturdyAudioLoudnessMeter, interleaved: *const f32, frames: u64) -> i32;
+    pub fn sturdy_audio_loudness_meter_read(meter: SturdyAudioLoudnessMeter, out_momentary: *mut f64, out_short_term: *mut f64, out_result: *mut SturdyAudioLoudness) -> i32;
+    pub fn sturdy_audio_loudness_meter_release(meter: SturdyAudioLoudnessMeter) -> i32;
+    pub fn sturdy_audio_loudness_meter_reset(meter: SturdyAudioLoudnessMeter) -> i32;
     /// Appends an effect to the master bus by catalog name ("filter", "equalizer", "noise_reduction", "compressor", "limiter", ...; see `sturdy_audio_effect_name`) with named parameters (`count` pairs of `names[i]`/`values[i]`).
     pub fn sturdy_audio_master_effect_add(engine: SturdyEngine, kind: *const c_char, names: *const *const c_char, values: *const f32, count: u32) -> i32;
+    /// Adds (or replaces, by name) a material. `absorption[3]`: fraction of incident energy absorbed per band; `transmission[3]`: fraction of amplitude passing through one surface per band; `scattering`: 0 mirror ... 1 fully diffuse. All in 0..1.
+    pub fn sturdy_audio_materials_add(materials: SturdyAudioMaterials, name: *const c_char, absorption: *const f32, transmission: *const f32, scattering: f32, out_id: *mut u32) -> i32;
+    /// A table of acoustic materials. With `with_defaults` it starts with concrete, brick, wood, glass, drywall, carpet, metal, fabric and foliage (ids 0..8 in that order); otherwise it is empty. Frequency bands everywhere are: below 250 Hz, 250 Hz - 4 kHz, above 4 kHz.
+    pub fn sturdy_audio_materials_create(with_defaults: u8, out_materials: *mut SturdyAudioMaterials) -> i32;
+    /// `STURDY_ERROR_OUT_OF_RANGE` when there is no material of that name.
+    pub fn sturdy_audio_materials_find(materials: SturdyAudioMaterials, name: *const c_char, out_id: *mut u32) -> i32;
+    pub fn sturdy_audio_materials_release(materials: SturdyAudioMaterials) -> i32;
+    pub fn sturdy_audio_network_sink_describe_json(sink: SturdyAudioNetworkSink, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    pub fn sturdy_audio_network_sink_sdp(sink: SturdyAudioNetworkSink, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    /// Sends one of the engine's outputs (the layout you gave it: stereo, 5.1, 7.1.4, ...) onto the network as it is produced. Create the system with a second output (`SturdyAudioSystemOptions`) for this: the primary output belongs to the device, secondary outputs follow it.
+    pub fn sturdy_audio_network_sink_start(engine: SturdyEngine, output: u32, host: *const c_char, port: u16, stream: *const SturdyAudioRtpStream, out_sink: *mut SturdyAudioNetworkSink) -> i32;
+    pub fn sturdy_audio_network_sink_stop(sink: SturdyAudioNetworkSink) -> i32;
     pub fn sturdy_audio_parameters_bind_bus_effect(parameters: SturdyAudioParameters, id: u32, bus: SturdyAudioBus, effect_index: u32, effect_parameter: *const c_char, curve: *const SturdyAudioCurve, smoothing_seconds: f32, out_binding: *mut u32) -> i32;
     /// Each `bind_*` takes a time constant `smoothing_seconds` (0 follows at once) and returns a binding id for `sturdy_audio_parameters_unbind`.
     pub fn sturdy_audio_parameters_bind_bus_volume(parameters: SturdyAudioParameters, id: u32, bus: SturdyAudioBus, curve: *const SturdyAudioCurve, smoothing_seconds: f32, out_binding: *mut u32) -> i32;
@@ -10842,6 +11556,58 @@ unsafe extern "C" {
     pub fn sturdy_audio_patch_create(engine: SturdyEngine, json: *const c_char, error_buffer: *mut c_char, capacity: u64, out_length: *mut u64, out_source: *mut SturdyAudioSource) -> i32;
     /// `sturdy_audio_patch_create` with sounds a `granular` node can name: `sounds[i]` is found as `names[i]`.
     pub fn sturdy_audio_patch_create_with_sounds(engine: SturdyEngine, json: *const c_char, names: *const *const c_char, sounds: *const SturdySound, sound_count: u32, error_buffer: *mut c_char, capacity: u64, out_length: *mut u64, out_source: *mut SturdyAudioSource) -> i32;
+    /// What a file is, without decoding it: codec, channels, sample rate, length, layout, tags, markers and loop region, as JSON.
+    pub fn sturdy_audio_probe_json(path: *const c_char, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    pub fn sturdy_audio_recorder_describe_json(recorder: SturdyAudioRecorder, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    pub fn sturdy_audio_recorder_pause(recorder: SturdyAudioRecorder, paused: u8) -> i32;
+    pub fn sturdy_audio_recorder_release(recorder: SturdyAudioRecorder) -> i32;
+    /// Records a microphone, or a stream you feed, to a file on a worker thread, in any format and channel count. The recorder keeps taking audio until stopped. `..._start_stream` records what is pushed into a stream (use it for decoded call audio or a bus tap).
+    pub fn sturdy_audio_recorder_start_capture(capture: SturdyAudioCapture, path: *const c_char, options: *const SturdyAudioEncodeOptions, out_recorder: *mut SturdyAudioRecorder) -> i32;
+    pub fn sturdy_audio_recorder_start_stream(stream: SturdyAudioStream, path: *const c_char, options: *const SturdyAudioEncodeOptions, out_recorder: *mut SturdyAudioRecorder) -> i32;
+    pub fn sturdy_audio_recorder_status(recorder: SturdyAudioRecorder, out_frames: *mut u64, out_seconds: *mut f64, out_failed: *mut u8) -> i32;
+    /// Writes what is buffered and finishes the file. Returns the encoder's error if the recording failed.
+    pub fn sturdy_audio_recorder_stop(recorder: SturdyAudioRecorder) -> i32;
+    /// Puts a physical reverb on `bus`: a convolution reverb whose response is the room the listener stands in, solved in the background and refreshed as the listener moves. Send sounds to the bus (`aux_bus`) to hear it. The engine owns the reverb; the handle is for reading its measurements.
+    pub fn sturdy_audio_reverb_attach(engine: SturdyEngine, bus: SturdyAudioBus, scene: SturdyAudioVoxelScene, materials: SturdyAudioMaterials, settings: *const SturdyAudioReverbSettings, out_reverb: *mut SturdyAudioPhysicalReverb) -> i32;
+    pub fn sturdy_audio_reverb_parameters(reverb: SturdyAudioPhysicalReverb, out_parameters: *mut SturdyAudioRoomParameters, out_solves: *mut u64, out_solving: *mut u8) -> i32;
+    /// Stops updating the reverb (the effect stays on its bus with the last response) and drops the handle.
+    pub fn sturdy_audio_reverb_release(engine: SturdyEngine, reverb: SturdyAudioPhysicalReverb) -> i32;
+    /// Replaces the geometry (the level changed); the room is solved again at the next frame.
+    pub fn sturdy_audio_reverb_set_scene(reverb: SturdyAudioPhysicalReverb, scene: SturdyAudioVoxelScene) -> i32;
+    /// Ties the reverb to one sound source: the room is solved from `position` (3 floats) instead of from a point near the listener, and again whenever the source or the listener moves far enough. Attach one reverb per important source, each to its own bus that the source sends to, and call this every frame with the source's position; the cost is one convolution per source. Null `position` goes back to the shared, listener-centred response.
+    pub fn sturdy_audio_reverb_set_source(reverb: SturdyAudioPhysicalReverb, position: *const f32) -> i32;
+    /// Fills `settings` with the defaults (and the right `struct_size`).
+    pub fn sturdy_audio_reverb_settings_init(settings: *mut SturdyAudioReverbSettings) -> i32;
+    pub fn sturdy_audio_room_response_early(response: SturdyAudioRoomResponse, out: *mut SturdyAudioReverbArrival, capacity: u64, out_count: *mut u64) -> i32;
+    /// The energy-time curve of one band (0..2): energy per millisecond relative to the direct sound at 1 m.
+    pub fn sturdy_audio_room_response_energy_time(response: SturdyAudioRoomResponse, band: u32, out: *mut f32, capacity: u64, out_count: *mut u64) -> i32;
+    pub fn sturdy_audio_room_response_info(response: SturdyAudioRoomResponse, out_info: *mut SturdyAudioRoomInfo) -> i32;
+    pub fn sturdy_audio_room_response_parameters(response: SturdyAudioRoomResponse, out_parameters: *mut SturdyAudioRoomParameters) -> i32;
+    /// Copies up to `capacity_frames` interleaved frames of the response (`info.channels` per frame). `out_frames` receives the frames written; with a null `out` it receives the frames available.
+    pub fn sturdy_audio_room_response_read(response: SturdyAudioRoomResponse, out: *mut f32, capacity_frames: u64, out_frames: *mut u64) -> i32;
+    /// The response decoded to loudspeakers: `azimuths_degrees[i]` (positive to the left of forward), `elevations_degrees[i]` and `is_lfe[i]` describe speaker `i`. Needs a first-order ambisonic response. Same copy convention as `..._read` (`speaker_count` channels per frame).
+    pub fn sturdy_audio_room_response_read_decoded(response: SturdyAudioRoomResponse, azimuths_degrees: *const f32, elevations_degrees: *const f32, is_lfe: *const u8, speaker_count: u32, out: *mut f32, capacity_frames: u64, out_frames: *mut u64) -> i32;
+    pub fn sturdy_audio_room_response_release(response: SturdyAudioRoomResponse) -> i32;
+    /// Solves the room impulse response between a source and a listener position, off the audio thread (it blocks the caller for the solve: tens of milliseconds to a second). `settings` may be null for the defaults.
+    pub fn sturdy_audio_room_solve(scene: SturdyAudioVoxelScene, materials: SturdyAudioMaterials, source: *const f32, listener: *const f32, settings: *const SturdyAudioReverbSettings, out_response: *mut SturdyAudioRoomResponse) -> i32;
+    /// Receives a stream on a worker thread: packets are reordered inside `jitter_ms`, lost ones concealed (silence for PCM, the codec's own for Opus), and the audio appears in a stream you play like any other (`sturdy_audio_rtp_receiver_stream` + `sturdy_audio_stream_play`). `port` 0 picks one; `bind_address` may be null for all interfaces; `multicast_group` (may be null) joins a group. `engine_rate` is the rate the stream is delivered at.
+    pub fn sturdy_audio_rtp_receiver_create(bind_address: *const c_char, port: u16, multicast_group: *const c_char, stream: *const SturdyAudioRtpStream, engine_rate: u32, jitter_ms: f32, cushion_ms: f32, out_receiver: *mut SturdyAudioRtpReceiver) -> i32;
+    pub fn sturdy_audio_rtp_receiver_describe_json(receiver: SturdyAudioRtpReceiver, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    pub fn sturdy_audio_rtp_receiver_port(receiver: SturdyAudioRtpReceiver, out_port: *mut u16) -> i32;
+    pub fn sturdy_audio_rtp_receiver_release(receiver: SturdyAudioRtpReceiver) -> i32;
+    pub fn sturdy_audio_rtp_receiver_stats(receiver: SturdyAudioRtpReceiver, out_stats: *mut SturdyAudioRtpStats) -> i32;
+    /// The received audio as a stream handle (shared with the receiver; release it independently).
+    pub fn sturdy_audio_rtp_receiver_stream(receiver: SturdyAudioRtpReceiver, out_stream: *mut SturdyAudioStream) -> i32;
+    /// Sends audio to `host:port` as it is written (a microphone, the engine's output, a file). `local_port` 0 picks one; `paced` holds writes back to the stream's natural rate (for sending a file faster than real time).
+    pub fn sturdy_audio_rtp_sender_create(host: *const c_char, port: u16, stream: *const SturdyAudioRtpStream, local_port: u16, paced: u8, out_sender: *mut SturdyAudioRtpSender) -> i32;
+    pub fn sturdy_audio_rtp_sender_describe_json(sender: SturdyAudioRtpSender, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    pub fn sturdy_audio_rtp_sender_flush(sender: SturdyAudioRtpSender) -> i32;
+    pub fn sturdy_audio_rtp_sender_release(sender: SturdyAudioRtpSender) -> i32;
+    /// The session description a receiver needs to join this stream.
+    pub fn sturdy_audio_rtp_sender_sdp(sender: SturdyAudioRtpSender, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    pub fn sturdy_audio_rtp_sender_stats(sender: SturdyAudioRtpSender, out_stats: *mut SturdyAudioRtpStats) -> i32;
+    pub fn sturdy_audio_rtp_sender_write(sender: SturdyAudioRtpSender, interleaved: *const f32, frames: u64) -> i32;
+    pub fn sturdy_audio_rtp_stream_init(stream: *mut SturdyAudioRtpStream) -> i32;
     /// Sends one engine output to `callback`. Output 0 is the primary output: the sink then drives the mix itself (real-time, or as fast as possible when `realtime` is false), so combine it with `open_device = false`.
     pub fn sturdy_audio_sink_start(engine: SturdyEngine, output: u32, callback: Option<SturdyAudioSinkCallback>, user_data: *mut c_void, block_frames: u32, realtime: u8, out_sink: *mut SturdyAudioSink) -> i32;
     pub fn sturdy_audio_sink_stop(sink: SturdyAudioSink) -> i32;
@@ -10856,7 +11622,21 @@ unsafe extern "C" {
     pub fn sturdy_audio_source_release(source: SturdyAudioSource) -> i32;
     /// Sets a control of a patch (a `param` node) or of a graph played as a source (`node.parameter`); safe while it plays.
     pub fn sturdy_audio_source_set_parameter(source: SturdyAudioSource, name: *const c_char, value: f32) -> i32;
+    /// Features of one magnitude spectrum (`fft_size / 2 + 1` bins). `previous` (same size, may be null) is the frame before, for the flux.
+    pub fn sturdy_audio_spectral_features(magnitudes: *const f32, bins: u32, fft_size: u32, sample_rate: u32, previous: *const f32, out_features: *mut SturdyAudioSpectralFeatures) -> i32;
+    /// Magnitude spectrogram (a full-scale sine reads about 1 at its bin): `frames * bins` floats, frame-major, into `out` (null to just learn the sizes). `out_frames` and `out_bins` receive the dimensions; `capacity` is the length of `out` in floats (`STURDY_ERROR_BUFFER_TOO_SMALL` when short).
+    pub fn sturdy_audio_spectrogram(samples: *const f32, count: u64, sample_rate: u32, options: *const SturdyAudioStftOptions, out: *mut f32, capacity: u64, out_frames: *mut u32, out_bins: *mut u32) -> i32;
+    /// `count` bars between `low_hz` and `high_hz`, each 0..1 on a decibel scale from `floor_db` to 0; `peaks` (may be null) receives the held peak markers.
+    pub fn sturdy_audio_spectrum_bars(spectrum: SturdyAudioSpectrum, count: u32, low_hz: f32, high_hz: f32, floor_db: f32, levels: *mut f32, peaks: *mut f32) -> i32;
+    pub fn sturdy_audio_spectrum_create(fft_size: u32, hop: u32, sample_rate: u32, window_type: u32, out_spectrum: *mut SturdyAudioSpectrum) -> i32;
+    pub fn sturdy_audio_spectrum_features(spectrum: SturdyAudioSpectrum, out_features: *mut SturdyAudioSpectralFeatures) -> i32;
+    /// The latest magnitude spectrum (`fft_size / 2 + 1` bins), and its features.
+    pub fn sturdy_audio_spectrum_magnitudes(spectrum: SturdyAudioSpectrum, out: *mut f32, capacity: u32, out_bins: *mut u32) -> i32;
+    /// Adds mono samples; `out_spectra` (may be null) receives how many new spectra were computed.
+    pub fn sturdy_audio_spectrum_push(spectrum: SturdyAudioSpectrum, samples: *const f32, count: u64, out_spectra: *mut u32) -> i32;
+    pub fn sturdy_audio_spectrum_release(spectrum: SturdyAudioSpectrum) -> i32;
     pub fn sturdy_audio_stats(engine: SturdyEngine, out_stats: *mut SturdyAudioStats) -> i32;
+    pub fn sturdy_audio_stft_options_init(options: *mut SturdyAudioStftOptions) -> i32;
     pub fn sturdy_audio_stream_buffered_seconds(stream: SturdyAudioStream, out_seconds: *mut f64) -> i32;
     /// Marks the end of the stream; the voice finishes when it has drained.
     pub fn sturdy_audio_stream_close(stream: SturdyAudioStream) -> i32;
@@ -10877,6 +11657,43 @@ unsafe extern "C" {
     pub fn sturdy_audio_stream_push_i16(stream: SturdyAudioStream, interleaved: *const i16, frames: u32, out_accepted: *mut u32) -> i32;
     pub fn sturdy_audio_stream_release(stream: SturdyAudioStream) -> i32;
     pub fn sturdy_audio_stream_stats(stream: SturdyAudioStream, out_stats: *mut SturdyAudioStreamStats) -> i32;
+    pub fn sturdy_audio_system_create(options: *const SturdyAudioSystemOptions, out_system: *mut SturdyEngine) -> i32;
+    /// Fills `options` with the defaults: one stereo output on the default device at 48 kHz.
+    pub fn sturdy_audio_system_options_init(options: *mut SturdyAudioSystemOptions) -> i32;
+    /// Renders `frames` frames of an output into `out` (`capacity` floats, `frames * channels` needed): for systems with no device. Fails when a device is pulling the output.
+    pub fn sturdy_audio_system_pull(system: SturdyEngine, output: u32, out: *mut f32, capacity: u32, frames: u32) -> i32;
+    /// Stops the devices and frees the system (every handle made from it expires).
+    pub fn sturdy_audio_system_release(system: SturdyEngine) -> i32;
+    /// One frame: sets the listener (`position[3]`, `rotation[4]` as a unit quaternion x y z w, both may be null for the origin and no rotation), hands the spatial voices to the acoustics provider, advances the physical reverbs, collects finished voices and runs callbacks. `delta_seconds` is the time since the last call. Call it regularly (every frame, or at least every 50 ms).
+    pub fn sturdy_audio_system_update(system: SturdyEngine, delta_seconds: f32, position: *const f32, rotation: *const f32) -> i32;
+    /// Beat times in seconds for a tempo (0: estimate it first).
+    pub fn sturdy_audio_track_beats(samples: *const f32, count: u64, sample_rate: u32, bpm: f64, out: *mut f64, capacity: u64, out_count: *mut u64) -> i32;
+    /// Converts a file to another format in constant memory, whatever its length. Tags, markers and the loop region of the source are carried over unless the options carry tags.
+    pub fn sturdy_audio_transcode(input_path: *const c_char, output_path: *const c_char, options: *const SturdyAudioEncodeOptions) -> i32;
+    /// The grid's bounds in meters (`low[3]`, `high[3]`); `STURDY_ERROR_NOT_AVAILABLE` when it is empty.
+    pub fn sturdy_audio_voxel_grid_bounds(grid: SturdyAudioVoxelGrid, low: *mut f32, high: *mut f32) -> i32;
+    pub fn sturdy_audio_voxel_grid_count(grid: SturdyAudioVoxelGrid, out_count: *mut u64) -> i32;
+    /// A sparse grid of cubes `voxel_size` meters wide whose lowest corner is at `origin + coordinate * voxel_size`. `origin` may be null (zero).
+    pub fn sturdy_audio_voxel_grid_create(voxel_size: f32, origin: *const f32, out_grid: *mut SturdyAudioVoxelGrid) -> i32;
+    pub fn sturdy_audio_voxel_grid_deserialize(bytes: *const u8, length: u64, out_grid: *mut SturdyAudioVoxelGrid) -> i32;
+    /// Fills the box of voxels between two corners, both inclusive: `low[3]`, `high[3]`.
+    pub fn sturdy_audio_voxel_grid_fill_box(grid: SturdyAudioVoxelGrid, low: *const i32, high: *const i32, material: u32) -> i32;
+    pub fn sturdy_audio_voxel_grid_get(grid: SturdyAudioVoxelGrid, x: i32, y: i32, z: i32, out_material: *mut u32) -> i32;
+    pub fn sturdy_audio_voxel_grid_release(grid: SturdyAudioVoxelGrid) -> i32;
+    /// Saves / loads a grid (a compact run-length coded form to ship with a level). `serialize` follows the usual size-query convention: a null buffer returns the size in `out_length`; a short buffer returns `STURDY_ERROR_BUFFER_TOO_SMALL`. `deserialize` refuses damaged data.
+    pub fn sturdy_audio_voxel_grid_serialize(grid: SturdyAudioVoxelGrid, buffer: *mut u8, capacity: u64, out_length: *mut u64) -> i32;
+    /// Puts a material in a voxel (`STURDY_AUDIO_NO_MATERIAL` empties it).
+    pub fn sturdy_audio_voxel_grid_set(grid: SturdyAudioVoxelGrid, x: i32, y: i32, z: i32, material: u32) -> i32;
+    /// Voxelizes a triangle mesh: every voxel a triangle touches gets `material`. `positions` is `vertex_count` x 3 floats, `indices` three per triangle. `transform` (column-major 4x4, may be null for identity) places the mesh in the world. With `keep_existing` voxels that already hold a material keep it. `out_added` (may be null) receives the number of voxels newly filled.
+    pub fn sturdy_audio_voxel_grid_voxelize_mesh(grid: SturdyAudioVoxelGrid, positions: *const f32, vertex_count: u32, indices: *const u32, index_count: u32, material: u32, transform: *const f32, keep_existing: u8, out_added: *mut u64) -> i32;
+    pub fn sturdy_audio_voxel_scene_box_count(scene: SturdyAudioVoxelScene, out_boxes: *mut u64, out_voxels: *mut u64) -> i32;
+    /// Builds the bounding-volume hierarchy over a grid's voxels (neighbours of one material merged into boxes). A snapshot: later edits to the grid do not change it.
+    pub fn sturdy_audio_voxel_scene_build(grid: SturdyAudioVoxelGrid, out_scene: *mut SturdyAudioVoxelScene) -> i32;
+    /// Nearest surface along `direction` (unit) within `max_distance`. `out_hit` is filled only when `*out_hit_found` is set.
+    pub fn sturdy_audio_voxel_scene_raycast(scene: SturdyAudioVoxelScene, origin: *const f32, direction: *const f32, max_distance: f32, out_hit_found: *mut u8, out_hit: *mut SturdyAudioRayHit) -> i32;
+    pub fn sturdy_audio_voxel_scene_release(scene: SturdyAudioVoxelScene) -> i32;
+    /// Window types: 0 rectangular, 1 Hann, 2 Hamming, 3 Blackman, 4 Blackman-Harris, 5 Nuttall, 6 flat-top, 7 Kaiser, 8 Gaussian, 9 Tukey, 10 sine.
+    pub fn sturdy_audio_window(r#type: u32, size: u32, periodic: u8, parameter: f32, out: *mut f32) -> i32;
     /// Fills `settings` with `struct_size` and engine defaults (disabled — auto exposure is opt-in).
     pub fn sturdy_auto_exposure_settings_init(settings: *mut SturdyAutoExposureSettings) -> i32;
     /// A rendezvous of `parties` callers. Object "barrier"; `sturdy_barrier_wait` has number 1 for exactly one of them (the last to arrive).
@@ -12585,13 +13402,30 @@ unsafe extern "C" {
     pub fn sturdy_signal_shutdown(out_op: *mut SturdyAsyncOp) -> i32;
     /// Number: the first of `signals` (SIGINT, SIGTERM, ...) delivered to the process.
     pub fn sturdy_signal_wait(signals: *const i32, count: u32, out_op: *mut SturdyAsyncOp) -> i32;
+    /// The sounds one after another with an equal-power crossfade of `crossfade_seconds` between them (0 for none).
+    pub fn sturdy_sound_concat(sounds: *const SturdySound, count: u32, crossfade_seconds: f64, out_sound: *mut SturdySound) -> i32;
+    /// A sound from samples you have (interleaved float frames), its properties, and a copy of its samples.
+    pub fn sturdy_sound_create(channels: u32, sample_rate: u32, interleaved: *const f32, frames: u64, out_sound: *mut SturdySound) -> i32;
+    pub fn sturdy_sound_edit(sound: SturdySound, operation: i32, a: f64, b: f64, out_sound: *mut SturdySound) -> i32;
+    pub fn sturdy_sound_info(sound: SturdySound, out_channels: *mut u32, out_sample_rate: *mut u32, out_frames: *mut u64) -> i32;
     /// Decodes a file (any supported codec; cached by path) without playing it.
     pub fn sturdy_sound_load(engine: SturdyEngine, path: *const c_char, out_sound: *mut SturdySound) -> i32;
+    pub fn sturdy_sound_loudness(sound: SturdySound, out_loudness: *mut SturdyAudioLoudness) -> i32;
+    /// `a` with `b` mixed in starting `offset_seconds` in, each with its own linear gain.
+    pub fn sturdy_sound_mix(a: SturdySound, b: SturdySound, offset_seconds: f64, gain_a: f32, gain_b: f32, out_sound: *mut SturdySound) -> i32;
+    /// `columns` equal slices of frames [start_frame, end_frame) of one channel (`channel` 0xFFFFFFFF merges all channels) into `out`.
+    pub fn sturdy_sound_peaks(sound: SturdySound, start_frame: u64, end_frame: u64, columns: u32, channel: u32, out: *mut SturdyAudioPeak) -> i32;
     /// Plays a loaded sound. `out_voice` may be null for fire-and-forget; a returned voice must still be released.
     pub fn sturdy_sound_play(engine: SturdyEngine, sound: SturdySound, options: *const SturdyPlayOptions, out_voice: *mut SturdyVoice) -> i32;
     /// `sturdy_sound_play` into `bus`.
     pub fn sturdy_sound_play_on_bus(engine: SturdyEngine, sound: SturdySound, bus: SturdyAudioBus, options: *const SturdyPlayOptions, out_voice: *mut SturdyVoice) -> i32;
+    /// Copies `frames` frames starting at `start_frame` (fewer at the end; `out_frames` says how many). A null `out` only reports how many would be copied.
+    pub fn sturdy_sound_read(sound: SturdySound, start_frame: u64, out: *mut f32, frames: u64, out_frames: *mut u64) -> i32;
+    /// Spectral noise reduction. The noise floor is measured from seconds [noise_start, noise_end) of the sound when that range is non-empty (a stretch that holds only the noise), otherwise tracked automatically. `reduction_db` is how far the noise is pushed down.
+    pub fn sturdy_sound_reduce_noise(sound: SturdySound, noise_start_seconds: f64, noise_end_seconds: f64, reduction_db: f32, out_sound: *mut SturdySound) -> i32;
     pub fn sturdy_sound_release(sound: SturdySound) -> i32;
+    /// Writes a loaded or created sound to a file.
+    pub fn sturdy_sound_save(sound: SturdySound, path: *const c_char, options: *const SturdyAudioEncodeOptions) -> i32;
     /// Fills `options` with the defaults: auto-play, looping, speed 1, first clip, identity transform.
     pub fn sturdy_spawn_options_init(options: *mut SturdySpawnOptions) -> i32;
     /// The path of a PNG glyph for the action's first origin.

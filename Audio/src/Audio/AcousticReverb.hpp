@@ -13,6 +13,7 @@
 #include <atomic>
 #include <chrono>
 #include <memory>
+#include <optional>
 #include <span>
 #include <thread>
 #include <vector>
@@ -46,8 +47,9 @@ namespace SFT::Audio {
     struct ReverbSolverSettings {
         /// Rays traced from the source. Noise in the late field falls with the square root of this; 5000 is a good draft, 20000 a clean room.
         u32 rays = 8000;
-        /// Bounces a ray may make before it is dropped.
-        u32 max_bounces = 200;
+        /// Bounces a ray may make before it is dropped: only a safety limit (a ray trapped in a corner), the path length is bounded by
+        /// `max_seconds`. Too low a value drains the late field of a reflective room.
+        u32 max_bounces = 4096;
         /// Length of the response and the longest path traced.
         f32 max_seconds = 3.0f;
         u32 sample_rate = 48000;
@@ -136,7 +138,6 @@ namespace SFT::Audio {
         ~ImpulseReverbEffect() override;
 
         [[nodiscard]] ustr name() const override { return "Room reverb"_ustr; }
-        void prepare(f32 sample_rate, u32 channels, u32 max_frames) override;
         void reset() override;
         void process(AudioBuffer &buffer) override;
         [[nodiscard]] u32 latency_frames() const override;
@@ -154,8 +155,14 @@ namespace SFT::Audio {
         explicit ImpulseReverbEffect(std::shared_ptr<State> state);
         static void set_impulse(State &state, std::shared_ptr<const SampleBuffer> impulse);
 
+      protected:
+        void on_prepare() override;
+
       private:
+        struct Audio;
+        void run_block(f32 fade_blocks);
         std::shared_ptr<State> state_;
+        std::unique_ptr<Audio> audio_;
     };
 
     [[nodiscard]] std::unique_ptr<ImpulseReverbEffect> make_impulse_reverb_effect(std::shared_ptr<const SampleBuffer> impulse = nullptr);
@@ -200,6 +207,11 @@ namespace SFT::Audio {
         void update(const glm::vec3 &listener);
         /// Replaces the geometry (the level changed); the room is solved again at the next update.
         void set_scene(std::shared_ptr<const AudioRayScene> scene);
+        /// Makes this reverb the response of one particular sound source: the room is solved from `source` (not from a point near the listener) and
+        /// again whenever the source or the listener has moved far enough. One reverb per important source, each on its own bus the source sends to,
+        /// gives every one of them the early reflections and tail of its own position (a footstep in the next room rings differently from one at your
+        /// feet); the cost is one convolution per source. `std::nullopt` goes back to the shared, listener-centred response.
+        void set_source(const std::optional<glm::vec3> &source);
         /// Blocks until the running solve (if any) has been installed.
         void wait();
 
@@ -211,11 +223,14 @@ namespace SFT::Audio {
       private:
         struct Shared;
         std::shared_ptr<Shared> shared_;
+        std::unique_ptr<ImpulseReverbEffect> pending_effect_; // handed out by `effect()`
         PhysicalReverbSettings settings_;
         SpeakerLayout layout_;
         std::shared_ptr<const AudioRayScene> scene_;
         std::shared_ptr<const AcousticMaterialTable> materials_;
         glm::vec3 solved_at_{0.0f};
+        glm::vec3 solved_source_{0.0f};
+        std::optional<glm::vec3> fixed_source_;
         bool have_solved_ = false;
         bool scene_dirty_ = true;
         std::atomic<u64> solves_{0};

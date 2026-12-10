@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Async/Scheduler.hpp>
+#include <Audio/AcousticReverb.hpp>
 #include <Audio/Acoustics.hpp>
 #include <Audio/DeviceSink.hpp>
 #include <Audio/Mixer.hpp>
@@ -127,6 +128,9 @@ namespace SFT::Engine {
         UString enable(Audio::AudioEngineConfig config, bool open_device = true, const Audio::DeviceSinkConfig &devices = {});
         void disable();
         [[nodiscard]] bool enabled() const noexcept { return engine_ != nullptr; }
+        /// A playback device is pulling the mixer (otherwise whoever owns the world renders it by hand).
+        [[nodiscard]] bool has_device() const noexcept { return sink_ != nullptr; }
+        [[nodiscard]] const Audio::DeviceSink *device() const noexcept { return sink_.get(); }
         [[nodiscard]] Audio::AudioEngine *engine() noexcept { return engine_.get(); }
         [[nodiscard]] const Audio::AudioEngine *engine() const noexcept { return engine_.get(); }
 
@@ -143,6 +147,19 @@ namespace SFT::Engine {
         /// An aux reverb bus (`AudioEngine::add_reverb_bus`) whose decay follows the room the listener is in, as measured by the
         /// acoustics provider. Pass `Audio::no_bus` to stop.
         void set_reverb_bus(Audio::BusId bus) noexcept { reverb_bus_ = bus; }
+        /// A physically based reverb (Audio/AcousticReverb.hpp): the room's real impulse response, traced through the voxelized scene, kept
+        /// current as the listener moves. Create the reverb bus yourself, add `reverb->effect()` to it, give emitters that bus as their
+        /// `aux_bus`, and hand the reverb here; the world feeds it the listener's position every frame. Null stops it.
+        void set_physical_reverb(std::shared_ptr<Audio::PhysicalReverb> reverb) {
+            physical_reverbs_.clear();
+            if (reverb) physical_reverbs_.push_back(std::move(reverb));
+        }
+        /// Several at once: one shared by the whole scene, and one per important source (`PhysicalReverb::set_source`), each on its own bus.
+        void add_physical_reverb(std::shared_ptr<Audio::PhysicalReverb> reverb) {
+            if (reverb) physical_reverbs_.push_back(std::move(reverb));
+        }
+        void remove_physical_reverb(const std::shared_ptr<Audio::PhysicalReverb> &reverb) { std::erase(physical_reverbs_, reverb); }
+        [[nodiscard]] const std::vector<std::shared_ptr<Audio::PhysicalReverb>> &physical_reverbs() const noexcept { return physical_reverbs_; }
         [[nodiscard]] bool has_acoustics() const noexcept { return acoustics_ != nullptr; }
         /// Evaluates acoustics on a scheduler worker (the default) so tracing rays never stretches a frame; results are applied at the
         /// next `end_frame` after the job finishes, so they trail by a frame or two (the mixer smooths them anyway). Off evaluates inline,
@@ -179,6 +196,10 @@ namespace SFT::Engine {
             u32 effects = Audio::all_acoustic_effects;
             f32 muffling_scale = 1.0f, reverb_scale = 1.0f, delay_scale = 1.0f, doppler_scale = 1.0f;
         };
+        /// A whole frame for a system with no entities feeding it (a standalone audio system, the C ABI's, Rust's): sets `listener`, hands every
+        /// spatial voice the engine knows of to the acoustics provider, advances the physical reverbs, pumps finished voices and runs the sound
+        /// manager's callbacks. `delta_seconds` is the time since the last call (it gives the listener its velocity for Doppler).
+        void advance(f32 delta_seconds, const Audio::ListenerState &listener);
         void begin_frame();
         void offer_listener(f32 priority, const glm::mat4 &transform);
         /// Pushes the chosen listener, collects finished voices and runs acoustics when due.
@@ -212,6 +233,7 @@ namespace SFT::Engine {
         std::vector<AudioSourceEvent> source_events_;
         std::unique_ptr<Audio::DeviceSink> sink_;
         std::shared_ptr<Audio::AcousticsProvider> acoustics_;
+        std::vector<std::shared_ptr<Audio::PhysicalReverb>> physical_reverbs_;
         Audio::ListenerState listener_;
         bool has_listener_ = false;
         bool listener_ready_ = false;
@@ -219,6 +241,7 @@ namespace SFT::Engine {
         glm::mat4 best_transform_{1.0f};
         std::unordered_set<Audio::VoiceId> finished_;
         std::vector<TrackedVoice> tracked_;
+        std::vector<Audio::AudioEngine::SpatialVoice> spatial_scratch_;
         f32 delay_capacity_ = 0.5f;
         Audio::BusId reverb_bus_ = Audio::no_bus;
         f32 reverb_rt60_ = 0.0f, reverb_damping_ = 0.3f;

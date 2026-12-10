@@ -9,7 +9,7 @@ using System.Runtime.InteropServices;
 
 namespace Sturdy
 {
-    public static class AbiVersion { public const uint Major = 0; public const uint Minor = 53; }
+    public static class AbiVersion { public const uint Major = 0; public const uint Minor = 54; }
 
     /// Matches `RHI::AccelerationStructureCopyMode`.
     public enum SturdyAccelerationStructureCopyMode : int
@@ -120,6 +120,47 @@ namespace Sturdy
         STURDY_AUDIO_CURVE_FORCE_32_BIT = 2147483647,
     }
 
+    /// Editing operations on a sound; each makes a new sound and leaves the original alone. `a` and `b` are the operation's numbers:
+    public enum SturdyAudioEditOp : int
+    {
+        STURDY_AUDIO_EDIT_SLICE = 0,
+        STURDY_AUDIO_EDIT_REMOVE = 1,
+        STURDY_AUDIO_EDIT_REVERSE = 2,
+        STURDY_AUDIO_EDIT_GAIN_DB = 3,
+        STURDY_AUDIO_EDIT_FADE_IN = 4,
+        STURDY_AUDIO_EDIT_FADE_OUT = 5,
+        STURDY_AUDIO_EDIT_NORMALIZE_PEAK = 6,
+        STURDY_AUDIO_EDIT_NORMALIZE_LUFS = 7,
+        STURDY_AUDIO_EDIT_REMOVE_DC = 8,
+        STURDY_AUDIO_EDIT_TRIM_SILENCE = 9,
+        STURDY_AUDIO_EDIT_CONVERT_CHANNELS = 10,
+        STURDY_AUDIO_EDIT_CONVERT_RATE = 11,
+        STURDY_AUDIO_EDIT_CHANGE_SPEED = 12,
+        STURDY_AUDIO_EDIT_TIME_STRETCH = 13,
+        STURDY_AUDIO_EDIT_PITCH_SHIFT = 14,
+        STURDY_AUDIO_EDIT_PAN = 15,
+        STURDY_AUDIO_EDIT_REPEAT = 16,
+        STURDY_AUDIO_EDIT_MID_SIDE_ENCODE = 17,
+        STURDY_AUDIO_EDIT_MID_SIDE_DECODE = 18,
+        STURDY_AUDIO_EDIT_QUANTIZE = 19,
+        STURDY_AUDIO_EDIT_FORCE_32_BIT = 2147483647,
+    }
+
+    public enum SturdyAudioFormat : int
+    {
+        STURDY_AUDIO_FORMAT_WAV = 0,
+        STURDY_AUDIO_FORMAT_WAVE64 = 1,
+        STURDY_AUDIO_FORMAT_AIFF = 2,
+        STURDY_AUDIO_FORMAT_FLAC = 3,
+        STURDY_AUDIO_FORMAT_OGG_VORBIS = 4,
+        STURDY_AUDIO_FORMAT_OPUS = 5,
+        STURDY_AUDIO_FORMAT_MP3 = 6,
+        STURDY_AUDIO_FORMAT_AAC = 7,
+        STURDY_AUDIO_FORMAT_ALAC = 8,
+        STURDY_AUDIO_FORMAT_RAW_PCM = 9,
+        STURDY_AUDIO_FORMAT_FORCE_32_BIT = 2147483647,
+    }
+
     public enum SturdyAudioInfoKind : int
     {
         STURDY_AUDIO_INFO_ENGINE = 0,
@@ -140,6 +181,7 @@ namespace Sturdy
         STURDY_AUDIO_LAYOUT_9_1_6 = 6,
         STURDY_AUDIO_LAYOUT_22_2 = 7,
         STURDY_AUDIO_LAYOUT_CHANNEL_COUNT = 8,
+        STURDY_AUDIO_LAYOUT_BINAURAL = 9,
         STURDY_AUDIO_LAYOUT_FORCE_32_BIT = 2147483647,
     }
 
@@ -148,6 +190,26 @@ namespace Sturdy
         STURDY_AUDIO_LIST_BUSES = 0,
         STURDY_AUDIO_LIST_VOICES = 1,
         STURDY_AUDIO_LIST_FORCE_32_BIT = 2147483647,
+    }
+
+    /// A stream on the network (RTP, RFC 3550): PCM (16 or 24 bit, big endian, any channel count, AES67-style) or Opus (mono to 255 channels).
+    public enum SturdyAudioRtpCodec : int
+    {
+        STURDY_AUDIO_RTP_PCM16 = 0,
+        STURDY_AUDIO_RTP_PCM24 = 1,
+        STURDY_AUDIO_RTP_OPUS = 2,
+        STURDY_AUDIO_RTP_FORCE_32_BIT = 2147483647,
+    }
+
+    public enum SturdyAudioSampleFormat : int
+    {
+        STURDY_AUDIO_SAMPLE_U8 = 0,
+        STURDY_AUDIO_SAMPLE_I16 = 1,
+        STURDY_AUDIO_SAMPLE_I24 = 2,
+        STURDY_AUDIO_SAMPLE_I32 = 3,
+        STURDY_AUDIO_SAMPLE_F32 = 4,
+        STURDY_AUDIO_SAMPLE_F64 = 5,
+        STURDY_AUDIO_SAMPLE_FORCE_32_BIT = 2147483647,
     }
 
     /// What the channels of a stream are. A stream is a stream: a voice call, a music service and a decoder all create one the same way. The engine mixes it onto whatever the output is (mono, stereo, 5.1, 7.1, headphones, spatial) by these roles.
@@ -2177,6 +2239,37 @@ namespace Sturdy
         public ulong token;
     }
 
+    /// How the raytraced acoustics behave (all of `RaycastAcousticsSettings`). Get the defaults with `sturdy_audio_acoustics_settings_init`, change what you want, and apply with `sturdy_audio_acoustics_configure` (needs acoustics enabled with `sturdy_audio_enable_acoustics`).
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAudioAcousticsSettings
+    {
+        public uint struct_size;
+        public float max_distance;
+        public byte muffling_enabled;
+        public float muffling_strength;
+        public float muffling_min_cutoff_hz;
+        public float muffling_max_cutoff_hz;
+        public uint occlusion_rays;
+        public uint diffraction_probes;
+        public byte directionality_enabled;
+        public float directionality_bounce_blend;
+        public byte propagation_enabled;
+        public float speed_of_sound;
+        public float delay_scale;
+        public float max_delay_seconds;
+        public byte bounces_enabled;
+        public uint bounce_rays;
+        public uint max_bounces;
+        public float bounce_gain;
+        public byte specular_paths;
+        public byte reverb_enabled;
+        public uint room_rays;
+        public float rt60_scale;
+        public float send_scale;
+        public uint doppler_mode;
+        public float doppler_factor;
+    }
+
     /// A mix bus: voices sent to it share its volume, mute, effects and meter, and it feeds its parent (ultimately its output's master). Typical use: one bus per call participant, one for music, one for effects. Buses live as long as the engine.
     [StructLayout(LayoutKind.Sequential)]
     public unsafe struct SturdyAudioBus
@@ -2236,7 +2329,65 @@ namespace Sturdy
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAudioEncodeOptions
+    {
+        public uint struct_size;
+        public SturdyAudioFormat format;
+        public SturdyAudioSampleFormat sample_format;
+        public byte dither;
+        public byte variable_bitrate;
+        public uint bitrate_bps;
+        public float quality;
+        public uint flac_compression;
+        public uint opus_application;
+        public uint opus_complexity;
+        public float opus_frame_ms;
+        public uint sample_rate;
+        public uint channels;
+        public float gain;
+        public byte** tag_keys;
+        public byte** tag_values;
+        public uint tag_count;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAudioEncoder
+    {
+        public ulong token;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     public unsafe struct SturdyAudioGraph
+    {
+        public ulong token;
+    }
+
+    /// Loudness per ITU-R BS.1770 / EBU R128 (K-weighted, gated), in LUFS; peaks in dBFS (true peak is 4x oversampled).
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAudioLoudness
+    {
+        public double integrated;
+        public double momentary_max;
+        public double short_term_max;
+        public double range;
+        public double sample_peak_db;
+        public double true_peak_db;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAudioLoudnessMeter
+    {
+        public ulong token;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAudioMaterials
+    {
+        public ulong token;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAudioNetworkSink
     {
         public ulong token;
     }
@@ -2256,6 +2407,143 @@ namespace Sturdy
     public unsafe struct SturdyAudioParameters
     {
         public ulong token;
+    }
+
+    /// What one column of a waveform view shows: the lowest and highest sample and the RMS level.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAudioPeak
+    {
+        public float min;
+        public float max;
+        public float rms;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAudioPhysicalReverb
+    {
+        public ulong token;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAudioRayHit
+    {
+        public float distance;
+        public fixed float normal[3];
+        public uint material;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAudioRecorder
+    {
+        public ulong token;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAudioReverbArrival
+    {
+        public float seconds;
+        public fixed float energy[3];
+        public fixed float direction[3];
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAudioReverbSettings
+    {
+        public uint struct_size;
+        public uint rays;
+        public uint max_bounces;
+        public float max_seconds;
+        public uint sample_rate;
+        public float receiver_radius;
+        public float speed_of_sound;
+        public float early_seconds;
+        public fixed float air_absorption_db_per_meter[3];
+        public uint seed;
+        public uint threads;
+        public byte include_direct;
+        public byte output;
+        public ushort reserved;
+        public float listener_distance;
+        public float source_offset;
+        public float min_interval_seconds;
+        public float fade_ms;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAudioRoomInfo
+    {
+        public uint channels;
+        public uint sample_rate;
+        public ulong frames;
+        public ulong early_arrivals;
+        public ulong rays_traced;
+        public ulong paths_to_listener;
+        public double solve_seconds;
+        public float direct_distance;
+        public byte direct_visible;
+    }
+
+    /// What the room measured (ISO 3382 style, from the energy-time curve). A band's RT60 is 0 when the response ends before it falls far enough.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAudioRoomParameters
+    {
+        public fixed float rt60[3];
+        public float rt60_broadband;
+        public float early_decay_time;
+        public float clarity_c80_db;
+        public float definition_d50;
+        public float total_energy;
+        public float mean_bounce_interval;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAudioRoomResponse
+    {
+        public ulong token;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAudioRtpReceiver
+    {
+        public ulong token;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAudioRtpSender
+    {
+        public ulong token;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAudioRtpStats
+    {
+        public ulong packets;
+        public ulong bytes;
+        public ulong packets_lost;
+        public ulong packets_late;
+        public ulong packets_duplicate;
+        public ulong packets_reordered;
+        public ulong packets_invalid;
+        public ulong concealed_frames;
+        public double jitter_ms;
+        public double round_trip_ms;
+        public float fraction_lost;
+        public ulong reports;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAudioRtpStream
+    {
+        public uint struct_size;
+        public SturdyAudioRtpCodec codec;
+        public uint sample_rate;
+        public uint channels;
+        public uint payload_type;
+        public float packet_ms;
+        public uint opus_bitrate_bps;
+        public float opus_frame_ms;
+        public uint opus_application;
+        public byte* name;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -2284,12 +2572,43 @@ namespace Sturdy
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAudioSpectralFeatures
+    {
+        public float centroid_hz;
+        public float spread_hz;
+        public float rolloff_hz;
+        public float flatness;
+        public float flux;
+        public float crest;
+        public float slope;
+        public float energy;
+    }
+
+    /// A live visualizer: push audio as it arrives, read smoothed log-spaced bars with peak hold.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAudioSpectrum
+    {
+        public ulong token;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     public unsafe struct SturdyAudioStats
     {
         public uint voices;
         public uint audible;
         public uint virtualized;
         public float master_peak;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAudioStftOptions
+    {
+        public uint struct_size;
+        public uint window_size;
+        public uint hop;
+        public uint fft_size;
+        public uint window_type;
+        public byte center;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -2322,6 +2641,32 @@ namespace Sturdy
         public ulong dropped_frames;
         public ulong overflowed_frames;
         public double rate_adjustment;
+    }
+
+    /// A standalone audio system: the same backend as the engine's (the mixer, devices, sounds, voices, buses, effects, graphs, acoustics, physical reverbs, recorders and network), with no engine, window or ECS behind it, for audio tools, servers, voice-chat clients and anything that wants the audio stack alone. It is returned as an audio-only `SturdyEngine` handle: every `sturdy_audio_*`, `sturdy_sound_*`, `sturdy_voice_*` and acoustics function accepts it exactly as it accepts the engine's; the functions that need entities (`sturdy_audio_source_attach`, `sturdy_audio_listener_attach`) refuse it. Drive it once per frame with `sturdy_audio_system_update`.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAudioSystemOptions
+    {
+        public uint struct_size;
+        public SturdyAudioConfig config;
+        public uint block_frames;
+        public uint output_count;
+        public SturdyAudioLayout* output_layouts;
+        public uint* output_channel_counts;
+        public byte** device_names;
+        public byte* hrtf_path;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAudioVoxelGrid
+    {
+        public ulong token;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAudioVoxelScene
+    {
+        public ulong token;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -6417,6 +6762,12 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_async_worker_count(uint* out_count);
 
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_acoustics_configure(SturdyEngine engine, SturdyAudioAcousticsSettings* settings);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_acoustics_settings_init(SturdyAudioAcousticsSettings* settings);
+
         /// Appends the effect to `bus`; the engine owns it from here and the handle is consumed.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_bus_add_effect(SturdyEngine engine, SturdyAudioBus bus, SturdyAudioEffect effect);
@@ -6469,12 +6820,24 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_describe_json(SturdyEngine engine, SturdyAudioInfoKind kind, uint id, byte* buffer, ulong capacity, ulong* out_length);
 
+        /// Onset times in seconds. Same copy convention as the other lists: `out_count` receives how many there are; at most `capacity` are written.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_detect_onsets(float* samples, ulong count, uint sample_rate, double* @out, ulong capacity, ulong* out_count);
+
+        /// The playback devices of an audio system (backend name, device count, latency, whether it fell back to silence), as JSON.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_device_describe_json(SturdyEngine engine, byte* buffer, ulong capacity, ulong* out_length);
+
         /// The playback (`capture` false) or capture devices on this machine, as a JSON array of `{name, is_default, max_channels, sample_rates}`.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_devices_json(byte capture, byte* buffer, ulong capacity, ulong* out_length);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_disable(SturdyEngine engine);
+
+        /// Back to plain distance attenuation.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_disable_acoustics(SturdyEngine engine);
 
         /// Every catalog effect with its parameters (range, unit, default, choices): a JSON array of effect descriptions, for building a picker.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -6502,6 +6865,49 @@ namespace Sturdy
         /// Turns audio on (replacing any previous setup). Returns `STURDY_ERROR_NOT_AVAILABLE` when the playback device would not open; the mixer is then running silently anyway, so sinks, streams and offline use keep working.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_enable(SturdyEngine engine, SturdyAudioConfig* config);
+
+        /// Makes the engine's audio world trace this scene for occlusion, directionality, propagation delay and bounces (default settings). Pass the scene and materials; the engine keeps its own references, so you may release your handles.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_enable_acoustics(SturdyEngine engine, SturdyAudioVoxelScene scene, SturdyAudioMaterials materials);
+
+        /// Defaults: WAV, 16-bit with dither, nothing converted.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_encode_options_init(SturdyAudioEncodeOptions* options);
+
+        /// Finishes and closes the file (headers patched, moved into place). The handle is spent; release it.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_encoder_finish(SturdyAudioEncoder encoder);
+
+        /// A streaming encoder: write blocks of interleaved float frames as they arrive, finish at the end.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_encoder_open(byte* path, uint channels, uint sample_rate, SturdyAudioEncodeOptions* options, SturdyAudioEncoder* out_encoder);
+
+        /// Frees the encoder; one that was not finished abandons its file.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_encoder_release(SturdyAudioEncoder encoder);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_encoder_write(SturdyAudioEncoder encoder, float* interleaved, ulong frames);
+
+        /// How much later `b` is than `a` (negative: earlier), by GCC-PHAT: for microphone arrays, echo and latency measurement. `max_delay_seconds` 0 searches all.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_estimate_delay(float* a, ulong a_count, float* b, ulong b_count, uint sample_rate, double max_delay_seconds, double* out_seconds, float* out_peak);
+
+        /// YIN fundamental frequency of one frame (a few periods of the lowest pitch wanted). Frequency 0 means no clear pitch.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_estimate_pitch(float* samples, ulong count, uint sample_rate, float min_hz, float max_hz, float threshold, float* out_frequency_hz, float* out_confidence);
+
+        /// Tempo in beats per minute between `min_bpm` and `max_bpm`, with a confidence 0..1.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_estimate_tempo(float* samples, ulong count, uint sample_rate, double min_bpm, double max_bpm, double* out_bpm, float* out_confidence);
+
+        /// Real FFT of `n` (any length >= 2) samples to `n / 2 + 1` bins in `re` / `im` (unscaled), and back (scaled: the round trip is exact).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_fft_real(float* input, uint n, float* re, float* im);
+
+        /// The formats this build can write and read: `{"encoders":[{"format":3,"name":"FLAC","extension":".flac"}...],"decoder_extensions":[...]}`.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_formats_json(byte* buffer, ulong capacity, ulong* out_length);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_graph_add_delay(SturdyAudioGraph graph, uint channels, float max_seconds, float seconds, float feedback, float mix, byte* name, uint* out_node);
@@ -6573,15 +6979,62 @@ namespace Sturdy
         public static extern SturdyResult sturdy_audio_graph_set_parameter(SturdyAudioGraph graph, byte* name, float value);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_ifft_real(float* re, float* im, uint n, float* @out);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_list_json(SturdyEngine engine, SturdyAudioListKind kind, byte* buffer, ulong capacity, ulong* out_length);
 
         /// Makes `entity` the listener (the highest `priority` wins when several exist). The entity needs a world transform.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_listener_attach(SturdyEngine engine, SturdyEntity entity, float priority);
 
+        /// A streaming meter: feed interleaved blocks as they arrive, read results any time (`true_peak_db` is only filled by `sturdy_sound_loudness`).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_loudness_meter_create(uint channels, uint sample_rate, SturdyAudioLoudnessMeter* out_meter);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_loudness_meter_process(SturdyAudioLoudnessMeter meter, float* interleaved, ulong frames);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_loudness_meter_read(SturdyAudioLoudnessMeter meter, double* out_momentary, double* out_short_term, SturdyAudioLoudness* out_result);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_loudness_meter_release(SturdyAudioLoudnessMeter meter);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_loudness_meter_reset(SturdyAudioLoudnessMeter meter);
+
         /// Appends an effect to the master bus by catalog name ("filter", "equalizer", "noise_reduction", "compressor", "limiter", ...; see `sturdy_audio_effect_name`) with named parameters (`count` pairs of `names[i]`/`values[i]`).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_master_effect_add(SturdyEngine engine, byte* kind, byte** names, float* values, uint count);
+
+        /// Adds (or replaces, by name) a material. `absorption[3]`: fraction of incident energy absorbed per band; `transmission[3]`: fraction of amplitude passing through one surface per band; `scattering`: 0 mirror ... 1 fully diffuse. All in 0..1.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_materials_add(SturdyAudioMaterials materials, byte* name, float* absorption, float* transmission, float scattering, uint* out_id);
+
+        /// A table of acoustic materials. With `with_defaults` it starts with concrete, brick, wood, glass, drywall, carpet, metal, fabric and foliage (ids 0..8 in that order); otherwise it is empty. Frequency bands everywhere are: below 250 Hz, 250 Hz - 4 kHz, above 4 kHz.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_materials_create(byte with_defaults, SturdyAudioMaterials* out_materials);
+
+        /// `STURDY_ERROR_OUT_OF_RANGE` when there is no material of that name.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_materials_find(SturdyAudioMaterials materials, byte* name, uint* out_id);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_materials_release(SturdyAudioMaterials materials);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_network_sink_describe_json(SturdyAudioNetworkSink sink, byte* buffer, ulong capacity, ulong* out_length);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_network_sink_sdp(SturdyAudioNetworkSink sink, byte* buffer, ulong capacity, ulong* out_length);
+
+        /// Sends one of the engine's outputs (the layout you gave it: stereo, 5.1, 7.1.4, ...) onto the network as it is produced. Create the system with a second output (`SturdyAudioSystemOptions`) for this: the primary output belongs to the device, secondary outputs follow it.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_network_sink_start(SturdyEngine engine, uint output, byte* host, ushort port, SturdyAudioRtpStream* stream, SturdyAudioNetworkSink* out_sink);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_network_sink_stop(SturdyAudioNetworkSink sink);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_parameters_bind_bus_effect(SturdyAudioParameters parameters, uint id, SturdyAudioBus bus, uint effect_index, byte* effect_parameter, SturdyAudioCurve* curve, float smoothing_seconds, uint* out_binding);
@@ -6642,6 +7095,130 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_patch_create_with_sounds(SturdyEngine engine, byte* json, byte** names, SturdySound* sounds, uint sound_count, byte* error_buffer, ulong capacity, ulong* out_length, SturdyAudioSource* out_source);
 
+        /// What a file is, without decoding it: codec, channels, sample rate, length, layout, tags, markers and loop region, as JSON.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_probe_json(byte* path, byte* buffer, ulong capacity, ulong* out_length);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_recorder_describe_json(SturdyAudioRecorder recorder, byte* buffer, ulong capacity, ulong* out_length);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_recorder_pause(SturdyAudioRecorder recorder, byte paused);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_recorder_release(SturdyAudioRecorder recorder);
+
+        /// Records a microphone, or a stream you feed, to a file on a worker thread, in any format and channel count. The recorder keeps taking audio until stopped. `..._start_stream` records what is pushed into a stream (use it for decoded call audio or a bus tap).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_recorder_start_capture(SturdyAudioCapture capture, byte* path, SturdyAudioEncodeOptions* options, SturdyAudioRecorder* out_recorder);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_recorder_start_stream(SturdyAudioStream stream, byte* path, SturdyAudioEncodeOptions* options, SturdyAudioRecorder* out_recorder);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_recorder_status(SturdyAudioRecorder recorder, ulong* out_frames, double* out_seconds, byte* out_failed);
+
+        /// Writes what is buffered and finishes the file. Returns the encoder's error if the recording failed.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_recorder_stop(SturdyAudioRecorder recorder);
+
+        /// Puts a physical reverb on `bus`: a convolution reverb whose response is the room the listener stands in, solved in the background and refreshed as the listener moves. Send sounds to the bus (`aux_bus`) to hear it. The engine owns the reverb; the handle is for reading its measurements.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_reverb_attach(SturdyEngine engine, SturdyAudioBus bus, SturdyAudioVoxelScene scene, SturdyAudioMaterials materials, SturdyAudioReverbSettings* settings, SturdyAudioPhysicalReverb* out_reverb);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_reverb_parameters(SturdyAudioPhysicalReverb reverb, SturdyAudioRoomParameters* out_parameters, ulong* out_solves, byte* out_solving);
+
+        /// Stops updating the reverb (the effect stays on its bus with the last response) and drops the handle.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_reverb_release(SturdyEngine engine, SturdyAudioPhysicalReverb reverb);
+
+        /// Replaces the geometry (the level changed); the room is solved again at the next frame.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_reverb_set_scene(SturdyAudioPhysicalReverb reverb, SturdyAudioVoxelScene scene);
+
+        /// Ties the reverb to one sound source: the room is solved from `position` (3 floats) instead of from a point near the listener, and again whenever the source or the listener moves far enough. Attach one reverb per important source, each to its own bus that the source sends to, and call this every frame with the source's position; the cost is one convolution per source. Null `position` goes back to the shared, listener-centred response.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_reverb_set_source(SturdyAudioPhysicalReverb reverb, float* position);
+
+        /// Fills `settings` with the defaults (and the right `struct_size`).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_reverb_settings_init(SturdyAudioReverbSettings* settings);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_room_response_early(SturdyAudioRoomResponse response, SturdyAudioReverbArrival* @out, ulong capacity, ulong* out_count);
+
+        /// The energy-time curve of one band (0..2): energy per millisecond relative to the direct sound at 1 m.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_room_response_energy_time(SturdyAudioRoomResponse response, uint band, float* @out, ulong capacity, ulong* out_count);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_room_response_info(SturdyAudioRoomResponse response, SturdyAudioRoomInfo* out_info);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_room_response_parameters(SturdyAudioRoomResponse response, SturdyAudioRoomParameters* out_parameters);
+
+        /// Copies up to `capacity_frames` interleaved frames of the response (`info.channels` per frame). `out_frames` receives the frames written; with a null `out` it receives the frames available.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_room_response_read(SturdyAudioRoomResponse response, float* @out, ulong capacity_frames, ulong* out_frames);
+
+        /// The response decoded to loudspeakers: `azimuths_degrees[i]` (positive to the left of forward), `elevations_degrees[i]` and `is_lfe[i]` describe speaker `i`. Needs a first-order ambisonic response. Same copy convention as `..._read` (`speaker_count` channels per frame).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_room_response_read_decoded(SturdyAudioRoomResponse response, float* azimuths_degrees, float* elevations_degrees, byte* is_lfe, uint speaker_count, float* @out, ulong capacity_frames, ulong* out_frames);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_room_response_release(SturdyAudioRoomResponse response);
+
+        /// Solves the room impulse response between a source and a listener position, off the audio thread (it blocks the caller for the solve: tens of milliseconds to a second). `settings` may be null for the defaults.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_room_solve(SturdyAudioVoxelScene scene, SturdyAudioMaterials materials, float* source, float* listener, SturdyAudioReverbSettings* settings, SturdyAudioRoomResponse* out_response);
+
+        /// Receives a stream on a worker thread: packets are reordered inside `jitter_ms`, lost ones concealed (silence for PCM, the codec's own for Opus), and the audio appears in a stream you play like any other (`sturdy_audio_rtp_receiver_stream` + `sturdy_audio_stream_play`). `port` 0 picks one; `bind_address` may be null for all interfaces; `multicast_group` (may be null) joins a group. `engine_rate` is the rate the stream is delivered at.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_rtp_receiver_create(byte* bind_address, ushort port, byte* multicast_group, SturdyAudioRtpStream* stream, uint engine_rate, float jitter_ms, float cushion_ms, SturdyAudioRtpReceiver* out_receiver);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_rtp_receiver_describe_json(SturdyAudioRtpReceiver receiver, byte* buffer, ulong capacity, ulong* out_length);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_rtp_receiver_port(SturdyAudioRtpReceiver receiver, ushort* out_port);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_rtp_receiver_release(SturdyAudioRtpReceiver receiver);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_rtp_receiver_stats(SturdyAudioRtpReceiver receiver, SturdyAudioRtpStats* out_stats);
+
+        /// The received audio as a stream handle (shared with the receiver; release it independently).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_rtp_receiver_stream(SturdyAudioRtpReceiver receiver, SturdyAudioStream* out_stream);
+
+        /// Sends audio to `host:port` as it is written (a microphone, the engine's output, a file). `local_port` 0 picks one; `paced` holds writes back to the stream's natural rate (for sending a file faster than real time).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_rtp_sender_create(byte* host, ushort port, SturdyAudioRtpStream* stream, ushort local_port, byte paced, SturdyAudioRtpSender* out_sender);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_rtp_sender_describe_json(SturdyAudioRtpSender sender, byte* buffer, ulong capacity, ulong* out_length);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_rtp_sender_flush(SturdyAudioRtpSender sender);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_rtp_sender_release(SturdyAudioRtpSender sender);
+
+        /// The session description a receiver needs to join this stream.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_rtp_sender_sdp(SturdyAudioRtpSender sender, byte* buffer, ulong capacity, ulong* out_length);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_rtp_sender_stats(SturdyAudioRtpSender sender, SturdyAudioRtpStats* out_stats);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_rtp_sender_write(SturdyAudioRtpSender sender, float* interleaved, ulong frames);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_rtp_stream_init(SturdyAudioRtpStream* stream);
+
         /// Sends one engine output to `callback`. Output 0 is the primary output: the sink then drives the mix itself (real-time, or as fast as possible when `realtime` is false), so combine it with `open_device = false`.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_sink_start(SturdyEngine engine, uint output, delegate* unmanaged[Cdecl]<void*, float*, uint, uint, uint, void> callback, void* user_data, uint block_frames, byte realtime, SturdyAudioSink* out_sink);
@@ -6672,8 +7249,40 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_source_set_parameter(SturdyAudioSource source, byte* name, float value);
 
+        /// Features of one magnitude spectrum (`fft_size / 2 + 1` bins). `previous` (same size, may be null) is the frame before, for the flux.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_spectral_features(float* magnitudes, uint bins, uint fft_size, uint sample_rate, float* previous, SturdyAudioSpectralFeatures* out_features);
+
+        /// Magnitude spectrogram (a full-scale sine reads about 1 at its bin): `frames * bins` floats, frame-major, into `out` (null to just learn the sizes). `out_frames` and `out_bins` receive the dimensions; `capacity` is the length of `out` in floats (`STURDY_ERROR_BUFFER_TOO_SMALL` when short).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_spectrogram(float* samples, ulong count, uint sample_rate, SturdyAudioStftOptions* options, float* @out, ulong capacity, uint* out_frames, uint* out_bins);
+
+        /// `count` bars between `low_hz` and `high_hz`, each 0..1 on a decibel scale from `floor_db` to 0; `peaks` (may be null) receives the held peak markers.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_spectrum_bars(SturdyAudioSpectrum spectrum, uint count, float low_hz, float high_hz, float floor_db, float* levels, float* peaks);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_spectrum_create(uint fft_size, uint hop, uint sample_rate, uint window_type, SturdyAudioSpectrum* out_spectrum);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_spectrum_features(SturdyAudioSpectrum spectrum, SturdyAudioSpectralFeatures* out_features);
+
+        /// The latest magnitude spectrum (`fft_size / 2 + 1` bins), and its features.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_spectrum_magnitudes(SturdyAudioSpectrum spectrum, float* @out, uint capacity, uint* out_bins);
+
+        /// Adds mono samples; `out_spectra` (may be null) receives how many new spectra were computed.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_spectrum_push(SturdyAudioSpectrum spectrum, float* samples, ulong count, uint* out_spectra);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_spectrum_release(SturdyAudioSpectrum spectrum);
+
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_stats(SturdyEngine engine, SturdyAudioStats* out_stats);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_stft_options_init(SturdyAudioStftOptions* options);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_stream_buffered_seconds(SturdyAudioStream stream, double* out_seconds);
@@ -6718,6 +7327,87 @@ namespace Sturdy
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_stream_stats(SturdyAudioStream stream, SturdyAudioStreamStats* out_stats);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_system_create(SturdyAudioSystemOptions* options, SturdyEngine* out_system);
+
+        /// Fills `options` with the defaults: one stereo output on the default device at 48 kHz.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_system_options_init(SturdyAudioSystemOptions* options);
+
+        /// Renders `frames` frames of an output into `out` (`capacity` floats, `frames * channels` needed): for systems with no device. Fails when a device is pulling the output.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_system_pull(SturdyEngine system, uint output, float* @out, uint capacity, uint frames);
+
+        /// Stops the devices and frees the system (every handle made from it expires).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_system_release(SturdyEngine system);
+
+        /// One frame: sets the listener (`position[3]`, `rotation[4]` as a unit quaternion x y z w, both may be null for the origin and no rotation), hands the spatial voices to the acoustics provider, advances the physical reverbs, collects finished voices and runs callbacks. `delta_seconds` is the time since the last call. Call it regularly (every frame, or at least every 50 ms).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_system_update(SturdyEngine system, float delta_seconds, float* position, float* rotation);
+
+        /// Beat times in seconds for a tempo (0: estimate it first).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_track_beats(float* samples, ulong count, uint sample_rate, double bpm, double* @out, ulong capacity, ulong* out_count);
+
+        /// Converts a file to another format in constant memory, whatever its length. Tags, markers and the loop region of the source are carried over unless the options carry tags.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_transcode(byte* input_path, byte* output_path, SturdyAudioEncodeOptions* options);
+
+        /// The grid's bounds in meters (`low[3]`, `high[3]`); `STURDY_ERROR_NOT_AVAILABLE` when it is empty.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_voxel_grid_bounds(SturdyAudioVoxelGrid grid, float* low, float* high);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_voxel_grid_count(SturdyAudioVoxelGrid grid, ulong* out_count);
+
+        /// A sparse grid of cubes `voxel_size` meters wide whose lowest corner is at `origin + coordinate * voxel_size`. `origin` may be null (zero).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_voxel_grid_create(float voxel_size, float* origin, SturdyAudioVoxelGrid* out_grid);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_voxel_grid_deserialize(byte* bytes, ulong length, SturdyAudioVoxelGrid* out_grid);
+
+        /// Fills the box of voxels between two corners, both inclusive: `low[3]`, `high[3]`.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_voxel_grid_fill_box(SturdyAudioVoxelGrid grid, int* low, int* high, uint material);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_voxel_grid_get(SturdyAudioVoxelGrid grid, int x, int y, int z, uint* out_material);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_voxel_grid_release(SturdyAudioVoxelGrid grid);
+
+        /// Saves / loads a grid (a compact run-length coded form to ship with a level). `serialize` follows the usual size-query convention: a null buffer returns the size in `out_length`; a short buffer returns `STURDY_ERROR_BUFFER_TOO_SMALL`. `deserialize` refuses damaged data.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_voxel_grid_serialize(SturdyAudioVoxelGrid grid, byte* buffer, ulong capacity, ulong* out_length);
+
+        /// Puts a material in a voxel (`STURDY_AUDIO_NO_MATERIAL` empties it).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_voxel_grid_set(SturdyAudioVoxelGrid grid, int x, int y, int z, uint material);
+
+        /// Voxelizes a triangle mesh: every voxel a triangle touches gets `material`. `positions` is `vertex_count` x 3 floats, `indices` three per triangle. `transform` (column-major 4x4, may be null for identity) places the mesh in the world. With `keep_existing` voxels that already hold a material keep it. `out_added` (may be null) receives the number of voxels newly filled.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_voxel_grid_voxelize_mesh(SturdyAudioVoxelGrid grid, float* positions, uint vertex_count, uint* indices, uint index_count, uint material, float* transform, byte keep_existing, ulong* out_added);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_voxel_scene_box_count(SturdyAudioVoxelScene scene, ulong* out_boxes, ulong* out_voxels);
+
+        /// Builds the bounding-volume hierarchy over a grid's voxels (neighbours of one material merged into boxes). A snapshot: later edits to the grid do not change it.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_voxel_scene_build(SturdyAudioVoxelGrid grid, SturdyAudioVoxelScene* out_scene);
+
+        /// Nearest surface along `direction` (unit) within `max_distance`. `out_hit` is filled only when `*out_hit_found` is set.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_voxel_scene_raycast(SturdyAudioVoxelScene scene, float* origin, float* direction, float max_distance, byte* out_hit_found, SturdyAudioRayHit* out_hit);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_voxel_scene_release(SturdyAudioVoxelScene scene);
+
+        /// Window types: 0 rectangular, 1 Hann, 2 Hamming, 3 Blackman, 4 Blackman-Harris, 5 Nuttall, 6 flat-top, 7 Kaiser, 8 Gaussian, 9 Tukey, 10 sine.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_window(uint type, uint size, byte periodic, float parameter, float* @out);
 
         /// Fills `settings` with `struct_size` and engine defaults (disabled — auto exposure is opt-in).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -10327,9 +11017,34 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_signal_wait(int* signals, uint count, SturdyAsyncOp* out_op);
 
+        /// The sounds one after another with an equal-power crossfade of `crossfade_seconds` between them (0 for none).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_sound_concat(SturdySound* sounds, uint count, double crossfade_seconds, SturdySound* out_sound);
+
+        /// A sound from samples you have (interleaved float frames), its properties, and a copy of its samples.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_sound_create(uint channels, uint sample_rate, float* interleaved, ulong frames, SturdySound* out_sound);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_sound_edit(SturdySound sound, SturdyAudioEditOp operation, double a, double b, SturdySound* out_sound);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_sound_info(SturdySound sound, uint* out_channels, uint* out_sample_rate, ulong* out_frames);
+
         /// Decodes a file (any supported codec; cached by path) without playing it.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_sound_load(SturdyEngine engine, byte* path, SturdySound* out_sound);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_sound_loudness(SturdySound sound, SturdyAudioLoudness* out_loudness);
+
+        /// `a` with `b` mixed in starting `offset_seconds` in, each with its own linear gain.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_sound_mix(SturdySound a, SturdySound b, double offset_seconds, float gain_a, float gain_b, SturdySound* out_sound);
+
+        /// `columns` equal slices of frames [start_frame, end_frame) of one channel (`channel` 0xFFFFFFFF merges all channels) into `out`.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_sound_peaks(SturdySound sound, ulong start_frame, ulong end_frame, uint columns, uint channel, SturdyAudioPeak* @out);
 
         /// Plays a loaded sound. `out_voice` may be null for fire-and-forget; a returned voice must still be released.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -10339,8 +11054,20 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_sound_play_on_bus(SturdyEngine engine, SturdySound sound, SturdyAudioBus bus, SturdyPlayOptions* options, SturdyVoice* out_voice);
 
+        /// Copies `frames` frames starting at `start_frame` (fewer at the end; `out_frames` says how many). A null `out` only reports how many would be copied.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_sound_read(SturdySound sound, ulong start_frame, float* @out, ulong frames, ulong* out_frames);
+
+        /// Spectral noise reduction. The noise floor is measured from seconds [noise_start, noise_end) of the sound when that range is non-empty (a stretch that holds only the noise), otherwise tracked automatically. `reduction_db` is how far the noise is pushed down.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_sound_reduce_noise(SturdySound sound, double noise_start_seconds, double noise_end_seconds, float reduction_db, SturdySound* out_sound);
+
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_sound_release(SturdySound sound);
+
+        /// Writes a loaded or created sound to a file.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_sound_save(SturdySound sound, byte* path, SturdyAudioEncodeOptions* options);
 
         /// Fills `options` with the defaults: auto-play, looping, speed 1, first clip, identity transform.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]

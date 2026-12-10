@@ -73,7 +73,7 @@ namespace SFT::Audio {
             }
         };
 
-        /// The three bands the acoustic model works in, as filters (4th-order Butterworth crossovers at 250 Hz and 4 kHz).
+        /// The three bands the acoustic model works in, as filters (4th-order Linkwitz-Riley crossovers at 250 Hz and 4 kHz).
         struct BandSplit {
             void split(std::span<const f32> in, std::array<std::vector<f32>, acoustic_bands> &out, f32 rate) const {
                 for (auto &o : out) o.assign(in.begin(), in.end());
@@ -83,7 +83,7 @@ namespace SFT::Audio {
                 apply(out[2], FilterType::HighPass, 4000.0f, rate);
             }
             static void apply(std::vector<f32> &data, FilterType type, f32 hz, f32 rate) {
-                for (const f32 q : {0.5412f, 1.3066f}) {
+                for (const f32 q : {0.7071f, 0.7071f}) { // Linkwitz-Riley 4th order: the low and high sides of a crossover sum back flat
                     Biquad filter;
                     filter.set(type, rate, std::min(hz, rate * 0.45f), q);
                     filter.process(data);
@@ -91,33 +91,24 @@ namespace SFT::Audio {
             }
         };
 
-        /// The gain of each band filter on white noise, measured once, so band-limited noise can be scaled to carry exactly the energy asked of it.
-        std::array<f32, acoustic_bands> band_noise_gain(f32 rate) {
-            Rng rng(77);
-            std::vector<f32> noise(1 << 16);
-            for (f32 &s : noise) {
-                f32 sum = 0.0f;
-                for (int i = 0; i < 4; ++i) sum += rng.uniform() - 0.5f;
-                s = sum * 1.7320508f; // roughly unit variance
-            }
-            std::array<std::vector<f32>, acoustic_bands> bands;
-            BandSplit{}.split(noise, bands, rate);
-            std::array<f32, acoustic_bands> gain{};
-            double input = 0.0;
-            for (const f32 s : noise) input += static_cast<double>(s) * s;
-            for (u32 b = 0; b < acoustic_bands; ++b) {
-                double power = 0.0;
-                for (const f32 s : bands[b]) power += static_cast<double>(s) * s;
-                gain[b] = static_cast<f32>(std::sqrt(power / std::max(input, 1e-12)));
-            }
-            return gain;
-        }
-
         /// Reverberation time from a band's energy-time curve: Schroeder's backward integral, a line fitted between -5 and -25 dB, and its
-        /// slope extrapolated to -60 dB. 0 when the curve never gets that far down.
+        /// slope extrapolated to -60 dB. 0 when the curve never gets that far down, or the response ends while the room is still ringing
+        /// (the backward integral of a truncated response always falls, which would pass for a decay).
         f32 reverberation_time(std::span<const f32> energy) {
             const usize n = energy.size();
             if (n < 8) return 0.0f;
+            {
+                const usize span = std::max<usize>(8, n / 20);
+                double peak = 0.0;
+                for (usize i = 0; i + span <= n; i += span / 2) {
+                    double sum = 0.0;
+                    for (usize j = i; j < i + span; ++j) sum += energy[j];
+                    peak = std::max(peak, sum);
+                }
+                double tail = 0.0;
+                for (usize j = n - span; j < n; ++j) tail += energy[j];
+                if (peak <= 0.0 || tail > peak * 0.03) return 0.0f; // still within 15 dB of its loudest when the response ended
+            }
             std::vector<double> edc(n);
             double sum = 0.0;
             for (usize i = n; i-- > 0;) {
@@ -367,7 +358,6 @@ namespace SFT::Audio {
         const u32 channels = settings.output == ReverbOutput::Mono ? 1u : 4u;
         const u32 frames = std::max<u32>(64, static_cast<u32>((static_cast<f32>(last_bin + 2) * kBinSeconds + 0.01f) * rate));
         // Per band and channel, an impulse train (early arrivals) plus band-limited noise (the late field), filtered into its band afterwards.
-        const std::array<f32, acoustic_bands> noise_gain = band_noise_gain(rate);
         std::vector<std::vector<f32>> planar(channels, std::vector<f32>(frames, 0.0f));
         // Ambisonic ACN order W, Y, Z, X (SN3D): a plane wave from unit direction u has coefficients (1, u.y, u.z, u.x).
         const auto encode = [&](const glm::vec3 &u, std::array<f32, 4> &w) {
@@ -394,9 +384,13 @@ namespace SFT::Audio {
             const f32 seconds = direct_distance / c;
             for (u32 b = 0; b < acoustic_bands; ++b) add_impulse(b, seconds, std::sqrt(direct_pressure_squared * std::exp(-air[b] * direct_distance)), direction);
         }
+        // The traced arrivals are samples of an energy distribution (a single reflection shows up as hundreds of rays through the listener
+        // sphere), so they are added with random polarity: their powers add, where same-signed pressures would pile up coherently.
+        Rng sign_rng(static_cast<u64>(settings.seed) * 7919ull + 13);
         for (const ReverbArrival &arrival : total.early) {
+            const f32 sign = sign_rng.uniform() < 0.5f ? -1.0f : 1.0f;
             for (u32 b = 0; b < acoustic_bands; ++b) {
-                if (arrival.energy[b] > 0.0f) add_impulse(b, arrival.seconds, std::sqrt(arrival.energy[b]), arrival.direction);
+                if (arrival.energy[b] > 0.0f) add_impulse(b, arrival.seconds, sign * std::sqrt(arrival.energy[b]), arrival.direction);
             }
         }
         // The late field: each millisecond's energy as noise, band by band. The directional channels follow the field's mean arrival direction
@@ -419,8 +413,9 @@ namespace SFT::Audio {
             for (u32 b = 0; b < acoustic_bands; ++b) {
                 const f32 e = total.energy[b][i];
                 if (e <= 0.0f) continue;
-                // `e` is the energy this bin must carry: its samples' squares must add up to it once filtered into the band.
-                const f32 sigma = std::sqrt(e / static_cast<f32>(bin_frames)) / std::max(noise_gain[b], 1e-4f);
+                // `e` is energy relative to a flat spectrum (the direct sound has the same energy in every band): white noise of that energy,
+                // which the band's filter then cuts down to the band's share, so every band keeps the level the rays measured for it.
+                const f32 sigma = std::sqrt(e / static_cast<f32>(bin_frames));
                 for (u32 k = 0; k < bin_frames && start + k < frames; ++k) {
                     const f32 w = gaussian() * sigma;
                     band_planar[b][0][start + k] += w;
@@ -516,6 +511,11 @@ namespace SFT::Audio {
         scene_dirty_ = true;
     }
 
+    void PhysicalReverb::set_source(const std::optional<glm::vec3> &source) {
+        fixed_source_ = source;
+        if (!source) scene_dirty_ = true; // back to the shared response: solve it again
+    }
+
     void PhysicalReverb::wait() {
         if (worker_.joinable()) worker_.join();
     }
@@ -529,7 +529,9 @@ namespace SFT::Audio {
         if (solving_.load(std::memory_order_acquire)) return;
         if (worker_.joinable()) worker_.join(); // finished: its response is already installed
         if (!scene_ || !materials_) return;
-        const bool moved = !have_solved_ || glm::distance(listener, solved_at_) > settings_.listener_distance;
+        // A reverb tied to a source also follows that source (by the same distance).
+        const bool moved = !have_solved_ || glm::distance(listener, solved_at_) > settings_.listener_distance ||
+                           (fixed_source_ && glm::distance(*fixed_source_, solved_source_) > settings_.listener_distance);
         if (!moved && !scene_dirty_) return;
         const auto now = std::chrono::steady_clock::now();
         if (have_solved_ && std::chrono::duration<f32>(now - last_start_).count() < settings_.min_interval_seconds) return;
@@ -539,9 +541,13 @@ namespace SFT::Audio {
         scene_dirty_ = false;
         solving_.store(true, std::memory_order_release);
 
-        // Where the response's source stands: in the open direction with the most room, so it is never inside a wall.
+        // Where the response's source stands: the source this reverb belongs to, or else in the open direction with the most room, so it is never
+        // inside a wall.
         glm::vec3 source = listener;
-        {
+        if (fixed_source_) {
+            source = *fixed_source_;
+            solved_source_ = source;
+        } else {
             f32 best = 0.0f;
             glm::vec3 best_direction(0.0f, 0.0f, 1.0f);
             const glm::vec3 candidates[] = {{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0.7071f, 0, 0.7071f}, {-0.7071f, 0, 0.7071f}, {0.7071f, 0, -0.7071f}, {-0.7071f, 0, -0.7071f}};

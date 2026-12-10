@@ -9,6 +9,7 @@
 //! under `#[namespace = "sturdy_rs"]` (required — see any of those modules' own comment on it, e.g.
 //! `ecs::ffi`, for why the override matters).
 
+pub mod acoustics;
 pub mod app;
 pub mod assets;
 pub mod audio;
@@ -16,6 +17,7 @@ pub mod camera;
 pub mod color;
 pub mod device;
 pub mod diagnostics;
+pub mod media;
 pub mod ecs;
 pub mod geometry;
 pub mod hot_reload;

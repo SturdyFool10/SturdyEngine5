@@ -55,7 +55,7 @@ Everything is on by default and can be switched off at configure time: `-DSTURDY
 | MP3 | miniaudio | libmp3lame loaded at run time (LGPL, never linked), `STURDY_LAME_PATH` to point at it |
 | Ogg Vorbis (any channel count, loop tags) | stb_vorbis | libvorbis (quality or ABR/CBR bitrate) |
 | Opus (1-255 channels: stereo, surround, ambisonics, discrete) | libopus + libogg, sample-accurate seek | libopus (bitrate, VBR, complexity, frame size) |
-| ALAC (in M4A/MP4, 16/20/24/32-bit, 1-8 channels) | Apple's reference codec (Apache-2.0), same on every platform | ALAC on macOS (OS) |
+| ALAC (in M4A/MP4, 16/20/24/32-bit, 1-8 channels) | Apple's reference codec (Apache-2.0), same on every platform | Apple's reference encoder and an in-house M4A writer (packets streamed to disk, tags, rates to 384 kHz, files verified with ffmpeg); AudioToolbox where it exists |
 | AAC / WMA (M4A, MP4, ADTS) | the OS only (Media Foundation, AudioToolbox); **not supported on Linux/Web** | AAC via the OS |
 | raw PCM | - | in-house |
 
@@ -229,6 +229,18 @@ about 8 dB down and 0.85 ms late for a source at 90 degrees. Each tap costs a mu
 (world, entity-following, listener-locked), user-fed streams for voice chat and video, microphones, custom sinks (a callback receiving the mixed output) and effects by
 catalog name. `FfiAudioTest` covers it headless.
 
+ABI 0.54 adds the acoustic scene and the analysis tools: material tables, voxel grids (voxelize a mesh, fill boxes, save and load), the BVH scene and its ray queries,
+`sturdy_audio_enable_acoustics`, offline room solves (`sturdy_audio_room_solve` and the readers for the response, its parameters, early arrivals and energy-time curves, decoded
+to any speaker layout), the physical reverb on a bus (`sturdy_audio_reverb_attach`, `..._set_source`), and FFT, windows, spectrograms, features, pitch, onsets, tempo, beats, GCC-PHAT
+delay and the live spectrum. `FfiAudioAcousticsTest` covers it. Rust has the same in `sturdy::acoustics` (`Materials`, `VoxelGrid`, `Scene`, `RoomResponse`, `PhysicalReverb` and
+`acoustics::analysis`, tested in `Rust/sturdy/tests/acoustics.rs`); the Python, Java and C# bindings are generated from the header.
+
+There is one backend. The engine's ECS audio, the standalone C ABI audio system (`sturdy_audio_system_*`, an audio-only handle with no entities, advanced by
+`sturdy_audio_system_update`) and Rust's `Audio` all run the same `AudioWorld`, so acoustics, per-source reverbs and binaural output behave identically everywhere. The media half
+is exposed the same way: file probing and format listing, `transcode`, a streaming encoder, recorders (microphone or stream to file), loudness meters, waveform peaks, the
+twenty numbered edits plus mix, concat and noise reduction, RTP senders and receivers, a network output sink and device description. The C ABI side is
+`FFI/src/FFI/AudioMedia.cpp` (`FfiAudioMediaTest`), the Rust side `sturdy::media` (`Rust/sturdy/tests/media.rs`); both call `Audio/src/Audio/Media.hpp` for the shared logic.
+
 ## Audio for video
 
 `MediaAudioStream` takes decoded audio with timestamps from a demuxer/decoder thread (bounded ring: the soundtrack is never held whole,
@@ -262,6 +274,43 @@ binned-SAH split and configurable leaf size. Any other ray source plugs in throu
 `RaycastAcoustics::set_baked_field` makes the provider read the listener's room from it by trilinear lookup instead of tracing room rays, and the field serializes to
 bytes to ship with the level. In the engine the acoustics evaluation itself runs on a scheduler worker (`AudioWorld::set_acoustics_async`, on by default): a frame never waits
 for rays, results are applied at the next `end_frame` after the job finishes, and `AudioWorld::edit_acoustics(fn)` is the safe way to change a provider's settings or scene.
+
+### The scene as voxels
+
+Rather than handing the engine the level's triangles, pass in a voxelized version of it (`AcousticVoxels.hpp`). `AcousticVoxelGrid(voxel_size)` is a sparse grid of cubes, each empty or holding one
+acoustic material; fill it from meshes (`voxelize_mesh`, conservative triangle/cube overlap, large triangles subdivided so a football pitch costs what its area costs, an overwrite policy for
+crossing surfaces) or from voxels you already have (`set`, `fill_box`, `from_dense`, `merge`), save it with the level (`serialize`, run-length coded and validated on load), and walk it with
+`raycast`. `VoxelBvh::build(grid)` merges neighbouring voxels of one material into as few boxes as possible (a 20 x 20 m slab is one box) and builds a bounding-volume hierarchy over them: an
+`AudioRayScene`, immutable, safe from any thread, so `RaycastAcoustics`, `AcousticField::bake` and the reverb solver all take it unchanged. Hits report the face of the cube entered (axis-aligned
+normals; a ramp reflects as the staircase it was voxelized to, which a material's `scattering` softens), and a ray that starts inside a box passes out of it first, so a wall counts once however
+many voxels thick.
+
+### Physically based reverb
+
+`ReverbSolver` (`AcousticReverb.hpp`) does not set a decay time: it computes the room's impulse response. Rays carry energy from the source through the scene; every bounce loses what the material
+absorbs in each of the three bands, scatters the `scattering` fraction diffusely (Lambert) and reflects the rest like a mirror, the air takes the highs, and every path that can see the listener
+is recorded with its arrival time, per-band energy and direction (diffuse next-event estimation at every bounce plus specular rays through the listener sphere). The early reflections stay individual
+arrivals (first-order ambisonics: each echo comes from its wall, delayed by exactly its extra path); the late field is the measured energy-time curve rendered as band-limited noise. The result
+(`RoomImpulseResponse`) carries the response, the early arrivals, the energy-time curves and the room's measured parameters (RT60 per band, early decay time, clarity C80, definition D50).
+Checked against room acoustics in `AudioVoxelReverbTest`: an 8 x 6 x 3 m room of 20% absorption measures 0.61 s against Eyring's 0.58 s, a hard room 5.5 s against 5.7 s, a carpeted floor makes the
+highs die first, a lossless room keeps its energy, and a wall behind the source returns its echo 20.4 ms later from the wall's side. The same seed gives the same room at any thread count.
+`decode_ambisonic_impulse` turns the response into the channels of any speaker layout; `ImpulseReverbEffect` plays it (partitioned FFT convolution, any length up to 10 s, the response swappable from
+any thread with a crossfade); `PhysicalReverb` ties them together on a reverb bus, solving off the audio thread whenever the listener has moved far enough. In the engine:
+`AudioWorld::set_physical_reverb(reverb)` after adding `reverb->effect()` to the bus your emitters send to. Limits: geometric acoustics (no wave effects; diffraction stays the approximation in
+`RaycastAcoustics`), sound through a wall leaves the room instead of reaching the next one, and the shared reverb is solved for a source near the listener (late reverberation is nearly the same
+everywhere in a room), with the mixer's per-source send scaling it. For the sources that matter, `PhysicalReverb::set_source` ties a reverb to one source
+instead: the room is solved from that position (and again when it or the listener moves), so a footstep in the next room rings differently from one at your feet; give each its
+own bus and `AudioWorld::add_physical_reverb` drives them all, at the cost of one convolution per source.
+
+### Analysis tools
+
+`Spectral.hpp` is the toolkit for visualizers and editors, all on one FFT. `RealFft` works at any length (powers of two take the radix-2 path, other lengths Bluestein's algorithm in O(n log n), so
+a 44100-sample second needs no padding). Around it: windows (Hann, Hamming, Blackman, Blackman-Harris, Nuttall, flat-top, Kaiser, Gaussian, Tukey, sine) with coherent gain and noise bandwidth; `Stft`
+(analysis, magnitude spectrograms, exact overlap-add resynthesis); spectral features (centroid, spread, rolloff, flatness, flux, crest, slope); mel filterbanks, mel spectrograms, MFCCs, chromagrams,
+fractional-octave levels, spectral peaks with sub-bin frequency, Welch power spectra; FFT autocorrelation, cross-correlation, convolution, GCC-PHAT time-delay estimation (microphone arrays, latency
+measurement), the analytic-signal envelope, the cepstrum and the DCT; YIN pitch tracking, onset detection, tempo estimation and dynamic-programming beat tracking; and `StreamingSpectrum`, which
+takes audio as it arrives and gives smoothed, log-spaced bars with peak hold for a live display. `AudioSpectralTest` checks each against known signals (the FFT against a direct DFT at awkward lengths,
+a 3 kHz tone against its mel band, 128 bpm drums for tempo and beats, a delay hidden under an echo and noise for GCC-PHAT, and so on).
 
 ## Data-driven audio and tempo maps
 

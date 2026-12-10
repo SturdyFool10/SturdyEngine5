@@ -182,23 +182,25 @@ namespace sturdy_rs::audio {
             system->output_channels.push_back(output.layout.channel_count());
             config.outputs.push_back(std::move(output));
         }
-        system->engine = std::make_unique<A::AudioEngine>(std::move(config));
-        // What the engine settled on (rate clamped to its limits, block size chosen when 0 was asked).
-        system->sample_rate = system->engine->config().sample_rate;
-        system->block_frames = system->engine->config().block_frames;
+        // The same world the engine and the C ABI use: it owns the mixer, the device, the sound manager, acoustics and the physical reverbs.
+        system->world = std::make_unique<SFT::Engine::AudioWorld>();
+        A::DeviceSinkConfig sink_config;
         if (!headless) {
-            A::DeviceSinkConfig sink_config;
             for (std::size_t i = 0; i < layouts.size(); ++i) {
                 const rust::String empty;
                 const rust::String &name = i < devices.size() ? devices[i] : empty;
                 sink_config.device_names.push_back(ustring(rust::Str{name.data(), name.size()}));
             }
-            auto sink = A::DeviceSink::start(*system->engine, sink_config);
-            if (!sink) {
-                throw std::runtime_error(std::string{sink.error().cpp_string_view()});
-            }
-            system->sink = std::move(*sink);
         }
+        const SFT::UString failure = system->world->enable(std::move(config), !headless, sink_config);
+        if (!headless && !failure.empty()) {
+            throw std::runtime_error(std::string{failure.cpp_string_view()});
+        }
+        system->engine = system->world->engine();
+        system->sink = system->world->device();
+        // What the engine settled on (rate clamped to its limits, block size chosen when 0 was asked).
+        system->sample_rate = system->engine->config().sample_rate;
+        system->block_frames = system->engine->config().block_frames;
         return system;
     }
 
@@ -405,6 +407,18 @@ namespace sturdy_rs::audio {
         if (finite(state.position) && finite(state.velocity)) {
             system.engine->set_listener(state);
         }
+    }
+
+    void system_update(const SystemBox &system, float delta_seconds, std::array<float, 3> position, std::array<float, 4> rotation) {
+        A::ListenerState state;
+        state.position = v3(position);
+        const glm::quat q{rotation[3], rotation[0], rotation[1], rotation[2]};
+        const float length = glm::length(q);
+        state.rotation = std::isfinite(length) && length > 1e-6f ? q / length : glm::quat{1.0f, 0.0f, 0.0f, 0.0f};
+        if (!finite(state.position) || !(delta_seconds >= 0.0f) || !std::isfinite(delta_seconds)) {
+            return;
+        }
+        system.world->advance(delta_seconds, state);
     }
 
     // ---- nodes, graphs, game parameters ----------------------------------------------------------------------------------------
@@ -719,7 +733,7 @@ namespace sturdy_rs::audio {
 
     std::unique_ptr<ParametersObj> parameters_new(const SystemBox &system) {
         auto object = std::make_unique<ParametersObj>();
-        object->parameters = std::make_unique<A::GameParameters>(system.engine.get());
+        object->parameters = std::make_unique<A::GameParameters>(system.engine);
         return object;
     }
 

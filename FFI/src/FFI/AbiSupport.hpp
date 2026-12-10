@@ -126,6 +126,23 @@ namespace SFT::Ffi {
         AudioSource = 35,
         AudioGraph = 36,
         AudioParameters = 37,
+        /// Also owned (audio acoustics): a material table, a voxel grid, the BVH built from one, a solved room response, a physical reverb and a
+        /// live spectrum analyzer. Each lives until its release call.
+        AudioMaterials = 38,
+        AudioVoxelGrid = 39,
+        AudioVoxelScene = 40,
+        AudioRoomResponse = 41,
+        AudioPhysicalReverb = 42,
+        AudioSpectrum = 43,
+        /// Also owned: a standalone audio system (an `AudioWorld` with no engine behind it), until `sturdy_audio_system_release`.
+        AudioSystem = 44,
+        /// Also owned (audio media): a streaming encoder, a recorder, a loudness meter, an RTP sender and receiver and a network output sink.
+        AudioEncoder = 45,
+        AudioRecorder = 46,
+        AudioLoudness = 47,
+        AudioRtpSender = 48,
+        AudioRtpReceiver = 49,
+        AudioNetworkSink = 50,
     };
 
     /// Mints a token referring to `pointer`, valid until `revoke_handle`.

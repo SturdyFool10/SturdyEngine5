@@ -38,7 +38,7 @@ namespace SFT::Audio {
         Opus,       ///< Ogg Opus, mono to 255 channels
         Mp3,        ///< needs libmp3lame at run time (loaded dynamically, never linked) or an OS encoder
         Aac,        ///< M4A through the OS encoder (Media Foundation, AudioToolbox)
-        Alac,       ///< Apple Lossless through AudioToolbox
+        Alac,       ///< Apple Lossless (M4A): Apple's reference encoder everywhere, AudioToolbox where it exists
         RawPcm,     ///< headerless samples in `sample_format`, interleaved, little endian
     };
 
@@ -176,6 +176,8 @@ namespace SFT::Audio {
     [[nodiscard]] std::unique_ptr<EncoderBackend> make_vorbis_encoder();
     [[nodiscard]] std::unique_ptr<EncoderBackend> make_opus_encoder();
     [[nodiscard]] std::unique_ptr<EncoderBackend> make_mp3_encoder();
+    /// Apple Lossless with Apple's reference encoder and an in-house M4A writer (every platform; the OS encoders replace it where they exist).
+    [[nodiscard]] std::unique_ptr<EncoderBackend> make_alac_encoder();
     /// AAC/ALAC through the OS; null on platforms without a system encoder.
     [[nodiscard]] std::unique_ptr<EncoderBackend> make_platform_aac_encoder();
     [[nodiscard]] std::unique_ptr<EncoderBackend> make_platform_alac_encoder();

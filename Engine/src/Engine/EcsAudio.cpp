@@ -3,6 +3,7 @@
 #include <Engine/AssetManager.hpp>
 
 #include <glm/geometric.hpp>
+#include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/quaternion.hpp>
 
 #include <algorithm>
@@ -48,6 +49,25 @@ namespace SFT::Engine {
         has_listener_ = false;
     }
 
+    void AudioWorld::advance(f32 delta_seconds, const Audio::ListenerState &listener) {
+        if (!engine_) {
+            return;
+        }
+        begin_frame();
+        offer_listener(0.0f, glm::translate(glm::mat4(1.0f), listener.position) * glm::mat4_cast(listener.rotation));
+        if (acoustics_) {
+            engine_->spatial_voices(spatial_scratch_);
+            for (const Audio::AudioEngine::SpatialVoice &v : spatial_scratch_) {
+                TrackedVoice tracked;
+                tracked.voice = v.id;
+                tracked.position = v.position;
+                tracked.velocity = v.velocity;
+                track(tracked);
+            }
+        }
+        end_frame(delta_seconds);
+    }
+
     void AudioWorld::begin_frame() {
         best_priority_ = -1e30f;
         has_listener_ = false;
@@ -80,6 +100,7 @@ namespace SFT::Engine {
             listener_ = next;
             listener_ready_ = true;
             engine_->set_listener(listener_);
+            for (const auto &reverb : physical_reverbs_) reverb->update(listener_.position);
         }
 
         finished_.clear();

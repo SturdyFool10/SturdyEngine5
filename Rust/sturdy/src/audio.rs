@@ -181,6 +181,13 @@ pub struct AudioInfo {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Bus(u32);
 
+impl Bus {
+    /// The engine's number for the bus (for the other audio modules of this crate).
+    pub(crate) fn id(self) -> u32 {
+        self.0
+    }
+}
+
 /// A playing sound. It keeps playing if dropped; call [`Audio::stop`] to end it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Voice(u64);
@@ -206,7 +213,7 @@ impl Default for PlayOptions {
 }
 
 /// Audio you push; played by a voice. Cheap to push from any one thread while the mixer reads it.
-pub struct Stream(UniquePtr<ffi::StreamBox>);
+pub struct Stream(pub(crate) UniquePtr<ffi::StreamBox>);
 
 // The ring is single producer, single consumer: one thread pushes (`&self` methods take no lock) while the mixer reads. Moving the
 // handle between threads is fine; sharing `&Stream` across several pushing threads is not, so `Sync` is deliberately not implemented.
@@ -287,7 +294,7 @@ pub fn effect_kinds() -> Vec<String> {
 
 /// A microphone or audio interface. Read what it captured with [`read`](Self::read) (to encode and send it), meter it with
 /// [`peak`](Self::peak), or play it through the engine with [`Audio::play_capture`].
-pub struct Capture(UniquePtr<ffi::CaptureBox>);
+pub struct Capture(pub(crate) UniquePtr<ffi::CaptureBox>);
 
 // One thread reads (`read` takes `&mut self`); the device thread fills the ring on its own.
 unsafe impl Send for Capture {}
@@ -351,6 +358,11 @@ unsafe impl Send for Audio {}
 unsafe impl Sync for Audio {}
 
 impl Audio {
+    /// The engine behind it (for the other audio modules of this crate).
+    pub(crate) fn system(&self) -> &ffi::SystemBox {
+        &self.0
+    }
+
     /// Starts an engine at 48 kHz on the default output device. A machine with no audio system still gets an engine (see
     /// [`AudioInfo::silent`]) rather than an error.
     pub fn new(layout: OutputLayout) -> Result<Self, AudioError> {
@@ -575,6 +587,13 @@ impl Audio {
     }
 
     /// Where the listener is and which way they face (the engine's right-handed world: -Z is forward).
+    /// One frame of the audio world (the same one the engine and the C ABI run): sets the listener, hands the spatial voices to the acoustics
+    /// provider ([`enable_acoustics`](Self::enable_acoustics)), advances the physical reverbs, collects finished voices and runs callbacks. Call it
+    /// every frame with the time since the last call; the listener's velocity (for Doppler) comes from its movement between calls.
+    pub fn update(&self, delta_seconds: f32, position: Vec3, rotation: Quat) {
+        ffi::system_update(&self.0, delta_seconds, position.to_array(), rotation.to_array());
+    }
+
     pub fn set_listener(&self, position: Vec3, rotation: Quat, velocity: Vec3) {
         ffi::set_listener(&self.0, position.to_array(), rotation.to_array(), velocity.to_array());
     }
@@ -734,7 +753,7 @@ impl Source {
 
 /// A decoded sound: loaded from a file (WAV, FLAC, MP3, Ogg, Opus, AIFF, ...) or built from samples. It is shared with the voices playing it, so
 /// it can be played any number of times, and is the material a granular patch node cuts into grains.
-pub struct Sound(UniquePtr<ffi::SoundObj>);
+pub struct Sound(pub(crate) UniquePtr<ffi::SoundObj>);
 
 unsafe impl Send for Sound {}
 unsafe impl Sync for Sound {}

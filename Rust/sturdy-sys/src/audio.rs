@@ -271,6 +271,9 @@ pub mod ffi {
         fn voice_set_paused(system: &SystemBox, voice: u64, paused: bool);
         /// `rotation` is `[x, y, z, w]`.
         fn set_listener(system: &SystemBox, position: [f32; 3], rotation: [f32; 4], velocity: [f32; 3]);
+        /// One frame of the audio world: sets the listener (position, rotation `x y z w`), hands the spatial voices to the acoustics provider, advances the
+        /// physical reverbs, collects finished voices and runs callbacks. `delta_seconds` is the time since the last call (it gives the listener its velocity).
+        fn system_update(system: &SystemBox, delta_seconds: f32, position: [f32; 3], rotation: [f32; 4]);
     }
 }
 
