@@ -119,52 +119,73 @@ namespace {
 
     /// Ground truth for the prism alone: march along the ray and record the first/last t at which the
     /// point lies inside the prism (barycentrics in [0,1], displacement inside [s_min, s_max]).
-    bool march_prism(const DisplacedTriangle &tri, const DisplacedMaterialParams &params, const glm::vec3 &o,
-                     const glm::vec3 &d, f32 t_max, u32 samples, f32 &first, f32 &last) {
-        const f32 s_min = (params.height_min - params.reference_height) * params.height_scale;
-        const f32 s_max = (params.height_max - params.reference_height) * params.height_scale;
+    /// The reference works in double precision: the engine's exact crossing is computed in floats, and a float reference march sporadically fails to
+    /// converge near a boundary (its residual floor is above the convergence threshold for points a few units from the origin), dropping samples
+    /// that are inside the prism and shifting `first` / `last` by more than the comparison tolerance.
+    bool march_prism(const DisplacedTriangle &tri, const DisplacedMaterialParams &params, const glm::vec3 &o_in,
+                     const glm::vec3 &d_in, f32 t_max, u32 samples, f32 &first, f32 &last) {
+        const double s_min = (static_cast<double>(params.height_min) - params.reference_height) * params.height_scale;
+        const double s_max = (static_cast<double>(params.height_max) - params.reference_height) * params.height_scale;
+        const glm::dvec3 o(o_in), d(d_in);
+        const glm::dvec3 position[3] = {glm::dvec3(tri.position[0]), glm::dvec3(tri.position[1]), glm::dvec3(tri.position[2])};
+        const glm::dvec3 normal[3] = {glm::dvec3(tri.normal[0]), glm::dvec3(tri.normal[1]), glm::dvec3(tri.normal[2])};
         bool any = false;
-        glm::vec3 state(1.0f / 3.0f, 1.0f / 3.0f, 0.0f);
-        for (u32 i = 0; i <= samples; ++i) {
-            const f32 t = t_max * static_cast<f32>(i) / static_cast<f32>(samples);
-            const glm::vec3 x = o + d * t;
-            // Newton solve, restarted from the center when it diverges.
-            bool converged = false;
-            for (int attempt = 0; attempt < 2 && !converged; ++attempt) {
-                glm::vec3 st = attempt == 0 ? state : glm::vec3(1.0f / 3.0f, 1.0f / 3.0f, 0.0f);
-                for (int it = 0; it < 30; ++it) {
-                    const f32 b1 = st.x, b2 = st.y, s = st.z, b0 = 1.0f - b1 - b2;
-                    const glm::vec3 q0 = tri.position[0] + s * tri.normal[0];
-                    const glm::vec3 q1 = tri.position[1] + s * tri.normal[1];
-                    const glm::vec3 q2 = tri.position[2] + s * tri.normal[2];
-                    const glm::vec3 r = b0 * q0 + b1 * q1 + b2 * q2 - x;
-                    if (glm::dot(r, r) < 1.0e-14f) {
-                        converged = true;
-                        break;
-                    }
-                    const glm::vec3 n = b0 * tri.normal[0] + b1 * tri.normal[1] + b2 * tri.normal[2];
-                    const glm::mat3 J(q1 - q0, q2 - q0, n);
-                    if (std::abs(glm::determinant(J)) < 1.0e-12f) {
-                        break;
-                    }
-                    st -= glm::inverse(J) * r;
+        // For a flared prism the map (b1, b2, s) -> position is not one to one outside the prism, so one Newton solve (continued from the
+        // previous sample) can settle on a root outside it and never find the root inside. A point is inside the prism when SOME root lies in
+        // the domain: try the previous answer and a spread of starting points, and accept the first converged root that is inside.
+        const double s_mid = 0.5 * (s_min + s_max);
+        const glm::dvec3 starts[] = {{1.0 / 3.0, 1.0 / 3.0, s_mid}, {1.0 / 3.0, 1.0 / 3.0, s_min}, {1.0 / 3.0, 1.0 / 3.0, s_max}, {0.8, 0.1, s_mid},
+                                     {0.1, 0.8, s_mid},             {0.1, 0.1, s_mid},             {0.45, 0.45, s_mid}};
+        glm::dvec3 previous(1.0 / 3.0, 1.0 / 3.0, s_mid);
+        constexpr double e = 1.0e-4;
+        const auto inside = [&](const glm::dvec3 &st) {
+            const double b0 = 1.0 - st.x - st.y;
+            return b0 >= -e && st.x >= -e && st.y >= -e && st.z >= s_min - e && st.z <= s_max + e;
+        };
+        const auto solve = [&](glm::dvec3 st, const glm::dvec3 &x, glm::dvec3 &root) {
+            for (int it = 0; it < 40; ++it) {
+                const double b1 = st.x, b2 = st.y, s = st.z, b0 = 1.0 - b1 - b2;
+                const glm::dvec3 q0 = position[0] + s * normal[0];
+                const glm::dvec3 q1 = position[1] + s * normal[1];
+                const glm::dvec3 q2 = position[2] + s * normal[2];
+                const glm::dvec3 r = b0 * q0 + b1 * q1 + b2 * q2 - x;
+                if (glm::dot(r, r) < 1.0e-18) {
+                    root = st;
+                    return true;
                 }
-                if (converged) {
-                    state = st;
+                const glm::dvec3 n = b0 * normal[0] + b1 * normal[1] + b2 * normal[2];
+                const glm::dmat3 J(q1 - q0, q2 - q0, n);
+                if (std::abs(glm::determinant(J)) < 1.0e-12) {
+                    return false;
+                }
+                st -= glm::inverse(J) * r;
+            }
+            return false;
+        };
+        for (u32 i = 0; i <= samples; ++i) {
+            const double t = static_cast<double>(t_max) * static_cast<double>(i) / static_cast<double>(samples);
+            const glm::dvec3 x = o + d * t;
+            bool is_inside = false;
+            glm::dvec3 root;
+            if (solve(previous, x, root) && inside(root)) {
+                is_inside = true;
+            } else {
+                for (const glm::dvec3 &start : starts) {
+                    if (solve(start, x, root) && inside(root)) {
+                        is_inside = true;
+                        break;
+                    }
                 }
             }
-            if (!converged) {
+            if (!is_inside) {
                 continue;
             }
-            const f32 b0 = 1.0f - state.x - state.y;
-            constexpr f32 e = 1.0e-4f;
-            if (b0 >= -e && state.x >= -e && state.y >= -e && state.z >= s_min - e && state.z <= s_max + e) {
-                if (!any) {
-                    first = t;
-                }
-                last = t;
-                any = true;
+            previous = root;
+            if (!any) {
+                first = static_cast<f32>(t);
             }
+            last = static_cast<f32>(t);
+            any = true;
         }
         return any;
     }
@@ -195,9 +216,13 @@ namespace {
                 // A marginal graze can legitimately be missed by a 1e-3-step march; only count clear ones.
                 if (truth && (last - first) > 4.0e-3f) {
                     ++miss_disagree;
+                    std::cout << "  prism " << i << ": the march finds the prism over [" << first << ", " << last << "], the exact test misses (flare "
+                              << (i % 2 == 0 ? 0.0f : 0.6f) << ")\n";
                 }
                 if (!truth && r.hit && (r.t_exit - r.t_enter) > 4.0e-3f) {
                     ++miss_disagree;
+                    std::cout << "  prism " << i << ": the exact test finds the prism over [" << r.t_enter << ", " << r.t_exit << "], the march misses (flare "
+                              << (i % 2 == 0 ? 0.0f : 0.6f) << ")\n";
                 }
                 continue;
             }
@@ -208,6 +233,8 @@ namespace {
             const f32 tol = 3.0e-3f;
             if (std::abs(r.t_enter - first) > tol || std::abs(r.t_exit - last) > tol) {
                 ++bad;
+                std::cout << "  prism crossing " << i << " differs: exact enter " << r.t_enter << " exit " << r.t_exit << ", march first " << first << " last " << last
+                          << " (flare " << (i % 2 == 0 ? 0.0f : 0.6f) << ", height_scale " << params.height_scale << ")\n";
             }
         }
         ok &= check(compared > 100, "prism test fixture must actually cross prisms");

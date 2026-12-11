@@ -278,7 +278,8 @@ int main() {
               "a zero size must be refused");
         const auto after = engine->renderer()->offscreen_render_target_description(Renderer::OffscreenRenderTargetHandle{.value = hdr->value});
         check(after && after->format == before->format && after->extent == before->extent, "a refused change must leave the target as it was");
-        Renderer::OffscreenRenderTargetDescription bad_create{.extent = {8u, 8u}, .format = RHI::Format::RGBA32Float};
+        // RGBA32Float is a supported target format (full precision linear HDR); a single-channel 8-bit format is not.
+        Renderer::OffscreenRenderTargetDescription bad_create{.extent = {8u, 8u}, .format = RHI::Format::R8Unorm};
         check(!engine->renderer()->create_offscreen_render_target(bad_create), "creating a target in an unsupported format must fail");
     }
 
@@ -298,9 +299,22 @@ int main() {
 
     // ---- compute writes and mip chains: a kernel writes level 0 of a storage target, the chain is filtered down from it ----
     {
-        check(!engine->create_offscreen_render_target(
-                  Engine::OffscreenRenderTargetDescription{.width = 8, .height = 8, .storage = Engine::RenderTargetFeature::Required}),
+        // The sRGB formats can never be storage images, so asking for one explicitly together with required storage fails ...
+        check(!engine->create_offscreen_render_target(Engine::OffscreenRenderTargetDescription{
+                  .width = 8, .height = 8, .format = Engine::RenderTargetFormat::Bgra8Srgb, .storage = Engine::RenderTargetFeature::Required}),
               "an sRGB target must refuse allow_storage");
+        // ... while leaving the format on Auto lets the required storage choose one that can (documented: "or leave the format on Auto").
+        {
+            auto steered = engine->create_offscreen_render_target(
+                Engine::OffscreenRenderTargetDescription{.width = 8, .height = 8, .storage = Engine::RenderTargetFeature::Required});
+            check(steered.has_value(), "required storage on an Auto format picks a format that can be a storage image");
+            if (steered) {
+                const auto config = engine->offscreen_render_target_config(*steered);
+                check(config && config->format != Engine::RenderTargetFormat::Bgra8Srgb && config->format != Engine::RenderTargetFormat::Rgba8Srgb,
+                      "the steered format is not an sRGB one");
+                engine->destroy_offscreen_render_target(*steered);
+            }
+        }
         // Left half 4.0, right half 0.0 in red; 0.25 in green everywhere.
         Core::Slang::override_shader_module("offscreen_target_test_pattern", R"(
 [format("rgba16f")] RWTexture2D<float4> target;
