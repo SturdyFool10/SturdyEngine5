@@ -2633,8 +2633,21 @@ namespace SFT::Renderer {
                                        : RHI::ClearColor{background.r, background.g, background.b, 1.0f},
             .builtin = &builtin_state,
         };
+        if (offscreen_output) {
+            // Run by the `offscreen_finalize` pipeline feature, last in the Post stage.
+            builtin_state.offscreen_finalize = [&]() -> Core::RendererResult {
+                return add_offscreen_target_finalize_passes(graph, target_output, offscreen_shader_encode ? final_output : RenderGraphTextureHandle{},
+                                                            *resolved_offscreen, submission.transient_bind_groups);
+            };
+        }
         // A snapshot, so features can be rearranged from any thread without racing this frame.
         const FramePipeline frame_pipeline = *frame_pipeline_.lock();
+        const std::array<FrameFeatureFn, 2> stage_drivers = *frame_stage_drivers_.lock();
+        // A stage runs through its driver (the node graph) when one is installed, otherwise through the pipeline's features.
+        const auto build_stage = [&](FrameStage stage) -> Core::RendererResult {
+            const FrameFeatureFn &driver = stage_drivers[stage == FrameStage::Scene ? 0 : 1];
+            return driver ? driver(frame_context) : frame_pipeline.build(frame_context, stage);
+        };
 
 
         RenderGraphTextureHandle directional_shadow_atlas{};
@@ -2689,7 +2702,7 @@ namespace SFT::Renderer {
         RenderGraphTextureHandle sky_view_lut{};
         // The scene-half features (instance culling, shadow maps, z prepass, G-buffer, HiZ build) run here. Whatever they
         // publish on the blackboard is what the passes below consume, so a replaced feature's textures are picked up.
-        if (Core::RendererResult scene_features = frame_pipeline.build(frame_context, FrameStage::Scene);
+        if (Core::RendererResult scene_features = build_stage(FrameStage::Scene);
             !scene_features.has_value()) {
             return scene_features;
         }
@@ -2708,18 +2721,8 @@ namespace SFT::Renderer {
             graph_resources.texture<RenderGraphSemantics::SceneHdrColor>();
 
 
-        if (Core::RendererResult built = frame_pipeline.build(frame_context, FrameStage::Post); !built.has_value()) {
+        if (Core::RendererResult built = build_stage(FrameStage::Post); !built.has_value()) {
             return built;
-        }
-        // An off-screen target is finished after everything else drew into it: encoded (formats that need a shader for it), then its
-        // mip chain filtered down.
-        if (offscreen_output) {
-            if (Core::RendererResult finalized = add_offscreen_target_finalize_passes(
-                    graph, target_output, offscreen_shader_encode ? final_output : RenderGraphTextureHandle{}, *resolved_offscreen,
-                    submission.transient_bind_groups);
-                !finalized.has_value()) {
-                return finalized;
-            }
         }
 
         if (submission.render_graph.frame.frame_timings) {

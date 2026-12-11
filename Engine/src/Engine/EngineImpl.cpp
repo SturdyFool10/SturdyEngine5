@@ -467,6 +467,8 @@ namespace SFT::Engine {
             wait_idle();
             // The device is alive and idle: free the debug-line pipelines now (their destructor never touches it).
             debug_draw_renderer_.release();
+            if (frame_graph_) frame_graph_->shutdown();
+            world_ui_.shutdown();
             ui_trees_.shutdown(rhi_device());
         }
     }

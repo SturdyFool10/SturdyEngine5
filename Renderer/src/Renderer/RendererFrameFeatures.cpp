@@ -1633,6 +1633,11 @@ namespace SFT::Renderer {
         (void)pipeline->add("overlay_passes", [](FrameBuildContext &context) {
             return add_overlay_passes(context, std::span<const OverlayPass>{context.settings.overlay_passes});
         });
+        // An off-screen target is finished after everything else drew into it: encoded (formats that need a shader for it), then its mip chain filtered down.
+        (void)pipeline->add("offscreen_finalize", [](FrameBuildContext &context) -> Core::RendererResult {
+            const BuiltinFrameState &state = *static_cast<BuiltinFrameState *>(context.builtin);
+            return state.offscreen_finalize ? state.offscreen_finalize() : Core::RendererResult{};
+        });
     }
 
 } // namespace SFT::Renderer

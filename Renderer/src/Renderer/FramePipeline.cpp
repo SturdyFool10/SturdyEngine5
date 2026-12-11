@@ -125,6 +125,18 @@ namespace SFT::Renderer {
         return result;
     }
 
+    std::vector<FramePipeline::FeatureInfo> FramePipeline::describe() const {
+        std::vector<FeatureInfo> out;
+        out.reserve(entries_.size());
+        for (const Entry &entry : entries_) out.push_back(FeatureInfo{entry.name, entry.stage, entry.enabled});
+        return out;
+    }
+
+    FrameFeatureFn FramePipeline::feature(std::string_view name) const {
+        const Entry *entry = find(name);
+        return entry != nullptr ? entry->build : FrameFeatureFn{};
+    }
+
     Core::RendererResult FramePipeline::build(FrameBuildContext &context, FrameStage stage) const {
         for (const Entry &entry : entries_) {
             if (!entry.enabled || entry.stage != stage) {

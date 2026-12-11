@@ -867,6 +867,26 @@ namespace SFT::Renderer {
             auto pipeline = frame_pipeline_.lock();
             return std::forward<Edit>(edit)(*pipeline);
         }
+        /// Replaces how a stage of the frame is built: `driver` is called instead of running that stage's features from the pipeline (an empty
+        /// function restores the pipeline). The node graph (`EngineFrameGraph`) installs itself here, so the same features run as graph nodes.
+        void set_frame_stage_driver(FrameStage stage, FrameFeatureFn driver) {
+            auto drivers = frame_stage_drivers_.lock();
+            (*drivers)[stage == FrameStage::Scene ? 0 : 1] = std::move(driver);
+        }
+        /// The current implementation of the named feature, whether or not it is enabled (empty if there is none).
+        [[nodiscard]] FrameFeatureFn frame_feature(std::string_view name) const {
+            auto pipeline = frame_pipeline_.lock();
+            return pipeline->feature(name);
+        }
+        [[nodiscard]] bool frame_feature_enabled(std::string_view name) const {
+            auto pipeline = frame_pipeline_.lock();
+            return pipeline->enabled(name);
+        }
+        /// The features in order with their stage and enabled flag.
+        [[nodiscard]] std::vector<FramePipeline::FeatureInfo> frame_feature_info() const {
+            auto pipeline = frame_pipeline_.lock();
+            return pipeline->describe();
+        }
         /// Compiles (once, cached per target format) the fullscreen shader an effect names, so a frame
         /// feature can draw it with `record_fullscreen_effect` from inside its own render pass. The shader
         /// follows the custom post-process contract: `vertexMain`, a fragment entry, `Texture2D
@@ -899,7 +919,8 @@ namespace SFT::Renderer {
                                                                  std::span<const ComputeBinding> bindings,
                                                                  std::span<const std::byte> push_constants, glm::uvec3 groups,
                                                                  std::vector<RHI::BindGroupHandle> &transient_bind_groups,
-                                                                 std::span<const ComputeBufferBinding> buffers = {});
+                                                                 std::span<const ComputeBufferBinding> buffers = {},
+                                                                 std::span<const ComputeAccelerationStructureBinding> structures = {});
         /// The persistent exposure state the engine's `auto_exposure` feature adapts; a replacement metering feature can
         /// share it or keep its own `AutoExposureHistory`.
         [[nodiscard]] AutoExposureHistory &auto_exposure_history() noexcept { return auto_exposure_history_; }
@@ -915,7 +936,9 @@ namespace SFT::Renderer {
         /// also reachable through public means (the render graph, the blackboard, the settings); this only
         /// carries the values the monolithic frame builder had as locals.
         struct BuiltinFrameState;
-        Async::Mutex<FramePipeline> frame_pipeline_;
+        mutable Async::Mutex<FramePipeline> frame_pipeline_;
+        /// Scene and Post stage replacements (see `set_frame_stage_driver`).
+        Async::Mutex<std::array<FrameFeatureFn, 2>> frame_stage_drivers_;
         AutoExposureHistory auto_exposure_history_;
         HistoryTextureCache history_textures_;
         mutable Async::Mutex<std::shared_ptr<const SpaceModel>> space_model_{std::make_shared<const SpaceModel>()};
@@ -1569,6 +1592,8 @@ namespace SFT::Renderer {
             RHI::SampleCount framebuffer_samples = RHI::SampleCount::X1;
             glm::vec4 background{0.0f};
             SceneFrameState *scene = nullptr;
+            /// Finishes an off-screen target (encode + mip chain); empty when the frame draws to a window.
+            std::function<Core::RendererResult()> offscreen_finalize;
         };
 
 

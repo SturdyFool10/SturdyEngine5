@@ -2,6 +2,7 @@
 
 #include <Foundation/Foundation.hpp>
 
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -29,15 +30,34 @@ namespace SFT::Renderer {
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
         template <typename Semantic>
         void publish_texture(RenderGraphTextureHandle texture) {
-            const std::string_view key = semantic_key<Semantic>();
-            for (TextureEntry &entry : texture_entries_) {
-                if (entry.key == key) {
-                    entry.texture = texture;
-                    return;
-                }
-            }
-            texture_entries_.push_back(TextureEntry{.key = key, .texture = texture});
+            publish_texture_entry(semantic_key<Semantic>(), texture);
         }
+
+        /// What a stretch of code touched on the blackboard: the semantic names it read and published. Attach one with `set_trace` to learn a
+        /// frame feature's contract (which semantics it consumes and produces) without reading its source.
+        struct Trace {
+            std::vector<std::string> texture_reads, texture_writes, buffer_reads, buffer_writes;
+        };
+        void set_trace(Trace *trace) noexcept { trace_ = trace; }
+
+        /// Every semantic currently published, for tools that map a graph handle back to its name.
+        template <class Fn>
+        void for_each_texture(Fn &&fn) const {
+            for (const TextureEntry &entry : texture_entries_) fn(entry.key, entry.texture);
+        }
+        template <class Fn>
+        void for_each_buffer(Fn &&fn) const {
+            for (const BufferEntry &entry : buffer_entries_) fn(entry.key, entry.buffer);
+        }
+
+        /// The same operations by a name known only at run time (a graph node bridging its pins to semantics). The name is copied and kept for the
+        /// life of the process, so any string is fine.
+        void publish_texture_by_key(std::string_view key, RenderGraphTextureHandle texture) { publish_texture_entry(intern_key(key), texture); }
+        [[nodiscard]] RenderGraphTextureHandle texture_by_key(std::string_view key) const noexcept { return texture_entry(key); }
+        void publish_buffer_by_key(std::string_view key, RenderGraphBufferHandle buffer) { publish_buffer_entry(intern_key(key), buffer); }
+        [[nodiscard]] RenderGraphBufferHandle buffer_by_key(std::string_view key) const noexcept { return buffer_entry(key); }
+        /// A stable copy of `key` (blackboard entries refer to their names by view).
+        [[nodiscard]] static std::string_view intern_key(std::string_view key);
 
         /// Returns the current or globally available texture value.
         ///
@@ -45,37 +65,18 @@ namespace SFT::Renderer {
         /// @note This function does not throw exceptions.
         template <typename Semantic>
         [[nodiscard]] RenderGraphTextureHandle texture() const noexcept {
-            const std::string_view key = semantic_key<Semantic>();
-            for (const TextureEntry &entry : texture_entries_) {
-                if (entry.key == key) {
-                    return entry.texture;
-                }
-            }
-            return {};
+            return texture_entry(semantic_key<Semantic>());
         }
 
         /// Buffers travel the same way: a feature publishes one under a semantic and its consumers look it up.
         template <typename Semantic>
         void publish_buffer(RenderGraphBufferHandle buffer) {
-            const std::string_view key = semantic_key<Semantic>();
-            for (BufferEntry &entry : buffer_entries_) {
-                if (entry.key == key) {
-                    entry.buffer = buffer;
-                    return;
-                }
-            }
-            buffer_entries_.push_back(BufferEntry{.key = key, .buffer = buffer});
+            publish_buffer_entry(semantic_key<Semantic>(), buffer);
         }
 
         template <typename Semantic>
         [[nodiscard]] RenderGraphBufferHandle buffer() const noexcept {
-            const std::string_view key = semantic_key<Semantic>();
-            for (const BufferEntry &entry : buffer_entries_) {
-                if (entry.key == key) {
-                    return entry.buffer;
-                }
-            }
-            return {};
+            return buffer_entry(semantic_key<Semantic>());
         }
 
         /// Reports whether texture holds for this `RenderGraphBlackboard`.
@@ -94,6 +95,43 @@ namespace SFT::Renderer {
         [[nodiscard]] usize texture_count() const noexcept;
 
       private:
+        void publish_texture_entry(std::string_view key, RenderGraphTextureHandle texture) {
+            if (trace_ != nullptr) trace_->texture_writes.emplace_back(key);
+            for (TextureEntry &entry : texture_entries_) {
+                if (entry.key == key) {
+                    entry.texture = texture;
+                    return;
+                }
+            }
+            texture_entries_.push_back(TextureEntry{.key = key, .texture = texture});
+        }
+        [[nodiscard]] RenderGraphTextureHandle texture_entry(std::string_view key) const noexcept {
+            if (trace_ != nullptr) trace_->texture_reads.emplace_back(key);
+            for (const TextureEntry &entry : texture_entries_) {
+                if (entry.key == key) return entry.texture;
+            }
+            return {};
+        }
+        void publish_buffer_entry(std::string_view key, RenderGraphBufferHandle buffer) {
+            if (trace_ != nullptr) trace_->buffer_writes.emplace_back(key);
+            for (BufferEntry &entry : buffer_entries_) {
+                if (entry.key == key) {
+                    entry.buffer = buffer;
+                    return;
+                }
+            }
+            buffer_entries_.push_back(BufferEntry{.key = key, .buffer = buffer});
+        }
+        [[nodiscard]] RenderGraphBufferHandle buffer_entry(std::string_view key) const noexcept {
+            if (trace_ != nullptr) trace_->buffer_reads.emplace_back(key);
+            for (const BufferEntry &entry : buffer_entries_) {
+                if (entry.key == key) return entry.buffer;
+            }
+            return {};
+        }
+
+        Trace *trace_ = nullptr;
+
         struct TextureEntry {
             std::string_view key;
             RenderGraphTextureHandle texture{};

@@ -258,6 +258,8 @@ namespace SFT::Renderer {
         /// @note This function does not throw exceptions.
         RenderGraphComputeContext(RenderGraph &graph, RHI::CommandEncoder &command_encoder,
                                   RHI::ComputePassEncoder &compute_pass) noexcept;
+        /// A context with no compute pass open (see `RenderGraphComputePassBuilder::set_raw_encoder`).
+        RenderGraphComputeContext(RenderGraph &graph, RHI::CommandEncoder &command_encoder) noexcept;
 
         /// Returns the current or globally available command encoder value.
         ///
@@ -336,6 +338,11 @@ namespace SFT::Renderer {
         /// @note This function does not throw exceptions.
         RenderGraphComputePassBuilder &set_side_effect(bool side_effect = true) noexcept;
 
+        /// The execute callback runs on the command encoder with no compute pass open (`RenderGraphComputeContext::compute_pass()` must not be
+        /// used): for commands that are recorded outside a pass, such as acceleration-structure builds and copies. Barriers for the declared
+        /// textures and buffers are still inserted before the callback.
+        RenderGraphComputePassBuilder &set_raw_encoder(bool raw = true) noexcept;
+
         /// Sets the execute for this `RenderGraphComputePassBuilder`.
         ///
         /// @param execute `execute` value used by the operation.
@@ -352,6 +359,7 @@ namespace SFT::Renderer {
         vector<RenderGraphStorageTextureAccessDesc> storage_textures_;
         vector<RenderGraphBufferAccessDesc> buffers_;
         bool side_effect_ = false;
+        bool raw_encoder_ = false;
         RenderGraphComputeExecuteFn execute_;
     };
 
@@ -643,6 +651,16 @@ namespace SFT::Renderer {
                                                              RHI::QuerySetHandle timestamp_query_set = {},
                                                              vector<GpuPassTiming> *out_pass_timings = nullptr,
                                                              vector<CpuPassTiming> *out_cpu_pass_timings = nullptr);
+
+        /// What one declared pass reads and writes, in declaration order across all pass kinds: for tools that learn a feature's real dependencies
+        /// (the node graph's engine feature contracts) from the passes it declared.
+        struct DeclaredPassAccess {
+            UString label;
+            vector<RenderGraphTextureHandle> texture_reads, texture_writes;
+            vector<RenderGraphBufferHandle> buffer_reads, buffer_writes;
+        };
+        [[nodiscard]] usize declared_pass_count() const noexcept { return ordered_passes_.size(); }
+        [[nodiscard]] DeclaredPassAccess declared_pass(usize declaration_index) const;
 
         /// Destroys the transient resources identified by the supplied parameters.
         ///

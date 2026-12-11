@@ -140,6 +140,15 @@ namespace SFT::Engine {
         // UI trees are laid out once every update system has run, so their builders see this update's state and may read the world.
         // Unscaled time: a paused or slowed game keeps a responsive UI.
         ui_trees_.build(*this, delta_seconds);
+        // Panels of those UI trees placed in the world: the render graph's nodes follow the entities.
+        world_ui_.sync(*this);
+        // Features that joined the frame since the graph was built (the world UI's, an application's) become nodes too.
+        if (frame_graph_ && frame_graph_->installed()) frame_graph_->sync_features();
+    }
+
+    SFT::Renderer::Graph::EngineFrameGraph &Engine::frame_graph() {
+        if (!frame_graph_) frame_graph_ = std::make_unique<SFT::Renderer::Graph::EngineFrameGraph>(*renderer());
+        return *frame_graph_;
     }
 
     Ecs::Entity Engine::spawn_ui_tree(UiTreeDesc desc) { return ecs_world_.spawn(UiTree{std::move(desc)}); }

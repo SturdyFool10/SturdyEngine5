@@ -36,6 +36,12 @@ namespace SFT::Renderer {
 
     /// A buffer bound by name to a storage or constant buffer the kernel declares in set 0. `structure_stride`
     /// is the element size for `StructuredBuffer<T>` (D3D12 needs it); leave 0 for raw/byte-address buffers.
+    /// A ray-tracing acceleration structure for a `RaytracingAccelerationStructure` the kernel declares (it traces with ray queries).
+    struct ComputeAccelerationStructureBinding {
+        std::string_view name;
+        RHI::AccelerationStructureHandle structure;
+    };
+
     struct ComputeBufferBinding {
         std::string_view name;
         RHI::BufferHandle buffer;

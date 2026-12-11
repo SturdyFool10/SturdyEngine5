@@ -170,6 +170,24 @@ namespace SFT::Renderer {
             return {};
         }
 
+RenderGraph::DeclaredPassAccess RenderGraph::declared_pass(usize declaration_index) const {
+            DeclaredPassAccess out;
+            if (declaration_index >= ordered_passes_.size()) return out;
+            const OrderedPass &ordered = ordered_passes_[declaration_index];
+            switch (ordered.kind) {
+                case PassKind::Render: out.label = render_passes_[ordered.index].label_; break;
+                case PassKind::Compute: out.label = compute_passes_[ordered.index].label_; break;
+                case PassKind::Blit: out.label = blit_passes_[ordered.index].label; break;
+                case PassKind::Copy: out.label = copy_passes_[ordered.index].label; break;
+            }
+            const PassUsage usage = usage_of_ordered(ordered);
+            out.texture_reads = usage.reads;
+            out.texture_writes = usage.writes;
+            out.buffer_reads = usage.buffer_reads;
+            out.buffer_writes = usage.buffer_writes;
+            return out;
+        }
+
 /// Renders the requested content using the current rendering state.
 ///
 /// @param label `label` value used by the operation.
@@ -340,6 +358,14 @@ RenderGraphComputePassBuilder &RenderGraphComputePassBuilder::set_side_effect(bo
             side_effect_ = side_effect;
             return *this;
         }
+
+RenderGraphComputePassBuilder &RenderGraphComputePassBuilder::set_raw_encoder(bool raw) noexcept {
+            raw_encoder_ = raw;
+            return *this;
+        }
+
+RenderGraphComputeContext::RenderGraphComputeContext(RenderGraph &graph, RHI::CommandEncoder &command_encoder) noexcept
+        : graph_(&graph), command_encoder_(&command_encoder), compute_pass_(nullptr) {}
 
 /// Sets the execute for this `Renderer`.
 ///
@@ -1920,6 +1946,14 @@ void RenderGraph::reset() noexcept {
                 }
             }
 
+            if (pass.raw_encoder_) {
+                // Commands recorded outside any pass (acceleration-structure builds): the barriers above already ran.
+                if (pass.execute_) {
+                    RenderGraphComputeContext context{*this, encoder};
+                    return pass.execute_(context);
+                }
+                return {};
+            }
             const RHI::ComputePassDesc pass_desc{
                 .label = pass.label_.empty() ? nullptr : pass.label_.c_str(),
             };

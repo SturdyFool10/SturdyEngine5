@@ -148,6 +148,17 @@ namespace SFT::Renderer {
         /// Feature names in execution order.
         [[nodiscard]] std::vector<std::string> names() const;
 
+        /// One feature as the pipeline holds it.
+        struct FeatureInfo {
+            std::string name;
+            FrameStage stage = FrameStage::Post;
+            bool enabled = true;
+        };
+        /// Every feature in execution order with its stage and whether it is enabled.
+        [[nodiscard]] std::vector<FeatureInfo> describe() const;
+        /// The current implementation of a feature (empty when there is none): what the node graph's `engine.<name>` nodes run.
+        [[nodiscard]] FrameFeatureFn feature(std::string_view name) const;
+
         /// Runs every enabled feature in order, stopping at the first failure.
         [[nodiscard]] Core::RendererResult build(FrameBuildContext &context, FrameStage stage = FrameStage::Post) const;
 

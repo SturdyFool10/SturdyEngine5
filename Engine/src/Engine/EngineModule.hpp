@@ -34,6 +34,8 @@
 #include <Engine/RenderTarget.hpp>
 #include <Engine/TimeScale.hpp>
 #include <Engine/UiTree.hpp>
+#include <Engine/WorldUi.hpp>
+#include <Renderer/Graph/EngineFeatures.hpp>
 #include <Engine/WindowRequests.hpp>
 #include <Engine/WindowState.hpp>
 #include <Core/Core.hpp>
@@ -435,6 +437,13 @@ namespace SFT::Engine {
         /// schedule, `prepare_render_frame` attaches window trees to their window's frames, and `render_ui_tree_targets` renders
         /// off-screen trees into their targets.
         [[nodiscard]] UiTrees &ui_trees() noexcept { return ui_trees_; }
+        /// UI in the world: entities with a `UiTree` (off-screen), a `WorldTransform` and a `WorldUiPanel` appear in the scene as panels; see
+        /// `Engine/WorldUi.hpp`. `update` keeps the render graph in step with them.
+        [[nodiscard]] WorldUi &world_ui() noexcept { return world_ui_; }
+        /// The engine's frame as a node graph (every built-in pass is a node; see `Renderer/Graph/EngineFeatures.hpp`). Created on first use and
+        /// idle until `install()`: from then on the frame is built by the graph, and nodes can be replaced, removed, connected and added.
+        /// Requires an initialized engine.
+        [[nodiscard]] SFT::Renderer::Graph::EngineFrameGraph &frame_graph();
         /// Shorthand for spawning an entity whose only component is a `UiTree` built from `desc`.
         Ecs::Entity spawn_ui_tree(UiTreeDesc desc);
         /// Renders every off-screen UI tree that has a frame its target has not shown yet. The application loop calls this after
@@ -720,6 +729,8 @@ namespace SFT::Engine {
         UiSvgCache ui_svg_cache_{};
         Ecs::Schedule update_schedule_;
         UiTrees ui_trees_;
+        WorldUi world_ui_;
+        std::unique_ptr<SFT::Renderer::Graph::EngineFrameGraph> frame_graph_;
         /// Previous frame's view-projection per surface, for `engine_managed_camera_history`.
         struct DeviceObservers {
             std::vector<std::pair<usize, std::function<void(const DeviceChangeEvent &)>>> observers;

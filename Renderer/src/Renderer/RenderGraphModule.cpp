@@ -1,5 +1,8 @@
 #include <Renderer/RenderGraphModule.hpp>
 
+#include <deque>
+#include <mutex>
+#include <string>
 
 namespace SFT::Renderer {
 
@@ -8,6 +11,16 @@ namespace SFT::Renderer {
     /// @return Returns the current reset value.
     /// @note This function does not throw exceptions.
     void RenderGraphBlackboard::reset() noexcept { texture_entries_.clear(); }
+
+    std::string_view RenderGraphBlackboard::intern_key(std::string_view key) {
+        static std::mutex mutex;
+        static std::deque<std::string> storage;
+        const std::lock_guard lock{mutex};
+        for (const std::string &existing : storage) {
+            if (existing == key) return existing;
+        }
+        return storage.emplace_back(key);
+    }
 
     /// Returns the texture count for this `Renderer`.
     ///
