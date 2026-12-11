@@ -878,9 +878,9 @@ namespace sturdy_rs::render {
         return engine.offscreen_render_target_texture(E::RenderTargetHandle{handle}).value;
     }
 
-    Status offscreen_render_view(EngineView &engine, std::uint64_t handle, const ::sturdy_rs::CameraDesc &camera_desc,
+    static Status offscreen_view(EngineView &engine, std::uint64_t handle, const ::sturdy_rs::CameraDesc &camera_desc,
                                  const ::sturdy_rs::SceneLightingDesc &lighting_desc, const RenderGraphSettings &settings,
-                                 rust::Slice<const GraphStage> stages) {
+                                 rust::Slice<const GraphStage> stages, bool queue) {
         const E::RenderTargetHandle target{handle};
         const auto description = engine.offscreen_render_target_description(target);
         if (!description) {
@@ -925,12 +925,24 @@ namespace sturdy_rs::render {
         }
         const E::PreparedRenderFrame prepared =
             engine.prepare_render_frame(C::RenderSurfaceHandle{primary->id()}, frame, params);
-        const C::RendererResult result = engine.render(prepared);
+        const C::RendererResult result = queue ? engine.queue_render(prepared) : engine.render(prepared);
         engine.record_frame_result(result);
         if (!result) {
             return Status{false, to_rust_string(result.error().message)};
         }
         return Status{true, rust::String()};
+    }
+
+    Status offscreen_render_view(EngineView &engine, std::uint64_t handle, const ::sturdy_rs::CameraDesc &camera_desc,
+                                 const ::sturdy_rs::SceneLightingDesc &lighting_desc, const RenderGraphSettings &settings,
+                                 rust::Slice<const GraphStage> stages) {
+        return offscreen_view(engine, handle, camera_desc, lighting_desc, settings, stages, false);
+    }
+
+    Status offscreen_queue_view(EngineView &engine, std::uint64_t handle, const ::sturdy_rs::CameraDesc &camera_desc,
+                                const ::sturdy_rs::SceneLightingDesc &lighting_desc, const RenderGraphSettings &settings,
+                                rust::Slice<const GraphStage> stages) {
+        return offscreen_view(engine, handle, camera_desc, lighting_desc, settings, stages, true);
     }
 
     RenderHealthInfo render_health(const EngineView &engine) {

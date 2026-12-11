@@ -778,6 +778,16 @@ pub mod ffi {
             settings: &RenderGraphSettings,
             stages: &[GraphStage],
         ) -> Status;
+        /// Same view as `offscreen_render_view`, but queued into the next frame the renderer renders (the window's frame)
+        /// instead of rendering now; the target keeps its previous contents until that frame starts.
+        fn offscreen_queue_view(
+            engine: Pin<&mut EngineView>,
+            handle: u64,
+            camera: &CameraDesc,
+            lighting: &SceneLightingDesc,
+            settings: &RenderGraphSettings,
+            stages: &[GraphStage],
+        ) -> Status;
 
         // -- presentation --
 

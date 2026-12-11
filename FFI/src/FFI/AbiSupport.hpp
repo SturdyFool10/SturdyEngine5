@@ -143,6 +143,14 @@ namespace SFT::Ffi {
         AudioRtpSender = 48,
         AudioRtpReceiver = 49,
         AudioNetworkSink = 50,
+        /// Also owned: a standalone node render graph (definition, scheduler, backend), until `sturdy_render_graph_release`.
+        RenderGraph = 51,
+        /// Scoped to the callback that receives it (like a frame handle): a node declaration, a node's properties, an execute context and a record context
+        /// of a node type written in a foreign language.
+        NodeDecl = 52,
+        NodeConfig = 53,
+        NodeContext = 54,
+        NodeRecord = 55,
     };
 
     /// Mints a token referring to `pointer`, valid until `revoke_handle`.

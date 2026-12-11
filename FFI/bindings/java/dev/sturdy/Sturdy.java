@@ -18,7 +18,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public final class Sturdy {
     public static final int ABI_MAJOR = 0;
-    public static final int ABI_MINOR = 54;
+    public static final int ABI_MINOR = 55;
 
     private Sturdy() {}
 
@@ -616,6 +616,13 @@ public final class Sturdy {
         public static final int STURDY_FRAME_LINES = 1;
     }
 
+    /** SturdyFrameGraphStage */
+    public static final class SturdyFrameGraphStage {
+        private SturdyFrameGraphStage() {}
+        public static final int STURDY_FRAME_GRAPH_STAGE_SCENE = 0;
+        public static final int STURDY_FRAME_GRAPH_STAGE_POST = 1;
+    }
+
     /** SturdyFrameMode */
     public static final class SturdyFrameMode {
         private SturdyFrameMode() {}
@@ -1157,6 +1164,90 @@ public final class Sturdy {
         public static final int STURDY_MOUSE_ORIGIN_PEN = 2;
     }
 
+    /** SturdyNodeFailurePolicy */
+    public static final class SturdyNodeFailurePolicy {
+        private SturdyNodeFailurePolicy() {}
+        public static final int STURDY_NODE_FAILURE_FAIL_EXECUTION = 0;
+        public static final int STURDY_NODE_FAILURE_SKIP_NODE = 1;
+        public static final int STURDY_NODE_FAILURE_OPTIONAL_EFFECT = 2;
+    }
+
+    /** SturdyNodeKind */
+    public static final class SturdyNodeKind {
+        private SturdyNodeKind() {}
+        public static final int STURDY_NODE_KIND_GRAPHICS = 0;
+        public static final int STURDY_NODE_KIND_COMPUTE = 1;
+        public static final int STURDY_NODE_KIND_TRANSFER = 2;
+        public static final int STURDY_NODE_KIND_RAY_TRACING = 3;
+        public static final int STURDY_NODE_KIND_CPU = 4;
+    }
+
+    /** SturdyNodeLifetime */
+    public static final class SturdyNodeLifetime {
+        private SturdyNodeLifetime() {}
+        public static final int STURDY_NODE_LIFETIME_TRANSIENT = 0;
+        public static final int STURDY_NODE_LIFETIME_PERSISTENT = 1;
+    }
+
+    /** SturdyNodeMissingShaderPolicy */
+    public static final class SturdyNodeMissingShaderPolicy {
+        private SturdyNodeMissingShaderPolicy() {}
+        public static final int STURDY_NODE_MISSING_SHADER_SKIP = 0;
+        public static final int STURDY_NODE_MISSING_SHADER_USE_FALLBACK = 1;
+        public static final int STURDY_NODE_MISSING_SHADER_USE_PREVIOUS = 2;
+        public static final int STURDY_NODE_MISSING_SHADER_PRESERVE_OUTPUT = 3;
+        public static final int STURDY_NODE_MISSING_SHADER_CLEAR_OUTPUT = 4;
+        public static final int STURDY_NODE_MISSING_SHADER_DEFER = 5;
+    }
+
+    /** How a node touches a resource through a pin; the engine maps each to the pipeline stage, access and layout it needs. */
+    public static final class SturdyNodePinAccess {
+        private SturdyNodePinAccess() {}
+        public static final int STURDY_NODE_ACCESS_SAMPLED_READ = 0;
+        public static final int STURDY_NODE_ACCESS_STORAGE_READ = 1;
+        public static final int STURDY_NODE_ACCESS_STORAGE_WRITE = 2;
+        public static final int STURDY_NODE_ACCESS_STORAGE_READ_WRITE = 3;
+        public static final int STURDY_NODE_ACCESS_COLOR_ATTACHMENT_WRITE = 4;
+        public static final int STURDY_NODE_ACCESS_DEPTH_ATTACHMENT_WRITE = 5;
+        public static final int STURDY_NODE_ACCESS_DEPTH_ATTACHMENT_READ = 6;
+        public static final int STURDY_NODE_ACCESS_TRANSFER_READ = 7;
+        public static final int STURDY_NODE_ACCESS_TRANSFER_WRITE = 8;
+        public static final int STURDY_NODE_ACCESS_INDIRECT_READ = 9;
+        public static final int STURDY_NODE_ACCESS_VERTEX_INDEX_READ = 10;
+        public static final int STURDY_NODE_ACCESS_UNIFORM_READ = 11;
+        public static final int STURDY_NODE_ACCESS_ACCELERATION_STRUCTURE_READ = 12;
+        public static final int STURDY_NODE_ACCESS_ACCELERATION_STRUCTURE_BUILD = 13;
+        public static final int STURDY_NODE_ACCESS_PRESENT = 14;
+        public static final int STURDY_NODE_ACCESS_HOST_READ = 15;
+        public static final int STURDY_NODE_ACCESS_TOKEN = 16;
+    }
+
+    /** SturdyNodePinDirection */
+    public static final class SturdyNodePinDirection {
+        private SturdyNodePinDirection() {}
+        public static final int STURDY_NODE_PIN_INPUT = 0;
+        public static final int STURDY_NODE_PIN_OUTPUT = 1;
+    }
+
+    /** SturdyNodeQueue */
+    public static final class SturdyNodeQueue {
+        private SturdyNodeQueue() {}
+        public static final int STURDY_NODE_QUEUE_ANY = 0;
+        public static final int STURDY_NODE_QUEUE_GRAPHICS = 1;
+        public static final int STURDY_NODE_QUEUE_COMPUTE = 2;
+        public static final int STURDY_NODE_QUEUE_ASYNC_COMPUTE = 3;
+        public static final int STURDY_NODE_QUEUE_TRANSFER = 4;
+    }
+
+    /** SturdyNodeResourceKind */
+    public static final class SturdyNodeResourceKind {
+        private SturdyNodeResourceKind() {}
+        public static final int STURDY_NODE_RESOURCE_TEXTURE = 0;
+        public static final int STURDY_NODE_RESOURCE_BUFFER = 1;
+        public static final int STURDY_NODE_RESOURCE_ACCELERATION_STRUCTURE = 2;
+        public static final int STURDY_NODE_RESOURCE_VALUE = 3;
+    }
+
     /** Element type for `sturdy_par_sort`. */
     public static final class SturdyNumericType {
         private SturdyNumericType() {}
@@ -1357,6 +1448,15 @@ public final class Sturdy {
         public static final int STURDY_RENDER_FEATURE_DEBUG_OVERLAY = 6;
         public static final int STURDY_RENDER_FEATURE_RESTIR_GI = 7;
         public static final int STURDY_RENDER_FEATURE_MOTION_BLUR = 8;
+    }
+
+    /** SturdyRenderGraphOutcome */
+    public static final class SturdyRenderGraphOutcome {
+        private SturdyRenderGraphOutcome() {}
+        public static final int STURDY_RENDER_GRAPH_OUTCOME_COMPLETE = 0;
+        public static final int STURDY_RENDER_GRAPH_OUTCOME_FAILED = 1;
+        public static final int STURDY_RENDER_GRAPH_OUTCOME_CANCELLED = 2;
+        public static final int STURDY_RENDER_GRAPH_OUTCOME_TIMED_OUT = 3;
     }
 
     /** SturdyRenderTargetAddressMode */
@@ -5085,6 +5185,12 @@ public final class Sturdy {
     public static final long OFFSET_SturdyMat4_m = 0L;
     public static final long SIZE_SturdyMat4 = 64L;
 
+    /** A block of device memory that placed textures share (aliasing). See `sturdy_rhi_create_memory_heap`. (size 8, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyMemoryHeap = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("id")).withName("SturdyMemoryHeap");
+    public static final long OFFSET_SturdyMemoryHeap_id = 0L;
+    public static final long SIZE_SturdyMemoryHeap = 8L;
+
     /** SturdyMessageBoxOptions (size 48, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyMessageBoxOptions = MemoryLayout.structLayout(
             ValueLayout.JAVA_INT.withName("struct_size"),
@@ -5190,6 +5296,237 @@ public final class Sturdy {
     public static final long OFFSET_SturdyNativeScriptDesc_after_count = 112L;
     public static final long OFFSET_SturdyNativeScriptDesc_contributes_scene = 116L;
     public static final long SIZE_SturdyNativeScriptDesc = 120L;
+
+    /** SturdyNodeBuffer (size 4, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyNodeBuffer = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("index")).withName("SturdyNodeBuffer");
+    public static final long OFFSET_SturdyNodeBuffer_index = 0L;
+    public static final long SIZE_SturdyNodeBuffer = 4L;
+
+    /** SturdyNodeBufferAccess (size 48, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyNodeBufferAccess = MemoryLayout.structLayout(
+            LAYOUT_SturdyNodeBuffer.withName("buffer"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.JAVA_LONG.withName("stages"),
+            ValueLayout.JAVA_LONG.withName("access"),
+            ValueLayout.JAVA_LONG.withName("offset"),
+            ValueLayout.JAVA_LONG.withName("size"),
+            ValueLayout.JAVA_BYTE.withName("read"),
+            ValueLayout.JAVA_BYTE.withName("write"),
+            MemoryLayout.paddingLayout(6)).withName("SturdyNodeBufferAccess");
+    public static final long OFFSET_SturdyNodeBufferAccess_buffer = 0L;
+    public static final long OFFSET_SturdyNodeBufferAccess_stages = 8L;
+    public static final long OFFSET_SturdyNodeBufferAccess_access = 16L;
+    public static final long OFFSET_SturdyNodeBufferAccess_offset = 24L;
+    public static final long OFFSET_SturdyNodeBufferAccess_size = 32L;
+    public static final long OFFSET_SturdyNodeBufferAccess_read = 40L;
+    public static final long OFFSET_SturdyNodeBufferAccess_write = 41L;
+    public static final long SIZE_SturdyNodeBufferAccess = 48L;
+
+    /** A graph texture / buffer a node's passes refer to, as returned by `sturdy_node_pin_texture` / `_buffer`. Not an RHI handle: resolve it inside a record callback. (size 4, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyNodeTexture = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("index")).withName("SturdyNodeTexture");
+    public static final long OFFSET_SturdyNodeTexture_index = 0L;
+    public static final long SIZE_SturdyNodeTexture = 4L;
+
+    /** SturdyNodeColorAttachment (size 28, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyNodeColorAttachment = MemoryLayout.structLayout(
+            LAYOUT_SturdyNodeTexture.withName("texture"),
+            ValueLayout.JAVA_INT.withName("load_op"),
+            ValueLayout.JAVA_INT.withName("store_op"),
+            MemoryLayout.sequenceLayout(4, ValueLayout.JAVA_FLOAT).withName("clear_color")).withName("SturdyNodeColorAttachment");
+    public static final long OFFSET_SturdyNodeColorAttachment_texture = 0L;
+    public static final long OFFSET_SturdyNodeColorAttachment_load_op = 4L;
+    public static final long OFFSET_SturdyNodeColorAttachment_store_op = 8L;
+    public static final long OFFSET_SturdyNodeColorAttachment_clear_color = 12L;
+    public static final long SIZE_SturdyNodeColorAttachment = 28L;
+
+    /** SturdyNodeComputePassDesc (size 64, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyNodeComputePassDesc = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.ADDRESS.withName("label"),
+            ValueLayout.ADDRESS.withName("sampled_textures"),
+            ValueLayout.JAVA_INT.withName("sampled_texture_count"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.ADDRESS.withName("storage_textures"),
+            ValueLayout.JAVA_INT.withName("storage_texture_count"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.ADDRESS.withName("buffers"),
+            ValueLayout.JAVA_INT.withName("buffer_count"),
+            ValueLayout.JAVA_BYTE.withName("raw_encoder"),
+            ValueLayout.JAVA_BYTE.withName("side_effect"),
+            MemoryLayout.paddingLayout(2)).withName("SturdyNodeComputePassDesc");
+    public static final long OFFSET_SturdyNodeComputePassDesc_struct_size = 0L;
+    public static final long OFFSET_SturdyNodeComputePassDesc_label = 8L;
+    public static final long OFFSET_SturdyNodeComputePassDesc_sampled_textures = 16L;
+    public static final long OFFSET_SturdyNodeComputePassDesc_sampled_texture_count = 24L;
+    public static final long OFFSET_SturdyNodeComputePassDesc_storage_textures = 32L;
+    public static final long OFFSET_SturdyNodeComputePassDesc_storage_texture_count = 40L;
+    public static final long OFFSET_SturdyNodeComputePassDesc_buffers = 48L;
+    public static final long OFFSET_SturdyNodeComputePassDesc_buffer_count = 56L;
+    public static final long OFFSET_SturdyNodeComputePassDesc_raw_encoder = 60L;
+    public static final long OFFSET_SturdyNodeComputePassDesc_side_effect = 61L;
+    public static final long SIZE_SturdyNodeComputePassDesc = 64L;
+
+    /** SturdyNodeConfig (size 8, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyNodeConfig = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("token")).withName("SturdyNodeConfig");
+    public static final long OFFSET_SturdyNodeConfig_token = 0L;
+    public static final long SIZE_SturdyNodeConfig = 8L;
+
+    /** SturdyNodeContext (size 8, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyNodeContext = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("token")).withName("SturdyNodeContext");
+    public static final long OFFSET_SturdyNodeContext_token = 0L;
+    public static final long SIZE_SturdyNodeContext = 8L;
+
+    /** SturdyNodeDecl (size 8, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyNodeDecl = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("token")).withName("SturdyNodeDecl");
+    public static final long OFFSET_SturdyNodeDecl_token = 0L;
+    public static final long SIZE_SturdyNodeDecl = 8L;
+
+    /** SturdyNodeDepthAttachment (size 20, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyNodeDepthAttachment = MemoryLayout.structLayout(
+            LAYOUT_SturdyNodeTexture.withName("texture"),
+            ValueLayout.JAVA_INT.withName("load_op"),
+            ValueLayout.JAVA_INT.withName("store_op"),
+            ValueLayout.JAVA_FLOAT.withName("clear_depth"),
+            ValueLayout.JAVA_INT.withName("clear_stencil")).withName("SturdyNodeDepthAttachment");
+    public static final long OFFSET_SturdyNodeDepthAttachment_texture = 0L;
+    public static final long OFFSET_SturdyNodeDepthAttachment_load_op = 4L;
+    public static final long OFFSET_SturdyNodeDepthAttachment_store_op = 8L;
+    public static final long OFFSET_SturdyNodeDepthAttachment_clear_depth = 12L;
+    public static final long OFFSET_SturdyNodeDepthAttachment_clear_stencil = 16L;
+    public static final long SIZE_SturdyNodeDepthAttachment = 20L;
+
+    /** A pin. Set `struct_size` and zero the rest, then fill in what applies. (size 120, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyNodePinDesc = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.ADDRESS.withName("name"),
+            ValueLayout.JAVA_INT.withName("direction"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.ADDRESS.withName("type"),
+            ValueLayout.JAVA_INT.withName("access"),
+            ValueLayout.JAVA_BYTE.withName("optional"),
+            ValueLayout.JAVA_BYTE.withName("multi"),
+            ValueLayout.JAVA_BYTE.withName("exported"),
+            MemoryLayout.paddingLayout(1),
+            ValueLayout.ADDRESS.withName("semantic"),
+            ValueLayout.ADDRESS.withName("in_place_of"),
+            ValueLayout.JAVA_INT.withName("resource_kind"),
+            ValueLayout.JAVA_INT.withName("format"),
+            ValueLayout.JAVA_INT.withName("width"),
+            ValueLayout.JAVA_INT.withName("height"),
+            ValueLayout.JAVA_INT.withName("depth_or_layers"),
+            ValueLayout.JAVA_INT.withName("mip_levels"),
+            ValueLayout.JAVA_INT.withName("texture_usage"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.JAVA_LONG.withName("buffer_size"),
+            ValueLayout.JAVA_INT.withName("buffer_usage"),
+            ValueLayout.JAVA_BYTE.withName("top_level"),
+            MemoryLayout.paddingLayout(3),
+            ValueLayout.JAVA_INT.withName("lifetime"),
+            ValueLayout.JAVA_BYTE.withName("alias_forbidden"),
+            ValueLayout.JAVA_BYTE.withName("late_bound"),
+            MemoryLayout.paddingLayout(2),
+            ValueLayout.JAVA_INT.withName("history_depth"),
+            MemoryLayout.paddingLayout(4)).withName("SturdyNodePinDesc");
+    public static final long OFFSET_SturdyNodePinDesc_struct_size = 0L;
+    public static final long OFFSET_SturdyNodePinDesc_name = 8L;
+    public static final long OFFSET_SturdyNodePinDesc_direction = 16L;
+    public static final long OFFSET_SturdyNodePinDesc_type = 24L;
+    public static final long OFFSET_SturdyNodePinDesc_access = 32L;
+    public static final long OFFSET_SturdyNodePinDesc_optional = 36L;
+    public static final long OFFSET_SturdyNodePinDesc_multi = 37L;
+    public static final long OFFSET_SturdyNodePinDesc_exported = 38L;
+    public static final long OFFSET_SturdyNodePinDesc_semantic = 40L;
+    public static final long OFFSET_SturdyNodePinDesc_in_place_of = 48L;
+    public static final long OFFSET_SturdyNodePinDesc_resource_kind = 56L;
+    public static final long OFFSET_SturdyNodePinDesc_format = 60L;
+    public static final long OFFSET_SturdyNodePinDesc_width = 64L;
+    public static final long OFFSET_SturdyNodePinDesc_height = 68L;
+    public static final long OFFSET_SturdyNodePinDesc_depth_or_layers = 72L;
+    public static final long OFFSET_SturdyNodePinDesc_mip_levels = 76L;
+    public static final long OFFSET_SturdyNodePinDesc_texture_usage = 80L;
+    public static final long OFFSET_SturdyNodePinDesc_buffer_size = 88L;
+    public static final long OFFSET_SturdyNodePinDesc_buffer_usage = 96L;
+    public static final long OFFSET_SturdyNodePinDesc_top_level = 100L;
+    public static final long OFFSET_SturdyNodePinDesc_lifetime = 104L;
+    public static final long OFFSET_SturdyNodePinDesc_alias_forbidden = 108L;
+    public static final long OFFSET_SturdyNodePinDesc_late_bound = 109L;
+    public static final long OFFSET_SturdyNodePinDesc_history_depth = 112L;
+    public static final long SIZE_SturdyNodePinDesc = 120L;
+
+    /** SturdyNodeRecord (size 8, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyNodeRecord = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("token")).withName("SturdyNodeRecord");
+    public static final long OFFSET_SturdyNodeRecord_token = 0L;
+    public static final long SIZE_SturdyNodeRecord = 8L;
+
+    /** SturdyNodeRenderPassDesc (size 88, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyNodeRenderPassDesc = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.ADDRESS.withName("label"),
+            ValueLayout.ADDRESS.withName("color_attachments"),
+            ValueLayout.JAVA_INT.withName("color_attachment_count"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.ADDRESS.withName("depth_attachment"),
+            ValueLayout.ADDRESS.withName("sampled_textures"),
+            ValueLayout.JAVA_INT.withName("sampled_texture_count"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.ADDRESS.withName("buffers"),
+            ValueLayout.JAVA_INT.withName("buffer_count"),
+            ValueLayout.JAVA_INT.withName("render_area_x"),
+            ValueLayout.JAVA_INT.withName("render_area_y"),
+            ValueLayout.JAVA_INT.withName("render_area_width"),
+            ValueLayout.JAVA_INT.withName("render_area_height"),
+            MemoryLayout.paddingLayout(4)).withName("SturdyNodeRenderPassDesc");
+    public static final long OFFSET_SturdyNodeRenderPassDesc_struct_size = 0L;
+    public static final long OFFSET_SturdyNodeRenderPassDesc_label = 8L;
+    public static final long OFFSET_SturdyNodeRenderPassDesc_color_attachments = 16L;
+    public static final long OFFSET_SturdyNodeRenderPassDesc_color_attachment_count = 24L;
+    public static final long OFFSET_SturdyNodeRenderPassDesc_depth_attachment = 32L;
+    public static final long OFFSET_SturdyNodeRenderPassDesc_sampled_textures = 40L;
+    public static final long OFFSET_SturdyNodeRenderPassDesc_sampled_texture_count = 48L;
+    public static final long OFFSET_SturdyNodeRenderPassDesc_buffers = 56L;
+    public static final long OFFSET_SturdyNodeRenderPassDesc_buffer_count = 64L;
+    public static final long OFFSET_SturdyNodeRenderPassDesc_render_area_x = 68L;
+    public static final long OFFSET_SturdyNodeRenderPassDesc_render_area_y = 72L;
+    public static final long OFFSET_SturdyNodeRenderPassDesc_render_area_width = 76L;
+    public static final long OFFSET_SturdyNodeRenderPassDesc_render_area_height = 80L;
+    public static final long SIZE_SturdyNodeRenderPassDesc = 88L;
+
+    /** SturdyNodeStorageTextureAccess (size 8, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyNodeStorageTextureAccess = MemoryLayout.structLayout(
+            LAYOUT_SturdyNodeTexture.withName("texture"),
+            ValueLayout.JAVA_BYTE.withName("read"),
+            ValueLayout.JAVA_BYTE.withName("write"),
+            MemoryLayout.paddingLayout(2)).withName("SturdyNodeStorageTextureAccess");
+    public static final long OFFSET_SturdyNodeStorageTextureAccess_texture = 0L;
+    public static final long OFFSET_SturdyNodeStorageTextureAccess_read = 4L;
+    public static final long OFFSET_SturdyNodeStorageTextureAccess_write = 5L;
+    public static final long SIZE_SturdyNodeStorageTextureAccess = 8L;
+
+    /** SturdyNodeTypeDesc (size 48, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyNodeTypeDesc = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.ADDRESS.withName("name"),
+            ValueLayout.ADDRESS.withName("describe"),
+            ValueLayout.ADDRESS.withName("execute"),
+            ValueLayout.ADDRESS.withName("user"),
+            ValueLayout.ADDRESS.withName("release")).withName("SturdyNodeTypeDesc");
+    public static final long OFFSET_SturdyNodeTypeDesc_struct_size = 0L;
+    public static final long OFFSET_SturdyNodeTypeDesc_name = 8L;
+    public static final long OFFSET_SturdyNodeTypeDesc_describe = 16L;
+    public static final long OFFSET_SturdyNodeTypeDesc_execute = 24L;
+    public static final long OFFSET_SturdyNodeTypeDesc_user = 32L;
+    public static final long OFFSET_SturdyNodeTypeDesc_release = 40L;
+    public static final long SIZE_SturdyNodeTypeDesc = 48L;
 
     /** The result of `sturdy_par_reduce`: the field matching the element type (f32 and f64 use `f64`, i32 and i64 use `i64`, u32 and u64 use `u64`; 32-bit sums are accumulated in 64 bits). (size 24, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyNumericValue = MemoryLayout.structLayout(
@@ -6438,6 +6775,61 @@ public final class Sturdy {
             ValueLayout.JAVA_LONG.withName("token")).withName("SturdyRenderBundleEncoder");
     public static final long OFFSET_SturdyRenderBundleEncoder_token = 0L;
     public static final long SIZE_SturdyRenderBundleEncoder = 8L;
+
+    /** A standalone node render graph. Owned: lives until `sturdy_render_graph_release`. (size 8, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyRenderGraph = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("token")).withName("SturdyRenderGraph");
+    public static final long OFFSET_SturdyRenderGraph_token = 0L;
+    public static final long SIZE_SturdyRenderGraph = 8L;
+
+    /** A connection between two pins of a standalone graph. (size 8, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyRenderGraphEdge = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("index"),
+            ValueLayout.JAVA_INT.withName("generation")).withName("SturdyRenderGraphEdge");
+    public static final long OFFSET_SturdyRenderGraphEdge_index = 0L;
+    public static final long OFFSET_SturdyRenderGraphEdge_generation = 4L;
+    public static final long SIZE_SturdyRenderGraphEdge = 8L;
+
+    /** A node of a standalone graph. Stale ids (a removed node) are rejected, never reused for another node. (size 8, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyRenderGraphNode = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("index"),
+            ValueLayout.JAVA_INT.withName("generation")).withName("SturdyRenderGraphNode");
+    public static final long OFFSET_SturdyRenderGraphNode_index = 0L;
+    public static final long OFFSET_SturdyRenderGraphNode_generation = 4L;
+    public static final long SIZE_SturdyRenderGraphNode = 8L;
+
+    /** SturdyRenderGraphOptions (size 12, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyRenderGraphOptions = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            ValueLayout.JAVA_BYTE.withName("placed_aliasing"),
+            ValueLayout.JAVA_BYTE.withName("gpu_timestamps"),
+            MemoryLayout.paddingLayout(2),
+            ValueLayout.JAVA_INT.withName("max_in_flight")).withName("SturdyRenderGraphOptions");
+    public static final long OFFSET_SturdyRenderGraphOptions_struct_size = 0L;
+    public static final long OFFSET_SturdyRenderGraphOptions_placed_aliasing = 4L;
+    public static final long OFFSET_SturdyRenderGraphOptions_gpu_timestamps = 5L;
+    public static final long OFFSET_SturdyRenderGraphOptions_max_in_flight = 8L;
+    public static final long SIZE_SturdyRenderGraphOptions = 12L;
+
+    /** SturdyRenderGraphResult (size 32, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyRenderGraphResult = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            ValueLayout.JAVA_INT.withName("outcome"),
+            ValueLayout.JAVA_INT.withName("scheduled_nodes"),
+            ValueLayout.JAVA_INT.withName("error_count"),
+            ValueLayout.JAVA_INT.withName("warning_count"),
+            ValueLayout.JAVA_INT.withName("queue_segments"),
+            ValueLayout.JAVA_INT.withName("placed_heaps"),
+            ValueLayout.JAVA_INT.withName("placed_textures")).withName("SturdyRenderGraphResult");
+    public static final long OFFSET_SturdyRenderGraphResult_struct_size = 0L;
+    public static final long OFFSET_SturdyRenderGraphResult_outcome = 4L;
+    public static final long OFFSET_SturdyRenderGraphResult_scheduled_nodes = 8L;
+    public static final long OFFSET_SturdyRenderGraphResult_error_count = 12L;
+    public static final long OFFSET_SturdyRenderGraphResult_warning_count = 16L;
+    public static final long OFFSET_SturdyRenderGraphResult_queue_segments = 20L;
+    public static final long OFFSET_SturdyRenderGraphResult_placed_heaps = 24L;
+    public static final long OFFSET_SturdyRenderGraphResult_placed_textures = 28L;
+    public static final long SIZE_SturdyRenderGraphResult = 32L;
 
     /** What frame rendering has done since startup. The frame callback keeps running when a frame fails, so an app that just switched device compares two snapshots (or watches `consecutive_failures`) to learn that nothing is being drawn, and rolls back. (size 24, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyRenderHealth = MemoryLayout.structLayout(
@@ -8589,6 +8981,41 @@ public final class Sturdy {
     public static final long OFFSET_SturdyWindowSnapshot_reserved_tail = 46L;
     public static final long SIZE_SturdyWindowSnapshot = 48L;
 
+    /** What a ray found: the panel's entity, the position on its UI in the UI's pixels, and the distance along the ray (in units of the direction's length). (size 20, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyWorldUiHit = MemoryLayout.structLayout(
+            LAYOUT_SturdyEntity.withName("entity"),
+            ValueLayout.JAVA_FLOAT.withName("pixel_x"),
+            ValueLayout.JAVA_FLOAT.withName("pixel_y"),
+            ValueLayout.JAVA_FLOAT.withName("distance")).withName("SturdyWorldUiHit");
+    public static final long OFFSET_SturdyWorldUiHit_entity = 0L;
+    public static final long OFFSET_SturdyWorldUiHit_pixel_x = 8L;
+    public static final long OFFSET_SturdyWorldUiHit_pixel_y = 12L;
+    public static final long OFFSET_SturdyWorldUiHit_distance = 16L;
+    public static final long SIZE_SturdyWorldUiHit = 20L;
+
+    /** SturdyWorldUiPanel (size 28, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyWorldUiPanel = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            ValueLayout.JAVA_FLOAT.withName("width"),
+            ValueLayout.JAVA_FLOAT.withName("height"),
+            ValueLayout.JAVA_FLOAT.withName("opacity"),
+            ValueLayout.JAVA_FLOAT.withName("brightness"),
+            ValueLayout.JAVA_FLOAT.withName("curvature"),
+            ValueLayout.JAVA_BYTE.withName("double_sided"),
+            ValueLayout.JAVA_BYTE.withName("visible"),
+            ValueLayout.JAVA_BYTE.withName("interactive"),
+            MemoryLayout.paddingLayout(1)).withName("SturdyWorldUiPanel");
+    public static final long OFFSET_SturdyWorldUiPanel_struct_size = 0L;
+    public static final long OFFSET_SturdyWorldUiPanel_width = 4L;
+    public static final long OFFSET_SturdyWorldUiPanel_height = 8L;
+    public static final long OFFSET_SturdyWorldUiPanel_opacity = 12L;
+    public static final long OFFSET_SturdyWorldUiPanel_brightness = 16L;
+    public static final long OFFSET_SturdyWorldUiPanel_curvature = 20L;
+    public static final long OFFSET_SturdyWorldUiPanel_double_sided = 24L;
+    public static final long OFFSET_SturdyWorldUiPanel_visible = 25L;
+    public static final long OFFSET_SturdyWorldUiPanel_interactive = 26L;
+    public static final long SIZE_SturdyWorldUiPanel = 28L;
+
     // ---- callbacks: descriptors for Linker.upcallStub ----
     public static final FunctionDescriptor DESCRIPTOR_SturdyArcDestroyFn = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS);
     public static final FunctionDescriptor DESCRIPTOR_SturdyAsyncOpFn = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, LAYOUT_SturdyAsyncOp);
@@ -8610,6 +9037,11 @@ public final class Sturdy {
     public static final FunctionDescriptor DESCRIPTOR_SturdyFileDialogCallback = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS);
     public static final FunctionDescriptor DESCRIPTOR_SturdyHttpHandlerFn = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.ADDRESS, LAYOUT_SturdyHttpResponder);
     public static final FunctionDescriptor DESCRIPTOR_SturdyLogCallback = FunctionDescriptor.ofVoid(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS);
+    public static final FunctionDescriptor DESCRIPTOR_SturdyNodeComputeRecordCallback = FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyNodeRecord, LAYOUT_SturdyCommandEncoder, LAYOUT_SturdyComputePassEncoder, ValueLayout.ADDRESS);
+    public static final FunctionDescriptor DESCRIPTOR_SturdyNodeDescribeCallback = FunctionDescriptor.ofVoid(LAYOUT_SturdyNodeDecl, LAYOUT_SturdyNodeConfig, ValueLayout.ADDRESS);
+    public static final FunctionDescriptor DESCRIPTOR_SturdyNodeExecuteCallback = FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyNodeContext, ValueLayout.ADDRESS);
+    public static final FunctionDescriptor DESCRIPTOR_SturdyNodeRenderRecordCallback = FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyNodeRecord, LAYOUT_SturdyRenderPassEncoder, ValueLayout.ADDRESS);
+    public static final FunctionDescriptor DESCRIPTOR_SturdyNodeUserRelease = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS);
     public static final FunctionDescriptor DESCRIPTOR_SturdyParChunkFn = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.JAVA_LONG);
     public static final FunctionDescriptor DESCRIPTOR_SturdyParForFn = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.JAVA_LONG);
     public static final FunctionDescriptor DESCRIPTOR_SturdyParLessFn = FunctionDescriptor.of(ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS);
@@ -11294,6 +11726,111 @@ public final class Sturdy {
         return (int) h.invokeExact(frame, x, y, z);
     }
 
+    // Connects `from_pin` of one node to `to_pin` of another in the same stage (an input takes one connection: disconnect it first).
+    public static int sturdy_frame_graph_connect(MemorySegment engine, MemorySegment from_node, MemorySegment from_pin, MemorySegment to_node, MemorySegment to_pin) throws Throwable {
+        MethodHandle h = handle("sturdy_frame_graph_connect", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, from_node, from_pin, to_node, to_pin);
+    }
+
+    // `{installed, scene: <graph >, post: <graph >}`, each graph as in `sturdy_render_graph_describe_json` plus a `stage` field.
+    public static int sturdy_frame_graph_describe_json(MemorySegment engine, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_frame_graph_describe_json", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, buffer, capacity, out_length);
+    }
+
+    // Cuts whatever feeds an input pin.
+    public static int sturdy_frame_graph_disconnect_input(MemorySegment engine, MemorySegment node, MemorySegment pin) throws Throwable {
+        MethodHandle h = handle("sturdy_frame_graph_disconnect_input", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, node, pin);
+    }
+
+    // Adds a node named `name` of `type` (a registered type) to `stage`, right after `anchor` (a feature or node name) in the order the stage's nodes run.
+    public static int sturdy_frame_graph_insert_after(MemorySegment engine, MemorySegment anchor, int stage, MemorySegment type, MemorySegment name) throws Throwable {
+        MethodHandle h = handle("sturdy_frame_graph_insert_after", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, anchor, stage, type, name);
+    }
+
+    // Builds the default frame graph from the renderer's feature pipeline and makes the renderer run its frames through it.
+    public static int sturdy_frame_graph_install(MemorySegment engine) throws Throwable {
+        MethodHandle h = handle("sturdy_frame_graph_install", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine));
+        return (int) h.invokeExact(engine);
+    }
+
+    // Whether the engine's frames run through the node graph (`engine. <feature >` nodes) rather than the flat feature list. Both produce the same frame.
+    public static int sturdy_frame_graph_installed(MemorySegment engine, MemorySegment out_installed) throws Throwable {
+        MethodHandle h = handle("sturdy_frame_graph_installed", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out_installed);
+    }
+
+    // The node type names available to `sturdy_frame_graph_insert_after`, as a JSON array of strings: the `engine. <feature >` types, `ui.layer`, `ui.world_panel`, `feature.run`, and every type registered with `sturdy_frame_graph_register_node_type`.
+    public static int sturdy_frame_graph_node_types_json(MemorySegment engine, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_frame_graph_node_types_json", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, buffer, capacity, out_length);
+    }
+
+    // Throws away your edits and rebuilds the default graph.
+    public static int sturdy_frame_graph_rebuild(MemorySegment engine) throws Throwable {
+        MethodHandle h = handle("sturdy_frame_graph_rebuild", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine));
+        return (int) h.invokeExact(engine);
+    }
+
+    // Registers a node type written in your language (see "node types written in your language") for use in the frame graph. The engine adds the `sequence_in` / `sequence_out` pins to its nodes after your describe callback when it did not declare them.
+    public static int sturdy_frame_graph_register_node_type(MemorySegment engine, MemorySegment desc) throws Throwable {
+        MethodHandle h = handle("sturdy_frame_graph_register_node_type", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, desc);
+    }
+
+    // Removes a feature's node (`"bloom"` removes `engine.bloom`); what read its outputs is fed by whatever fed it.
+    public static int sturdy_frame_graph_remove_feature(MemorySegment engine, MemorySegment feature) throws Throwable {
+        MethodHandle h = handle("sturdy_frame_graph_remove_feature", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, feature);
+    }
+
+    // Removes any node of either stage by name; what read its outputs is reconnected to what fed the input of the same semantic.
+    public static int sturdy_frame_graph_remove_node(MemorySegment engine, MemorySegment node) throws Throwable {
+        MethodHandle h = handle("sturdy_frame_graph_remove_node", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, node);
+    }
+
+    // Replaces a frame feature's implementation with the callbacks in `desc` (`feature` is the pipeline's feature name, e.g. "bloom" or "tone_mapping"; its node becomes your type and keeps the connections to pins that still exist). The pins your type declares with the feature's `semantic` names are how it reads and writes the frame's textures. `desc->name` is ignored.
+    public static int sturdy_frame_graph_replace_feature(MemorySegment engine, MemorySegment feature, MemorySegment desc) throws Throwable {
+        MethodHandle h = handle("sturdy_frame_graph_replace_feature", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, feature, desc);
+    }
+
+    // Edits a node's settings. `node` is a feature name or any node's name in either stage; `STURDY_ERROR_NOT_AVAILABLE` when there is none.
+    public static int sturdy_frame_graph_set_property_bool(MemorySegment engine, MemorySegment node, MemorySegment key, byte value) throws Throwable {
+        MethodHandle h = handle("sturdy_frame_graph_set_property_bool", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_BYTE));
+        return (int) h.invokeExact(engine, node, key, value);
+    }
+
+    public static int sturdy_frame_graph_set_property_double(MemorySegment engine, MemorySegment node, MemorySegment key, double value) throws Throwable {
+        MethodHandle h = handle("sturdy_frame_graph_set_property_double", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_DOUBLE));
+        return (int) h.invokeExact(engine, node, key, value);
+    }
+
+    public static int sturdy_frame_graph_set_property_int(MemorySegment engine, MemorySegment node, MemorySegment key, long value) throws Throwable {
+        MethodHandle h = handle("sturdy_frame_graph_set_property_int", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
+        return (int) h.invokeExact(engine, node, key, value);
+    }
+
+    public static int sturdy_frame_graph_set_property_string(MemorySegment engine, MemorySegment node, MemorySegment key, MemorySegment value) throws Throwable {
+        MethodHandle h = handle("sturdy_frame_graph_set_property_string", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, node, key, value);
+    }
+
+    // Adds nodes for features that joined the pipeline since the graph was built; your edits are left alone.
+    public static int sturdy_frame_graph_sync_features(MemorySegment engine) throws Throwable {
+        MethodHandle h = handle("sturdy_frame_graph_sync_features", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine));
+        return (int) h.invokeExact(engine);
+    }
+
+    // Gives the frame back to the flat feature list.
+    public static int sturdy_frame_graph_uninstall(MemorySegment engine) throws Throwable {
+        MethodHandle h = handle("sturdy_frame_graph_uninstall", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine));
+        return (int) h.invokeExact(engine);
+    }
+
     // Sets uniform ambient radiance and the scene exposure multiplier.
     public static int sturdy_frame_set_ambient_light(MemorySegment frame, float red, float green, float blue, float exposure) throws Throwable {
         MethodHandle h = handle("sturdy_frame_set_ambient_light", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyFrame, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT));
@@ -12597,6 +13134,160 @@ public final class Sturdy {
     public static int sturdy_network_reactor_configure(int threads, MemorySegment out_applied) throws Throwable {
         MethodHandle h = handle("sturdy_network_reactor_configure", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
         return (int) h.invokeExact(threads, out_applied);
+    }
+
+    // A blit (scales and converts format). Needs a graphics node.
+    public static int sturdy_node_add_blit_pass(MemorySegment context, MemorySegment label, MemorySegment source, MemorySegment destination, byte linear_filter) throws Throwable {
+        MethodHandle h = handle("sturdy_node_add_blit_pass", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyNodeContext, ValueLayout.ADDRESS, LAYOUT_SturdyNodeTexture, LAYOUT_SturdyNodeTexture, ValueLayout.JAVA_BYTE));
+        return (int) h.invokeExact(context, label, source, destination, linear_filter);
+    }
+
+    // Declares a compute pass. The pass records later, after the execute callback has returned, so `user` is kept by the engine until the pass can no longer run; `release` (may be null) is then called with it. If this function fails, `release` is not called and `user` stays yours.
+    public static int sturdy_node_add_compute_pass(MemorySegment context, MemorySegment desc, MemorySegment record_, MemorySegment user, MemorySegment release) throws Throwable {
+        MethodHandle h = handle("sturdy_node_add_compute_pass", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyNodeContext, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(context, desc, record_, user, release);
+    }
+
+    // A texture copy between two textures of the same format and size.
+    public static int sturdy_node_add_copy_pass(MemorySegment context, MemorySegment label, MemorySegment source, MemorySegment destination) throws Throwable {
+        MethodHandle h = handle("sturdy_node_add_copy_pass", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyNodeContext, ValueLayout.ADDRESS, LAYOUT_SturdyNodeTexture, LAYOUT_SturdyNodeTexture));
+        return (int) h.invokeExact(context, label, source, destination);
+    }
+
+    // Declares a render pass; `user` and `release` as for `sturdy_node_add_compute_pass`.
+    public static int sturdy_node_add_render_pass(MemorySegment context, MemorySegment desc, MemorySegment record_, MemorySegment user, MemorySegment release) throws Throwable {
+        MethodHandle h = handle("sturdy_node_add_render_pass", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyNodeContext, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(context, desc, record_, user, release);
+    }
+
+    public static int sturdy_node_config_bool(MemorySegment config, MemorySegment key, byte fallback, MemorySegment out_value) throws Throwable {
+        MethodHandle h = handle("sturdy_node_config_bool", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyNodeConfig, ValueLayout.ADDRESS, ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(config, key, fallback, out_value);
+    }
+
+    public static int sturdy_node_config_double(MemorySegment config, MemorySegment key, double fallback, MemorySegment out_value) throws Throwable {
+        MethodHandle h = handle("sturdy_node_config_double", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyNodeConfig, ValueLayout.ADDRESS, ValueLayout.JAVA_DOUBLE, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(config, key, fallback, out_value);
+    }
+
+    // A number list property; writes up to `capacity` values and reports how many there are in `out_count` (0 when not set).
+    public static int sturdy_node_config_doubles(MemorySegment config, MemorySegment key, MemorySegment out_values, long capacity, MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_node_config_doubles", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyNodeConfig, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(config, key, out_values, capacity, out_count);
+    }
+
+    public static int sturdy_node_config_has(MemorySegment config, MemorySegment key, MemorySegment out_has) throws Throwable {
+        MethodHandle h = handle("sturdy_node_config_has", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyNodeConfig, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(config, key, out_has);
+    }
+
+    public static int sturdy_node_config_int(MemorySegment config, MemorySegment key, long fallback, MemorySegment out_value) throws Throwable {
+        MethodHandle h = handle("sturdy_node_config_int", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyNodeConfig, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(config, key, fallback, out_value);
+    }
+
+    // The empty string when the property is not a string or not set.
+    public static int sturdy_node_config_string(MemorySegment config, MemorySegment key, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_node_config_string", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyNodeConfig, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(config, key, buffer, capacity, out_length);
+    }
+
+    public static int sturdy_node_context_config(MemorySegment context, MemorySegment out_config) throws Throwable {
+        MethodHandle h = handle("sturdy_node_context_config", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyNodeContext, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(context, out_config);
+    }
+
+    public static int sturdy_node_context_execution_index(MemorySegment context, MemorySegment out_index) throws Throwable {
+        MethodHandle h = handle("sturdy_node_context_execution_index", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyNodeContext, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(context, out_index);
+    }
+
+    public static int sturdy_node_context_frame_index(MemorySegment context, MemorySegment out_index) throws Throwable {
+        MethodHandle h = handle("sturdy_node_context_frame_index", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyNodeContext, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(context, out_index);
+    }
+
+    // The node's path in the graph (nodes of subgraphs are "outer/inner").
+    public static int sturdy_node_context_path(MemorySegment context, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_node_context_path", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyNodeContext, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(context, buffer, capacity, out_length);
+    }
+
+    public static int sturdy_node_decl_add_pin(MemorySegment decl, MemorySegment pin) throws Throwable {
+        MethodHandle h = handle("sturdy_node_decl_add_pin", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyNodeDecl, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(decl, pin);
+    }
+
+    // A backend capability the node needs ("ray_tracing", "ray_query", "ray_tracing_pipeline", "acceleration_structures", ...); a device without it invalidates the node.
+    public static int sturdy_node_decl_add_required_feature(MemorySegment decl, MemorySegment feature) throws Throwable {
+        MethodHandle h = handle("sturdy_node_decl_add_required_feature", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyNodeDecl, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(decl, feature);
+    }
+
+    // Declares the `sequence_in` / `sequence_out` ordering pins. A node placed in the engine's frame graph (`sturdy_frame_graph_insert_after`) needs them, so its place in the order the frame's nodes run in is explicit; a node that replaces a frame feature keeps the feature's own. Harmless in a standalone graph.
+    public static int sturdy_node_decl_add_sequence_pins(MemorySegment decl) throws Throwable {
+        MethodHandle h = handle("sturdy_node_decl_add_sequence_pins", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyNodeDecl));
+        return (int) h.invokeExact(decl);
+    }
+
+    public static int sturdy_node_decl_set_failure_policy(MemorySegment decl, int policy) throws Throwable {
+        MethodHandle h = handle("sturdy_node_decl_set_failure_policy", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyNodeDecl, ValueLayout.JAVA_INT));
+        return (int) h.invokeExact(decl, policy);
+    }
+
+    public static int sturdy_node_decl_set_kind(MemorySegment decl, int kind) throws Throwable {
+        MethodHandle h = handle("sturdy_node_decl_set_kind", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyNodeDecl, ValueLayout.JAVA_INT));
+        return (int) h.invokeExact(decl, kind);
+    }
+
+    public static int sturdy_node_decl_set_missing_shader_policy(MemorySegment decl, int policy) throws Throwable {
+        MethodHandle h = handle("sturdy_node_decl_set_missing_shader_policy", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyNodeDecl, ValueLayout.JAVA_INT));
+        return (int) h.invokeExact(decl, policy);
+    }
+
+    // `required`: the queue must be honoured or compilation reports an error (otherwise it is a preference).
+    public static int sturdy_node_decl_set_queue(MemorySegment decl, int queue, byte required) throws Throwable {
+        MethodHandle h = handle("sturdy_node_decl_set_queue", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyNodeDecl, ValueLayout.JAVA_INT, ValueLayout.JAVA_BYTE));
+        return (int) h.invokeExact(decl, queue, required);
+    }
+
+    // Keeps the node alive even when nothing reads its outputs (a readback, a debug draw).
+    public static int sturdy_node_decl_set_side_effect(MemorySegment decl, byte side_effect) throws Throwable {
+        MethodHandle h = handle("sturdy_node_decl_set_side_effect", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyNodeDecl, ValueLayout.JAVA_BYTE));
+        return (int) h.invokeExact(decl, side_effect);
+    }
+
+    public static int sturdy_node_pin_buffer(MemorySegment context, MemorySegment pin, MemorySegment out_buffer) throws Throwable {
+        MethodHandle h = handle("sturdy_node_pin_buffer", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyNodeContext, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(context, pin, out_buffer);
+    }
+
+    public static int sturdy_node_pin_connected(MemorySegment context, MemorySegment pin, MemorySegment out_connected) throws Throwable {
+        MethodHandle h = handle("sturdy_node_pin_connected", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyNodeContext, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(context, pin, out_connected);
+    }
+
+    // The graph texture / buffer behind a pin (`STURDY_ERROR_NOT_AVAILABLE` when the pin is not connected or is not backed by one).
+    public static int sturdy_node_pin_texture(MemorySegment context, MemorySegment pin, MemorySegment out_texture) throws Throwable {
+        MethodHandle h = handle("sturdy_node_pin_texture", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyNodeContext, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(context, pin, out_texture);
+    }
+
+    // Hands a bind group you created for this pass (a frame-transient one) to the engine, which destroys it when the GPU has finished the execution.
+    public static int sturdy_node_record_adopt_bind_group(MemorySegment record_, MemorySegment bind_group) throws Throwable {
+        MethodHandle h = handle("sturdy_node_record_adopt_bind_group", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyNodeRecord, LAYOUT_SturdyBindGroup));
+        return (int) h.invokeExact(record_, bind_group);
+    }
+
+    public static int sturdy_node_record_buffer(MemorySegment record_, MemorySegment buffer, MemorySegment out_buffer) throws Throwable {
+        MethodHandle h = handle("sturdy_node_record_buffer", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyNodeRecord, LAYOUT_SturdyNodeBuffer, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(record_, buffer, out_buffer);
+    }
+
+    // The RHI texture and its default view behind a graph texture, in the layout the pass declared. Usable with every `sturdy_rhi_*` function.
+    public static int sturdy_node_record_texture(MemorySegment record_, MemorySegment texture, MemorySegment out_texture, MemorySegment out_view) throws Throwable {
+        MethodHandle h = handle("sturdy_node_record_texture", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyNodeRecord, LAYOUT_SturdyNodeTexture, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(record_, texture, out_texture, out_view);
     }
 
     // A wake-up signal with at most one stored permit. Object "notify".
@@ -14066,6 +14757,164 @@ public final class Sturdy {
         return (int) h.invokeExact(engine, entity, out_matrix);
     }
 
+    // Adds a node of `type` named `name` (names are unique in a graph). Configure it with the `sturdy_render_graph_set_property_*` setters.
+    public static int sturdy_render_graph_add_node(MemorySegment graph, MemorySegment type, MemorySegment name, MemorySegment out_node) throws Throwable {
+        MethodHandle h = handle("sturdy_render_graph_add_node", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyRenderGraph, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(graph, type, name, out_node);
+    }
+
+    // Connects an output pin to an input pin, validating that both exist, point the right way, have compatible types and that the input is free. A `temporal_frames` of N > 0 makes it a feedback edge that reads the output of N executions ago. `out_edge` may be null.
+    public static int sturdy_render_graph_connect(MemorySegment graph, MemorySegment from, MemorySegment from_pin, MemorySegment to, MemorySegment to_pin, int temporal_frames, MemorySegment out_edge) throws Throwable {
+        MethodHandle h = handle("sturdy_render_graph_connect", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyRenderGraph, LAYOUT_SturdyRenderGraphNode, ValueLayout.ADDRESS, LAYOUT_SturdyRenderGraphNode, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(graph, from, from_pin, to, to_pin, temporal_frames, out_edge);
+    }
+
+    // Creates a standalone graph on the engine's device. `options` may be null for the defaults. When the engine has no device (headless, or before the renderer started) the graph is still created: it can be edited, described, saved and loaded, and `sturdy_render_graph_execute`, `sturdy_render_graph_import_buffer`, `sturdy_render_graph_wait_pipelines` and the export functions return `STURDY_ERROR_NOT_AVAILABLE`.
+    //
+    // Registered node types: `rt.blas_build` and `rt.tlas_build` (acceleration structures from imported vertex/index buffers; config `size`, `vertex_count`, `triangle_count`, `vertex_stride`, `indexed`, `transforms`), `rt.ray_query` and `rt.trace_rays` (a compute kernel with ray queries, or a ray-generation / miss / closest-hit pipeline, tracing a `tlas` input into a `result` texture; config `shader_path`, `module_name`, `source`, `width`, `height`, `exported`, ...). `sturdy_render_graph_node_types_json` lists what is registered. Needs a ray-tracing capable device for the `rt.*` nodes; others skip.
+    public static int sturdy_render_graph_create(MemorySegment engine, MemorySegment options, MemorySegment out_graph) throws Throwable {
+        MethodHandle h = handle("sturdy_render_graph_create", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, options, out_graph);
+    }
+
+    // The graph as JSON: `{revision, nodes: [{name, type, root, one_shot, config}], edges: [{from, from_pin, to, to_pin, temporal_frames}]}`.
+    public static int sturdy_render_graph_describe_json(MemorySegment graph, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_render_graph_describe_json", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyRenderGraph, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(graph, buffer, capacity, out_length);
+    }
+
+    // The last execution's diagnostics as a JSON array of `{severity, code, node, pin, message}`.
+    public static int sturdy_render_graph_diagnostics_json(MemorySegment graph, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_render_graph_diagnostics_json", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyRenderGraph, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(graph, buffer, capacity, out_length);
+    }
+
+    public static int sturdy_render_graph_disconnect(MemorySegment graph, MemorySegment edge) throws Throwable {
+        MethodHandle h = handle("sturdy_render_graph_disconnect", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyRenderGraph, LAYOUT_SturdyRenderGraphEdge));
+        return (int) h.invokeExact(graph, edge);
+    }
+
+    // Compiles (incrementally) and executes the graph, then waits up to `timeout_ms` (0 means 10000) for the GPU to finish. The call succeeds when the execution ran, whatever its outcome; read `out_result->outcome`. A node whose shader is still compiling is skipped this time (see `sturdy_render_graph_wait_pipelines`). `out_result` may be null.
+    public static int sturdy_render_graph_execute(MemorySegment graph, int timeout_ms, MemorySegment out_result) throws Throwable {
+        MethodHandle h = handle("sturdy_render_graph_execute", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyRenderGraph, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(graph, timeout_ms, out_result);
+    }
+
+    // An output pin marked `exported` leaves its texture to you after an execution, under the name "<node>.<pin>". The texture stays valid until `sturdy_render_graph_release_export` (or the next execution replaces it) and is in the general layout. `out_width` / `out_height` may be null.
+    public static int sturdy_render_graph_exported_texture(MemorySegment graph, MemorySegment name, MemorySegment out_texture, MemorySegment out_width, MemorySegment out_height) throws Throwable {
+        MethodHandle h = handle("sturdy_render_graph_exported_texture", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyRenderGraph, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(graph, name, out_texture, out_width, out_height);
+    }
+
+    // Finds a node by name. `STURDY_ERROR_NOT_AVAILABLE` when there is none.
+    public static int sturdy_render_graph_find_node(MemorySegment graph, MemorySegment name, MemorySegment out_node) throws Throwable {
+        MethodHandle h = handle("sturdy_render_graph_find_node", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyRenderGraph, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(graph, name, out_node);
+    }
+
+    // Makes a buffer of yours available to nodes under `name`: a node whose pin is named "<name>" (for the build nodes, the output pin of a node named ` <name >`) reads it. `size` is the buffer's size in bytes. Buffers used by acceleration structure builds need the matching RHI usage flags.
+    public static int sturdy_render_graph_import_buffer(MemorySegment graph, MemorySegment name, MemorySegment buffer, long size) throws Throwable {
+        MethodHandle h = handle("sturdy_render_graph_import_buffer", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyRenderGraph, ValueLayout.ADDRESS, LAYOUT_SturdyBuffer, ValueLayout.JAVA_LONG));
+        return (int) h.invokeExact(graph, name, buffer, size);
+    }
+
+    // The message of the last execution (empty when it succeeded).
+    public static int sturdy_render_graph_last_message(MemorySegment graph, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_render_graph_last_message", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyRenderGraph, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(graph, buffer, capacity, out_length);
+    }
+
+    // Replaces the graph's contents with a saved one (every node type in it must be registered; newer format versions are refused). Waits for what is in flight first; node and edge ids from before the load are no longer valid.
+    public static int sturdy_render_graph_load_json(MemorySegment graph, MemorySegment json) throws Throwable {
+        MethodHandle h = handle("sturdy_render_graph_load_json", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyRenderGraph, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(graph, json);
+    }
+
+    // The registered node type names, as a JSON array of strings.
+    public static int sturdy_render_graph_node_types_json(MemorySegment graph, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_render_graph_node_types_json", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyRenderGraph, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(graph, buffer, capacity, out_length);
+    }
+
+    // Fills `options` with `struct_size` and the defaults (no placed aliasing, no timestamps, two executions in flight).
+    public static int sturdy_render_graph_options_init(MemorySegment options) throws Throwable {
+        MethodHandle h = handle("sturdy_render_graph_options_init", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(options);
+    }
+
+    // Registers the type in the graph (replacing a type of the same name; existing nodes of that name pick the new type up). The callbacks must stay valid while the graph exists.
+    public static int sturdy_render_graph_register_node_type(MemorySegment graph, MemorySegment desc) throws Throwable {
+        MethodHandle h = handle("sturdy_render_graph_register_node_type", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyRenderGraph, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(graph, desc);
+    }
+
+    // Waits for what is in flight, then destroys the graph and the GPU objects it made.
+    public static int sturdy_render_graph_release(MemorySegment graph) throws Throwable {
+        MethodHandle h = handle("sturdy_render_graph_release", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyRenderGraph));
+        return (int) h.invokeExact(graph);
+    }
+
+    public static int sturdy_render_graph_release_export(MemorySegment graph, MemorySegment name) throws Throwable {
+        MethodHandle h = handle("sturdy_render_graph_release_export", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyRenderGraph, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(graph, name);
+    }
+
+    // Removes a node and its connections.
+    public static int sturdy_render_graph_remove_node(MemorySegment graph, MemorySegment node) throws Throwable {
+        MethodHandle h = handle("sturdy_render_graph_remove_node", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyRenderGraph, LAYOUT_SturdyRenderGraphNode));
+        return (int) h.invokeExact(graph, node);
+    }
+
+    // The graph in the engine's versioned save format (see `sturdy_render_graph_load_json`).
+    public static int sturdy_render_graph_save_json(MemorySegment graph, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_render_graph_save_json", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyRenderGraph, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(graph, buffer, capacity, out_length);
+    }
+
+    // A one-shot node is removed from the graph once an execution has included it (fire and forget).
+    public static int sturdy_render_graph_set_one_shot(MemorySegment graph, MemorySegment node, byte one_shot) throws Throwable {
+        MethodHandle h = handle("sturdy_render_graph_set_one_shot", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyRenderGraph, LAYOUT_SturdyRenderGraphNode, ValueLayout.JAVA_BYTE));
+        return (int) h.invokeExact(graph, node, one_shot);
+    }
+
+    // Node properties. Changing one re-declares the node's pins (a pin's size or format can depend on a property) and keeps the connections that still fit.
+    public static int sturdy_render_graph_set_property_bool(MemorySegment graph, MemorySegment node, MemorySegment key, byte value) throws Throwable {
+        MethodHandle h = handle("sturdy_render_graph_set_property_bool", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyRenderGraph, LAYOUT_SturdyRenderGraphNode, ValueLayout.ADDRESS, ValueLayout.JAVA_BYTE));
+        return (int) h.invokeExact(graph, node, key, value);
+    }
+
+    public static int sturdy_render_graph_set_property_double(MemorySegment graph, MemorySegment node, MemorySegment key, double value) throws Throwable {
+        MethodHandle h = handle("sturdy_render_graph_set_property_double", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyRenderGraph, LAYOUT_SturdyRenderGraphNode, ValueLayout.ADDRESS, ValueLayout.JAVA_DOUBLE));
+        return (int) h.invokeExact(graph, node, key, value);
+    }
+
+    public static int sturdy_render_graph_set_property_doubles(MemorySegment graph, MemorySegment node, MemorySegment key, MemorySegment values, long count) throws Throwable {
+        MethodHandle h = handle("sturdy_render_graph_set_property_doubles", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyRenderGraph, LAYOUT_SturdyRenderGraphNode, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
+        return (int) h.invokeExact(graph, node, key, values, count);
+    }
+
+    public static int sturdy_render_graph_set_property_int(MemorySegment graph, MemorySegment node, MemorySegment key, long value) throws Throwable {
+        MethodHandle h = handle("sturdy_render_graph_set_property_int", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyRenderGraph, LAYOUT_SturdyRenderGraphNode, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
+        return (int) h.invokeExact(graph, node, key, value);
+    }
+
+    public static int sturdy_render_graph_set_property_string(MemorySegment graph, MemorySegment node, MemorySegment key, MemorySegment value) throws Throwable {
+        MethodHandle h = handle("sturdy_render_graph_set_property_string", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyRenderGraph, LAYOUT_SturdyRenderGraphNode, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(graph, node, key, value);
+    }
+
+    // A root keeps the node (and everything it needs) in the compiled plan even when nothing reads its outputs.
+    public static int sturdy_render_graph_set_root(MemorySegment graph, MemorySegment node, byte root) throws Throwable {
+        MethodHandle h = handle("sturdy_render_graph_set_root", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyRenderGraph, LAYOUT_SturdyRenderGraphNode, ValueLayout.JAVA_BYTE));
+        return (int) h.invokeExact(graph, node, root);
+    }
+
+    // Waits up to `timeout_ms` (0 means 10000) for the shader and pipeline compiles the nodes asked for. `out_ready` says whether they all finished.
+    public static int sturdy_render_graph_wait_pipelines(MemorySegment graph, int timeout_ms, MemorySegment out_ready) throws Throwable {
+        MethodHandle h = handle("sturdy_render_graph_wait_pipelines", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyRenderGraph, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(graph, timeout_ms, out_ready);
+    }
+
     // Loads a shader from a Slang source file.
     //
     // A model needs a shader, and the engine's standard one is `"Shaders/gbuffer_geometry.slang"` with a depth-only entry point of `"depthOnlyMain"` — that pairing is what the deferred renderer expects, so pass it unless you have written your own.
@@ -14208,6 +15057,12 @@ public final class Sturdy {
     public static int sturdy_render_target_label(MemorySegment engine, MemorySegment target, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
         MethodHandle h = handle("sturdy_render_target_label", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyRenderTarget, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
         return (int) h.invokeExact(engine, target, buffer, capacity, out_length);
+    }
+
+    // Describes a view like `sturdy_render_target_render_view`, but does not render it now: the view is queued and renders as part of the next frame the engine renders (ahead of that frame's own view), so a 3D view shown in a UI image needs no separate synchronous frame. The target's texture holds the previous view until that frame starts. Each queued view is a complete frame of its own, submitted one after another, not merged into the next frame's graph.
+    public static int sturdy_render_target_queue_view(MemorySegment engine, MemorySegment target, MemorySegment callback, MemorySegment user) throws Throwable {
+        MethodHandle h = handle("sturdy_render_target_queue_view", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyRenderTarget, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, target, callback, user);
     }
 
     // Changes size, format and/or sampling in place; the handle and texture stay valid. On failure the target is left as it was.
@@ -14433,10 +15288,22 @@ public final class Sturdy {
         return (int) h.invokeExact(encoder, query_set, first, count, dst, dst_offset, stride, flags);
     }
 
+    // Binds a bind group for the ray tracing pipeline set by `sturdy_rhi_command_encoder_set_ray_tracing_pipeline` (an encoder has no compute pass to bind through). Call after setting the pipeline and before `sturdy_rhi_command_encoder_trace_rays`. Backends without ray tracing ignore it.
+    public static int sturdy_rhi_command_encoder_set_ray_tracing_bind_group(MemorySegment encoder, int index, MemorySegment bind_group, int dynamic_offset_count, MemorySegment dynamic_offsets) throws Throwable {
+        MethodHandle h = handle("sturdy_rhi_command_encoder_set_ray_tracing_bind_group", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyCommandEncoder, ValueLayout.JAVA_INT, LAYOUT_SturdyBindGroup, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(encoder, index, bind_group, dynamic_offset_count, dynamic_offsets);
+    }
+
     // Binds the ray tracing pipeline used by a subsequent `sturdy_rhi_command_encoder_trace_rays`.
     public static int sturdy_rhi_command_encoder_set_ray_tracing_pipeline(MemorySegment encoder, MemorySegment pipeline) throws Throwable {
         MethodHandle h = handle("sturdy_rhi_command_encoder_set_ray_tracing_pipeline", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyCommandEncoder, LAYOUT_SturdyRayTracingPipeline));
         return (int) h.invokeExact(encoder, pipeline);
+    }
+
+    // Sets push constants for the ray tracing pipeline; `stages` are the ray tracing stages that read them.
+    public static int sturdy_rhi_command_encoder_set_ray_tracing_push_constants(MemorySegment encoder, int stages, int offset, MemorySegment data, long data_size) throws Throwable {
+        MethodHandle h = handle("sturdy_rhi_command_encoder_set_ray_tracing_push_constants", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyCommandEncoder, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
+        return (int) h.invokeExact(encoder, stages, offset, data, data_size);
     }
 
     // Dispatches rays against the pipeline bound by `sturdy_rhi_command_encoder_set_ray_tracing_pipeline`.
@@ -14530,6 +15397,12 @@ public final class Sturdy {
         return (int) h.invokeExact(engine, desc, out_fence);
     }
 
+    // Allocates a memory heap big enough, and of a memory type usable, for every texture description in `members` (the largest of each requirement). Any member's description can then be placed on it with `sturdy_rhi_create_placed_texture`. Textures on one heap overlap in memory: only one may be in use at a time, and the next user must start from the undefined layout (its contents are not preserved). Backends without placed memory return `STURDY_ERROR_NOT_AVAILABLE`.
+    public static int sturdy_rhi_create_memory_heap(MemorySegment engine, MemorySegment members, int member_count, MemorySegment label, MemorySegment out_heap) throws Throwable {
+        MethodHandle h = handle("sturdy_rhi_create_memory_heap", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, members, member_count, label, out_heap);
+    }
+
     public static int sturdy_rhi_create_opacity_micromap(MemorySegment engine, MemorySegment desc, long size, MemorySegment out_micromap) throws Throwable {
         MethodHandle h = handle("sturdy_rhi_create_opacity_micromap", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
         return (int) h.invokeExact(engine, desc, size, out_micromap);
@@ -14539,6 +15412,12 @@ public final class Sturdy {
     public static int sturdy_rhi_create_pipeline_layout(MemorySegment engine, MemorySegment desc, MemorySegment out_layout) throws Throwable {
         MethodHandle h = handle("sturdy_rhi_create_pipeline_layout", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
         return (int) h.invokeExact(engine, desc, out_layout);
+    }
+
+    // Creates a texture with description `desc` on `heap`. `desc` must fit the memory the heap was allocated for (list it among the heap's members). Destroy the texture with `sturdy_rhi_destroy_texture`, before its heap.
+    public static int sturdy_rhi_create_placed_texture(MemorySegment engine, MemorySegment heap, MemorySegment desc, MemorySegment out_texture) throws Throwable {
+        MethodHandle h = handle("sturdy_rhi_create_placed_texture", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyMemoryHeap, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, heap, desc, out_texture);
     }
 
     // Creates a query set on the engine's active device.
@@ -14634,6 +15513,12 @@ public final class Sturdy {
     public static int sturdy_rhi_destroy_fence(MemorySegment engine, MemorySegment fence) throws Throwable {
         MethodHandle h = handle("sturdy_rhi_destroy_fence", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyFence));
         return (int) h.invokeExact(engine, fence);
+    }
+
+    // Destroys a heap. Destroy the textures placed on it first. A null/zero handle is a no-op.
+    public static int sturdy_rhi_destroy_memory_heap(MemorySegment engine, MemorySegment heap) throws Throwable {
+        MethodHandle h = handle("sturdy_rhi_destroy_memory_heap", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyMemoryHeap));
+        return (int) h.invokeExact(engine, heap);
     }
 
     // Destroys an opacity micromap. A null/zero handle is a no-op; always safe to call even on D3D12, where it is a no-op regardless of the handle.
@@ -17242,5 +18127,52 @@ public final class Sturdy {
     public static int sturdy_window_take_completions(MemorySegment engine, MemorySegment out_completions, int capacity, MemorySegment out_count) throws Throwable {
         MethodHandle h = handle("sturdy_window_take_completions", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
         return (int) h.invokeExact(engine, out_completions, capacity, out_count);
+    }
+
+    // `STURDY_ERROR_COMPONENT_MISSING` when the entity has none.
+    public static int sturdy_world_ui_get_panel(MemorySegment engine, MemorySegment entity, MemorySegment out_panel) throws Throwable {
+        MethodHandle h = handle("sturdy_world_ui_get_panel", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyEntity, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, entity, out_panel);
+    }
+
+    // Panels currently in the scene (as of the last engine update).
+    public static int sturdy_world_ui_panel_count(MemorySegment engine, MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_world_ui_panel_count", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out_count);
+    }
+
+    // Fills `panel` with `struct_size` and the engine's defaults (1.6 x 0.9 m, flat, opaque, visible, interactive).
+    public static int sturdy_world_ui_panel_init(MemorySegment panel) throws Throwable {
+        MethodHandle h = handle("sturdy_world_ui_panel_init", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(panel);
+    }
+
+    // The nearest interactive panel a ray meets, without sending it any input. `origin` and `direction` are three floats each. `out_hit` may be null.
+    public static int sturdy_world_ui_pick(MemorySegment engine, MemorySegment origin, MemorySegment direction, MemorySegment out_hit, MemorySegment out_found) throws Throwable {
+        MethodHandle h = handle("sturdy_world_ui_pick", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, origin, direction, out_hit, out_found);
+    }
+
+    // Points at the nearest panel under the ray and drives its UI tree's pointer (`down` = the button is held); every other panel's pointer leaves.
+    public static int sturdy_world_ui_point(MemorySegment engine, MemorySegment origin, MemorySegment direction, byte down, MemorySegment out_hit, MemorySegment out_found) throws Throwable {
+        MethodHandle h = handle("sturdy_world_ui_point", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, origin, direction, down, out_hit, out_found);
+    }
+
+    // The same through a camera: a pixel of a `frame_width` x `frame_height` framebuffer, `view_projection` the camera's matrix (16 floats, column-major).
+    public static int sturdy_world_ui_point_from_screen(MemorySegment engine, MemorySegment view_projection, MemorySegment camera_position, float screen_x, float screen_y, float frame_width, float frame_height, byte down, byte reversed_z, MemorySegment out_hit, MemorySegment out_found) throws Throwable {
+        MethodHandle h = handle("sturdy_world_ui_point_from_screen", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_BYTE, ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, view_projection, camera_position, screen_x, screen_y, frame_width, frame_height, down, reversed_z, out_hit, out_found);
+    }
+
+    public static int sturdy_world_ui_remove_panel(MemorySegment engine, MemorySegment entity) throws Throwable {
+        MethodHandle h = handle("sturdy_world_ui_remove_panel", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyEntity));
+        return (int) h.invokeExact(engine, entity);
+    }
+
+    // Gives the entity a panel, or replaces the one it has.
+    public static int sturdy_world_ui_set_panel(MemorySegment engine, MemorySegment entity, MemorySegment panel) throws Throwable {
+        MethodHandle h = handle("sturdy_world_ui_set_panel", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyEntity, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, entity, panel);
     }
 }

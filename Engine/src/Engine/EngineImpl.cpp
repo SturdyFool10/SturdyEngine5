@@ -1083,6 +1083,15 @@ namespace SFT::Engine {
     /// @return Returns the successful result/status when the operation completes; the type-specific error state describes a failure.
     /// @note Normal failures are returned through the type-specific error/status state; invalid input/state and underlying backend or resource failures are reported there when detected.
     Core::RendererResult Engine::render(const PreparedRenderFrame &frame) {
+        return render_impl(frame, nullptr);
+    }
+
+    Core::RendererResult Engine::queue_render(const PreparedRenderFrame &frame) {
+        const auto held = std::make_shared<const PreparedRenderFrame>(frame);
+        return render_impl(*held, held);
+    }
+
+    Core::RendererResult Engine::render_impl(const PreparedRenderFrame &frame, const std::shared_ptr<const PreparedRenderFrame> &queue_holder) {
         optional<RenderGraph> normalized_graph;
         if (RenderGraphResult validation = frame.render_graph.validate(); !validation) {
             Foundation::log_error("Prepared frame contains an invalid high-level render graph: {} Using its normalized safe form.",
@@ -1305,7 +1314,23 @@ namespace SFT::Engine {
                 frame.gizmo_renderables->size()};
         }
         desc.view.debug_label = frame.debug_label;
-        return renderer_.render_frame(desc);
+        if (queue_holder) {
+            if (!desc.offscreen_target.value) {
+                return Core::graphics_backend_error(Core::GraphicsBackendErrorCode::OperationFailed, "only a frame presenting into an offscreen target can be queued");
+            }
+            queued_frames_.lock()->push_back(queue_holder);
+            renderer_.queue_view(desc);
+            return {};
+        }
+        const usize queued_before = queued_frames_.lock()->size();
+        Core::RendererResult rendered = renderer_.render_frame(desc);
+        // render_frame drained the views queued before it started, so the frames backing those descs are no longer referenced
+        // (anything queued while it ran waits for the next frame, and keeps its frame).
+        {
+            auto held = queued_frames_.lock();
+            held->erase(held->begin(), held->begin() + static_cast<std::ptrdiff_t>(std::min(queued_before, held->size())));
+        }
+        return rendered;
     }
 
     Engine::RenderHealth Engine::render_health() const {

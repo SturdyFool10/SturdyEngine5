@@ -335,6 +335,11 @@ namespace SFT::Engine {
         /// @note Normal failures are returned through the type-specific error/status state; invalid input/state and underlying backend or resource failures are reported there when detected.
         Core::RendererResult render(const PreparedRenderFrame &frame);
 
+        /// Like `render`, but instead of rendering now, queues the frame (which must present into an offscreen target) to render inside the next frame the
+        /// renderer renders (`Renderer::queue_view`), so a 3D view embedded in a UI is part of the window's frame rather than a separate synchronous one.
+        /// The prepared frame's scene data is kept alive until that frame has drained the queue. The target holds its previous contents until then.
+        Core::RendererResult queue_render(const PreparedRenderFrame &frame);
+
 
         /// Updates the `Engine` state from the supplied values.
         ///
@@ -694,6 +699,7 @@ namespace SFT::Engine {
         void wait_idle() noexcept;
 
       private:
+        Core::RendererResult render_impl(const PreparedRenderFrame &frame, const std::shared_ptr<const PreparedRenderFrame> &queue_holder);
         SFT::Renderer::Renderer renderer_;
         /// Declared after `renderer_` (which owns the device) so its pipelines are destroyed first.
         SFT::Renderer::DebugDrawRenderer debug_draw_renderer_;
@@ -758,6 +764,8 @@ namespace SFT::Engine {
         /// Per surface: the temporal upscaler's jitter (scene UV shift) applied last frame.
         Async::Mutex<std::unordered_map<usize, glm::vec2>> jitter_history_;
         mutable Async::Mutex<RenderHealth> render_health_;
+        /// Prepared frames queued by `queue_render`; their renderable lists back the queued descs' spans, so they live until a frame has drained the queue.
+        Async::Mutex<std::vector<std::shared_ptr<const PreparedRenderFrame>>> queued_frames_;
         Ecs::Schedule render_extraction_schedule_{Ecs::ScheduleConfig{.clear_events_on_run = false}};
         Core::RendererCapabilities capabilities_{};
         Core::Slang::ShaderCompiler shader_compiler_;

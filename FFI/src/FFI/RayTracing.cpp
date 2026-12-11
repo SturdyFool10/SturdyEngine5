@@ -585,6 +585,38 @@ SturdyResult STURDY_ABI_CALL sturdy_rhi_command_encoder_set_ray_tracing_pipeline
     });
 }
 
+SturdyResult STURDY_ABI_CALL sturdy_rhi_command_encoder_set_ray_tracing_bind_group(SturdyCommandEncoder encoder, uint32_t index, SturdyBindGroup bind_group,
+                                                                                    uint32_t dynamic_offset_count, const uint32_t *dynamic_offsets) {
+    return guarded([&]() -> SturdyResult {
+        if (dynamic_offsets == nullptr && dynamic_offset_count != 0) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "dynamic_offsets must not be null when dynamic_offset_count is nonzero");
+        }
+        RHI::CommandEncoder *pointer = nullptr;
+        const SturdyResult resolved = resolve_encoder(encoder, &pointer);
+        if (resolved != STURDY_OK) {
+            return resolved;
+        }
+        pointer->set_ray_tracing_bind_group(index, RHI::BindGroupHandle{bind_group.id}, std::span<const uint32_t>{dynamic_offsets, dynamic_offset_count});
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_rhi_command_encoder_set_ray_tracing_push_constants(SturdyCommandEncoder encoder, SturdyShaderStage stages, uint32_t offset,
+                                                                                       const void *data, size_t data_size) {
+    return guarded([&]() -> SturdyResult {
+        if (data == nullptr && data_size != 0) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "data must not be null when data_size is nonzero");
+        }
+        RHI::CommandEncoder *pointer = nullptr;
+        const SturdyResult resolved = resolve_encoder(encoder, &pointer);
+        if (resolved != STURDY_OK) {
+            return resolved;
+        }
+        pointer->set_ray_tracing_push_constants(static_cast<RHI::ShaderStage>(stages), offset, std::span<const std::byte>{static_cast<const std::byte *>(data), data_size});
+        return STURDY_OK;
+    });
+}
+
 SturdyResult STURDY_ABI_CALL sturdy_rhi_command_encoder_trace_rays(SturdyCommandEncoder encoder,
                                                                     const SturdyTraceRaysDesc *desc) {
     return guarded([&]() -> SturdyResult {

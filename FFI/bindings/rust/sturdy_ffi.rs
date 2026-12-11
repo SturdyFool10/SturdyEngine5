@@ -9,7 +9,7 @@
 use core::ffi::{c_char, c_void};
 
 pub const ABI_VERSION_MAJOR: u32 = 0;
-pub const ABI_VERSION_MINOR: u32 = 54;
+pub const ABI_VERSION_MINOR: u32 = 55;
 
 /// Matches `RHI::AccelerationStructureCopyMode`.
 pub type SturdyAccelerationStructureCopyMode = i32;
@@ -479,6 +479,10 @@ pub type SturdyFrameCodec = i32;
 pub const STURDY_FRAME_LENGTH_DELIMITED: SturdyFrameCodec = 0;
 pub const STURDY_FRAME_LINES: SturdyFrameCodec = 1;
 
+pub type SturdyFrameGraphStage = i32;
+pub const STURDY_FRAME_GRAPH_STAGE_SCENE: SturdyFrameGraphStage = 0;
+pub const STURDY_FRAME_GRAPH_STAGE_POST: SturdyFrameGraphStage = 1;
+
 pub type SturdyFrameMode = i32;
 pub const STURDY_FRAME_MODE_CONTINUOUS: SturdyFrameMode = 0;
 pub const STURDY_FRAME_MODE_ON_DEMAND: SturdyFrameMode = 1;
@@ -897,6 +901,67 @@ pub const STURDY_MOUSE_ORIGIN_HARDWARE: SturdyMouseOrigin = 0;
 pub const STURDY_MOUSE_ORIGIN_TOUCH: SturdyMouseOrigin = 1;
 pub const STURDY_MOUSE_ORIGIN_PEN: SturdyMouseOrigin = 2;
 
+pub type SturdyNodeFailurePolicy = i32;
+pub const STURDY_NODE_FAILURE_FAIL_EXECUTION: SturdyNodeFailurePolicy = 0;
+pub const STURDY_NODE_FAILURE_SKIP_NODE: SturdyNodeFailurePolicy = 1;
+pub const STURDY_NODE_FAILURE_OPTIONAL_EFFECT: SturdyNodeFailurePolicy = 2;
+
+pub type SturdyNodeKind = i32;
+pub const STURDY_NODE_KIND_GRAPHICS: SturdyNodeKind = 0;
+pub const STURDY_NODE_KIND_COMPUTE: SturdyNodeKind = 1;
+pub const STURDY_NODE_KIND_TRANSFER: SturdyNodeKind = 2;
+pub const STURDY_NODE_KIND_RAY_TRACING: SturdyNodeKind = 3;
+pub const STURDY_NODE_KIND_CPU: SturdyNodeKind = 4;
+
+pub type SturdyNodeLifetime = i32;
+pub const STURDY_NODE_LIFETIME_TRANSIENT: SturdyNodeLifetime = 0;
+pub const STURDY_NODE_LIFETIME_PERSISTENT: SturdyNodeLifetime = 1;
+
+pub type SturdyNodeMissingShaderPolicy = i32;
+pub const STURDY_NODE_MISSING_SHADER_SKIP: SturdyNodeMissingShaderPolicy = 0;
+pub const STURDY_NODE_MISSING_SHADER_USE_FALLBACK: SturdyNodeMissingShaderPolicy = 1;
+pub const STURDY_NODE_MISSING_SHADER_USE_PREVIOUS: SturdyNodeMissingShaderPolicy = 2;
+pub const STURDY_NODE_MISSING_SHADER_PRESERVE_OUTPUT: SturdyNodeMissingShaderPolicy = 3;
+pub const STURDY_NODE_MISSING_SHADER_CLEAR_OUTPUT: SturdyNodeMissingShaderPolicy = 4;
+pub const STURDY_NODE_MISSING_SHADER_DEFER: SturdyNodeMissingShaderPolicy = 5;
+
+/// How a node touches a resource through a pin; the engine maps each to the pipeline stage, access and layout it needs.
+pub type SturdyNodePinAccess = i32;
+pub const STURDY_NODE_ACCESS_SAMPLED_READ: SturdyNodePinAccess = 0;
+pub const STURDY_NODE_ACCESS_STORAGE_READ: SturdyNodePinAccess = 1;
+pub const STURDY_NODE_ACCESS_STORAGE_WRITE: SturdyNodePinAccess = 2;
+pub const STURDY_NODE_ACCESS_STORAGE_READ_WRITE: SturdyNodePinAccess = 3;
+pub const STURDY_NODE_ACCESS_COLOR_ATTACHMENT_WRITE: SturdyNodePinAccess = 4;
+pub const STURDY_NODE_ACCESS_DEPTH_ATTACHMENT_WRITE: SturdyNodePinAccess = 5;
+pub const STURDY_NODE_ACCESS_DEPTH_ATTACHMENT_READ: SturdyNodePinAccess = 6;
+pub const STURDY_NODE_ACCESS_TRANSFER_READ: SturdyNodePinAccess = 7;
+pub const STURDY_NODE_ACCESS_TRANSFER_WRITE: SturdyNodePinAccess = 8;
+pub const STURDY_NODE_ACCESS_INDIRECT_READ: SturdyNodePinAccess = 9;
+pub const STURDY_NODE_ACCESS_VERTEX_INDEX_READ: SturdyNodePinAccess = 10;
+pub const STURDY_NODE_ACCESS_UNIFORM_READ: SturdyNodePinAccess = 11;
+pub const STURDY_NODE_ACCESS_ACCELERATION_STRUCTURE_READ: SturdyNodePinAccess = 12;
+pub const STURDY_NODE_ACCESS_ACCELERATION_STRUCTURE_BUILD: SturdyNodePinAccess = 13;
+pub const STURDY_NODE_ACCESS_PRESENT: SturdyNodePinAccess = 14;
+pub const STURDY_NODE_ACCESS_HOST_READ: SturdyNodePinAccess = 15;
+pub const STURDY_NODE_ACCESS_TOKEN: SturdyNodePinAccess = 16;
+
+pub type SturdyNodePinDirection = i32;
+pub const STURDY_NODE_PIN_INPUT: SturdyNodePinDirection = 0;
+pub const STURDY_NODE_PIN_OUTPUT: SturdyNodePinDirection = 1;
+
+pub type SturdyNodeQueue = i32;
+pub const STURDY_NODE_QUEUE_ANY: SturdyNodeQueue = 0;
+pub const STURDY_NODE_QUEUE_GRAPHICS: SturdyNodeQueue = 1;
+pub const STURDY_NODE_QUEUE_COMPUTE: SturdyNodeQueue = 2;
+pub const STURDY_NODE_QUEUE_ASYNC_COMPUTE: SturdyNodeQueue = 3;
+pub const STURDY_NODE_QUEUE_TRANSFER: SturdyNodeQueue = 4;
+
+pub type SturdyNodeResourceKind = i32;
+pub const STURDY_NODE_RESOURCE_TEXTURE: SturdyNodeResourceKind = 0;
+pub const STURDY_NODE_RESOURCE_BUFFER: SturdyNodeResourceKind = 1;
+pub const STURDY_NODE_RESOURCE_ACCELERATION_STRUCTURE: SturdyNodeResourceKind = 2;
+pub const STURDY_NODE_RESOURCE_VALUE: SturdyNodeResourceKind = 3;
+
 /// Element type for `sturdy_par_sort`.
 pub type SturdyNumericType = i32;
 pub const STURDY_NUMERIC_F32: SturdyNumericType = 0;
@@ -1046,6 +1111,12 @@ pub const STURDY_RENDER_FEATURE_FRAME_TIMINGS: SturdyRenderFeature = 6;
 pub const STURDY_RENDER_FEATURE_DEBUG_OVERLAY: SturdyRenderFeature = 6;
 pub const STURDY_RENDER_FEATURE_RESTIR_GI: SturdyRenderFeature = 7;
 pub const STURDY_RENDER_FEATURE_MOTION_BLUR: SturdyRenderFeature = 8;
+
+pub type SturdyRenderGraphOutcome = i32;
+pub const STURDY_RENDER_GRAPH_OUTCOME_COMPLETE: SturdyRenderGraphOutcome = 0;
+pub const STURDY_RENDER_GRAPH_OUTCOME_FAILED: SturdyRenderGraphOutcome = 1;
+pub const STURDY_RENDER_GRAPH_OUTCOME_CANCELLED: SturdyRenderGraphOutcome = 2;
+pub const STURDY_RENDER_GRAPH_OUTCOME_TIMED_OUT: SturdyRenderGraphOutcome = 3;
 
 pub type SturdyRenderTargetAddressMode = i32;
 pub const STURDY_RENDER_TARGET_ADDRESS_CLAMP_TO_EDGE: SturdyRenderTargetAddressMode = 0;
@@ -1709,6 +1780,21 @@ pub type SturdyHttpHandlerFn = unsafe extern "C" fn(*mut c_void, *const SturdyHt
 
 /// Invoked once per log message after registration via `sturdy_log_add_sink`.
 pub type SturdyLogCallback = unsafe extern "C" fn(i32, *const c_char, u64, *mut c_void);
+
+/// Records into a compute pass (`pass` valid) or, for `raw_encoder`, onto the command encoder with no pass open (`pass` is zero): the form for acceleration structure builds, copies and ray tracing.
+pub type SturdyNodeComputeRecordCallback = unsafe extern "C" fn(SturdyNodeRecord, SturdyCommandEncoder, SturdyComputePassEncoder, *mut c_void) -> i32;
+
+/// Declares the node: pins, kind and requirements. `config` holds the node's current properties.
+pub type SturdyNodeDescribeCallback = unsafe extern "C" fn(SturdyNodeDecl, SturdyNodeConfig, *mut c_void);
+
+/// Declares the node's passes for one execution. Return `STURDY_OK`; anything else fails the node (the execution fails or skips it per its failure policy).
+pub type SturdyNodeExecuteCallback = unsafe extern "C" fn(SturdyNodeContext, *mut c_void) -> i32;
+
+/// Records into the render pass. Set the viewport, scissor, pipeline and draws with the `sturdy_rhi_render_pass_*` functions.
+pub type SturdyNodeRenderRecordCallback = unsafe extern "C" fn(SturdyNodeRecord, SturdyRenderPassEncoder, *mut c_void) -> i32;
+
+/// Called once with a `user` pointer when the engine will never use it again, on whichever thread drops the last reference. This is how a language with a garbage collector or managed closures knows when to unpin and free what it handed over.
+pub type SturdyNodeUserRelease = unsafe extern "C" fn(*mut c_void);
 
 /// Body of `sturdy_par_for_chunks`: called with consecutive `[begin, end)` ranges.
 pub type SturdyParChunkFn = unsafe extern "C" fn(*mut c_void, u64, u64);
@@ -6340,6 +6426,21 @@ impl Default for SturdyMat4 {
 const _: () = assert!(core::mem::size_of::<SturdyMat4>() == 64 && core::mem::align_of::<SturdyMat4>() == 4);
 const _: () = assert!(core::mem::offset_of!(SturdyMat4, m) == 0);
 
+/// A block of device memory that placed textures share (aliasing). See `sturdy_rhi_create_memory_heap`.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyMemoryHeap {
+    pub id: u64,
+}
+impl Default for SturdyMemoryHeap {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyMemoryHeap>() == 8 && core::mem::align_of::<SturdyMemoryHeap>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyMemoryHeap, id) == 0);
+
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct SturdyMessageBoxOptions {
@@ -6486,6 +6587,332 @@ const _: () = assert!(core::mem::offset_of!(SturdyNativeScriptDesc, instance) ==
 const _: () = assert!(core::mem::offset_of!(SturdyNativeScriptDesc, after) == 104);
 const _: () = assert!(core::mem::offset_of!(SturdyNativeScriptDesc, after_count) == 112);
 const _: () = assert!(core::mem::offset_of!(SturdyNativeScriptDesc, contributes_scene) == 116);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyNodeBuffer {
+    pub index: u32,
+}
+impl Default for SturdyNodeBuffer {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyNodeBuffer>() == 4 && core::mem::align_of::<SturdyNodeBuffer>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeBuffer, index) == 0);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyNodeBufferAccess {
+    pub buffer: SturdyNodeBuffer,
+    pub stages: u64,
+    pub access: u64,
+    pub offset: u64,
+    pub size: u64,
+    pub read: u8,
+    pub write: u8,
+}
+impl Default for SturdyNodeBufferAccess {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyNodeBufferAccess>() == 48 && core::mem::align_of::<SturdyNodeBufferAccess>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeBufferAccess, buffer) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeBufferAccess, stages) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeBufferAccess, access) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeBufferAccess, offset) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeBufferAccess, size) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeBufferAccess, read) == 40);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeBufferAccess, write) == 41);
+
+/// A graph texture / buffer a node's passes refer to, as returned by `sturdy_node_pin_texture` / `_buffer`. Not an RHI handle: resolve it inside a record callback.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyNodeTexture {
+    pub index: u32,
+}
+impl Default for SturdyNodeTexture {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyNodeTexture>() == 4 && core::mem::align_of::<SturdyNodeTexture>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeTexture, index) == 0);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyNodeColorAttachment {
+    pub texture: SturdyNodeTexture,
+    pub load_op: i32,
+    pub store_op: i32,
+    pub clear_color: [f32; 4],
+}
+impl Default for SturdyNodeColorAttachment {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyNodeColorAttachment>() == 28 && core::mem::align_of::<SturdyNodeColorAttachment>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeColorAttachment, texture) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeColorAttachment, load_op) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeColorAttachment, store_op) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeColorAttachment, clear_color) == 12);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyNodeComputePassDesc {
+    pub struct_size: u32,
+    pub label: *const c_char,
+    pub sampled_textures: *const SturdyNodeTexture,
+    pub sampled_texture_count: u32,
+    pub storage_textures: *const SturdyNodeStorageTextureAccess,
+    pub storage_texture_count: u32,
+    pub buffers: *const SturdyNodeBufferAccess,
+    pub buffer_count: u32,
+    pub raw_encoder: u8,
+    pub side_effect: u8,
+}
+impl Default for SturdyNodeComputePassDesc {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyNodeComputePassDesc>() == 64 && core::mem::align_of::<SturdyNodeComputePassDesc>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeComputePassDesc, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeComputePassDesc, label) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeComputePassDesc, sampled_textures) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeComputePassDesc, sampled_texture_count) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeComputePassDesc, storage_textures) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeComputePassDesc, storage_texture_count) == 40);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeComputePassDesc, buffers) == 48);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeComputePassDesc, buffer_count) == 56);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeComputePassDesc, raw_encoder) == 60);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeComputePassDesc, side_effect) == 61);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyNodeConfig {
+    pub token: u64,
+}
+impl Default for SturdyNodeConfig {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyNodeConfig>() == 8 && core::mem::align_of::<SturdyNodeConfig>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeConfig, token) == 0);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyNodeContext {
+    pub token: u64,
+}
+impl Default for SturdyNodeContext {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyNodeContext>() == 8 && core::mem::align_of::<SturdyNodeContext>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeContext, token) == 0);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyNodeDecl {
+    pub token: u64,
+}
+impl Default for SturdyNodeDecl {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyNodeDecl>() == 8 && core::mem::align_of::<SturdyNodeDecl>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeDecl, token) == 0);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyNodeDepthAttachment {
+    pub texture: SturdyNodeTexture,
+    pub load_op: i32,
+    pub store_op: i32,
+    pub clear_depth: f32,
+    pub clear_stencil: u32,
+}
+impl Default for SturdyNodeDepthAttachment {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyNodeDepthAttachment>() == 20 && core::mem::align_of::<SturdyNodeDepthAttachment>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeDepthAttachment, texture) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeDepthAttachment, load_op) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeDepthAttachment, store_op) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeDepthAttachment, clear_depth) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeDepthAttachment, clear_stencil) == 16);
+
+/// A pin. Set `struct_size` and zero the rest, then fill in what applies.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyNodePinDesc {
+    pub struct_size: u32,
+    pub name: *const c_char,
+    pub direction: i32,
+    pub r#type: *const c_char,
+    pub access: i32,
+    pub optional: u8,
+    pub multi: u8,
+    pub exported: u8,
+    pub semantic: *const c_char,
+    pub in_place_of: *const c_char,
+    pub resource_kind: i32,
+    pub format: i32,
+    pub width: u32,
+    pub height: u32,
+    pub depth_or_layers: u32,
+    pub mip_levels: u32,
+    pub texture_usage: u32,
+    pub buffer_size: u64,
+    pub buffer_usage: u32,
+    pub top_level: u8,
+    pub lifetime: i32,
+    pub alias_forbidden: u8,
+    pub late_bound: u8,
+    pub history_depth: u32,
+}
+impl Default for SturdyNodePinDesc {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyNodePinDesc>() == 120 && core::mem::align_of::<SturdyNodePinDesc>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyNodePinDesc, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyNodePinDesc, name) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyNodePinDesc, direction) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyNodePinDesc, r#type) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyNodePinDesc, access) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyNodePinDesc, optional) == 36);
+const _: () = assert!(core::mem::offset_of!(SturdyNodePinDesc, multi) == 37);
+const _: () = assert!(core::mem::offset_of!(SturdyNodePinDesc, exported) == 38);
+const _: () = assert!(core::mem::offset_of!(SturdyNodePinDesc, semantic) == 40);
+const _: () = assert!(core::mem::offset_of!(SturdyNodePinDesc, in_place_of) == 48);
+const _: () = assert!(core::mem::offset_of!(SturdyNodePinDesc, resource_kind) == 56);
+const _: () = assert!(core::mem::offset_of!(SturdyNodePinDesc, format) == 60);
+const _: () = assert!(core::mem::offset_of!(SturdyNodePinDesc, width) == 64);
+const _: () = assert!(core::mem::offset_of!(SturdyNodePinDesc, height) == 68);
+const _: () = assert!(core::mem::offset_of!(SturdyNodePinDesc, depth_or_layers) == 72);
+const _: () = assert!(core::mem::offset_of!(SturdyNodePinDesc, mip_levels) == 76);
+const _: () = assert!(core::mem::offset_of!(SturdyNodePinDesc, texture_usage) == 80);
+const _: () = assert!(core::mem::offset_of!(SturdyNodePinDesc, buffer_size) == 88);
+const _: () = assert!(core::mem::offset_of!(SturdyNodePinDesc, buffer_usage) == 96);
+const _: () = assert!(core::mem::offset_of!(SturdyNodePinDesc, top_level) == 100);
+const _: () = assert!(core::mem::offset_of!(SturdyNodePinDesc, lifetime) == 104);
+const _: () = assert!(core::mem::offset_of!(SturdyNodePinDesc, alias_forbidden) == 108);
+const _: () = assert!(core::mem::offset_of!(SturdyNodePinDesc, late_bound) == 109);
+const _: () = assert!(core::mem::offset_of!(SturdyNodePinDesc, history_depth) == 112);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyNodeRecord {
+    pub token: u64,
+}
+impl Default for SturdyNodeRecord {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyNodeRecord>() == 8 && core::mem::align_of::<SturdyNodeRecord>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeRecord, token) == 0);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyNodeRenderPassDesc {
+    pub struct_size: u32,
+    pub label: *const c_char,
+    pub color_attachments: *const SturdyNodeColorAttachment,
+    pub color_attachment_count: u32,
+    pub depth_attachment: *const SturdyNodeDepthAttachment,
+    pub sampled_textures: *const SturdyNodeTexture,
+    pub sampled_texture_count: u32,
+    pub buffers: *const SturdyNodeBufferAccess,
+    pub buffer_count: u32,
+    pub render_area_x: i32,
+    pub render_area_y: i32,
+    pub render_area_width: u32,
+    pub render_area_height: u32,
+}
+impl Default for SturdyNodeRenderPassDesc {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyNodeRenderPassDesc>() == 88 && core::mem::align_of::<SturdyNodeRenderPassDesc>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeRenderPassDesc, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeRenderPassDesc, label) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeRenderPassDesc, color_attachments) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeRenderPassDesc, color_attachment_count) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeRenderPassDesc, depth_attachment) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeRenderPassDesc, sampled_textures) == 40);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeRenderPassDesc, sampled_texture_count) == 48);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeRenderPassDesc, buffers) == 56);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeRenderPassDesc, buffer_count) == 64);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeRenderPassDesc, render_area_x) == 68);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeRenderPassDesc, render_area_y) == 72);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeRenderPassDesc, render_area_width) == 76);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeRenderPassDesc, render_area_height) == 80);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyNodeStorageTextureAccess {
+    pub texture: SturdyNodeTexture,
+    pub read: u8,
+    pub write: u8,
+}
+impl Default for SturdyNodeStorageTextureAccess {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyNodeStorageTextureAccess>() == 8 && core::mem::align_of::<SturdyNodeStorageTextureAccess>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeStorageTextureAccess, texture) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeStorageTextureAccess, read) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeStorageTextureAccess, write) == 5);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyNodeTypeDesc {
+    pub struct_size: u32,
+    pub name: *const c_char,
+    pub describe: Option<SturdyNodeDescribeCallback>,
+    pub execute: Option<SturdyNodeExecuteCallback>,
+    pub user: *mut c_void,
+    pub release: Option<SturdyNodeUserRelease>,
+}
+impl Default for SturdyNodeTypeDesc {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyNodeTypeDesc>() == 48 && core::mem::align_of::<SturdyNodeTypeDesc>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeTypeDesc, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeTypeDesc, name) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeTypeDesc, describe) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeTypeDesc, execute) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeTypeDesc, user) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyNodeTypeDesc, release) == 40);
 
 /// The result of `sturdy_par_reduce`: the field matching the element type (f32 and f64 use `f64`, i32 and i64 use `i64`, u32 and u64 use `u64`; 32-bit sums are accumulated in 64 bits).
 #[repr(C)]
@@ -8340,6 +8767,103 @@ impl Default for SturdyRenderBundleEncoder {
 }
 const _: () = assert!(core::mem::size_of::<SturdyRenderBundleEncoder>() == 8 && core::mem::align_of::<SturdyRenderBundleEncoder>() == 8);
 const _: () = assert!(core::mem::offset_of!(SturdyRenderBundleEncoder, token) == 0);
+
+/// A standalone node render graph. Owned: lives until `sturdy_render_graph_release`.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyRenderGraph {
+    pub token: u64,
+}
+impl Default for SturdyRenderGraph {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyRenderGraph>() == 8 && core::mem::align_of::<SturdyRenderGraph>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyRenderGraph, token) == 0);
+
+/// A connection between two pins of a standalone graph.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyRenderGraphEdge {
+    pub index: u32,
+    pub generation: u32,
+}
+impl Default for SturdyRenderGraphEdge {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyRenderGraphEdge>() == 8 && core::mem::align_of::<SturdyRenderGraphEdge>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyRenderGraphEdge, index) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyRenderGraphEdge, generation) == 4);
+
+/// A node of a standalone graph. Stale ids (a removed node) are rejected, never reused for another node.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyRenderGraphNode {
+    pub index: u32,
+    pub generation: u32,
+}
+impl Default for SturdyRenderGraphNode {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyRenderGraphNode>() == 8 && core::mem::align_of::<SturdyRenderGraphNode>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyRenderGraphNode, index) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyRenderGraphNode, generation) == 4);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyRenderGraphOptions {
+    pub struct_size: u32,
+    pub placed_aliasing: u8,
+    pub gpu_timestamps: u8,
+    pub max_in_flight: u32,
+}
+impl Default for SturdyRenderGraphOptions {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyRenderGraphOptions>() == 12 && core::mem::align_of::<SturdyRenderGraphOptions>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyRenderGraphOptions, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyRenderGraphOptions, placed_aliasing) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyRenderGraphOptions, gpu_timestamps) == 5);
+const _: () = assert!(core::mem::offset_of!(SturdyRenderGraphOptions, max_in_flight) == 8);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyRenderGraphResult {
+    pub struct_size: u32,
+    pub outcome: i32,
+    pub scheduled_nodes: u32,
+    pub error_count: u32,
+    pub warning_count: u32,
+    pub queue_segments: u32,
+    pub placed_heaps: u32,
+    pub placed_textures: u32,
+}
+impl Default for SturdyRenderGraphResult {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyRenderGraphResult>() == 32 && core::mem::align_of::<SturdyRenderGraphResult>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyRenderGraphResult, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyRenderGraphResult, outcome) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyRenderGraphResult, scheduled_nodes) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyRenderGraphResult, error_count) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyRenderGraphResult, warning_count) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyRenderGraphResult, queue_segments) == 20);
+const _: () = assert!(core::mem::offset_of!(SturdyRenderGraphResult, placed_heaps) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyRenderGraphResult, placed_textures) == 28);
 
 /// What frame rendering has done since startup. The frame callback keeps running when a frame fails, so an app that just switched device compares two snapshots (or watches `consecutive_failures`) to learn that nothing is being drawn, and rolls back.
 #[repr(C)]
@@ -11307,6 +11831,57 @@ const _: () = assert!(core::mem::offset_of!(SturdyWindowSnapshot, mouse_locked) 
 const _: () = assert!(core::mem::offset_of!(SturdyWindowSnapshot, focused) == 45);
 const _: () = assert!(core::mem::offset_of!(SturdyWindowSnapshot, reserved_tail) == 46);
 
+/// What a ray found: the panel's entity, the position on its UI in the UI's pixels, and the distance along the ray (in units of the direction's length).
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyWorldUiHit {
+    pub entity: SturdyEntity,
+    pub pixel_x: f32,
+    pub pixel_y: f32,
+    pub distance: f32,
+}
+impl Default for SturdyWorldUiHit {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyWorldUiHit>() == 20 && core::mem::align_of::<SturdyWorldUiHit>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyWorldUiHit, entity) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyWorldUiHit, pixel_x) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyWorldUiHit, pixel_y) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyWorldUiHit, distance) == 16);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyWorldUiPanel {
+    pub struct_size: u32,
+    pub width: f32,
+    pub height: f32,
+    pub opacity: f32,
+    pub brightness: f32,
+    pub curvature: f32,
+    pub double_sided: u8,
+    pub visible: u8,
+    pub interactive: u8,
+}
+impl Default for SturdyWorldUiPanel {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyWorldUiPanel>() == 28 && core::mem::align_of::<SturdyWorldUiPanel>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyWorldUiPanel, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyWorldUiPanel, width) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyWorldUiPanel, height) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyWorldUiPanel, opacity) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyWorldUiPanel, brightness) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyWorldUiPanel, curvature) == 20);
+const _: () = assert!(core::mem::offset_of!(SturdyWorldUiPanel, double_sided) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyWorldUiPanel, visible) == 25);
+const _: () = assert!(core::mem::offset_of!(SturdyWorldUiPanel, interactive) == 26);
+
 unsafe extern "C" {
     /// Major component of the ABI version this library implements.
     pub fn sturdy_abi_version_major() -> u32;
@@ -12104,6 +12679,39 @@ unsafe extern "C" {
     pub fn sturdy_file_write_at(file: SturdyAsyncObject, offset: u64, data: *const u8, size: u64, out_op: *mut SturdyAsyncOp) -> i32;
     /// Points the camera at a world-space target, keeping `+Y` as up.
     pub fn sturdy_frame_camera_look_at(frame: SturdyFrame, x: f32, y: f32, z: f32) -> i32;
+    /// Connects `from_pin` of one node to `to_pin` of another in the same stage (an input takes one connection: disconnect it first).
+    pub fn sturdy_frame_graph_connect(engine: SturdyEngine, from_node: *const c_char, from_pin: *const c_char, to_node: *const c_char, to_pin: *const c_char) -> i32;
+    /// `{installed, scene: <graph >, post: <graph >}`, each graph as in `sturdy_render_graph_describe_json` plus a `stage` field.
+    pub fn sturdy_frame_graph_describe_json(engine: SturdyEngine, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    /// Cuts whatever feeds an input pin.
+    pub fn sturdy_frame_graph_disconnect_input(engine: SturdyEngine, node: *const c_char, pin: *const c_char) -> i32;
+    /// Adds a node named `name` of `type` (a registered type) to `stage`, right after `anchor` (a feature or node name) in the order the stage's nodes run.
+    pub fn sturdy_frame_graph_insert_after(engine: SturdyEngine, anchor: *const c_char, stage: i32, r#type: *const c_char, name: *const c_char) -> i32;
+    /// Builds the default frame graph from the renderer's feature pipeline and makes the renderer run its frames through it.
+    pub fn sturdy_frame_graph_install(engine: SturdyEngine) -> i32;
+    /// Whether the engine's frames run through the node graph (`engine. <feature >` nodes) rather than the flat feature list. Both produce the same frame.
+    pub fn sturdy_frame_graph_installed(engine: SturdyEngine, out_installed: *mut u8) -> i32;
+    /// The node type names available to `sturdy_frame_graph_insert_after`, as a JSON array of strings: the `engine. <feature >` types, `ui.layer`, `ui.world_panel`, `feature.run`, and every type registered with `sturdy_frame_graph_register_node_type`.
+    pub fn sturdy_frame_graph_node_types_json(engine: SturdyEngine, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    /// Throws away your edits and rebuilds the default graph.
+    pub fn sturdy_frame_graph_rebuild(engine: SturdyEngine) -> i32;
+    /// Registers a node type written in your language (see "node types written in your language") for use in the frame graph. The engine adds the `sequence_in` / `sequence_out` pins to its nodes after your describe callback when it did not declare them.
+    pub fn sturdy_frame_graph_register_node_type(engine: SturdyEngine, desc: *const SturdyNodeTypeDesc) -> i32;
+    /// Removes a feature's node (`"bloom"` removes `engine.bloom`); what read its outputs is fed by whatever fed it.
+    pub fn sturdy_frame_graph_remove_feature(engine: SturdyEngine, feature: *const c_char) -> i32;
+    /// Removes any node of either stage by name; what read its outputs is reconnected to what fed the input of the same semantic.
+    pub fn sturdy_frame_graph_remove_node(engine: SturdyEngine, node: *const c_char) -> i32;
+    /// Replaces a frame feature's implementation with the callbacks in `desc` (`feature` is the pipeline's feature name, e.g. "bloom" or "tone_mapping"; its node becomes your type and keeps the connections to pins that still exist). The pins your type declares with the feature's `semantic` names are how it reads and writes the frame's textures. `desc->name` is ignored.
+    pub fn sturdy_frame_graph_replace_feature(engine: SturdyEngine, feature: *const c_char, desc: *const SturdyNodeTypeDesc) -> i32;
+    /// Edits a node's settings. `node` is a feature name or any node's name in either stage; `STURDY_ERROR_NOT_AVAILABLE` when there is none.
+    pub fn sturdy_frame_graph_set_property_bool(engine: SturdyEngine, node: *const c_char, key: *const c_char, value: u8) -> i32;
+    pub fn sturdy_frame_graph_set_property_double(engine: SturdyEngine, node: *const c_char, key: *const c_char, value: f64) -> i32;
+    pub fn sturdy_frame_graph_set_property_int(engine: SturdyEngine, node: *const c_char, key: *const c_char, value: i64) -> i32;
+    pub fn sturdy_frame_graph_set_property_string(engine: SturdyEngine, node: *const c_char, key: *const c_char, value: *const c_char) -> i32;
+    /// Adds nodes for features that joined the pipeline since the graph was built; your edits are left alone.
+    pub fn sturdy_frame_graph_sync_features(engine: SturdyEngine) -> i32;
+    /// Gives the frame back to the flat feature list.
+    pub fn sturdy_frame_graph_uninstall(engine: SturdyEngine) -> i32;
     /// Sets uniform ambient radiance and the scene exposure multiplier.
     pub fn sturdy_frame_set_ambient_light(frame: SturdyFrame, red: f32, green: f32, blue: f32, exposure: f32) -> i32;
     /// Replaces the ambient-occlusion stage's settings for the frame being built.
@@ -12505,6 +13113,48 @@ unsafe extern "C" {
     pub fn sturdy_native_webgpu(engine: SturdyEngine, out_handles: *mut SturdyWebGpuHandles) -> i32;
     /// Sets the number of network reactor threads. `out_applied` says whether it took effect (false once the reactor is running).
     pub fn sturdy_network_reactor_configure(threads: u32, out_applied: *mut u8) -> i32;
+    /// A blit (scales and converts format). Needs a graphics node.
+    pub fn sturdy_node_add_blit_pass(context: SturdyNodeContext, label: *const c_char, source: SturdyNodeTexture, destination: SturdyNodeTexture, linear_filter: u8) -> i32;
+    /// Declares a compute pass. The pass records later, after the execute callback has returned, so `user` is kept by the engine until the pass can no longer run; `release` (may be null) is then called with it. If this function fails, `release` is not called and `user` stays yours.
+    pub fn sturdy_node_add_compute_pass(context: SturdyNodeContext, desc: *const SturdyNodeComputePassDesc, record: Option<SturdyNodeComputeRecordCallback>, user: *mut c_void, release: Option<SturdyNodeUserRelease>) -> i32;
+    /// A texture copy between two textures of the same format and size.
+    pub fn sturdy_node_add_copy_pass(context: SturdyNodeContext, label: *const c_char, source: SturdyNodeTexture, destination: SturdyNodeTexture) -> i32;
+    /// Declares a render pass; `user` and `release` as for `sturdy_node_add_compute_pass`.
+    pub fn sturdy_node_add_render_pass(context: SturdyNodeContext, desc: *const SturdyNodeRenderPassDesc, record: Option<SturdyNodeRenderRecordCallback>, user: *mut c_void, release: Option<SturdyNodeUserRelease>) -> i32;
+    pub fn sturdy_node_config_bool(config: SturdyNodeConfig, key: *const c_char, fallback: u8, out_value: *mut u8) -> i32;
+    pub fn sturdy_node_config_double(config: SturdyNodeConfig, key: *const c_char, fallback: f64, out_value: *mut f64) -> i32;
+    /// A number list property; writes up to `capacity` values and reports how many there are in `out_count` (0 when not set).
+    pub fn sturdy_node_config_doubles(config: SturdyNodeConfig, key: *const c_char, out_values: *mut f64, capacity: u64, out_count: *mut u64) -> i32;
+    pub fn sturdy_node_config_has(config: SturdyNodeConfig, key: *const c_char, out_has: *mut u8) -> i32;
+    pub fn sturdy_node_config_int(config: SturdyNodeConfig, key: *const c_char, fallback: i64, out_value: *mut i64) -> i32;
+    /// The empty string when the property is not a string or not set.
+    pub fn sturdy_node_config_string(config: SturdyNodeConfig, key: *const c_char, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    pub fn sturdy_node_context_config(context: SturdyNodeContext, out_config: *mut SturdyNodeConfig) -> i32;
+    pub fn sturdy_node_context_execution_index(context: SturdyNodeContext, out_index: *mut u64) -> i32;
+    pub fn sturdy_node_context_frame_index(context: SturdyNodeContext, out_index: *mut u64) -> i32;
+    /// The node's path in the graph (nodes of subgraphs are "outer/inner").
+    pub fn sturdy_node_context_path(context: SturdyNodeContext, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    pub fn sturdy_node_decl_add_pin(decl: SturdyNodeDecl, pin: *const SturdyNodePinDesc) -> i32;
+    /// A backend capability the node needs ("ray_tracing", "ray_query", "ray_tracing_pipeline", "acceleration_structures", ...); a device without it invalidates the node.
+    pub fn sturdy_node_decl_add_required_feature(decl: SturdyNodeDecl, feature: *const c_char) -> i32;
+    /// Declares the `sequence_in` / `sequence_out` ordering pins. A node placed in the engine's frame graph (`sturdy_frame_graph_insert_after`) needs them, so its place in the order the frame's nodes run in is explicit; a node that replaces a frame feature keeps the feature's own. Harmless in a standalone graph.
+    pub fn sturdy_node_decl_add_sequence_pins(decl: SturdyNodeDecl) -> i32;
+    pub fn sturdy_node_decl_set_failure_policy(decl: SturdyNodeDecl, policy: i32) -> i32;
+    pub fn sturdy_node_decl_set_kind(decl: SturdyNodeDecl, kind: i32) -> i32;
+    pub fn sturdy_node_decl_set_missing_shader_policy(decl: SturdyNodeDecl, policy: i32) -> i32;
+    /// `required`: the queue must be honoured or compilation reports an error (otherwise it is a preference).
+    pub fn sturdy_node_decl_set_queue(decl: SturdyNodeDecl, queue: i32, required: u8) -> i32;
+    /// Keeps the node alive even when nothing reads its outputs (a readback, a debug draw).
+    pub fn sturdy_node_decl_set_side_effect(decl: SturdyNodeDecl, side_effect: u8) -> i32;
+    pub fn sturdy_node_pin_buffer(context: SturdyNodeContext, pin: *const c_char, out_buffer: *mut SturdyNodeBuffer) -> i32;
+    pub fn sturdy_node_pin_connected(context: SturdyNodeContext, pin: *const c_char, out_connected: *mut u8) -> i32;
+    /// The graph texture / buffer behind a pin (`STURDY_ERROR_NOT_AVAILABLE` when the pin is not connected or is not backed by one).
+    pub fn sturdy_node_pin_texture(context: SturdyNodeContext, pin: *const c_char, out_texture: *mut SturdyNodeTexture) -> i32;
+    /// Hands a bind group you created for this pass (a frame-transient one) to the engine, which destroys it when the GPU has finished the execution.
+    pub fn sturdy_node_record_adopt_bind_group(record: SturdyNodeRecord, bind_group: SturdyBindGroup) -> i32;
+    pub fn sturdy_node_record_buffer(record: SturdyNodeRecord, buffer: SturdyNodeBuffer, out_buffer: *mut SturdyBuffer) -> i32;
+    /// The RHI texture and its default view behind a graph texture, in the layout the pass declared. Usable with every `sturdy_rhi_*` function.
+    pub fn sturdy_node_record_texture(record: SturdyNodeRecord, texture: SturdyNodeTexture, out_texture: *mut SturdyTexture, out_view: *mut SturdyTextureView) -> i32;
     /// A wake-up signal with at most one stored permit. Object "notify".
     pub fn sturdy_notify_create(out_notify: *mut SturdyAsyncObject) -> i32;
     /// Finishes when notified; a `sturdy_notify_one` that happened earlier with nobody waiting is consumed first.
@@ -12940,6 +13590,56 @@ unsafe extern "C" {
     /// Creates a texture asset directly from raw RGBA8 pixels — for a procedurally generated texture, as opposed to `sturdy_render_load_texture`/`sturdy_render_load_texture_from_memory`, which decode an encoded image format.
     pub fn sturdy_render_create_texture(engine: SturdyEngine, desc: *const SturdyRenderTextureDesc, out_texture: *mut SturdyAsset) -> i32;
     pub fn sturdy_render_get_transform(engine: SturdyEngine, entity: SturdyEntity, out_matrix: *mut f32) -> i32;
+    /// Adds a node of `type` named `name` (names are unique in a graph). Configure it with the `sturdy_render_graph_set_property_*` setters.
+    pub fn sturdy_render_graph_add_node(graph: SturdyRenderGraph, r#type: *const c_char, name: *const c_char, out_node: *mut SturdyRenderGraphNode) -> i32;
+    /// Connects an output pin to an input pin, validating that both exist, point the right way, have compatible types and that the input is free. A `temporal_frames` of N > 0 makes it a feedback edge that reads the output of N executions ago. `out_edge` may be null.
+    pub fn sturdy_render_graph_connect(graph: SturdyRenderGraph, from: SturdyRenderGraphNode, from_pin: *const c_char, to: SturdyRenderGraphNode, to_pin: *const c_char, temporal_frames: u32, out_edge: *mut SturdyRenderGraphEdge) -> i32;
+    /// Creates a standalone graph on the engine's device. `options` may be null for the defaults. When the engine has no device (headless, or before the renderer started) the graph is still created: it can be edited, described, saved and loaded, and `sturdy_render_graph_execute`, `sturdy_render_graph_import_buffer`, `sturdy_render_graph_wait_pipelines` and the export functions return `STURDY_ERROR_NOT_AVAILABLE`.
+    ///
+    /// Registered node types: `rt.blas_build` and `rt.tlas_build` (acceleration structures from imported vertex/index buffers; config `size`, `vertex_count`, `triangle_count`, `vertex_stride`, `indexed`, `transforms`), `rt.ray_query` and `rt.trace_rays` (a compute kernel with ray queries, or a ray-generation / miss / closest-hit pipeline, tracing a `tlas` input into a `result` texture; config `shader_path`, `module_name`, `source`, `width`, `height`, `exported`, ...). `sturdy_render_graph_node_types_json` lists what is registered. Needs a ray-tracing capable device for the `rt.*` nodes; others skip.
+    pub fn sturdy_render_graph_create(engine: SturdyEngine, options: *const SturdyRenderGraphOptions, out_graph: *mut SturdyRenderGraph) -> i32;
+    /// The graph as JSON: `{revision, nodes: [{name, type, root, one_shot, config}], edges: [{from, from_pin, to, to_pin, temporal_frames}]}`.
+    pub fn sturdy_render_graph_describe_json(graph: SturdyRenderGraph, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    /// The last execution's diagnostics as a JSON array of `{severity, code, node, pin, message}`.
+    pub fn sturdy_render_graph_diagnostics_json(graph: SturdyRenderGraph, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    pub fn sturdy_render_graph_disconnect(graph: SturdyRenderGraph, edge: SturdyRenderGraphEdge) -> i32;
+    /// Compiles (incrementally) and executes the graph, then waits up to `timeout_ms` (0 means 10000) for the GPU to finish. The call succeeds when the execution ran, whatever its outcome; read `out_result->outcome`. A node whose shader is still compiling is skipped this time (see `sturdy_render_graph_wait_pipelines`). `out_result` may be null.
+    pub fn sturdy_render_graph_execute(graph: SturdyRenderGraph, timeout_ms: u32, out_result: *mut SturdyRenderGraphResult) -> i32;
+    /// An output pin marked `exported` leaves its texture to you after an execution, under the name "<node>.<pin>". The texture stays valid until `sturdy_render_graph_release_export` (or the next execution replaces it) and is in the general layout. `out_width` / `out_height` may be null.
+    pub fn sturdy_render_graph_exported_texture(graph: SturdyRenderGraph, name: *const c_char, out_texture: *mut SturdyTexture, out_width: *mut u32, out_height: *mut u32) -> i32;
+    /// Finds a node by name. `STURDY_ERROR_NOT_AVAILABLE` when there is none.
+    pub fn sturdy_render_graph_find_node(graph: SturdyRenderGraph, name: *const c_char, out_node: *mut SturdyRenderGraphNode) -> i32;
+    /// Makes a buffer of yours available to nodes under `name`: a node whose pin is named "<name>" (for the build nodes, the output pin of a node named ` <name >`) reads it. `size` is the buffer's size in bytes. Buffers used by acceleration structure builds need the matching RHI usage flags.
+    pub fn sturdy_render_graph_import_buffer(graph: SturdyRenderGraph, name: *const c_char, buffer: SturdyBuffer, size: u64) -> i32;
+    /// The message of the last execution (empty when it succeeded).
+    pub fn sturdy_render_graph_last_message(graph: SturdyRenderGraph, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    /// Replaces the graph's contents with a saved one (every node type in it must be registered; newer format versions are refused). Waits for what is in flight first; node and edge ids from before the load are no longer valid.
+    pub fn sturdy_render_graph_load_json(graph: SturdyRenderGraph, json: *const c_char) -> i32;
+    /// The registered node type names, as a JSON array of strings.
+    pub fn sturdy_render_graph_node_types_json(graph: SturdyRenderGraph, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    /// Fills `options` with `struct_size` and the defaults (no placed aliasing, no timestamps, two executions in flight).
+    pub fn sturdy_render_graph_options_init(options: *mut SturdyRenderGraphOptions) -> i32;
+    /// Registers the type in the graph (replacing a type of the same name; existing nodes of that name pick the new type up). The callbacks must stay valid while the graph exists.
+    pub fn sturdy_render_graph_register_node_type(graph: SturdyRenderGraph, desc: *const SturdyNodeTypeDesc) -> i32;
+    /// Waits for what is in flight, then destroys the graph and the GPU objects it made.
+    pub fn sturdy_render_graph_release(graph: SturdyRenderGraph) -> i32;
+    pub fn sturdy_render_graph_release_export(graph: SturdyRenderGraph, name: *const c_char) -> i32;
+    /// Removes a node and its connections.
+    pub fn sturdy_render_graph_remove_node(graph: SturdyRenderGraph, node: SturdyRenderGraphNode) -> i32;
+    /// The graph in the engine's versioned save format (see `sturdy_render_graph_load_json`).
+    pub fn sturdy_render_graph_save_json(graph: SturdyRenderGraph, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    /// A one-shot node is removed from the graph once an execution has included it (fire and forget).
+    pub fn sturdy_render_graph_set_one_shot(graph: SturdyRenderGraph, node: SturdyRenderGraphNode, one_shot: u8) -> i32;
+    /// Node properties. Changing one re-declares the node's pins (a pin's size or format can depend on a property) and keeps the connections that still fit.
+    pub fn sturdy_render_graph_set_property_bool(graph: SturdyRenderGraph, node: SturdyRenderGraphNode, key: *const c_char, value: u8) -> i32;
+    pub fn sturdy_render_graph_set_property_double(graph: SturdyRenderGraph, node: SturdyRenderGraphNode, key: *const c_char, value: f64) -> i32;
+    pub fn sturdy_render_graph_set_property_doubles(graph: SturdyRenderGraph, node: SturdyRenderGraphNode, key: *const c_char, values: *const f64, count: u64) -> i32;
+    pub fn sturdy_render_graph_set_property_int(graph: SturdyRenderGraph, node: SturdyRenderGraphNode, key: *const c_char, value: i64) -> i32;
+    pub fn sturdy_render_graph_set_property_string(graph: SturdyRenderGraph, node: SturdyRenderGraphNode, key: *const c_char, value: *const c_char) -> i32;
+    /// A root keeps the node (and everything it needs) in the compiled plan even when nothing reads its outputs.
+    pub fn sturdy_render_graph_set_root(graph: SturdyRenderGraph, node: SturdyRenderGraphNode, root: u8) -> i32;
+    /// Waits up to `timeout_ms` (0 means 10000) for the shader and pipeline compiles the nodes asked for. `out_ready` says whether they all finished.
+    pub fn sturdy_render_graph_wait_pipelines(graph: SturdyRenderGraph, timeout_ms: u32, out_ready: *mut u8) -> i32;
     /// Loads a shader from a Slang source file.
     ///
     /// A model needs a shader, and the engine's standard one is `"Shaders/gbuffer_geometry.slang"` with a depth-only entry point of `"depthOnlyMain"` — that pairing is what the deferred renderer expects, so pass it unless you have written your own.
@@ -12996,6 +13696,8 @@ unsafe extern "C" {
     pub fn sturdy_render_target_description(engine: SturdyEngine, target: SturdyRenderTarget, out_desc: *mut SturdyRenderTargetDesc) -> i32;
     pub fn sturdy_render_target_destroy(engine: SturdyEngine, target: SturdyRenderTarget) -> i32;
     pub fn sturdy_render_target_label(engine: SturdyEngine, target: SturdyRenderTarget, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    /// Describes a view like `sturdy_render_target_render_view`, but does not render it now: the view is queued and renders as part of the next frame the engine renders (ahead of that frame's own view), so a 3D view shown in a UI image needs no separate synchronous frame. The target's texture holds the previous view until that frame starts. Each queued view is a complete frame of its own, submitted one after another, not merged into the next frame's graph.
+    pub fn sturdy_render_target_queue_view(engine: SturdyEngine, target: SturdyRenderTarget, callback: Option<SturdyViewCallback>, user: *mut c_void) -> i32;
     /// Changes size, format and/or sampling in place; the handle and texture stay valid. On failure the target is left as it was.
     pub fn sturdy_render_target_reconfigure(engine: SturdyEngine, target: SturdyRenderTarget, desc: *const SturdyRenderTargetDesc) -> i32;
     /// Renders the ECS scene into `target` through the view `callback` describes, synchronously. Only renderables whose visibility mask intersects the camera's culling mask appear, which keeps a viewer scene out of the window's own view. The target keeps per-target camera history for motion vectors and blur. Needs the primary window to exist (the renderer's per-surface frame state is borrowed from it; nothing is presented to it).
@@ -13071,8 +13773,12 @@ unsafe extern "C" {
     pub fn sturdy_rhi_command_encoder_reset_query_set(encoder: SturdyCommandEncoder, query_set: SturdyQuerySet, first: u32, count: u32) -> i32;
     /// Copies `count` query results starting at `first` from `query_set` into `dst` at `dst_offset`, entirely on the GPU. Prefer this over `sturdy_rhi_get_query_set_results` when the results feed a later GPU pass rather than the host (e.g. GPU-driven culling statistics).
     pub fn sturdy_rhi_command_encoder_resolve_query_set(encoder: SturdyCommandEncoder, query_set: SturdyQuerySet, first: u32, count: u32, dst: SturdyBuffer, dst_offset: u64, stride: u64, flags: u32) -> i32;
+    /// Binds a bind group for the ray tracing pipeline set by `sturdy_rhi_command_encoder_set_ray_tracing_pipeline` (an encoder has no compute pass to bind through). Call after setting the pipeline and before `sturdy_rhi_command_encoder_trace_rays`. Backends without ray tracing ignore it.
+    pub fn sturdy_rhi_command_encoder_set_ray_tracing_bind_group(encoder: SturdyCommandEncoder, index: u32, bind_group: SturdyBindGroup, dynamic_offset_count: u32, dynamic_offsets: *const u32) -> i32;
     /// Binds the ray tracing pipeline used by a subsequent `sturdy_rhi_command_encoder_trace_rays`.
     pub fn sturdy_rhi_command_encoder_set_ray_tracing_pipeline(encoder: SturdyCommandEncoder, pipeline: SturdyRayTracingPipeline) -> i32;
+    /// Sets push constants for the ray tracing pipeline; `stages` are the ray tracing stages that read them.
+    pub fn sturdy_rhi_command_encoder_set_ray_tracing_push_constants(encoder: SturdyCommandEncoder, stages: u32, offset: u32, data: *const c_void, data_size: u64) -> i32;
     /// Dispatches rays against the pipeline bound by `sturdy_rhi_command_encoder_set_ray_tracing_pipeline`.
     pub fn sturdy_rhi_command_encoder_trace_rays(encoder: SturdyCommandEncoder, desc: *const SturdyTraceRaysDesc) -> i32;
     /// Records a GPU-timed write of `data` into `buffer` at `offset`, outside any render/compute pass. Prefer this over `sturdy_rhi_write_buffer` for a write that must be ordered against other commands in the same encoder.
@@ -13100,9 +13806,13 @@ unsafe extern "C" {
     pub fn sturdy_rhi_create_compute_pipeline(engine: SturdyEngine, desc: *const SturdyComputePipelineDesc, out_pipeline: *mut SturdyComputePipeline) -> i32;
     /// Creates a fence on the engine's active device.
     pub fn sturdy_rhi_create_fence(engine: SturdyEngine, desc: *const SturdyFenceDesc, out_fence: *mut SturdyFence) -> i32;
+    /// Allocates a memory heap big enough, and of a memory type usable, for every texture description in `members` (the largest of each requirement). Any member's description can then be placed on it with `sturdy_rhi_create_placed_texture`. Textures on one heap overlap in memory: only one may be in use at a time, and the next user must start from the undefined layout (its contents are not preserved). Backends without placed memory return `STURDY_ERROR_NOT_AVAILABLE`.
+    pub fn sturdy_rhi_create_memory_heap(engine: SturdyEngine, members: *const SturdyTextureDesc, member_count: u32, label: *const c_char, out_heap: *mut SturdyMemoryHeap) -> i32;
     pub fn sturdy_rhi_create_opacity_micromap(engine: SturdyEngine, desc: *const SturdyOpacityMicromapDesc, size: u64, out_micromap: *mut SturdyOpacityMicromap) -> i32;
     /// Creates a pipeline layout. `desc->bind_group_layouts`/`push_constant_ranges` are read synchronously and need not outlive the call.
     pub fn sturdy_rhi_create_pipeline_layout(engine: SturdyEngine, desc: *const SturdyPipelineLayoutDesc, out_layout: *mut SturdyPipelineLayout) -> i32;
+    /// Creates a texture with description `desc` on `heap`. `desc` must fit the memory the heap was allocated for (list it among the heap's members). Destroy the texture with `sturdy_rhi_destroy_texture`, before its heap.
+    pub fn sturdy_rhi_create_placed_texture(engine: SturdyEngine, heap: SturdyMemoryHeap, desc: *const SturdyTextureDesc, out_texture: *mut SturdyTexture) -> i32;
     /// Creates a query set on the engine's active device.
     pub fn sturdy_rhi_create_query_set(engine: SturdyEngine, desc: *const SturdyQuerySetDesc, out_query_set: *mut SturdyQuerySet) -> i32;
     pub fn sturdy_rhi_create_ray_tracing_pipeline(engine: SturdyEngine, desc: *const SturdyRayTracingPipelineDesc, out_pipeline: *mut SturdyRayTracingPipeline) -> i32;
@@ -13134,6 +13844,8 @@ unsafe extern "C" {
     pub fn sturdy_rhi_destroy_compute_pipeline(engine: SturdyEngine, pipeline: SturdyComputePipeline) -> i32;
     /// Destroys a fence created by `sturdy_rhi_create_fence`. A null/zero handle is a no-op.
     pub fn sturdy_rhi_destroy_fence(engine: SturdyEngine, fence: SturdyFence) -> i32;
+    /// Destroys a heap. Destroy the textures placed on it first. A null/zero handle is a no-op.
+    pub fn sturdy_rhi_destroy_memory_heap(engine: SturdyEngine, heap: SturdyMemoryHeap) -> i32;
     /// Destroys an opacity micromap. A null/zero handle is a no-op; always safe to call even on D3D12, where it is a no-op regardless of the handle.
     pub fn sturdy_rhi_destroy_opacity_micromap(engine: SturdyEngine, micromap: SturdyOpacityMicromap) -> i32;
     /// Destroys a pipeline layout created by `sturdy_rhi_create_pipeline_layout`. A null/zero handle is a no-op.
@@ -13922,4 +14634,19 @@ unsafe extern "C" {
     pub fn sturdy_window_start_text_input_ex(engine: SturdyEngine, surface: SturdySurface, options: *const SturdyTextInputOptions) -> i32;
     /// Copies up to `capacity` completed window requests into `out_completions` and reports the true number available in `*out_count`, which may exceed `capacity` — completions beyond `capacity` are dropped, not held for a later call, since window lifecycle events are rare enough that a caller should simply pass a generously sized buffer (8 is enough for any realistic frame).
     pub fn sturdy_window_take_completions(engine: SturdyEngine, out_completions: *mut SturdyWindowRequestCompletion, capacity: u32, out_count: *mut u32) -> i32;
+    /// `STURDY_ERROR_COMPONENT_MISSING` when the entity has none.
+    pub fn sturdy_world_ui_get_panel(engine: SturdyEngine, entity: SturdyEntity, out_panel: *mut SturdyWorldUiPanel) -> i32;
+    /// Panels currently in the scene (as of the last engine update).
+    pub fn sturdy_world_ui_panel_count(engine: SturdyEngine, out_count: *mut u32) -> i32;
+    /// Fills `panel` with `struct_size` and the engine's defaults (1.6 x 0.9 m, flat, opaque, visible, interactive).
+    pub fn sturdy_world_ui_panel_init(panel: *mut SturdyWorldUiPanel) -> i32;
+    /// The nearest interactive panel a ray meets, without sending it any input. `origin` and `direction` are three floats each. `out_hit` may be null.
+    pub fn sturdy_world_ui_pick(engine: SturdyEngine, origin: *const f32, direction: *const f32, out_hit: *mut SturdyWorldUiHit, out_found: *mut u8) -> i32;
+    /// Points at the nearest panel under the ray and drives its UI tree's pointer (`down` = the button is held); every other panel's pointer leaves.
+    pub fn sturdy_world_ui_point(engine: SturdyEngine, origin: *const f32, direction: *const f32, down: u8, out_hit: *mut SturdyWorldUiHit, out_found: *mut u8) -> i32;
+    /// The same through a camera: a pixel of a `frame_width` x `frame_height` framebuffer, `view_projection` the camera's matrix (16 floats, column-major).
+    pub fn sturdy_world_ui_point_from_screen(engine: SturdyEngine, view_projection: *const f32, camera_position: *const f32, screen_x: f32, screen_y: f32, frame_width: f32, frame_height: f32, down: u8, reversed_z: u8, out_hit: *mut SturdyWorldUiHit, out_found: *mut u8) -> i32;
+    pub fn sturdy_world_ui_remove_panel(engine: SturdyEngine, entity: SturdyEntity) -> i32;
+    /// Gives the entity a panel, or replaces the one it has.
+    pub fn sturdy_world_ui_set_panel(engine: SturdyEngine, entity: SturdyEntity, panel: *const SturdyWorldUiPanel) -> i32;
 }

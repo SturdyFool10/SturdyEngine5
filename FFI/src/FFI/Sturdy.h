@@ -115,7 +115,7 @@ typedef uint8_t SturdyBool;
 /// changes when declarations are appended. Check it at load time with
 /// `sturdy_abi_version_major()` / `sturdy_abi_version_minor()` before calling anything else.
 #define STURDY_ABI_VERSION_MAJOR 0u
-#define STURDY_ABI_VERSION_MINOR 54u
+#define STURDY_ABI_VERSION_MINOR 55u
 
 // ---------------------------------------------------------------------------------------------
 // Results
@@ -7414,6 +7414,24 @@ STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_rhi_create_texture(SturdyEngine e
 /// Destroys a texture created by `sturdy_rhi_create_texture`. A null/zero handle is a no-op.
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_rhi_destroy_texture(SturdyEngine engine, SturdyTexture texture);
 
+/// A block of device memory that placed textures share (aliasing). See `sturdy_rhi_create_memory_heap`.
+typedef struct SturdyMemoryHeap { uint64_t id; } SturdyMemoryHeap;
+
+/// Allocates a memory heap big enough, and of a memory type usable, for every texture description in `members` (the largest of each requirement).
+/// Any member's description can then be placed on it with `sturdy_rhi_create_placed_texture`. Textures on one heap overlap in memory: only one may be
+/// in use at a time, and the next user must start from the undefined layout (its contents are not preserved). Backends without placed memory return
+/// `STURDY_ERROR_NOT_AVAILABLE`.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_rhi_create_memory_heap(SturdyEngine engine, const SturdyTextureDesc *members, uint32_t member_count, const char *label,
+                                                                      SturdyMemoryHeap *out_heap);
+
+/// Creates a texture with description `desc` on `heap`. `desc` must fit the memory the heap was allocated for (list it among the heap's members).
+/// Destroy the texture with `sturdy_rhi_destroy_texture`, before its heap.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_rhi_create_placed_texture(SturdyEngine engine, SturdyMemoryHeap heap, const SturdyTextureDesc *desc,
+                                                                         SturdyTexture *out_texture);
+
+/// Destroys a heap. Destroy the textures placed on it first. A null/zero handle is a no-op.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_rhi_destroy_memory_heap(SturdyEngine engine, SturdyMemoryHeap heap);
+
 /// How a texture view's subresources are addressed.
 typedef enum SturdyTextureViewType {
     STURDY_TEXTURE_VIEW_TYPE_1D = 0,
@@ -9627,6 +9645,15 @@ typedef struct SturdyTraceRaysDesc {
 /// Dispatches rays against the pipeline bound by `sturdy_rhi_command_encoder_set_ray_tracing_pipeline`.
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_rhi_command_encoder_trace_rays(
     SturdyCommandEncoder encoder, const SturdyTraceRaysDesc *desc);
+
+/// Binds a bind group for the ray tracing pipeline set by `sturdy_rhi_command_encoder_set_ray_tracing_pipeline` (an encoder has no compute pass to bind
+/// through). Call after setting the pipeline and before `sturdy_rhi_command_encoder_trace_rays`. Backends without ray tracing ignore it.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_rhi_command_encoder_set_ray_tracing_bind_group(
+    SturdyCommandEncoder encoder, uint32_t index, SturdyBindGroup bind_group, uint32_t dynamic_offset_count, const uint32_t *dynamic_offsets);
+
+/// Sets push constants for the ray tracing pipeline; `stages` are the ray tracing stages that read them.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_rhi_command_encoder_set_ray_tracing_push_constants(
+    SturdyCommandEncoder encoder, SturdyShaderStage stages, uint32_t offset, const void *data, size_t data_size);
 
 // ---------------------------------------------------------------------------------------------
 // Native handles
@@ -12863,6 +12890,11 @@ typedef SturdyBool(STURDY_ABI_CALL *SturdyViewCallback)(SturdyEngine engine, con
 /// and blur. Needs the primary window to exist (the renderer's per-surface frame state is borrowed from it; nothing is presented to it).
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_render_target_render_view(SturdyEngine engine, SturdyRenderTarget target, SturdyViewCallback callback, void *user);
 
+/// Describes a view like `sturdy_render_target_render_view`, but does not render it now: the view is queued and renders as part of the next frame the engine
+/// renders (ahead of that frame's own view), so a 3D view shown in a UI image needs no separate synchronous frame. The target's texture holds the previous
+/// view until that frame starts. Each queued view is a complete frame of its own, submitted one after another, not merged into the next frame's graph.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_render_target_queue_view(SturdyEngine engine, SturdyRenderTarget target, SturdyViewCallback callback, void *user);
+
 // ---------------------------------------------------------------------------------------------
 // UI trees
 // ---------------------------------------------------------------------------------------------
@@ -13496,6 +13528,559 @@ STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ragdoll_target_body_rotations(Stu
 /// its skeleton parent, the others keep the animation's. The result is local joint rotations, one per skeleton joint, in `out_joint_rotations`.
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ragdoll_apply_body_rotations(SturdyEngine engine, SturdyRagdoll ragdoll, SturdyEntity entity, const SturdyQuat *body_rotations,
                                                                             uint32_t body_count, SturdyQuat *out_joint_rotations, uint32_t capacity, uint32_t *out_joint_count);
+
+// ---------------------------------------------------------------------------------------------
+// Render graph (node graph)
+// ---------------------------------------------------------------------------------------------
+//
+// The engine's node render graph (plans/render-graph-v2.md): nodes with typed pins, connected into a graph that is compiled into an immutable plan and
+// executed on the GPU. This section has two parts.
+//
+//  * Standalone graphs (`SturdyRenderGraph`): you build one from the engine's built-in node types, import your buffers by name, execute it and read the
+//    exported textures back. A graph is bound to the engine's device: release it before the engine goes away.
+//  * The engine's frame graph (`sturdy_frame_graph_*`): every frame feature of the engine's own frame (the G-buffer, lighting, bloom, tone mapping, ...)
+//    as an `engine.<feature>` node, which you can switch on, inspect, edit the settings of and remove.
+//
+// Node types a foreign language would implement (a node's execute callback records onto the C++ render graph) and replacing a frame feature's
+// implementation are C++ only.
+
+/// A standalone node render graph. Owned: lives until `sturdy_render_graph_release`.
+typedef struct SturdyRenderGraph {
+    uint64_t token;
+} SturdyRenderGraph;
+
+/// A node of a standalone graph. Stale ids (a removed node) are rejected, never reused for another node.
+typedef struct SturdyRenderGraphNode {
+    uint32_t index;
+    uint32_t generation;
+} SturdyRenderGraphNode;
+
+/// A connection between two pins of a standalone graph.
+typedef struct SturdyRenderGraphEdge {
+    uint32_t index;
+    uint32_t generation;
+} SturdyRenderGraphEdge;
+
+typedef struct SturdyRenderGraphOptions {
+    uint32_t struct_size;
+    /// Transient textures of different formats and sizes whose use does not overlap share device memory (see `sturdy_rhi_create_memory_heap`). A device
+    /// without placed memory allocates them separately.
+    SturdyBool placed_aliasing;
+    /// Record a GPU timestamp pair around every pass.
+    SturdyBool gpu_timestamps;
+    /// How many executions may be between "started" and "GPU complete" at once. 0 means 2.
+    uint32_t max_in_flight;
+} SturdyRenderGraphOptions;
+
+/// Fills `options` with `struct_size` and the defaults (no placed aliasing, no timestamps, two executions in flight).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_render_graph_options_init(SturdyRenderGraphOptions *options);
+
+/// Creates a standalone graph on the engine's device. `options` may be null for the defaults. When the engine has no device (headless, or before the
+/// renderer started) the graph is still created: it can be edited, described, saved and loaded, and `sturdy_render_graph_execute`,
+/// `sturdy_render_graph_import_buffer`, `sturdy_render_graph_wait_pipelines` and the export functions return `STURDY_ERROR_NOT_AVAILABLE`.
+///
+/// Registered node types: `rt.blas_build` and `rt.tlas_build` (acceleration structures from imported vertex/index buffers; config `size`, `vertex_count`,
+/// `triangle_count`, `vertex_stride`, `indexed`, `transforms`), `rt.ray_query` and `rt.trace_rays` (a compute kernel with ray queries, or a ray-generation /
+/// miss / closest-hit pipeline, tracing a `tlas` input into a `result` texture; config `shader_path`, `module_name`, `source`, `width`, `height`, `exported`,
+/// ...). `sturdy_render_graph_node_types_json` lists what is registered. Needs a ray-tracing capable device for the `rt.*` nodes; others skip.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_render_graph_create(SturdyEngine engine, const SturdyRenderGraphOptions *options, SturdyRenderGraph *out_graph);
+
+/// Waits for what is in flight, then destroys the graph and the GPU objects it made.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_render_graph_release(SturdyRenderGraph graph);
+
+/// The registered node type names, as a JSON array of strings.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_render_graph_node_types_json(SturdyRenderGraph graph, char *buffer, size_t capacity, size_t *out_length);
+
+/// Adds a node of `type` named `name` (names are unique in a graph). Configure it with the `sturdy_render_graph_set_property_*` setters.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_render_graph_add_node(SturdyRenderGraph graph, const char *type, const char *name, SturdyRenderGraphNode *out_node);
+/// Removes a node and its connections.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_render_graph_remove_node(SturdyRenderGraph graph, SturdyRenderGraphNode node);
+/// Finds a node by name. `STURDY_ERROR_NOT_AVAILABLE` when there is none.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_render_graph_find_node(SturdyRenderGraph graph, const char *name, SturdyRenderGraphNode *out_node);
+
+/// Connects an output pin to an input pin, validating that both exist, point the right way, have compatible types and that the input is free. A
+/// `temporal_frames` of N > 0 makes it a feedback edge that reads the output of N executions ago. `out_edge` may be null.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_render_graph_connect(SturdyRenderGraph graph, SturdyRenderGraphNode from, const char *from_pin, SturdyRenderGraphNode to,
+                                                                    const char *to_pin, uint32_t temporal_frames, SturdyRenderGraphEdge *out_edge);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_render_graph_disconnect(SturdyRenderGraph graph, SturdyRenderGraphEdge edge);
+
+/// Node properties. Changing one re-declares the node's pins (a pin's size or format can depend on a property) and keeps the connections that still fit.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_render_graph_set_property_bool(SturdyRenderGraph graph, SturdyRenderGraphNode node, const char *key, SturdyBool value);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_render_graph_set_property_int(SturdyRenderGraph graph, SturdyRenderGraphNode node, const char *key, int64_t value);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_render_graph_set_property_double(SturdyRenderGraph graph, SturdyRenderGraphNode node, const char *key, double value);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_render_graph_set_property_string(SturdyRenderGraph graph, SturdyRenderGraphNode node, const char *key, const char *value);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_render_graph_set_property_doubles(SturdyRenderGraph graph, SturdyRenderGraphNode node, const char *key, const double *values,
+                                                                                 size_t count);
+
+/// A root keeps the node (and everything it needs) in the compiled plan even when nothing reads its outputs.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_render_graph_set_root(SturdyRenderGraph graph, SturdyRenderGraphNode node, SturdyBool root);
+/// A one-shot node is removed from the graph once an execution has included it (fire and forget).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_render_graph_set_one_shot(SturdyRenderGraph graph, SturdyRenderGraphNode node, SturdyBool one_shot);
+
+/// Makes a buffer of yours available to nodes under `name`: a node whose pin is named "<name>" (for the build nodes, the output pin of a node named
+/// `<name>`) reads it. `size` is the buffer's size in bytes. Buffers used by acceleration structure builds need the matching RHI usage flags.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_render_graph_import_buffer(SturdyRenderGraph graph, const char *name, SturdyBuffer buffer, uint64_t size);
+
+typedef enum SturdyRenderGraphOutcome {
+    STURDY_RENDER_GRAPH_OUTCOME_COMPLETE = 0,
+    /// The execution failed; `sturdy_render_graph_last_message` and `sturdy_render_graph_diagnostics_json` say why.
+    STURDY_RENDER_GRAPH_OUTCOME_FAILED = 1,
+    STURDY_RENDER_GRAPH_OUTCOME_CANCELLED = 2,
+    /// The GPU had not finished within the timeout (the execution carries on; the next execute queues behind it).
+    STURDY_RENDER_GRAPH_OUTCOME_TIMED_OUT = 3,
+    STURDY_RENDER_GRAPH_OUTCOME_FORCE_U32 = 0x7fffffff
+} SturdyRenderGraphOutcome;
+
+typedef struct SturdyRenderGraphResult {
+    uint32_t struct_size;
+    SturdyRenderGraphOutcome outcome;
+    /// Nodes in the compiled plan.
+    uint32_t scheduled_nodes;
+    uint32_t error_count;
+    uint32_t warning_count;
+    /// Queue segments the plan was cut into (1 = a single queue).
+    uint32_t queue_segments;
+    /// Memory heaps / textures placed on them (`SturdyRenderGraphOptions::placed_aliasing`).
+    uint32_t placed_heaps;
+    uint32_t placed_textures;
+} SturdyRenderGraphResult;
+
+/// Compiles (incrementally) and executes the graph, then waits up to `timeout_ms` (0 means 10000) for the GPU to finish. The call succeeds when the
+/// execution ran, whatever its outcome; read `out_result->outcome`. A node whose shader is still compiling is skipped this time (see
+/// `sturdy_render_graph_wait_pipelines`). `out_result` may be null.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_render_graph_execute(SturdyRenderGraph graph, uint32_t timeout_ms, SturdyRenderGraphResult *out_result);
+/// The message of the last execution (empty when it succeeded).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_render_graph_last_message(SturdyRenderGraph graph, char *buffer, size_t capacity, size_t *out_length);
+/// The last execution's diagnostics as a JSON array of `{severity, code, node, pin, message}`.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_render_graph_diagnostics_json(SturdyRenderGraph graph, char *buffer, size_t capacity, size_t *out_length);
+/// Waits up to `timeout_ms` (0 means 10000) for the shader and pipeline compiles the nodes asked for. `out_ready` says whether they all finished.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_render_graph_wait_pipelines(SturdyRenderGraph graph, uint32_t timeout_ms, SturdyBool *out_ready);
+
+/// An output pin marked `exported` leaves its texture to you after an execution, under the name "<node>.<pin>". The texture stays valid until
+/// `sturdy_render_graph_release_export` (or the next execution replaces it) and is in the general layout. `out_width` / `out_height` may be null.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_render_graph_exported_texture(SturdyRenderGraph graph, const char *name, SturdyTexture *out_texture, uint32_t *out_width,
+                                                                             uint32_t *out_height);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_render_graph_release_export(SturdyRenderGraph graph, const char *name);
+
+/// The graph as JSON: `{revision, nodes: [{name, type, root, one_shot, config}], edges: [{from, from_pin, to, to_pin, temporal_frames}]}`.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_render_graph_describe_json(SturdyRenderGraph graph, char *buffer, size_t capacity, size_t *out_length);
+/// The graph in the engine's versioned save format (see `sturdy_render_graph_load_json`).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_render_graph_save_json(SturdyRenderGraph graph, char *buffer, size_t capacity, size_t *out_length);
+/// Replaces the graph's contents with a saved one (every node type in it must be registered; newer format versions are refused). Waits for what is in
+/// flight first; node and edge ids from before the load are no longer valid.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_render_graph_load_json(SturdyRenderGraph graph, const char *json);
+
+// --- node types written in your language ---
+//
+// Everything a built-in node does, a node of yours can do. A node type is a name and two callbacks:
+//
+//  * `describe` runs whenever a node of the type is added or its properties change (on any thread; keep it a pure function of the properties). It declares the
+//    node's pins, kind and requirements with the `sturdy_node_decl_*` functions.
+//  * `execute` runs once per graph execution, with the pins connected. It declares the node's passes with the `sturdy_node_add_*_pass` functions, naming the
+//    textures and buffers by the pin they came from; the engine orders the passes, inserts the barriers, aliases transient memory and records them (in
+//    parallel where they are independent).
+//  * A pass's `record` callback runs later, while the engine records the frame, on whichever thread records that pass (it must be thread safe). It receives the
+//    engine's own encoder as an ordinary RHI handle, so every `sturdy_rhi_*` function that records commands (pipelines, bind groups, draws, dispatches, copies,
+//    ray tracing) works inside it. Do not call `_end` or `_finish` on those encoders, and do not keep them past the callback. Textures and buffers are
+//    resolved to RHI handles with `sturdy_node_record_texture` / `_buffer`; bind groups you create for the pass are handed to the engine with
+//    `sturdy_node_record_adopt_bind_group` and freed when the GPU is done with the execution. Pipelines you create yourself belong to you.
+//
+// Do not call the graph's editing functions (`sturdy_render_graph_add_node`, ...) from inside a callback: describe runs under the graph's lock.
+// A blit or render pass in a node needs `STURDY_NODE_KIND_GRAPHICS` (the engine refuses to run it on another queue).
+
+typedef struct SturdyNodeDecl { uint64_t token; } SturdyNodeDecl;       ///< valid inside a describe callback
+typedef struct SturdyNodeConfig { uint64_t token; } SturdyNodeConfig;   ///< a node's properties; valid inside the callback that received it
+typedef struct SturdyNodeContext { uint64_t token; } SturdyNodeContext; ///< valid inside an execute callback
+typedef struct SturdyNodeRecord { uint64_t token; } SturdyNodeRecord;   ///< valid inside a record callback
+
+/// A graph texture / buffer a node's passes refer to, as returned by `sturdy_node_pin_texture` / `_buffer`. Not an RHI handle: resolve it inside a record callback.
+typedef struct SturdyNodeTexture { uint32_t index; } SturdyNodeTexture;
+typedef struct SturdyNodeBuffer { uint32_t index; } SturdyNodeBuffer;
+
+typedef enum SturdyNodeKind {
+    STURDY_NODE_KIND_GRAPHICS = 0,
+    STURDY_NODE_KIND_COMPUTE = 1,
+    STURDY_NODE_KIND_TRANSFER = 2,
+    STURDY_NODE_KIND_RAY_TRACING = 3,
+    /// CPU work only; needs no queue.
+    STURDY_NODE_KIND_CPU = 4,
+    STURDY_NODE_KIND_FORCE_U32 = 0x7fffffff
+} SturdyNodeKind;
+
+typedef enum SturdyNodeQueue {
+    /// The compiler decides.
+    STURDY_NODE_QUEUE_ANY = 0,
+    STURDY_NODE_QUEUE_GRAPHICS = 1,
+    STURDY_NODE_QUEUE_COMPUTE = 2,
+    /// A compute node that is a good candidate for the async compute queue.
+    STURDY_NODE_QUEUE_ASYNC_COMPUTE = 3,
+    STURDY_NODE_QUEUE_TRANSFER = 4,
+    STURDY_NODE_QUEUE_FORCE_U32 = 0x7fffffff
+} SturdyNodeQueue;
+
+typedef enum SturdyNodePinDirection {
+    STURDY_NODE_PIN_INPUT = 0,
+    STURDY_NODE_PIN_OUTPUT = 1,
+    STURDY_NODE_PIN_DIRECTION_FORCE_U32 = 0x7fffffff
+} SturdyNodePinDirection;
+
+/// How a node touches a resource through a pin; the engine maps each to the pipeline stage, access and layout it needs.
+typedef enum SturdyNodePinAccess {
+    STURDY_NODE_ACCESS_SAMPLED_READ = 0,
+    STURDY_NODE_ACCESS_STORAGE_READ = 1,
+    STURDY_NODE_ACCESS_STORAGE_WRITE = 2,
+    STURDY_NODE_ACCESS_STORAGE_READ_WRITE = 3,
+    STURDY_NODE_ACCESS_COLOR_ATTACHMENT_WRITE = 4,
+    STURDY_NODE_ACCESS_DEPTH_ATTACHMENT_WRITE = 5,
+    STURDY_NODE_ACCESS_DEPTH_ATTACHMENT_READ = 6,
+    STURDY_NODE_ACCESS_TRANSFER_READ = 7,
+    STURDY_NODE_ACCESS_TRANSFER_WRITE = 8,
+    STURDY_NODE_ACCESS_INDIRECT_READ = 9,
+    STURDY_NODE_ACCESS_VERTEX_INDEX_READ = 10,
+    STURDY_NODE_ACCESS_UNIFORM_READ = 11,
+    STURDY_NODE_ACCESS_ACCELERATION_STRUCTURE_READ = 12,
+    STURDY_NODE_ACCESS_ACCELERATION_STRUCTURE_BUILD = 13,
+    STURDY_NODE_ACCESS_PRESENT = 14,
+    STURDY_NODE_ACCESS_HOST_READ = 15,
+    /// A pure ordering dependency; touches no GPU memory.
+    STURDY_NODE_ACCESS_TOKEN = 16,
+    STURDY_NODE_ACCESS_FORCE_U32 = 0x7fffffff
+} SturdyNodePinAccess;
+
+typedef enum SturdyNodeResourceKind {
+    STURDY_NODE_RESOURCE_TEXTURE = 0,
+    STURDY_NODE_RESOURCE_BUFFER = 1,
+    STURDY_NODE_RESOURCE_ACCELERATION_STRUCTURE = 2,
+    /// Carries only ordering; no GPU memory.
+    STURDY_NODE_RESOURCE_VALUE = 3,
+    STURDY_NODE_RESOURCE_FORCE_U32 = 0x7fffffff
+} SturdyNodeResourceKind;
+
+typedef enum SturdyNodeLifetime {
+    /// From the producer's first use to the last consumer's last use; memory may be shared.
+    STURDY_NODE_LIFETIME_TRANSIENT = 0,
+    /// Kept across executions until released (history, simulation state, caches).
+    STURDY_NODE_LIFETIME_PERSISTENT = 1,
+    STURDY_NODE_LIFETIME_FORCE_U32 = 0x7fffffff
+} SturdyNodeLifetime;
+
+typedef enum SturdyNodeMissingShaderPolicy {
+    STURDY_NODE_MISSING_SHADER_SKIP = 0,
+    STURDY_NODE_MISSING_SHADER_USE_FALLBACK = 1,
+    STURDY_NODE_MISSING_SHADER_USE_PREVIOUS = 2,
+    STURDY_NODE_MISSING_SHADER_PRESERVE_OUTPUT = 3,
+    STURDY_NODE_MISSING_SHADER_CLEAR_OUTPUT = 4,
+    STURDY_NODE_MISSING_SHADER_DEFER = 5,
+    STURDY_NODE_MISSING_SHADER_FORCE_U32 = 0x7fffffff
+} SturdyNodeMissingShaderPolicy;
+
+typedef enum SturdyNodeFailurePolicy {
+    /// The whole execution fails.
+    STURDY_NODE_FAILURE_FAIL_EXECUTION = 0,
+    /// The node and what needs its output are skipped; everything else runs.
+    STURDY_NODE_FAILURE_SKIP_NODE = 1,
+    /// As skip, but dependents with the output as an optional input still run.
+    STURDY_NODE_FAILURE_OPTIONAL_EFFECT = 2,
+    STURDY_NODE_FAILURE_FORCE_U32 = 0x7fffffff
+} SturdyNodeFailurePolicy;
+
+/// A pin. Set `struct_size` and zero the rest, then fill in what applies.
+typedef struct SturdyNodePinDesc {
+    uint32_t struct_size;
+    const char *name;
+    SturdyNodePinDirection direction;
+    /// The connection type, checked when pins are connected: "texture", "buffer", "acceleration_structure", "value", or any name you choose. Null means the
+    /// default for `resource_kind`.
+    const char *type;
+    SturdyNodePinAccess access;
+    /// Input: may stay unconnected (check `sturdy_node_pin_connected`); a required one is a validation error when unconnected.
+    SturdyBool optional;
+    /// Input: takes any number of connections.
+    SturdyBool multi;
+    /// Output: the application can take the resource out of the graph (it keeps the node alive).
+    SturdyBool exported;
+    /// In the frame graph: the frame's blackboard name this pin stands for (e.g. "sturdy.render.gbuffer-albedo"). Null or empty for none.
+    const char *semantic;
+    /// Output: names an input pin of this node whose resource this output updates in place.
+    const char *in_place_of;
+
+    // What an output produces.
+    SturdyNodeResourceKind resource_kind;
+    SturdyFormat format;
+    uint32_t width;
+    uint32_t height;
+    /// Array layers; for a 3D texture the depth.
+    uint32_t depth_or_layers;
+    uint32_t mip_levels;
+    SturdyTextureUsage texture_usage;
+    uint64_t buffer_size;
+    SturdyBufferUsage buffer_usage;
+    /// Acceleration structures: false = bottom level (geometry), true = top level (instances).
+    SturdyBool top_level;
+    SturdyNodeLifetime lifetime;
+    /// Never share this resource's memory with another.
+    SturdyBool alias_forbidden;
+    /// Nothing is allocated: the node creates the resource itself while it executes (frame features publish their own textures this way).
+    SturdyBool late_bound;
+    /// How many past executions a temporal edge may read.
+    uint32_t history_depth;
+} SturdyNodePinDesc;
+
+/// Declares the node: pins, kind and requirements. `config` holds the node's current properties.
+typedef void(STURDY_ABI_CALL *SturdyNodeDescribeCallback)(SturdyNodeDecl decl, SturdyNodeConfig config, void *user);
+/// Declares the node's passes for one execution. Return `STURDY_OK`; anything else fails the node (the execution fails or skips it per its failure policy).
+typedef SturdyResult(STURDY_ABI_CALL *SturdyNodeExecuteCallback)(SturdyNodeContext context, void *user);
+
+/// Called once with a `user` pointer when the engine will never use it again, on whichever thread drops the last reference. This is how a language with
+/// a garbage collector or managed closures knows when to unpin and free what it handed over.
+typedef void(STURDY_ABI_CALL *SturdyNodeUserRelease)(void *user);
+
+typedef struct SturdyNodeTypeDesc {
+    uint32_t struct_size;
+    /// The type name nodes are created with (`sturdy_render_graph_add_node`), e.g. "mygame.outline". Ignored by `sturdy_frame_graph_replace_feature`.
+    const char *name;
+    SturdyNodeDescribeCallback describe;
+    SturdyNodeExecuteCallback execute;
+    /// Passed back to both callbacks. The engine keeps it for as long as the type can still run: until the type is replaced or the graph is released,
+    /// and until executions that already started with it have finished.
+    void *user;
+    /// Called with `user` when the engine is done with the type. May be null (nothing to free). Not called when registering the type fails.
+    SturdyNodeUserRelease release;
+} SturdyNodeTypeDesc;
+
+/// Registers the type in the graph (replacing a type of the same name; existing nodes of that name pick the new type up). The callbacks must stay valid while
+/// the graph exists.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_render_graph_register_node_type(SturdyRenderGraph graph, const SturdyNodeTypeDesc *desc);
+
+// Inside a describe callback.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_node_decl_set_kind(SturdyNodeDecl decl, SturdyNodeKind kind);
+/// `required`: the queue must be honoured or compilation reports an error (otherwise it is a preference).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_node_decl_set_queue(SturdyNodeDecl decl, SturdyNodeQueue queue, SturdyBool required);
+/// Keeps the node alive even when nothing reads its outputs (a readback, a debug draw).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_node_decl_set_side_effect(SturdyNodeDecl decl, SturdyBool side_effect);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_node_decl_set_failure_policy(SturdyNodeDecl decl, SturdyNodeFailurePolicy policy);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_node_decl_set_missing_shader_policy(SturdyNodeDecl decl, SturdyNodeMissingShaderPolicy policy);
+/// A backend capability the node needs ("ray_tracing", "ray_query", "ray_tracing_pipeline", "acceleration_structures", ...); a device without it invalidates the node.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_node_decl_add_required_feature(SturdyNodeDecl decl, const char *feature);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_node_decl_add_pin(SturdyNodeDecl decl, const SturdyNodePinDesc *pin);
+/// Declares the `sequence_in` / `sequence_out` ordering pins. A node placed in the engine's frame graph (`sturdy_frame_graph_insert_after`) needs them, so its
+/// place in the order the frame's nodes run in is explicit; a node that replaces a frame feature keeps the feature's own. Harmless in a standalone graph.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_node_decl_add_sequence_pins(SturdyNodeDecl decl);
+
+// A node's properties (inside any callback that receives a `SturdyNodeConfig`).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_node_config_has(SturdyNodeConfig config, const char *key, SturdyBool *out_has);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_node_config_bool(SturdyNodeConfig config, const char *key, SturdyBool fallback, SturdyBool *out_value);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_node_config_int(SturdyNodeConfig config, const char *key, int64_t fallback, int64_t *out_value);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_node_config_double(SturdyNodeConfig config, const char *key, double fallback, double *out_value);
+/// The empty string when the property is not a string or not set.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_node_config_string(SturdyNodeConfig config, const char *key, char *buffer, size_t capacity, size_t *out_length);
+/// A number list property; writes up to `capacity` values and reports how many there are in `out_count` (0 when not set).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_node_config_doubles(SturdyNodeConfig config, const char *key, double *out_values, size_t capacity, size_t *out_count);
+
+// Inside an execute callback.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_node_context_config(SturdyNodeContext context, SturdyNodeConfig *out_config);
+/// The node's path in the graph (nodes of subgraphs are "outer/inner").
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_node_context_path(SturdyNodeContext context, char *buffer, size_t capacity, size_t *out_length);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_node_context_execution_index(SturdyNodeContext context, uint64_t *out_index);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_node_context_frame_index(SturdyNodeContext context, uint64_t *out_index);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_node_pin_connected(SturdyNodeContext context, const char *pin, SturdyBool *out_connected);
+/// The graph texture / buffer behind a pin (`STURDY_ERROR_NOT_AVAILABLE` when the pin is not connected or is not backed by one).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_node_pin_texture(SturdyNodeContext context, const char *pin, SturdyNodeTexture *out_texture);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_node_pin_buffer(SturdyNodeContext context, const char *pin, SturdyNodeBuffer *out_buffer);
+
+typedef struct SturdyNodeStorageTextureAccess {
+    SturdyNodeTexture texture;
+    SturdyBool read;
+    SturdyBool write;
+} SturdyNodeStorageTextureAccess;
+
+typedef struct SturdyNodeBufferAccess {
+    SturdyNodeBuffer buffer;
+    SturdyPipelineStage stages;
+    SturdyAccessFlags access;
+    /// 0 for the whole buffer.
+    uint64_t offset;
+    uint64_t size;
+    SturdyBool read;
+    SturdyBool write;
+} SturdyNodeBufferAccess;
+
+/// Records into a compute pass (`pass` valid) or, for `raw_encoder`, onto the command encoder with no pass open (`pass` is zero): the form for acceleration
+/// structure builds, copies and ray tracing.
+typedef SturdyResult(STURDY_ABI_CALL *SturdyNodeComputeRecordCallback)(SturdyNodeRecord record, SturdyCommandEncoder encoder, SturdyComputePassEncoder pass, void *user);
+
+typedef struct SturdyNodeComputePassDesc {
+    uint32_t struct_size;
+    const char *label;
+    const SturdyNodeTexture *sampled_textures;
+    uint32_t sampled_texture_count;
+    const SturdyNodeStorageTextureAccess *storage_textures;
+    uint32_t storage_texture_count;
+    const SturdyNodeBufferAccess *buffers;
+    uint32_t buffer_count;
+    SturdyBool raw_encoder;
+    /// The pass runs even when nothing reads what it writes.
+    SturdyBool side_effect;
+} SturdyNodeComputePassDesc;
+
+/// Declares a compute pass. The pass records later, after the execute callback has returned, so `user` is kept by the engine until the pass can no longer
+/// run; `release` (may be null) is then called with it. If this function fails, `release` is not called and `user` stays yours.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_node_add_compute_pass(SturdyNodeContext context, const SturdyNodeComputePassDesc *desc, SturdyNodeComputeRecordCallback record,
+                                                                     void *user, SturdyNodeUserRelease release);
+
+typedef struct SturdyNodeColorAttachment {
+    SturdyNodeTexture texture;
+    SturdyLoadOp load_op;
+    SturdyStoreOp store_op;
+    float clear_color[4];
+} SturdyNodeColorAttachment;
+
+typedef struct SturdyNodeDepthAttachment {
+    SturdyNodeTexture texture;
+    SturdyLoadOp load_op;
+    SturdyStoreOp store_op;
+    float clear_depth;
+    uint32_t clear_stencil;
+} SturdyNodeDepthAttachment;
+
+/// Records into the render pass. Set the viewport, scissor, pipeline and draws with the `sturdy_rhi_render_pass_*` functions.
+typedef SturdyResult(STURDY_ABI_CALL *SturdyNodeRenderRecordCallback)(SturdyNodeRecord record, SturdyRenderPassEncoder pass, void *user);
+
+typedef struct SturdyNodeRenderPassDesc {
+    uint32_t struct_size;
+    const char *label;
+    const SturdyNodeColorAttachment *color_attachments;
+    uint32_t color_attachment_count;
+    /// Null for none.
+    const SturdyNodeDepthAttachment *depth_attachment;
+    /// Textures the pass samples in its fragment shaders.
+    const SturdyNodeTexture *sampled_textures;
+    uint32_t sampled_texture_count;
+    const SturdyNodeBufferAccess *buffers;
+    uint32_t buffer_count;
+    int32_t render_area_x;
+    int32_t render_area_y;
+    uint32_t render_area_width;
+    uint32_t render_area_height;
+} SturdyNodeRenderPassDesc;
+
+/// Declares a render pass; `user` and `release` as for `sturdy_node_add_compute_pass`.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_node_add_render_pass(SturdyNodeContext context, const SturdyNodeRenderPassDesc *desc, SturdyNodeRenderRecordCallback record,
+                                                                    void *user, SturdyNodeUserRelease release);
+/// A texture copy between two textures of the same format and size.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_node_add_copy_pass(SturdyNodeContext context, const char *label, SturdyNodeTexture source, SturdyNodeTexture destination);
+/// A blit (scales and converts format). Needs a graphics node.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_node_add_blit_pass(SturdyNodeContext context, const char *label, SturdyNodeTexture source, SturdyNodeTexture destination,
+                                                                  SturdyBool linear_filter);
+
+// Inside a record callback.
+/// The RHI texture and its default view behind a graph texture, in the layout the pass declared. Usable with every `sturdy_rhi_*` function.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_node_record_texture(SturdyNodeRecord record, SturdyNodeTexture texture, SturdyTexture *out_texture, SturdyTextureView *out_view);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_node_record_buffer(SturdyNodeRecord record, SturdyNodeBuffer buffer, SturdyBuffer *out_buffer);
+/// Hands a bind group you created for this pass (a frame-transient one) to the engine, which destroys it when the GPU has finished the execution.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_node_record_adopt_bind_group(SturdyNodeRecord record, SturdyBindGroup bind_group);
+
+// --- the engine's frame graph ---
+
+/// Whether the engine's frames run through the node graph (`engine.<feature>` nodes) rather than the flat feature list. Both produce the same frame.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_frame_graph_installed(SturdyEngine engine, SturdyBool *out_installed);
+/// Builds the default frame graph from the renderer's feature pipeline and makes the renderer run its frames through it.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_frame_graph_install(SturdyEngine engine);
+/// Gives the frame back to the flat feature list.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_frame_graph_uninstall(SturdyEngine engine);
+/// Throws away your edits and rebuilds the default graph.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_frame_graph_rebuild(SturdyEngine engine);
+/// Adds nodes for features that joined the pipeline since the graph was built; your edits are left alone.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_frame_graph_sync_features(SturdyEngine engine);
+/// `{installed, scene: <graph>, post: <graph>}`, each graph as in `sturdy_render_graph_describe_json` plus a `stage` field.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_frame_graph_describe_json(SturdyEngine engine, char *buffer, size_t capacity, size_t *out_length);
+/// Removes a feature's node (`"bloom"` removes `engine.bloom`); what read its outputs is fed by whatever fed it.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_frame_graph_remove_feature(SturdyEngine engine, const char *feature);
+/// Edits a node's settings. `node` is a feature name or any node's name in either stage; `STURDY_ERROR_NOT_AVAILABLE` when there is none.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_frame_graph_set_property_bool(SturdyEngine engine, const char *node, const char *key, SturdyBool value);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_frame_graph_set_property_int(SturdyEngine engine, const char *node, const char *key, int64_t value);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_frame_graph_set_property_double(SturdyEngine engine, const char *node, const char *key, double value);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_frame_graph_set_property_string(SturdyEngine engine, const char *node, const char *key, const char *value);
+
+typedef enum SturdyFrameGraphStage {
+    /// Before the scene is shaded: culling, shadows, the G-buffer.
+    STURDY_FRAME_GRAPH_STAGE_SCENE = 0,
+    /// Lighting and everything after it: fog, bloom, tone mapping, overlays.
+    STURDY_FRAME_GRAPH_STAGE_POST = 1,
+    STURDY_FRAME_GRAPH_STAGE_FORCE_U32 = 0x7fffffff
+} SturdyFrameGraphStage;
+
+/// The node type names available to `sturdy_frame_graph_insert_after`, as a JSON array of strings: the `engine.<feature>` types, `ui.layer`,
+/// `ui.world_panel`, `feature.run`, and every type registered with `sturdy_frame_graph_register_node_type`.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_frame_graph_node_types_json(SturdyEngine engine, char *buffer, size_t capacity, size_t *out_length);
+/// Registers a node type written in your language (see "node types written in your language") for use in the frame graph. The engine adds the
+/// `sequence_in` / `sequence_out` pins to its nodes after your describe callback when it did not declare them.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_frame_graph_register_node_type(SturdyEngine engine, const SturdyNodeTypeDesc *desc);
+/// Replaces a frame feature's implementation with the callbacks in `desc` (`feature` is the pipeline's feature name, e.g. "bloom" or "tone_mapping"; its node
+/// becomes your type and keeps the connections to pins that still exist). The pins your type declares with the feature's `semantic` names are how it reads
+/// and writes the frame's textures. `desc->name` is ignored.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_frame_graph_replace_feature(SturdyEngine engine, const char *feature, const SturdyNodeTypeDesc *desc);
+/// Adds a node named `name` of `type` (a registered type) to `stage`, right after `anchor` (a feature or node name) in the order the stage's nodes run.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_frame_graph_insert_after(SturdyEngine engine, const char *anchor, SturdyFrameGraphStage stage, const char *type, const char *name);
+/// Removes any node of either stage by name; what read its outputs is reconnected to what fed the input of the same semantic.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_frame_graph_remove_node(SturdyEngine engine, const char *node);
+/// Connects `from_pin` of one node to `to_pin` of another in the same stage (an input takes one connection: disconnect it first).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_frame_graph_connect(SturdyEngine engine, const char *from_node, const char *from_pin, const char *to_node, const char *to_pin);
+/// Cuts whatever feeds an input pin.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_frame_graph_disconnect_input(SturdyEngine engine, const char *node, const char *pin);
+
+// ---------------------------------------------------------------------------------------------
+// UI in the 3D world
+// ---------------------------------------------------------------------------------------------
+//
+// An entity with a UI tree drawing into an off-screen target (`sturdy_ui_tree_*`, target kind off-screen), a world transform and a world UI panel shows
+// its UI in the scene as a flat or curved panel at the entity's transform: centered on it, facing its +Z, `width` x `height` meters, composited into the
+// frame by the node graph and hidden by whatever stands in front of it. Pointer rays routed through the `sturdy_world_ui_point*` functions arrive at the
+// nearest panel's UI tree as ordinary pointer input.
+
+typedef struct SturdyWorldUiPanel {
+    uint32_t struct_size;
+    /// Size in world units (meters). Both must be positive.
+    float width;
+    float height;
+    float opacity;
+    /// Scales the UI's colors in the HDR scene (1 = the UI's white is the scene's 1.0).
+    float brightness;
+    /// 0 = flat; otherwise the angle in radians the width spans around a vertical cylinder (a wrap-around display).
+    float curvature;
+    SturdyBool double_sided;
+    SturdyBool visible;
+    /// The panel receives pointer input from the `sturdy_world_ui_point*` functions.
+    SturdyBool interactive;
+} SturdyWorldUiPanel;
+
+/// What a ray found: the panel's entity, the position on its UI in the UI's pixels, and the distance along the ray (in units of the direction's length).
+typedef struct SturdyWorldUiHit {
+    SturdyEntity entity;
+    float pixel_x;
+    float pixel_y;
+    float distance;
+} SturdyWorldUiHit;
+
+/// Fills `panel` with `struct_size` and the engine's defaults (1.6 x 0.9 m, flat, opaque, visible, interactive).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_world_ui_panel_init(SturdyWorldUiPanel *panel);
+/// Gives the entity a panel, or replaces the one it has.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_world_ui_set_panel(SturdyEngine engine, SturdyEntity entity, const SturdyWorldUiPanel *panel);
+/// `STURDY_ERROR_COMPONENT_MISSING` when the entity has none.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_world_ui_get_panel(SturdyEngine engine, SturdyEntity entity, SturdyWorldUiPanel *out_panel);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_world_ui_remove_panel(SturdyEngine engine, SturdyEntity entity);
+/// Panels currently in the scene (as of the last engine update).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_world_ui_panel_count(SturdyEngine engine, uint32_t *out_count);
+/// The nearest interactive panel a ray meets, without sending it any input. `origin` and `direction` are three floats each. `out_hit` may be null.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_world_ui_pick(SturdyEngine engine, const float *origin, const float *direction, SturdyWorldUiHit *out_hit,
+                                                             SturdyBool *out_found);
+/// Points at the nearest panel under the ray and drives its UI tree's pointer (`down` = the button is held); every other panel's pointer leaves.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_world_ui_point(SturdyEngine engine, const float *origin, const float *direction, SturdyBool down, SturdyWorldUiHit *out_hit,
+                                                              SturdyBool *out_found);
+/// The same through a camera: a pixel of a `frame_width` x `frame_height` framebuffer, `view_projection` the camera's matrix (16 floats, column-major).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_world_ui_point_from_screen(SturdyEngine engine, const float *view_projection, const float *camera_position, float screen_x,
+                                                                          float screen_y, float frame_width, float frame_height, SturdyBool down, SturdyBool reversed_z,
+                                                                          SturdyWorldUiHit *out_hit, SturdyBool *out_found);
 
 #ifdef __cplusplus
 } // extern "C"

@@ -88,6 +88,9 @@ namespace sturdy_rs::render {
     Status offscreen_render_view(EngineView &engine, std::uint64_t handle, const ::sturdy_rs::CameraDesc &camera,
                                  const ::sturdy_rs::SceneLightingDesc &lighting, const RenderGraphSettings &settings,
                                  rust::Slice<const GraphStage> stages);
+    Status offscreen_queue_view(EngineView &engine, std::uint64_t handle, const ::sturdy_rs::CameraDesc &camera,
+                                const ::sturdy_rs::SceneLightingDesc &lighting, const RenderGraphSettings &settings,
+                                rust::Slice<const GraphStage> stages);
 
     // -- presentation --
 

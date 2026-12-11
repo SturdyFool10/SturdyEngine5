@@ -13,7 +13,7 @@ import glob
 import os
 import sys
 
-ABI_VERSION = (0, 54)
+ABI_VERSION = (0, 55)
 """The ABI version this binding was generated from; `load()` refuses a library that cannot satisfy it."""
 
 
@@ -482,6 +482,10 @@ class SturdyFrameCodec(enum.IntEnum):
     STURDY_FRAME_LENGTH_DELIMITED = 0
     STURDY_FRAME_LINES = 1
 
+class SturdyFrameGraphStage(enum.IntEnum):
+    STURDY_FRAME_GRAPH_STAGE_SCENE = 0
+    STURDY_FRAME_GRAPH_STAGE_POST = 1
+
 class SturdyFrameMode(enum.IntEnum):
     STURDY_FRAME_MODE_CONTINUOUS = 0
     STURDY_FRAME_MODE_ON_DEMAND = 1
@@ -900,6 +904,67 @@ class SturdyMouseOrigin(enum.IntEnum):
     STURDY_MOUSE_ORIGIN_TOUCH = 1
     STURDY_MOUSE_ORIGIN_PEN = 2
 
+class SturdyNodeFailurePolicy(enum.IntEnum):
+    STURDY_NODE_FAILURE_FAIL_EXECUTION = 0
+    STURDY_NODE_FAILURE_SKIP_NODE = 1
+    STURDY_NODE_FAILURE_OPTIONAL_EFFECT = 2
+
+class SturdyNodeKind(enum.IntEnum):
+    STURDY_NODE_KIND_GRAPHICS = 0
+    STURDY_NODE_KIND_COMPUTE = 1
+    STURDY_NODE_KIND_TRANSFER = 2
+    STURDY_NODE_KIND_RAY_TRACING = 3
+    STURDY_NODE_KIND_CPU = 4
+
+class SturdyNodeLifetime(enum.IntEnum):
+    STURDY_NODE_LIFETIME_TRANSIENT = 0
+    STURDY_NODE_LIFETIME_PERSISTENT = 1
+
+class SturdyNodeMissingShaderPolicy(enum.IntEnum):
+    STURDY_NODE_MISSING_SHADER_SKIP = 0
+    STURDY_NODE_MISSING_SHADER_USE_FALLBACK = 1
+    STURDY_NODE_MISSING_SHADER_USE_PREVIOUS = 2
+    STURDY_NODE_MISSING_SHADER_PRESERVE_OUTPUT = 3
+    STURDY_NODE_MISSING_SHADER_CLEAR_OUTPUT = 4
+    STURDY_NODE_MISSING_SHADER_DEFER = 5
+
+class SturdyNodePinAccess(enum.IntEnum):
+    """How a node touches a resource through a pin; the engine maps each to the pipeline stage, access and layout it needs."""
+    STURDY_NODE_ACCESS_SAMPLED_READ = 0
+    STURDY_NODE_ACCESS_STORAGE_READ = 1
+    STURDY_NODE_ACCESS_STORAGE_WRITE = 2
+    STURDY_NODE_ACCESS_STORAGE_READ_WRITE = 3
+    STURDY_NODE_ACCESS_COLOR_ATTACHMENT_WRITE = 4
+    STURDY_NODE_ACCESS_DEPTH_ATTACHMENT_WRITE = 5
+    STURDY_NODE_ACCESS_DEPTH_ATTACHMENT_READ = 6
+    STURDY_NODE_ACCESS_TRANSFER_READ = 7
+    STURDY_NODE_ACCESS_TRANSFER_WRITE = 8
+    STURDY_NODE_ACCESS_INDIRECT_READ = 9
+    STURDY_NODE_ACCESS_VERTEX_INDEX_READ = 10
+    STURDY_NODE_ACCESS_UNIFORM_READ = 11
+    STURDY_NODE_ACCESS_ACCELERATION_STRUCTURE_READ = 12
+    STURDY_NODE_ACCESS_ACCELERATION_STRUCTURE_BUILD = 13
+    STURDY_NODE_ACCESS_PRESENT = 14
+    STURDY_NODE_ACCESS_HOST_READ = 15
+    STURDY_NODE_ACCESS_TOKEN = 16
+
+class SturdyNodePinDirection(enum.IntEnum):
+    STURDY_NODE_PIN_INPUT = 0
+    STURDY_NODE_PIN_OUTPUT = 1
+
+class SturdyNodeQueue(enum.IntEnum):
+    STURDY_NODE_QUEUE_ANY = 0
+    STURDY_NODE_QUEUE_GRAPHICS = 1
+    STURDY_NODE_QUEUE_COMPUTE = 2
+    STURDY_NODE_QUEUE_ASYNC_COMPUTE = 3
+    STURDY_NODE_QUEUE_TRANSFER = 4
+
+class SturdyNodeResourceKind(enum.IntEnum):
+    STURDY_NODE_RESOURCE_TEXTURE = 0
+    STURDY_NODE_RESOURCE_BUFFER = 1
+    STURDY_NODE_RESOURCE_ACCELERATION_STRUCTURE = 2
+    STURDY_NODE_RESOURCE_VALUE = 3
+
 class SturdyNumericType(enum.IntEnum):
     """Element type for `sturdy_par_sort`."""
     STURDY_NUMERIC_F32 = 0
@@ -1049,6 +1114,12 @@ class SturdyRenderFeature(enum.IntEnum):
     STURDY_RENDER_FEATURE_DEBUG_OVERLAY = 6
     STURDY_RENDER_FEATURE_RESTIR_GI = 7
     STURDY_RENDER_FEATURE_MOTION_BLUR = 8
+
+class SturdyRenderGraphOutcome(enum.IntEnum):
+    STURDY_RENDER_GRAPH_OUTCOME_COMPLETE = 0
+    STURDY_RENDER_GRAPH_OUTCOME_FAILED = 1
+    STURDY_RENDER_GRAPH_OUTCOME_CANCELLED = 2
+    STURDY_RENDER_GRAPH_OUTCOME_TIMED_OUT = 3
 
 class SturdyRenderTargetAddressMode(enum.IntEnum):
     STURDY_RENDER_TARGET_ADDRESS_CLAMP_TO_EDGE = 0
@@ -2002,6 +2073,8 @@ class SturdyLogSink(ctypes.Structure):
     """Handle to a registered log sink, returned by `sturdy_log_add_sink`."""
 class SturdyMat4(ctypes.Structure):
     pass
+class SturdyMemoryHeap(ctypes.Structure):
+    """A block of device memory that placed textures share (aliasing). See `sturdy_rhi_create_memory_heap`."""
 class SturdyMessageBoxOptions(ctypes.Structure):
     pass
 class SturdyMotionBlurSettings(ctypes.Structure):
@@ -2010,6 +2083,34 @@ class SturdyMultisampleState(ctypes.Structure):
     """Multisample fixed-function state."""
 class SturdyNativeScriptDesc(ctypes.Structure):
     """A script built from callbacks directly (no language adapter): the way compiled languages write scripts."""
+class SturdyNodeBuffer(ctypes.Structure):
+    pass
+class SturdyNodeBufferAccess(ctypes.Structure):
+    pass
+class SturdyNodeColorAttachment(ctypes.Structure):
+    pass
+class SturdyNodeComputePassDesc(ctypes.Structure):
+    pass
+class SturdyNodeConfig(ctypes.Structure):
+    pass
+class SturdyNodeContext(ctypes.Structure):
+    pass
+class SturdyNodeDecl(ctypes.Structure):
+    pass
+class SturdyNodeDepthAttachment(ctypes.Structure):
+    pass
+class SturdyNodePinDesc(ctypes.Structure):
+    """A pin. Set `struct_size` and zero the rest, then fill in what applies."""
+class SturdyNodeRecord(ctypes.Structure):
+    pass
+class SturdyNodeRenderPassDesc(ctypes.Structure):
+    pass
+class SturdyNodeStorageTextureAccess(ctypes.Structure):
+    pass
+class SturdyNodeTexture(ctypes.Structure):
+    """A graph texture / buffer a node's passes refer to, as returned by `sturdy_node_pin_texture` / `_buffer`. Not an RHI handle: resolve it inside a record callback."""
+class SturdyNodeTypeDesc(ctypes.Structure):
+    pass
 class SturdyNumericValue(ctypes.Structure):
     """The result of `sturdy_par_reduce`: the field matching the element type (f32 and f64 use `f64`, i32 and i64 use `i64`, u32 and u64 use `u64`; 32-bit sums are accumulated in 64 bits)."""
 class SturdyOpacityMicromap(ctypes.Structure):
@@ -2164,6 +2265,16 @@ class SturdyRenderBundleDesc(ctypes.Structure):
     """Describes a render bundle to create. Bundles are format-only — they record against whatever render pass later executes them, matching it by attachment formats/sample count/view mask rather than by binding real attachments."""
 class SturdyRenderBundleEncoder(ctypes.Structure):
     """Owned handle to an in-progress bundle recording, borrowed from the engine's active device. Lives until `sturdy_rhi_render_bundle_encoder_finish` or `sturdy_rhi_render_bundle_encoder_release`."""
+class SturdyRenderGraph(ctypes.Structure):
+    """A standalone node render graph. Owned: lives until `sturdy_render_graph_release`."""
+class SturdyRenderGraphEdge(ctypes.Structure):
+    """A connection between two pins of a standalone graph."""
+class SturdyRenderGraphNode(ctypes.Structure):
+    """A node of a standalone graph. Stale ids (a removed node) are rejected, never reused for another node."""
+class SturdyRenderGraphOptions(ctypes.Structure):
+    pass
+class SturdyRenderGraphResult(ctypes.Structure):
+    pass
 class SturdyRenderHealth(ctypes.Structure):
     """What frame rendering has done since startup. The frame callback keeps running when a frame fails, so an app that just switched device compares two snapshots (or watches `consecutive_failures`) to learn that nothing is being drawn, and rolls back."""
 class SturdyRenderPassDesc(ctypes.Structure):
@@ -2384,6 +2495,10 @@ class SturdyWindowRequestCompletion(ctypes.Structure):
     """Outcome of one completed window request: `sturdy_window_spawn`, `sturdy_window_recreate_primary`, or `sturdy_window_request_close`."""
 class SturdyWindowSnapshot(ctypes.Structure):
     """Observed state of one window this frame."""
+class SturdyWorldUiHit(ctypes.Structure):
+    """What a ray found: the panel's entity, the position on its UI in the UI's pixels, and the distance along the ray (in units of the direction's length)."""
+class SturdyWorldUiPanel(ctypes.Structure):
+    pass
 
 # ---- callback types ----
 SturdyArcDestroyFn = ctypes.CFUNCTYPE(None, ctypes.c_void_p)
@@ -2406,6 +2521,11 @@ SturdyEcsVisitFn = ctypes.CFUNCTYPE(None, SturdyEntity, ctypes.POINTER(ctypes.c_
 SturdyFileDialogCallback = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.POINTER(ctypes.c_char_p), ctypes.c_uint32, ctypes.c_int32, ctypes.c_uint8, ctypes.c_char_p)
 SturdyHttpHandlerFn = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.POINTER(SturdyHttpRequest), SturdyHttpResponder)
 SturdyLogCallback = ctypes.CFUNCTYPE(None, ctypes.c_int32, ctypes.c_char_p, ctypes.c_uint64, ctypes.c_void_p)
+SturdyNodeComputeRecordCallback = ctypes.CFUNCTYPE(ctypes.c_int32, SturdyNodeRecord, SturdyCommandEncoder, SturdyComputePassEncoder, ctypes.c_void_p)
+SturdyNodeDescribeCallback = ctypes.CFUNCTYPE(None, SturdyNodeDecl, SturdyNodeConfig, ctypes.c_void_p)
+SturdyNodeExecuteCallback = ctypes.CFUNCTYPE(ctypes.c_int32, SturdyNodeContext, ctypes.c_void_p)
+SturdyNodeRenderRecordCallback = ctypes.CFUNCTYPE(ctypes.c_int32, SturdyNodeRecord, SturdyRenderPassEncoder, ctypes.c_void_p)
+SturdyNodeUserRelease = ctypes.CFUNCTYPE(None, ctypes.c_void_p)
 SturdyParChunkFn = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_uint64, ctypes.c_uint64)
 SturdyParForFn = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_uint64)
 SturdyParLessFn = ctypes.CFUNCTYPE(ctypes.c_uint8, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)
@@ -3927,6 +4047,9 @@ SturdyLogSink._fields_ = [
 SturdyMat4._fields_ = [
     ('m', (ctypes.c_float * 16)),
 ]
+SturdyMemoryHeap._fields_ = [
+    ('id', ctypes.c_uint64),
+]
 SturdyMessageBoxOptions._fields_ = [
     ('struct_size', ctypes.c_uint32),
     ('kind', ctypes.c_int32),
@@ -3978,6 +4101,112 @@ SturdyNativeScriptDesc._fields_ = [
     ('after', ctypes.POINTER(ctypes.c_char_p)),
     ('after_count', ctypes.c_uint32),
     ('contributes_scene', ctypes.c_uint8),
+]
+SturdyNodeBuffer._fields_ = [
+    ('index', ctypes.c_uint32),
+]
+SturdyNodeBufferAccess._fields_ = [
+    ('buffer', SturdyNodeBuffer),
+    ('stages', ctypes.c_uint64),
+    ('access', ctypes.c_uint64),
+    ('offset', ctypes.c_uint64),
+    ('size', ctypes.c_uint64),
+    ('read', ctypes.c_uint8),
+    ('write', ctypes.c_uint8),
+]
+SturdyNodeTexture._fields_ = [
+    ('index', ctypes.c_uint32),
+]
+SturdyNodeColorAttachment._fields_ = [
+    ('texture', SturdyNodeTexture),
+    ('load_op', ctypes.c_int32),
+    ('store_op', ctypes.c_int32),
+    ('clear_color', (ctypes.c_float * 4)),
+]
+SturdyNodeComputePassDesc._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('label', ctypes.c_char_p),
+    ('sampled_textures', ctypes.POINTER(SturdyNodeTexture)),
+    ('sampled_texture_count', ctypes.c_uint32),
+    ('storage_textures', ctypes.POINTER(SturdyNodeStorageTextureAccess)),
+    ('storage_texture_count', ctypes.c_uint32),
+    ('buffers', ctypes.POINTER(SturdyNodeBufferAccess)),
+    ('buffer_count', ctypes.c_uint32),
+    ('raw_encoder', ctypes.c_uint8),
+    ('side_effect', ctypes.c_uint8),
+]
+SturdyNodeConfig._fields_ = [
+    ('token', ctypes.c_uint64),
+]
+SturdyNodeContext._fields_ = [
+    ('token', ctypes.c_uint64),
+]
+SturdyNodeDecl._fields_ = [
+    ('token', ctypes.c_uint64),
+]
+SturdyNodeDepthAttachment._fields_ = [
+    ('texture', SturdyNodeTexture),
+    ('load_op', ctypes.c_int32),
+    ('store_op', ctypes.c_int32),
+    ('clear_depth', ctypes.c_float),
+    ('clear_stencil', ctypes.c_uint32),
+]
+SturdyNodePinDesc._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('name', ctypes.c_char_p),
+    ('direction', ctypes.c_int32),
+    ('type', ctypes.c_char_p),
+    ('access', ctypes.c_int32),
+    ('optional', ctypes.c_uint8),
+    ('multi', ctypes.c_uint8),
+    ('exported', ctypes.c_uint8),
+    ('semantic', ctypes.c_char_p),
+    ('in_place_of', ctypes.c_char_p),
+    ('resource_kind', ctypes.c_int32),
+    ('format', ctypes.c_int32),
+    ('width', ctypes.c_uint32),
+    ('height', ctypes.c_uint32),
+    ('depth_or_layers', ctypes.c_uint32),
+    ('mip_levels', ctypes.c_uint32),
+    ('texture_usage', ctypes.c_uint32),
+    ('buffer_size', ctypes.c_uint64),
+    ('buffer_usage', ctypes.c_uint32),
+    ('top_level', ctypes.c_uint8),
+    ('lifetime', ctypes.c_int32),
+    ('alias_forbidden', ctypes.c_uint8),
+    ('late_bound', ctypes.c_uint8),
+    ('history_depth', ctypes.c_uint32),
+]
+SturdyNodeRecord._fields_ = [
+    ('token', ctypes.c_uint64),
+]
+SturdyNodeRenderPassDesc._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('label', ctypes.c_char_p),
+    ('color_attachments', ctypes.POINTER(SturdyNodeColorAttachment)),
+    ('color_attachment_count', ctypes.c_uint32),
+    ('depth_attachment', ctypes.POINTER(SturdyNodeDepthAttachment)),
+    ('sampled_textures', ctypes.POINTER(SturdyNodeTexture)),
+    ('sampled_texture_count', ctypes.c_uint32),
+    ('buffers', ctypes.POINTER(SturdyNodeBufferAccess)),
+    ('buffer_count', ctypes.c_uint32),
+    ('render_area_x', ctypes.c_int32),
+    ('render_area_y', ctypes.c_int32),
+    ('render_area_width', ctypes.c_uint32),
+    ('render_area_height', ctypes.c_uint32),
+]
+SturdyNodeStorageTextureAccess._fields_ = [
+    ('texture', SturdyNodeTexture),
+    ('read', ctypes.c_uint8),
+    ('write', ctypes.c_uint8),
+]
+SturdyNodeTypeDesc._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('name', ctypes.c_char_p),
+    ('describe', SturdyNodeDescribeCallback),
+    ('execute', SturdyNodeExecuteCallback),
+    ('user', ctypes.c_void_p),
+    ('release', SturdyNodeUserRelease),
 ]
 SturdyNumericValue._fields_ = [
     ('f64', ctypes.c_double),
@@ -4576,6 +4805,33 @@ SturdyRenderBundleDesc._fields_ = [
 ]
 SturdyRenderBundleEncoder._fields_ = [
     ('token', ctypes.c_uint64),
+]
+SturdyRenderGraph._fields_ = [
+    ('token', ctypes.c_uint64),
+]
+SturdyRenderGraphEdge._fields_ = [
+    ('index', ctypes.c_uint32),
+    ('generation', ctypes.c_uint32),
+]
+SturdyRenderGraphNode._fields_ = [
+    ('index', ctypes.c_uint32),
+    ('generation', ctypes.c_uint32),
+]
+SturdyRenderGraphOptions._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('placed_aliasing', ctypes.c_uint8),
+    ('gpu_timestamps', ctypes.c_uint8),
+    ('max_in_flight', ctypes.c_uint32),
+]
+SturdyRenderGraphResult._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('outcome', ctypes.c_int32),
+    ('scheduled_nodes', ctypes.c_uint32),
+    ('error_count', ctypes.c_uint32),
+    ('warning_count', ctypes.c_uint32),
+    ('queue_segments', ctypes.c_uint32),
+    ('placed_heaps', ctypes.c_uint32),
+    ('placed_textures', ctypes.c_uint32),
 ]
 SturdyRenderHealth._fields_ = [
     ('frames_rendered', ctypes.c_uint64),
@@ -5609,6 +5865,23 @@ SturdyWindowSnapshot._fields_ = [
     ('focused', ctypes.c_uint8),
     ('reserved_tail', (ctypes.c_uint8 * 2)),
 ]
+SturdyWorldUiHit._fields_ = [
+    ('entity', SturdyEntity),
+    ('pixel_x', ctypes.c_float),
+    ('pixel_y', ctypes.c_float),
+    ('distance', ctypes.c_float),
+]
+SturdyWorldUiPanel._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('width', ctypes.c_float),
+    ('height', ctypes.c_float),
+    ('opacity', ctypes.c_float),
+    ('brightness', ctypes.c_float),
+    ('curvature', ctypes.c_float),
+    ('double_sided', ctypes.c_uint8),
+    ('visible', ctypes.c_uint8),
+    ('interactive', ctypes.c_uint8),
+]
 
 
 # ---- functions ----
@@ -6061,6 +6334,24 @@ _FUNCTIONS = {
     'sturdy_file_write': (ctypes.c_int32, (SturdyAsyncObject, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64, ctypes.POINTER(SturdyAsyncOp))),
     'sturdy_file_write_at': (ctypes.c_int32, (SturdyAsyncObject, ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64, ctypes.POINTER(SturdyAsyncOp))),
     'sturdy_frame_camera_look_at': (ctypes.c_int32, (SturdyFrame, ctypes.c_float, ctypes.c_float, ctypes.c_float)),
+    'sturdy_frame_graph_connect': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p)),
+    'sturdy_frame_graph_describe_json': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_frame_graph_disconnect_input': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.c_char_p)),
+    'sturdy_frame_graph_insert_after': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.c_int32, ctypes.c_char_p, ctypes.c_char_p)),
+    'sturdy_frame_graph_install': (ctypes.c_int32, (SturdyEngine,)),
+    'sturdy_frame_graph_installed': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_frame_graph_node_types_json': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_frame_graph_rebuild': (ctypes.c_int32, (SturdyEngine,)),
+    'sturdy_frame_graph_register_node_type': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyNodeTypeDesc))),
+    'sturdy_frame_graph_remove_feature': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p)),
+    'sturdy_frame_graph_remove_node': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p)),
+    'sturdy_frame_graph_replace_feature': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.POINTER(SturdyNodeTypeDesc))),
+    'sturdy_frame_graph_set_property_bool': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint8)),
+    'sturdy_frame_graph_set_property_double': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_double)),
+    'sturdy_frame_graph_set_property_int': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_int64)),
+    'sturdy_frame_graph_set_property_string': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p)),
+    'sturdy_frame_graph_sync_features': (ctypes.c_int32, (SturdyEngine,)),
+    'sturdy_frame_graph_uninstall': (ctypes.c_int32, (SturdyEngine,)),
     'sturdy_frame_set_ambient_light': (ctypes.c_int32, (SturdyFrame, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float)),
     'sturdy_frame_set_ambient_occlusion_settings': (ctypes.c_int32, (SturdyFrame, ctypes.POINTER(SturdyAmbientOcclusionSettings))),
     'sturdy_frame_set_anti_aliasing_settings': (ctypes.c_int32, (SturdyFrame, ctypes.POINTER(SturdyAntiAliasingSettings))),
@@ -6287,6 +6578,34 @@ _FUNCTIONS = {
     'sturdy_native_vulkan_queue': (ctypes.c_int32, (SturdyEngine, ctypes.c_int32, ctypes.c_uint32, ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_native_webgpu': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyWebGpuHandles))),
     'sturdy_network_reactor_configure': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_node_add_blit_pass': (ctypes.c_int32, (SturdyNodeContext, ctypes.c_char_p, SturdyNodeTexture, SturdyNodeTexture, ctypes.c_uint8)),
+    'sturdy_node_add_compute_pass': (ctypes.c_int32, (SturdyNodeContext, ctypes.POINTER(SturdyNodeComputePassDesc), ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)),
+    'sturdy_node_add_copy_pass': (ctypes.c_int32, (SturdyNodeContext, ctypes.c_char_p, SturdyNodeTexture, SturdyNodeTexture)),
+    'sturdy_node_add_render_pass': (ctypes.c_int32, (SturdyNodeContext, ctypes.POINTER(SturdyNodeRenderPassDesc), ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)),
+    'sturdy_node_config_bool': (ctypes.c_int32, (SturdyNodeConfig, ctypes.c_char_p, ctypes.c_uint8, ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_node_config_double': (ctypes.c_int32, (SturdyNodeConfig, ctypes.c_char_p, ctypes.c_double, ctypes.POINTER(ctypes.c_double))),
+    'sturdy_node_config_doubles': (ctypes.c_int32, (SturdyNodeConfig, ctypes.c_char_p, ctypes.POINTER(ctypes.c_double), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_node_config_has': (ctypes.c_int32, (SturdyNodeConfig, ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_node_config_int': (ctypes.c_int32, (SturdyNodeConfig, ctypes.c_char_p, ctypes.c_int64, ctypes.POINTER(ctypes.c_int64))),
+    'sturdy_node_config_string': (ctypes.c_int32, (SturdyNodeConfig, ctypes.c_char_p, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_node_context_config': (ctypes.c_int32, (SturdyNodeContext, ctypes.POINTER(SturdyNodeConfig))),
+    'sturdy_node_context_execution_index': (ctypes.c_int32, (SturdyNodeContext, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_node_context_frame_index': (ctypes.c_int32, (SturdyNodeContext, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_node_context_path': (ctypes.c_int32, (SturdyNodeContext, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_node_decl_add_pin': (ctypes.c_int32, (SturdyNodeDecl, ctypes.POINTER(SturdyNodePinDesc))),
+    'sturdy_node_decl_add_required_feature': (ctypes.c_int32, (SturdyNodeDecl, ctypes.c_char_p)),
+    'sturdy_node_decl_add_sequence_pins': (ctypes.c_int32, (SturdyNodeDecl,)),
+    'sturdy_node_decl_set_failure_policy': (ctypes.c_int32, (SturdyNodeDecl, ctypes.c_int32)),
+    'sturdy_node_decl_set_kind': (ctypes.c_int32, (SturdyNodeDecl, ctypes.c_int32)),
+    'sturdy_node_decl_set_missing_shader_policy': (ctypes.c_int32, (SturdyNodeDecl, ctypes.c_int32)),
+    'sturdy_node_decl_set_queue': (ctypes.c_int32, (SturdyNodeDecl, ctypes.c_int32, ctypes.c_uint8)),
+    'sturdy_node_decl_set_side_effect': (ctypes.c_int32, (SturdyNodeDecl, ctypes.c_uint8)),
+    'sturdy_node_pin_buffer': (ctypes.c_int32, (SturdyNodeContext, ctypes.c_char_p, ctypes.POINTER(SturdyNodeBuffer))),
+    'sturdy_node_pin_connected': (ctypes.c_int32, (SturdyNodeContext, ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_node_pin_texture': (ctypes.c_int32, (SturdyNodeContext, ctypes.c_char_p, ctypes.POINTER(SturdyNodeTexture))),
+    'sturdy_node_record_adopt_bind_group': (ctypes.c_int32, (SturdyNodeRecord, SturdyBindGroup)),
+    'sturdy_node_record_buffer': (ctypes.c_int32, (SturdyNodeRecord, SturdyNodeBuffer, ctypes.POINTER(SturdyBuffer))),
+    'sturdy_node_record_texture': (ctypes.c_int32, (SturdyNodeRecord, SturdyNodeTexture, ctypes.POINTER(SturdyTexture), ctypes.POINTER(SturdyTextureView))),
     'sturdy_notify_create': (ctypes.c_int32, (ctypes.POINTER(SturdyAsyncObject),)),
     'sturdy_notify_notified': (ctypes.c_int32, (SturdyAsyncObject, ctypes.POINTER(SturdyAsyncOp))),
     'sturdy_notify_one': (ctypes.c_int32, (SturdyAsyncObject,)),
@@ -6545,6 +6864,33 @@ _FUNCTIONS = {
     'sturdy_render_create_shape_model': (ctypes.c_int32, (SturdyEngine, ctypes.c_int32, ctypes.POINTER(SturdyShapeParams), SturdyAsset, ctypes.c_char_p, ctypes.POINTER(SturdyAsset))),
     'sturdy_render_create_texture': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyRenderTextureDesc), ctypes.POINTER(SturdyAsset))),
     'sturdy_render_get_transform': (ctypes.c_int32, (SturdyEngine, SturdyEntity, ctypes.POINTER(ctypes.c_float))),
+    'sturdy_render_graph_add_node': (ctypes.c_int32, (SturdyRenderGraph, ctypes.c_char_p, ctypes.c_char_p, ctypes.POINTER(SturdyRenderGraphNode))),
+    'sturdy_render_graph_connect': (ctypes.c_int32, (SturdyRenderGraph, SturdyRenderGraphNode, ctypes.c_char_p, SturdyRenderGraphNode, ctypes.c_char_p, ctypes.c_uint32, ctypes.POINTER(SturdyRenderGraphEdge))),
+    'sturdy_render_graph_create': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyRenderGraphOptions), ctypes.POINTER(SturdyRenderGraph))),
+    'sturdy_render_graph_describe_json': (ctypes.c_int32, (SturdyRenderGraph, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_render_graph_diagnostics_json': (ctypes.c_int32, (SturdyRenderGraph, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_render_graph_disconnect': (ctypes.c_int32, (SturdyRenderGraph, SturdyRenderGraphEdge)),
+    'sturdy_render_graph_execute': (ctypes.c_int32, (SturdyRenderGraph, ctypes.c_uint32, ctypes.POINTER(SturdyRenderGraphResult))),
+    'sturdy_render_graph_exported_texture': (ctypes.c_int32, (SturdyRenderGraph, ctypes.c_char_p, ctypes.POINTER(SturdyTexture), ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_render_graph_find_node': (ctypes.c_int32, (SturdyRenderGraph, ctypes.c_char_p, ctypes.POINTER(SturdyRenderGraphNode))),
+    'sturdy_render_graph_import_buffer': (ctypes.c_int32, (SturdyRenderGraph, ctypes.c_char_p, SturdyBuffer, ctypes.c_uint64)),
+    'sturdy_render_graph_last_message': (ctypes.c_int32, (SturdyRenderGraph, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_render_graph_load_json': (ctypes.c_int32, (SturdyRenderGraph, ctypes.c_char_p)),
+    'sturdy_render_graph_node_types_json': (ctypes.c_int32, (SturdyRenderGraph, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_render_graph_options_init': (ctypes.c_int32, (ctypes.POINTER(SturdyRenderGraphOptions),)),
+    'sturdy_render_graph_register_node_type': (ctypes.c_int32, (SturdyRenderGraph, ctypes.POINTER(SturdyNodeTypeDesc))),
+    'sturdy_render_graph_release': (ctypes.c_int32, (SturdyRenderGraph,)),
+    'sturdy_render_graph_release_export': (ctypes.c_int32, (SturdyRenderGraph, ctypes.c_char_p)),
+    'sturdy_render_graph_remove_node': (ctypes.c_int32, (SturdyRenderGraph, SturdyRenderGraphNode)),
+    'sturdy_render_graph_save_json': (ctypes.c_int32, (SturdyRenderGraph, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_render_graph_set_one_shot': (ctypes.c_int32, (SturdyRenderGraph, SturdyRenderGraphNode, ctypes.c_uint8)),
+    'sturdy_render_graph_set_property_bool': (ctypes.c_int32, (SturdyRenderGraph, SturdyRenderGraphNode, ctypes.c_char_p, ctypes.c_uint8)),
+    'sturdy_render_graph_set_property_double': (ctypes.c_int32, (SturdyRenderGraph, SturdyRenderGraphNode, ctypes.c_char_p, ctypes.c_double)),
+    'sturdy_render_graph_set_property_doubles': (ctypes.c_int32, (SturdyRenderGraph, SturdyRenderGraphNode, ctypes.c_char_p, ctypes.POINTER(ctypes.c_double), ctypes.c_uint64)),
+    'sturdy_render_graph_set_property_int': (ctypes.c_int32, (SturdyRenderGraph, SturdyRenderGraphNode, ctypes.c_char_p, ctypes.c_int64)),
+    'sturdy_render_graph_set_property_string': (ctypes.c_int32, (SturdyRenderGraph, SturdyRenderGraphNode, ctypes.c_char_p, ctypes.c_char_p)),
+    'sturdy_render_graph_set_root': (ctypes.c_int32, (SturdyRenderGraph, SturdyRenderGraphNode, ctypes.c_uint8)),
+    'sturdy_render_graph_wait_pipelines': (ctypes.c_int32, (SturdyRenderGraph, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint8))),
     'sturdy_render_load_shader': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.c_char_p, ctypes.POINTER(SturdyAsset))),
     'sturdy_render_load_texture': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.c_uint8, ctypes.POINTER(SturdyAsset))),
     'sturdy_render_load_texture_from_memory': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64, ctypes.c_uint8, ctypes.POINTER(SturdyAsset))),
@@ -6567,6 +6913,7 @@ _FUNCTIONS = {
     'sturdy_render_target_description': (ctypes.c_int32, (SturdyEngine, SturdyRenderTarget, ctypes.POINTER(SturdyRenderTargetDesc))),
     'sturdy_render_target_destroy': (ctypes.c_int32, (SturdyEngine, SturdyRenderTarget)),
     'sturdy_render_target_label': (ctypes.c_int32, (SturdyEngine, SturdyRenderTarget, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_render_target_queue_view': (ctypes.c_int32, (SturdyEngine, SturdyRenderTarget, ctypes.c_void_p, ctypes.c_void_p)),
     'sturdy_render_target_reconfigure': (ctypes.c_int32, (SturdyEngine, SturdyRenderTarget, ctypes.POINTER(SturdyRenderTargetDesc))),
     'sturdy_render_target_render_view': (ctypes.c_int32, (SturdyEngine, SturdyRenderTarget, ctypes.c_void_p, ctypes.c_void_p)),
     'sturdy_render_target_resize': (ctypes.c_int32, (SturdyEngine, SturdyRenderTarget, ctypes.c_uint32, ctypes.c_uint32)),
@@ -6604,7 +6951,9 @@ _FUNCTIONS = {
     'sturdy_rhi_command_encoder_release': (ctypes.c_int32, (SturdyCommandEncoder,)),
     'sturdy_rhi_command_encoder_reset_query_set': (ctypes.c_int32, (SturdyCommandEncoder, SturdyQuerySet, ctypes.c_uint32, ctypes.c_uint32)),
     'sturdy_rhi_command_encoder_resolve_query_set': (ctypes.c_int32, (SturdyCommandEncoder, SturdyQuerySet, ctypes.c_uint32, ctypes.c_uint32, SturdyBuffer, ctypes.c_uint64, ctypes.c_uint64, ctypes.c_uint32)),
+    'sturdy_rhi_command_encoder_set_ray_tracing_bind_group': (ctypes.c_int32, (SturdyCommandEncoder, ctypes.c_uint32, SturdyBindGroup, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_rhi_command_encoder_set_ray_tracing_pipeline': (ctypes.c_int32, (SturdyCommandEncoder, SturdyRayTracingPipeline)),
+    'sturdy_rhi_command_encoder_set_ray_tracing_push_constants': (ctypes.c_int32, (SturdyCommandEncoder, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_uint64)),
     'sturdy_rhi_command_encoder_trace_rays': (ctypes.c_int32, (SturdyCommandEncoder, ctypes.POINTER(SturdyTraceRaysDesc))),
     'sturdy_rhi_command_encoder_update_buffer': (ctypes.c_int32, (SturdyCommandEncoder, SturdyBuffer, ctypes.c_uint64, ctypes.c_void_p, ctypes.c_uint64)),
     'sturdy_rhi_command_encoder_write_timestamp': (ctypes.c_int32, (SturdyCommandEncoder, ctypes.c_uint64, SturdyQuerySet, ctypes.c_uint32)),
@@ -6621,8 +6970,10 @@ _FUNCTIONS = {
     'sturdy_rhi_create_command_encoder': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyCommandEncoderDesc), ctypes.POINTER(SturdyCommandEncoder))),
     'sturdy_rhi_create_compute_pipeline': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyComputePipelineDesc), ctypes.POINTER(SturdyComputePipeline))),
     'sturdy_rhi_create_fence': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyFenceDesc), ctypes.POINTER(SturdyFence))),
+    'sturdy_rhi_create_memory_heap': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyTextureDesc), ctypes.c_uint32, ctypes.c_char_p, ctypes.POINTER(SturdyMemoryHeap))),
     'sturdy_rhi_create_opacity_micromap': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyOpacityMicromapDesc), ctypes.c_uint64, ctypes.POINTER(SturdyOpacityMicromap))),
     'sturdy_rhi_create_pipeline_layout': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyPipelineLayoutDesc), ctypes.POINTER(SturdyPipelineLayout))),
+    'sturdy_rhi_create_placed_texture': (ctypes.c_int32, (SturdyEngine, SturdyMemoryHeap, ctypes.POINTER(SturdyTextureDesc), ctypes.POINTER(SturdyTexture))),
     'sturdy_rhi_create_query_set': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyQuerySetDesc), ctypes.POINTER(SturdyQuerySet))),
     'sturdy_rhi_create_ray_tracing_pipeline': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyRayTracingPipelineDesc), ctypes.POINTER(SturdyRayTracingPipeline))),
     'sturdy_rhi_create_render_bundle_encoder': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyRenderBundleDesc), ctypes.POINTER(SturdyRenderBundleEncoder))),
@@ -6639,6 +6990,7 @@ _FUNCTIONS = {
     'sturdy_rhi_destroy_command_buffer': (ctypes.c_int32, (SturdyEngine, SturdyCommandBuffer)),
     'sturdy_rhi_destroy_compute_pipeline': (ctypes.c_int32, (SturdyEngine, SturdyComputePipeline)),
     'sturdy_rhi_destroy_fence': (ctypes.c_int32, (SturdyEngine, SturdyFence)),
+    'sturdy_rhi_destroy_memory_heap': (ctypes.c_int32, (SturdyEngine, SturdyMemoryHeap)),
     'sturdy_rhi_destroy_opacity_micromap': (ctypes.c_int32, (SturdyEngine, SturdyOpacityMicromap)),
     'sturdy_rhi_destroy_pipeline_layout': (ctypes.c_int32, (SturdyEngine, SturdyPipelineLayout)),
     'sturdy_rhi_destroy_query_set': (ctypes.c_int32, (SturdyEngine, SturdyQuerySet)),
@@ -7094,6 +7446,14 @@ _FUNCTIONS = {
     'sturdy_window_spawn_ex': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyWindowConfig), ctypes.POINTER(SturdyWindowCreationOptions), ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_window_start_text_input_ex': (ctypes.c_int32, (SturdyEngine, SturdySurface, ctypes.POINTER(SturdyTextInputOptions))),
     'sturdy_window_take_completions': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyWindowRequestCompletion), ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_world_ui_get_panel': (ctypes.c_int32, (SturdyEngine, SturdyEntity, ctypes.POINTER(SturdyWorldUiPanel))),
+    'sturdy_world_ui_panel_count': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_world_ui_panel_init': (ctypes.c_int32, (ctypes.POINTER(SturdyWorldUiPanel),)),
+    'sturdy_world_ui_pick': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(SturdyWorldUiHit), ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_world_ui_point': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.c_uint8, ctypes.POINTER(SturdyWorldUiHit), ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_world_ui_point_from_screen': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_uint8, ctypes.c_uint8, ctypes.POINTER(SturdyWorldUiHit), ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_world_ui_remove_panel': (ctypes.c_int32, (SturdyEngine, SturdyEntity)),
+    'sturdy_world_ui_set_panel': (ctypes.c_int32, (SturdyEngine, SturdyEntity, ctypes.POINTER(SturdyWorldUiPanel))),
 }
 
 _DOCS = {
@@ -7389,6 +7749,21 @@ _DOCS = {
     'sturdy_file_sync': 'Flushes to stable storage (fsync, or fdatasync when `data_only`).',
     'sturdy_file_write': 'Writes all of `data` at the cursor. Number: bytes written.',
     'sturdy_frame_camera_look_at': 'Points the camera at a world-space target, keeping `+Y` as up.',
+    'sturdy_frame_graph_connect': 'Connects `from_pin` of one node to `to_pin` of another in the same stage (an input takes one connection: disconnect it first).',
+    'sturdy_frame_graph_describe_json': '`{installed, scene: <graph >, post: <graph >}`, each graph as in `sturdy_render_graph_describe_json` plus a `stage` field.',
+    'sturdy_frame_graph_disconnect_input': 'Cuts whatever feeds an input pin.',
+    'sturdy_frame_graph_insert_after': "Adds a node named `name` of `type` (a registered type) to `stage`, right after `anchor` (a feature or node name) in the order the stage's nodes run.",
+    'sturdy_frame_graph_install': "Builds the default frame graph from the renderer's feature pipeline and makes the renderer run its frames through it.",
+    'sturdy_frame_graph_installed': "Whether the engine's frames run through the node graph (`engine. <feature >` nodes) rather than the flat feature list. Both produce the same frame.",
+    'sturdy_frame_graph_node_types_json': 'The node type names available to `sturdy_frame_graph_insert_after`, as a JSON array of strings: the `engine. <feature >` types, `ui.layer`, `ui.world_panel`, `feature.run`, and every type registered with `sturdy_frame_graph_register_node_type`.',
+    'sturdy_frame_graph_rebuild': 'Throws away your edits and rebuilds the default graph.',
+    'sturdy_frame_graph_register_node_type': 'Registers a node type written in your language (see "node types written in your language") for use in the frame graph. The engine adds the `sequence_in` / `sequence_out` pins to its nodes after your describe callback when it did not declare them.',
+    'sturdy_frame_graph_remove_feature': 'Removes a feature\'s node (`"bloom"` removes `engine.bloom`); what read its outputs is fed by whatever fed it.',
+    'sturdy_frame_graph_remove_node': 'Removes any node of either stage by name; what read its outputs is reconnected to what fed the input of the same semantic.',
+    'sturdy_frame_graph_replace_feature': 'Replaces a frame feature\'s implementation with the callbacks in `desc` (`feature` is the pipeline\'s feature name, e.g. "bloom" or "tone_mapping"; its node becomes your type and keeps the connections to pins that still exist). The pins your type declares with the feature\'s `semantic` names are how it reads and writes the frame\'s textures. `desc->name` is ignored.',
+    'sturdy_frame_graph_set_property_bool': "Edits a node's settings. `node` is a feature name or any node's name in either stage; `STURDY_ERROR_NOT_AVAILABLE` when there is none.",
+    'sturdy_frame_graph_sync_features': 'Adds nodes for features that joined the pipeline since the graph was built; your edits are left alone.',
+    'sturdy_frame_graph_uninstall': 'Gives the frame back to the flat feature list.',
     'sturdy_frame_set_ambient_light': 'Sets uniform ambient radiance and the scene exposure multiplier.',
     'sturdy_frame_set_ambient_occlusion_settings': "Replaces the ambient-occlusion stage's settings for the frame being built.",
     'sturdy_frame_set_anti_aliasing_settings': "Replaces the anti-aliasing stage's settings for the frame being built.",
@@ -7550,6 +7925,20 @@ _DOCS = {
     'sturdy_native_vulkan_queue': 'Reads the `VkQueue` and queue family index backing one queue lane.',
     'sturdy_native_webgpu': "Reads the engine's raw WebGPU objects.",
     'sturdy_network_reactor_configure': 'Sets the number of network reactor threads. `out_applied` says whether it took effect (false once the reactor is running).',
+    'sturdy_node_add_blit_pass': 'A blit (scales and converts format). Needs a graphics node.',
+    'sturdy_node_add_compute_pass': 'Declares a compute pass. The pass records later, after the execute callback has returned, so `user` is kept by the engine until the pass can no longer run; `release` (may be null) is then called with it. If this function fails, `release` is not called and `user` stays yours.',
+    'sturdy_node_add_copy_pass': 'A texture copy between two textures of the same format and size.',
+    'sturdy_node_add_render_pass': 'Declares a render pass; `user` and `release` as for `sturdy_node_add_compute_pass`.',
+    'sturdy_node_config_doubles': 'A number list property; writes up to `capacity` values and reports how many there are in `out_count` (0 when not set).',
+    'sturdy_node_config_string': 'The empty string when the property is not a string or not set.',
+    'sturdy_node_context_path': 'The node\'s path in the graph (nodes of subgraphs are "outer/inner").',
+    'sturdy_node_decl_add_required_feature': 'A backend capability the node needs ("ray_tracing", "ray_query", "ray_tracing_pipeline", "acceleration_structures", ...); a device without it invalidates the node.',
+    'sturdy_node_decl_add_sequence_pins': "Declares the `sequence_in` / `sequence_out` ordering pins. A node placed in the engine's frame graph (`sturdy_frame_graph_insert_after`) needs them, so its place in the order the frame's nodes run in is explicit; a node that replaces a frame feature keeps the feature's own. Harmless in a standalone graph.",
+    'sturdy_node_decl_set_queue': '`required`: the queue must be honoured or compilation reports an error (otherwise it is a preference).',
+    'sturdy_node_decl_set_side_effect': 'Keeps the node alive even when nothing reads its outputs (a readback, a debug draw).',
+    'sturdy_node_pin_texture': 'The graph texture / buffer behind a pin (`STURDY_ERROR_NOT_AVAILABLE` when the pin is not connected or is not backed by one).',
+    'sturdy_node_record_adopt_bind_group': 'Hands a bind group you created for this pass (a frame-transient one) to the engine, which destroys it when the GPU has finished the execution.',
+    'sturdy_node_record_texture': 'The RHI texture and its default view behind a graph texture, in the layout the pass declared. Usable with every `sturdy_rhi_*` function.',
     'sturdy_notify_create': 'A wake-up signal with at most one stored permit. Object "notify".',
     'sturdy_notify_notified': 'Finishes when notified; a `sturdy_notify_one` that happened earlier with nobody waiting is consumed first.',
     'sturdy_object_kind': 'The object\'s kind ("tcp", "websocket", "quic_stream", ...), following the string-output convention.',
@@ -7727,6 +8116,27 @@ _DOCS = {
     'sturdy_render_create_mesh_model': 'Creates a renderable model from your own geometry.',
     'sturdy_render_create_shape_model': 'Creates a renderable model from a built-in shape.',
     'sturdy_render_create_texture': 'Creates a texture asset directly from raw RGBA8 pixels — for a procedurally generated texture, as opposed to `sturdy_render_load_texture`/`sturdy_render_load_texture_from_memory`, which decode an encoded image format.',
+    'sturdy_render_graph_add_node': 'Adds a node of `type` named `name` (names are unique in a graph). Configure it with the `sturdy_render_graph_set_property_*` setters.',
+    'sturdy_render_graph_connect': 'Connects an output pin to an input pin, validating that both exist, point the right way, have compatible types and that the input is free. A `temporal_frames` of N > 0 makes it a feedback edge that reads the output of N executions ago. `out_edge` may be null.',
+    'sturdy_render_graph_create': "Creates a standalone graph on the engine's device. `options` may be null for the defaults. When the engine has no device (headless, or before the renderer started) the graph is still created: it can be edited, described, saved and loaded, and `sturdy_render_graph_execute`, `sturdy_render_graph_import_buffer`, `sturdy_render_graph_wait_pipelines` and the export functions return `STURDY_ERROR_NOT_AVAILABLE`.\n\nRegistered node types: `rt.blas_build` and `rt.tlas_build` (acceleration structures from imported vertex/index buffers; config `size`, `vertex_count`, `triangle_count`, `vertex_stride`, `indexed`, `transforms`), `rt.ray_query` and `rt.trace_rays` (a compute kernel with ray queries, or a ray-generation / miss / closest-hit pipeline, tracing a `tlas` input into a `result` texture; config `shader_path`, `module_name`, `source`, `width`, `height`, `exported`, ...). `sturdy_render_graph_node_types_json` lists what is registered. Needs a ray-tracing capable device for the `rt.*` nodes; others skip.",
+    'sturdy_render_graph_describe_json': 'The graph as JSON: `{revision, nodes: [{name, type, root, one_shot, config}], edges: [{from, from_pin, to, to_pin, temporal_frames}]}`.',
+    'sturdy_render_graph_diagnostics_json': "The last execution's diagnostics as a JSON array of `{severity, code, node, pin, message}`.",
+    'sturdy_render_graph_execute': 'Compiles (incrementally) and executes the graph, then waits up to `timeout_ms` (0 means 10000) for the GPU to finish. The call succeeds when the execution ran, whatever its outcome; read `out_result->outcome`. A node whose shader is still compiling is skipped this time (see `sturdy_render_graph_wait_pipelines`). `out_result` may be null.',
+    'sturdy_render_graph_exported_texture': 'An output pin marked `exported` leaves its texture to you after an execution, under the name "<node>.<pin>". The texture stays valid until `sturdy_render_graph_release_export` (or the next execution replaces it) and is in the general layout. `out_width` / `out_height` may be null.',
+    'sturdy_render_graph_find_node': 'Finds a node by name. `STURDY_ERROR_NOT_AVAILABLE` when there is none.',
+    'sturdy_render_graph_import_buffer': 'Makes a buffer of yours available to nodes under `name`: a node whose pin is named "<name>" (for the build nodes, the output pin of a node named ` <name >`) reads it. `size` is the buffer\'s size in bytes. Buffers used by acceleration structure builds need the matching RHI usage flags.',
+    'sturdy_render_graph_last_message': 'The message of the last execution (empty when it succeeded).',
+    'sturdy_render_graph_load_json': "Replaces the graph's contents with a saved one (every node type in it must be registered; newer format versions are refused). Waits for what is in flight first; node and edge ids from before the load are no longer valid.",
+    'sturdy_render_graph_node_types_json': 'The registered node type names, as a JSON array of strings.',
+    'sturdy_render_graph_options_init': 'Fills `options` with `struct_size` and the defaults (no placed aliasing, no timestamps, two executions in flight).',
+    'sturdy_render_graph_register_node_type': 'Registers the type in the graph (replacing a type of the same name; existing nodes of that name pick the new type up). The callbacks must stay valid while the graph exists.',
+    'sturdy_render_graph_release': 'Waits for what is in flight, then destroys the graph and the GPU objects it made.',
+    'sturdy_render_graph_remove_node': 'Removes a node and its connections.',
+    'sturdy_render_graph_save_json': "The graph in the engine's versioned save format (see `sturdy_render_graph_load_json`).",
+    'sturdy_render_graph_set_one_shot': 'A one-shot node is removed from the graph once an execution has included it (fire and forget).',
+    'sturdy_render_graph_set_property_bool': "Node properties. Changing one re-declares the node's pins (a pin's size or format can depend on a property) and keeps the connections that still fit.",
+    'sturdy_render_graph_set_root': 'A root keeps the node (and everything it needs) in the compiled plan even when nothing reads its outputs.',
+    'sturdy_render_graph_wait_pipelines': 'Waits up to `timeout_ms` (0 means 10000) for the shader and pipeline compiles the nodes asked for. `out_ready` says whether they all finished.',
     'sturdy_render_load_shader': 'Loads a shader from a Slang source file.\n\nA model needs a shader, and the engine\'s standard one is `"Shaders/gbuffer_geometry.slang"` with a depth-only entry point of `"depthOnlyMain"` — that pairing is what the deferred renderer expects, so pass it unless you have written your own.',
     'sturdy_render_load_texture': 'Loads a texture from an encoded image file (PNG, JPEG, and the rest the engine decodes).',
     'sturdy_render_load_texture_from_memory': 'Decodes a texture from an in-memory encoded image (PNG, JPEG, and the rest the engine decodes) — the same decoder `sturdy_render_load_texture` uses, without requiring the bytes to already be a file on disk. For an image downloaded, generated, or packaged some other way.',
@@ -7745,6 +8155,7 @@ _DOCS = {
     'sturdy_render_target_create': 'Creates a target. On failure the error text says why (unsupported format, zero size, `strict` request the device cannot meet).',
     'sturdy_render_target_desc_init': 'Fills `desc` with the defaults (auto everything) and the correct `struct_size`.',
     'sturdy_render_target_description': 'The description the target was last given. `out_desc->label` is null here; read it with `sturdy_render_target_label`.',
+    'sturdy_render_target_queue_view': "Describes a view like `sturdy_render_target_render_view`, but does not render it now: the view is queued and renders as part of the next frame the engine renders (ahead of that frame's own view), so a 3D view shown in a UI image needs no separate synchronous frame. The target's texture holds the previous view until that frame starts. Each queued view is a complete frame of its own, submitted one after another, not merged into the next frame's graph.",
     'sturdy_render_target_reconfigure': 'Changes size, format and/or sampling in place; the handle and texture stay valid. On failure the target is left as it was.',
     'sturdy_render_target_render_view': "Renders the ECS scene into `target` through the view `callback` describes, synchronously. Only renderables whose visibility mask intersects the camera's culling mask appear, which keeps a viewer scene out of the window's own view. The target keeps per-target camera history for motion vectors and blur. Needs the primary window to exist (the renderer's per-surface frame state is borrowed from it; nothing is presented to it).",
     'sturdy_render_target_resize': 'Resizes in place; the handle and its texture stay valid and the contents are cleared.',
@@ -7779,7 +8190,9 @@ _DOCS = {
     'sturdy_rhi_command_encoder_release': 'Abandons an in-progress recording without submitting it. Use `sturdy_rhi_command_encoder_finish` instead when the recorded commands should actually run.',
     'sturdy_rhi_command_encoder_reset_query_set': 'Resets `count` queries starting at `first` to the unavailable state, recorded into the command encoder.',
     'sturdy_rhi_command_encoder_resolve_query_set': 'Copies `count` query results starting at `first` from `query_set` into `dst` at `dst_offset`, entirely on the GPU. Prefer this over `sturdy_rhi_get_query_set_results` when the results feed a later GPU pass rather than the host (e.g. GPU-driven culling statistics).',
+    'sturdy_rhi_command_encoder_set_ray_tracing_bind_group': 'Binds a bind group for the ray tracing pipeline set by `sturdy_rhi_command_encoder_set_ray_tracing_pipeline` (an encoder has no compute pass to bind through). Call after setting the pipeline and before `sturdy_rhi_command_encoder_trace_rays`. Backends without ray tracing ignore it.',
     'sturdy_rhi_command_encoder_set_ray_tracing_pipeline': 'Binds the ray tracing pipeline used by a subsequent `sturdy_rhi_command_encoder_trace_rays`.',
+    'sturdy_rhi_command_encoder_set_ray_tracing_push_constants': 'Sets push constants for the ray tracing pipeline; `stages` are the ray tracing stages that read them.',
     'sturdy_rhi_command_encoder_trace_rays': 'Dispatches rays against the pipeline bound by `sturdy_rhi_command_encoder_set_ray_tracing_pipeline`.',
     'sturdy_rhi_command_encoder_update_buffer': 'Records a GPU-timed write of `data` into `buffer` at `offset`, outside any render/compute pass. Prefer this over `sturdy_rhi_write_buffer` for a write that must be ordered against other commands in the same encoder.',
     'sturdy_rhi_command_encoder_write_timestamp': 'Writes a GPU timestamp for `query_set[index]` once every command before this point in the encoder has reached `stage`. Only valid for a `STURDY_QUERY_TYPE_TIMESTAMP` query set.',
@@ -7791,7 +8204,9 @@ _DOCS = {
     'sturdy_rhi_create_command_encoder': 'Begins recording a new command buffer.',
     'sturdy_rhi_create_compute_pipeline': "Creates a compute pipeline on the engine's active device.",
     'sturdy_rhi_create_fence': "Creates a fence on the engine's active device.",
+    'sturdy_rhi_create_memory_heap': "Allocates a memory heap big enough, and of a memory type usable, for every texture description in `members` (the largest of each requirement). Any member's description can then be placed on it with `sturdy_rhi_create_placed_texture`. Textures on one heap overlap in memory: only one may be in use at a time, and the next user must start from the undefined layout (its contents are not preserved). Backends without placed memory return `STURDY_ERROR_NOT_AVAILABLE`.",
     'sturdy_rhi_create_pipeline_layout': 'Creates a pipeline layout. `desc->bind_group_layouts`/`push_constant_ranges` are read synchronously and need not outlive the call.',
+    'sturdy_rhi_create_placed_texture': "Creates a texture with description `desc` on `heap`. `desc` must fit the memory the heap was allocated for (list it among the heap's members). Destroy the texture with `sturdy_rhi_destroy_texture`, before its heap.",
     'sturdy_rhi_create_query_set': "Creates a query set on the engine's active device.",
     'sturdy_rhi_create_render_bundle_encoder': 'Begins recording a render bundle.',
     'sturdy_rhi_create_render_pipeline': "Creates a render pipeline on the engine's active device.",
@@ -7807,6 +8222,7 @@ _DOCS = {
     'sturdy_rhi_destroy_command_buffer': 'Destroys a command buffer produced by `sturdy_rhi_command_encoder_finish`, whether or not it was submitted. A null/zero handle is a no-op.',
     'sturdy_rhi_destroy_compute_pipeline': 'Destroys a compute pipeline created by `sturdy_rhi_create_compute_pipeline`. A null/zero handle is a no-op.',
     'sturdy_rhi_destroy_fence': 'Destroys a fence created by `sturdy_rhi_create_fence`. A null/zero handle is a no-op.',
+    'sturdy_rhi_destroy_memory_heap': 'Destroys a heap. Destroy the textures placed on it first. A null/zero handle is a no-op.',
     'sturdy_rhi_destroy_opacity_micromap': 'Destroys an opacity micromap. A null/zero handle is a no-op; always safe to call even on D3D12, where it is a no-op regardless of the handle.',
     'sturdy_rhi_destroy_pipeline_layout': 'Destroys a pipeline layout created by `sturdy_rhi_create_pipeline_layout`. A null/zero handle is a no-op.',
     'sturdy_rhi_destroy_query_set': 'Destroys a query set created by `sturdy_rhi_create_query_set`. A null/zero handle is a no-op.',
@@ -8104,6 +8520,13 @@ _DOCS = {
     'sturdy_window_spawn': 'Requests a new, additional window.\n\nQueued like every other request in this section: this only reports a bad engine handle, argument, or struct-size mismatch. Whether the window was actually created is reported later through `sturdy_window_take_completions`, keyed by `*out_request_id`.',
     'sturdy_window_spawn_ex': '`sturdy_window_spawn` with creation-time behavior. `options` may be null for the defaults.',
     'sturdy_window_take_completions': 'Copies up to `capacity` completed window requests into `out_completions` and reports the true number available in `*out_count`, which may exceed `capacity` — completions beyond `capacity` are dropped, not held for a later call, since window lifecycle events are rare enough that a caller should simply pass a generously sized buffer (8 is enough for any realistic frame).',
+    'sturdy_world_ui_get_panel': '`STURDY_ERROR_COMPONENT_MISSING` when the entity has none.',
+    'sturdy_world_ui_panel_count': 'Panels currently in the scene (as of the last engine update).',
+    'sturdy_world_ui_panel_init': "Fills `panel` with `struct_size` and the engine's defaults (1.6 x 0.9 m, flat, opaque, visible, interactive).",
+    'sturdy_world_ui_pick': 'The nearest interactive panel a ray meets, without sending it any input. `origin` and `direction` are three floats each. `out_hit` may be null.',
+    'sturdy_world_ui_point': "Points at the nearest panel under the ray and drives its UI tree's pointer (`down` = the button is held); every other panel's pointer leaves.",
+    'sturdy_world_ui_point_from_screen': "The same through a camera: a pixel of a `frame_width` x `frame_height` framebuffer, `view_projection` the camera's matrix (16 floats, column-major).",
+    'sturdy_world_ui_set_panel': 'Gives the entity a panel, or replaces the one it has.',
 }
 
 

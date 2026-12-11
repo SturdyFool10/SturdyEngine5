@@ -9,7 +9,7 @@ using System.Runtime.InteropServices;
 
 namespace Sturdy
 {
-    public static class AbiVersion { public const uint Major = 0; public const uint Minor = 54; }
+    public static class AbiVersion { public const uint Major = 0; public const uint Minor = 55; }
 
     /// Matches `RHI::AccelerationStructureCopyMode`.
     public enum SturdyAccelerationStructureCopyMode : int
@@ -579,6 +579,12 @@ namespace Sturdy
         STURDY_FRAME_LINES = 1,
     }
 
+    public enum SturdyFrameGraphStage : int
+    {
+        STURDY_FRAME_GRAPH_STAGE_SCENE = 0,
+        STURDY_FRAME_GRAPH_STAGE_POST = 1,
+    }
+
     public enum SturdyFrameMode : int
     {
         STURDY_FRAME_MODE_CONTINUOUS = 0,
@@ -1099,6 +1105,83 @@ namespace Sturdy
         STURDY_MOUSE_ORIGIN_PEN = 2,
     }
 
+    public enum SturdyNodeFailurePolicy : int
+    {
+        STURDY_NODE_FAILURE_FAIL_EXECUTION = 0,
+        STURDY_NODE_FAILURE_SKIP_NODE = 1,
+        STURDY_NODE_FAILURE_OPTIONAL_EFFECT = 2,
+    }
+
+    public enum SturdyNodeKind : int
+    {
+        STURDY_NODE_KIND_GRAPHICS = 0,
+        STURDY_NODE_KIND_COMPUTE = 1,
+        STURDY_NODE_KIND_TRANSFER = 2,
+        STURDY_NODE_KIND_RAY_TRACING = 3,
+        STURDY_NODE_KIND_CPU = 4,
+    }
+
+    public enum SturdyNodeLifetime : int
+    {
+        STURDY_NODE_LIFETIME_TRANSIENT = 0,
+        STURDY_NODE_LIFETIME_PERSISTENT = 1,
+    }
+
+    public enum SturdyNodeMissingShaderPolicy : int
+    {
+        STURDY_NODE_MISSING_SHADER_SKIP = 0,
+        STURDY_NODE_MISSING_SHADER_USE_FALLBACK = 1,
+        STURDY_NODE_MISSING_SHADER_USE_PREVIOUS = 2,
+        STURDY_NODE_MISSING_SHADER_PRESERVE_OUTPUT = 3,
+        STURDY_NODE_MISSING_SHADER_CLEAR_OUTPUT = 4,
+        STURDY_NODE_MISSING_SHADER_DEFER = 5,
+    }
+
+    /// How a node touches a resource through a pin; the engine maps each to the pipeline stage, access and layout it needs.
+    public enum SturdyNodePinAccess : int
+    {
+        STURDY_NODE_ACCESS_SAMPLED_READ = 0,
+        STURDY_NODE_ACCESS_STORAGE_READ = 1,
+        STURDY_NODE_ACCESS_STORAGE_WRITE = 2,
+        STURDY_NODE_ACCESS_STORAGE_READ_WRITE = 3,
+        STURDY_NODE_ACCESS_COLOR_ATTACHMENT_WRITE = 4,
+        STURDY_NODE_ACCESS_DEPTH_ATTACHMENT_WRITE = 5,
+        STURDY_NODE_ACCESS_DEPTH_ATTACHMENT_READ = 6,
+        STURDY_NODE_ACCESS_TRANSFER_READ = 7,
+        STURDY_NODE_ACCESS_TRANSFER_WRITE = 8,
+        STURDY_NODE_ACCESS_INDIRECT_READ = 9,
+        STURDY_NODE_ACCESS_VERTEX_INDEX_READ = 10,
+        STURDY_NODE_ACCESS_UNIFORM_READ = 11,
+        STURDY_NODE_ACCESS_ACCELERATION_STRUCTURE_READ = 12,
+        STURDY_NODE_ACCESS_ACCELERATION_STRUCTURE_BUILD = 13,
+        STURDY_NODE_ACCESS_PRESENT = 14,
+        STURDY_NODE_ACCESS_HOST_READ = 15,
+        STURDY_NODE_ACCESS_TOKEN = 16,
+    }
+
+    public enum SturdyNodePinDirection : int
+    {
+        STURDY_NODE_PIN_INPUT = 0,
+        STURDY_NODE_PIN_OUTPUT = 1,
+    }
+
+    public enum SturdyNodeQueue : int
+    {
+        STURDY_NODE_QUEUE_ANY = 0,
+        STURDY_NODE_QUEUE_GRAPHICS = 1,
+        STURDY_NODE_QUEUE_COMPUTE = 2,
+        STURDY_NODE_QUEUE_ASYNC_COMPUTE = 3,
+        STURDY_NODE_QUEUE_TRANSFER = 4,
+    }
+
+    public enum SturdyNodeResourceKind : int
+    {
+        STURDY_NODE_RESOURCE_TEXTURE = 0,
+        STURDY_NODE_RESOURCE_BUFFER = 1,
+        STURDY_NODE_RESOURCE_ACCELERATION_STRUCTURE = 2,
+        STURDY_NODE_RESOURCE_VALUE = 3,
+    }
+
     /// Element type for `sturdy_par_sort`.
     public enum SturdyNumericType : int
     {
@@ -1291,6 +1374,14 @@ namespace Sturdy
         STURDY_RENDER_FEATURE_DEBUG_OVERLAY = 6,
         STURDY_RENDER_FEATURE_RESTIR_GI = 7,
         STURDY_RENDER_FEATURE_MOTION_BLUR = 8,
+    }
+
+    public enum SturdyRenderGraphOutcome : int
+    {
+        STURDY_RENDER_GRAPH_OUTCOME_COMPLETE = 0,
+        STURDY_RENDER_GRAPH_OUTCOME_FAILED = 1,
+        STURDY_RENDER_GRAPH_OUTCOME_CANCELLED = 2,
+        STURDY_RENDER_GRAPH_OUTCOME_TIMED_OUT = 3,
     }
 
     public enum SturdyRenderTargetAddressMode : int
@@ -4156,6 +4247,13 @@ namespace Sturdy
         public fixed float m[16];
     }
 
+    /// A block of device memory that placed textures share (aliasing). See `sturdy_rhi_create_memory_heap`.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyMemoryHeap
+    {
+        public ulong id;
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     public unsafe struct SturdyMessageBoxOptions
     {
@@ -4224,6 +4322,156 @@ namespace Sturdy
         public byte** after;
         public uint after_count;
         public byte contributes_scene;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyNodeBuffer
+    {
+        public uint index;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyNodeBufferAccess
+    {
+        public SturdyNodeBuffer buffer;
+        public ulong stages;
+        public ulong access;
+        public ulong offset;
+        public ulong size;
+        public byte read;
+        public byte write;
+    }
+
+    /// A graph texture / buffer a node's passes refer to, as returned by `sturdy_node_pin_texture` / `_buffer`. Not an RHI handle: resolve it inside a record callback.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyNodeTexture
+    {
+        public uint index;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyNodeColorAttachment
+    {
+        public SturdyNodeTexture texture;
+        public SturdyLoadOp load_op;
+        public SturdyStoreOp store_op;
+        public fixed float clear_color[4];
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyNodeComputePassDesc
+    {
+        public uint struct_size;
+        public byte* label;
+        public SturdyNodeTexture* sampled_textures;
+        public uint sampled_texture_count;
+        public SturdyNodeStorageTextureAccess* storage_textures;
+        public uint storage_texture_count;
+        public SturdyNodeBufferAccess* buffers;
+        public uint buffer_count;
+        public byte raw_encoder;
+        public byte side_effect;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyNodeConfig
+    {
+        public ulong token;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyNodeContext
+    {
+        public ulong token;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyNodeDecl
+    {
+        public ulong token;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyNodeDepthAttachment
+    {
+        public SturdyNodeTexture texture;
+        public SturdyLoadOp load_op;
+        public SturdyStoreOp store_op;
+        public float clear_depth;
+        public uint clear_stencil;
+    }
+
+    /// A pin. Set `struct_size` and zero the rest, then fill in what applies.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyNodePinDesc
+    {
+        public uint struct_size;
+        public byte* name;
+        public SturdyNodePinDirection direction;
+        public byte* type;
+        public SturdyNodePinAccess access;
+        public byte optional;
+        public byte multi;
+        public byte exported;
+        public byte* semantic;
+        public byte* in_place_of;
+        public SturdyNodeResourceKind resource_kind;
+        public SturdyFormat format;
+        public uint width;
+        public uint height;
+        public uint depth_or_layers;
+        public uint mip_levels;
+        public uint texture_usage;
+        public ulong buffer_size;
+        public uint buffer_usage;
+        public byte top_level;
+        public SturdyNodeLifetime lifetime;
+        public byte alias_forbidden;
+        public byte late_bound;
+        public uint history_depth;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyNodeRecord
+    {
+        public ulong token;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyNodeRenderPassDesc
+    {
+        public uint struct_size;
+        public byte* label;
+        public SturdyNodeColorAttachment* color_attachments;
+        public uint color_attachment_count;
+        public SturdyNodeDepthAttachment* depth_attachment;
+        public SturdyNodeTexture* sampled_textures;
+        public uint sampled_texture_count;
+        public SturdyNodeBufferAccess* buffers;
+        public uint buffer_count;
+        public int render_area_x;
+        public int render_area_y;
+        public uint render_area_width;
+        public uint render_area_height;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyNodeStorageTextureAccess
+    {
+        public SturdyNodeTexture texture;
+        public byte read;
+        public byte write;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyNodeTypeDesc
+    {
+        public uint struct_size;
+        public byte* name;
+        public delegate* unmanaged[Cdecl]<SturdyNodeDecl, SturdyNodeConfig, void*, void> describe;
+        public delegate* unmanaged[Cdecl]<SturdyNodeContext, void*, SturdyResult> execute;
+        public void* user;
+        public delegate* unmanaged[Cdecl]<void*, void> release;
     }
 
     /// The result of `sturdy_par_reduce`: the field matching the element type (f32 and f64 use `f64`, i32 and i64 use `i64`, u32 and u64 use `u64`; 32-bit sums are accumulated in 64 bits).
@@ -5095,6 +5343,51 @@ namespace Sturdy
     public unsafe struct SturdyRenderBundleEncoder
     {
         public ulong token;
+    }
+
+    /// A standalone node render graph. Owned: lives until `sturdy_render_graph_release`.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyRenderGraph
+    {
+        public ulong token;
+    }
+
+    /// A connection between two pins of a standalone graph.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyRenderGraphEdge
+    {
+        public uint index;
+        public uint generation;
+    }
+
+    /// A node of a standalone graph. Stale ids (a removed node) are rejected, never reused for another node.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyRenderGraphNode
+    {
+        public uint index;
+        public uint generation;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyRenderGraphOptions
+    {
+        public uint struct_size;
+        public byte placed_aliasing;
+        public byte gpu_timestamps;
+        public uint max_in_flight;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyRenderGraphResult
+    {
+        public uint struct_size;
+        public SturdyRenderGraphOutcome outcome;
+        public uint scheduled_nodes;
+        public uint error_count;
+        public uint warning_count;
+        public uint queue_segments;
+        public uint placed_heaps;
+        public uint placed_textures;
     }
 
     /// What frame rendering has done since startup. The frame callback keeps running when a frame fails, so an app that just switched device compares two snapshots (or watches `consecutive_failures`) to learn that nothing is being drawn, and rolls back.
@@ -6529,6 +6822,30 @@ namespace Sturdy
         public byte mouse_locked;
         public byte focused;
         public fixed byte reserved_tail[2];
+    }
+
+    /// What a ray found: the panel's entity, the position on its UI in the UI's pixels, and the distance along the ray (in units of the direction's length).
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyWorldUiHit
+    {
+        public SturdyEntity entity;
+        public float pixel_x;
+        public float pixel_y;
+        public float distance;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyWorldUiPanel
+    {
+        public uint struct_size;
+        public float width;
+        public float height;
+        public float opacity;
+        public float brightness;
+        public float curvature;
+        public byte double_sided;
+        public byte visible;
+        public byte interactive;
     }
 
     public static unsafe partial class Native
@@ -8267,6 +8584,75 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_frame_camera_look_at(SturdyFrame frame, float x, float y, float z);
 
+        /// Connects `from_pin` of one node to `to_pin` of another in the same stage (an input takes one connection: disconnect it first).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_frame_graph_connect(SturdyEngine engine, byte* from_node, byte* from_pin, byte* to_node, byte* to_pin);
+
+        /// `{installed, scene: <graph >, post: <graph >}`, each graph as in `sturdy_render_graph_describe_json` plus a `stage` field.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_frame_graph_describe_json(SturdyEngine engine, byte* buffer, ulong capacity, ulong* out_length);
+
+        /// Cuts whatever feeds an input pin.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_frame_graph_disconnect_input(SturdyEngine engine, byte* node, byte* pin);
+
+        /// Adds a node named `name` of `type` (a registered type) to `stage`, right after `anchor` (a feature or node name) in the order the stage's nodes run.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_frame_graph_insert_after(SturdyEngine engine, byte* anchor, SturdyFrameGraphStage stage, byte* type, byte* name);
+
+        /// Builds the default frame graph from the renderer's feature pipeline and makes the renderer run its frames through it.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_frame_graph_install(SturdyEngine engine);
+
+        /// Whether the engine's frames run through the node graph (`engine. <feature >` nodes) rather than the flat feature list. Both produce the same frame.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_frame_graph_installed(SturdyEngine engine, byte* out_installed);
+
+        /// The node type names available to `sturdy_frame_graph_insert_after`, as a JSON array of strings: the `engine. <feature >` types, `ui.layer`, `ui.world_panel`, `feature.run`, and every type registered with `sturdy_frame_graph_register_node_type`.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_frame_graph_node_types_json(SturdyEngine engine, byte* buffer, ulong capacity, ulong* out_length);
+
+        /// Throws away your edits and rebuilds the default graph.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_frame_graph_rebuild(SturdyEngine engine);
+
+        /// Registers a node type written in your language (see "node types written in your language") for use in the frame graph. The engine adds the `sequence_in` / `sequence_out` pins to its nodes after your describe callback when it did not declare them.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_frame_graph_register_node_type(SturdyEngine engine, SturdyNodeTypeDesc* desc);
+
+        /// Removes a feature's node (`"bloom"` removes `engine.bloom`); what read its outputs is fed by whatever fed it.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_frame_graph_remove_feature(SturdyEngine engine, byte* feature);
+
+        /// Removes any node of either stage by name; what read its outputs is reconnected to what fed the input of the same semantic.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_frame_graph_remove_node(SturdyEngine engine, byte* node);
+
+        /// Replaces a frame feature's implementation with the callbacks in `desc` (`feature` is the pipeline's feature name, e.g. "bloom" or "tone_mapping"; its node becomes your type and keeps the connections to pins that still exist). The pins your type declares with the feature's `semantic` names are how it reads and writes the frame's textures. `desc->name` is ignored.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_frame_graph_replace_feature(SturdyEngine engine, byte* feature, SturdyNodeTypeDesc* desc);
+
+        /// Edits a node's settings. `node` is a feature name or any node's name in either stage; `STURDY_ERROR_NOT_AVAILABLE` when there is none.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_frame_graph_set_property_bool(SturdyEngine engine, byte* node, byte* key, byte value);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_frame_graph_set_property_double(SturdyEngine engine, byte* node, byte* key, double value);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_frame_graph_set_property_int(SturdyEngine engine, byte* node, byte* key, long value);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_frame_graph_set_property_string(SturdyEngine engine, byte* node, byte* key, byte* value);
+
+        /// Adds nodes for features that joined the pipeline since the graph was built; your edits are left alone.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_frame_graph_sync_features(SturdyEngine engine);
+
+        /// Gives the frame back to the flat feature list.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_frame_graph_uninstall(SturdyEngine engine);
+
         /// Sets uniform ambient radiance and the scene exposure multiplier.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_frame_set_ambient_light(SturdyFrame frame, float red, float green, float blue, float exposure);
@@ -9119,6 +9505,104 @@ namespace Sturdy
         /// Sets the number of network reactor threads. `out_applied` says whether it took effect (false once the reactor is running).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_network_reactor_configure(uint threads, byte* out_applied);
+
+        /// A blit (scales and converts format). Needs a graphics node.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_node_add_blit_pass(SturdyNodeContext context, byte* label, SturdyNodeTexture source, SturdyNodeTexture destination, byte linear_filter);
+
+        /// Declares a compute pass. The pass records later, after the execute callback has returned, so `user` is kept by the engine until the pass can no longer run; `release` (may be null) is then called with it. If this function fails, `release` is not called and `user` stays yours.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_node_add_compute_pass(SturdyNodeContext context, SturdyNodeComputePassDesc* desc, delegate* unmanaged[Cdecl]<SturdyNodeRecord, SturdyCommandEncoder, SturdyComputePassEncoder, void*, SturdyResult> record, void* user, delegate* unmanaged[Cdecl]<void*, void> release);
+
+        /// A texture copy between two textures of the same format and size.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_node_add_copy_pass(SturdyNodeContext context, byte* label, SturdyNodeTexture source, SturdyNodeTexture destination);
+
+        /// Declares a render pass; `user` and `release` as for `sturdy_node_add_compute_pass`.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_node_add_render_pass(SturdyNodeContext context, SturdyNodeRenderPassDesc* desc, delegate* unmanaged[Cdecl]<SturdyNodeRecord, SturdyRenderPassEncoder, void*, SturdyResult> record, void* user, delegate* unmanaged[Cdecl]<void*, void> release);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_node_config_bool(SturdyNodeConfig config, byte* key, byte fallback, byte* out_value);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_node_config_double(SturdyNodeConfig config, byte* key, double fallback, double* out_value);
+
+        /// A number list property; writes up to `capacity` values and reports how many there are in `out_count` (0 when not set).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_node_config_doubles(SturdyNodeConfig config, byte* key, double* out_values, ulong capacity, ulong* out_count);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_node_config_has(SturdyNodeConfig config, byte* key, byte* out_has);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_node_config_int(SturdyNodeConfig config, byte* key, long fallback, long* out_value);
+
+        /// The empty string when the property is not a string or not set.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_node_config_string(SturdyNodeConfig config, byte* key, byte* buffer, ulong capacity, ulong* out_length);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_node_context_config(SturdyNodeContext context, SturdyNodeConfig* out_config);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_node_context_execution_index(SturdyNodeContext context, ulong* out_index);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_node_context_frame_index(SturdyNodeContext context, ulong* out_index);
+
+        /// The node's path in the graph (nodes of subgraphs are "outer/inner").
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_node_context_path(SturdyNodeContext context, byte* buffer, ulong capacity, ulong* out_length);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_node_decl_add_pin(SturdyNodeDecl decl, SturdyNodePinDesc* pin);
+
+        /// A backend capability the node needs ("ray_tracing", "ray_query", "ray_tracing_pipeline", "acceleration_structures", ...); a device without it invalidates the node.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_node_decl_add_required_feature(SturdyNodeDecl decl, byte* feature);
+
+        /// Declares the `sequence_in` / `sequence_out` ordering pins. A node placed in the engine's frame graph (`sturdy_frame_graph_insert_after`) needs them, so its place in the order the frame's nodes run in is explicit; a node that replaces a frame feature keeps the feature's own. Harmless in a standalone graph.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_node_decl_add_sequence_pins(SturdyNodeDecl decl);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_node_decl_set_failure_policy(SturdyNodeDecl decl, SturdyNodeFailurePolicy policy);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_node_decl_set_kind(SturdyNodeDecl decl, SturdyNodeKind kind);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_node_decl_set_missing_shader_policy(SturdyNodeDecl decl, SturdyNodeMissingShaderPolicy policy);
+
+        /// `required`: the queue must be honoured or compilation reports an error (otherwise it is a preference).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_node_decl_set_queue(SturdyNodeDecl decl, SturdyNodeQueue queue, byte required);
+
+        /// Keeps the node alive even when nothing reads its outputs (a readback, a debug draw).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_node_decl_set_side_effect(SturdyNodeDecl decl, byte side_effect);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_node_pin_buffer(SturdyNodeContext context, byte* pin, SturdyNodeBuffer* out_buffer);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_node_pin_connected(SturdyNodeContext context, byte* pin, byte* out_connected);
+
+        /// The graph texture / buffer behind a pin (`STURDY_ERROR_NOT_AVAILABLE` when the pin is not connected or is not backed by one).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_node_pin_texture(SturdyNodeContext context, byte* pin, SturdyNodeTexture* out_texture);
+
+        /// Hands a bind group you created for this pass (a frame-transient one) to the engine, which destroys it when the GPU has finished the execution.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_node_record_adopt_bind_group(SturdyNodeRecord record, SturdyBindGroup bind_group);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_node_record_buffer(SturdyNodeRecord record, SturdyNodeBuffer buffer, SturdyBuffer* out_buffer);
+
+        /// The RHI texture and its default view behind a graph texture, in the layout the pass declared. Usable with every `sturdy_rhi_*` function.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_node_record_texture(SturdyNodeRecord record, SturdyNodeTexture texture, SturdyTexture* out_texture, SturdyTextureView* out_view);
 
         /// A wake-up signal with at most one stored permit. Object "notify".
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -10071,6 +10555,110 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_render_get_transform(SturdyEngine engine, SturdyEntity entity, float* out_matrix);
 
+        /// Adds a node of `type` named `name` (names are unique in a graph). Configure it with the `sturdy_render_graph_set_property_*` setters.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_render_graph_add_node(SturdyRenderGraph graph, byte* type, byte* name, SturdyRenderGraphNode* out_node);
+
+        /// Connects an output pin to an input pin, validating that both exist, point the right way, have compatible types and that the input is free. A `temporal_frames` of N > 0 makes it a feedback edge that reads the output of N executions ago. `out_edge` may be null.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_render_graph_connect(SturdyRenderGraph graph, SturdyRenderGraphNode from, byte* from_pin, SturdyRenderGraphNode to, byte* to_pin, uint temporal_frames, SturdyRenderGraphEdge* out_edge);
+
+        /// Creates a standalone graph on the engine's device. `options` may be null for the defaults. When the engine has no device (headless, or before the renderer started) the graph is still created: it can be edited, described, saved and loaded, and `sturdy_render_graph_execute`, `sturdy_render_graph_import_buffer`, `sturdy_render_graph_wait_pipelines` and the export functions return `STURDY_ERROR_NOT_AVAILABLE`.
+        ///
+        /// Registered node types: `rt.blas_build` and `rt.tlas_build` (acceleration structures from imported vertex/index buffers; config `size`, `vertex_count`, `triangle_count`, `vertex_stride`, `indexed`, `transforms`), `rt.ray_query` and `rt.trace_rays` (a compute kernel with ray queries, or a ray-generation / miss / closest-hit pipeline, tracing a `tlas` input into a `result` texture; config `shader_path`, `module_name`, `source`, `width`, `height`, `exported`, ...). `sturdy_render_graph_node_types_json` lists what is registered. Needs a ray-tracing capable device for the `rt.*` nodes; others skip.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_render_graph_create(SturdyEngine engine, SturdyRenderGraphOptions* options, SturdyRenderGraph* out_graph);
+
+        /// The graph as JSON: `{revision, nodes: [{name, type, root, one_shot, config}], edges: [{from, from_pin, to, to_pin, temporal_frames}]}`.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_render_graph_describe_json(SturdyRenderGraph graph, byte* buffer, ulong capacity, ulong* out_length);
+
+        /// The last execution's diagnostics as a JSON array of `{severity, code, node, pin, message}`.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_render_graph_diagnostics_json(SturdyRenderGraph graph, byte* buffer, ulong capacity, ulong* out_length);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_render_graph_disconnect(SturdyRenderGraph graph, SturdyRenderGraphEdge edge);
+
+        /// Compiles (incrementally) and executes the graph, then waits up to `timeout_ms` (0 means 10000) for the GPU to finish. The call succeeds when the execution ran, whatever its outcome; read `out_result->outcome`. A node whose shader is still compiling is skipped this time (see `sturdy_render_graph_wait_pipelines`). `out_result` may be null.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_render_graph_execute(SturdyRenderGraph graph, uint timeout_ms, SturdyRenderGraphResult* out_result);
+
+        /// An output pin marked `exported` leaves its texture to you after an execution, under the name "<node>.<pin>". The texture stays valid until `sturdy_render_graph_release_export` (or the next execution replaces it) and is in the general layout. `out_width` / `out_height` may be null.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_render_graph_exported_texture(SturdyRenderGraph graph, byte* name, SturdyTexture* out_texture, uint* out_width, uint* out_height);
+
+        /// Finds a node by name. `STURDY_ERROR_NOT_AVAILABLE` when there is none.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_render_graph_find_node(SturdyRenderGraph graph, byte* name, SturdyRenderGraphNode* out_node);
+
+        /// Makes a buffer of yours available to nodes under `name`: a node whose pin is named "<name>" (for the build nodes, the output pin of a node named ` <name >`) reads it. `size` is the buffer's size in bytes. Buffers used by acceleration structure builds need the matching RHI usage flags.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_render_graph_import_buffer(SturdyRenderGraph graph, byte* name, SturdyBuffer buffer, ulong size);
+
+        /// The message of the last execution (empty when it succeeded).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_render_graph_last_message(SturdyRenderGraph graph, byte* buffer, ulong capacity, ulong* out_length);
+
+        /// Replaces the graph's contents with a saved one (every node type in it must be registered; newer format versions are refused). Waits for what is in flight first; node and edge ids from before the load are no longer valid.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_render_graph_load_json(SturdyRenderGraph graph, byte* json);
+
+        /// The registered node type names, as a JSON array of strings.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_render_graph_node_types_json(SturdyRenderGraph graph, byte* buffer, ulong capacity, ulong* out_length);
+
+        /// Fills `options` with `struct_size` and the defaults (no placed aliasing, no timestamps, two executions in flight).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_render_graph_options_init(SturdyRenderGraphOptions* options);
+
+        /// Registers the type in the graph (replacing a type of the same name; existing nodes of that name pick the new type up). The callbacks must stay valid while the graph exists.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_render_graph_register_node_type(SturdyRenderGraph graph, SturdyNodeTypeDesc* desc);
+
+        /// Waits for what is in flight, then destroys the graph and the GPU objects it made.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_render_graph_release(SturdyRenderGraph graph);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_render_graph_release_export(SturdyRenderGraph graph, byte* name);
+
+        /// Removes a node and its connections.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_render_graph_remove_node(SturdyRenderGraph graph, SturdyRenderGraphNode node);
+
+        /// The graph in the engine's versioned save format (see `sturdy_render_graph_load_json`).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_render_graph_save_json(SturdyRenderGraph graph, byte* buffer, ulong capacity, ulong* out_length);
+
+        /// A one-shot node is removed from the graph once an execution has included it (fire and forget).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_render_graph_set_one_shot(SturdyRenderGraph graph, SturdyRenderGraphNode node, byte one_shot);
+
+        /// Node properties. Changing one re-declares the node's pins (a pin's size or format can depend on a property) and keeps the connections that still fit.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_render_graph_set_property_bool(SturdyRenderGraph graph, SturdyRenderGraphNode node, byte* key, byte value);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_render_graph_set_property_double(SturdyRenderGraph graph, SturdyRenderGraphNode node, byte* key, double value);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_render_graph_set_property_doubles(SturdyRenderGraph graph, SturdyRenderGraphNode node, byte* key, double* values, ulong count);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_render_graph_set_property_int(SturdyRenderGraph graph, SturdyRenderGraphNode node, byte* key, long value);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_render_graph_set_property_string(SturdyRenderGraph graph, SturdyRenderGraphNode node, byte* key, byte* value);
+
+        /// A root keeps the node (and everything it needs) in the compiled plan even when nothing reads its outputs.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_render_graph_set_root(SturdyRenderGraph graph, SturdyRenderGraphNode node, byte root);
+
+        /// Waits up to `timeout_ms` (0 means 10000) for the shader and pipeline compiles the nodes asked for. `out_ready` says whether they all finished.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_render_graph_wait_pipelines(SturdyRenderGraph graph, uint timeout_ms, byte* out_ready);
+
         /// Loads a shader from a Slang source file.
         ///
         /// A model needs a shader, and the engine's standard one is `"Shaders/gbuffer_geometry.slang"` with a depth-only entry point of `"depthOnlyMain"` — that pairing is what the deferred renderer expects, so pass it unless you have written your own.
@@ -10170,6 +10758,10 @@ namespace Sturdy
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_render_target_label(SturdyEngine engine, SturdyRenderTarget target, byte* buffer, ulong capacity, ulong* out_length);
+
+        /// Describes a view like `sturdy_render_target_render_view`, but does not render it now: the view is queued and renders as part of the next frame the engine renders (ahead of that frame's own view), so a 3D view shown in a UI image needs no separate synchronous frame. The target's texture holds the previous view until that frame starts. Each queued view is a complete frame of its own, submitted one after another, not merged into the next frame's graph.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_render_target_queue_view(SturdyEngine engine, SturdyRenderTarget target, delegate* unmanaged[Cdecl]<SturdyEngine, SturdyFrameInput*, SturdyFrame, void*, byte> callback, void* user);
 
         /// Changes size, format and/or sampling in place; the handle and texture stay valid. On failure the target is left as it was.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -10320,9 +10912,17 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_rhi_command_encoder_resolve_query_set(SturdyCommandEncoder encoder, SturdyQuerySet query_set, uint first, uint count, SturdyBuffer dst, ulong dst_offset, ulong stride, uint flags);
 
+        /// Binds a bind group for the ray tracing pipeline set by `sturdy_rhi_command_encoder_set_ray_tracing_pipeline` (an encoder has no compute pass to bind through). Call after setting the pipeline and before `sturdy_rhi_command_encoder_trace_rays`. Backends without ray tracing ignore it.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_rhi_command_encoder_set_ray_tracing_bind_group(SturdyCommandEncoder encoder, uint index, SturdyBindGroup bind_group, uint dynamic_offset_count, uint* dynamic_offsets);
+
         /// Binds the ray tracing pipeline used by a subsequent `sturdy_rhi_command_encoder_trace_rays`.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_rhi_command_encoder_set_ray_tracing_pipeline(SturdyCommandEncoder encoder, SturdyRayTracingPipeline pipeline);
+
+        /// Sets push constants for the ray tracing pipeline; `stages` are the ray tracing stages that read them.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_rhi_command_encoder_set_ray_tracing_push_constants(SturdyCommandEncoder encoder, uint stages, uint offset, void* data, ulong data_size);
 
         /// Dispatches rays against the pipeline bound by `sturdy_rhi_command_encoder_set_ray_tracing_pipeline`.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -10383,12 +10983,20 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_rhi_create_fence(SturdyEngine engine, SturdyFenceDesc* desc, SturdyFence* out_fence);
 
+        /// Allocates a memory heap big enough, and of a memory type usable, for every texture description in `members` (the largest of each requirement). Any member's description can then be placed on it with `sturdy_rhi_create_placed_texture`. Textures on one heap overlap in memory: only one may be in use at a time, and the next user must start from the undefined layout (its contents are not preserved). Backends without placed memory return `STURDY_ERROR_NOT_AVAILABLE`.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_rhi_create_memory_heap(SturdyEngine engine, SturdyTextureDesc* members, uint member_count, byte* label, SturdyMemoryHeap* out_heap);
+
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_rhi_create_opacity_micromap(SturdyEngine engine, SturdyOpacityMicromapDesc* desc, ulong size, SturdyOpacityMicromap* out_micromap);
 
         /// Creates a pipeline layout. `desc->bind_group_layouts`/`push_constant_ranges` are read synchronously and need not outlive the call.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_rhi_create_pipeline_layout(SturdyEngine engine, SturdyPipelineLayoutDesc* desc, SturdyPipelineLayout* out_layout);
+
+        /// Creates a texture with description `desc` on `heap`. `desc` must fit the memory the heap was allocated for (list it among the heap's members). Destroy the texture with `sturdy_rhi_destroy_texture`, before its heap.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_rhi_create_placed_texture(SturdyEngine engine, SturdyMemoryHeap heap, SturdyTextureDesc* desc, SturdyTexture* out_texture);
 
         /// Creates a query set on the engine's active device.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -10452,6 +11060,10 @@ namespace Sturdy
         /// Destroys a fence created by `sturdy_rhi_create_fence`. A null/zero handle is a no-op.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_rhi_destroy_fence(SturdyEngine engine, SturdyFence fence);
+
+        /// Destroys a heap. Destroy the textures placed on it first. A null/zero handle is a no-op.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_rhi_destroy_memory_heap(SturdyEngine engine, SturdyMemoryHeap heap);
 
         /// Destroys an opacity micromap. A null/zero handle is a no-op; always safe to call even on D3D12, where it is a no-op regardless of the handle.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -12150,5 +12762,36 @@ namespace Sturdy
         /// Copies up to `capacity` completed window requests into `out_completions` and reports the true number available in `*out_count`, which may exceed `capacity` — completions beyond `capacity` are dropped, not held for a later call, since window lifecycle events are rare enough that a caller should simply pass a generously sized buffer (8 is enough for any realistic frame).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_window_take_completions(SturdyEngine engine, SturdyWindowRequestCompletion* out_completions, uint capacity, uint* out_count);
+
+        /// `STURDY_ERROR_COMPONENT_MISSING` when the entity has none.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_world_ui_get_panel(SturdyEngine engine, SturdyEntity entity, SturdyWorldUiPanel* out_panel);
+
+        /// Panels currently in the scene (as of the last engine update).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_world_ui_panel_count(SturdyEngine engine, uint* out_count);
+
+        /// Fills `panel` with `struct_size` and the engine's defaults (1.6 x 0.9 m, flat, opaque, visible, interactive).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_world_ui_panel_init(SturdyWorldUiPanel* panel);
+
+        /// The nearest interactive panel a ray meets, without sending it any input. `origin` and `direction` are three floats each. `out_hit` may be null.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_world_ui_pick(SturdyEngine engine, float* origin, float* direction, SturdyWorldUiHit* out_hit, byte* out_found);
+
+        /// Points at the nearest panel under the ray and drives its UI tree's pointer (`down` = the button is held); every other panel's pointer leaves.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_world_ui_point(SturdyEngine engine, float* origin, float* direction, byte down, SturdyWorldUiHit* out_hit, byte* out_found);
+
+        /// The same through a camera: a pixel of a `frame_width` x `frame_height` framebuffer, `view_projection` the camera's matrix (16 floats, column-major).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_world_ui_point_from_screen(SturdyEngine engine, float* view_projection, float* camera_position, float screen_x, float screen_y, float frame_width, float frame_height, byte down, byte reversed_z, SturdyWorldUiHit* out_hit, byte* out_found);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_world_ui_remove_panel(SturdyEngine engine, SturdyEntity entity);
+
+        /// Gives the entity a panel, or replaces the one it has.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_world_ui_set_panel(SturdyEngine engine, SturdyEntity entity, SturdyWorldUiPanel* panel);
     }
 }

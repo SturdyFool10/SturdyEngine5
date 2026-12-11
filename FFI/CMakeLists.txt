@@ -69,7 +69,7 @@ endif()
 # CPU state, so EcsFfiTest exercises real behavior, not just argument validation, with no GPU or
 # window.) ReflectionFfiTest needs neither: TypeRegistry is a process-wide singleton rather than
 # something owned by a SturdyEngine session, so it builds in both configurations.
-set(_sturdy_ffi_static_only_tests AbiContractTest EcsFfiTest AnimationFfiTest AudioFfiTest AudioAcousticsFfiTest AudioMediaFfiTest ScriptFfiTest EngineControlFfiTest EditorFfiTest RagdollFfiTest UiEffectFfiTest)
+set(_sturdy_ffi_static_only_tests AbiContractTest EcsFfiTest AnimationFfiTest AudioFfiTest AudioAcousticsFfiTest AudioMediaFfiTest ScriptFfiTest EngineControlFfiTest EditorFfiTest RagdollFfiTest UiEffectFfiTest RenderGraphFfiTest RenderGraphFfiGpuTest)
 # PluginFfiTest is registered separately below: it needs the path of the fixture plugin it loads.
 # NetRustFixtureTest and ScriptRustFixtureTest likewise take the path of the Rust library they load.
 set(_sturdy_ffi_excluded_tests PluginFfiTest NetRustFixtureTest ScriptRustFixtureTest)
@@ -95,7 +95,9 @@ sturdy_add_tests(FFI
         AsyncNetFfiTest=FfiAsyncNetTest
         AsyncServeFfiTest=FfiAsyncServeTest
         ScriptFfiTest=FfiScriptTest
-        UiEffectFfiTest=FfiUiEffectTest)
+        UiEffectFfiTest=FfiUiEffectTest
+        RenderGraphFfiTest=FfiRenderGraphTest
+        RenderGraphFfiGpuTest=FfiRenderGraphGpuTest)
 
 # Native plugins: a plugin is a shared library that exports `sturdy_plugin_entry` and knows the engine only through Sturdy.h, so the fixture
 # is plain C built as a loadable module (like the hot-reload fixtures) and the test opens it with a real dlopen/LoadLibrary. Static-only for
@@ -196,6 +198,9 @@ if(STURDY_TESTS_ENABLED)
             COMMAND ${CMAKE_COMMAND} -E env CLANG=${STURDY_BINDINGS_CLANG}
                     ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/check_bindings.py --repo ${PROJECT_SOURCE_DIR})
         set_tests_properties(FfiBindingsTest PROPERTIES TIMEOUT 300)
+        # The hand-written Python layer over the render graph ABI (FFI/bindings/python/sturdy_graph.py), against a fake library: no engine needed.
+        add_test(NAME FfiPythonGraphWrapperTest COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/test_graph_wrapper.py)
+        set_tests_properties(FfiPythonGraphWrapperTest PROPERTIES TIMEOUT 60)
     else()
         message(STATUS "FfiBindingsTest skipped: needs Python 3 and clang")
     endif()

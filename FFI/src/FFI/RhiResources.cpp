@@ -372,6 +372,74 @@ SturdyResult STURDY_ABI_CALL sturdy_rhi_destroy_texture(SturdyEngine engine, Stu
     });
 }
 
+static RHI::TextureDesc texture_desc_to_native(const SturdyTextureDesc &desc) {
+    RHI::TextureDesc native{};
+    native.dimension = static_cast<RHI::TextureDimension>(desc.dimension);
+    native.format = static_cast<RHI::Format>(desc.format);
+    native.extent = RHI::Extent3D{desc.width, desc.height, desc.depth_or_layers};
+    native.mip_levels = desc.mip_levels;
+    native.samples = static_cast<RHI::SampleCount>(desc.samples);
+    native.usage = static_cast<RHI::TextureUsage>(desc.usage);
+    native.label = desc.label;
+    return native;
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_rhi_create_memory_heap(SturdyEngine engine, const SturdyTextureDesc *members, uint32_t member_count, const char *label,
+                                                           SturdyMemoryHeap *out_heap) {
+    return guarded([&]() -> SturdyResult {
+        if (members == nullptr || member_count == 0 || out_heap == nullptr) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "members (at least one) and the output pointer must not be null");
+        }
+        RHI::RhiDevice *device = nullptr;
+        const SturdyResult resolved = resolve_device(engine, &device);
+        if (resolved != STURDY_OK) {
+            return resolved;
+        }
+        std::vector<RHI::TextureDesc> native;
+        native.reserve(member_count);
+        for (uint32_t i = 0; i < member_count; ++i) {
+            native.push_back(texture_desc_to_native(members[i]));
+        }
+        auto created = device->create_memory_heap(std::span<const RHI::TextureDesc>{native.data(), native.size()}, label);
+        if (!created) {
+            return translate_rhi_error(created.error());
+        }
+        out_heap->id = created->value;
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_rhi_create_placed_texture(SturdyEngine engine, SturdyMemoryHeap heap, const SturdyTextureDesc *desc, SturdyTexture *out_texture) {
+    return guarded([&]() -> SturdyResult {
+        if (desc == nullptr || out_texture == nullptr) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "desc and output pointer must not be null");
+        }
+        RHI::RhiDevice *device = nullptr;
+        const SturdyResult resolved = resolve_device(engine, &device);
+        if (resolved != STURDY_OK) {
+            return resolved;
+        }
+        auto created = device->create_placed_texture(RHI::MemoryHeapHandle{heap.id}, texture_desc_to_native(*desc));
+        if (!created) {
+            return translate_rhi_error(created.error());
+        }
+        out_texture->id = created->value;
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_rhi_destroy_memory_heap(SturdyEngine engine, SturdyMemoryHeap heap) {
+    return guarded([&]() -> SturdyResult {
+        RHI::RhiDevice *device = nullptr;
+        const SturdyResult resolved = resolve_device(engine, &device);
+        if (resolved != STURDY_OK) {
+            return resolved;
+        }
+        device->destroy_memory_heap(RHI::MemoryHeapHandle{heap.id});
+        return STURDY_OK;
+    });
+}
+
 SturdyResult STURDY_ABI_CALL sturdy_rhi_create_texture_view(SturdyEngine engine, const SturdyTextureViewDesc *desc,
                                                              SturdyTextureView *out_view) {
     return guarded([&]() -> SturdyResult {

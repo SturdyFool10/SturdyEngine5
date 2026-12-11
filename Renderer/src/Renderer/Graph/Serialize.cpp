@@ -20,16 +20,23 @@ namespace SFT::Renderer::Graph {
             f64 f = 0.0;
             std::string s;
             std::vector<Json> array;
-            std::vector<std::pair<std::string, Json>> object;
+            // A named member; declared after Json (std::pair<std::string, Json> would need Json complete inside its own definition).
+            struct Member;
+            std::vector<Member> object;
 
-            [[nodiscard]] const Json *find(std::string_view key) const {
-                for (const auto &[k, v] : object) {
-                    if (k == key) return &v;
-                }
-                return nullptr;
-            }
+            [[nodiscard]] const Json *find(std::string_view key) const;
             [[nodiscard]] f64 number() const { return type == Type::Int ? static_cast<f64>(i) : f; }
         };
+        struct Json::Member {
+            std::string first;
+            Json second;
+        };
+        inline const Json *Json::find(std::string_view key) const {
+            for (const auto &[k, v] : object) {
+                if (k == key) return &v;
+            }
+            return nullptr;
+        }
 
         class Parser {
           public:
@@ -114,7 +121,7 @@ namespace SFT::Renderer::Graph {
                         if (pos_ >= text_.size() || text_[pos_++] != ':') return fail("expected ':'"), false;
                         Json value;
                         if (!parse_value(value, depth + 1)) return false;
-                        out.object.emplace_back(std::move(key), std::move(value));
+                        out.object.push_back(Json::Member{std::move(key), std::move(value)});
                         skip();
                         if (pos_ < text_.size() && text_[pos_] == ',') { ++pos_; continue; }
                         if (pos_ < text_.size() && text_[pos_] == '}') { ++pos_; return true; }

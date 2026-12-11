@@ -31,6 +31,9 @@
 /// that also uses [`net`] sees one set of types.
 pub use sturdy_net::ffi;
 
+/// The node render graph: standalone graphs, and node types written in Rust that record GPU work with the engine's own encoders.
+pub mod render_graph;
+
 /// Async networking, files, processes and data-parallel loops for plugins — the engine's Tokio and Rayon. See the `sturdy-net` crate.
 pub use sturdy_net as net;
 /// Scripts: units of game logic in any language (see `sturdy_script`).

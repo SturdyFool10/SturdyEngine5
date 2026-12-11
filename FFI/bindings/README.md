@@ -16,6 +16,18 @@ plugins** (`Rust/sturdy-plugin`, a safe layer over it, plus `Rust/sturdy-net`, t
 layer over the `sturdy_op_*` family): a plugin must call the engine that loaded it, not link a second copy, so it
 declares the C functions and leaves them undefined for the loader to resolve.
 
+## Hand-written layers over the generated bindings
+
+The generated files are complete but mechanical. Where a feature needs callbacks, handle lifetimes or user data that must outlive a call, a small
+hand-written layer sits on top so that the language's own idioms (classes, closures, exceptions, `with`) work:
+
+| Layer | File | Covers | Verified |
+|---|---|---|---|
+| Python | `python/sturdy_graph.py` | the node render graph: standalone graphs, node types and frame features written in Python (pins, passes, record callbacks that get the engine's encoders as RHI handles, `release`-based lifetimes) | `FfiPythonGraphWrapperTest`: against a fake library that plays the engine (struct translation, trampolines, errors, release contract); not against a real engine |
+| Rust | `Rust/sturdy-plugin/src/render_graph.rs` | the same, for Rust plugins | `cargo check` only |
+
+Java and C# have the generated raw bindings (`Sturdy.java`, `Sturdy.cs`: structs, callback descriptors, one method per function) but no equivalent layer yet.
+
 ## How it works
 
 ```

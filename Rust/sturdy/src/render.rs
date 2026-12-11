@@ -892,6 +892,28 @@ impl Engine<'_> {
         if result.ok { Ok(()) } else { Err(Error::new(result.message)) }
     }
 
+    /// Like [`Engine::render_offscreen_view`], but part of the window's frame: the view is queued and rendered inside the next
+    /// frame the renderer renders, rather than as a separate synchronous frame ahead of it. This keeps a per-frame viewer
+    /// (a skin or model preview) from stalling the UI thread at high resolutions. Safe to call from a UI build.
+    ///
+    /// The target keeps its previous contents until that frame starts, so the image shown this frame is one view old.
+    /// Camera, lighting, graph settings and the entity mask rules are the same as for `render_offscreen_view`.
+    pub fn queue_offscreen_view(&mut self, handle: OffscreenTargetHandle, description: &crate::FrameDescription) -> Result<(), Error> {
+        let Some(target) = self.offscreen_target_description(handle) else {
+            return Err(Error::new("unknown offscreen render target".to_string()));
+        };
+        let aspect = target.size.x as f32 / target.size.y.max(1) as f32;
+        let result = ffi::offscreen_queue_view(
+            self.view_mut(),
+            handle.value,
+            &description.camera.to_ffi(aspect),
+            &description.lighting.to_ffi(),
+            &description.render_graph.to_ffi(),
+            &stages_to_ffi(&description.stages),
+        );
+        if result.ok { Ok(()) } else { Err(Error::new(result.message)) }
+    }
+
     pub fn destroy_offscreen_target(&mut self, handle: OffscreenTargetHandle) {
         ffi::offscreen_target_destroy(self.view_mut(), handle.value);
     }

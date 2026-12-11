@@ -293,8 +293,13 @@ SturdyResult STURDY_ABI_CALL sturdy_render_target_texture(SturdyEngine engine, S
     });
 }
 
-SturdyResult STURDY_ABI_CALL sturdy_render_target_render_view(SturdyEngine engine, SturdyRenderTarget target, SturdyViewCallback callback, void *user) {
-    return with_engine(engine, [&](E::Engine &e) -> SturdyResult {
+} // extern "C"
+
+namespace {
+
+    /// Describes a view through `callback` and either renders it now (`queue` false) or queues it for the next frame the engine renders.
+    [[nodiscard]] SturdyResult render_or_queue_view(SturdyEngine engine, SturdyRenderTarget target, SturdyViewCallback callback, void *user, bool queue) {
+        return with_engine(engine, [&](E::Engine &e) -> SturdyResult {
         if (callback == nullptr) {
             return invalid("callback must not be null");
         }
@@ -357,13 +362,25 @@ SturdyResult STURDY_ABI_CALL sturdy_render_target_render_view(SturdyEngine engin
             .framebuffer_height = description->height,
         };
         const E::PreparedRenderFrame prepared = e.prepare_render_frame(SFT::Core::RenderSurfaceHandle{primary->id()}, frame, parameters);
-        const SFT::Core::RendererResult result = e.render(prepared);
+        const SFT::Core::RendererResult result = queue ? e.queue_render(prepared) : e.render(prepared);
         e.record_frame_result(result);
         if (!result) {
             return failure(result.error());
         }
         return STURDY_OK;
-    });
+        });
+    }
+
+} // namespace
+
+extern "C" {
+
+SturdyResult STURDY_ABI_CALL sturdy_render_target_render_view(SturdyEngine engine, SturdyRenderTarget target, SturdyViewCallback callback, void *user) {
+    return render_or_queue_view(engine, target, callback, user, false);
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_render_target_queue_view(SturdyEngine engine, SturdyRenderTarget target, SturdyViewCallback callback, void *user) {
+    return render_or_queue_view(engine, target, callback, user, true);
 }
 
 } // extern "C"
