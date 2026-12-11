@@ -338,12 +338,33 @@ namespace {
 
 } // namespace
 
+    /// Graphics-only passes are refused on compute and transfer queues (recording a blit there hung a real GPU), copies are fine anywhere.
+    bool graphics_only_passes_are_refused_off_the_graphics_queue() {
+        const auto texture = [](RenderGraph &graph, const char *label) {
+            return graph.import_texture(RenderGraphImportedTextureDesc{
+                .format = SFT::RHI::Format::RGBA8Unorm, .extent = SFT::RHI::Extent3D{.width = 8, .height = 8, .depth_or_layers = 1}, .label = label});
+        };
+        RenderGraph blits;
+        blits.add_blit_pass(SFT::Renderer::RenderGraphBlitDesc{.source = texture(blits, "a"), .destination = texture(blits, "b")});
+        RenderGraph renders;
+        renders.add_render_pass("clear").add_color_attachment(RenderGraphColorAttachmentDesc{.texture = texture(renders, "c")});
+        RenderGraph copies;
+        copies.add_copy_pass(RenderGraphCopyDesc{.source = texture(copies, "d"), .destination = texture(copies, "e")});
+        using Queue = SFT::RHI::QueueClass;
+        bool passed = check(blits.unsupported_on_queue(Queue::Graphics).empty(), "a blit is fine on the graphics queue");
+        passed &= check(!blits.unsupported_on_queue(Queue::Transfer).empty() && !blits.unsupported_on_queue(Queue::Compute).empty(), "a blit is refused on the transfer and compute queues");
+        passed &= check(!renders.unsupported_on_queue(Queue::Compute).empty() && !renders.unsupported_on_queue(Queue::Transfer).empty(), "a render pass is refused off the graphics queue");
+        passed &= check(copies.unsupported_on_queue(Queue::Transfer).empty() && copies.unsupported_on_queue(Queue::Compute).empty(), "a copy is fine on every queue");
+        return passed;
+    }
+
 /// Runs the executable entry point and returns its process exit status.
 ///
 /// @return Returns the process/application exit status; zero conventionally indicates successful completion.
 /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
 int main() {
-    const bool passed = semantic_blackboard_is_typed_and_reusable() &&
+    const bool passed = graphics_only_passes_are_refused_off_the_graphics_queue() &&
+                        semantic_blackboard_is_typed_and_reusable() &&
                         explicit_outputs_control_liveness() &&
                         invalid_buffer_ranges_and_access_intent_are_rejected() &&
                         imported_buffers_drive_dependencies_and_liveness() &&

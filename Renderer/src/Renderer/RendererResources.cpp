@@ -387,6 +387,7 @@ namespace SFT::Renderer {
         destroy_custom_compute_effect_resources();
         destroy_skinning_gpu_resources();
         destroy_compute_kernels();
+        destroy_ray_tracing_kernels();
         destroy_atmosphere_lut_resources();
         destroy_hiz_build_resources();
         destroy_restir_gi_resources();

@@ -98,9 +98,92 @@ namespace SFT::Renderer::Graph {
             return make_compute_kernel_request("rt_ray_query:" + payload.module_name, std::move(payload));
         }
 
+        PipelineRequest trace_rays_request(const PropertyBag &c) {
+            RayTracingKernelPayload payload;
+            payload.shader_path = c.get_string("shader_path");
+            payload.module_name = c.get_string("module_name");
+            payload.raygen = c.get_string("raygen", "rayGenMain");
+            payload.miss = c.get_string("miss", "missMain");
+            payload.closest_hit = c.get_string("closest_hit", "closestHitMain");
+            payload.max_recursion_depth = static_cast<u32>(std::max<i64>(c.get_int("max_recursion_depth", 1), 1));
+            if (const std::string source = c.get_string("source"); !source.empty()) payload.source = source;
+            payload.label = "trace rays " + payload.module_name;
+            return make_ray_tracing_kernel_request("rt_trace_rays:" + payload.module_name, std::move(payload));
+        }
+
+        /// Ray-tracing shaders run in their own pipeline stage, which the graph's compute-stage barriers do not cover; fence around the trace.
+        void barrier_around_trace(RHI::CommandEncoder &encoder, bool before) {
+            const RHI::GlobalBarrier barrier = before ? RHI::GlobalBarrier{.src_stage = RHI::PipelineStage::AllCommands,
+                                                                           .src_access = RHI::AccessFlags::MemoryWrite,
+                                                                           .dst_stage = RHI::PipelineStage::RayTracingShader,
+                                                                           .dst_access = RHI::AccessFlags::AccelerationStructureRead | RHI::AccessFlags::ShaderRead | RHI::AccessFlags::ShaderWrite}
+                                                     : RHI::GlobalBarrier{.src_stage = RHI::PipelineStage::RayTracingShader,
+                                                                          .src_access = RHI::AccessFlags::ShaderWrite,
+                                                                          .dst_stage = RHI::PipelineStage::AllCommands,
+                                                                          .dst_access = RHI::AccessFlags::MemoryRead | RHI::AccessFlags::ShaderRead};
+            encoder.barrier(std::span<const RHI::GlobalBarrier>{&barrier, 1}, {}, {});
+        }
+
     } // namespace
 
     void register_ray_tracing_nodes(NodeRegistry &registry) {
+        // ---- a ray-tracing pipeline (ray generation + miss + closest hit) over a structure ----
+        registry.register_type(std::make_shared<FunctionNodeType>(
+            "rt.trace_rays",
+            [](NodeDecl &decl, const PropertyBag &c) {
+                decl.kind = NodeKind::RayTracing;
+                decl.required_features = {"ray_tracing_pipeline"};
+                decl.missing_shader = MissingShaderPolicy::Skip;
+                decl.pins.push_back(structure_pin("tlas", PinDirection::Input, true, 0));
+                PinDecl out;
+                out.name = "result";
+                out.direction = PinDirection::Output;
+                out.access = AccessKind::StorageWrite;
+                out.exported = c.get_bool("exported");
+                out.resource = ResourceDesc::texture_2d(RHI::Format::RGBA32Float, static_cast<u32>(std::max<i64>(c.get_int("width", 1), 1)), static_cast<u32>(std::max<i64>(c.get_int("height", 1), 1)),
+                                                        RHI::TextureUsage::Storage | RHI::TextureUsage::Sampled | RHI::TextureUsage::TransferSrc);
+                decl.pins.push_back(std::move(out));
+                PipelineRequirement requirement;
+                requirement.key = trace_rays_request(c).identity.key();
+                requirement.logical_name = "rt_trace_rays:" + c.get_string("module_name");
+                decl.pipelines.push_back(std::move(requirement));
+            },
+            [](ExecuteContext &ctx) -> NodeResult {
+                auto &lc = *ctx.backend_as<LoweringContext>();
+                const PropertyBag &c = *ctx.config;
+                if (lc.renderer == nullptr || ctx.service == nullptr || ctx.pipelines.empty()) return error(NodeError::Code::Unsupported, "rt.trace_rays needs a renderer and a pipeline service");
+                const RayTracingKernelId *kernel = ray_tracing_kernel_of(ctx.service->get(ctx.pipelines.front()));
+                if (kernel == nullptr) return error(NodeError::Code::ShaderUnavailable, "the ray-tracing pipeline is not ready");
+                const RHI::AccelerationStructureHandle structure = lc.acceleration_structure(ctx, "tlas");
+                const RenderGraphBufferHandle token = lc.buffer(ctx, "tlas");
+                const RenderGraphTextureHandle result = lc.texture(ctx, "result");
+                if (!structure || !token || !result) return error(NodeError::Code::InvalidInput, "rt.trace_rays needs a structure and its output");
+                const u32 width = static_cast<u32>(std::max<i64>(c.get_int("width", 1), 1)), height = static_cast<u32>(std::max<i64>(c.get_int("height", 1), 1));
+                const std::string structure_name = c.get_string("structure_binding", "scene"), output_name = c.get_string("output_binding", "result");
+                Renderer *renderer = lc.renderer;
+                const RayTracingKernelId kernel_id = *kernel;
+                const UString label = LoweringContext::label(ctx);
+                lc.graph.add_compute_pass(label)
+                    .add_buffer(RenderGraphBufferAccessDesc{.buffer = token, .stages = RHI::PipelineStage::ComputeShader, .access = RHI::AccessFlags::AccelerationStructureRead, .read = true, .write = false})
+                    .add_storage_texture(RenderGraphStorageTextureAccessDesc{.texture = result, .read = false, .write = true})
+                    .set_raw_encoder()
+                    .set_execute([renderer, &lc, kernel_id, structure, result, structure_name, output_name, width, height](RenderGraphComputeContext &cc) -> Core::RendererResult {
+                        std::vector<RHI::BindGroupHandle> groups;
+                        const ComputeBinding bindings[] = {{output_name, cc.texture(result).default_view}};
+                        const ComputeAccelerationStructureBinding structures[] = {{structure_name, structure}};
+                        barrier_around_trace(cc.command_encoder(), true);
+                        const Core::RendererResult r = renderer->record_ray_tracing_kernel(cc.command_encoder(), kernel_id, bindings, {}, glm::uvec3{width, height, 1u}, groups, {}, structures);
+                        barrier_around_trace(cc.command_encoder(), false);
+                        lc.adopt(std::move(groups));
+                        return r;
+                    });
+                return {};
+            },
+            [](PrepareContext &ctx, const PropertyBag &c) -> NodeResult {
+                if (ctx.pipelines != nullptr) (void)ctx.pipelines->request(trace_rays_request(c));
+                return {};
+            }));
+
         // ---- a ray-query compute kernel over a structure ----
         registry.register_type(std::make_shared<FunctionNodeType>(
             "rt.ray_query",

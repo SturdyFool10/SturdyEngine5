@@ -30,6 +30,7 @@
 
 #include <tracy/Tracy.hpp>
 
+using std::span;
 using std::vector;
 
 namespace SFT::Core::Vulkan {
@@ -42,12 +43,7 @@ namespace SFT::Core::Vulkan {
     ///
     /// @return Returns the value alternative on success; the error alternative describes why the operation failed.
     /// @note Normal failures are returned through the type-specific error/status state; invalid input/state and underlying backend or resource failures are reported there when detected.
-    rhi::RhiExpected<rhi::TextureHandle> VulkanRhiDeviceBridge::create_texture(const rhi::TextureDesc &desc) {
-        ZoneScopedN("VulkanRhiDeviceBridge::create_texture");
-        if (allocator_ == nullptr || logical_device_ == nullptr) {
-            return device_not_ready<rhi::TextureHandle>("create_texture");
-        }
-
+    VkImageCreateInfo VulkanRhiDeviceBridge::texture_image_info(const rhi::TextureDesc &desc, vector<u32> &concurrent_families) const {
         VkExtent3D extent{desc.extent.width, desc.extent.height, 1};
         u32 array_layers = 1;
         if (desc.dimension == rhi::TextureDimension::Dim3D) {
@@ -67,7 +63,7 @@ namespace SFT::Core::Vulkan {
         }
 
 
-        vector<u32> concurrent_families;
+        concurrent_families.clear();
         for (const rhi::QueueClass queue_class : desc.concurrent_queue_classes) {
             const u32 family = queue_family_for_lane(rhi::QueueLane{queue_class, 0});
             if (family != VK_QUEUE_FAMILY_IGNORED &&
@@ -95,6 +91,16 @@ namespace SFT::Core::Vulkan {
             image_info.queueFamilyIndexCount = static_cast<u32>(concurrent_families.size());
             image_info.pQueueFamilyIndices = concurrent_families.data();
         }
+        return image_info;
+    }
+
+    rhi::RhiExpected<rhi::TextureHandle> VulkanRhiDeviceBridge::create_texture(const rhi::TextureDesc &desc) {
+        ZoneScopedN("VulkanRhiDeviceBridge::create_texture");
+        if (allocator_ == nullptr || logical_device_ == nullptr) {
+            return device_not_ready<rhi::TextureHandle>("create_texture");
+        }
+        vector<u32> concurrent_families;
+        const VkImageCreateInfo image_info = texture_image_info(desc, concurrent_families);
         const bool transient_attachment = rhi::has_any(desc.usage, rhi::TextureUsage::TransientAttachment);
         const VmaAllocationCreateInfo alloc_info{
             .usage = transient_attachment ? VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE : VMA_MEMORY_USAGE_AUTO,
@@ -109,6 +115,78 @@ namespace SFT::Core::Vulkan {
         }
 
         return textures_.insert(TextureRecord{std::move(*image), desc.format, to_vk(desc.samples)});
+    }
+
+    rhi::RhiExpected<rhi::MemoryHeapHandle> VulkanRhiDeviceBridge::create_memory_heap(span<const rhi::TextureDesc> members, const char *label) {
+        ZoneScopedN("VulkanRhiDeviceBridge::create_memory_heap");
+        if (allocator_ == nullptr || logical_device_ == nullptr) {
+            return device_not_ready<rhi::MemoryHeapHandle>("create_memory_heap");
+        }
+        if (members.empty()) {
+            return rhi::rhi_error(rhi::RhiErrorCode::InvalidArgument, "create_memory_heap: a heap needs at least one member texture description.");
+        }
+        // The block must satisfy every member: the largest size and alignment, and only memory types all of them accept.
+        VkMemoryRequirements combined{.size = 0, .alignment = 1, .memoryTypeBits = ~0u};
+        for (const rhi::TextureDesc &member : members) {
+            vector<u32> families;
+            const VkImageCreateInfo info = texture_image_info(member, families);
+            auto probe = VulkanImage::create(logical_device_->vk_handle(), info); // an image with no memory, only to ask what it needs
+            if (!probe) {
+                return rhi_error_from_graphics(probe.error());
+            }
+            const VkMemoryRequirements need = probe->memory_requirements();
+            combined.size = std::max(combined.size, need.size);
+            combined.alignment = std::max(combined.alignment, need.alignment);
+            combined.memoryTypeBits &= need.memoryTypeBits;
+        }
+        if (combined.memoryTypeBits == 0) {
+            return rhi::rhi_error(rhi::RhiErrorCode::Unsupported, "create_memory_heap: the member textures have no memory type in common.");
+        }
+        // Raw memory requirements carry no buffer/image usage, so VMA's AUTO usages cannot choose a type; ask for device-local memory by flags.
+        const VmaAllocationCreateInfo alloc_info{.preferredFlags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT};
+        VmaAllocation allocation = VK_NULL_HANDLE;
+        if (const VkResult result = vmaAllocateMemory(allocator_->vk_handle(), &combined, &alloc_info, &allocation, nullptr); result != VK_SUCCESS) {
+            return rhi::rhi_error(result == VK_ERROR_OUT_OF_DEVICE_MEMORY || result == VK_ERROR_OUT_OF_HOST_MEMORY ? rhi::RhiErrorCode::OutOfMemory : rhi::RhiErrorCode::OperationFailed,
+                                  "create_memory_heap: vmaAllocateMemory of " + std::to_string(combined.size) + " bytes failed (VkResult " + std::to_string(static_cast<int>(result)) + ").");
+        }
+        if (label != nullptr) {
+            vmaSetAllocationName(allocator_->vk_handle(), allocation, label);
+        }
+        return memory_heaps_.insert(MemoryHeapRecord{allocator_->vk_handle(), allocation});
+    }
+
+    rhi::RhiExpected<rhi::TextureHandle> VulkanRhiDeviceBridge::create_placed_texture(rhi::MemoryHeapHandle heap, const rhi::TextureDesc &desc) {
+        ZoneScopedN("VulkanRhiDeviceBridge::create_placed_texture");
+        if (allocator_ == nullptr || logical_device_ == nullptr) {
+            return device_not_ready<rhi::TextureHandle>("create_placed_texture");
+        }
+        MemoryHeapRecord *record = memory_heaps_.find(heap);
+        if (record == nullptr) {
+            return rhi::rhi_error(rhi::RhiErrorCode::InvalidArgument, "create_placed_texture: unknown memory heap handle.");
+        }
+        vector<u32> families;
+        const VkImageCreateInfo info = texture_image_info(desc, families);
+        auto image = VulkanImage::create(logical_device_->vk_handle(), info); // owns the VkImage, not the memory (the heap does)
+        if (!image) {
+            return rhi_error_from_graphics(image.error());
+        }
+        const VkMemoryRequirements need = image->memory_requirements();
+        VmaAllocationInfo heap_info{};
+        vmaGetAllocationInfo(record->allocator, record->allocation, &heap_info);
+        if (need.size > heap_info.size || (need.memoryTypeBits & (1u << heap_info.memoryType)) == 0) {
+            return rhi::rhi_error(rhi::RhiErrorCode::InvalidArgument,
+                                  "create_placed_texture: the texture needs " + std::to_string(need.size) + " bytes (memory types 0x" + std::to_string(need.memoryTypeBits) +
+                                      ") but the heap holds " + std::to_string(heap_info.size) + " bytes of memory type " + std::to_string(heap_info.memoryType) + "; list its description in create_memory_heap.");
+        }
+        if (const VkResult result = vmaBindImageMemory(record->allocator, record->allocation, image->vk_handle()); result != VK_SUCCESS) {
+            return rhi::rhi_error(rhi::RhiErrorCode::OperationFailed, "create_placed_texture: vmaBindImageMemory failed (VkResult " + std::to_string(static_cast<int>(result)) + ").");
+        }
+        return textures_.insert(TextureRecord{std::move(*image), desc.format, to_vk(desc.samples)});
+    }
+
+    void VulkanRhiDeviceBridge::destroy_memory_heap(rhi::MemoryHeapHandle heap) noexcept {
+        ZoneScopedN("VulkanRhiDeviceBridge::destroy_memory_heap");
+        memory_heaps_.erase(heap);
     }
 
     /// Destroys the texture identified by the supplied parameters.

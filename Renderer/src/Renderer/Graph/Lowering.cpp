@@ -479,6 +479,7 @@ namespace SFT::Renderer::Graph {
         // ---- each segment declares its resources and its nodes' passes ----
         for (Segment &segment : exec->segments) {
             segment.graph = std::make_unique<RenderGraph>();
+            segment.graph->set_placed_aliasing(config_.placed_aliasing);
             segment.context = std::make_unique<LoweringContext>(*segment.graph, *device_);
             segment.context->renderer = config_.renderer;
             LoweringContext::DeclareOptions declare;
@@ -505,6 +506,15 @@ namespace SFT::Renderer::Graph {
             }
         }
 
+        // A pass the segment's queue cannot run (a blit on the transfer queue, say) does not fail on the GPU, it hangs or resets it: refuse the
+        // whole execution before anything is recorded or submitted.
+        for (const Segment &segment : exec->segments) {
+            if (const std::string unsupported = segment.graph->unsupported_on_queue(segment.queue); !unsupported.empty()) {
+                release_all(*exec);
+                return std::unexpected("a queue segment cannot run on its queue: " + unsupported);
+            }
+        }
+
         // ---- record every segment before submitting any (a recording failure leaves nothing half submitted) ----
         for (Segment &segment : exec->segments) {
             const RHI::QueueLane lane{segment.queue, 0};
@@ -526,6 +536,15 @@ namespace SFT::Renderer::Graph {
                 release_all(*exec);
                 return std::unexpected("render graph execution failed: " + executed.error().message);
             }
+        }
+        {
+            u32 heaps = 0, textures = 0;
+            for (const Segment &segment : exec->segments) {
+                heaps += static_cast<u32>(segment.graph->placed_heap_count());
+                textures += static_cast<u32>(segment.graph->placed_slot_count());
+            }
+            last_placed_heaps_ = heaps;
+            last_placed_textures_ = textures;
         }
 
         // ---- queue synchronisation: one timeline semaphore per queue, a wait per cross-queue dependency ----

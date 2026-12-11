@@ -247,6 +247,14 @@ namespace SFT::Renderer {
         /// @note Normal failures are returned through the type-specific error/status state; invalid input/state and underlying backend or resource failures are reported there when detected.
         [[nodiscard]] Core::RendererResult render_frame(const RenderFrameDesc &desc);
 
+        /// Queues a view (normally into an off-screen target) to render as part of the next `render_frame` call from the thread that makes it,
+        /// ahead of that call's own view and in queue order. This is how a 3D view composes into a frame without the application sequencing two
+        /// frames: queue it from anywhere (a UI build, a graph node), and the frame that shows its texture renders it first. Each queued view is
+        /// a complete frame of its own (its own graph, settings and renderables); they are submitted one after another, not merged into one
+        /// RenderGraph. A queued view that fails stops the call and returns its error.
+        void queue_view(RenderFrameDesc desc);
+        [[nodiscard]] usize queued_view_count() const;
+
 
         /// Submits draw.
         ///
@@ -912,6 +920,13 @@ namespace SFT::Renderer {
         /// `CustomComputeEffect`, the shader chooses its own resources: any sampled/storage textures, samplers and
         /// storage/constant buffers in set 0, addressed by name at record time, plus one optional push-constant block.
         [[nodiscard]] Core::RendererExpected<ComputeKernelId> prepare_compute_kernel(const ComputeKernelDescription &kernel);
+        /// Compiles (once) a ray-tracing pipeline and builds its shader binding table. Needs `Feature::RayTracingPipeline`.
+        [[nodiscard]] Core::RendererExpected<RayTracingKernelId> prepare_ray_tracing_kernel(const RayTracingKernelDescription &kernel);
+        /// Records `trace_rays` of `width` x `height` x `depth` rays on `encoder` (no pass open). Resources bind by name as for compute kernels;
+        /// the bind groups it makes are appended to `transient_bind_groups` to be freed with the frame.
+        [[nodiscard]] Core::RendererResult record_ray_tracing_kernel(RHI::CommandEncoder &encoder, RayTracingKernelId kernel, span<const ComputeBinding> bindings,
+                                                                     span<const std::byte> push_constants, glm::uvec3 extent, vector<RHI::BindGroupHandle> &transient_bind_groups,
+                                                                     span<const ComputeBufferBinding> buffers = {}, span<const ComputeAccelerationStructureBinding> structures = {});
         /// Binds `bindings` to the kernel's textures by name and dispatches `groups` workgroups.
         /// Every non-sampler resource the shader declares must be supplied; `push_constants` may be at most the
         /// shader's block size (a shorter payload is zero-padded to the block).
@@ -937,6 +952,9 @@ namespace SFT::Renderer {
         /// carries the values the monolithic frame builder had as locals.
         struct BuiltinFrameState;
         mutable Async::Mutex<FramePipeline> frame_pipeline_;
+        mutable Async::Mutex<std::vector<RenderFrameDesc>> queued_views_;
+        /// Renders (and clears) the queued views; the frame entry points call it first, and a queued view's own frame does not recurse into it.
+        [[nodiscard]] Core::RendererResult render_queued_views();
         /// Scene and Post stage replacements (see `set_frame_stage_driver`).
         Async::Mutex<std::array<FrameFeatureFn, 2>> frame_stage_drivers_;
         AutoExposureHistory auto_exposure_history_;
@@ -2031,6 +2049,20 @@ namespace SFT::Renderer {
             RHI::SamplerHandle sampler{};
             RHI::ComputePipelineHandle pipeline{};
             std::vector<Binding> bindings;
+            u32 push_constant_size = 0;
+        };
+
+        struct RayTracingKernelResource {
+            std::string shader_path, module_name, raygen, miss, closest_hit;
+            Core::Slang::Shader shader;
+            std::vector<RHI::ShaderModuleHandle> modules;
+            RHI::BindGroupLayoutHandle bind_group_layout{};
+            RHI::PipelineLayoutHandle pipeline_layout{};
+            RHI::SamplerHandle sampler{};
+            RHI::RayTracingPipelineHandle pipeline{};
+            RHI::BufferHandle sbt{};
+            RHI::TraceRaysDesc regions{};
+            std::vector<ComputeKernelResource::Binding> bindings;
             u32 push_constant_size = 0;
         };
 
@@ -3522,6 +3554,7 @@ namespace SFT::Renderer {
         /// @note This function does not throw exceptions.
         void destroy_custom_compute_effect_resources() noexcept;
         void destroy_compute_kernels() noexcept;
+        void destroy_ray_tracing_kernels() noexcept;
 
 
 
@@ -3718,6 +3751,7 @@ namespace SFT::Renderer {
         Async::Mutex<EffectStorageCache> effect_storage_cache_;
         Async::Mutex<vector<CustomComputeEffectResources>> custom_compute_effect_resources_;
         Async::Mutex<vector<ComputeKernelResource>> compute_kernels_;
+        Async::Mutex<vector<RayTracingKernelResource>> ray_tracing_kernels_;
         Async::Mutex<SpectralPathTracingResources> spectral_path_tracing_;
 
 

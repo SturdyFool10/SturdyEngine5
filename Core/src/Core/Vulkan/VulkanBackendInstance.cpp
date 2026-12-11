@@ -195,7 +195,8 @@ namespace SFT::Core::Vulkan {
 
         VkInstanceCreateInfo instCreateInfo{
             .sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
-            .pNext = &debugInfo,
+            // The messenger struct is only valid when VK_EXT_debug_utils is enabled (Debug builds); chaining it otherwise is a spec violation.
+            .pNext = std::ranges::any_of(extensions, [](const char *name) { return std::string_view{name} == VK_EXT_DEBUG_UTILS_EXTENSION_NAME; }) ? &debugInfo : nullptr,
             .flags = instance_flags,
             .pApplicationInfo = &appInfo,
             .enabledLayerCount = static_cast<u32>(requestedLayers.size()),

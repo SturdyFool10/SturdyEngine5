@@ -42,6 +42,25 @@ namespace SFT::Renderer {
         RHI::AccelerationStructureHandle structure;
     };
 
+    /// A ray-tracing pipeline the renderer compiles once and caches: one ray-generation, one miss and one closest-hit entry point from the same
+    /// Slang module (an empty `closest_hit` or `miss` leaves that group empty). Identity is (`shader_path`, `module_name`, the three entry points).
+    /// Resources are declared in descriptor set 0 like a compute kernel's (textures, samplers, buffers and `RaytracingAccelerationStructure`s); one
+    /// push-constant block is allowed. The renderer builds the shader binding table.
+    struct RayTracingKernelDescription {
+        std::string shader_path;
+        std::string module_name;
+        std::string raygen = "rayGenMain";
+        std::string miss = "missMain";
+        std::string closest_hit = "closestHitMain";
+        u32 max_recursion_depth = 1;
+        std::string label;
+    };
+
+    struct RayTracingKernelId {
+        u32 index = ~0u;
+        [[nodiscard]] explicit constexpr operator bool() const noexcept { return index != ~0u; }
+    };
+
     struct ComputeBufferBinding {
         std::string_view name;
         RHI::BufferHandle buffer;

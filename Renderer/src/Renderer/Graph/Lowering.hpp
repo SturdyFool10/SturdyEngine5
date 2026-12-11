@@ -156,6 +156,9 @@ namespace SFT::Renderer::Graph {
         std::optional<Capabilities> capabilities;
         /// Lets nodes use the renderer's services outside a frame (`LoweringContext::renderer`).
         Renderer *renderer = nullptr;
+        /// Lets graph-owned transient textures of different formats and sizes share device memory when their use does not overlap
+        /// (`RenderGraph::set_placed_aliasing`). Off by default; a device without placed memory allocates them separately.
+        bool placed_aliasing = false;
     };
 
     class RenderGraphBackend final : public ExecutionBackend {
@@ -180,6 +183,9 @@ namespace SFT::Renderer::Graph {
         [[nodiscard]] std::vector<PassTiming> last_pass_timings() const;
         /// How many queue segments the last submission was cut into (1 = single queue).
         [[nodiscard]] u32 last_segment_count() const noexcept { return last_segments_.load(); }
+        /// Memory heaps / transient textures placed on them in the most recently submitted execution (`RenderGraph::placed_heap_count`).
+        [[nodiscard]] u32 last_placed_heap_count() const noexcept { return last_placed_heaps_.load(); }
+        [[nodiscard]] u32 last_placed_texture_count() const noexcept { return last_placed_textures_.load(); }
 
         [[nodiscard]] RenderTargetPool &pool() noexcept { return pool_; }
         [[nodiscard]] RhiResourceAllocator &allocator() noexcept { return *allocator_; }
@@ -198,6 +204,8 @@ namespace SFT::Renderer::Graph {
         std::atomic<u32> watchers_{0};
         std::atomic<u64> frame_{0};
         std::atomic<u32> last_segments_{0};
+        std::atomic<u32> last_placed_heaps_{0};
+        std::atomic<u32> last_placed_textures_{0};
     };
 
 } // namespace SFT::Renderer::Graph

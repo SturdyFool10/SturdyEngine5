@@ -895,6 +895,19 @@ namespace SFT::RHI {
         /// @note Concrete implementations define backend-specific failure details and must honor this declaration's result/error contract.
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
         virtual void set_ray_tracing_pipeline(RayTracingPipelineHandle pipeline) = 0;
+        /// Binds a bind group for the ray tracing pipeline set by `set_ray_tracing_pipeline` (the encoder has no compute pass to bind through).
+        /// Backends without ray tracing ignore it.
+        virtual void set_ray_tracing_bind_group(u32 index, BindGroupHandle bind_group, span<const u32> dynamic_offsets = {}) {
+            (void)index;
+            (void)bind_group;
+            (void)dynamic_offsets;
+        }
+        /// Sets push constants for the ray tracing pipeline (`stages` are the ray tracing stages that read them).
+        virtual void set_ray_tracing_push_constants(ShaderStage stages, u32 offset, span<const std::byte> data) {
+            (void)stages;
+            (void)offset;
+            (void)data;
+        }
         /// Traces rays using the supplied arguments and current state.
         ///
         /// @param desc Description of the resource or operation to perform.

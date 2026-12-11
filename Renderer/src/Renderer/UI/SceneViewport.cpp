@@ -35,10 +35,7 @@ namespace SFT::UI {
         return true;
     }
 
-    Core::RendererResult SceneViewport::render(const Renderer::RenderViewDesc &view, u64 frame_index) {
-        if (!target_) {
-            return Core::graphics_backend_error(Core::GraphicsBackendErrorCode::OperationFailed, "the scene viewport has no target (call ensure first)");
-        }
+    Renderer::RenderFrameDesc SceneViewport::frame_desc(const Renderer::RenderViewDesc &view, u64 frame_index) const {
         Renderer::RenderFrameDesc desc{};
         desc.surface = surface_;
         desc.offscreen_target = target_;
@@ -46,7 +43,22 @@ namespace SFT::UI {
         desc.frame.framebuffer_height = extent_.y;
         desc.frame.frame_index = frame_index;
         desc.view = view;
-        return renderer_->render_frame(desc);
+        return desc;
+    }
+
+    Core::RendererResult SceneViewport::render(const Renderer::RenderViewDesc &view, u64 frame_index) {
+        if (!target_) {
+            return Core::graphics_backend_error(Core::GraphicsBackendErrorCode::OperationFailed, "the scene viewport has no target (call ensure first)");
+        }
+        return renderer_->render_frame(frame_desc(view, frame_index));
+    }
+
+    bool SceneViewport::queue(const Renderer::RenderViewDesc &view, u64 frame_index) {
+        if (!target_) {
+            return false;
+        }
+        renderer_->queue_view(frame_desc(view, frame_index));
+        return true;
     }
 
     Renderer::TextureHandle SceneViewport::texture() const { return target_ ? renderer_->offscreen_render_target_texture(target_) : Renderer::TextureHandle{}; }

@@ -355,6 +355,23 @@ namespace SFT::RHI {
         /// @note This function does not throw exceptions.
         virtual void destroy_texture(TextureHandle handle) noexcept = 0;
 
+        /// Placed resources: textures that share one block of device memory (aliasing), for transient resources whose uses do not overlap in time.
+        /// `create_memory_heap` allocates a block big enough, and of a memory type usable, for every texture in `members` (the largest of each
+        /// requirement); `create_placed_texture` then creates a texture of any member's description on it. Textures on one heap overlap: only one
+        /// may be in use at a time, and the next user must start from `TextureLayout::Undefined` (contents are not preserved). Destroy the
+        /// textures before their heap. Backends without placed memory return `Unsupported`.
+        [[nodiscard]] virtual RhiExpected<MemoryHeapHandle> create_memory_heap(span<const TextureDesc> members, const char *label = nullptr) {
+            (void)members;
+            (void)label;
+            return rhi_error(RhiErrorCode::Unsupported, "this backend has no placed (aliasing) memory");
+        }
+        [[nodiscard]] virtual RhiExpected<TextureHandle> create_placed_texture(MemoryHeapHandle heap, const TextureDesc &desc) {
+            (void)heap;
+            (void)desc;
+            return rhi_error(RhiErrorCode::Unsupported, "this backend has no placed (aliasing) memory");
+        }
+        virtual void destroy_memory_heap(MemoryHeapHandle heap) noexcept { (void)heap; }
+
         /// Creates a texture view from the supplied parameters.
         ///
         /// @param desc Description of the resource or operation to perform.

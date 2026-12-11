@@ -668,6 +668,19 @@ namespace SFT::Renderer {
         ///
         /// @note This function does not throw exceptions.
         void destroy_transient_resources(RHI::RhiDevice &device) noexcept;
+        /// Lets transient textures of *different* formats and sizes share device memory (`RhiDevice::create_memory_heap`): slots whose whole use
+        /// (first to last pass) does not overlap are placed on one heap, each handed over with a barrier from everything before it. Off by default;
+        /// a device without placed memory silently allocates separately. Only for graphs that free their transients with
+        /// `destroy_transient_resources` (the frame's deferred `take_transient_resources` path does not know about heaps).
+        void set_placed_aliasing(bool enabled) noexcept { placed_aliasing_ = enabled; }
+        /// Why this graph cannot be recorded on `queue` (empty when it can): render passes and blits are only valid on a graphics queue, compute
+        /// passes need one that can compute. Submitting such a graph elsewhere does not fail cleanly, it hangs or resets the GPU, so callers that
+        /// record a graph on a non-graphics queue check this first.
+        [[nodiscard]] std::string unsupported_on_queue(RHI::QueueClass queue) const;
+        /// Heaps the last `execute*` placed transient textures on (0 when none were shared).
+        [[nodiscard]] usize placed_heap_count() const noexcept { return placed_heaps_.size(); }
+        /// Transient slots created on a shared heap in the last execution.
+        [[nodiscard]] usize placed_slot_count() const noexcept;
 
 
         /// Performs the take transient resources operation for `RenderGraph` using the supplied arguments.
@@ -720,6 +733,8 @@ namespace SFT::Renderer {
             RHI::TextureViewHandle default_view{};
             vector<TextureState> mip_states;
             bool owns_resource = false;
+            /// Created on a memory heap that other slots (with later, non-overlapping use) share.
+            bool placed = false;
         };
 
 
@@ -987,6 +1002,8 @@ namespace SFT::Renderer {
 
         vector<TextureRecord> textures_;
         vector<PhysicalSlot> physical_slots_;
+        vector<RHI::MemoryHeapHandle> placed_heaps_;
+        bool placed_aliasing_ = false;
         vector<BufferRecord> buffers_;
 
 

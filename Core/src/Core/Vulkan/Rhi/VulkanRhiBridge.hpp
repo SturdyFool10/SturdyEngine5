@@ -162,6 +162,9 @@ namespace SFT::Core::Vulkan {
         /// @return Returns the value alternative on success; the error alternative describes why the operation failed.
         /// @note Normal failures are returned through the type-specific error/status state; invalid input/state and underlying backend or resource failures are reported there when detected.
         [[nodiscard]] rhi::RhiExpected<rhi::TextureHandle> create_texture(const rhi::TextureDesc &desc) override;
+        [[nodiscard]] rhi::RhiExpected<rhi::MemoryHeapHandle> create_memory_heap(span<const rhi::TextureDesc> members, const char *label = nullptr) override;
+        [[nodiscard]] rhi::RhiExpected<rhi::TextureHandle> create_placed_texture(rhi::MemoryHeapHandle heap, const rhi::TextureDesc &desc) override;
+        void destroy_memory_heap(rhi::MemoryHeapHandle heap) noexcept override;
         /// Destroys the texture identified by the supplied parameters.
         ///
         /// @param handle Handle identifying the target object or resource.
@@ -638,6 +641,33 @@ namespace SFT::Core::Vulkan {
             VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT;
         };
 
+        /// A block of device memory placed textures share; frees it when erased.
+        struct MemoryHeapRecord {
+            VmaAllocator allocator = VK_NULL_HANDLE;
+            VmaAllocation allocation = VK_NULL_HANDLE;
+            MemoryHeapRecord(VmaAllocator allocator_in, VmaAllocation allocation_in) noexcept : allocator(allocator_in), allocation(allocation_in) {}
+            MemoryHeapRecord(MemoryHeapRecord &&other) noexcept : allocator(other.allocator), allocation(other.allocation) { other.allocation = VK_NULL_HANDLE; }
+            MemoryHeapRecord &operator=(MemoryHeapRecord &&other) noexcept {
+                if (this != &other) {
+                    release();
+                    allocator = other.allocator;
+                    allocation = other.allocation;
+                    other.allocation = VK_NULL_HANDLE;
+                }
+                return *this;
+            }
+            MemoryHeapRecord(const MemoryHeapRecord &) = delete;
+            MemoryHeapRecord &operator=(const MemoryHeapRecord &) = delete;
+            ~MemoryHeapRecord() { release(); }
+            void release() noexcept {
+                if (allocation != VK_NULL_HANDLE) vmaFreeMemory(allocator, allocation);
+                allocation = VK_NULL_HANDLE;
+            }
+        };
+
+        /// The `VkImageCreateInfo` for `desc` (`concurrent_families` receives the queue families it points at and must outlive the returned struct).
+        [[nodiscard]] VkImageCreateInfo texture_image_info(const rhi::TextureDesc &desc, vector<u32> &concurrent_families) const;
+
 
         struct BindGroupLayoutRecord {
             VulkanDescriptorSetLayout layout;
@@ -968,6 +998,7 @@ namespace SFT::Core::Vulkan {
 
         VulkanRhiResourcePool<rhi::BufferHandle, BufferRecord> buffers_;
         VulkanRhiResourcePool<rhi::TextureHandle, TextureRecord> textures_;
+        VulkanRhiResourcePool<rhi::MemoryHeapHandle, MemoryHeapRecord> memory_heaps_;
         VulkanRhiResourcePool<rhi::TextureViewHandle, VulkanImageView> texture_views_;
         VulkanRhiResourcePool<rhi::SamplerHandle, VulkanSampler> samplers_;
         VulkanRhiResourcePool<rhi::ShaderModuleHandle, VkShaderModule> shader_modules_;

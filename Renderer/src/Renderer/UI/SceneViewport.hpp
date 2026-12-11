@@ -49,6 +49,11 @@ namespace SFT::UI {
         /// Renders `view` into the target as a complete frame. The frame size is the target's.
         [[nodiscard]] Core::RendererResult render(const Renderer::RenderViewDesc &view, u64 frame_index);
 
+        /// Queues `view` to render into the target as part of the next frame the renderer renders (`Renderer::queue_view`), so the frame that shows the
+        /// texture needs no separate `render` call, and it may be called from inside a UI build. Returns false when the viewport has no target yet.
+        /// The target changes when that frame starts, so the texture holds the previous view until then.
+        [[nodiscard]] bool queue(const Renderer::RenderViewDesc &view, u64 frame_index);
+
         /// The texture the UI shows (invalid until `ensure` succeeded).
         [[nodiscard]] Renderer::TextureHandle texture() const;
         [[nodiscard]] Core::Extent2D extent() const noexcept { return extent_; }
@@ -58,6 +63,7 @@ namespace SFT::UI {
         void release() noexcept;
 
       private:
+        [[nodiscard]] Renderer::RenderFrameDesc frame_desc(const Renderer::RenderViewDesc &view, u64 frame_index) const;
         Renderer::Renderer *renderer_ = nullptr;
         Core::RenderSurfaceHandle surface_{};
         SceneViewportOptions options_;

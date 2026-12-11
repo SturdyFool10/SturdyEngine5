@@ -367,10 +367,43 @@ namespace SFT::Renderer {
     /// @return Returns the successful result/status when the operation completes; the type-specific error state describes a failure.
     /// @note Normal failures are returned through the type-specific error/status state; invalid input/state and underlying backend or resource failures are reported there when detected.
     /// @note Error/status alternatives explicitly produced by this implementation include `GraphicsBackendErrorCode::OperationFailed`.
+    void Renderer::queue_view(RenderFrameDesc desc) { queued_views_.lock()->push_back(std::move(desc)); }
+
+    usize Renderer::queued_view_count() const { return queued_views_.lock()->size(); }
+
+    Core::RendererResult Renderer::render_queued_views() {
+        // A queued view is itself a frame; it must not drain the queue again (views queued while one renders wait for the next call).
+        thread_local bool draining = false;
+        if (draining) {
+            return {};
+        }
+        std::vector<RenderFrameDesc> views;
+        {
+            auto queue = queued_views_.lock();
+            views.swap(*queue);
+        }
+        if (views.empty()) {
+            return {};
+        }
+        draining = true;
+        struct Reset {
+            ~Reset() { draining = false; }
+        } reset;
+        for (const RenderFrameDesc &view : views) {
+            if (Core::RendererResult rendered = render_frame(view); !rendered.has_value()) {
+                return rendered;
+            }
+        }
+        return {};
+    }
+
     Core::RendererResult Renderer::render_frame(const RenderFrameDesc &desc) {
         ZoneScopedN("Renderer::render_frame");
         SFT_TRACE_SCOPE("Renderer::render_frame");
 
+        if (Core::RendererResult queued = render_queued_views(); !queued.has_value()) {
+            return queued;
+        }
 
         poll_shader_hot_reload();
 
@@ -483,6 +516,9 @@ namespace SFT::Renderer {
         ZoneScopedN("Renderer::render_frame");
         SFT_TRACE_SCOPE("Renderer::render_frame(surface)");
 
+        if (Core::RendererResult queued = render_queued_views(); !queued.has_value()) {
+            return queued;
+        }
 
         poll_shader_hot_reload();
 

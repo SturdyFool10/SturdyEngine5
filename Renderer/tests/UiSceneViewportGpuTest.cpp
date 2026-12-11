@@ -250,6 +250,27 @@ int main() {
     check(small_model[0] > 90 && small_model[0] > small_model[2] + 20, "the resized view shows the model: " + image.describe(32, 32));
     check(image.at(100, 100)[0] != small_model[0] || image.at(100, 100)[2] != small_model[2], "pixels beyond the smaller element are no longer the view: " + image.describe(100, 100));
 
+    // Queued instead of rendered: the UI frame itself renders the 3D view first. Move the view's camera-independent result (a cleared target) by
+    // first clearing the viewport with an empty scene, then queueing the model view and drawing only the UI.
+    {
+        RenderViewDesc empty = view;
+        empty.renderables = {};
+        check(viewport.render(empty, 30).has_value() && viewport.render(empty, 31).has_value(), "the viewport renders an empty scene");
+        h.renderer.wait_idle();
+        check(draw_ui(64, 64) && read_back(h, image), "the UI shows the empty view");
+        const u8 *before = image.at(32, 32);
+        const bool empty_has_no_model = !(before[0] > 90 && before[0] > before[2] + 20);
+        check(empty_has_no_model, "the emptied view does not show the model: " + image.describe(32, 32));
+
+        check(viewport.queue(view, 40) && viewport.queue(view, 41) && h.renderer.queued_view_count() == 2, "two views are queued");
+        check(draw_ui(64, 64) && h.renderer.queued_view_count() == 0, "the UI frame renders the queued views first");
+        check(draw_ui(64, 64) && read_back(h, image), "the UI frame after them shows the model");
+        const u8 *after = image.at(32, 32);
+        check(after[0] > 90 && after[0] > after[2] + 20, "the queued view's model is visible without a separate render call: " + image.describe(32, 32));
+        UI::SceneViewport detached(h.renderer, h.surface);
+        check(!detached.queue(view, 50) && h.renderer.queued_view_count() == 0, "a viewport without a target queues nothing");
+    }
+
     viewport.release();
     ui.destroy(*h.renderer.rhi_device());
     h.renderer.wait_idle();

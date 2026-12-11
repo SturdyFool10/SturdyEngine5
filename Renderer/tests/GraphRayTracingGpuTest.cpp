@@ -175,6 +175,30 @@ int main() {
         check(definition->connect(tlas, "tlas", query_node, "tlas").has_value(), "the TLAS feeds the ray query node");
     }
 
+    // The same trace as a real ray-tracing pipeline: ray generation, miss and closest-hit shaders with a payload.
+    const std::string pipeline_source =
+        "RaytracingAccelerationStructure scene;\n[format(\"rgba32f\")] WTexture2D<float4> result;\n"
+        "struct Payload { float hit; float t; };\n"
+        "[shader(\"raygeneration\")]\nvoid rayGenMain() {\n"
+        "    uint2 id = DispatchRaysIndex().xy;\n"
+        "    RayDesc ray;\n"
+        "    ray.Origin = id.x == 0 ? float3(0.0, 0.0, 1.0) : float3(2.0, 2.0, 1.0);\n"
+        "    ray.Direction = float3(0.0, 0.0, -1.0);\n"
+        "    ray.TMin = 0.001;\n    ray.TMax = 10.0;\n"
+        "    Payload payload = { 0.0, 0.0 };\n"
+        "    TraceRay(scene, RAY_FLAG_NONE, 0xff, 0, 0, 0, ray, payload);\n"
+        "    result.Store(int2(id), float4(payload.hit, payload.t, 0.0, 1.0));\n"
+        "}\n"
+        "[shader(\"miss\")]\nvoid missMain(inout Payload payload) { payload.hit = 0.0; payload.t = 0.0; }\n"
+        "[shader(\"closesthit\")]\nvoid closestHitMain(inout Payload payload, BuiltInTriangleIntersectionAttributes attributes) { payload.hit = 1.0; payload.t = RayTCurrent(); }\n";
+    const bool can_pipeline = device->is_enabled(RHI::Feature::RayTracingPipeline);
+    if (can_pipeline) {
+        NodeId trace_node = *definition->add_node("rt.trace_rays", "tri.trace",
+                                                  PropertyBag{{"shader_path", std::string("Shaders/graph_rt_pipeline.slang")}, {"module_name", std::string("graph_rt_pipeline")},
+                                                              {"source", pipeline_source}, {"width", i64{2}}, {"height", i64{1}}, {"exported", true}});
+        check(definition->connect(tlas, "tlas", trace_node, "tlas").has_value(), "the TLAS feeds the ray-tracing pipeline node");
+    }
+
     RenderGraphBackendConfig backend_config;
     backend_config.renderer = &renderer;
     auto backend = std::make_shared<RenderGraphBackend>(*device, backend_config);
@@ -192,7 +216,7 @@ int main() {
     for (const Diagnostic &d : h.result().diagnostics) {
         if (d.severity == Severity::Error) std::cerr << "  diagnostic: " << d.code << ' ' << d.node << ' ' << d.message << '\n';
     }
-    check(h.snapshot() && h.snapshot()->stats().scheduled == (can_trace ? 6u : 5u), "all nodes are in the plan");
+    check(h.snapshot() && h.snapshot()->stats().scheduled == 5u + (can_trace ? 1u : 0u) + (can_pipeline ? 1u : 0u), "all nodes are in the plan");
     // Order: the TLAS build comes after the BLAS build; the consumer after the TLAS.
     const auto &plan = *h.snapshot();
     check(plan.find("tri.blas") && plan.find("tri.tlas") && plan.find("tri.consumer") && plan.find("tri.blas")->order < plan.find("tri.tlas")->order && plan.find("tri.tlas")->order < plan.find("tri.consumer")->order,
@@ -200,9 +224,10 @@ int main() {
     check(tlas_address.load() != 0, "the top-level structure has a device address");
 
     // A second execution reuses everything (and rebuilds); with ray queries, the kernel is ready by now and traces the structure.
-    if (can_trace) {
+    if (can_trace || can_pipeline) {
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(90);
-        while (kernels->stats().created < 1 && kernels->stats().failed == 0 && std::chrono::steady_clock::now() < deadline) std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        const u64 wanted = (can_trace ? 1u : 0u) + (can_pipeline ? 1u : 0u);
+        while (kernels->stats().created < wanted && kernels->stats().failed == 0 && std::chrono::steady_clock::now() < deadline) std::this_thread::sleep_for(std::chrono::milliseconds(20));
         check(kernels->stats().failed == 0, "the ray query kernel compiles");
         if (kernels->stats().failed != 0) {
             for (const char *k : {"graph_rt_probe"}) std::cerr << "  kernel error for " << k << ": " << kernels->error(PipelineKey{0, k}) << '\n';
@@ -210,9 +235,10 @@ int main() {
     }
     ExecutionHandle again = scheduler.flush();
     check(again.wait(ExecutionStage::GpuComplete) && again.result().outcome == ExecutionOutcome::Complete, "the graph executes again");
-    if (can_trace) {
-        const auto result = backend->exported_texture("tri.query.result");
-        check(result.has_value(), "the ray query's result texture exists");
+    int pixel_reads = 0; // counts the results actually read back, so a silently skipped readback cannot pass
+    const auto check_result = [&](const char *export_name, const char *what) {
+        const auto result = backend->exported_texture(export_name);
+        check(result.has_value(), std::string(what) + "'s result texture exists");
         if (result) {
             // Read the 2 x 1 RGBA32F result back.
             auto readback = device->create_buffer(RHI::BufferDesc{.size = 32, .usage = RHI::BufferUsage::TransferDst, .memory = RHI::MemoryLocation::HostReadback, .label = "rt result"});
@@ -232,8 +258,9 @@ int main() {
                             float pixels[8];
                             std::memcpy(pixels, mapped->data(), sizeof(pixels));
                             device->unmap_buffer(*readback);
-                            check(pixels[0] == 1.0f && std::abs(pixels[1] - 1.0f) < 1e-3f, "the ray through the triangle's middle hits it at distance 1: " + std::to_string(pixels[0]) + ", " + std::to_string(pixels[1]));
-                            check(pixels[4] == 0.0f, "the ray off to the side misses: " + std::to_string(pixels[4]));
+                            ++pixel_reads;
+                            check(pixels[0] == 1.0f && std::abs(pixels[1] - 1.0f) < 1e-3f, std::string(what) + ": the ray through the triangle's middle hits it at distance 1: " + std::to_string(pixels[0]) + ", " + std::to_string(pixels[1]));
+                            check(pixels[4] == 0.0f, std::string(what) + ": the ray off to the side misses: " + std::to_string(pixels[4]));
                         }
                     }
                     device->destroy_fence(*fence);
@@ -242,8 +269,12 @@ int main() {
                 device->destroy_buffer(*readback);
             }
         }
-        backend->release_export("tri.query.result");
-    }
+        backend->release_export(export_name);
+    };
+    std::cout << "ray query: " << (can_trace ? "checked" : "unsupported on this device") << ", ray-tracing pipeline: " << (can_pipeline ? "checked" : "unsupported on this device") << '\n';
+    if (can_trace) check_result("tri.query.result", "the ray query");
+    if (can_pipeline) check_result("tri.trace.result", "the ray-tracing pipeline");
+    check(pixel_reads == (can_trace ? 1 : 0) + (can_pipeline ? 1 : 0), "every traced result was read back (" + std::to_string(pixel_reads) + ")");
 
     scheduler.wait_idle();
     device->destroy_buffer(vertex_buffer);

@@ -1787,6 +1787,10 @@ namespace SFT::Core::Vulkan {
             }
             bind_pipeline_impl(VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR, record->pipeline.vk_handle(), pipeline_layout(record->layout));
         }
+        void set_ray_tracing_bind_group(u32 index, rhi::BindGroupHandle bind_group, span<const u32> dynamic_offsets = {}) override {
+            bind_group_impl(VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR, index, bind_group, dynamic_offsets);
+        }
+        void set_ray_tracing_push_constants(rhi::ShaderStage stages, u32 offset, span<const std::byte> data) override { set_push_constants_impl(stages, offset, data); }
         /// Traces rays using the supplied arguments and current state.
         ///
         /// @param desc Description of the resource or operation to perform.

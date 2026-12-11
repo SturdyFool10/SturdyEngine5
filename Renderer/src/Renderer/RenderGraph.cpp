@@ -1452,7 +1452,33 @@ void RenderGraph::destroy_transient_resources(RHI::RhiDevice &device) noexcept {
                 }
                 slot.texture = {};
                 slot.default_view = {};
+                slot.placed = false;
             }
+            // Heaps go after the textures placed on them.
+            for (const RHI::MemoryHeapHandle heap : placed_heaps_) {
+                device.destroy_memory_heap(heap);
+            }
+            placed_heaps_.clear();
+        }
+
+[[nodiscard]] std::string RenderGraph::unsupported_on_queue(RHI::QueueClass queue) const {
+            if (queue == RHI::QueueClass::Graphics) {
+                return {};
+            }
+            if (!render_passes_.empty()) {
+                return "the graph has render passes, which need the graphics queue";
+            }
+            if (!blit_passes_.empty()) {
+                return "the graph has blit passes, which need the graphics queue (vkCmdBlitImage is not valid on compute or transfer queues); declare the node as a graphics node";
+            }
+            if (queue == RHI::QueueClass::Transfer && !compute_passes_.empty()) {
+                return "the graph has compute passes, which need a compute-capable queue";
+            }
+            return {};
+        }
+
+[[nodiscard]] usize RenderGraph::placed_slot_count() const noexcept {
+            return static_cast<usize>(std::count_if(physical_slots_.begin(), physical_slots_.end(), [](const PhysicalSlot &slot) { return slot.placed; }));
         }
 
 /// Performs the take transient resources operation for `Renderer` using the supplied arguments.
@@ -2135,11 +2161,9 @@ void RenderGraph::reset() noexcept {
                 }
             }
             const u32 first_new_slot = static_cast<u32>(physical_slots_.size() - pending.size());
-            for (usize p = 0; p < pending.size(); ++p) {
-                PhysicalSlot &slot = physical_slots_[first_new_slot + p];
-                const PendingSlot &pending_slot = pending[p];
 
-                auto texture_handle = device.create_texture(RHI::TextureDesc{
+            const auto texture_desc_of = [](const PendingSlot &pending_slot) {
+                return RHI::TextureDesc{
                     .dimension = pending_slot.desc.dimension,
                     .format = pending_slot.desc.format,
                     .extent = pending_slot.desc.extent,
@@ -2147,7 +2171,72 @@ void RenderGraph::reset() noexcept {
                     .samples = pending_slot.desc.samples,
                     .usage = pending_slot.desc.usage,
                     .label = pending_slot.label.empty() ? "render graph transient texture" : pending_slot.label.c_str(),
-                });
+                };
+            };
+
+            // Placed aliasing: slots whose whole use (first pass to last pass across every texture they hold) does not overlap another's share
+            // one heap. A slot's span is conservative on purpose: a slot is never re-activated after another used its memory, so each slot's
+            // contents are dead exactly once, at its hand-over.
+            vector<RHI::MemoryHeapHandle> heap_for(pending.size());
+            if (placed_aliasing_ && pending.size() > 1) {
+                struct Span {
+                    i32 first = std::numeric_limits<i32>::max();
+                    i32 last = -1;
+                };
+                vector<Span> spans(pending.size());
+                for (usize i = 0; i < textures_.size(); ++i) {
+                    if (!textures_[i].is_transient || lifetimes[i].first_use < 0 || textures_[i].physical_slot < first_new_slot) {
+                        continue;
+                    }
+                    Span &span = spans[textures_[i].physical_slot - first_new_slot];
+                    span.first = std::min(span.first, lifetimes[i].first_use);
+                    span.last = std::max(span.last, lifetimes[i].last_use);
+                }
+                struct HeapPlan {
+                    vector<usize> slots;
+                    i32 end = -1;
+                };
+                vector<HeapPlan> plans;
+                vector<usize> order;
+                for (usize p = 0; p < pending.size(); ++p) {
+                    // Only slots that start with no contents to keep can have their memory handed over.
+                    if (spans[p].last >= 0 && pending[p].desc.initial_layout == RHI::TextureLayout::Undefined) order.push_back(p);
+                }
+                std::sort(order.begin(), order.end(), [&](usize a, usize b) { return spans[a].first < spans[b].first; });
+                for (const usize p : order) {
+                    HeapPlan *home = nullptr;
+                    for (HeapPlan &plan : plans) {
+                        if (plan.end < spans[p].first) {
+                            home = &plan;
+                            break;
+                        }
+                    }
+                    if (home == nullptr) home = &plans.emplace_back();
+                    home->slots.push_back(p);
+                    home->end = spans[p].last;
+                }
+                for (const HeapPlan &plan : plans) {
+                    if (plan.slots.size() < 2) continue;
+                    vector<RHI::TextureDesc> members;
+                    members.reserve(plan.slots.size());
+                    for (const usize p : plan.slots) members.push_back(texture_desc_of(pending[p]));
+                    auto heap = device.create_memory_heap(span<const RHI::TextureDesc>{members.data(), members.size()}, "render graph transient heap");
+                    if (!heap) continue; // the device has no placed memory (or no common memory type): these slots get their own allocations
+                    placed_heaps_.push_back(*heap);
+                    for (const usize p : plan.slots) heap_for[p] = *heap;
+                }
+            }
+
+            for (usize p = 0; p < pending.size(); ++p) {
+                PhysicalSlot &slot = physical_slots_[first_new_slot + p];
+                const PendingSlot &pending_slot = pending[p];
+
+                auto texture_handle = heap_for[p] ? device.create_placed_texture(heap_for[p], texture_desc_of(pending_slot))
+                                                  : device.create_texture(texture_desc_of(pending_slot));
+                if (!texture_handle && heap_for[p]) {
+                    heap_for[p] = {}; // could not be placed after all: allocate it alone
+                    texture_handle = device.create_texture(texture_desc_of(pending_slot));
+                }
                 if (!texture_handle) {
                     return Core::graphics_backend_error(
                         Core::GraphicsBackendErrorCode::OperationFailed,
@@ -2172,11 +2261,12 @@ void RenderGraph::reset() noexcept {
 
                 slot.texture = *texture_handle;
                 slot.default_view = *view_handle;
-                slot.mip_states = vector<TextureState>(std::max(pending_slot.desc.mip_levels, 1u), TextureState{
-                    .layout = pending_slot.desc.initial_layout,
-                    .stage = pending_slot.desc.initial_stage,
-                    .access = pending_slot.desc.initial_access,
-                });
+                // A placed texture's memory may have been written by whatever used it before: its first transition (from Undefined) waits for
+                // everything recorded earlier, and makes those writes available.
+                slot.placed = static_cast<bool>(heap_for[p]);
+                slot.mip_states = vector<TextureState>(std::max(pending_slot.desc.mip_levels, 1u), slot.placed
+                    ? TextureState{.layout = RHI::TextureLayout::Undefined, .stage = RHI::PipelineStage::AllCommands, .access = RHI::AccessFlags::MemoryWrite}
+                    : TextureState{.layout = pending_slot.desc.initial_layout, .stage = pending_slot.desc.initial_stage, .access = pending_slot.desc.initial_access});
                 slot.owns_resource = true;
             }
             return {};
