@@ -205,8 +205,9 @@ const char *STURDY_ABI_CALL sturdy_last_error_message(void) {
 // Lives here, with the error slot, rather than beside the sink registration: a plugin reports through this from inside the host, and
 // this translation unit is the one every host pulls out of the static archive (it owns handle and error handling). A separate unit
 // nothing in the host references would leave the plugin's `sturdy_log_message` undefined at load time.
-SturdyResult STURDY_ABI_CALL sturdy_log_message(SturdyLogLevel level, const char *message, size_t message_length) {
-    return SFT::Ffi::guarded([&]() -> SturdyResult {
+namespace {
+
+    SturdyResult log_foreign(SturdyLogLevel level, const char *message, size_t message_length, const SFT::Foundation::LogLocation &where) {
         if (message == nullptr && message_length != 0) {
             return SFT::Ffi::set_error(STURDY_ERROR_INVALID_ARGUMENT, "message must not be null when message_length is not zero");
         }
@@ -216,19 +217,40 @@ SturdyResult STURDY_ABI_CALL sturdy_log_message(SturdyLogLevel level, const char
             case STURDY_LOG_LEVEL_TRACE:
             case STURDY_LOG_LEVEL_DEBUG:
             case STURDY_LOG_LEVEL_INFO:
-                SFT::Foundation::log_trace(text);
+                SFT::Foundation::log_at(spdlog::level::trace, text, where);
                 return STURDY_OK;
             case STURDY_LOG_LEVEL_WARN:
-                SFT::Foundation::log_warn(text);
+                SFT::Foundation::log_at(spdlog::level::warn, text, where);
                 return STURDY_OK;
             case STURDY_LOG_LEVEL_ERROR:
             case STURDY_LOG_LEVEL_CRITICAL:
-                SFT::Foundation::log_error(text);
+                SFT::Foundation::log_at(spdlog::level::err, text, where);
                 return STURDY_OK;
             case STURDY_LOG_LEVEL_FORCE_U32:
                 break;
         }
         return SFT::Ffi::set_error(STURDY_ERROR_INVALID_ARGUMENT, "unrecognized log level");
+    }
+
+} // namespace
+
+// The origin is unknown here (not this file: the caller is foreign code), so the record says so; `sturdy_log_message_at` supplies one.
+SturdyResult STURDY_ABI_CALL sturdy_log_message(SturdyLogLevel level, const char *message, size_t message_length) {
+    return SFT::Ffi::guarded([&]() -> SturdyResult { return log_foreign(level, message, message_length, SFT::Foundation::LogLocation{}); });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_log_message_at(SturdyLogLevel level, const char *message, size_t message_length, const char *file,
+                                                    size_t file_length, uint32_t line, const char *function, size_t function_length) {
+    return SFT::Ffi::guarded([&]() -> SturdyResult {
+        if ((file == nullptr && file_length != 0) || (function == nullptr && function_length != 0)) {
+            return SFT::Ffi::set_error(STURDY_ERROR_INVALID_ARGUMENT, "file and function must not be null when their length is not zero");
+        }
+        const SFT::Foundation::LogLocation where{
+            file != nullptr ? std::string_view{file, file_length} : std::string_view{},
+            line,
+            function != nullptr ? std::string_view{function, function_length} : std::string_view{},
+        };
+        return log_foreign(level, message, message_length, where);
     });
 }
 

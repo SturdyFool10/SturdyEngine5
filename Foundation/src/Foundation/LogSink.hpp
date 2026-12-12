@@ -7,10 +7,26 @@
 
 #include <Foundation/Types.hpp>
 
+#include <chrono>
 #include <functional>
 #include <string_view>
 
 namespace SFT::Foundation {
+
+    /// Where a message was logged from. `file` is relative to the project, uses forward slashes on every platform, and is valid only for the duration of
+    /// the call that delivers it (copy it to keep it). `known()` is false for a message whose origin nobody supplied. See `Foundation/Log.hpp`.
+    struct LogLocation {
+        std::string_view file;
+        u32 line = 0;
+        /// The enclosing function as the compiler (or the binding) spells it; may be empty.
+        std::string_view function;
+
+        /// Reports whether a file was recorded.
+        ///
+        /// @return Returns `true` when `file` is not empty.
+        /// @note This function does not throw exceptions.
+        [[nodiscard]] constexpr bool known() const noexcept { return !file.empty(); }
+    };
 
     /// Severity of a log message, ordinal-matched to `spdlog::level::level_enum` and to the FFI's
     /// `SturdyLogLevel` so both sides can `static_cast` between them without a translation table.
@@ -39,6 +55,21 @@ namespace SFT::Foundation {
     /// however it likes); it is only valid for the duration of the call.
     using LogSinkCallback = std::function<void(LogLevel level, std::string_view message)>;
 
+    /// One log message with everything known about it. The strings it refers to are only valid for the duration of the call.
+    struct LogRecord {
+        LogLevel level = LogLevel::Info;
+        /// The formatted text alone: no timestamp, level or location prefix.
+        std::string_view message;
+        /// Where the message was logged from: the C++ call site, or the origin a binding reported with `log_at`. Not `known()` when nobody said.
+        LogLocation where;
+        /// The thread that logged it (an opaque number, stable for the thread's life).
+        u64 thread_id = 0;
+        std::chrono::system_clock::time_point time;
+    };
+
+    /// A caller-supplied function invoked once per log message with the full record, including where it came from.
+    using LogRecordCallback = std::function<void(const LogRecord &record)>;
+
     /// Registers `callback` to run for every subsequent log message, in addition to the engine's
     /// own sinks. Safe to call from any thread, at any point — including before any other engine
     /// subsystem has started, since logging itself has no other dependencies.
@@ -51,10 +82,19 @@ namespace SFT::Foundation {
     /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
     [[nodiscard]] LogSinkId add_log_sink(LogSinkCallback callback);
 
-    /// Unregisters a sink added by `add_log_sink`. An invalid handle, or one already removed, is a
+    /// Like `add_log_sink`, but the callback receives the whole `LogRecord`: the message, its level, the project-relative file and line it was logged
+    /// from, the thread and the time. Use this for a console or log viewer that wants to show or link to where a message came from.
+    ///
+    /// @param callback Function to invoke per message. A null/empty `std::function` is rejected by returning an invalid `LogSinkId`.
+    ///
+    /// @return A handle to unregister the sink with `remove_log_sink`, or an invalid handle if `callback` was empty.
+    /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
+    [[nodiscard]] LogSinkId add_log_record_sink(LogRecordCallback callback);
+
+    /// Unregisters a sink added by `add_log_sink` or `add_log_record_sink`. An invalid handle, or one already removed, is a
     /// no-op.
     ///
-    /// @param id Handle returned by `add_log_sink`.
+    /// @param id Handle returned by `add_log_sink` / `add_log_record_sink`.
     ///
     /// @note This function does not throw exceptions.
     void remove_log_sink(LogSinkId id) noexcept;

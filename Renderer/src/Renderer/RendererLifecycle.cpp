@@ -2978,24 +2978,47 @@ namespace SFT::Renderer {
             return Core::graphics_backend_error(Core::GraphicsBackendErrorCode::OperationFailed,
                                                 "Renderer RHI device is unavailable.");
         }
-        const bool matches = slot.deferred_targets.gbuffer_albedo &&
-            slot.deferred_targets.depth &&
-            slot.deferred_targets.extent.x == extent.x &&
-            slot.deferred_targets.extent.y == extent.y &&
-            slot.deferred_targets.formats.albedo == formats.albedo &&
-            slot.deferred_targets.formats.normal == formats.normal &&
-            slot.deferred_targets.formats.material == formats.material &&
-            slot.deferred_targets.formats.emissive == formats.emissive &&
-            slot.deferred_targets.formats.scene_color == formats.scene_color &&
-            slot.deferred_targets.formats.motion == formats.motion &&
-            slot.deferred_targets.formats.depth == formats.depth &&
-            slot.deferred_targets.samples == samples;
-        if (matches) {
+        const auto fits = [&](const FrameDeferredTargets &targets) noexcept {
+            return targets.gbuffer_albedo &&
+                targets.depth &&
+                targets.extent.x == extent.x &&
+                targets.extent.y == extent.y &&
+                targets.formats.albedo == formats.albedo &&
+                targets.formats.normal == formats.normal &&
+                targets.formats.material == formats.material &&
+                targets.formats.emissive == formats.emissive &&
+                targets.formats.scene_color == formats.scene_color &&
+                targets.formats.motion == formats.motion &&
+                targets.formats.depth == formats.depth &&
+                targets.samples == samples;
+        };
+        if (fits(slot.deferred_targets)) {
             return {};
         }
-
-
-        destroy_frame_deferred_targets(slot);
+        // A set parked by an earlier view of another size or sample count may fit: swap it in rather than rebuilding it.
+        // (Rebuilding every frame is what happens when the window and an off-screen view share a slot and alternate.)
+        for (FrameDeferredTargets &parked : slot.parked_deferred_targets) {
+            if (fits(parked)) {
+                std::swap(slot.deferred_targets, parked);
+                if (!parked.gbuffer_albedo) {
+                    // The set swapped out was empty: nothing to keep.
+                    slot.parked_deferred_targets.erase(slot.parked_deferred_targets.begin() +
+                                                       (&parked - slot.parked_deferred_targets.data()));
+                }
+                return {};
+            }
+        }
+        // No set fits: park the current one (if it holds anything) and build a new one. The cache is small; the oldest
+        // parked set is destroyed when it is full.
+        constexpr usize max_parked_deferred_target_sets = 3;
+        if (slot.deferred_targets.gbuffer_albedo) {
+            slot.parked_deferred_targets.push_back(std::move(slot.deferred_targets));
+            if (slot.parked_deferred_targets.size() > max_parked_deferred_target_sets) {
+                destroy_deferred_target_set(slot.parked_deferred_targets.front());
+                slot.parked_deferred_targets.erase(slot.parked_deferred_targets.begin());
+            }
+        }
+        slot.deferred_targets = {};
 
         auto create_target = [&](RHI::Format format, RHI::TextureUsage usage, const char *label,
                                  RHI::SampleCount target_samples = RHI::SampleCount::X1)
@@ -3127,7 +3150,7 @@ namespace SFT::Renderer {
                 "multisampled deferred visibility depth",
                 samples);
             if (!msaa_depth) {
-                destroy_frame_deferred_targets(slot);
+                destroy_deferred_target_set(slot.deferred_targets);
                 return unexpected(msaa_depth.error());
             }
             slot.deferred_targets.msaa_depth = msaa_depth->first;
@@ -3144,6 +3167,14 @@ namespace SFT::Renderer {
     /// @note This function does not throw exceptions.
     void Renderer::destroy_frame_deferred_targets(FrameInFlight &slot) noexcept {
         ZoneScopedN("Renderer::destroy_frame_deferred_targets");
+        destroy_deferred_target_set(slot.deferred_targets);
+        for (FrameDeferredTargets &parked : slot.parked_deferred_targets) {
+            destroy_deferred_target_set(parked);
+        }
+        slot.parked_deferred_targets.clear();
+    }
+
+    void Renderer::destroy_deferred_target_set(FrameDeferredTargets &targets) noexcept {
         RHI::RhiDevice *device = rhi_device();
         if (device != nullptr) {
             auto destroy_target = [device](RHI::TextureHandle texture, RHI::TextureViewHandle view) noexcept {
@@ -3154,16 +3185,16 @@ namespace SFT::Renderer {
                     device->destroy_texture(texture);
                 }
             };
-            destroy_target(slot.deferred_targets.gbuffer_albedo, slot.deferred_targets.gbuffer_albedo_view);
-            destroy_target(slot.deferred_targets.gbuffer_normal, slot.deferred_targets.gbuffer_normal_view);
-            destroy_target(slot.deferred_targets.gbuffer_material, slot.deferred_targets.gbuffer_material_view);
-            destroy_target(slot.deferred_targets.gbuffer_emissive, slot.deferred_targets.gbuffer_emissive_view);
-            destroy_target(slot.deferred_targets.scene_color, slot.deferred_targets.scene_color_view);
-            destroy_target(slot.deferred_targets.motion, slot.deferred_targets.motion_view);
-            destroy_target(slot.deferred_targets.depth, slot.deferred_targets.depth_view);
-            destroy_target(slot.deferred_targets.msaa_depth, slot.deferred_targets.msaa_depth_view);
+            destroy_target(targets.gbuffer_albedo, targets.gbuffer_albedo_view);
+            destroy_target(targets.gbuffer_normal, targets.gbuffer_normal_view);
+            destroy_target(targets.gbuffer_material, targets.gbuffer_material_view);
+            destroy_target(targets.gbuffer_emissive, targets.gbuffer_emissive_view);
+            destroy_target(targets.scene_color, targets.scene_color_view);
+            destroy_target(targets.motion, targets.motion_view);
+            destroy_target(targets.depth, targets.depth_view);
+            destroy_target(targets.msaa_depth, targets.msaa_depth_view);
         }
-        slot.deferred_targets = {};
+        targets = {};
     }
 
     /// Finds or creates the frame GPU timing target required by the operation.

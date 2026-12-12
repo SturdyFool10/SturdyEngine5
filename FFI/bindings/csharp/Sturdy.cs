@@ -9,7 +9,7 @@ using System.Runtime.InteropServices;
 
 namespace Sturdy
 {
-    public static class AbiVersion { public const uint Major = 0; public const uint Minor = 55; }
+    public static class AbiVersion { public const uint Major = 0; public const uint Minor = 56; }
 
     /// Matches `RHI::AccelerationStructureCopyMode`.
     public enum SturdyAccelerationStructureCopyMode : int
@@ -4232,6 +4232,22 @@ namespace Sturdy
         public ulong whitespace_scalars;
         public byte has_tabs;
         public byte has_spaces;
+    }
+
+    /// One log message with its origin, delivered to a sink registered with `sturdy_log_add_record_sink`. Every pointer is valid only for the duration of the callback; none is null-terminated.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyLogRecord
+    {
+        public SturdyLogLevel level;
+        public byte* message;
+        public ulong message_length;
+        public byte* file;
+        public ulong file_length;
+        public uint line;
+        public byte* function;
+        public ulong function_length;
+        public ulong thread_id;
+        public ulong timestamp_ns;
     }
 
     /// Handle to a registered log sink, returned by `sturdy_log_add_sink`.
@@ -9387,6 +9403,10 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_local_set_spawn(SturdyAsyncObject set, delegate* unmanaged[Cdecl]<void*, SturdyAsyncObject, SturdyTaskOutput*, void> work, void* user_data, SturdyAsyncOp* out_op);
 
+        /// Like `sturdy_log_add_sink`, but the callback receives the whole record, including the file and line the message came from, so a console or log viewer can show or link to it. Unregister with `sturdy_log_remove_sink`.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_log_add_record_sink(delegate* unmanaged[Cdecl]<SturdyLogRecord*, void*, void> callback, void* user_data, SturdyLogSink* out_sink);
+
         /// Registers a callback to receive every subsequent log message.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_log_add_sink(delegate* unmanaged[Cdecl]<SturdyLogLevel, byte*, ulong, void*, void> callback, void* user_data, SturdyLogSink* out_sink);
@@ -9396,6 +9416,10 @@ namespace Sturdy
         /// The engine keeps a single severity for everything that is not a problem report: `STURDY_LOG_LEVEL_TRACE`, `_DEBUG` and `_INFO` are all emitted at trace, the lowest, exactly as the engine's own informational messages are. `_WARN`, `_ERROR` and `_CRITICAL` keep theirs.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_log_message(SturdyLogLevel level, byte* message, ulong message_length);
+
+        /// `sturdy_log_message` with an explicit origin, for a binding, plugin or script reporting its own file and line instead of none. The file is resolved like any other (an absolute path under a registered project root becomes project-relative; see `Foundation::add_log_project_root`).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_log_message_at(SturdyLogLevel level, byte* message, ulong message_length, byte* file, ulong file_length, uint line, byte* function, ulong function_length);
 
         /// Unregisters a sink added by `sturdy_log_add_sink`. A null/zero handle, or one already removed, is a no-op.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]

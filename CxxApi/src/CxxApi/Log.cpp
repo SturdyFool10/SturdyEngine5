@@ -26,6 +26,19 @@ namespace SFT::CxxApi {
         return id.value;
     }
 
+    std::uint64_t log_add_record_sink(std::unique_ptr<LogRecordCallback> callback) {
+        if (!callback) {
+            fail("log_add_record_sink needs a callback");
+        }
+        std::shared_ptr<LogRecordCallback> shared = std::move(callback);
+        const Foundation::LogSinkId id = Foundation::add_log_record_sink([shared](const Foundation::LogRecord &record) {
+            shared->on_record(static_cast<LogLevel>(record.level), record.message.data(), record.message.size(), record.where.file.data(),
+                              record.where.file.size(), record.where.line, record.where.function.data(), record.where.function.size(),
+                              record.thread_id);
+        });
+        return id.value;
+    }
+
     void log_remove_sink(std::uint64_t sink) noexcept { Foundation::remove_log_sink(Foundation::LogSinkId{sink}); }
 
 } // namespace SFT::CxxApi

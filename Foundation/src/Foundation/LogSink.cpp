@@ -59,15 +59,32 @@ namespace SFT::Foundation {
                 return id;
             }
 
+            /// Registers a callback that receives the whole record (location included), returning the id `remove` needs to undo it.
+            ///
+            /// @param callback Function to invoke per message. Must be non-empty.
+            ///
+            /// @return The new registration's id, or 0 if `callback` was empty.
+            /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
+            [[nodiscard]] u64 add_record(LogRecordCallback callback) {
+                if (!callback) {
+                    return 0;
+                }
+                const std::lock_guard<std::mutex> lock(registry_mutex_);
+                const u64 id = next_id_++;
+                record_callbacks_.emplace(id, std::move(callback));
+                return id;
+            }
+
             /// Unregisters the callback added under `id`, if still present.
             ///
-            /// @param id Id returned by a prior `add` call.
+            /// @param id Id returned by a prior `add` or `add_record` call.
             ///
             /// @note This function does not throw exceptions.
             void remove(u64 id) noexcept {
                 try {
                     const std::lock_guard<std::mutex> lock(registry_mutex_);
                     callbacks_.erase(id);
+                    record_callbacks_.erase(id);
                 } catch (...) {
                 }
             }
@@ -81,6 +98,19 @@ namespace SFT::Foundation {
             void sink_it_(const spdlog::details::log_msg &msg) override {
                 const LogLevel level = to_log_level(msg.level);
                 const std::string_view message{msg.payload.data(), msg.payload.size()};
+                LogRecord record;
+                record.level = level;
+                record.message = message;
+                // The location is whatever the call site (or the binding that called `log_at`) gave: the file is already project-relative.
+                if (msg.source.filename != nullptr && *msg.source.filename != '\0') {
+                    record.where.file = msg.source.filename;
+                    record.where.line = msg.source.line > 0 ? static_cast<u32>(msg.source.line) : 0u;
+                    if (msg.source.funcname != nullptr) {
+                        record.where.function = msg.source.funcname;
+                    }
+                }
+                record.thread_id = static_cast<u64>(msg.thread_id);
+                record.time = msg.time;
                 const std::lock_guard<std::mutex> lock(registry_mutex_);
                 for (const auto &[id, callback] : callbacks_) {
                     // One misbehaving foreign callback must not take down every other sink
@@ -88,6 +118,12 @@ namespace SFT::Foundation {
                     // boundary.
                     try {
                         callback(level, message);
+                    } catch (...) {
+                    }
+                }
+                for (const auto &[id, callback] : record_callbacks_) {
+                    try {
+                        callback(record);
                     } catch (...) {
                     }
                 }
@@ -101,6 +137,7 @@ namespace SFT::Foundation {
           private:
             std::mutex registry_mutex_;
             std::unordered_map<u64, LogSinkCallback> callbacks_;
+            std::unordered_map<u64, LogRecordCallback> record_callbacks_;
             u64 next_id_ = 1;
         };
 
@@ -125,6 +162,11 @@ namespace SFT::Foundation {
 
     LogSinkId add_log_sink(LogSinkCallback callback) {
         const u64 id = fanout_sink()->add(std::move(callback));
+        return LogSinkId{id};
+    }
+
+    LogSinkId add_log_record_sink(LogRecordCallback callback) {
+        const u64 id = fanout_sink()->add_record(std::move(callback));
         return LogSinkId{id};
     }
 

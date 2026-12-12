@@ -9,7 +9,7 @@
 use core::ffi::{c_char, c_void};
 
 pub const ABI_VERSION_MAJOR: u32 = 0;
-pub const ABI_VERSION_MINOR: u32 = 55;
+pub const ABI_VERSION_MINOR: u32 = 56;
 
 /// Matches `RHI::AccelerationStructureCopyMode`.
 pub type SturdyAccelerationStructureCopyMode = i32;
@@ -1780,6 +1780,9 @@ pub type SturdyHttpHandlerFn = unsafe extern "C" fn(*mut c_void, *const SturdyHt
 
 /// Invoked once per log message after registration via `sturdy_log_add_sink`.
 pub type SturdyLogCallback = unsafe extern "C" fn(i32, *const c_char, u64, *mut c_void);
+
+/// Invoked once per log message after registration via `sturdy_log_add_record_sink`.
+pub type SturdyLogRecordCallback = unsafe extern "C" fn(*const SturdyLogRecord, *mut c_void);
 
 /// Records into a compute pass (`pass` valid) or, for `raw_encoder`, onto the command encoder with no pass open (`pass` is zero): the form for acceleration structure builds, copies and ray tracing.
 pub type SturdyNodeComputeRecordCallback = unsafe extern "C" fn(SturdyNodeRecord, SturdyCommandEncoder, SturdyComputePassEncoder, *mut c_void) -> i32;
@@ -6396,6 +6399,39 @@ const _: () = assert!(core::mem::offset_of!(SturdyLineIndent, whitespace_bytes) 
 const _: () = assert!(core::mem::offset_of!(SturdyLineIndent, whitespace_scalars) == 8);
 const _: () = assert!(core::mem::offset_of!(SturdyLineIndent, has_tabs) == 16);
 const _: () = assert!(core::mem::offset_of!(SturdyLineIndent, has_spaces) == 17);
+
+/// One log message with its origin, delivered to a sink registered with `sturdy_log_add_record_sink`. Every pointer is valid only for the duration of the callback; none is null-terminated.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyLogRecord {
+    pub level: i32,
+    pub message: *const c_char,
+    pub message_length: u64,
+    pub file: *const c_char,
+    pub file_length: u64,
+    pub line: u32,
+    pub function: *const c_char,
+    pub function_length: u64,
+    pub thread_id: u64,
+    pub timestamp_ns: u64,
+}
+impl Default for SturdyLogRecord {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyLogRecord>() == 80 && core::mem::align_of::<SturdyLogRecord>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyLogRecord, level) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyLogRecord, message) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyLogRecord, message_length) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyLogRecord, file) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyLogRecord, file_length) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyLogRecord, line) == 40);
+const _: () = assert!(core::mem::offset_of!(SturdyLogRecord, function) == 48);
+const _: () = assert!(core::mem::offset_of!(SturdyLogRecord, function_length) == 56);
+const _: () = assert!(core::mem::offset_of!(SturdyLogRecord, thread_id) == 64);
+const _: () = assert!(core::mem::offset_of!(SturdyLogRecord, timestamp_ns) == 72);
 
 /// Handle to a registered log sink, returned by `sturdy_log_add_sink`.
 #[repr(C)]
@@ -13052,12 +13088,16 @@ unsafe extern "C" {
     /// Runs queued tasks on the calling thread until none are left. `out_ran` (may be null): how many.
     pub fn sturdy_local_set_run_pending(set: SturdyAsyncObject, out_ran: *mut u64) -> i32;
     pub fn sturdy_local_set_spawn(set: SturdyAsyncObject, work: Option<SturdyTaskWorkFn>, user_data: *mut c_void, out_op: *mut SturdyAsyncOp) -> i32;
+    /// Like `sturdy_log_add_sink`, but the callback receives the whole record, including the file and line the message came from, so a console or log viewer can show or link to it. Unregister with `sturdy_log_remove_sink`.
+    pub fn sturdy_log_add_record_sink(callback: Option<SturdyLogRecordCallback>, user_data: *mut c_void, out_sink: *mut SturdyLogSink) -> i32;
     /// Registers a callback to receive every subsequent log message.
     pub fn sturdy_log_add_sink(callback: Option<SturdyLogCallback>, user_data: *mut c_void, out_sink: *mut SturdyLogSink) -> i32;
     /// Writes one message into the engine's log, so code on the far side of the ABI (a native plugin, a language binding) reports through the same stream as the engine: the same console, log file and registered sinks, filtered by the same level.
     ///
     /// The engine keeps a single severity for everything that is not a problem report: `STURDY_LOG_LEVEL_TRACE`, `_DEBUG` and `_INFO` are all emitted at trace, the lowest, exactly as the engine's own informational messages are. `_WARN`, `_ERROR` and `_CRITICAL` keep theirs.
     pub fn sturdy_log_message(level: i32, message: *const c_char, message_length: u64) -> i32;
+    /// `sturdy_log_message` with an explicit origin, for a binding, plugin or script reporting its own file and line instead of none. The file is resolved like any other (an absolute path under a registered project root becomes project-relative; see `Foundation::add_log_project_root`).
+    pub fn sturdy_log_message_at(level: i32, message: *const c_char, message_length: u64, file: *const c_char, file_length: u64, line: u32, function: *const c_char, function_length: u64) -> i32;
     /// Unregisters a sink added by `sturdy_log_add_sink`. A null/zero handle, or one already removed, is a no-op.
     pub fn sturdy_log_remove_sink(sink: SturdyLogSink) -> i32;
     /// Runs the queued main-thread work on the calling thread.

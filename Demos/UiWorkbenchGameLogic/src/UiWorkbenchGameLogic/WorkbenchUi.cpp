@@ -475,14 +475,17 @@ namespace SFT::UiWorkbench {
         // Demonstrates Foundation::add_log_sink (and, through it, the FFI's sturdy_log_add_sink):
         // captures every engine log message into console_log_lines_ for the Console panel to
         // display, the same mechanism a foreign-language host uses to build its own log viewer.
-        console_log_sink_id_ = Foundation::add_log_sink(
-            [this](Foundation::LogLevel level, std::string_view message) {
+        // A record sink, so each line also carries the project-relative file and line it was logged from.
+        console_log_sink_id_ = Foundation::add_log_record_sink(
+            [this](const Foundation::LogRecord &record) {
+                std::string text = record.where.known() ? std::format("[{}:{}] {}", record.where.file, record.where.line, record.message)
+                                                        : std::string{record.message};
                 const std::lock_guard<std::mutex> lock(console_log_mutex_);
                 if (console_log_lines_.size() >= console_log_capacity_) {
                     console_log_lines_.pop_front();
                     ++console_log_dropped_;
                 }
-                console_log_lines_.push_back(ConsoleLine{level, std::string{message}});
+                console_log_lines_.push_back(ConsoleLine{record.level, std::move(text)});
             });
 
         return {};

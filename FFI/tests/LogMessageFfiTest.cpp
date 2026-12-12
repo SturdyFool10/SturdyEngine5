@@ -77,6 +77,41 @@ int main() {
     check(std::string{sturdy_last_error_message()}.find("message") != std::string::npos, "the rejection says why");
     check(sturdy_log_message(STURDY_LOG_LEVEL_FORCE_U32, "x", 1) == STURDY_ERROR_INVALID_ARGUMENT, "an unknown level is rejected");
 
+    // A record sink receives the origin; sturdy_log_message reports none, sturdy_log_message_at reports the one given.
+    struct Rec {
+        std::mutex mutex;
+        std::vector<std::string> lines; // "message|file|line|function|level"
+    } records;
+    SturdyLogSink record_sink{};
+    check(sturdy_log_add_record_sink(
+              [](const SturdyLogRecord *r, void *user) {
+                  auto &rec = *static_cast<Rec *>(user);
+                  const std::lock_guard<std::mutex> lock{rec.mutex};
+                  rec.lines.push_back(std::string{r->message, r->message_length} + "|" + std::string{r->file, r->file_length} + "|" +
+                                      std::to_string(r->line) + "|" + std::string{r->function, r->function_length} + "|" +
+                                      std::to_string(static_cast<int>(r->level)) + "|" + (r->timestamp_ns != 0 ? "t" : "") +
+                                      (r->thread_id != 0 ? "h" : ""));
+              },
+              &records, &record_sink) == STURDY_OK,
+          "a record sink registers");
+    check(sturdy_log_add_record_sink(nullptr, nullptr, &record_sink) == STURDY_ERROR_INVALID_ARGUMENT, "a null record callback is rejected");
+    check(send(STURDY_LOG_LEVEL_WARN, "no origin") == STURDY_OK, "a message with no origin is accepted");
+    const char file[] = "C:\\not\\a\\root\\script.py";
+    check(sturdy_log_message_at(STURDY_LOG_LEVEL_ERROR, "with origin", 11, file, sizeof(file) - 1, 42, "tick", 4) == STURDY_OK, "an explicit origin is accepted");
+    check(sturdy_log_message_at(STURDY_LOG_LEVEL_ERROR, "x", 1, nullptr, 3, 1, nullptr, 0) == STURDY_ERROR_INVALID_ARGUMENT, "a null file with a length is rejected");
+    {
+        const std::lock_guard<std::mutex> lock{records.mutex};
+        bool none = false;
+        bool given = false;
+        for (const std::string &line : records.lines) {
+            none = none || line.rfind("no origin||0||3|", 0) == 0;
+            given = given || line.rfind("with origin|C:/not/a/root/script.py|42|tick|4|", 0) == 0;
+        }
+        check(none, "a message with no origin reaches a record sink with an empty file and line 0");
+        check(given, "an explicit origin reaches a record sink (slashes normalised, line and function intact)");
+    }
+    check(sturdy_log_remove_sink(record_sink) == STURDY_OK, "the record sink unregisters");
+
     // At the default level the lowest severity is filtered out, as for the engine's own informational messages.
     SFT::Foundation::set_log_level(SFT::Foundation::LogLevel::Info);
     check(send(STURDY_LOG_LEVEL_INFO, "hidden marker") == STURDY_OK, "info is accepted at the default level");

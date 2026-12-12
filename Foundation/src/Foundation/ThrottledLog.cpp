@@ -79,11 +79,12 @@ namespace SFT::Foundation {
     void emit_throttled_log(spdlog::level::level_enum level, const std::source_location &location, i64 suppressed,
                             string_view message) noexcept {
         try {
+            // The call site travels with the record (project-relative file and line), exactly as for a plain `log_*` call, so it is no longer
+            // pasted into the text.
             if (suppressed > 0) {
-                log(level, "{} [{}:{} in {}] (+{} suppressed since last)", message, location.file_name(),
-                    location.line(), location.function_name(), suppressed);
+                detail::emit(level, location, ::fmt::format("{} (+{} suppressed since last)", message, suppressed));
             } else {
-                log(level, "{} [{}:{} in {}]", message, location.file_name(), location.line(), location.function_name());
+                detail::emit(level, location, message);
             }
         } catch (...) {
         }

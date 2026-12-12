@@ -357,25 +357,31 @@ namespace sturdy_rs::diagnostics {
 
     void log_set_console_enabled(bool enabled) noexcept { SFT::Foundation::set_console_logging_enabled(enabled); }
 
-    void log_message(std::uint8_t level, rust::Str message) noexcept {
+    std::uint64_t log_add_record_sink(rust::Box<LogRecordSink> sink) {
+        auto boxed = std::make_shared<rust::Box<LogRecordSink>>(std::move(sink));
+        const SFT::Foundation::LogSinkId id = SFT::Foundation::add_log_record_sink([boxed](const SFT::Foundation::LogRecord &record) {
+            const auto bytes = [](std::string_view text) {
+                return rust::Slice<const std::uint8_t>{reinterpret_cast<const std::uint8_t *>(text.data()), text.size()};
+            };
+            log_record_sink_call(**boxed, static_cast<LogLevel>(record.level), bytes(record.message), bytes(record.where.file), record.where.line,
+                                 bytes(record.where.function), record.thread_id);
+        });
+        return id.value;
+    }
+
+    void log_message_at(std::uint8_t level, rust::Str message, rust::Str file, std::uint32_t line, rust::Str function) noexcept {
         const std::string_view text{message.data(), message.size()};
-        switch (level) {
-            // Trace/debug/info are not problem reports: they share the engine's lowest severity (see Foundation::log_info).
-            case 0:
-            case 1:
-            case 2:
-                SFT::Foundation::log_trace(text);
-                break;
-            case 3:
-                SFT::Foundation::log_warn(text);
-                break;
-            default:
-                SFT::Foundation::log_error(text);
-                // The caller is often about to abort; make sure the line reaches the file log first.
-                SFT::Foundation::flush_logs();
-                break;
+        const SFT::Foundation::LogLocation where{std::string_view{file.data(), file.size()}, line, std::string_view{function.data(), function.size()}};
+        // Trace/debug/info are not problem reports: they share the engine's lowest severity (see Foundation::log_info).
+        const auto severity = level <= 2 ? spdlog::level::trace : (level == 3 ? spdlog::level::warn : spdlog::level::err);
+        SFT::Foundation::log_at(severity, text, where);
+        if (severity == spdlog::level::err) {
+            // The caller is often about to abort; make sure the line reaches the file log first.
+            SFT::Foundation::flush_logs();
         }
     }
+
+    void log_message(std::uint8_t level, rust::Str message) noexcept { log_message_at(level, message, rust::Str{}, 0, rust::Str{}); }
 
     // -- Engine stack traces ----------------------------------------------------------------------
 

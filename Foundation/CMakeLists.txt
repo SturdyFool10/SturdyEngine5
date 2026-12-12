@@ -12,6 +12,11 @@ sturdy_add_package(Foundation
 include("${STURDY_ENGINE_ROOT}/cmake/SturdySourceInfo.cmake")
 sturdy_add_source_info(Foundation)
 
+# Every log record carries the call site (file and line), and the file is shown relative to the project: Log.cpp strips this prefix (the engine's own
+# checkout) from the compiler's absolute path at run time, and an application adds its own source root with Foundation::add_log_project_root.
+# It is only ever compared against paths; nothing is read from it.
+target_compile_definitions(Foundation PRIVATE STURDY_LOG_ENGINE_ROOT="${STURDY_ENGINE_ROOT}")
+
 # Cli.hpp's Windows command-line tokenizer needs STURDY_PLATFORM_WINDOWS, but Foundation deliberately
 # depends on nothing (not even WindowManager) — same rationale as Async's own STURDY_PLATFORM_WEB
 # definition below Async's sturdy_add_package() call: re-derive just the one platform bit actually

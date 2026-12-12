@@ -65,14 +65,29 @@ use std::time::Duration;
 ///
 /// Only meaningful while the engine is loaded (it is, for anything that calls the C ABI). A failure to log is ignored: there is
 /// nowhere left to report it.
+///
+/// The record carries the caller's own Rust location (`file:line`, as rustc spells the path; the engine makes it project-relative when
+/// it is under a registered project root), so a log viewer can show where in the plugin or script the message came from.
+#[track_caller]
 pub fn log(level: ffi::SturdyLogLevel, message: &str) {
-    // SAFETY: the pointer and length describe `message`, which outlives the call; the engine copies what it keeps.
+    let at = std::panic::Location::caller();
+    // SAFETY: each pointer and length describes a string that outlives the call; the engine copies what it keeps.
     unsafe {
-        ffi::sturdy_log_message(level, message.as_ptr() as *const c_char, message.len() as u64);
+        ffi::sturdy_log_message_at(
+            level,
+            message.as_ptr() as *const c_char,
+            message.len() as u64,
+            at.file().as_ptr() as *const c_char,
+            at.file().len() as u64,
+            at.line(),
+            core::ptr::null(),
+            0,
+        );
     }
 }
 
 /// [`log`] at error severity.
+#[track_caller]
 pub fn log_error(message: &str) {
     log(ffi::STURDY_LOG_LEVEL_ERROR, message);
 }

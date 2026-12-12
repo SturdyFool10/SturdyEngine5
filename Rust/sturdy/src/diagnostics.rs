@@ -355,6 +355,19 @@ pub fn add_log_sink(callback: impl Fn(LogLevel, &str) + Send + Sync + 'static) -
     LogSinkHandle(ffi::log_add_sink(sink))
 }
 
+pub use sturdy_sys::diagnostics::LogLocation;
+
+/// Like [`add_log_sink`], but `callback` is also told where each message was logged from: the C++ call site (or the origin a binding
+/// reported), as a project-relative file with forward slashes and a line. Use it for a console or log viewer that shows or links to the
+/// source. `LogLocation::known` is false for a message nobody gave an origin.
+///
+/// Same threading rules as [`add_log_sink`]: any engine thread, possibly concurrently, hence `Send + Sync`; a panic aborts the process.
+/// Unregister with [`LogSinkHandle::remove`].
+pub fn add_log_record_sink(callback: impl Fn(LogLevel, &LogLocation<'_>, &str) + Send + Sync + 'static) -> LogSinkHandle {
+    let sink = Box::new(sturdy_sys::diagnostics::LogRecordSink(Box::new(callback)));
+    LogSinkHandle(ffi::log_add_record_sink(sink))
+}
+
 /// Sets the minimum severity the engine logs, effective immediately for every sink (including ones added with
 /// [`add_log_sink`]). Callable from any thread at any time.
 pub fn set_log_level(level: LogLevel) {

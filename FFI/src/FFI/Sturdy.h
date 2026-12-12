@@ -115,7 +115,7 @@ typedef uint8_t SturdyBool;
 /// changes when declarations are appended. Check it at load time with
 /// `sturdy_abi_version_major()` / `sturdy_abi_version_minor()` before calling anything else.
 #define STURDY_ABI_VERSION_MAJOR 0u
-#define STURDY_ABI_VERSION_MINOR 55u
+#define STURDY_ABI_VERSION_MINOR 56u
 
 // ---------------------------------------------------------------------------------------------
 // Results
@@ -380,6 +380,64 @@ STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_log_remove_sink(SturdyLogSink sin
 /// @param message UTF-8 text, not required to be null-terminated. A null pointer is accepted only with `message_length` 0.
 /// @param message_length Byte length of `message`.
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_log_message(SturdyLogLevel level, const char *message, size_t message_length);
+
+/// One log message with its origin, delivered to a sink registered with `sturdy_log_add_record_sink`. Every pointer is valid only for the
+/// duration of the callback; none is null-terminated.
+typedef struct SturdyLogRecord {
+    SturdyLogLevel level;
+    /// The formatted text alone: no timestamp, level or location prefix.
+    const char *message;
+    size_t message_length;
+    /// Where the message was logged from: the file relative to the project, forward slashes on every platform. Empty (length 0) when nobody
+    /// reported an origin.
+    const char *file;
+    size_t file_length;
+    /// 1-based line in `file`, or 0 when unknown.
+    uint32_t line;
+    /// The enclosing function as the compiler or binding spells it; may be empty.
+    const char *function;
+    size_t function_length;
+    /// The thread that logged it: an opaque number, stable for the thread's life.
+    uint64_t thread_id;
+    /// Time of the message in nanoseconds since the Unix epoch.
+    uint64_t timestamp_ns;
+} SturdyLogRecord;
+
+/// Invoked once per log message after registration via `sturdy_log_add_record_sink`.
+///
+/// @note Same threading rules as `SturdyLogCallback`: any engine thread, possibly concurrently; do not block or call back into the engine.
+typedef void(STURDY_ABI_CALL *SturdyLogRecordCallback)(const SturdyLogRecord *record, void *user_data);
+
+/// Like `sturdy_log_add_sink`, but the callback receives the whole record, including the file and line the message came from, so a console or
+/// log viewer can show or link to it. Unregister with `sturdy_log_remove_sink`.
+///
+/// @param callback Function invoked per message. Must not be null.
+/// @param user_data Opaque pointer passed back to `callback` unchanged. May be null.
+/// @param out_sink Receives the handle to unregister this sink with.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_log_add_record_sink(SturdyLogRecordCallback callback,
+                                                                    void *user_data,
+                                                                    SturdyLogSink *out_sink);
+
+/// `sturdy_log_message` with an explicit origin, for a binding, plugin or script reporting its own file and line instead of none. The file
+/// is resolved like any other (an absolute path under a registered project root becomes project-relative; see
+/// `Foundation::add_log_project_root`).
+///
+/// @param level Severity, as for `sturdy_log_message`.
+/// @param message UTF-8 text; a null pointer is accepted only with `message_length` 0.
+/// @param message_length Byte length of `message`.
+/// @param file Source file, not required to be null-terminated; may be null with `file_length` 0 for an unknown origin.
+/// @param file_length Byte length of `file`.
+/// @param line 1-based line, or 0.
+/// @param function Enclosing function name; may be null with `function_length` 0.
+/// @param function_length Byte length of `function`.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_log_message_at(SturdyLogLevel level,
+                                                               const char *message,
+                                                               size_t message_length,
+                                                               const char *file,
+                                                               size_t file_length,
+                                                               uint32_t line,
+                                                               const char *function,
+                                                               size_t function_length);
 
 // ---------------------------------------------------------------------------------------------
 // Handles

@@ -18,7 +18,7 @@ namespace SFT::WindowManager::Detail {
     ///
     /// @note This function does not throw exceptions.
     template <typename... Args>
-    void window_log(spdlog::level::level_enum level, spdlog::format_string_t<Args...> format, Args &&...args) noexcept {
+    void window_log(spdlog::level::level_enum level, Foundation::LogFormat<std::type_identity_t<Args>...> format, Args &&...args) noexcept {
         Foundation::log(level, format, std::forward<Args>(args)...);
     }
 
@@ -29,7 +29,7 @@ namespace SFT::WindowManager::Detail {
     ///
     /// @note This function does not throw exceptions.
     template <typename... Args>
-    void window_trace(spdlog::format_string_t<Args...> format, Args &&...args) noexcept {
+    void window_trace(Foundation::LogFormat<std::type_identity_t<Args>...> format, Args &&...args) noexcept {
         window_log(spdlog::level::trace, format, std::forward<Args>(args)...);
     }
 
@@ -40,7 +40,7 @@ namespace SFT::WindowManager::Detail {
     ///
     /// @note This function does not throw exceptions.
     template <typename... Args>
-    void window_debug(spdlog::format_string_t<Args...> format, Args &&...args) noexcept {
+    void window_debug(Foundation::LogFormat<std::type_identity_t<Args>...> format, Args &&...args) noexcept {
         window_log(spdlog::level::trace, format, std::forward<Args>(args)...);
     }
 
@@ -51,7 +51,7 @@ namespace SFT::WindowManager::Detail {
     ///
     /// @note This function does not throw exceptions.
     template <typename... Args>
-    void window_info(spdlog::format_string_t<Args...> format, Args &&...args) noexcept {
+    void window_info(Foundation::LogFormat<std::type_identity_t<Args>...> format, Args &&...args) noexcept {
         window_log(spdlog::level::trace, format, std::forward<Args>(args)...);
     }
 
@@ -62,7 +62,7 @@ namespace SFT::WindowManager::Detail {
     ///
     /// @note This function does not throw exceptions.
     template <typename... Args>
-    void window_warn(spdlog::format_string_t<Args...> format, Args &&...args) noexcept {
+    void window_warn(Foundation::LogFormat<std::type_identity_t<Args>...> format, Args &&...args) noexcept {
         window_log(spdlog::level::warn, format, std::forward<Args>(args)...);
     }
 
@@ -73,7 +73,7 @@ namespace SFT::WindowManager::Detail {
     ///
     /// @note This function does not throw exceptions.
     template <typename... Args>
-    void window_error(spdlog::format_string_t<Args...> format, Args &&...args) noexcept {
+    void window_error(Foundation::LogFormat<std::type_identity_t<Args>...> format, Args &&...args) noexcept {
         window_log(spdlog::level::err, format, std::forward<Args>(args)...);
     }
 

@@ -7,6 +7,8 @@
 
 #include <Foundation/Foundation.hpp>
 
+#include <chrono>
+
 #include <FFI/AbiSupport.hpp>
 
 namespace {
@@ -27,6 +29,34 @@ SturdyResult STURDY_ABI_CALL sturdy_log_add_sink(SturdyLogCallback callback, voi
         const SFT::Foundation::LogSinkId id = SFT::Foundation::add_log_sink(
             [callback, user_data](SFT::Foundation::LogLevel level, std::string_view message) {
                 callback(static_cast<SturdyLogLevel>(level), message.data(), message.size(), user_data);
+            });
+        out_sink->id = id.value;
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_log_add_record_sink(SturdyLogRecordCallback callback, void *user_data,
+                                                         SturdyLogSink *out_sink) {
+    return guarded([&]() -> SturdyResult {
+        if (callback == nullptr || out_sink == nullptr) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "callback and output pointer must not be null");
+        }
+        const SFT::Foundation::LogSinkId id = SFT::Foundation::add_log_record_sink(
+            [callback, user_data](const SFT::Foundation::LogRecord &record) {
+                const SturdyLogRecord out{
+                    .level = static_cast<SturdyLogLevel>(record.level),
+                    .message = record.message.data(),
+                    .message_length = record.message.size(),
+                    .file = record.where.file.data(),
+                    .file_length = record.where.file.size(),
+                    .line = record.where.line,
+                    .function = record.where.function.data(),
+                    .function_length = record.where.function.size(),
+                    .thread_id = record.thread_id,
+                    .timestamp_ns = static_cast<uint64_t>(
+                        std::chrono::duration_cast<std::chrono::nanoseconds>(record.time.time_since_epoch()).count()),
+                };
+                callback(&out, user_data);
             });
         out_sink->id = id.value;
         return STURDY_OK;

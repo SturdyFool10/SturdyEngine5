@@ -1370,6 +1370,10 @@ namespace SFT::Renderer {
             vector<RHI::TextureHandle> retired_presentation_textures;
             vector<RHI::TextureViewHandle> retired_presentation_texture_views;
             FrameDeferredTargets deferred_targets{};
+            /// Sets of deferred targets this slot used before and may need again: a slot serves several views (the window and
+            /// each off-screen target aimed through it) whose sizes or sample counts differ, so a set that does not fit the
+            /// current view is parked here and swapped back when its view returns, instead of being destroyed and rebuilt every frame.
+            vector<FrameDeferredTargets> parked_deferred_targets;
             FrameShadowTargets shadow_targets{};
             FrameAtmosphereTargets atmosphere_targets{};
             FrameGpuTimingTarget gpu_timing{};
@@ -2258,6 +2262,8 @@ namespace SFT::Renderer {
         ///
         /// @note This function does not throw exceptions.
         void destroy_frame_deferred_targets(FrameInFlight &slot) noexcept;
+        /// Destroys one set of deferred targets and resets it.
+        void destroy_deferred_target_set(FrameDeferredTargets &targets) noexcept;
         /// Finds or creates the frame shadow targets required by the operation.
         ///
         /// @param slot Binding or storage slot addressed by the operation.

@@ -18,7 +18,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public final class Sturdy {
     public static final int ABI_MAJOR = 0;
-    public static final int ABI_MINOR = 55;
+    public static final int ABI_MINOR = 56;
 
     private Sturdy() {}
 
@@ -5173,6 +5173,32 @@ public final class Sturdy {
     public static final long OFFSET_SturdyLineIndent_has_spaces = 17L;
     public static final long SIZE_SturdyLineIndent = 24L;
 
+    /** One log message with its origin, delivered to a sink registered with `sturdy_log_add_record_sink`. Every pointer is valid only for the duration of the callback; none is null-terminated. (size 80, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyLogRecord = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("level"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.ADDRESS.withName("message"),
+            ValueLayout.JAVA_LONG.withName("message_length"),
+            ValueLayout.ADDRESS.withName("file"),
+            ValueLayout.JAVA_LONG.withName("file_length"),
+            ValueLayout.JAVA_INT.withName("line"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.ADDRESS.withName("function"),
+            ValueLayout.JAVA_LONG.withName("function_length"),
+            ValueLayout.JAVA_LONG.withName("thread_id"),
+            ValueLayout.JAVA_LONG.withName("timestamp_ns")).withName("SturdyLogRecord");
+    public static final long OFFSET_SturdyLogRecord_level = 0L;
+    public static final long OFFSET_SturdyLogRecord_message = 8L;
+    public static final long OFFSET_SturdyLogRecord_message_length = 16L;
+    public static final long OFFSET_SturdyLogRecord_file = 24L;
+    public static final long OFFSET_SturdyLogRecord_file_length = 32L;
+    public static final long OFFSET_SturdyLogRecord_line = 40L;
+    public static final long OFFSET_SturdyLogRecord_function = 48L;
+    public static final long OFFSET_SturdyLogRecord_function_length = 56L;
+    public static final long OFFSET_SturdyLogRecord_thread_id = 64L;
+    public static final long OFFSET_SturdyLogRecord_timestamp_ns = 72L;
+    public static final long SIZE_SturdyLogRecord = 80L;
+
     /** Handle to a registered log sink, returned by `sturdy_log_add_sink`. (size 8, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyLogSink = MemoryLayout.structLayout(
             ValueLayout.JAVA_LONG.withName("id")).withName("SturdyLogSink");
@@ -9037,6 +9063,7 @@ public final class Sturdy {
     public static final FunctionDescriptor DESCRIPTOR_SturdyFileDialogCallback = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS);
     public static final FunctionDescriptor DESCRIPTOR_SturdyHttpHandlerFn = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.ADDRESS, LAYOUT_SturdyHttpResponder);
     public static final FunctionDescriptor DESCRIPTOR_SturdyLogCallback = FunctionDescriptor.ofVoid(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS);
+    public static final FunctionDescriptor DESCRIPTOR_SturdyLogRecordCallback = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.ADDRESS);
     public static final FunctionDescriptor DESCRIPTOR_SturdyNodeComputeRecordCallback = FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyNodeRecord, LAYOUT_SturdyCommandEncoder, LAYOUT_SturdyComputePassEncoder, ValueLayout.ADDRESS);
     public static final FunctionDescriptor DESCRIPTOR_SturdyNodeDescribeCallback = FunctionDescriptor.ofVoid(LAYOUT_SturdyNodeDecl, LAYOUT_SturdyNodeConfig, ValueLayout.ADDRESS);
     public static final FunctionDescriptor DESCRIPTOR_SturdyNodeExecuteCallback = FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyNodeContext, ValueLayout.ADDRESS);
@@ -12959,6 +12986,12 @@ public final class Sturdy {
         return (int) h.invokeExact(set, work, user_data, out_op);
     }
 
+    // Like `sturdy_log_add_sink`, but the callback receives the whole record, including the file and line the message came from, so a console or log viewer can show or link to it. Unregister with `sturdy_log_remove_sink`.
+    public static int sturdy_log_add_record_sink(MemorySegment callback, MemorySegment user_data, MemorySegment out_sink) throws Throwable {
+        MethodHandle h = handle("sturdy_log_add_record_sink", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(callback, user_data, out_sink);
+    }
+
     // Registers a callback to receive every subsequent log message.
     public static int sturdy_log_add_sink(MemorySegment callback, MemorySegment user_data, MemorySegment out_sink) throws Throwable {
         MethodHandle h = handle("sturdy_log_add_sink", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
@@ -12971,6 +13004,12 @@ public final class Sturdy {
     public static int sturdy_log_message(int level, MemorySegment message, long message_length) throws Throwable {
         MethodHandle h = handle("sturdy_log_message", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
         return (int) h.invokeExact(level, message, message_length);
+    }
+
+    // `sturdy_log_message` with an explicit origin, for a binding, plugin or script reporting its own file and line instead of none. The file is resolved like any other (an absolute path under a registered project root becomes project-relative; see `Foundation::add_log_project_root`).
+    public static int sturdy_log_message_at(int level, MemorySegment message, long message_length, MemorySegment file, long file_length, int line, MemorySegment function, long function_length) throws Throwable {
+        MethodHandle h = handle("sturdy_log_message_at", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
+        return (int) h.invokeExact(level, message, message_length, file, file_length, line, function, function_length);
     }
 
     // Unregisters a sink added by `sturdy_log_add_sink`. A null/zero handle, or one already removed, is a no-op.

@@ -88,6 +88,32 @@ int main() {
     Foundation::log_info("cxxapi-log-test hidden info marker");
     check(!saw(captured, LogLevel::Trace, "hidden info marker"), "at the default level the lowest severity is not delivered");
 
+    // A record sink also receives where the message was logged from.
+    struct Located final : LogRecordCallback {
+        std::mutex mutex;
+        std::string file;
+        std::uint32_t line = 0;
+        void on_record(LogLevel, const char *message, std::size_t length, const char *f, std::size_t f_length, std::uint32_t l, const char *, std::size_t,
+                       std::uint64_t) noexcept override {
+            if (std::string{message, length}.find("cxxapi-log-test located marker") != std::string::npos) {
+                const std::lock_guard<std::mutex> lock{mutex};
+                file.assign(f, f_length);
+                line = l;
+            }
+        }
+    };
+    auto located_owner = std::make_unique<Located>();
+    Located &located = *located_owner;
+    const std::uint64_t record_sink = log_add_record_sink(std::move(located_owner));
+    check(record_sink != 0, "a record sink registers");
+    const std::uint32_t marker_line = __LINE__ + 1;
+    Foundation::log_warn("cxxapi-log-test located marker");
+    {
+        const std::lock_guard<std::mutex> lock{located.mutex};
+        check(located.file == "CxxApi/tests/CxxApiLogTest.cpp" && located.line == marker_line, "a record sink receives the project-relative file and line");
+    }
+    log_remove_sink(record_sink);
+
     log_remove_sink(sink);
     {
         const std::lock_guard<std::mutex> lock{captured.mutex};

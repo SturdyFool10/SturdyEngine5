@@ -192,9 +192,20 @@ pub mod ffi {
 
     extern "Rust" {
         type LogSink;
+        type LogRecordSink;
         type SchedulerTask;
 
         fn log_sink_call(sink: &LogSink, level: LogLevel, message: &[u8]);
+        #[allow(clippy::too_many_arguments)]
+        fn log_record_sink_call(
+            sink: &LogRecordSink,
+            level: LogLevel,
+            message: &[u8],
+            file: &[u8],
+            line: u32,
+            function: &[u8],
+            thread_id: u64,
+        );
         fn scheduler_task_run(task: &mut SchedulerTask);
     }
 
@@ -256,6 +267,11 @@ pub mod ffi {
         /// Rust code in this workspace reports through this instead of printing, so the message reaches the same console, log file
         /// and sinks as the engine's own.
         fn log_message(level: u8, message: &str);
+        /// Like `log_add_sink`, but the sink is also told where each message was logged from (see `log_record_sink_call`).
+        fn log_add_record_sink(sink: Box<LogRecordSink>) -> u64;
+        /// `log_message` with an explicit origin: `file` (resolved like any other, so an absolute path under a project root becomes
+        /// project-relative), `line` and `function`. An empty `file` means the origin is unknown.
+        fn log_message_at(level: u8, message: &str, file: &str, line: u32, function: &str);
 
         // -- Engine stack traces ----------------------------------------------------------------------
         //
@@ -308,13 +324,19 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 
 /// Reports an error through the engine's log (console, log file and every registered sink) rather than printing to stderr. Errors are
 /// flushed immediately so they survive an abort that follows.
+///
+/// The record carries the Rust call site (`file:line`, as rustc spells the path; the engine strips any project root it knows).
+#[track_caller]
 pub fn log_error(message: &str) {
-    ffi::log_message(4, message);
+    let at = std::panic::Location::caller();
+    ffi::log_message_at(4, message, at.file(), at.line(), "");
 }
 
 /// Reports a warning through the engine's log; see [`log_error`].
+#[track_caller]
 pub fn log_warn(message: &str) {
-    ffi::log_message(3, message);
+    let at = std::panic::Location::caller();
+    ffi::log_message_at(3, message, at.file(), at.line(), "");
 }
 
 /// A panic must never unwind into C++ frames (undefined behavior); report it and abort.
@@ -356,6 +378,48 @@ fn log_sink_call(sink: &LogSink, level: ffi::LogLevel, message: &[u8]) {
     // stray byte turn into an abort at the FFI boundary.
     let message = String::from_utf8_lossy(message);
     guard("log sink", || (sink.0)(level, &message));
+}
+
+/// Where a log message was logged from: the C++ call site, or the origin a binding reported. `file` is relative to the project with
+/// forward slashes; it is empty (and `line` 0) when nobody said.
+#[derive(Debug, Clone, Copy)]
+pub struct LogLocation<'a> {
+    pub file: &'a str,
+    pub line: u32,
+    /// The enclosing function as the compiler spells it; may be empty.
+    pub function: &'a str,
+    /// The thread that logged it: an opaque number, stable for the thread's life.
+    pub thread_id: u64,
+}
+
+impl LogLocation<'_> {
+    /// Whether a file was recorded.
+    pub fn known(&self) -> bool {
+        !self.file.is_empty()
+    }
+}
+
+/// See [`LogRecordSink`].
+pub type LogRecordSinkFn = Box<dyn Fn(ffi::LogLevel, &LogLocation<'_>, &str) + Send + Sync>;
+
+/// Holds the boxed closure installed through [`ffi::log_add_record_sink`]: like [`LogSink`] but told where each message came from.
+/// Same threading rules: `Send + Sync`, and a panic inside it aborts the process.
+pub struct LogRecordSink(pub LogRecordSinkFn);
+
+fn log_record_sink_call(
+    sink: &LogRecordSink,
+    level: ffi::LogLevel,
+    message: &[u8],
+    file: &[u8],
+    line: u32,
+    function: &[u8],
+    thread_id: u64,
+) {
+    let message = String::from_utf8_lossy(message);
+    let file = String::from_utf8_lossy(file);
+    let function = String::from_utf8_lossy(function);
+    let location = LogLocation { file: &file, line, function: &function, thread_id };
+    guard("log record sink", || (sink.0)(level, &location, &message));
 }
 
 /// Holds the boxed one-shot closure consumed by [`ffi::scheduler_spawn`].

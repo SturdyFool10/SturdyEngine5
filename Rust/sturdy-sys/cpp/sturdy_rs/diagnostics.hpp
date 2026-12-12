@@ -31,6 +31,7 @@ namespace sturdy_rs::diagnostics {
     enum class NativeWindowSystem : std::uint8_t;
     struct NativeWindowHandleInfo;
     struct LogSink;
+    struct LogRecordSink;
     struct SchedulerTask;
     enum class LogLevel : std::uint8_t;
 
@@ -66,6 +67,8 @@ namespace sturdy_rs::diagnostics {
     void log_set_level(std::uint8_t level) noexcept;
     void log_set_console_enabled(bool enabled) noexcept;
     void log_message(std::uint8_t level, rust::Str message) noexcept;
+    std::uint64_t log_add_record_sink(rust::Box<LogRecordSink> sink);
+    void log_message_at(std::uint8_t level, rust::Str message, rust::Str file, std::uint32_t line, rust::Str function) noexcept;
 
     // -- Engine stack traces ----------------------------------------------------------------------
 

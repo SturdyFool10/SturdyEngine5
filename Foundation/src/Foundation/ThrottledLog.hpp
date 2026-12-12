@@ -38,7 +38,8 @@ namespace SFT::Foundation {
     void reset_throttled_log_gates() noexcept;
 
     /// Logs `message` (already fully formatted by the caller) through the normal `Foundation::log()`
-    /// path, prefixed with the call site's file:line/function and, if any calls were suppressed since
+    /// path, attributed to `location` (the record carries the project-relative file and line, like any
+    /// other log call) and, if any calls were suppressed since
     /// the last emission from that exact call site, a "(+N suppressed since last)" suffix — this
     /// is the formatting half of the throttled-logging contract; `throttled_log_gate` is the rate-limit
     /// half. Prefer the `SFT_LOG_*_THROTTLED` macros (below) over calling this directly, since they
@@ -86,9 +87,8 @@ namespace SFT::Foundation {
 /// of `Foundation::log_error`/`log_warn`/etc. for anything reachable from a per-frame or per-element
 /// code path (layout validation, resource-lookup misses, shader compile retries...), where a real,
 /// persistent problem would otherwise print one line per frame forever and bury everything else in the
-/// log. The emitted line always carries the call site's file:line/function and, once suppression has
-/// happened, how many calls were folded into it — both `Foundation::log_error(...)` itself doesn't give
-/// you, since a plain format string has no way to say where it was called from.
+/// log. The emitted record carries the call site (project-relative file and line, like every log call)
+/// and, once suppression has happened, how many calls were folded into it.
 #define SFT_LOG_ERROR_THROTTLED(interval_ms, ...)                                                                    \
     ::SFT::Foundation::log_throttled(::spdlog::level::err, std::chrono::milliseconds(interval_ms),                  \
                                      std::source_location::current(), __VA_ARGS__)
