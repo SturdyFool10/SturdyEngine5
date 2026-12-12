@@ -53,51 +53,60 @@ STURDY_PIN_LIBM(float, sinhf, (float x), (x))
 STURDY_PIN_LIBM(double, cosh, (double x), (x))
 STURDY_PIN_LIBM(double, sinh, (double x), (x))
 
-// C23 string-to-integer entry points (glibc 2.38). The only behavioral difference from the originals is the C23
+// C23 string-to-integer and scanf entry points (glibc 2.38). The only behavioral difference from the originals is the C23
 // "0b" binary prefix for base 0/2, which nothing in the engine or its dependencies parses.
-extern long strtol(const char *, char **, int);
-extern long long strtoll(const char *, char **, int);
-extern unsigned long strtoul(const char *, char **, int);
-extern unsigned long long strtoull(const char *, char **, int);
-extern int vsscanf(const char *, const char *, va_list);
+//
+// The originals are declared under names of our own and bound to the exact symbol with an assembler label, not by calling
+// `strtol`/`vsscanf` by name. In C23 mode (the default of clang 22+ and gcc 15) glibc's headers turn a call to `vsscanf` or
+// `strtol` into a call to `__isoc23_vsscanf` / `__isoc23_strtol` -- the very functions defined here -- so `sscanf` would call
+// itself forever, with nothing wrong at compile time. An assembler label is never redirected, whatever `-std` the file is
+// compiled with. `strtol` and friends keep their pre-C23 meaning as the unversioned name; the scanf family's pre-C23 entry
+// points are the `__isoc99_*` symbols.
+#define STURDY_BIND(ret, local, symbol, params) extern ret local params __asm__(symbol)
 
-STURDY_HIDDEN long __isoc23_strtol(const char *s, char **end, int base) { return strtol(s, end, base); }
-STURDY_HIDDEN long long __isoc23_strtoll(const char *s, char **end, int base) { return strtoll(s, end, base); }
-STURDY_HIDDEN unsigned long __isoc23_strtoul(const char *s, char **end, int base) { return strtoul(s, end, base); }
-STURDY_HIDDEN unsigned long long __isoc23_strtoull(const char *s, char **end, int base) { return strtoull(s, end, base); }
-STURDY_HIDDEN int __isoc23_vsscanf(const char *s, const char *fmt, va_list ap) { return vsscanf(s, fmt, ap); }
+STURDY_BIND(long, sturdy_strtol, "strtol", (const char *, char **, int));
+STURDY_BIND(long long, sturdy_strtoll, "strtoll", (const char *, char **, int));
+STURDY_BIND(unsigned long, sturdy_strtoul, "strtoul", (const char *, char **, int));
+STURDY_BIND(unsigned long long, sturdy_strtoull, "strtoull", (const char *, char **, int));
+STURDY_BIND(int, sturdy_vsscanf, "__isoc99_vsscanf", (const char *, const char *, va_list));
+
+STURDY_HIDDEN long __isoc23_strtol(const char *s, char **end, int base) { return sturdy_strtol(s, end, base); }
+STURDY_HIDDEN long long __isoc23_strtoll(const char *s, char **end, int base) { return sturdy_strtoll(s, end, base); }
+STURDY_HIDDEN unsigned long __isoc23_strtoul(const char *s, char **end, int base) { return sturdy_strtoul(s, end, base); }
+STURDY_HIDDEN unsigned long long __isoc23_strtoull(const char *s, char **end, int base) { return sturdy_strtoull(s, end, base); }
+STURDY_HIDDEN int __isoc23_vsscanf(const char *s, const char *fmt, va_list ap) { return sturdy_vsscanf(s, fmt, ap); }
 STURDY_HIDDEN int __isoc23_sscanf(const char *s, const char *fmt, ...) {
     va_list ap;
     va_start(ap, fmt);
-    const int result = vsscanf(s, fmt, ap);
+    const int result = sturdy_vsscanf(s, fmt, ap);
     va_end(ap);
     return result;
 }
 
-extern long wcstol(const wchar_t *, wchar_t **, int);
-extern long long wcstoll(const wchar_t *, wchar_t **, int);
-extern unsigned long wcstoul(const wchar_t *, wchar_t **, int);
-extern unsigned long long wcstoull(const wchar_t *, wchar_t **, int);
-extern int vfscanf(FILE *, const char *, va_list);
-extern int vscanf(const char *, va_list);
+STURDY_BIND(long, sturdy_wcstol, "wcstol", (const wchar_t *, wchar_t **, int));
+STURDY_BIND(long long, sturdy_wcstoll, "wcstoll", (const wchar_t *, wchar_t **, int));
+STURDY_BIND(unsigned long, sturdy_wcstoul, "wcstoul", (const wchar_t *, wchar_t **, int));
+STURDY_BIND(unsigned long long, sturdy_wcstoull, "wcstoull", (const wchar_t *, wchar_t **, int));
+STURDY_BIND(int, sturdy_vfscanf, "__isoc99_vfscanf", (FILE *, const char *, va_list));
+STURDY_BIND(int, sturdy_vscanf, "__isoc99_vscanf", (const char *, va_list));
 
-STURDY_HIDDEN long __isoc23_wcstol(const wchar_t *s, wchar_t **end, int base) { return wcstol(s, end, base); }
-STURDY_HIDDEN long long __isoc23_wcstoll(const wchar_t *s, wchar_t **end, int base) { return wcstoll(s, end, base); }
-STURDY_HIDDEN unsigned long __isoc23_wcstoul(const wchar_t *s, wchar_t **end, int base) { return wcstoul(s, end, base); }
-STURDY_HIDDEN unsigned long long __isoc23_wcstoull(const wchar_t *s, wchar_t **end, int base) { return wcstoull(s, end, base); }
-STURDY_HIDDEN int __isoc23_vfscanf(FILE *f, const char *fmt, va_list ap) { return vfscanf(f, fmt, ap); }
-STURDY_HIDDEN int __isoc23_vscanf(const char *fmt, va_list ap) { return vscanf(fmt, ap); }
+STURDY_HIDDEN long __isoc23_wcstol(const wchar_t *s, wchar_t **end, int base) { return sturdy_wcstol(s, end, base); }
+STURDY_HIDDEN long long __isoc23_wcstoll(const wchar_t *s, wchar_t **end, int base) { return sturdy_wcstoll(s, end, base); }
+STURDY_HIDDEN unsigned long __isoc23_wcstoul(const wchar_t *s, wchar_t **end, int base) { return sturdy_wcstoul(s, end, base); }
+STURDY_HIDDEN unsigned long long __isoc23_wcstoull(const wchar_t *s, wchar_t **end, int base) { return sturdy_wcstoull(s, end, base); }
+STURDY_HIDDEN int __isoc23_vfscanf(FILE *f, const char *fmt, va_list ap) { return sturdy_vfscanf(f, fmt, ap); }
+STURDY_HIDDEN int __isoc23_vscanf(const char *fmt, va_list ap) { return sturdy_vscanf(fmt, ap); }
 STURDY_HIDDEN int __isoc23_fscanf(FILE *f, const char *fmt, ...) {
     va_list ap;
     va_start(ap, fmt);
-    const int result = vfscanf(f, fmt, ap);
+    const int result = sturdy_vfscanf(f, fmt, ap);
     va_end(ap);
     return result;
 }
 STURDY_HIDDEN int __isoc23_scanf(const char *fmt, ...) {
     va_list ap;
     va_start(ap, fmt);
-    const int result = vscanf(fmt, ap);
+    const int result = sturdy_vscanf(fmt, ap);
     va_end(ap);
     return result;
 }
