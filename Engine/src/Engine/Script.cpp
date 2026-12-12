@@ -20,6 +20,13 @@ namespace SFT::Engine {
             static auto *map = new std::map<Engine *, std::unique_ptr<ScriptHost>>(); // leaked: engines may outlive static destruction order
             return *map;
         }
+        /// Hot reloads queued but not yet finished, per engine (guarded by `g_hosts_mutex`). A reload swaps modules by unloading the old one and then
+        /// loading the new one; when the old one was the only script the host looks idle in between, and releasing it would destroy the state the old
+        /// version just stashed for the new one (and restart the generation count). So an engine with a reload pending keeps its host.
+        std::map<Engine *, int> &pending_reloads() {
+            static auto *map = new std::map<Engine *, int>();
+            return *map;
+        }
     } // namespace
 
     // =================================================================================================================
@@ -353,6 +360,22 @@ namespace SFT::Engine {
             host->release_if_idle(engine);
         }
 
+        /// A reload of a script of `engine` was queued: its host must outlive the swap (see `pending_reloads`).
+        static void reload_started(Engine &engine) {
+            const std::lock_guard lock{g_hosts_mutex};
+            ++pending_reloads()[&engine];
+        }
+
+        /// The swap ran (or was refused). If it failed and left no script behind, the host that was being kept for it can go now.
+        static void reload_finished(Engine &engine) {
+            {
+                const std::lock_guard lock{g_hosts_mutex};
+                auto &pending = pending_reloads();
+                if (const auto it = pending.find(&engine); it != pending.end() && --it->second <= 0) pending.erase(it);
+            }
+            if (ScriptHost *host = ScriptHost::find(engine)) host->release_if_idle(engine);
+        }
+
       private:
         Meta meta_;
         Factory factory_;
@@ -378,6 +401,7 @@ namespace SFT::Engine {
         const std::lock_guard lock{g_hosts_mutex};
         const auto it = hosts().find(&engine);
         if (it == hosts().end() || it->second.get() != this) return;
+        if (pending_reloads().contains(&engine)) return; // a replacement is on its way: keep the stash and the generation counters it will inherit
         {
             const std::lock_guard gil{state_->gil};
             if (!state_->entries.empty()) return;
@@ -423,7 +447,12 @@ namespace SFT::Engine {
             if (done) done(failure("scripts can only be reloaded in a running game made of modules"));
             return;
         }
-        composite->request_reload(engine, name, make_native_script_module(name, std::move(factory), true), std::move(done));
+        ScriptModule::reload_started(engine);
+        composite->request_reload(engine, name, make_native_script_module(name, std::move(factory), true),
+                                  [&engine, done = std::move(done)](GameLogicResult result) {
+                                      ScriptModule::reload_finished(engine);
+                                      if (done) done(std::move(result));
+                                  });
     }
 
     void ScriptHost::request_reload(Engine &engine, ScriptSource source, std::function<void(GameLogicResult)> done) {
@@ -453,7 +482,12 @@ namespace SFT::Engine {
         ScriptModule::Meta meta{source.name, source.language, source.path, nullptr};
         auto module = std::make_unique<ScriptModule>(
             std::move(meta), [holder]() -> ScriptValue<std::unique_ptr<ScriptInstance>> { return std::move(*holder); }, true);
-        composite->request_reload(engine, source.name, std::move(module), std::move(done));
+        const std::string name = source.name;
+        ScriptModule::reload_started(engine);
+        composite->request_reload(engine, name, std::move(module), [&engine, done = std::move(done)](GameLogicResult result) {
+            ScriptModule::reload_finished(engine);
+            if (done) done(std::move(result));
+        });
     }
 
 } // namespace SFT::Engine

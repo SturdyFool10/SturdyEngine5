@@ -23,7 +23,8 @@ namespace {
         char buffer[64] = {};
         size_t length = 0;
         check(fn(kind, button, buffer, sizeof(buffer), &length) == STURDY_OK, "a button name is produced");
-        return std::string{buffer, length};
+        // `length` is the size including the null terminator (the ABI's string convention), so read the terminated string rather than `length` bytes.
+        return std::string{buffer};
     }
 
 } // namespace
@@ -86,13 +87,13 @@ int main() {
     char glyph[96] = {};
     size_t glyph_length = 0;
     check(sturdy_gamepad_glyph_button_id(STURDY_GLYPH_SET_PLAYSTATION_5, STURDY_GAMEPAD_BUTTON_SOUTH, glyph, sizeof(glyph), &glyph_length) == STURDY_OK &&
-              std::string{glyph, glyph_length} == "playstation_5/cross",
+              std::string{glyph} == "playstation_5/cross" && glyph_length == std::string{"playstation_5/cross"}.size() + 1,
           "the glyph id of a PlayStation south button");
     check(sturdy_gamepad_glyph_button_id(STURDY_GLYPH_SET_SWITCH_PRO, STURDY_GAMEPAD_BUTTON_SOUTH, glyph, sizeof(glyph), &glyph_length) == STURDY_OK &&
-              std::string{glyph, glyph_length} == "switch_pro/b",
+              std::string{glyph} == "switch_pro/b",
           "and of a Switch south button");
     check(sturdy_gamepad_glyph_axis_id(STURDY_GLYPH_SET_XBOX_SERIES, STURDY_GAMEPAD_AXIS_RIGHT_TRIGGER, glyph, sizeof(glyph), &glyph_length) == STURDY_OK &&
-              std::string{glyph, glyph_length} == "xbox_series/rt",
+              std::string{glyph} == "xbox_series/rt",
           "and an Xbox trigger");
     check(sturdy_gamepad_glyph_button_id(static_cast<SturdyGlyphSet>(99), STURDY_GAMEPAD_BUTTON_SOUTH, glyph, sizeof(glyph), &glyph_length) ==
               STURDY_ERROR_INVALID_ARGUMENT,
@@ -174,9 +175,9 @@ int main() {
 
     char name[64] = {};
     size_t length = 0;
-    check(sturdy_input_binding_describe(&binding, STURDY_GAMEPAD_KIND_PS5, name, sizeof(name), &length) == STURDY_OK && std::string{name, length} == "Cross",
+    check(sturdy_input_binding_describe(&binding, STURDY_GAMEPAD_KIND_PS5, name, sizeof(name), &length) == STURDY_OK && std::string{name} == "Cross",
           "a binding is described as the pad prints it");
-    check(sturdy_input_binding_describe(&wheel, STURDY_GAMEPAD_KIND_UNKNOWN, name, sizeof(name), &length) == STURDY_OK && std::string{name, length} == "Axis 0",
+    check(sturdy_input_binding_describe(&wheel, STURDY_GAMEPAD_KIND_UNKNOWN, name, sizeof(name), &length) == STURDY_OK && std::string{name} == "Axis 0",
           "a raw axis is described by its number");
 
     SturdyInputActionState state{};

@@ -166,9 +166,12 @@ def version(args): return "@VERSION@"
         engine.update(0.016);
         check(reloaded, language + ": the reload succeeded");
         auto version = host->call("subject", "version", {});
-        check(version && text(*version) == "v2" && host->info("subject")->generation == 2, language + ": the new version answers");
+        check(version && text(*version) == "v2" && host->info("subject")->generation == 2,
+              language + ": the new version answers (version '" + (version ? text(*version) : "error: " + message_of(version.error())) + "', generation " +
+                  std::to_string(host->info("subject") ? host->info("subject")->generation : 0) + ")");
         auto carried = host->call("subject", "count", {});
-        check(carried && std::stoi(text(*carried)) >= 4, language + ": the tick count survived the reload");
+        check(carried && std::stoi(text(*carried)) >= 4,
+              language + ": the tick count survived the reload (count '" + (carried ? text(*carried) : "error: " + message_of(carried.error())) + "')");
 
         // a reload that does not parse is refused at once and the old one keeps running
         ScriptSource broken = script(language, "subject", "v3");
