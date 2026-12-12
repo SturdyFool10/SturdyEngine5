@@ -390,8 +390,11 @@ namespace SFT::Renderer {
             ~Reset() { draining = false; }
         } reset;
         for (const RenderFrameDesc &view : views) {
+            // A queued view is an embedded picture (a model viewer) riding in someone else's frame. When it cannot be drawn (its
+            // model was unloaded after it was queued, say) it is skipped and reported, so the frame that drained it still renders.
             if (Core::RendererResult rendered = render_frame(view); !rendered.has_value()) {
-                return rendered;
+                SFT_LOG_WARN_THROTTLED(2000, "Queued view '{}' was skipped: {}", view.view.debug_label.cpp_string(),
+                                       rendered.error().message);
             }
         }
         return {};
@@ -441,8 +444,10 @@ namespace SFT::Renderer {
                 }
                 const MeshResource *mesh_resource = mesh(renderable.mesh);
                 if (mesh_resource == nullptr) {
-                    return Core::graphics_backend_error(Core::GraphicsBackendErrorCode::OperationFailed,
-                                                        "Scene renderable references an unknown mesh.");
+                    return Core::graphics_backend_error(
+                        Core::GraphicsBackendErrorCode::OperationFailed,
+                        std::format("Scene renderable references an unknown mesh (mesh {}, view '{}').", renderable.mesh.value,
+                                    desc.view.debug_label.cpp_string()));
                 }
                 if (material_instance(renderable.material) == nullptr) {
                     return Core::graphics_backend_error(Core::GraphicsBackendErrorCode::OperationFailed,
@@ -3019,6 +3024,10 @@ namespace SFT::Renderer {
             }
         }
         slot.deferred_targets = {};
+        // Building a set is costly at large sizes; a view that does it every frame (several views sharing a slot, or a size that keeps
+        // changing) shows up here, with the log's call-site location, in the trace log.
+        Foundation::log_trace("Deferred targets built: {}x{} at {}x multisampling (slot {} keeps {} parked set(s))", extent.x, extent.y,
+                              static_cast<unsigned>(samples), static_cast<const void *>(&slot), slot.parked_deferred_targets.size());
 
         auto create_target = [&](RHI::Format format, RHI::TextureUsage usage, const char *label,
                                  RHI::SampleCount target_samples = RHI::SampleCount::X1)
