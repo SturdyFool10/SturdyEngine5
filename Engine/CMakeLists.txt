@@ -43,6 +43,8 @@ sturdy_add_package(Engine
         Sturdy::Core
         Sturdy::Renderer
         Sturdy::WindowManager
+        Sturdy::Gaze
+        Sturdy::XR
 
     PRIVATE_DEPS
         Sturdy::StbImage

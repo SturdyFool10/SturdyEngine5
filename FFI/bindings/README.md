@@ -7,9 +7,16 @@ every language and no binding can disagree with another about a type.
 |---|---|---|---|
 | Python 3 | `python/sturdy.py` | `ctypes` | struct layout vs the real header, every function called through a stub |
 | Java 22+ | `java/dev/sturdy/Sturdy.java` | Panama (`java.lang.foreign`) | same, including every method-handle descriptor |
-| C# | `csharp/Sturdy.cs` | P/Invoke + function pointers (`unsafe`) | **generated only**: there is no .NET toolchain on the build machines |
+| C# | `csharp/Sturdy.cs` (+ `Sturdy.csproj`) | P/Invoke + function pointers (`unsafe`) | compiled with the .NET SDK when `dotnet` is on PATH (or `$STURDY_DOTNET`); struct sizes/offsets as the CLR marshals them vs the real header; version functions called through a stub |
 | Rust | `rust/sturdy_ffi.rs` | raw `extern "C"` declarations + `#[repr(C)]` structs | compiled with `rustc`; every struct carries const size/alignment/offset assertions |
+| Zig 0.14+ | `zig/sturdy.zig` (+ `build.zig`) | `extern fn` + `extern struct` | compiled; comptime size/alignment/offset checks; version functions called through a stub; `FfiPluginZigTest` runs a Zig plugin in the engine |
+| Go 1.22+ | `go/sturdy/` (+ `go/go.mod`) | cgo: Go structs with the C layout, Go-typed wrappers | built with cgo against the real header (compile-time layout assertions vs cgo's reading of it) when `go` is on PATH (or `$STURDY_GO`); version functions called through a stub |
 | any | `../api/sturdy_abi.json` | machine-readable description (**not committed**: gitignored, regenerate it) | regenerated in a temp directory by the test |
+
+Besides the function bindings, every language has a codec for the engine's dynamic **Value** (what scripts and modules in different languages hand each
+other): `python/sturdy_value.py`, `rust` in `Rust/sturdy-script/src/value.rs`, `go/value/`, `zig/value.zig`, `csharp/SturdyValue.cs`,
+`java/dev/sturdy/Value.java`; C++ is the reference (`Foundation/src/Foundation/Value.hpp`). All are checked against `FFI/tests/bindings/value_vectors.txt`
+by `FfiValueCodecTest`. See `plans/language-mixing.md`.
 
 The first-party Rust crates (`Rust/sturdy`) use `cxx` over `CxxApi/` (see `plans/cxx-api.md`). The Rust binding here exists for **native
 plugins** (`Rust/sturdy-plugin`, a safe layer over it, plus `Rust/sturdy-net`, the safe async networking / files / processes / parallelism

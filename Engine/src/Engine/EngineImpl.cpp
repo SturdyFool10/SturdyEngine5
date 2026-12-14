@@ -461,6 +461,8 @@ namespace SFT::Engine {
     ///
     /// @note Destruction does not return a failure status; resource-release failures are handled by the operations performed during teardown.
     Engine::~Engine() {
+        // VR first: it holds the graphics host (which refers back to this engine) and the headset's gaze provider.
+        vr_.reset();
 
 
         if (initialized_) {
@@ -543,6 +545,7 @@ namespace SFT::Engine {
         Core::RendererCreateInfo renderer_info{};
         renderer_info.backend = start_backend;
         renderer_info.physical_device_id = start_physical_device_id;
+        renderer_info.xr_graphics_hooks = config.xr_graphics_hooks.get();
         renderer_info.features = config.features;
         renderer_info.app_name = config.app_name;
         renderer_info.window = &window;
@@ -826,7 +829,8 @@ namespace SFT::Engine {
             config_.features.desired_frames_in_flight != settings.features.desired_frames_in_flight ||
             static_cast<bool>(config_.features.enable_native_access_extension) != static_cast<bool>(settings.features.enable_native_access_extension) ||
             config_.graphics_backend != settings.graphics_backend ||
-            config_.graphics_physical_device_id != settings.graphics_physical_device_id;
+            config_.graphics_physical_device_id != settings.graphics_physical_device_id ||
+            config_.xr_graphics_hooks != settings.xr_graphics_hooks;
 
         const string_view old_app_name = config_.app_name != nullptr ? string_view{config_.app_name} : string_view{};
         const string_view new_app_name = settings.app_name != nullptr ? string_view{settings.app_name} : string_view{};
@@ -856,6 +860,7 @@ namespace SFT::Engine {
             Core::RendererCreateInfo renderer_info{};
             renderer_info.backend = settings.graphics_backend;
             renderer_info.physical_device_id = settings.graphics_physical_device_id;
+            renderer_info.xr_graphics_hooks = settings.xr_graphics_hooks.get();
             renderer_info.features = settings.features;
             renderer_info.app_name = settings.app_name;
             renderer_info.window = primary_window_;
@@ -1530,7 +1535,9 @@ namespace SFT::Engine {
         const DeviceSwitchOutcome success_outcome =
             resolved.fallback_reason.empty() ? DeviceSwitchOutcome::Switched : DeviceSwitchOutcome::SwitchedWithFallback;
 
-        if (!request.force_recreate && resolved.backend == running_backend && gpu.physical_device_id == running_physical_id) {
+        // Installing or removing an XR runtime's hooks changes who creates the device, so it is never "already on the requested device".
+        const bool hooks_changed = request.xr_graphics_hooks.has_value() && request.xr_graphics_hooks->get() != config_.xr_graphics_hooks.get();
+        if (!request.force_recreate && !hooks_changed && resolved.backend == running_backend && gpu.physical_device_id == running_physical_id) {
             // Already on the requested device: nothing to rebuild (and nothing to lose by doing nothing).
             result.outcome = success_outcome;
             result.reason = resolved.fallback_reason;
@@ -1540,6 +1547,13 @@ namespace SFT::Engine {
         EngineConfig settings = config_;
         settings.graphics_backend = resolved.backend;
         settings.graphics_physical_device_id = gpu.physical_device_id;
+        if (request.xr_graphics_hooks.has_value()) {
+            settings.xr_graphics_hooks = *request.xr_graphics_hooks;
+            if (settings.xr_graphics_hooks) {
+                // The session binding needs the raw API handles the device publishes through its native-access extension.
+                settings.features.enable_native_access_extension = true;
+            }
+        }
 
         const u64 generation_before = renderer_.device_generation();
         wait_idle();

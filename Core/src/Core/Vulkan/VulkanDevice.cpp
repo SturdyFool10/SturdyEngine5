@@ -140,8 +140,10 @@ VulkanDevice &VulkanDevice::operator=(VulkanDevice &&o) noexcept {
             };
 
             VkDevice vk_device = VK_NULL_HANDLE;
-            if (const VkResult result = vkCreateDevice(physical, &create_info, nullptr, &vk_device);
-                result != VK_SUCCESS) {
+            const VkResult create_result = desc.create_device_hook != nullptr && *desc.create_device_hook
+                                               ? (*desc.create_device_hook)(physical, create_info, vk_device)
+                                               : vkCreateDevice(physical, &create_info, nullptr, &vk_device);
+            if (const VkResult result = create_result; result != VK_SUCCESS) {
                 return graphics_backend_error(
                     GraphicsBackendErrorCode::InitializationFailed,
                     format("vkCreateDevice failed: {} ({} extensions requested: {})",

@@ -13,7 +13,7 @@ import glob
 import os
 import sys
 
-ABI_VERSION = (0, 56)
+ABI_VERSION = (0, 58)
 """The ABI version this binding was generated from; `load()` refuses a library that cannot satisfy it."""
 
 
@@ -390,6 +390,14 @@ class SturdyEditKind(enum.IntEnum):
     STURDY_EDIT_TYPING = 1
     STURDY_EDIT_DELETION = 2
 
+class SturdyEyeState(enum.IntEnum):
+    """What the eyes are doing."""
+    STURDY_EYE_STATE_LOST = 0
+    STURDY_EYE_STATE_BLINK = 1
+    STURDY_EYE_STATE_FIXATION = 2
+    STURDY_EYE_STATE_SACCADE = 3
+    STURDY_EYE_STATE_PURSUIT = 4
+
 class SturdyFaceLayout(enum.IntEnum):
     """Where the four face buttons put their labels: the bottom one is A on Xbox, Cross on PlayStation, B on Nintendo."""
     STURDY_FACE_LAYOUT_XBOX = 0
@@ -639,6 +647,23 @@ class SturdyGamepadTriggerOutcome(enum.IntEnum):
 class SturdyGamepadTriggerSide(enum.IntEnum):
     STURDY_GAMEPAD_TRIGGER_LEFT = 0
     STURDY_GAMEPAD_TRIGGER_RIGHT = 1
+
+class SturdyGazeSource(enum.IntEnum):
+    """What produced a gaze sample."""
+    STURDY_GAZE_SOURCE_NONE = 0
+    STURDY_GAZE_SOURCE_SIMULATED = 1
+    STURDY_GAZE_SOURCE_DISPLAY = 2
+    STURDY_GAZE_SOURCE_HEADSET_OPENXR = 3
+    STURDY_GAZE_SOURCE_HEADSET_VENDOR = 4
+    STURDY_GAZE_SOURCE_HEAD_FORWARD = 5
+    STURDY_GAZE_SOURCE_EXTERNAL = 6
+
+class SturdyGazeSpace(enum.IntEnum):
+    """The coordinate frame a sample's rays are in."""
+    STURDY_GAZE_SPACE_SCREEN = 0
+    STURDY_GAZE_SPACE_HEAD = 1
+    STURDY_GAZE_SPACE_TRACKING = 2
+    STURDY_GAZE_SPACE_WORLD = 3
 
 class SturdyGestureKind(enum.IntEnum):
     STURDY_GESTURE_TAP = 0
@@ -1007,6 +1032,16 @@ class SturdyPluginLoadFlags(enum.IntEnum):
     """Flags for `SturdyPluginLoadDesc::flags`."""
     STURDY_PLUGIN_SHADOW_COPY = 1
     STURDY_PLUGIN_LOAD_FLAGS_FORCE_32 = 2147483647
+
+class SturdyPluginManifestField(enum.IntEnum):
+    """Which fact `sturdy_plugin_manifest_field` reads."""
+    STURDY_PLUGIN_MANIFEST_NAME = 0
+    STURDY_PLUGIN_MANIFEST_LANGUAGE = 1
+    STURDY_PLUGIN_MANIFEST_VERSION = 2
+    STURDY_PLUGIN_MANIFEST_DESCRIPTION = 3
+    STURDY_PLUGIN_MANIFEST_LIBRARY = 4
+    STURDY_PLUGIN_MANIFEST_REQUIRES = 5
+    STURDY_PLUGIN_MANIFEST_FIELD_FORCE_32 = 2147483647
 
 class SturdyPluginReason(enum.IntEnum):
     """Why the engine is calling a plugin's entry point."""
@@ -1975,6 +2010,12 @@ class SturdyFileDialogOptions(ctypes.Structure):
     pass
 class SturdyFileFilter(ctypes.Structure):
     pass
+class SturdyFoveationConfig(ctypes.Structure):
+    """A foveation profile. Fill with `sturdy_foveation_config_init` first."""
+class SturdyFoveationRing(ctypes.Structure):
+    """One ring of a foveation profile: out to `radius_deg` from the gaze, fragments are `1 < < log2_width` by `1 < < log2_height` pixels."""
+class SturdyFoveationTarget(ctypes.Structure):
+    """One display of a headset (an eye) a foveation map is wanted for."""
 class SturdyFrame(ctypes.Structure):
     """Borrowed reference to the render-frame parameters being built for the current frame."""
 class SturdyFrameExtents(ctypes.Structure):
@@ -2009,6 +2050,12 @@ class SturdyGamepadTriggerEffect(ctypes.Structure):
     """A trigger feel. Positions are 0 (released) to 1 (fully pulled), strengths and amplitudes 0 to 1, frequencies in Hz; they are rounded to what the hardware can do (ten positions and eight strengths on a DualSense). Start from `sturdy_gamepad_trigger_effect_init`."""
 class SturdyGamepadTriggerSample(ctypes.Structure):
     """What an effect feels like at one pull (0..1) and time (seconds since it started), computed in software: the same on every pad."""
+class SturdyGazeEye(ctypes.Structure):
+    """One eye's ray, or the combined (cyclopean) gaze."""
+class SturdyGazeSample(ctypes.Structure):
+    """One gaze measurement. Initialise with `sturdy_gaze_sample_init`."""
+class SturdyGazeState(ctypes.Structure):
+    """The gaze as the service last resolved it. Initialise with `struct_size`."""
 class SturdyGesture(ctypes.Structure):
     pass
 class SturdyGestureConfig(ctypes.Structure):
@@ -2465,6 +2512,8 @@ class SturdyVertexAttribute(ctypes.Structure):
     """One attribute within a vertex buffer layout."""
 class SturdyVertexBufferLayout(ctypes.Structure):
     """Describes one vertex buffer's layout within a render pipeline."""
+class SturdyViewOptics(ctypes.Structure):
+    """How a view maps directions to pixels: the tangents of its four edge angles (signed like OpenXR's: `tan_left` and `tan_down` are negative for a centred view) and its size. A flat display seen from a distance is the same thing with `tan_right = half_width / distance`."""
 class SturdyViewport(ctypes.Structure):
     """Floating-point viewport, top-left origin. See `RHI::Viewport`'s engine-side documentation for the clip-space convention this maps into — it is identical on every backend from a shader's point of view, so nothing here needs backend-specific handling."""
 class SturdyVoice(ctypes.Structure):
@@ -2582,6 +2631,9 @@ SturdyScriptInstance_restore_state_fn = ctypes.CFUNCTYPE(ctypes.c_uint8, ctypes.
 SturdyScriptInstance_call_fn = ctypes.CFUNCTYPE(ctypes.c_uint8, ctypes.c_void_p, ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64, ctypes.POINTER(SturdyBytesSink), ctypes.POINTER(SturdyBytesSink))
 SturdyScriptInstance_on_message_fn = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.POINTER(SturdyScriptMessage))
 SturdyScriptInstance_destroy_fn = ctypes.CFUNCTYPE(None, ctypes.c_void_p)
+SturdyScriptInstance_attach_fn = ctypes.CFUNCTYPE(ctypes.c_uint8, SturdyEngine, SturdyEntity, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64, ctypes.c_void_p, ctypes.POINTER(SturdyBytesSink))
+SturdyScriptInstance_detach_fn = ctypes.CFUNCTYPE(None, SturdyEngine, SturdyEntity, ctypes.c_void_p)
+SturdyScriptInstance_update_entity_fn = ctypes.CFUNCTYPE(None, SturdyEngine, SturdyEntity, ctypes.POINTER(SturdyScriptTick), ctypes.c_void_p)
 SturdyPluginHost_add_module_fn = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.POINTER(SturdyGameModule))
 SturdyPluginHost_set_info_fn = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p)
 SturdyPluginHost_set_state_fn = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p)
@@ -2603,7 +2655,10 @@ _FP9 = ctypes.CFUNCTYPE(ctypes.c_uint8, ctypes.c_void_p, ctypes.POINTER(SturdyBy
 _FP10 = ctypes.CFUNCTYPE(ctypes.c_uint8, ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64)
 _FP11 = ctypes.CFUNCTYPE(ctypes.c_uint8, ctypes.c_void_p, ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64, ctypes.POINTER(SturdyBytesSink), ctypes.POINTER(SturdyBytesSink))
 _FP12 = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.POINTER(SturdyScriptMessage))
-_FP13 = ctypes.CFUNCTYPE(ctypes.c_uint8, ctypes.c_void_p, ctypes.POINTER(SturdyScriptSource), ctypes.POINTER(SturdyScriptInstance), ctypes.POINTER(SturdyBytesSink))
+_FP13 = ctypes.CFUNCTYPE(ctypes.c_uint8, SturdyEngine, SturdyEntity, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64, ctypes.c_void_p, ctypes.POINTER(SturdyBytesSink))
+_FP14 = ctypes.CFUNCTYPE(None, SturdyEngine, SturdyEntity, ctypes.c_void_p)
+_FP15 = ctypes.CFUNCTYPE(None, SturdyEngine, SturdyEntity, ctypes.POINTER(SturdyScriptTick), ctypes.c_void_p)
+_FP16 = ctypes.CFUNCTYPE(ctypes.c_uint8, ctypes.c_void_p, ctypes.POINTER(SturdyScriptSource), ctypes.POINTER(SturdyScriptInstance), ctypes.POINTER(SturdyBytesSink))
 
 # ---- struct fields ----
 SturdyAccelerationStructure._fields_ = [
@@ -3553,6 +3608,37 @@ SturdyFileFilter._fields_ = [
     ('name', ctypes.c_char_p),
     ('pattern', ctypes.c_char_p),
 ]
+SturdyFoveationRing._fields_ = [
+    ('radius_deg', ctypes.c_float),
+    ('log2_width', ctypes.c_uint8),
+    ('log2_height', ctypes.c_uint8),
+    ('reserved', (ctypes.c_uint8 * 2)),
+]
+SturdyFoveationConfig._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('rings', (SturdyFoveationRing * 3)),
+    ('periphery', SturdyFoveationRing),
+    ('max_log2', ctypes.c_uint8),
+    ('reserved', (ctypes.c_uint8 * 3)),
+    ('tracking_error_deg', ctypes.c_float),
+    ('latency_ms', ctypes.c_float),
+    ('saccade_scale', ctypes.c_float),
+    ('fallback_scale', ctypes.c_float),
+]
+SturdyViewOptics._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('tan_left', ctypes.c_float),
+    ('tan_right', ctypes.c_float),
+    ('tan_up', ctypes.c_float),
+    ('tan_down', ctypes.c_float),
+    ('width_px', ctypes.c_uint32),
+    ('height_px', ctypes.c_uint32),
+]
+SturdyFoveationTarget._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('optics', SturdyViewOptics),
+    ('space_to_view', (ctypes.c_float * 16)),
+]
 SturdyFrame._fields_ = [
     ('token', ctypes.c_uint64),
 ]
@@ -3716,6 +3802,44 @@ SturdyGamepadTriggerSample._fields_ = [
     ('vibration', ctypes.c_float),
     ('vibration_hz', ctypes.c_float),
     ('past_break', ctypes.c_uint8),
+]
+SturdyGazeEye._fields_ = [
+    ('origin', (ctypes.c_float * 3)),
+    ('direction', (ctypes.c_float * 3)),
+    ('openness', ctypes.c_float),
+    ('pupil_diameter_mm', ctypes.c_float),
+    ('valid', ctypes.c_uint8),
+    ('reserved', (ctypes.c_uint8 * 3)),
+]
+SturdyGazeSample._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('source', ctypes.c_int32),
+    ('space', ctypes.c_int32),
+    ('display_id', ctypes.c_uint32),
+    ('timestamp_ns', ctypes.c_int64),
+    ('left', SturdyGazeEye),
+    ('right', SturdyGazeEye),
+    ('combined', SturdyGazeEye),
+    ('screen_point', (ctypes.c_float * 2)),
+    ('convergence_distance_m', ctypes.c_float),
+    ('confidence', ctypes.c_float),
+    ('valid', ctypes.c_uint8),
+    ('has_screen_point', ctypes.c_uint8),
+    ('blink', ctypes.c_uint8),
+    ('reserved', ctypes.c_uint8),
+]
+SturdyGazeState._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('eye_state', ctypes.c_int32),
+    ('sample', SturdyGazeSample),
+    ('sample_time_ns', ctypes.c_int64),
+    ('age_ns', ctypes.c_int64),
+    ('sequence', ctypes.c_uint64),
+    ('angular_velocity_dps', ctypes.c_float),
+    ('fixation_duration_s', ctypes.c_float),
+    ('direction_rate', (ctypes.c_float * 3)),
+    ('available', ctypes.c_uint8),
+    ('reserved', (ctypes.c_uint8 * 3)),
 ]
 SturdyGesture._fields_ = [
     ('kind', ctypes.c_int32),
@@ -4107,6 +4231,9 @@ SturdyScriptInstance._fields_ = [
     ('call', SturdyScriptInstance_call_fn),
     ('on_message', SturdyScriptInstance_on_message_fn),
     ('destroy', SturdyScriptInstance_destroy_fn),
+    ('attach', SturdyScriptInstance_attach_fn),
+    ('detach', SturdyScriptInstance_detach_fn),
+    ('update_entity', SturdyScriptInstance_update_entity_fn),
 ]
 SturdyNativeScriptDesc._fields_ = [
     ('struct_size', ctypes.c_uint32),
@@ -6348,6 +6475,9 @@ _FUNCTIONS = {
     'sturdy_file_sync': (ctypes.c_int32, (SturdyAsyncObject, ctypes.c_uint8, ctypes.POINTER(SturdyAsyncOp))),
     'sturdy_file_write': (ctypes.c_int32, (SturdyAsyncObject, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64, ctypes.POINTER(SturdyAsyncOp))),
     'sturdy_file_write_at': (ctypes.c_int32, (SturdyAsyncObject, ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64, ctypes.POINTER(SturdyAsyncOp))),
+    'sturdy_foveation_build_rate_map': (ctypes.c_int32, (ctypes.POINTER(SturdyViewOptics), ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(ctypes.c_float), ctypes.c_int32, ctypes.c_float, ctypes.POINTER(SturdyFoveationConfig), ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_float))),
+    'sturdy_foveation_config_init': (ctypes.c_int32, (ctypes.POINTER(SturdyFoveationConfig),)),
+    'sturdy_foveation_plan_views': (ctypes.c_int32, (ctypes.POINTER(SturdyFoveationTarget), ctypes.c_uint32, ctypes.POINTER(SturdyGazeSample), ctypes.c_int32, ctypes.c_float, ctypes.POINTER(SturdyFoveationConfig), ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint8, ctypes.c_float, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_frame_camera_look_at': (ctypes.c_int32, (SturdyFrame, ctypes.c_float, ctypes.c_float, ctypes.c_float)),
     'sturdy_frame_graph_connect': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p)),
     'sturdy_frame_graph_describe_json': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
@@ -6452,6 +6582,12 @@ _FUNCTIONS = {
     'sturdy_gamepad_touchpad': (ctypes.c_int32, (ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(SturdyGamepadTouchFinger), ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_gamepad_trigger_effect_init': (None, (ctypes.POINTER(SturdyGamepadTriggerEffect),)),
     'sturdy_gamepad_trigger_sample': (ctypes.c_int32, (ctypes.POINTER(SturdyGamepadTriggerEffect), ctypes.c_float, ctypes.c_float, ctypes.POINTER(SturdyGamepadTriggerSample))),
+    'sturdy_gaze_direction_in_view': (ctypes.c_int32, (ctypes.POINTER(SturdyGazeSample), ctypes.POINTER(ctypes.c_float), ctypes.c_float, ctypes.POINTER(ctypes.c_float))),
+    'sturdy_gaze_enable_tobii': (ctypes.c_int32, (ctypes.c_char_p, ctypes.c_uint32, ctypes.c_int32, ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_gaze_get_state': (ctypes.c_int32, (ctypes.POINTER(SturdyGazeState),)),
+    'sturdy_gaze_sample_init': (ctypes.c_int32, (ctypes.POINTER(SturdyGazeSample),)),
+    'sturdy_gaze_submit': (ctypes.c_int32, (ctypes.POINTER(SturdyGazeSample),)),
+    'sturdy_gaze_to_world': (ctypes.c_int32, (ctypes.POINTER(SturdyGazeSample), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_uint8))),
     'sturdy_gesture_config_init': (None, (ctypes.POINTER(SturdyGestureConfig),)),
     'sturdy_gltf_import': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, SturdyAsset, ctypes.POINTER(SturdyGltfScene))),
     'sturdy_gltf_instance_at': (ctypes.c_int32, (SturdyGltfScene, ctypes.c_uint32, ctypes.POINTER(SturdyGltfInstance))),
@@ -6769,6 +6905,8 @@ _FUNCTIONS = {
     'sturdy_physics_world_sweep_capsule': (ctypes.c_int32, (SturdyPhysicsWorld, SturdyVec3, ctypes.c_float, ctypes.c_float, SturdyVec3, ctypes.POINTER(ctypes.c_uint8), ctypes.POINTER(SturdyPhysicsSweepHit))),
     'sturdy_plugin_language': (ctypes.c_int32, (SturdyPlugin, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_plugin_load': (ctypes.c_int32, (ctypes.POINTER(SturdyPluginLoadDesc), ctypes.POINTER(SturdyPlugin))),
+    'sturdy_plugin_load_manifest': (ctypes.c_int32, (ctypes.c_char_p, SturdyPlugin, ctypes.POINTER(SturdyPlugin))),
+    'sturdy_plugin_manifest_field': (ctypes.c_int32, (ctypes.c_char_p, ctypes.c_int32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_plugin_module_count': (ctypes.c_int32, (SturdyPlugin, ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_plugin_module_name': (ctypes.c_int32, (SturdyPlugin, ctypes.c_uint32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_plugin_name': (ctypes.c_int32, (SturdyPlugin, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
@@ -7123,9 +7261,20 @@ _FUNCTIONS = {
     'sturdy_scheduler_initialize': (ctypes.c_int32, (ctypes.c_uint32,)),
     'sturdy_scheduler_shutdown': (ctypes.c_int32, ()),
     'sturdy_screen_space_gi_settings_init': (ctypes.c_int32, (ctypes.POINTER(SturdyScreenSpaceGiSettings),)),
+    'sturdy_script_attach': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, SturdyEntity, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64)),
+    'sturdy_script_attached_count': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_script_attached_entity': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.c_uint32, ctypes.POINTER(SturdyEntity))),
     'sturdy_script_call': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64, ctypes.POINTER(SturdyAsyncOp))),
     'sturdy_script_call_host_function': (ctypes.c_int32, (ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64, ctypes.POINTER(SturdyAsyncOp))),
     'sturdy_script_count': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_script_declare_signal': (ctypes.c_int32, (ctypes.c_char_p, ctypes.c_char_p)),
+    'sturdy_script_describe_host_function': (ctypes.c_int32, (ctypes.c_char_p, ctypes.c_char_p)),
+    'sturdy_script_detach': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, SturdyEntity)),
+    'sturdy_script_detach_all': (ctypes.c_int32, (SturdyEngine, SturdyEntity, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_script_emit_signal': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_script_host_function_count': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_uint32),)),
+    'sturdy_script_host_function_name': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_script_host_function_signature': (ctypes.c_int32, (ctypes.c_char_p, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_script_info': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.POINTER(SturdyAsyncOp))),
     'sturdy_script_language_count': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_uint32),)),
     'sturdy_script_language_name': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
@@ -7140,7 +7289,11 @@ _FUNCTIONS = {
     'sturdy_script_register_host_function': (ctypes.c_int32, (ctypes.c_char_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)),
     'sturdy_script_reload': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyScriptSource))),
     'sturdy_script_reload_native': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.POINTER(SturdyScriptInstance))),
+    'sturdy_script_remove_signal': (ctypes.c_int32, (ctypes.c_char_p,)),
     'sturdy_script_send': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64)),
+    'sturdy_script_signal_count': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_uint32),)),
+    'sturdy_script_signal_name': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_script_signal_signature': (ctypes.c_int32, (ctypes.c_char_p, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_script_subscribe': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.c_char_p)),
     'sturdy_script_unload': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p)),
     'sturdy_script_unregister_host_function': (ctypes.c_int32, (ctypes.c_char_p,)),
@@ -7343,6 +7496,8 @@ _FUNCTIONS = {
     'sturdy_ui_tree_spawn': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyUiTreeDesc), ctypes.POINTER(SturdyEntity))),
     'sturdy_ui_tree_stats': (ctypes.c_int32, (SturdyEngine, SturdyEntity, ctypes.POINTER(SturdyUiTreeStats))),
     'sturdy_ui_tree_target': (ctypes.c_int32, (SturdyEngine, SturdyEntity, ctypes.POINTER(SturdyUiTreeTarget))),
+    'sturdy_view_optics_from_display': (ctypes.c_int32, (ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(SturdyViewOptics))),
+    'sturdy_view_optics_from_fov': (ctypes.c_int32, (ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(SturdyViewOptics))),
     'sturdy_voice_add_effect': (ctypes.c_int32, (SturdyEngine, SturdyVoice, SturdyAudioEffect)),
     'sturdy_voice_describe_json': (ctypes.c_int32, (SturdyEngine, SturdyVoice, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_voice_fade_volume': (ctypes.c_int32, (SturdyVoice, ctypes.c_float, ctypes.c_float)),
@@ -7765,6 +7920,9 @@ _DOCS = {
     'sturdy_file_size': 'Number: the size in bytes.',
     'sturdy_file_sync': 'Flushes to stable storage (fsync, or fdatasync when `data_only`).',
     'sturdy_file_write': 'Writes all of `data` at the cursor. Number: bytes written.',
+    'sturdy_foveation_build_rate_map': 'Builds the per-tile shading-rate map of a view for a gaze. Each output byte is `(log2_width < < 2) | log2_height` for one tile, row-major with the top row first. `gaze_direction` is three floats in the view\'s own space (see `sturdy_gaze_direction_in_view`), or null for "no usable gaze" (a fixed profile centred on the view). `out_tiles_x`, `out_tiles_y` and `out_relative_cost` (mean of 1 / fragment area; 1 is full rate everywhere) are always written when not null; `out_texels` (capacity `texel_capacity` bytes, may be null to only query the size) receives the map, and `STURDY_ERROR_BUFFER_TOO_SMALL` says it did not fit.',
+    'sturdy_foveation_config_init': "Fills `config` with `struct_size` and the engine's defaults (three rings at 6, 18 and 35 degrees, up to 4x4 in the periphery).",
+    'sturdy_foveation_plan_views': "Builds the foveation maps for every display of a headset from one gaze sample, projecting the gaze into each display separately through that display's own optics (an eye whose field of view is clipped on the nose side centres its fine region where the gaze lands in its own image). When `layered_rate_images` is false (the device has one shading-rate image for both eyes of a multiview pass) the maps are merged, finest rate winning, and `out_map_count` is 1. Maps are written back to back into `out_texels`, each `ceil(width_px / tile_width_px) * ceil(height_px / tile_height_px)` bytes in target order (the merged map is one such block for the first target). `fallback_distance_m` is the fixation distance assumed when the sample reports none (zero or less: direction only, which is right for an OpenXR eye gaze pose). A sample with no usable ray (invalid, or screen-space) gives each display the fixed profile centred on its view. `out_texels` may be null to only query `out_map_count` and `out_total_texels`; `STURDY_ERROR_BUFFER_TOO_SMALL` says it did not fit.",
     'sturdy_frame_camera_look_at': 'Points the camera at a world-space target, keeping `+Y` as up.',
     'sturdy_frame_graph_connect': 'Connects `from_pin` of one node to `to_pin` of another in the same stage (an input takes one connection: disconnect it first).',
     'sturdy_frame_graph_describe_json': '`{installed, scene: <graph >, post: <graph >}`, each graph as in `sturdy_render_graph_describe_json` plus a `stage` field.',
@@ -7840,6 +7998,12 @@ _DOCS = {
     'sturdy_gamepad_set_trigger_effect': "Sets a trigger's feel on any pad and says how it was done. Pads without adaptive triggers are driven each frame from the trigger's pull (the engine does it while gamepads are enabled), so a game calls this on whatever is plugged in. Only an unknown pad fails.",
     'sturdy_gamepad_state': 'The current state of a mapped gamepad (`STURDY_ERROR_NOT_AVAILABLE` for an unknown or unmapped device).',
     'sturdy_gamepad_take_events': 'Devices connected or disconnected since the last call: writes up to `capacity` events and sets `*out_count`.',
+    'sturdy_gaze_direction_in_view': "A sample's gaze direction as seen from one view (an eye's, a camera's): the point the eyes converge on, expressed in that view's space. `space_to_view` is 16 floats, column-major, taking the sample's space to the view's; `fallback_distance_m` is used when the sample reports no convergence distance (2 is a good default). `out_direction` is three floats (a unit vector; (0, 0, -1) for an invalid sample).",
+    'sturdy_gaze_enable_tobii': "Looks for Tobii's Stream Engine runtime and, if it is installed, registers the eye tracker on the flat display as the engine's display gaze source (below a headset's tracker, above one a host feeds in). The engine neither bundles nor links Tobii's SDK: the library is opened at run time, so a machine without it is an ordinary result, not an error. `library_path` names the library (null or empty tries `STURDY_TOBII_LIBRARY`, then the usual names); `display_id` is the display the tracker is mounted to (`SturdyGazeSample::display_id`); `field_of_use` is 1 for interactive use (2, analytical, needs a Tobii licence). `out_enabled` (may be null) tells whether a provider was registered; the reason it was not is written to the engine log.",
+    'sturdy_gaze_get_state': "The current gaze. Fails with `STURDY_ERROR_UNSUPPORTED_STRUCT_SIZE` when `out_state->struct_size` is smaller than this engine's struct.",
+    'sturdy_gaze_sample_init': 'Fills `sample` with `struct_size` and neutral defaults (looking straight ahead, full confidence, nothing valid).',
+    'sturdy_gaze_submit': "Feeds a measurement from a tracker the host owns; every consumer of gaze (including foveation) then sees it, ranked below the engine's own headset and display trackers and above a simulation. The measurement is smoothed and classified like any other.",
+    'sturdy_gaze_to_world': "A sample's combined ray in world space. `space_to_world` is 16 floats, column-major: the rig pose for a tracking-space sample, the head pose for a head-space one (ignored for a world-space one). `out_origin` and `out_direction` are three floats each; `out_ok` is false for a screen-space or invalid sample.",
     'sturdy_gltf_import': 'Imports a glTF or GLB file, creating a model asset for every mesh it contains.\n\nImporting does not put anything in the world — it produces assets and a description of how the file arranged them. Call `sturdy_gltf_spawn_all` to reproduce that arrangement, or walk the instances yourself if you want to filter or re-place them.',
     'sturdy_gltf_instance_at': 'Reads the node instance at `index`.',
     'sturdy_gltf_instance_count': 'Returns how many node instances the scene places.',
@@ -8050,6 +8214,8 @@ _DOCS = {
     'sturdy_physics_world_sweep_capsule': 'Sweeps a vertical capsule by `delta`. `out_hit_something` says whether `out_hit` (may be null) was filled.',
     'sturdy_plugin_language': 'The language the plugin reported through `set_info`, empty when it did not. See the string-output convention above.',
     'sturdy_plugin_load': 'Opens a plugin library and runs its entry point with `STURDY_PLUGIN_LOAD`, collecting its modules (nothing is started).',
+    'sturdy_plugin_load_manifest': "Loads a plugin described by a manifest file (a small JSON file: name, language, the library to open per platform, the C ABI it was built against, whether to shadow-copy it). The library is chosen for this platform (` <os >- <arch >`, then ` <os >`, then `default`; paths are relative to the manifest's folder), the ABI requirement is checked before the library is opened, and the load then proceeds exactly as `sturdy_plugin_load` (the manifest's `shadow_copy` becomes `STURDY_PLUGIN_SHADOW_COPY`). The format is documented in `Engine/src/Engine/PluginManifest.hpp`.",
+    'sturdy_plugin_manifest_field': 'Reads one fact from a manifest without loading anything. See the string-output convention above.',
     'sturdy_plugin_module_count': 'How many modules the plugin added.',
     'sturdy_plugin_module_name': 'The name of module `index`, in the order the plugin added them.',
     'sturdy_plugin_name': "The plugin's reported name (falls back to the file name).",
@@ -8327,9 +8493,17 @@ _DOCS = {
     'sturdy_scheduler_initialize': 'Starts the worker pool (0 workers: one per hardware thread). The engine starts it on first use; call this only to choose the size first, or in a program that does not run the engine.',
     'sturdy_scheduler_shutdown': 'Stops the worker pool. The engine owns it: only a standalone program should call this.',
     'sturdy_screen_space_gi_settings_init': 'Fills `settings` with `struct_size` and engine defaults (disabled).',
+    'sturdy_script_attach': 'Attaches `entity` to the script `name`: the script now runs for it every update (its `update_entity` callback), until `sturdy_script_detach`, until the entity is destroyed (the engine notices and detaches it), or until the script is unloaded. One loaded script, many entities: this is how "this goblin runs this behaviour" is expressed. `args` (may be null with `args_size` 0) is handed to the script\'s `attach` callback and kept, so a hot reload can attach the entity to the new version with the same bytes; an encoded `Value` is the usual choice (see Foundation/Value.hpp).',
+    'sturdy_script_attached_count': 'How many entities are attached to the script `name`, and entity `index` of them (in the order they were attached).',
     'sturdy_script_call': "Calls a function of a script now (taking the script lock, so it is safe from any thread). Returns a finished op: bytes on success, a failure otherwise (an unknown script or function, or the script's own error).",
     'sturdy_script_call_host_function': "Calls a host function (what an adapter does on a script's behalf). Returns a finished op: bytes on success, a failure otherwise.",
     'sturdy_script_count': 'How many scripts are loaded, and the name of script `index` (start order, string-output convention).',
+    'sturdy_script_declare_signal': 'Declares a signal: a named event with a payload shape (the same signature JSON; `returns` is ignored). Scripts subscribe to its name with `sturdy_script_subscribe` and are sent payloads by `sturdy_script_emit_signal`, which checks them. `STURDY_ERROR_INVALID_ARGUMENT` when the name is taken or the JSON is malformed.',
+    'sturdy_script_describe_host_function': 'Describes a registered host function as data, so an editor, a script or another language can list what it can call and the engine can check calls. `signature_json` is `{"doc": "...", "params": [{"name": "amount", "type": "int", "doc": "..."}], "returns": "map"}`; types are `any`, `nil`, `bool`, `int`, `float`, `number` (int or float), `string`, `bytes`, `array`, `map`. Arguments are then a `Value` map keyed by parameter name (see Foundation/Value.hpp). The description replaces an earlier one and does not by itself make calls checked: it is information (a function registered with the C++ `add_described_function` is checked). `STURDY_ERROR_NOT_AVAILABLE` when no function of that name is registered; `STURDY_ERROR_INVALID_ARGUMENT` for malformed JSON.',
+    'sturdy_script_detach': "Detaches `entity` from the script `name` (the script's `detach` callback runs). `STURDY_ERROR_NOT_AVAILABLE` when it was not attached.",
+    'sturdy_script_detach_all': 'Detaches `entity` from every script it is attached to (a game does this just before destroying it if it wants its scripts told first). `out_count` receives how many there were; it may be null.',
+    'sturdy_script_emit_signal': "Sends `payload` (an encoded `Value`, normally a map) to every script subscribed to the declared signal `name`, after checking it against the signal's signature. Messages are delivered at the next update boundary like `sturdy_script_publish`. `out_receivers` (may be null) receives how many scripts will get it. `STURDY_ERROR_INVALID_ARGUMENT` when the signal is not declared or the payload does not match; the reason is in the error message.",
+    'sturdy_script_host_function_count': "How many host functions are registered, the name of function `index` (alphabetical, string-output convention), and one's signature JSON (`{}` when it has none; `STURDY_ERROR_NOT_AVAILABLE` for an unknown name).",
     'sturdy_script_info': 'A script\'s details as a finished op\'s fields: `language`, `path`, `generation` (1 + reloads), `healthy` ("1"/"0") and `failure`. `STURDY_ERROR_NOT_AVAILABLE` for an unknown script.',
     'sturdy_script_language_name': 'The name of language `index` (string-output convention).',
     'sturdy_script_language_register': 'Registers a language adapter for the whole process (before the runtime starts, or while it runs).',
@@ -8477,6 +8651,8 @@ _DOCS = {
     'sturdy_ui_tree_scroll': 'Scrolls the tree by `dx` / `dy`.',
     'sturdy_ui_tree_set_builder': 'Replaces the builder (and its `user` / `release_user`). The previous `release_user` runs once the old builder is no longer in use.',
     'sturdy_ui_tree_spawn': 'Spawns an entity whose only component is the tree. `STURDY_ERROR_INVALID_ARGUMENT` for a null builder. Not callable from inside a builder.',
+    'sturdy_view_optics_from_display': 'Optics of a flat display seen straight on. All lengths in millimetres.',
+    'sturdy_view_optics_from_fov': "Optics of an HMD eye from OpenXR's field-of-view angles (radians) and the render-target size.",
     'sturdy_voice_add_effect': "Puts the effect on one voice (the handle is consumed): it processes that voice alone, before it is placed in the mix, on the voice's own channels. It starts with the next block. Use `sturdy_audio_effect_create` / `_create_custom` / `sturdy_audio_graph_as_effect` to make one.",
     'sturdy_voice_describe_json': 'A voice by its handle (what `sturdy_sound_play` and friends returned).',
     'sturdy_voice_set_position': 'Moves a spatial voice; `velocity` (may be null) feeds Doppler shift.',

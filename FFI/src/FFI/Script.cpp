@@ -5,6 +5,7 @@
 
 #include <Engine/CompositeGameLogic.hpp>
 #include <Engine/Script.hpp>
+#include <Engine/ScriptPayload.hpp>
 #include <Foundation/Log.hpp>
 
 #include <FFI/Sturdy.h>
@@ -46,7 +47,11 @@ namespace {
     // ---------------------------------------------------------------------------------------------------------------
     class CScriptInstance final : public E::ScriptInstance {
       public:
-        CScriptInstance(const SturdyScriptInstance &table, std::shared_ptr<void> keep_alive) : table_(table), keep_alive_(std::move(keep_alive)) {}
+        CScriptInstance(const SturdyScriptInstance &table, std::shared_ptr<void> keep_alive) : table_{}, keep_alive_(std::move(keep_alive)) {
+            // Copy only what the caller's struct_size says it has: a table built against an older header ends before the newest callbacks, which stay null.
+            std::memcpy(&table_, &table, std::min<std::size_t>(table.struct_size, sizeof(SturdyScriptInstance)));
+            table_.struct_size = static_cast<uint32_t>(sizeof(SturdyScriptInstance));
+        }
         ~CScriptInstance() override {
             if (table_.destroy != nullptr) no_throw([&] { table_.destroy(table_.user_data); });
         }
@@ -127,12 +132,37 @@ namespace {
             table_.on_message(table_.user_data, &view);
         }
 
+        E::ScriptValue<void> attach(E::Engine &engine, SFT::Ecs::Entity entity, std::span<const std::byte> args) override {
+            if (table_.attach == nullptr) return E::ScriptInstance::attach(engine, entity, args);
+            const ScopedHandle handle{SFT::Ffi::HandleKind::Engine, &engine};
+            B::Bytes error;
+            SturdyBytesSink sink{&error};
+            if (table_.attach(SturdyEngine{handle.token()}, SturdyEntity{entity.index, entity.generation}, raw(args), args.size(), table_.user_data, &sink) == STURDY_FALSE) {
+                return failed(error.empty() ? "the script's attach callback refused the entity" : as_text(error));
+            }
+            return {};
+        }
+
+        void detach(E::Engine &engine, SFT::Ecs::Entity entity) noexcept override {
+            if (table_.detach == nullptr) return;
+            const ScopedHandle handle{SFT::Ffi::HandleKind::Engine, &engine};
+            table_.detach(SturdyEngine{handle.token()}, SturdyEntity{entity.index, entity.generation}, table_.user_data);
+        }
+
+        void update_entity(E::Engine &engine, SFT::Ecs::Entity entity, const E::ScriptTick &tick) override {
+            if (table_.update_entity == nullptr) return;
+            const ScopedHandle handle{SFT::Ffi::HandleKind::Engine, &engine};
+            const SturdyScriptTick view{tick.delta_seconds, tick.elapsed_seconds, tick.tick};
+            table_.update_entity(SturdyEngine{handle.token()}, SturdyEntity{entity.index, entity.generation}, &view, table_.user_data);
+        }
+
       private:
         SturdyScriptInstance table_;
         std::shared_ptr<void> keep_alive_; ///< the language adapter that made this instance, so it outlives it
     };
 
-    bool valid_instance(const SturdyScriptInstance &instance) { return instance.struct_size == sizeof(SturdyScriptInstance); }
+    /// A table is accepted at its current size or at the size before the per-entity callbacks were appended (ABI 0.57); the missing tail reads as null.
+    bool valid_instance(const SturdyScriptInstance &instance) { return instance.struct_size == sizeof(SturdyScriptInstance) || instance.struct_size == offsetof(SturdyScriptInstance, attach); }
 
     // ---------------------------------------------------------------------------------------------------------------
     // A registered C language adapter
@@ -483,6 +513,174 @@ SturdyResult STURDY_ABI_CALL sturdy_script_reload_native(SturdyEngine engine, co
 }
 
 SturdyResult STURDY_ABI_CALL sturdy_script_unload(SturdyEngine engine, const char *name) { return sturdy_module_request_unload(engine, name); }
+
+SturdyResult STURDY_ABI_CALL sturdy_script_attach(SturdyEngine engine, const char *name, SturdyEntity entity, const uint8_t *args, size_t args_size) {
+    return run([&]() -> SturdyResult {
+        STURDY_REQUIRE(name, "name must not be null");
+        if (args == nullptr && args_size != 0) return set_error(STURDY_ERROR_INVALID_ARGUMENT, "args must not be null when args_size is nonzero");
+        SFT::Engine::Engine *resolved = nullptr;
+        if (const auto bad = with_engine(engine, &resolved); bad != STURDY_OK) return bad;
+        const SFT::Ecs::Entity target{.index = entity.index, .generation = entity.generation};
+        if (!resolved->ecs_world().is_alive(target)) return set_error(STURDY_ERROR_ENTITY_NOT_ALIVE, "the entity is not alive");
+        auto *host = E::ScriptHost::find(*resolved);
+        if (host == nullptr) return set_error(STURDY_ERROR_NOT_AVAILABLE, "no scripts are loaded");
+        const E::ScriptBytes input = to_script(bytes_of(args, args_size));
+        if (const auto attached = host->attach(*resolved, name, target, input); !attached) return set_error(STURDY_ERROR_NOT_AVAILABLE, message_text(attached.error()));
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_script_detach(SturdyEngine engine, const char *name, SturdyEntity entity) {
+    return run([&]() -> SturdyResult {
+        STURDY_REQUIRE(name, "name must not be null");
+        SFT::Engine::Engine *resolved = nullptr;
+        if (const auto bad = with_engine(engine, &resolved); bad != STURDY_OK) return bad;
+        auto *host = E::ScriptHost::find(*resolved);
+        if (host == nullptr || !host->detach(*resolved, name, SFT::Ecs::Entity{.index = entity.index, .generation = entity.generation})) {
+            return set_error(STURDY_ERROR_NOT_AVAILABLE, "the entity is not attached to that script");
+        }
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_script_detach_all(SturdyEngine engine, SturdyEntity entity, uint32_t *out_count) {
+    return run([&]() -> SturdyResult {
+        SFT::Engine::Engine *resolved = nullptr;
+        if (const auto bad = with_engine(engine, &resolved); bad != STURDY_OK) return bad;
+        auto *host = E::ScriptHost::find(*resolved);
+        const std::size_t count = host != nullptr ? host->detach_all(*resolved, SFT::Ecs::Entity{.index = entity.index, .generation = entity.generation}) : 0;
+        if (out_count != nullptr) *out_count = static_cast<uint32_t>(count);
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_script_attached_count(SturdyEngine engine, const char *name, uint32_t *out_count) {
+    return run([&]() -> SturdyResult {
+        STURDY_REQUIRE(name, "name must not be null");
+        STURDY_REQUIRE(out_count, "output pointer must not be null");
+        SFT::Engine::Engine *resolved = nullptr;
+        if (const auto bad = with_engine(engine, &resolved); bad != STURDY_OK) return bad;
+        const auto *host = E::ScriptHost::find(*resolved);
+        if (host == nullptr || !host->info(name)) return set_error(STURDY_ERROR_NOT_AVAILABLE, "no such script");
+        *out_count = static_cast<uint32_t>(host->attached(name).size());
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_script_attached_entity(SturdyEngine engine, const char *name, uint32_t index, SturdyEntity *out_entity) {
+    return run([&]() -> SturdyResult {
+        STURDY_REQUIRE(name, "name must not be null");
+        STURDY_REQUIRE(out_entity, "output pointer must not be null");
+        SFT::Engine::Engine *resolved = nullptr;
+        if (const auto bad = with_engine(engine, &resolved); bad != STURDY_OK) return bad;
+        const auto *host = E::ScriptHost::find(*resolved);
+        if (host == nullptr || !host->info(name)) return set_error(STURDY_ERROR_NOT_AVAILABLE, "no such script");
+        const auto entities = host->attached(name);
+        if (index >= entities.size()) return set_error(STURDY_ERROR_OUT_OF_RANGE, "index is past the last attached entity");
+        *out_entity = SturdyEntity{entities[index].index, entities[index].generation};
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_script_describe_host_function(const char *name, const char *signature_json) {
+    return run([&]() -> SturdyResult {
+        STURDY_REQUIRE(name, "name must not be null");
+        STURDY_REQUIRE(signature_json, "signature_json must not be null");
+        auto signature = E::signature_from_json(signature_json);
+        if (!signature) return set_error(STURDY_ERROR_INVALID_ARGUMENT, message_text(signature.error()));
+        if (!E::ScriptRegistry::global().describe_function(name, std::move(*signature))) return set_error(STURDY_ERROR_NOT_AVAILABLE, "no host function of that name is registered");
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_script_host_function_count(uint32_t *out_count) {
+    return run([&]() -> SturdyResult {
+        STURDY_REQUIRE(out_count, "output pointer must not be null");
+        *out_count = static_cast<uint32_t>(E::ScriptRegistry::global().function_names().size());
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_script_host_function_name(uint32_t index, char *buffer, size_t capacity, size_t *out_length) {
+    return run([&]() -> SturdyResult {
+        const auto names = E::ScriptRegistry::global().function_names();
+        if (index >= names.size()) return set_error(STURDY_ERROR_OUT_OF_RANGE, "index is past the last host function");
+        return SFT::Ffi::copy_string_out(names[index], buffer, capacity, out_length);
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_script_host_function_signature(const char *name, char *buffer, size_t capacity, size_t *out_length) {
+    return run([&]() -> SturdyResult {
+        STURDY_REQUIRE(name, "name must not be null");
+        auto &registry = E::ScriptRegistry::global();
+        const auto names = registry.function_names();
+        if (std::find(names.begin(), names.end(), std::string{name}) == names.end()) return set_error(STURDY_ERROR_NOT_AVAILABLE, "no host function of that name is registered");
+        const auto signature = registry.function_signature(name);
+        return SFT::Ffi::copy_string_out(signature ? E::signature_to_json(*signature) : std::string{"{}"}, buffer, capacity, out_length);
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_script_declare_signal(const char *name, const char *signature_json) {
+    return run([&]() -> SturdyResult {
+        STURDY_REQUIRE(name, "name must not be null");
+        STURDY_REQUIRE(signature_json, "signature_json must not be null");
+        auto signature = E::signature_from_json(signature_json);
+        if (!signature) return set_error(STURDY_ERROR_INVALID_ARGUMENT, message_text(signature.error()));
+        if (!E::ScriptRegistry::global().declare_signal(name, std::move(*signature))) return set_error(STURDY_ERROR_INVALID_ARGUMENT, "a signal of that name is already declared (or the name is empty)");
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_script_remove_signal(const char *name) {
+    return run([&]() -> SturdyResult {
+        STURDY_REQUIRE(name, "name must not be null");
+        if (!E::ScriptRegistry::global().remove_signal(name)) return set_error(STURDY_ERROR_NOT_AVAILABLE, "no such signal");
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_script_signal_count(uint32_t *out_count) {
+    return run([&]() -> SturdyResult {
+        STURDY_REQUIRE(out_count, "output pointer must not be null");
+        *out_count = static_cast<uint32_t>(E::ScriptRegistry::global().signal_names().size());
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_script_signal_name(uint32_t index, char *buffer, size_t capacity, size_t *out_length) {
+    return run([&]() -> SturdyResult {
+        const auto names = E::ScriptRegistry::global().signal_names();
+        if (index >= names.size()) return set_error(STURDY_ERROR_OUT_OF_RANGE, "index is past the last signal");
+        return SFT::Ffi::copy_string_out(names[index], buffer, capacity, out_length);
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_script_signal_signature(const char *name, char *buffer, size_t capacity, size_t *out_length) {
+    return run([&]() -> SturdyResult {
+        STURDY_REQUIRE(name, "name must not be null");
+        const auto signature = E::ScriptRegistry::global().signal_signature(name);
+        if (!signature) return set_error(STURDY_ERROR_NOT_AVAILABLE, "no such signal");
+        return SFT::Ffi::copy_string_out(E::signature_to_json(*signature), buffer, capacity, out_length);
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_script_emit_signal(SturdyEngine engine, const char *from, const char *name, const uint8_t *payload, size_t payload_size, uint32_t *out_receivers) {
+    return run([&]() -> SturdyResult {
+        STURDY_REQUIRE(name, "name must not be null");
+        if (payload == nullptr && payload_size != 0) return set_error(STURDY_ERROR_INVALID_ARGUMENT, "payload must not be null when payload_size is nonzero");
+        SFT::Engine::Engine *resolved = nullptr;
+        if (const auto bad = with_engine(engine, &resolved); bad != STURDY_OK) return bad;
+        auto *host = E::ScriptHost::find(*resolved);
+        if (host == nullptr) return set_error(STURDY_ERROR_NOT_AVAILABLE, "no scripts are loaded");
+        const E::ScriptBytes input = to_script(bytes_of(payload, payload_size));
+        auto value = E::payload_to_value(input);
+        if (!value) return set_error(STURDY_ERROR_INVALID_ARGUMENT, message_text(value.error()));
+        auto sent = E::emit_signal(*host, E::ScriptRegistry::global(), text(from), name, *value);
+        if (!sent) return set_error(STURDY_ERROR_INVALID_ARGUMENT, message_text(sent.error()));
+        if (out_receivers != nullptr) *out_receivers = static_cast<uint32_t>(*sent);
+        return STURDY_OK;
+    });
+}
 
 SturdyResult STURDY_ABI_CALL sturdy_script_count(SturdyEngine engine, uint32_t *out_count) {
     return run([&]() -> SturdyResult {

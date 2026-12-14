@@ -133,6 +133,26 @@ if(STURDY_TESTS_ENABLED AND NOT STURDY_BUILD_SHARED_LIBS)
         message(STATUS "FfiPluginRustTest skipped: rustc not found")
     endif()
 
+    # And in Zig, against the generated binding (FFI/bindings/zig/sturdy.zig). Skipped without zig.
+    find_program(STURDY_ZIG zig)
+    if(STURDY_ZIG)
+        set(_zig_plugin "${CMAKE_CURRENT_BINARY_DIR}/zig_plugin/${CMAKE_SHARED_LIBRARY_PREFIX}plugin_fixture${CMAKE_SHARED_LIBRARY_SUFFIX}")
+        add_custom_command(OUTPUT "${_zig_plugin}"
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/zig_plugin"
+            COMMAND ${STURDY_ZIG} build-lib -dynamic -O ReleaseFast --dep sturdy
+                    "-Mroot=${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/plugin_fixture.zig"
+                    "-Msturdy=${CMAKE_CURRENT_SOURCE_DIR}/bindings/zig/sturdy.zig" -lc --name plugin_fixture
+                    "-femit-bin=${_zig_plugin}"
+            DEPENDS tests/fixtures/plugin_fixture.zig bindings/zig/sturdy.zig
+            COMMENT "Building the Zig plugin fixture")
+        add_custom_target(FfiPluginZigFixture DEPENDS "${_zig_plugin}")
+        add_dependencies(FfiPluginTest FfiPluginZigFixture)
+        add_test(NAME FfiPluginZigTest COMMAND FfiPluginTest "${_zig_plugin}" zig)
+        set_tests_properties(FfiPluginZigTest PROPERTIES TIMEOUT 30)
+    else()
+        message(STATUS "FfiPluginZigTest skipped: zig not found")
+    endif()
+
     # And written with the `sturdy-plugin` crate (Rust/sturdy-plugin, over the generated FFI/bindings/rust declarations), which is what a real
     # Rust game module would use. Built with cargo into the build tree; skipped without cargo.
     find_program(STURDY_CARGO cargo)
@@ -193,6 +213,13 @@ endif()
 if(STURDY_TESTS_ENABLED)
     find_package(Python3 COMPONENTS Interpreter QUIET)
     find_program(STURDY_BINDINGS_CLANG NAMES clang clang-20 clang-19 clang-18)
+    if(Python3_Interpreter_FOUND)
+        # The Value wire format every language's codec reads and writes (Foundation/src/Foundation/Value.hpp is the reference, checked by
+        # FoundationValueTest): Python, Rust, Go, Zig, C# and Java, each against FFI/tests/bindings/value_vectors.txt when its toolchain is installed.
+        add_test(NAME FfiValueCodecTest
+            COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/check_values.py --repo ${PROJECT_SOURCE_DIR})
+        set_tests_properties(FfiValueCodecTest PROPERTIES TIMEOUT 300)
+    endif()
     if(Python3_Interpreter_FOUND AND STURDY_BINDINGS_CLANG)
         add_test(NAME FfiBindingsTest
             COMMAND ${CMAKE_COMMAND} -E env CLANG=${STURDY_BINDINGS_CLANG}

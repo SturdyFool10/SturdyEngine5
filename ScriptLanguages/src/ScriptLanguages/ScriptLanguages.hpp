@@ -38,6 +38,12 @@ namespace SFT::ScriptLanguages {
 
     /// Registers Python (extension .py). Needs a Python 3 shared library on the machine when a script loads; none is linked.
     bool register_python(Engine::ScriptRegistry &registry = Engine::ScriptRegistry::global());
+    /// Java: `libjvm` is opened at run time when the first Java script loads (`$JAVA_HOME` or `$STURDY_JAVA_LIBRARY`); the script is a class implementing
+    /// `dev.sturdy.script.Script`, named by the `class` load option and found on the `classpath` option (or the source's path). Built only with STURDY_SCRIPT_JAVA.
+    bool register_java(Engine::ScriptRegistry &registry = Engine::ScriptRegistry::global());
+    /// .NET: `hostfxr` is opened at run time when the first .NET script loads (`$DOTNET_ROOT`); the script is a class implementing `Sturdy.Script.IScript` in an
+    /// assembly given by the `assembly` option (or the source's path), the class by the `class` option. Built only with STURDY_SCRIPT_DOTNET.
+    bool register_dotnet(Engine::ScriptRegistry &registry = Engine::ScriptRegistry::global());
 
     /// Registers every language this build has; returns how many were added.
     std::size_t register_available(Engine::ScriptRegistry &registry = Engine::ScriptRegistry::global());

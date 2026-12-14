@@ -4,6 +4,7 @@
 #if defined(__clang__)
 #pragma clang diagnostic ignored "-Wmissing-designated-field-initializers"
 #endif
+#include "VulkanXrHooks.hpp"
 #include "volk.h"
 #include <Core/Vulkan/VulkanApiLevel.hpp>
 
@@ -206,7 +207,11 @@ namespace SFT::Core::Vulkan {
         };
 #pragma clang diagnostic pop
 
-        if (const VkResult instance_result = vkCreateInstance(&instCreateInfo, nullptr, &this->vulkan_instance); instance_result != VK_SUCCESS) [[unlikely]] {
+        // An XR runtime may create the instance itself (it adds the extensions its compositor needs); otherwise the engine does.
+        const auto *xr_hooks = init.backend == RHI::BackendType::Vulkan ? static_cast<const VulkanXrHooks *>(init.xr_graphics_hooks) : nullptr;
+        const VkResult instance_result = xr_hooks != nullptr && xr_hooks->create_instance ? xr_hooks->create_instance(instCreateInfo, this->vulkan_instance)
+                                                                                           : vkCreateInstance(&instCreateInfo, nullptr, &this->vulkan_instance);
+        if (instance_result != VK_SUCCESS) [[unlikely]] {
             return graphics_backend_error(
                 GraphicsBackendErrorCode::InitializationFailed,
                 vulkan_failure_message("vkCreateInstance", instance_result,

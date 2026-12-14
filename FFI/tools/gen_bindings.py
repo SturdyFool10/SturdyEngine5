@@ -919,12 +919,22 @@ def main():
     parser.add_argument("--java", type=Path)
     parser.add_argument("--csharp", type=Path)
     parser.add_argument("--rust", type=Path)
+    parser.add_argument("--zig", type=Path)
+    parser.add_argument("--go-dir", type=Path, help="directory for the Go package (sturdy.go plus the link-mode files)")
     parser.add_argument("--layout-check", type=Path, help="write a C program that prints the real sizeof/offsetof of every struct")
     parser.add_argument("--header-include", default="FFI/Sturdy.h")
     args = parser.parse_args()
 
     api = Api(json.loads(args.api.read_text(encoding="utf-8")))
-    jobs = [(args.python, emit_python), (args.java, emit_java), (args.csharp, emit_csharp), (args.rust, emit_rust)]
+    import gen_zig_go  # next to this script
+
+    jobs = [(args.python, emit_python), (args.java, emit_java), (args.csharp, emit_csharp), (args.rust, emit_rust),
+            (args.zig, gen_zig_go.emit_zig)]
+    if args.go_dir:
+        args.go_dir.mkdir(parents=True, exist_ok=True)
+        for fname, text in gen_zig_go.emit_go(api).items():
+            (args.go_dir / fname).write_text(text, encoding="utf-8")
+            print(f"wrote {args.go_dir / fname}")
     for path, emit in jobs:
         if path:
             path.parent.mkdir(parents=True, exist_ok=True)

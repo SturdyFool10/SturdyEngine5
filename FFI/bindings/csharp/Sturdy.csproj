@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The generated P/Invoke binding for the Sturdy Engine C ABI (Sturdy.cs). `dotnet build` produces Sturdy.dll; reference it from a
+       game-logic project or a plugin. The native library is found by name ("sturdy"): put libsturdy.so / sturdy.dll / libsturdy.dylib next
+       to the executable, on the library path, or point $STURDY_LIBRARY at it. -->
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <AssemblyName>Sturdy</AssemblyName>
+    <RootNamespace>Sturdy</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <Version>0.57.0</Version>
+    <Description>Sturdy Engine C ABI bindings (generated).</Description>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Sturdy.cs" />
+    <Compile Include="SturdyValue.cs" />
+  </ItemGroup>
+</Project>

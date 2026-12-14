@@ -34,6 +34,7 @@
 #include <Engine/RenderTarget.hpp>
 #include <Engine/TimeScale.hpp>
 #include <Engine/UiTree.hpp>
+#include <XR/Vr.hpp>
 #include <Engine/WorldUi.hpp>
 #include <Renderer/Graph/EngineFeatures.hpp>
 #include <Engine/WindowRequests.hpp>
@@ -84,6 +85,8 @@ namespace SFT::Engine {
         std::shared_ptr<State> state_;
     };
 
+    class EngineVr;
+
     struct EngineConfig {
         RHI::BackendType graphics_backend = RHI::BackendType::Vulkan;
         string graphics_physical_device_id;
@@ -94,6 +97,9 @@ namespace SFT::Engine {
         /// (an API no GPU supports, `DiscreteOnly` with no discrete GPU) is logged and startup proceeds with the
         /// two fields above, as if no request had been made.
         std::optional<DeviceRequest> device_request;
+        /// Hooks of an XR runtime's graphics-device creation (see `DeviceRequest::xr_graphics_hooks`); normally set by switching the device at run time, not at
+        /// start. The engine owns them for as long as the device uses them.
+        std::shared_ptr<const void> xr_graphics_hooks;
         Core::RendererFeatureRequest features{};
         const char *app_name = "Sturdy Engine 5";
 
@@ -646,6 +652,10 @@ namespace SFT::Engine {
         /// frames (not from inside a render callback).
         [[nodiscard]] DeviceSwitchResult switch_device(const DeviceRequest &request);
 
+        /// VR: turn it on and off, configure it, read the headset's tracking, hands, gaze and frames, all at run time with no restart (see `XR::VrSettings`). Created on
+        /// first use; the engine advances it once per update after that. `#include <Engine/VrHost.hpp>` for the runtime's full interface.
+        [[nodiscard]] XR::VrRuntime &vr();
+
         /// See `FrameMode`. Takes effect on the next loop iteration.
         void set_frame_mode(FrameMode mode) noexcept;
         [[nodiscard]] FrameMode frame_mode() const noexcept { return frame_mode_.load(std::memory_order_acquire); }
@@ -737,6 +747,8 @@ namespace SFT::Engine {
         UiTrees ui_trees_;
         WorldUi world_ui_;
         std::unique_ptr<SFT::Renderer::Graph::EngineFrameGraph> frame_graph_;
+        /// The VR service. Declared after the renderer so it is destroyed first; a shared_ptr so this header needs only a forward declaration.
+        std::shared_ptr<EngineVr> vr_;
         /// Previous frame's view-projection per surface, for `engine_managed_camera_history`.
         struct DeviceObservers {
             std::vector<std::pair<usize, std::function<void(const DeviceChangeEvent &)>>> observers;

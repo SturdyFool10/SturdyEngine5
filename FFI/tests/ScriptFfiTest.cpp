@@ -16,6 +16,10 @@
 
 namespace {
 
+    struct EntityMarker {
+        int value = 0;
+    };
+
     int failures = 0;
     void check(bool condition, const char *description) {
         if (!condition) {
@@ -122,6 +126,25 @@ namespace {
         g_log.push_back(static_cast<Instance *>(user_data)->tag + " got " + message->topic + "=" + std::string(reinterpret_cast<const char *>(message->payload), message->payload_size) +
                         " from '" + message->from + "'");
     }
+    SturdyBool attach_entity(SturdyEngine, SturdyEntity entity, const uint8_t *args, size_t args_size, void *user_data, SturdyBytesSink *error) {
+        auto *self = static_cast<Instance *>(user_data);
+        const std::string text(reinterpret_cast<const char *>(args), args_size);
+        if (text == "refuse") {
+            const char *reason = "mini refuses this entity";
+            (void)sturdy_bytes_sink_set(error, bytes_of(reason), std::strlen(reason));
+            return STURDY_FALSE;
+        }
+        g_log.push_back(self->tag + ":" + self->version + " attach " + std::to_string(entity.index) + " args=" + text);
+        return STURDY_TRUE;
+    }
+    void detach_entity(SturdyEngine, SturdyEntity entity, void *user_data) {
+        auto *self = static_cast<Instance *>(user_data);
+        g_log.push_back(self->tag + ":" + self->version + " detach " + std::to_string(entity.index));
+    }
+    void update_entity(SturdyEngine, SturdyEntity entity, const SturdyScriptTick *, void *user_data) {
+        auto *self = static_cast<Instance *>(user_data);
+        g_log.push_back(self->tag + ":" + self->version + " entity " + std::to_string(entity.index));
+    }
     int g_destroyed = 0;
     void destroy_instance(void *user_data) {
         ++g_destroyed;
@@ -140,6 +163,9 @@ namespace {
         instance.call = call;
         instance.on_message = on_message;
         instance.destroy = destroy_instance;
+        instance.attach = attach_entity;
+        instance.detach = detach_entity;
+        instance.update_entity = update_entity;
         return instance;
     }
 
@@ -200,6 +226,8 @@ namespace {
 
 } // namespace
 
+SFT_ECS_COMPONENT(EntityMarker, "test.ffi_script.entity_marker");
+
 int main() {
     using SFT::Ffi::HandleKind;
     using SFT::Ffi::ScopedHandle;
@@ -227,6 +255,32 @@ int main() {
 
     check(sturdy_script_register_host_function("shout", shout, nullptr, host_destroy) == STURDY_OK, "register a host function");
     check(sturdy_script_register_host_function("shout", shout, nullptr, host_destroy) == STURDY_ERROR_INVALID_ARGUMENT && g_host_destroyed == 0, "a duplicate is refused without destroying user_data");
+
+    // ---- describing host functions and declaring signals ----
+    {
+        const char *signature = "{\"doc\":\"Shouts.\",\"params\":[{\"name\":\"text\",\"type\":\"string\"}],\"returns\":\"string\"}";
+        check(sturdy_script_describe_host_function("shout", signature) == STURDY_OK, "describe a host function");
+        check(sturdy_script_describe_host_function("nobody", signature) == STURDY_ERROR_NOT_AVAILABLE, "an unknown function cannot be described");
+        check(sturdy_script_describe_host_function("shout", "{\"params\":[{\"name\":\"x\",\"type\":\"integer\"}]}") == STURDY_ERROR_INVALID_ARGUMENT, "a malformed signature is refused");
+        uint32_t function_count = 0;
+        check(sturdy_script_host_function_count(&function_count) == STURDY_OK && function_count >= 1, "host functions are counted");
+        char buffer[512] = {};
+        size_t length = 0;
+        bool found = false;
+        for (uint32_t i = 0; i < function_count; ++i) {
+            if (sturdy_script_host_function_name(i, buffer, sizeof(buffer), &length) == STURDY_OK && std::string{buffer} == "shout") found = true;
+        }
+        check(found, "the function is listed by name");
+        check(sturdy_script_host_function_signature("shout", buffer, sizeof(buffer), &length) == STURDY_OK && std::string{buffer}.find("\"text\"") != std::string::npos && std::string{buffer}.find("Shouts.") != std::string::npos, "its signature reads back");
+        check(sturdy_script_host_function_signature("nobody", buffer, sizeof(buffer), &length) == STURDY_ERROR_NOT_AVAILABLE, "an unknown name has no signature");
+
+        const char *hit = "{\"params\":[{\"name\":\"target\",\"type\":\"string\"},{\"name\":\"amount\",\"type\":\"int\"}]}";
+        check(sturdy_script_declare_signal("entity.hit", hit) == STURDY_OK && sturdy_script_declare_signal("entity.hit", hit) == STURDY_ERROR_INVALID_ARGUMENT, "declare a signal, once");
+        uint32_t signal_count = 0;
+        check(sturdy_script_signal_count(&signal_count) == STURDY_OK && signal_count == 1 && sturdy_script_signal_name(0, buffer, sizeof(buffer), &length) == STURDY_OK && std::string{buffer} == "entity.hit", "the signal is listed");
+        check(sturdy_script_signal_signature("entity.hit", buffer, sizeof(buffer), &length) == STURDY_OK && std::string{buffer}.find("amount") != std::string::npos, "its signature reads back");
+        check(sturdy_script_signal_name(1, buffer, sizeof(buffer), &length) == STURDY_ERROR_OUT_OF_RANGE, "an index past the end is out of range");
+    }
     SturdyAsyncOp op{0};
     check(sturdy_script_call_host_function("shout", bytes_of("hey"), 3, &op) == STURDY_OK && status(op) == STURDY_OP_OK && str(op) == "HEY", "call a host function");
     (void)sturdy_op_release(op);
@@ -332,12 +386,53 @@ int main() {
         check(sturdy_module_request_load(engine, &native_module) == STURDY_OK, "load it into the game");
         engine_object.update(0.016);
         check(logged("native:c1 start"), "the native script started");
+        // One loaded script, many entities: attach, update, refusal, and the entity carrying over the reload below.
+        const SFT::Ecs::Entity goblin = engine_object.ecs_world().spawn(EntityMarker{});
+        const SturdyEntity goblin_abi{goblin.index, goblin.generation};
+        const char *goblin_args = "sword";
+        check(sturdy_script_attach(engine, "native", goblin_abi, bytes_of(goblin_args), std::strlen(goblin_args)) == STURDY_OK, "attach an entity to a native script");
+        check(logged("native:c1 attach " + std::to_string(goblin.index) + " args=sword"), "the script's attach callback saw it");
+        check(sturdy_script_attach(engine, "native", goblin_abi, nullptr, 0) == STURDY_ERROR_NOT_AVAILABLE, "attaching twice is refused");
+        const SFT::Ecs::Entity other = engine_object.ecs_world().spawn(EntityMarker{});
+        const char *refuse = "refuse";
+        check(sturdy_script_attach(engine, "native", SturdyEntity{other.index, other.generation}, bytes_of(refuse), std::strlen(refuse)) == STURDY_ERROR_NOT_AVAILABLE &&
+                  std::string{sturdy_last_error_message()}.find("refuses") != std::string::npos, "a script can refuse an entity and says why");
+        check(sturdy_script_attach(engine, "native", SturdyEntity{999999, 1}, nullptr, 0) == STURDY_ERROR_ENTITY_NOT_ALIVE, "a dead entity is refused");
+        check(sturdy_script_attach(engine, "ghost", goblin_abi, nullptr, 0) == STURDY_ERROR_NOT_AVAILABLE, "an unknown script is refused");
+        uint32_t attached_count = 0;
+        SturdyEntity attached_entity{};
+        check(sturdy_script_attached_count(engine, "native", &attached_count) == STURDY_OK && attached_count == 1 &&
+                  sturdy_script_attached_entity(engine, "native", 0, &attached_entity) == STURDY_OK && attached_entity.index == goblin.index &&
+                  sturdy_script_attached_entity(engine, "native", 1, &attached_entity) == STURDY_ERROR_OUT_OF_RANGE, "the attached entities can be listed");
+        g_log.clear();
+        engine_object.update(0.016);
+        check(logged("native:c1 entity " + std::to_string(goblin.index)), "update_entity ran for it");
+
+        // A declared signal reaches subscribers, and a payload that does not match it is refused with a reason.
+        check(sturdy_script_subscribe(engine, "native", "entity.hit") == STURDY_OK, "subscribe the native script to the signal");
+        const uint8_t good_payload[] = {0xF0, 0x53, 0x56, 0x01, 0x08, 2, 0, 0, 0, 6, 0, 0, 0, 't', 'a', 'r', 'g', 'e', 't', 5, 1, 0, 0, 0, 'x', 6, 0, 0, 0, 'a', 'm', 'o', 'u', 'n', 't', 3, 5, 0, 0, 0, 0, 0, 0, 0};
+        receivers = 0;
+        check(sturdy_script_emit_signal(engine, "", "entity.hit", good_payload, sizeof(good_payload), &receivers) == STURDY_OK && receivers == 1, "emit a valid payload");
+        const uint8_t wrong_payload[] = {0xF0, 0x53, 0x56, 0x01, 0x08, 0, 0, 0, 0};
+        check(sturdy_script_emit_signal(engine, "", "entity.hit", wrong_payload, sizeof(wrong_payload), &receivers) == STURDY_ERROR_INVALID_ARGUMENT &&
+                  std::string{sturdy_last_error_message()}.find("missing argument") != std::string::npos, "a payload missing a parameter is refused, naming it");
+        check(sturdy_script_emit_signal(engine, "", "never.declared", good_payload, sizeof(good_payload), &receivers) == STURDY_ERROR_INVALID_ARGUMENT, "an undeclared signal is refused");
+        g_log.clear();
+        engine_object.update(0.016);
+        check(logged("native got entity.hit=" + std::string(reinterpret_cast<const char *>(good_payload), sizeof(good_payload)) + " from ''"), "the subscriber received the checked payload");
+
         auto *replacement = new Instance;
         replacement->tag = "native";
         replacement->version = "c2";
         const SturdyScriptInstance replacement_table = make_instance(replacement);
         check(sturdy_script_reload_native(engine, "native", &replacement_table) == STURDY_OK, "reload it with another instance");
         engine_object.update(0.016);
+        check(logged("native:c1 detach " + std::to_string(goblin.index)) && logged("native:c2 attach " + std::to_string(goblin.index) + " args=sword"),
+              "the entity moved to the replacement with its arguments");
+        check(sturdy_script_detach(engine, "native", goblin_abi) == STURDY_OK && sturdy_script_detach(engine, "native", goblin_abi) == STURDY_ERROR_NOT_AVAILABLE, "detach, once");
+        check(sturdy_script_attach(engine, "native", goblin_abi, nullptr, 0) == STURDY_OK, "attach again");
+        uint32_t detached = 0;
+        check(sturdy_script_detach_all(engine, goblin_abi, &detached) == STURDY_OK && detached == 1, "detach_all reports how many scripts it was attached to");
         check(logged("native:c2 start") && sturdy_script_info(engine, "native", &op) == STURDY_OK && field(op, "language") == "native", "the replacement runs");
         (void)sturdy_op_release(op);
 

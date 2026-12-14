@@ -32,6 +32,13 @@ namespace SFT::ScriptLanguages::Support {
         Engine::Engine *engine = nullptr;
     };
 
+    /// How an entity reaches an interpreted script: one 64-bit integer, `index | generation << 32` (a Lua integer, a Python int, a JavaScript BigInt-free Number
+    /// would lose bits, so JavaScript gets it as a string of decimal digits). Zero is never a live entity.
+    [[nodiscard]] inline std::uint64_t pack_entity(Ecs::Entity entity) noexcept { return static_cast<std::uint64_t>(entity.index) | (static_cast<std::uint64_t>(entity.generation) << 32); }
+    [[nodiscard]] inline Ecs::Entity unpack_entity(std::uint64_t packed) noexcept {
+        return Ecs::Entity{.index = static_cast<std::uint32_t>(packed & 0xFFFFFFFFu), .generation = static_cast<std::uint32_t>(packed >> 32)};
+    }
+
     /// `host.log(level, text)`: level is "trace", "debug", "info", "warn" or "error" (anything else is info).
     inline void log(const Context &context, std::string_view level, const std::string &text) {
         if (level == "error") Foundation::log_error("[script {}] {}", context.name, text);

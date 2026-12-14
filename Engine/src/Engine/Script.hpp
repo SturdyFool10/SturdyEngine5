@@ -21,6 +21,8 @@
 #include <Engine/CompositeGameLogic.hpp>
 #include <Engine/GameLogic.hpp>
 
+#include <Ecs/Entity.hpp>
+
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -115,6 +117,35 @@ namespace SFT::Engine {
 
         /// A message sent to this script or published on a topic it subscribed to. Delivered at the update boundary, in send order.
         virtual void on_message(const ScriptMessage &message) { (void)message; }
+
+        // ---- per-entity use ----
+        // A script can also be a *behaviour*: one loaded script, many entities. `ScriptHost::attach` hands the script an entity (and the arguments the caller
+        // chose); from then on `update_entity` runs for it every update, until `detach`, until the entity dies (the host notices and detaches it), or until the
+        // script is unloaded. The script keeps whatever per-entity state it needs, keyed by the entity. A script that never overrides these simply does not
+        // support entities: `attach` fails with a message saying so.
+
+        /// An entity was attached. Return an error to refuse it (nothing is attached then). `args` is whatever the caller passed to `ScriptHost::attach`
+        /// (often an encoded `Foundation::Value`). After a hot reload the host attaches every entity again, with the same `args`, before `start` returns
+        /// control to the game, so per-entity state that must survive a reload belongs in `save_state`.
+        [[nodiscard]] virtual ScriptValue<void> attach(Engine &engine, Ecs::Entity entity, std::span<const std::byte> args) {
+            (void)engine;
+            (void)entity;
+            (void)args;
+            return std::unexpected(GameLogicError{UString{"this script does not support entities (it does not override attach)"}});
+        }
+
+        /// The entity is no longer attached (detached on request, destroyed, or the script is being unloaded). The entity may already be dead.
+        virtual void detach(Engine &engine, Ecs::Entity entity) noexcept {
+            (void)engine;
+            (void)entity;
+        }
+
+        /// Runs once per update for every attached entity, after `update`, at the update boundary (the world is free to touch).
+        virtual void update_entity(Engine &engine, Ecs::Entity entity, const ScriptTick &tick) {
+            (void)engine;
+            (void)entity;
+            (void)tick;
+        }
     };
 
     /// Turns source into a running script: the seam an application uses to bring an interpreter (QuickJS, V8, Lua, ...) into the engine.
@@ -132,6 +163,22 @@ namespace SFT::Engine {
     /// A function the host application exposes to every script, by name, over byte strings. How a script reaches it is the adapter's business
     /// (Lua `host.call("name", ...)`, a JS `sturdy.call`); the engine only provides the registry.
     using ScriptHostFunction = std::function<ScriptValue<ScriptBytes>(std::span<const std::byte> args)>;
+
+    /// One parameter of a described function or signal. `type` is one of: any, nil, bool, int, float, number (int or float), string, bytes, array, map.
+    struct ScriptParam {
+        std::string name;
+        std::string type = "any";
+        std::string doc;
+    };
+
+    /// What a host function takes and returns, or what a signal carries, as data: so an editor, a script or another language can list and check it. Arguments
+    /// and payloads are `Foundation::Value` maps keyed by parameter name (see `Engine/ScriptPayload.hpp`, which validates against it).
+    struct ScriptSignature {
+        std::string doc;
+        std::vector<ScriptParam> params;
+        /// What the function returns (same vocabulary as `ScriptParam::type`); unused for a signal.
+        std::string returns = "any";
+    };
 
     /// Process-wide registries: language adapters and host functions. Registered before the engine exists (the usual case: the application sets
     /// them up, then starts the runtime) or while it runs.
@@ -154,8 +201,22 @@ namespace SFT::Engine {
         [[nodiscard]] ScriptValue<ScriptBytes> call_function(std::string_view name, std::span<const std::byte> args) const;
         [[nodiscard]] std::vector<std::string> function_names() const;
 
+        /// Attaches a signature to a registered function (replacing any earlier one). False when no such function is registered.
+        bool describe_function(std::string_view name, ScriptSignature signature);
+        /// The function's signature, when one was given.
+        [[nodiscard]] std::optional<ScriptSignature> function_signature(std::string_view name) const;
+
+        /// Declares a signal: a named event with a payload shape, published to the scripts that subscribed to its name (see `emit_signal` in
+        /// `Engine/ScriptPayload.hpp`, which checks the payload). False when the name is taken.
+        bool declare_signal(std::string name, ScriptSignature signature);
+        bool remove_signal(std::string_view name);
+        [[nodiscard]] std::optional<ScriptSignature> signal_signature(std::string_view name) const;
+        [[nodiscard]] std::vector<std::string> signal_names() const;
+
       private:
         mutable std::mutex mutex_;
+        std::map<std::string, ScriptSignature, std::less<>> signatures_;
+        std::map<std::string, ScriptSignature, std::less<>> signals_;
         std::map<std::string, std::shared_ptr<ScriptLanguage>, std::less<>> languages_;
         std::map<std::string, std::shared_ptr<ScriptHostFunction>, std::less<>> functions_;
     };
@@ -190,6 +251,18 @@ namespace SFT::Engine {
         /// Calls `function` of `script` now. Takes the script lock, so it is safe from any thread (it waits while another script callback runs)
         /// and from inside a script callback.
         [[nodiscard]] ScriptValue<ScriptBytes> call(std::string_view script, std::string_view function, std::span<const std::byte> args);
+
+        /// Attaches `entity` to `script` (see `ScriptInstance::attach`): the script now runs for it every update. Attaching an entity that is already attached to
+        /// that script is an error. Fails when the script is unknown or unhealthy, the entity is not alive, or the script refuses it.
+        [[nodiscard]] ScriptValue<void> attach(Engine &engine, std::string_view script, Ecs::Entity entity, std::span<const std::byte> args = {});
+        /// Detaches `entity` from `script`. False when it was not attached.
+        bool detach(Engine &engine, std::string_view script, Ecs::Entity entity);
+        /// Detaches `entity` from every script (what a game does just before destroying it, if it wants the scripts told first). Returns how many it was attached to.
+        std::size_t detach_all(Engine &engine, Ecs::Entity entity);
+        /// The entities attached to `script`, in the order they were attached.
+        [[nodiscard]] std::vector<Ecs::Entity> attached(std::string_view script) const;
+        /// The scripts `entity` is attached to, in start order.
+        [[nodiscard]] std::vector<std::string> scripts_of(Ecs::Entity entity) const;
 
         /// Queues a message for `to`, delivered at the next update boundary. False when no such script is loaded.
         bool send(std::string from, std::string to, std::string topic, ScriptBytes payload);

@@ -9,7 +9,7 @@ using System.Runtime.InteropServices;
 
 namespace Sturdy
 {
-    public static class AbiVersion { public const uint Major = 0; public const uint Minor = 56; }
+    public static class AbiVersion { public const uint Major = 0; public const uint Minor = 58; }
 
     /// Matches `RHI::AccelerationStructureCopyMode`.
     public enum SturdyAccelerationStructureCopyMode : int
@@ -471,6 +471,16 @@ namespace Sturdy
         STURDY_EDIT_DELETION = 2,
     }
 
+    /// What the eyes are doing.
+    public enum SturdyEyeState : int
+    {
+        STURDY_EYE_STATE_LOST = 0,
+        STURDY_EYE_STATE_BLINK = 1,
+        STURDY_EYE_STATE_FIXATION = 2,
+        STURDY_EYE_STATE_SACCADE = 3,
+        STURDY_EYE_STATE_PURSUIT = 4,
+    }
+
     /// Where the four face buttons put their labels: the bottom one is A on Xbox, Cross on PlayStation, B on Nintendo.
     public enum SturdyFaceLayout : int
     {
@@ -773,6 +783,27 @@ namespace Sturdy
     {
         STURDY_GAMEPAD_TRIGGER_LEFT = 0,
         STURDY_GAMEPAD_TRIGGER_RIGHT = 1,
+    }
+
+    /// What produced a gaze sample.
+    public enum SturdyGazeSource : int
+    {
+        STURDY_GAZE_SOURCE_NONE = 0,
+        STURDY_GAZE_SOURCE_SIMULATED = 1,
+        STURDY_GAZE_SOURCE_DISPLAY = 2,
+        STURDY_GAZE_SOURCE_HEADSET_OPENXR = 3,
+        STURDY_GAZE_SOURCE_HEADSET_VENDOR = 4,
+        STURDY_GAZE_SOURCE_HEAD_FORWARD = 5,
+        STURDY_GAZE_SOURCE_EXTERNAL = 6,
+    }
+
+    /// The coordinate frame a sample's rays are in.
+    public enum SturdyGazeSpace : int
+    {
+        STURDY_GAZE_SPACE_SCREEN = 0,
+        STURDY_GAZE_SPACE_HEAD = 1,
+        STURDY_GAZE_SPACE_TRACKING = 2,
+        STURDY_GAZE_SPACE_WORLD = 3,
     }
 
     public enum SturdyGestureKind : int
@@ -1237,6 +1268,18 @@ namespace Sturdy
     {
         STURDY_PLUGIN_SHADOW_COPY = 1,
         STURDY_PLUGIN_LOAD_FLAGS_FORCE_32 = 2147483647,
+    }
+
+    /// Which fact `sturdy_plugin_manifest_field` reads.
+    public enum SturdyPluginManifestField : int
+    {
+        STURDY_PLUGIN_MANIFEST_NAME = 0,
+        STURDY_PLUGIN_MANIFEST_LANGUAGE = 1,
+        STURDY_PLUGIN_MANIFEST_VERSION = 2,
+        STURDY_PLUGIN_MANIFEST_DESCRIPTION = 3,
+        STURDY_PLUGIN_MANIFEST_LIBRARY = 4,
+        STURDY_PLUGIN_MANIFEST_REQUIRES = 5,
+        STURDY_PLUGIN_MANIFEST_FIELD_FORCE_32 = 2147483647,
     }
 
     /// Why the engine is calling a plugin's entry point.
@@ -3553,6 +3596,55 @@ namespace Sturdy
         public byte* pattern;
     }
 
+    /// One ring of a foveation profile: out to `radius_deg` from the gaze, fragments are `1 < < log2_width` by `1 < < log2_height` pixels.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyFoveationRing
+    {
+        public float radius_deg;
+        public byte log2_width;
+        public byte log2_height;
+        public fixed byte reserved[2];
+    }
+
+    /// A foveation profile. Fill with `sturdy_foveation_config_init` first.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyFoveationConfig
+    {
+        public uint struct_size;
+        public SturdyFoveationRing rings_0;
+        public SturdyFoveationRing rings_1;
+        public SturdyFoveationRing rings_2;
+        public SturdyFoveationRing periphery;
+        public byte max_log2;
+        public fixed byte reserved[3];
+        public float tracking_error_deg;
+        public float latency_ms;
+        public float saccade_scale;
+        public float fallback_scale;
+    }
+
+    /// How a view maps directions to pixels: the tangents of its four edge angles (signed like OpenXR's: `tan_left` and `tan_down` are negative for a centred view) and its size. A flat display seen from a distance is the same thing with `tan_right = half_width / distance`.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyViewOptics
+    {
+        public uint struct_size;
+        public float tan_left;
+        public float tan_right;
+        public float tan_up;
+        public float tan_down;
+        public uint width_px;
+        public uint height_px;
+    }
+
+    /// One display of a headset (an eye) a foveation map is wanted for.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyFoveationTarget
+    {
+        public uint struct_size;
+        public SturdyViewOptics optics;
+        public fixed float space_to_view[16];
+    }
+
     /// Borrowed reference to the render-frame parameters being built for the current frame.
     ///
     /// Same scope and reuse rules as `SturdyEngine`. Valid only inside `request_render_frame`.
@@ -3787,6 +3879,56 @@ namespace Sturdy
         public float vibration;
         public float vibration_hz;
         public byte past_break;
+    }
+
+    /// One eye's ray, or the combined (cyclopean) gaze.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyGazeEye
+    {
+        public fixed float origin[3];
+        public fixed float direction[3];
+        public float openness;
+        public float pupil_diameter_mm;
+        public byte valid;
+        public fixed byte reserved[3];
+    }
+
+    /// One gaze measurement. Initialise with `sturdy_gaze_sample_init`.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyGazeSample
+    {
+        public uint struct_size;
+        public SturdyGazeSource source;
+        public SturdyGazeSpace space;
+        public uint display_id;
+        public long timestamp_ns;
+        public SturdyGazeEye left;
+        public SturdyGazeEye right;
+        public SturdyGazeEye combined;
+        public fixed float screen_point[2];
+        public float convergence_distance_m;
+        public float confidence;
+        public byte valid;
+        public byte has_screen_point;
+        public byte blink;
+        public byte reserved;
+    }
+
+    /// The gaze as the service last resolved it. Initialise with `struct_size`.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyGazeState
+    {
+        public uint struct_size;
+        public SturdyEyeState eye_state;
+        public SturdyGazeSample sample;
+        public long sample_time_ns;
+        public long age_ns;
+        public ulong sequence;
+        public float angular_velocity_dps;
+        public float fixation_duration_s;
+        public fixed float direction_rate[3];
+        public byte available;
+        public fixed byte reserved[3];
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -4325,6 +4467,9 @@ namespace Sturdy
         public delegate* unmanaged[Cdecl]<void*, byte*, byte*, ulong, SturdyBytesSink*, SturdyBytesSink*, byte> call;
         public delegate* unmanaged[Cdecl]<void*, SturdyScriptMessage*, void> on_message;
         public delegate* unmanaged[Cdecl]<void*, void> destroy;
+        public delegate* unmanaged[Cdecl]<SturdyEngine, SturdyEntity, byte*, ulong, void*, SturdyBytesSink*, byte> attach;
+        public delegate* unmanaged[Cdecl]<SturdyEngine, SturdyEntity, void*, void> detach;
+        public delegate* unmanaged[Cdecl]<SturdyEngine, SturdyEntity, SturdyScriptTick*, void*, void> update_entity;
     }
 
     /// A script built from callbacks directly (no language adapter): the way compiled languages write scripts.
@@ -8596,6 +8741,18 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_file_write_at(SturdyAsyncObject file, ulong offset, byte* data, ulong size, SturdyAsyncOp* out_op);
 
+        /// Builds the per-tile shading-rate map of a view for a gaze. Each output byte is `(log2_width < < 2) | log2_height` for one tile, row-major with the top row first. `gaze_direction` is three floats in the view's own space (see `sturdy_gaze_direction_in_view`), or null for "no usable gaze" (a fixed profile centred on the view). `out_tiles_x`, `out_tiles_y` and `out_relative_cost` (mean of 1 / fragment area; 1 is full rate everywhere) are always written when not null; `out_texels` (capacity `texel_capacity` bytes, may be null to only query the size) receives the map, and `STURDY_ERROR_BUFFER_TOO_SMALL` says it did not fit.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_foveation_build_rate_map(SturdyViewOptics* optics, uint tile_width_px, uint tile_height_px, float* gaze_direction, SturdyEyeState eye_state, float angular_velocity_dps, SturdyFoveationConfig* config, byte* out_texels, ulong texel_capacity, uint* out_tiles_x, uint* out_tiles_y, float* out_relative_cost);
+
+        /// Fills `config` with `struct_size` and the engine's defaults (three rings at 6, 18 and 35 degrees, up to 4x4 in the periphery).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_foveation_config_init(SturdyFoveationConfig* config);
+
+        /// Builds the foveation maps for every display of a headset from one gaze sample, projecting the gaze into each display separately through that display's own optics (an eye whose field of view is clipped on the nose side centres its fine region where the gaze lands in its own image). When `layered_rate_images` is false (the device has one shading-rate image for both eyes of a multiview pass) the maps are merged, finest rate winning, and `out_map_count` is 1. Maps are written back to back into `out_texels`, each `ceil(width_px / tile_width_px) * ceil(height_px / tile_height_px)` bytes in target order (the merged map is one such block for the first target). `fallback_distance_m` is the fixation distance assumed when the sample reports none (zero or less: direction only, which is right for an OpenXR eye gaze pose). A sample with no usable ray (invalid, or screen-space) gives each display the fixed profile centred on its view. `out_texels` may be null to only query `out_map_count` and `out_total_texels`; `STURDY_ERROR_BUFFER_TOO_SMALL` says it did not fit.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_foveation_plan_views(SturdyFoveationTarget* targets, uint target_count, SturdyGazeSample* sample, SturdyEyeState eye_state, float angular_velocity_dps, SturdyFoveationConfig* config, uint tile_width_px, uint tile_height_px, byte layered_rate_images, float fallback_distance_m, byte* out_texels, ulong texel_capacity, uint* out_map_count, ulong* out_total_texels);
+
         /// Points the camera at a world-space target, keeping `+Y` as up.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_frame_camera_look_at(SturdyFrame frame, float x, float y, float z);
@@ -8984,6 +9141,30 @@ namespace Sturdy
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_gamepad_trigger_sample(SturdyGamepadTriggerEffect* effect, float pull, float time_seconds, SturdyGamepadTriggerSample* out_sample);
+
+        /// A sample's gaze direction as seen from one view (an eye's, a camera's): the point the eyes converge on, expressed in that view's space. `space_to_view` is 16 floats, column-major, taking the sample's space to the view's; `fallback_distance_m` is used when the sample reports no convergence distance (2 is a good default). `out_direction` is three floats (a unit vector; (0, 0, -1) for an invalid sample).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gaze_direction_in_view(SturdyGazeSample* sample, float* space_to_view, float fallback_distance_m, float* out_direction);
+
+        /// Looks for Tobii's Stream Engine runtime and, if it is installed, registers the eye tracker on the flat display as the engine's display gaze source (below a headset's tracker, above one a host feeds in). The engine neither bundles nor links Tobii's SDK: the library is opened at run time, so a machine without it is an ordinary result, not an error. `library_path` names the library (null or empty tries `STURDY_TOBII_LIBRARY`, then the usual names); `display_id` is the display the tracker is mounted to (`SturdyGazeSample::display_id`); `field_of_use` is 1 for interactive use (2, analytical, needs a Tobii licence). `out_enabled` (may be null) tells whether a provider was registered; the reason it was not is written to the engine log.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gaze_enable_tobii(byte* library_path, uint display_id, int field_of_use, byte* out_enabled);
+
+        /// The current gaze. Fails with `STURDY_ERROR_UNSUPPORTED_STRUCT_SIZE` when `out_state->struct_size` is smaller than this engine's struct.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gaze_get_state(SturdyGazeState* out_state);
+
+        /// Fills `sample` with `struct_size` and neutral defaults (looking straight ahead, full confidence, nothing valid).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gaze_sample_init(SturdyGazeSample* sample);
+
+        /// Feeds a measurement from a tracker the host owns; every consumer of gaze (including foveation) then sees it, ranked below the engine's own headset and display trackers and above a simulation. The measurement is smoothed and classified like any other.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gaze_submit(SturdyGazeSample* sample);
+
+        /// A sample's combined ray in world space. `space_to_world` is 16 floats, column-major: the rig pose for a tracking-space sample, the head pose for a head-space one (ignored for a world-space one). `out_origin` and `out_direction` are three floats each; `out_ok` is false for a screen-space or invalid sample.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gaze_to_world(SturdyGazeSample* sample, float* space_to_world, float* out_origin, float* out_direction, byte* out_ok);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern void sturdy_gesture_config_init(SturdyGestureConfig* config);
@@ -10157,6 +10338,14 @@ namespace Sturdy
         /// Opens a plugin library and runs its entry point with `STURDY_PLUGIN_LOAD`, collecting its modules (nothing is started).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_plugin_load(SturdyPluginLoadDesc* desc, SturdyPlugin* out_plugin);
+
+        /// Loads a plugin described by a manifest file (a small JSON file: name, language, the library to open per platform, the C ABI it was built against, whether to shadow-copy it). The library is chosen for this platform (` <os >- <arch >`, then ` <os >`, then `default`; paths are relative to the manifest's folder), the ABI requirement is checked before the library is opened, and the load then proceeds exactly as `sturdy_plugin_load` (the manifest's `shadow_copy` becomes `STURDY_PLUGIN_SHADOW_COPY`). The format is documented in `Engine/src/Engine/PluginManifest.hpp`.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_plugin_load_manifest(byte* manifest_path, SturdyPlugin previous, SturdyPlugin* out_plugin);
+
+        /// Reads one fact from a manifest without loading anything. See the string-output convention above.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_plugin_manifest_field(byte* manifest_path, SturdyPluginManifestField field, byte* buffer, ulong capacity, ulong* out_length);
 
         /// How many modules the plugin added.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -11531,6 +11720,17 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_screen_space_gi_settings_init(SturdyScreenSpaceGiSettings* settings);
 
+        /// Attaches `entity` to the script `name`: the script now runs for it every update (its `update_entity` callback), until `sturdy_script_detach`, until the entity is destroyed (the engine notices and detaches it), or until the script is unloaded. One loaded script, many entities: this is how "this goblin runs this behaviour" is expressed. `args` (may be null with `args_size` 0) is handed to the script's `attach` callback and kept, so a hot reload can attach the entity to the new version with the same bytes; an encoded `Value` is the usual choice (see Foundation/Value.hpp).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_script_attach(SturdyEngine engine, byte* name, SturdyEntity entity, byte* args, ulong args_size);
+
+        /// How many entities are attached to the script `name`, and entity `index` of them (in the order they were attached).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_script_attached_count(SturdyEngine engine, byte* name, uint* out_count);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_script_attached_entity(SturdyEngine engine, byte* name, uint index, SturdyEntity* out_entity);
+
         /// Calls a function of a script now (taking the script lock, so it is safe from any thread). Returns a finished op: bytes on success, a failure otherwise (an unknown script or function, or the script's own error).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_script_call(SturdyEngine engine, byte* script, byte* function, byte* args, ulong args_size, SturdyAsyncOp* out_op);
@@ -11542,6 +11742,36 @@ namespace Sturdy
         /// How many scripts are loaded, and the name of script `index` (start order, string-output convention).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_script_count(SturdyEngine engine, uint* out_count);
+
+        /// Declares a signal: a named event with a payload shape (the same signature JSON; `returns` is ignored). Scripts subscribe to its name with `sturdy_script_subscribe` and are sent payloads by `sturdy_script_emit_signal`, which checks them. `STURDY_ERROR_INVALID_ARGUMENT` when the name is taken or the JSON is malformed.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_script_declare_signal(byte* name, byte* signature_json);
+
+        /// Describes a registered host function as data, so an editor, a script or another language can list what it can call and the engine can check calls. `signature_json` is `{"doc": "...", "params": [{"name": "amount", "type": "int", "doc": "..."}], "returns": "map"}`; types are `any`, `nil`, `bool`, `int`, `float`, `number` (int or float), `string`, `bytes`, `array`, `map`. Arguments are then a `Value` map keyed by parameter name (see Foundation/Value.hpp). The description replaces an earlier one and does not by itself make calls checked: it is information (a function registered with the C++ `add_described_function` is checked). `STURDY_ERROR_NOT_AVAILABLE` when no function of that name is registered; `STURDY_ERROR_INVALID_ARGUMENT` for malformed JSON.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_script_describe_host_function(byte* name, byte* signature_json);
+
+        /// Detaches `entity` from the script `name` (the script's `detach` callback runs). `STURDY_ERROR_NOT_AVAILABLE` when it was not attached.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_script_detach(SturdyEngine engine, byte* name, SturdyEntity entity);
+
+        /// Detaches `entity` from every script it is attached to (a game does this just before destroying it if it wants its scripts told first). `out_count` receives how many there were; it may be null.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_script_detach_all(SturdyEngine engine, SturdyEntity entity, uint* out_count);
+
+        /// Sends `payload` (an encoded `Value`, normally a map) to every script subscribed to the declared signal `name`, after checking it against the signal's signature. Messages are delivered at the next update boundary like `sturdy_script_publish`. `out_receivers` (may be null) receives how many scripts will get it. `STURDY_ERROR_INVALID_ARGUMENT` when the signal is not declared or the payload does not match; the reason is in the error message.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_script_emit_signal(SturdyEngine engine, byte* from, byte* name, byte* payload, ulong payload_size, uint* out_receivers);
+
+        /// How many host functions are registered, the name of function `index` (alphabetical, string-output convention), and one's signature JSON (`{}` when it has none; `STURDY_ERROR_NOT_AVAILABLE` for an unknown name).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_script_host_function_count(uint* out_count);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_script_host_function_name(uint index, byte* buffer, ulong capacity, ulong* out_length);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_script_host_function_signature(byte* name, byte* buffer, ulong capacity, ulong* out_length);
 
         /// A script's details as a finished op's fields: `language`, `path`, `generation` (1 + reloads), `healthy` ("1"/"0") and `failure`. `STURDY_ERROR_NOT_AVAILABLE` for an unknown script.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -11596,9 +11826,21 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_script_reload_native(SturdyEngine engine, byte* name, SturdyScriptInstance* instance);
 
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_script_remove_signal(byte* name);
+
         /// Queues a message for `to` (delivered at the next update boundary). `from` null: the host application. `STURDY_ERROR_NOT_AVAILABLE` when no such script is loaded.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_script_send(SturdyEngine engine, byte* from, byte* to, byte* topic, byte* payload, ulong size);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_script_signal_count(uint* out_count);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_script_signal_name(uint index, byte* buffer, ulong capacity, ulong* out_length);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_script_signal_signature(byte* name, byte* buffer, ulong capacity, ulong* out_length);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_script_subscribe(SturdyEngine engine, byte* script, byte* topic);
@@ -12356,6 +12598,14 @@ namespace Sturdy
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_ui_tree_target(SturdyEngine engine, SturdyEntity entity, SturdyUiTreeTarget* out_target);
+
+        /// Optics of a flat display seen straight on. All lengths in millimetres.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_view_optics_from_display(float width_mm, float height_mm, float viewing_distance_mm, uint width_px, uint height_px, SturdyViewOptics* out_optics);
+
+        /// Optics of an HMD eye from OpenXR's field-of-view angles (radians) and the render-target size.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_view_optics_from_fov(float angle_left, float angle_right, float angle_up, float angle_down, uint width_px, uint height_px, SturdyViewOptics* out_optics);
 
         /// Puts the effect on one voice (the handle is consumed): it processes that voice alone, before it is placed in the mix, on the voice's own channels. It starts with the next block. Use `sturdy_audio_effect_create` / `_create_custom` / `sturdy_audio_graph_as_effect` to make one.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]

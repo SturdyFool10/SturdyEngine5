@@ -9,6 +9,7 @@
 /// plugin's own. That costs one indirection per call and buys the one thing needed for safe unloading: the `destroy` trampoline knows
 /// when the plugin's code can no longer be running.
 
+#include <Engine/PluginManifest.hpp>
 #include <Foundation/DynamicLibrary.hpp>
 #include <Foundation/Foundation.hpp>
 
@@ -370,6 +371,76 @@ SturdyResult STURDY_ABI_CALL sturdy_plugin_load(const SturdyPluginLoadDesc *desc
         }
         out_plugin->token = token;
         return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_plugin_load_manifest(const char *manifest_path, SturdyPlugin previous, SturdyPlugin *out_plugin) {
+    return guarded([&]() -> SturdyResult {
+        if (manifest_path == nullptr || manifest_path[0] == '\0' || out_plugin == nullptr) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "manifest_path and out_plugin must not be null or empty");
+        }
+        const auto manifest = SFT::Engine::read_plugin_manifest(std::filesystem::path{manifest_path});
+        if (!manifest) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, manifest.error().message);
+        }
+        if (const auto abi = SFT::Engine::check_plugin_abi(*manifest, STURDY_ABI_VERSION_MAJOR, STURDY_ABI_VERSION_MINOR); !abi) {
+            return set_error(STURDY_ERROR_NOT_AVAILABLE, abi.error().message);
+        }
+        const auto library = SFT::Engine::resolve_plugin_library(*manifest);
+        if (!library) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, library.error().message);
+        }
+        const std::string path = library->string();
+        SturdyPluginLoadDesc desc{};
+        desc.struct_size = static_cast<uint32_t>(sizeof(SturdyPluginLoadDesc));
+        desc.flags = manifest->shadow_copy ? STURDY_PLUGIN_SHADOW_COPY : 0u;
+        desc.path = path.c_str();
+        desc.previous = previous;
+        return sturdy_plugin_load(&desc, out_plugin);
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_plugin_manifest_field(const char *manifest_path, SturdyPluginManifestField field, char *buffer, size_t capacity,
+                                                          size_t *out_length) {
+    return guarded([&]() -> SturdyResult {
+        if (manifest_path == nullptr || manifest_path[0] == '\0') {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "manifest_path must not be null or empty");
+        }
+        const auto manifest = SFT::Engine::read_plugin_manifest(std::filesystem::path{manifest_path});
+        if (!manifest) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, manifest.error().message);
+        }
+        std::string text;
+        switch (field) {
+        case STURDY_PLUGIN_MANIFEST_NAME:
+            text = manifest->name;
+            break;
+        case STURDY_PLUGIN_MANIFEST_LANGUAGE:
+            text = manifest->language;
+            break;
+        case STURDY_PLUGIN_MANIFEST_VERSION:
+            text = manifest->version;
+            break;
+        case STURDY_PLUGIN_MANIFEST_DESCRIPTION:
+            text = manifest->description;
+            break;
+        case STURDY_PLUGIN_MANIFEST_LIBRARY: {
+            const auto library = SFT::Engine::resolve_plugin_library(*manifest);
+            if (!library) {
+                return set_error(STURDY_ERROR_INVALID_ARGUMENT, library.error().message);
+            }
+            text = library->string();
+            break;
+        }
+        case STURDY_PLUGIN_MANIFEST_REQUIRES:
+            for (const std::string &name : manifest->requires_modules) {
+                text += (text.empty() ? "" : "\n") + name;
+            }
+            break;
+        default:
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "unknown SturdyPluginManifestField");
+        }
+        return SFT::Ffi::copy_string_out(text, buffer, capacity, out_length);
     });
 }
 

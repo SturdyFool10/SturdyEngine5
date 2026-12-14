@@ -86,7 +86,42 @@ namespace SFT::Engine {
         if (it == functions_.end()) return false;
         removed = std::move(it->second);
         functions_.erase(it);
+        signatures_.erase(std::string{name});
         return true;
+    }
+    bool ScriptRegistry::describe_function(std::string_view name, ScriptSignature signature) {
+        const std::lock_guard lock{mutex_};
+        if (!functions_.contains(name)) return false;
+        signatures_[std::string{name}] = std::move(signature);
+        return true;
+    }
+    std::optional<ScriptSignature> ScriptRegistry::function_signature(std::string_view name) const {
+        const std::lock_guard lock{mutex_};
+        const auto it = signatures_.find(name);
+        return it == signatures_.end() ? std::nullopt : std::optional<ScriptSignature>{it->second};
+    }
+    bool ScriptRegistry::declare_signal(std::string name, ScriptSignature signature) {
+        if (name.empty()) return false;
+        const std::lock_guard lock{mutex_};
+        return signals_.emplace(std::move(name), std::move(signature)).second;
+    }
+    bool ScriptRegistry::remove_signal(std::string_view name) {
+        const std::lock_guard lock{mutex_};
+        const auto it = signals_.find(name);
+        if (it == signals_.end()) return false;
+        signals_.erase(it);
+        return true;
+    }
+    std::optional<ScriptSignature> ScriptRegistry::signal_signature(std::string_view name) const {
+        const std::lock_guard lock{mutex_};
+        const auto it = signals_.find(name);
+        return it == signals_.end() ? std::nullopt : std::optional<ScriptSignature>{it->second};
+    }
+    std::vector<std::string> ScriptRegistry::signal_names() const {
+        const std::lock_guard lock{mutex_};
+        std::vector<std::string> names;
+        for (const auto &[name, signature] : signals_) names.push_back(name);
+        return names;
     }
     ScriptValue<ScriptBytes> ScriptRegistry::call_function(std::string_view name, std::span<const std::byte> args) const {
         std::shared_ptr<ScriptHostFunction> function;
@@ -121,6 +156,12 @@ namespace SFT::Engine {
         std::string failure;
         std::unique_ptr<ScriptInstance> instance;
         std::set<std::string> topics;
+        /// An entity this script runs for, and the arguments it was attached with (kept so a reload can attach it again).
+        struct Attachment {
+            Ecs::Entity entity;
+            ScriptBytes args;
+        };
+        std::vector<Attachment> attachments;
     };
 
     struct ScriptHost::State {
@@ -137,6 +178,8 @@ namespace SFT::Engine {
         std::mutex queue_mutex;
         std::deque<Queued> queue;
         std::map<std::string, ScriptBytes> stash;
+        /// What a script was attached to when it was replaced, for the replacement to take over.
+        std::map<std::string, std::vector<Entry::Attachment>> attachment_stash;
         std::map<std::string, std::uint64_t> generations;
         Engine::UpdateHookId hook = 0;
         double elapsed = 0;
@@ -204,6 +247,69 @@ namespace SFT::Engine {
             }
         }
         return unexpected_error("no script named '" + std::string(script) + "'");
+    }
+
+    ScriptValue<void> ScriptHost::attach(Engine &engine, std::string_view script, Ecs::Entity entity, std::span<const std::byte> args) {
+        const std::lock_guard lock{state_->gil};
+        for (const auto &entry : state_->entries) {
+            if (entry->name != script) continue;
+            if (!entry->instance) break;
+            if (!entry->healthy) return unexpected_error("script '" + std::string(script) + "' is unhealthy (" + entry->failure + "); reload it first");
+            if (!engine.ecs_world().is_alive(entity)) return unexpected_error("cannot attach to script '" + std::string(script) + "': the entity is not alive");
+            for (const auto &existing : entry->attachments) {
+                if (existing.entity == entity) return unexpected_error("the entity is already attached to script '" + std::string(script) + "'");
+            }
+            ScriptValue<void> result;
+            if (!guarded(*entry, "attach", [&] { result = entry->instance->attach(engine, entity, args); })) {
+                return unexpected_error("script '" + std::string(script) + "' threw in attach: " + entry->failure);
+            }
+            if (!result) return result;
+            entry->attachments.push_back({entity, ScriptBytes(args.begin(), args.end())});
+            return {};
+        }
+        return unexpected_error("no script named '" + std::string(script) + "'");
+    }
+
+    bool ScriptHost::detach(Engine &engine, std::string_view script, Ecs::Entity entity) {
+        const std::lock_guard lock{state_->gil};
+        for (const auto &entry : state_->entries) {
+            if (entry->name != script) continue;
+            const auto it = std::find_if(entry->attachments.begin(), entry->attachments.end(), [&](const auto &a) { return a.entity == entity; });
+            if (it == entry->attachments.end()) return false;
+            entry->attachments.erase(it);
+            if (entry->instance) guarded(*entry, "detach", [&] { entry->instance->detach(engine, entity); });
+            return true;
+        }
+        return false;
+    }
+
+    std::size_t ScriptHost::detach_all(Engine &engine, Ecs::Entity entity) {
+        const std::lock_guard lock{state_->gil};
+        std::size_t count = 0;
+        const auto entries = state_->entries;
+        for (const auto &entry : entries) {
+            if (detach(engine, entry->name, entity)) ++count;
+        }
+        return count;
+    }
+
+    std::vector<Ecs::Entity> ScriptHost::attached(std::string_view script) const {
+        const std::lock_guard lock{state_->gil};
+        std::vector<Ecs::Entity> out;
+        for (const auto &entry : state_->entries) {
+            if (entry->name != script) continue;
+            for (const auto &a : entry->attachments) out.push_back(a.entity);
+        }
+        return out;
+    }
+
+    std::vector<std::string> ScriptHost::scripts_of(Ecs::Entity entity) const {
+        const std::lock_guard lock{state_->gil};
+        std::vector<std::string> out;
+        for (const auto &entry : state_->entries) {
+            if (std::any_of(entry->attachments.begin(), entry->attachments.end(), [&](const auto &a) { return a.entity == entity; })) out.push_back(entry->name);
+        }
+        return out;
     }
 
     bool ScriptHost::send(std::string from, std::string to, std::string topic, ScriptBytes payload) {
@@ -306,6 +412,7 @@ namespace SFT::Engine {
                 entry->generation = state.generations[meta_.name] + 1;
             } else {
                 state.stash.erase(meta_.name);
+                state.attachment_stash.erase(meta_.name);
             }
             state.generations[meta_.name] = entry->generation;
 
@@ -321,6 +428,21 @@ namespace SFT::Engine {
 
             entry_ = entry;
             state.entries.push_back(entry);
+            // The replaced version's entities carry over: attach them to this one (an entity that died meanwhile, or that the new version refuses, is dropped).
+            if (const auto stashed = state.attachment_stash.find(meta_.name); stashed != state.attachment_stash.end()) {
+                std::vector<ScriptHost::Entry::Attachment> carried = std::move(stashed->second);
+                state.attachment_stash.erase(stashed);
+                for (auto &attachment : carried) {
+                    if (!engine.ecs_world().is_alive(attachment.entity)) continue;
+                    ScriptValue<void> attached;
+                    if (guarded(*entry, "attach", [&] { attached = entry->instance->attach(engine, attachment.entity, attachment.args); }) && attached) {
+                        entry->attachments.push_back(std::move(attachment));
+                    } else {
+                        Foundation::log_warn("script '{}': entity {}:{} was not carried over the reload ({})", meta_.name, attachment.entity.index, attachment.entity.generation,
+                                             attached ? entry->failure : to_std(attached.error().message));
+                    }
+                }
+            }
             if (state.hook == 0) {
                 state.hook = engine.add_update_hook([host_ptr = &host, engine_ptr = &engine](f64 delta) { host_ptr->run_update(*engine_ptr, delta); });
             }
@@ -347,6 +469,13 @@ namespace SFT::Engine {
                     std::optional<ScriptBytes> saved;
                     guarded(*entry_, "save_state", [&] { saved = entry_->instance->save_state(); });
                     if (saved) host->state_->stash[meta_.name] = std::move(*saved);
+                    // The entities are told they are leaving, and remembered for a replacement (a reload) to take over.
+                    std::vector<ScriptHost::Entry::Attachment> leaving = std::move(entry_->attachments);
+                    entry_->attachments.clear();
+                    for (const auto &attachment : leaving) {
+                        guarded(*entry_, "detach", [&] { entry_->instance->detach(engine, attachment.entity); });
+                    }
+                    if (!leaving.empty()) host->state_->attachment_stash[meta_.name] = std::move(leaving);
                     guarded(*entry_, "stop", [&] { entry_->instance->stop(engine); });
                     entry_->instance.reset();
                 }
@@ -394,6 +523,25 @@ namespace SFT::Engine {
         for (const auto &entry : snapshot) {
             if (!entry->healthy || !entry->instance) continue;
             guarded(*entry, "update", [&] { entry->instance->update(engine, tick); });
+        }
+        for (const auto &entry : snapshot) {
+            if (!entry->healthy || !entry->instance || entry->attachments.empty()) continue;
+            // Entities destroyed since the last update are detached first, so a script never sees a dead one.
+            const Ecs::World &world = engine.ecs_world();
+            for (std::size_t i = 0; i < entry->attachments.size();) {
+                if (world.is_alive(entry->attachments[i].entity)) {
+                    ++i;
+                    continue;
+                }
+                const Ecs::Entity dead = entry->attachments[i].entity;
+                entry->attachments.erase(entry->attachments.begin() + static_cast<std::ptrdiff_t>(i));
+                guarded(*entry, "detach", [&] { entry->instance->detach(engine, dead); });
+            }
+            const std::vector<Entry::Attachment> live = entry->attachments; // scripts may attach/detach from inside update_entity
+            for (const auto &attachment : live) {
+                if (!entry->healthy) break;
+                guarded(*entry, "update_entity", [&] { entry->instance->update_entity(engine, attachment.entity, tick); });
+            }
         }
     }
 

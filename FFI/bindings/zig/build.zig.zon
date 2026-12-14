@@ -1,0 +1,7 @@
+.{
+    .name = .sturdy,
+    .version = "0.57.0",
+    .minimum_zig_version = "0.14.0",
+    .fingerprint = 0x13fa1368ec339c83,
+    .paths = .{ "build.zig", "build.zig.zon", "sturdy.zig", "check.zig" },
+}

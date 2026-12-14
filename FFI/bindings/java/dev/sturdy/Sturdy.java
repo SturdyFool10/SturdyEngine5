@@ -18,7 +18,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public final class Sturdy {
     public static final int ABI_MAJOR = 0;
-    public static final int ABI_MINOR = 56;
+    public static final int ABI_MINOR = 58;
 
     private Sturdy() {}
 
@@ -506,6 +506,16 @@ public final class Sturdy {
         public static final int STURDY_EDIT_DELETION = 2;
     }
 
+    /** What the eyes are doing. */
+    public static final class SturdyEyeState {
+        private SturdyEyeState() {}
+        public static final int STURDY_EYE_STATE_LOST = 0;
+        public static final int STURDY_EYE_STATE_BLINK = 1;
+        public static final int STURDY_EYE_STATE_FIXATION = 2;
+        public static final int STURDY_EYE_STATE_SACCADE = 3;
+        public static final int STURDY_EYE_STATE_PURSUIT = 4;
+    }
+
     /** Where the four face buttons put their labels: the bottom one is A on Xbox, Cross on PlayStation, B on Nintendo. */
     public static final class SturdyFaceLayout {
         private SturdyFaceLayout() {}
@@ -820,6 +830,27 @@ public final class Sturdy {
         private SturdyGamepadTriggerSide() {}
         public static final int STURDY_GAMEPAD_TRIGGER_LEFT = 0;
         public static final int STURDY_GAMEPAD_TRIGGER_RIGHT = 1;
+    }
+
+    /** What produced a gaze sample. */
+    public static final class SturdyGazeSource {
+        private SturdyGazeSource() {}
+        public static final int STURDY_GAZE_SOURCE_NONE = 0;
+        public static final int STURDY_GAZE_SOURCE_SIMULATED = 1;
+        public static final int STURDY_GAZE_SOURCE_DISPLAY = 2;
+        public static final int STURDY_GAZE_SOURCE_HEADSET_OPENXR = 3;
+        public static final int STURDY_GAZE_SOURCE_HEADSET_VENDOR = 4;
+        public static final int STURDY_GAZE_SOURCE_HEAD_FORWARD = 5;
+        public static final int STURDY_GAZE_SOURCE_EXTERNAL = 6;
+    }
+
+    /** The coordinate frame a sample's rays are in. */
+    public static final class SturdyGazeSpace {
+        private SturdyGazeSpace() {}
+        public static final int STURDY_GAZE_SPACE_SCREEN = 0;
+        public static final int STURDY_GAZE_SPACE_HEAD = 1;
+        public static final int STURDY_GAZE_SPACE_TRACKING = 2;
+        public static final int STURDY_GAZE_SPACE_WORLD = 3;
     }
 
     /** SturdyGestureKind */
@@ -1305,6 +1336,18 @@ public final class Sturdy {
         private SturdyPluginLoadFlags() {}
         public static final int STURDY_PLUGIN_SHADOW_COPY = 1;
         public static final int STURDY_PLUGIN_LOAD_FLAGS_FORCE_32 = 2147483647;
+    }
+
+    /** Which fact `sturdy_plugin_manifest_field` reads. */
+    public static final class SturdyPluginManifestField {
+        private SturdyPluginManifestField() {}
+        public static final int STURDY_PLUGIN_MANIFEST_NAME = 0;
+        public static final int STURDY_PLUGIN_MANIFEST_LANGUAGE = 1;
+        public static final int STURDY_PLUGIN_MANIFEST_VERSION = 2;
+        public static final int STURDY_PLUGIN_MANIFEST_DESCRIPTION = 3;
+        public static final int STURDY_PLUGIN_MANIFEST_LIBRARY = 4;
+        public static final int STURDY_PLUGIN_MANIFEST_REQUIRES = 5;
+        public static final int STURDY_PLUGIN_MANIFEST_FIELD_FORCE_32 = 2147483647;
     }
 
     /** Why the engine is calling a plugin's entry point. */
@@ -4146,6 +4189,68 @@ public final class Sturdy {
     public static final long OFFSET_SturdyFileFilter_pattern = 8L;
     public static final long SIZE_SturdyFileFilter = 16L;
 
+    /** One ring of a foveation profile: out to `radius_deg` from the gaze, fragments are `1 < < log2_width` by `1 < < log2_height` pixels. (size 8, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyFoveationRing = MemoryLayout.structLayout(
+            ValueLayout.JAVA_FLOAT.withName("radius_deg"),
+            ValueLayout.JAVA_BYTE.withName("log2_width"),
+            ValueLayout.JAVA_BYTE.withName("log2_height"),
+            MemoryLayout.sequenceLayout(2, ValueLayout.JAVA_BYTE).withName("reserved")).withName("SturdyFoveationRing");
+    public static final long OFFSET_SturdyFoveationRing_radius_deg = 0L;
+    public static final long OFFSET_SturdyFoveationRing_log2_width = 4L;
+    public static final long OFFSET_SturdyFoveationRing_log2_height = 5L;
+    public static final long OFFSET_SturdyFoveationRing_reserved = 6L;
+    public static final long SIZE_SturdyFoveationRing = 8L;
+
+    /** A foveation profile. Fill with `sturdy_foveation_config_init` first. (size 56, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyFoveationConfig = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            MemoryLayout.sequenceLayout(3, LAYOUT_SturdyFoveationRing).withName("rings"),
+            LAYOUT_SturdyFoveationRing.withName("periphery"),
+            ValueLayout.JAVA_BYTE.withName("max_log2"),
+            MemoryLayout.sequenceLayout(3, ValueLayout.JAVA_BYTE).withName("reserved"),
+            ValueLayout.JAVA_FLOAT.withName("tracking_error_deg"),
+            ValueLayout.JAVA_FLOAT.withName("latency_ms"),
+            ValueLayout.JAVA_FLOAT.withName("saccade_scale"),
+            ValueLayout.JAVA_FLOAT.withName("fallback_scale")).withName("SturdyFoveationConfig");
+    public static final long OFFSET_SturdyFoveationConfig_struct_size = 0L;
+    public static final long OFFSET_SturdyFoveationConfig_rings = 4L;
+    public static final long OFFSET_SturdyFoveationConfig_periphery = 28L;
+    public static final long OFFSET_SturdyFoveationConfig_max_log2 = 36L;
+    public static final long OFFSET_SturdyFoveationConfig_reserved = 37L;
+    public static final long OFFSET_SturdyFoveationConfig_tracking_error_deg = 40L;
+    public static final long OFFSET_SturdyFoveationConfig_latency_ms = 44L;
+    public static final long OFFSET_SturdyFoveationConfig_saccade_scale = 48L;
+    public static final long OFFSET_SturdyFoveationConfig_fallback_scale = 52L;
+    public static final long SIZE_SturdyFoveationConfig = 56L;
+
+    /** How a view maps directions to pixels: the tangents of its four edge angles (signed like OpenXR's: `tan_left` and `tan_down` are negative for a centred view) and its size. A flat display seen from a distance is the same thing with `tan_right = half_width / distance`. (size 28, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyViewOptics = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            ValueLayout.JAVA_FLOAT.withName("tan_left"),
+            ValueLayout.JAVA_FLOAT.withName("tan_right"),
+            ValueLayout.JAVA_FLOAT.withName("tan_up"),
+            ValueLayout.JAVA_FLOAT.withName("tan_down"),
+            ValueLayout.JAVA_INT.withName("width_px"),
+            ValueLayout.JAVA_INT.withName("height_px")).withName("SturdyViewOptics");
+    public static final long OFFSET_SturdyViewOptics_struct_size = 0L;
+    public static final long OFFSET_SturdyViewOptics_tan_left = 4L;
+    public static final long OFFSET_SturdyViewOptics_tan_right = 8L;
+    public static final long OFFSET_SturdyViewOptics_tan_up = 12L;
+    public static final long OFFSET_SturdyViewOptics_tan_down = 16L;
+    public static final long OFFSET_SturdyViewOptics_width_px = 20L;
+    public static final long OFFSET_SturdyViewOptics_height_px = 24L;
+    public static final long SIZE_SturdyViewOptics = 28L;
+
+    /** One display of a headset (an eye) a foveation map is wanted for. (size 96, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyFoveationTarget = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            LAYOUT_SturdyViewOptics.withName("optics"),
+            MemoryLayout.sequenceLayout(16, ValueLayout.JAVA_FLOAT).withName("space_to_view")).withName("SturdyFoveationTarget");
+    public static final long OFFSET_SturdyFoveationTarget_struct_size = 0L;
+    public static final long OFFSET_SturdyFoveationTarget_optics = 4L;
+    public static final long OFFSET_SturdyFoveationTarget_space_to_view = 32L;
+    public static final long SIZE_SturdyFoveationTarget = 96L;
+
     /** Borrowed reference to the render-frame parameters being built for the current frame. (size 8, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyFrame = MemoryLayout.structLayout(
             ValueLayout.JAVA_LONG.withName("token")).withName("SturdyFrame");
@@ -4483,6 +4588,82 @@ public final class Sturdy {
     public static final long OFFSET_SturdyGamepadTriggerSample_vibration_hz = 8L;
     public static final long OFFSET_SturdyGamepadTriggerSample_past_break = 12L;
     public static final long SIZE_SturdyGamepadTriggerSample = 16L;
+
+    /** One eye's ray, or the combined (cyclopean) gaze. (size 36, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyGazeEye = MemoryLayout.structLayout(
+            MemoryLayout.sequenceLayout(3, ValueLayout.JAVA_FLOAT).withName("origin"),
+            MemoryLayout.sequenceLayout(3, ValueLayout.JAVA_FLOAT).withName("direction"),
+            ValueLayout.JAVA_FLOAT.withName("openness"),
+            ValueLayout.JAVA_FLOAT.withName("pupil_diameter_mm"),
+            ValueLayout.JAVA_BYTE.withName("valid"),
+            MemoryLayout.sequenceLayout(3, ValueLayout.JAVA_BYTE).withName("reserved")).withName("SturdyGazeEye");
+    public static final long OFFSET_SturdyGazeEye_origin = 0L;
+    public static final long OFFSET_SturdyGazeEye_direction = 12L;
+    public static final long OFFSET_SturdyGazeEye_openness = 24L;
+    public static final long OFFSET_SturdyGazeEye_pupil_diameter_mm = 28L;
+    public static final long OFFSET_SturdyGazeEye_valid = 32L;
+    public static final long OFFSET_SturdyGazeEye_reserved = 33L;
+    public static final long SIZE_SturdyGazeEye = 36L;
+
+    /** One gaze measurement. Initialise with `sturdy_gaze_sample_init`. (size 152, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyGazeSample = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            ValueLayout.JAVA_INT.withName("source"),
+            ValueLayout.JAVA_INT.withName("space"),
+            ValueLayout.JAVA_INT.withName("display_id"),
+            ValueLayout.JAVA_LONG.withName("timestamp_ns"),
+            LAYOUT_SturdyGazeEye.withName("left"),
+            LAYOUT_SturdyGazeEye.withName("right"),
+            LAYOUT_SturdyGazeEye.withName("combined"),
+            MemoryLayout.sequenceLayout(2, ValueLayout.JAVA_FLOAT).withName("screen_point"),
+            ValueLayout.JAVA_FLOAT.withName("convergence_distance_m"),
+            ValueLayout.JAVA_FLOAT.withName("confidence"),
+            ValueLayout.JAVA_BYTE.withName("valid"),
+            ValueLayout.JAVA_BYTE.withName("has_screen_point"),
+            ValueLayout.JAVA_BYTE.withName("blink"),
+            ValueLayout.JAVA_BYTE.withName("reserved")).withName("SturdyGazeSample");
+    public static final long OFFSET_SturdyGazeSample_struct_size = 0L;
+    public static final long OFFSET_SturdyGazeSample_source = 4L;
+    public static final long OFFSET_SturdyGazeSample_space = 8L;
+    public static final long OFFSET_SturdyGazeSample_display_id = 12L;
+    public static final long OFFSET_SturdyGazeSample_timestamp_ns = 16L;
+    public static final long OFFSET_SturdyGazeSample_left = 24L;
+    public static final long OFFSET_SturdyGazeSample_right = 60L;
+    public static final long OFFSET_SturdyGazeSample_combined = 96L;
+    public static final long OFFSET_SturdyGazeSample_screen_point = 132L;
+    public static final long OFFSET_SturdyGazeSample_convergence_distance_m = 140L;
+    public static final long OFFSET_SturdyGazeSample_confidence = 144L;
+    public static final long OFFSET_SturdyGazeSample_valid = 148L;
+    public static final long OFFSET_SturdyGazeSample_has_screen_point = 149L;
+    public static final long OFFSET_SturdyGazeSample_blink = 150L;
+    public static final long OFFSET_SturdyGazeSample_reserved = 151L;
+    public static final long SIZE_SturdyGazeSample = 152L;
+
+    /** The gaze as the service last resolved it. Initialise with `struct_size`. (size 208, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyGazeState = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            ValueLayout.JAVA_INT.withName("eye_state"),
+            LAYOUT_SturdyGazeSample.withName("sample"),
+            ValueLayout.JAVA_LONG.withName("sample_time_ns"),
+            ValueLayout.JAVA_LONG.withName("age_ns"),
+            ValueLayout.JAVA_LONG.withName("sequence"),
+            ValueLayout.JAVA_FLOAT.withName("angular_velocity_dps"),
+            ValueLayout.JAVA_FLOAT.withName("fixation_duration_s"),
+            MemoryLayout.sequenceLayout(3, ValueLayout.JAVA_FLOAT).withName("direction_rate"),
+            ValueLayout.JAVA_BYTE.withName("available"),
+            MemoryLayout.sequenceLayout(3, ValueLayout.JAVA_BYTE).withName("reserved")).withName("SturdyGazeState");
+    public static final long OFFSET_SturdyGazeState_struct_size = 0L;
+    public static final long OFFSET_SturdyGazeState_eye_state = 4L;
+    public static final long OFFSET_SturdyGazeState_sample = 8L;
+    public static final long OFFSET_SturdyGazeState_sample_time_ns = 160L;
+    public static final long OFFSET_SturdyGazeState_age_ns = 168L;
+    public static final long OFFSET_SturdyGazeState_sequence = 176L;
+    public static final long OFFSET_SturdyGazeState_angular_velocity_dps = 184L;
+    public static final long OFFSET_SturdyGazeState_fixation_duration_s = 188L;
+    public static final long OFFSET_SturdyGazeState_direction_rate = 192L;
+    public static final long OFFSET_SturdyGazeState_available = 204L;
+    public static final long OFFSET_SturdyGazeState_reserved = 205L;
+    public static final long SIZE_SturdyGazeState = 208L;
 
     /** SturdyGesture (size 52, alignment 4) */
     public static final MemoryLayout LAYOUT_SturdyGesture = MemoryLayout.structLayout(
@@ -5276,7 +5457,7 @@ public final class Sturdy {
     public static final long OFFSET_SturdyMultisampleState_reserved = 9L;
     public static final long SIZE_SturdyMultisampleState = 12L;
 
-    /** A running script: callbacks plus the pointer they work on. Every callback may be null (a no-op). Fill it in `SturdyScriptLanguage::load`, or pass it to `sturdy_script_module_create_native`. Callbacks must not unwind. (size 88, alignment 8) */
+    /** A running script: callbacks plus the pointer they work on. Every callback may be null (a no-op). Fill it in `SturdyScriptLanguage::load`, or pass it to `sturdy_script_module_create_native`. Callbacks must not unwind. (size 112, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyScriptInstance = MemoryLayout.structLayout(
             ValueLayout.JAVA_INT.withName("struct_size"),
             ValueLayout.JAVA_INT.withName("reserved"),
@@ -5289,7 +5470,10 @@ public final class Sturdy {
             ValueLayout.ADDRESS.withName("restore_state"),
             ValueLayout.ADDRESS.withName("call"),
             ValueLayout.ADDRESS.withName("on_message"),
-            ValueLayout.ADDRESS.withName("destroy")).withName("SturdyScriptInstance");
+            ValueLayout.ADDRESS.withName("destroy"),
+            ValueLayout.ADDRESS.withName("attach"),
+            ValueLayout.ADDRESS.withName("detach"),
+            ValueLayout.ADDRESS.withName("update_entity")).withName("SturdyScriptInstance");
     public static final long OFFSET_SturdyScriptInstance_struct_size = 0L;
     public static final long OFFSET_SturdyScriptInstance_reserved = 4L;
     public static final long OFFSET_SturdyScriptInstance_user_data = 8L;
@@ -5302,9 +5486,12 @@ public final class Sturdy {
     public static final long OFFSET_SturdyScriptInstance_call = 64L;
     public static final long OFFSET_SturdyScriptInstance_on_message = 72L;
     public static final long OFFSET_SturdyScriptInstance_destroy = 80L;
-    public static final long SIZE_SturdyScriptInstance = 88L;
+    public static final long OFFSET_SturdyScriptInstance_attach = 88L;
+    public static final long OFFSET_SturdyScriptInstance_detach = 96L;
+    public static final long OFFSET_SturdyScriptInstance_update_entity = 104L;
+    public static final long SIZE_SturdyScriptInstance = 112L;
 
-    /** A script built from callbacks directly (no language adapter): the way compiled languages write scripts. (size 120, alignment 8) */
+    /** A script built from callbacks directly (no language adapter): the way compiled languages write scripts. (size 144, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyNativeScriptDesc = MemoryLayout.structLayout(
             ValueLayout.JAVA_INT.withName("struct_size"),
             ValueLayout.JAVA_INT.withName("reserved"),
@@ -5318,10 +5505,10 @@ public final class Sturdy {
     public static final long OFFSET_SturdyNativeScriptDesc_reserved = 4L;
     public static final long OFFSET_SturdyNativeScriptDesc_name = 8L;
     public static final long OFFSET_SturdyNativeScriptDesc_instance = 16L;
-    public static final long OFFSET_SturdyNativeScriptDesc_after = 104L;
-    public static final long OFFSET_SturdyNativeScriptDesc_after_count = 112L;
-    public static final long OFFSET_SturdyNativeScriptDesc_contributes_scene = 116L;
-    public static final long SIZE_SturdyNativeScriptDesc = 120L;
+    public static final long OFFSET_SturdyNativeScriptDesc_after = 128L;
+    public static final long OFFSET_SturdyNativeScriptDesc_after_count = 136L;
+    public static final long OFFSET_SturdyNativeScriptDesc_contributes_scene = 140L;
+    public static final long SIZE_SturdyNativeScriptDesc = 144L;
 
     /** SturdyNodeBuffer (size 4, alignment 4) */
     public static final MemoryLayout LAYOUT_SturdyNodeBuffer = MemoryLayout.structLayout(
@@ -11747,6 +11934,24 @@ public final class Sturdy {
         return (int) h.invokeExact(file, offset, data, size, out_op);
     }
 
+    // Builds the per-tile shading-rate map of a view for a gaze. Each output byte is `(log2_width < < 2) | log2_height` for one tile, row-major with the top row first. `gaze_direction` is three floats in the view's own space (see `sturdy_gaze_direction_in_view`), or null for "no usable gaze" (a fixed profile centred on the view). `out_tiles_x`, `out_tiles_y` and `out_relative_cost` (mean of 1 / fragment area; 1 is full rate everywhere) are always written when not null; `out_texels` (capacity `texel_capacity` bytes, may be null to only query the size) receives the map, and `STURDY_ERROR_BUFFER_TOO_SMALL` says it did not fit.
+    public static int sturdy_foveation_build_rate_map(MemorySegment optics, int tile_width_px, int tile_height_px, MemorySegment gaze_direction, int eye_state, float angular_velocity_dps, MemorySegment config, MemorySegment out_texels, long texel_capacity, MemorySegment out_tiles_x, MemorySegment out_tiles_y, MemorySegment out_relative_cost) throws Throwable {
+        MethodHandle h = handle("sturdy_foveation_build_rate_map", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(optics, tile_width_px, tile_height_px, gaze_direction, eye_state, angular_velocity_dps, config, out_texels, texel_capacity, out_tiles_x, out_tiles_y, out_relative_cost);
+    }
+
+    // Fills `config` with `struct_size` and the engine's defaults (three rings at 6, 18 and 35 degrees, up to 4x4 in the periphery).
+    public static int sturdy_foveation_config_init(MemorySegment config) throws Throwable {
+        MethodHandle h = handle("sturdy_foveation_config_init", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(config);
+    }
+
+    // Builds the foveation maps for every display of a headset from one gaze sample, projecting the gaze into each display separately through that display's own optics (an eye whose field of view is clipped on the nose side centres its fine region where the gaze lands in its own image). When `layered_rate_images` is false (the device has one shading-rate image for both eyes of a multiview pass) the maps are merged, finest rate winning, and `out_map_count` is 1. Maps are written back to back into `out_texels`, each `ceil(width_px / tile_width_px) * ceil(height_px / tile_height_px)` bytes in target order (the merged map is one such block for the first target). `fallback_distance_m` is the fixation distance assumed when the sample reports none (zero or less: direction only, which is right for an OpenXR eye gaze pose). A sample with no usable ray (invalid, or screen-space) gives each display the fixed profile centred on its view. `out_texels` may be null to only query `out_map_count` and `out_total_texels`; `STURDY_ERROR_BUFFER_TOO_SMALL` says it did not fit.
+    public static int sturdy_foveation_plan_views(MemorySegment targets, int target_count, MemorySegment sample, int eye_state, float angular_velocity_dps, MemorySegment config, int tile_width_px, int tile_height_px, byte layered_rate_images, float fallback_distance_m, MemorySegment out_texels, long texel_capacity, MemorySegment out_map_count, MemorySegment out_total_texels) throws Throwable {
+        MethodHandle h = handle("sturdy_foveation_plan_views", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_BYTE, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(targets, target_count, sample, eye_state, angular_velocity_dps, config, tile_width_px, tile_height_px, layered_rate_images, fallback_distance_m, out_texels, texel_capacity, out_map_count, out_total_texels);
+    }
+
     // Points the camera at a world-space target, keeping `+Y` as up.
     public static int sturdy_frame_camera_look_at(MemorySegment frame, float x, float y, float z) throws Throwable {
         MethodHandle h = handle("sturdy_frame_camera_look_at", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyFrame, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT));
@@ -12342,6 +12547,42 @@ public final class Sturdy {
     public static int sturdy_gamepad_trigger_sample(MemorySegment effect, float pull, float time_seconds, MemorySegment out_sample) throws Throwable {
         MethodHandle h = handle("sturdy_gamepad_trigger_sample", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS));
         return (int) h.invokeExact(effect, pull, time_seconds, out_sample);
+    }
+
+    // A sample's gaze direction as seen from one view (an eye's, a camera's): the point the eyes converge on, expressed in that view's space. `space_to_view` is 16 floats, column-major, taking the sample's space to the view's; `fallback_distance_m` is used when the sample reports no convergence distance (2 is a good default). `out_direction` is three floats (a unit vector; (0, 0, -1) for an invalid sample).
+    public static int sturdy_gaze_direction_in_view(MemorySegment sample, MemorySegment space_to_view, float fallback_distance_m, MemorySegment out_direction) throws Throwable {
+        MethodHandle h = handle("sturdy_gaze_direction_in_view", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(sample, space_to_view, fallback_distance_m, out_direction);
+    }
+
+    // Looks for Tobii's Stream Engine runtime and, if it is installed, registers the eye tracker on the flat display as the engine's display gaze source (below a headset's tracker, above one a host feeds in). The engine neither bundles nor links Tobii's SDK: the library is opened at run time, so a machine without it is an ordinary result, not an error. `library_path` names the library (null or empty tries `STURDY_TOBII_LIBRARY`, then the usual names); `display_id` is the display the tracker is mounted to (`SturdyGazeSample::display_id`); `field_of_use` is 1 for interactive use (2, analytical, needs a Tobii licence). `out_enabled` (may be null) tells whether a provider was registered; the reason it was not is written to the engine log.
+    public static int sturdy_gaze_enable_tobii(MemorySegment library_path, int display_id, int field_of_use, MemorySegment out_enabled) throws Throwable {
+        MethodHandle h = handle("sturdy_gaze_enable_tobii", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(library_path, display_id, field_of_use, out_enabled);
+    }
+
+    // The current gaze. Fails with `STURDY_ERROR_UNSUPPORTED_STRUCT_SIZE` when `out_state->struct_size` is smaller than this engine's struct.
+    public static int sturdy_gaze_get_state(MemorySegment out_state) throws Throwable {
+        MethodHandle h = handle("sturdy_gaze_get_state", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(out_state);
+    }
+
+    // Fills `sample` with `struct_size` and neutral defaults (looking straight ahead, full confidence, nothing valid).
+    public static int sturdy_gaze_sample_init(MemorySegment sample) throws Throwable {
+        MethodHandle h = handle("sturdy_gaze_sample_init", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(sample);
+    }
+
+    // Feeds a measurement from a tracker the host owns; every consumer of gaze (including foveation) then sees it, ranked below the engine's own headset and display trackers and above a simulation. The measurement is smoothed and classified like any other.
+    public static int sturdy_gaze_submit(MemorySegment sample) throws Throwable {
+        MethodHandle h = handle("sturdy_gaze_submit", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(sample);
+    }
+
+    // A sample's combined ray in world space. `space_to_world` is 16 floats, column-major: the rig pose for a tracking-space sample, the head pose for a head-space one (ignored for a world-space one). `out_origin` and `out_direction` are three floats each; `out_ok` is false for a screen-space or invalid sample.
+    public static int sturdy_gaze_to_world(MemorySegment sample, MemorySegment space_to_world, MemorySegment out_origin, MemorySegment out_direction, MemorySegment out_ok) throws Throwable {
+        MethodHandle h = handle("sturdy_gaze_to_world", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(sample, space_to_world, out_origin, out_direction, out_ok);
     }
 
     public static void sturdy_gesture_config_init(MemorySegment config) throws Throwable {
@@ -14149,6 +14390,18 @@ public final class Sturdy {
     public static int sturdy_plugin_load(MemorySegment desc, MemorySegment out_plugin) throws Throwable {
         MethodHandle h = handle("sturdy_plugin_load", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
         return (int) h.invokeExact(desc, out_plugin);
+    }
+
+    // Loads a plugin described by a manifest file (a small JSON file: name, language, the library to open per platform, the C ABI it was built against, whether to shadow-copy it). The library is chosen for this platform (` <os >- <arch >`, then ` <os >`, then `default`; paths are relative to the manifest's folder), the ABI requirement is checked before the library is opened, and the load then proceeds exactly as `sturdy_plugin_load` (the manifest's `shadow_copy` becomes `STURDY_PLUGIN_SHADOW_COPY`). The format is documented in `Engine/src/Engine/PluginManifest.hpp`.
+    public static int sturdy_plugin_load_manifest(MemorySegment manifest_path, MemorySegment previous, MemorySegment out_plugin) throws Throwable {
+        MethodHandle h = handle("sturdy_plugin_load_manifest", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, LAYOUT_SturdyPlugin, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(manifest_path, previous, out_plugin);
+    }
+
+    // Reads one fact from a manifest without loading anything. See the string-output convention above.
+    public static int sturdy_plugin_manifest_field(MemorySegment manifest_path, int field, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_plugin_manifest_field", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(manifest_path, field, buffer, capacity, out_length);
     }
 
     // How many modules the plugin added.
@@ -16232,6 +16485,23 @@ public final class Sturdy {
         return (int) h.invokeExact(settings);
     }
 
+    // Attaches `entity` to the script `name`: the script now runs for it every update (its `update_entity` callback), until `sturdy_script_detach`, until the entity is destroyed (the engine notices and detaches it), or until the script is unloaded. One loaded script, many entities: this is how "this goblin runs this behaviour" is expressed. `args` (may be null with `args_size` 0) is handed to the script's `attach` callback and kept, so a hot reload can attach the entity to the new version with the same bytes; an encoded `Value` is the usual choice (see Foundation/Value.hpp).
+    public static int sturdy_script_attach(MemorySegment engine, MemorySegment name, MemorySegment entity, MemorySegment args, long args_size) throws Throwable {
+        MethodHandle h = handle("sturdy_script_attach", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, LAYOUT_SturdyEntity, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
+        return (int) h.invokeExact(engine, name, entity, args, args_size);
+    }
+
+    // How many entities are attached to the script `name`, and entity `index` of them (in the order they were attached).
+    public static int sturdy_script_attached_count(MemorySegment engine, MemorySegment name, MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_script_attached_count", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, name, out_count);
+    }
+
+    public static int sturdy_script_attached_entity(MemorySegment engine, MemorySegment name, int index, MemorySegment out_entity) throws Throwable {
+        MethodHandle h = handle("sturdy_script_attached_entity", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, name, index, out_entity);
+    }
+
     // Calls a function of a script now (taking the script lock, so it is safe from any thread). Returns a finished op: bytes on success, a failure otherwise (an unknown script or function, or the script's own error).
     public static int sturdy_script_call(MemorySegment engine, MemorySegment script, MemorySegment function, MemorySegment args, long args_size, MemorySegment out_op) throws Throwable {
         MethodHandle h = handle("sturdy_script_call", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
@@ -16248,6 +16518,52 @@ public final class Sturdy {
     public static int sturdy_script_count(MemorySegment engine, MemorySegment out_count) throws Throwable {
         MethodHandle h = handle("sturdy_script_count", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
         return (int) h.invokeExact(engine, out_count);
+    }
+
+    // Declares a signal: a named event with a payload shape (the same signature JSON; `returns` is ignored). Scripts subscribe to its name with `sturdy_script_subscribe` and are sent payloads by `sturdy_script_emit_signal`, which checks them. `STURDY_ERROR_INVALID_ARGUMENT` when the name is taken or the JSON is malformed.
+    public static int sturdy_script_declare_signal(MemorySegment name, MemorySegment signature_json) throws Throwable {
+        MethodHandle h = handle("sturdy_script_declare_signal", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(name, signature_json);
+    }
+
+    // Describes a registered host function as data, so an editor, a script or another language can list what it can call and the engine can check calls. `signature_json` is `{"doc": "...", "params": [{"name": "amount", "type": "int", "doc": "..."}], "returns": "map"}`; types are `any`, `nil`, `bool`, `int`, `float`, `number` (int or float), `string`, `bytes`, `array`, `map`. Arguments are then a `Value` map keyed by parameter name (see Foundation/Value.hpp). The description replaces an earlier one and does not by itself make calls checked: it is information (a function registered with the C++ `add_described_function` is checked). `STURDY_ERROR_NOT_AVAILABLE` when no function of that name is registered; `STURDY_ERROR_INVALID_ARGUMENT` for malformed JSON.
+    public static int sturdy_script_describe_host_function(MemorySegment name, MemorySegment signature_json) throws Throwable {
+        MethodHandle h = handle("sturdy_script_describe_host_function", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(name, signature_json);
+    }
+
+    // Detaches `entity` from the script `name` (the script's `detach` callback runs). `STURDY_ERROR_NOT_AVAILABLE` when it was not attached.
+    public static int sturdy_script_detach(MemorySegment engine, MemorySegment name, MemorySegment entity) throws Throwable {
+        MethodHandle h = handle("sturdy_script_detach", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, LAYOUT_SturdyEntity));
+        return (int) h.invokeExact(engine, name, entity);
+    }
+
+    // Detaches `entity` from every script it is attached to (a game does this just before destroying it if it wants its scripts told first). `out_count` receives how many there were; it may be null.
+    public static int sturdy_script_detach_all(MemorySegment engine, MemorySegment entity, MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_script_detach_all", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyEntity, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, entity, out_count);
+    }
+
+    // Sends `payload` (an encoded `Value`, normally a map) to every script subscribed to the declared signal `name`, after checking it against the signal's signature. Messages are delivered at the next update boundary like `sturdy_script_publish`. `out_receivers` (may be null) receives how many scripts will get it. `STURDY_ERROR_INVALID_ARGUMENT` when the signal is not declared or the payload does not match; the reason is in the error message.
+    public static int sturdy_script_emit_signal(MemorySegment engine, MemorySegment from, MemorySegment name, MemorySegment payload, long payload_size, MemorySegment out_receivers) throws Throwable {
+        MethodHandle h = handle("sturdy_script_emit_signal", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, from, name, payload, payload_size, out_receivers);
+    }
+
+    // How many host functions are registered, the name of function `index` (alphabetical, string-output convention), and one's signature JSON (`{}` when it has none; `STURDY_ERROR_NOT_AVAILABLE` for an unknown name).
+    public static int sturdy_script_host_function_count(MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_script_host_function_count", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(out_count);
+    }
+
+    public static int sturdy_script_host_function_name(int index, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_script_host_function_name", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(index, buffer, capacity, out_length);
+    }
+
+    public static int sturdy_script_host_function_signature(MemorySegment name, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_script_host_function_signature", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(name, buffer, capacity, out_length);
     }
 
     // A script's details as a finished op's fields: `language`, `path`, `generation` (1 + reloads), `healthy` ("1"/"0") and `failure`. `STURDY_ERROR_NOT_AVAILABLE` for an unknown script.
@@ -16331,10 +16647,30 @@ public final class Sturdy {
         return (int) h.invokeExact(engine, name, instance);
     }
 
+    public static int sturdy_script_remove_signal(MemorySegment name) throws Throwable {
+        MethodHandle h = handle("sturdy_script_remove_signal", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(name);
+    }
+
     // Queues a message for `to` (delivered at the next update boundary). `from` null: the host application. `STURDY_ERROR_NOT_AVAILABLE` when no such script is loaded.
     public static int sturdy_script_send(MemorySegment engine, MemorySegment from, MemorySegment to, MemorySegment topic, MemorySegment payload, long size) throws Throwable {
         MethodHandle h = handle("sturdy_script_send", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
         return (int) h.invokeExact(engine, from, to, topic, payload, size);
+    }
+
+    public static int sturdy_script_signal_count(MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_script_signal_count", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(out_count);
+    }
+
+    public static int sturdy_script_signal_name(int index, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_script_signal_name", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(index, buffer, capacity, out_length);
+    }
+
+    public static int sturdy_script_signal_signature(MemorySegment name, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_script_signal_signature", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(name, buffer, capacity, out_length);
     }
 
     public static int sturdy_script_subscribe(MemorySegment engine, MemorySegment script, MemorySegment topic) throws Throwable {
@@ -17496,6 +17832,18 @@ public final class Sturdy {
     public static int sturdy_ui_tree_target(MemorySegment engine, MemorySegment entity, MemorySegment out_target) throws Throwable {
         MethodHandle h = handle("sturdy_ui_tree_target", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyEntity, ValueLayout.ADDRESS));
         return (int) h.invokeExact(engine, entity, out_target);
+    }
+
+    // Optics of a flat display seen straight on. All lengths in millimetres.
+    public static int sturdy_view_optics_from_display(float width_mm, float height_mm, float viewing_distance_mm, int width_px, int height_px, MemorySegment out_optics) throws Throwable {
+        MethodHandle h = handle("sturdy_view_optics_from_display", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(width_mm, height_mm, viewing_distance_mm, width_px, height_px, out_optics);
+    }
+
+    // Optics of an HMD eye from OpenXR's field-of-view angles (radians) and the render-target size.
+    public static int sturdy_view_optics_from_fov(float angle_left, float angle_right, float angle_up, float angle_down, int width_px, int height_px, MemorySegment out_optics) throws Throwable {
+        MethodHandle h = handle("sturdy_view_optics_from_fov", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(angle_left, angle_right, angle_up, angle_down, width_px, height_px, out_optics);
     }
 
     // Puts the effect on one voice (the handle is consumed): it processes that voice alone, before it is placed in the mix, on the voice's own channels. It starts with the next block. Use `sturdy_audio_effect_create` / `_create_custom` / `sturdy_audio_graph_as_effect` to make one.

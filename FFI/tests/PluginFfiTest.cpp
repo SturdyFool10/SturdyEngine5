@@ -269,6 +269,46 @@ int main(int argc, char **argv) {
         check(count_lines(lines, "unload state=set") == 1 && find_line(lines, "unload generation=2") >= 0, "generation 2 unloaded last, holding generation 2's state");
     }
 
+    // ── Loading through a manifest ──────────────────────────────────────────────────────────────
+    {
+        const std::filesystem::path dir = std::filesystem::temp_directory_path() / ("sturdy_plugin_manifest_" + expected_language);
+        std::filesystem::create_directories(dir / "lib");
+        const std::filesystem::path library_copy = dir / "lib" / std::filesystem::path{fixture}.filename();
+        std::filesystem::copy_file(fixture, library_copy, std::filesystem::copy_options::overwrite_existing);
+        const auto write_manifest = [&](const std::string &name, const std::string &body) {
+            const std::filesystem::path path = dir / name;
+            std::ofstream{path} << body;
+            return path.string();
+        };
+        const std::string relative = "lib/" + library_copy.filename().string();
+        const std::string good = write_manifest("good.sturdy-plugin.json",
+                                                "{\"format\":1,\"name\":\"manifest.fixture\",\"language\":\"" + expected_language + "\",\"version\":\"1.2.3\",\"abi\":\"0.58\","
+                                                "\"library\":{\"default\":\"" + relative + "\"},\"requires\":[\"scene\",\"physics\"],\"description\":\"d\"}");
+        char text[256] = {};
+        size_t length = 0;
+        check(sturdy_plugin_manifest_field(good.c_str(), STURDY_PLUGIN_MANIFEST_NAME, text, sizeof(text), &length) == STURDY_OK && std::string{text} == "manifest.fixture", "a manifest field is read without loading");
+        check(sturdy_plugin_manifest_field(good.c_str(), STURDY_PLUGIN_MANIFEST_REQUIRES, text, sizeof(text), &length) == STURDY_OK && std::string{text} == "scene\nphysics", "requires comes back one per line");
+        check(sturdy_plugin_manifest_field(good.c_str(), STURDY_PLUGIN_MANIFEST_LIBRARY, text, sizeof(text), &length) == STURDY_OK &&
+                  std::filesystem::path{text}.filename() == library_copy.filename(), "the library for this platform is resolved against the manifest's folder");
+        clear_log();
+        SturdyPlugin plugin{};
+        check(sturdy_plugin_load_manifest(good.c_str(), SturdyPlugin{}, &plugin) == STURDY_OK, "a manifest loads its plugin");
+        check(read_string(sturdy_plugin_language, plugin) == expected_language && read_string(sturdy_plugin_name, plugin) == "fixture", "the plugin behind it is the fixture");
+        check(sturdy_plugin_release(plugin) == STURDY_OK, "release it");
+
+        check(sturdy_plugin_load_manifest("/no/such/manifest.json", SturdyPlugin{}, &plugin) == STURDY_ERROR_INVALID_ARGUMENT, "a missing manifest is an invalid argument");
+        const std::string future = write_manifest("future.sturdy-plugin.json", "{\"name\":\"x\",\"abi\":\"0.9999\",\"library\":\"" + relative + "\"}");
+        check(sturdy_plugin_load_manifest(future.c_str(), SturdyPlugin{}, &plugin) == STURDY_ERROR_NOT_AVAILABLE, "a plugin built for a newer minor ABI is refused before it is opened");
+        const std::string other_major = write_manifest("major.sturdy-plugin.json", "{\"name\":\"x\",\"abi\":\"1.0\",\"library\":\"" + relative + "\"}");
+        check(sturdy_plugin_load_manifest(other_major.c_str(), SturdyPlugin{}, &plugin) == STURDY_ERROR_NOT_AVAILABLE, "a different major ABI is refused");
+        const std::string wrong_os = write_manifest("os.sturdy-plugin.json", "{\"name\":\"x\",\"library\":{\"plan9-mips\":\"" + relative + "\"}}");
+        check(sturdy_plugin_load_manifest(wrong_os.c_str(), SturdyPlugin{}, &plugin) == STURDY_ERROR_INVALID_ARGUMENT, "no library for this platform is reported");
+        const std::string broken = write_manifest("broken.sturdy-plugin.json", "{\"name\": ");
+        check(sturdy_plugin_load_manifest(broken.c_str(), SturdyPlugin{}, &plugin) == STURDY_ERROR_INVALID_ARGUMENT, "invalid JSON is reported");
+        check(std::string{sturdy_last_error_message()}.find("JSON") != std::string::npos, "...with a message that says so");
+        std::filesystem::remove_all(dir);
+    }
+
     SFT::Async::Scheduler::shutdown();
     clear_log();
     if (failures != 0) {

@@ -383,6 +383,11 @@ namespace SFT::Core {
 
 
         bool enable_shader_disk_cache = true;
+
+        /// Backend-specific hooks through which an XR runtime takes part in graphics device creation, or null. For `RHI::BackendType::Vulkan` this points at a
+        /// `Core::Vulkan::VulkanXrHooks` (Vulkan/VulkanXrHooks.hpp) that must outlive backend initialisation; other backends ignore it. Null leaves device
+        /// creation exactly as it is without XR.
+        const void *xr_graphics_hooks = nullptr;
     };
 
 

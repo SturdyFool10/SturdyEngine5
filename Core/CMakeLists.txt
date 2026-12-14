@@ -56,6 +56,15 @@ sturdy_inactive_os_dirs(_sturdy_core_inactive_os_dirs
         GraphicsPlatform/Web)
 string(TOUPPER "${STURDY_OS}" _sturdy_core_os_define)
 list(APPEND _sturdy_core_graphics_platform_definitions "STURDY_GRAPHICS_PLATFORM_${_sturdy_core_os_define}=1")
+# Makes openxr_platform.h declare its Vulkan types (Vulkan/Xr/VulkanXr.hpp). A definition rather than a #define in the header: the module-mode build hoists includes.
+list(APPEND _sturdy_core_graphics_platform_definitions XR_USE_GRAPHICS_API_VULKAN)
+# The same for the other graphics bindings that exist on a platform (D3D12 on Windows, Metal on Apple); each is only used by files in its own directory, which are
+# excluded where the API does not exist.
+if(STURDY_OS STREQUAL "Windows")
+    list(APPEND _sturdy_core_graphics_platform_definitions XR_USE_GRAPHICS_API_D3D12)
+elseif(STURDY_OS STREQUAL "MacOS")
+    list(APPEND _sturdy_core_graphics_platform_definitions XR_USE_GRAPHICS_API_METAL)
+endif()
 
 sturdy_inactive_dirs(_sturdy_core_inactive_arch_dirs KEY "${STURDY_ARCH}" DIRS x86-64 Arm64 RISCV)
 if(STURDY_ARCH STREQUAL "x86-64")
@@ -109,6 +118,7 @@ sturdy_add_package(Core
         Sturdy::GLM
         Sturdy::SDL3
         Sturdy::Slang
+        Sturdy::XR
         ${_sturdy_core_graphics_deps}
         ${_sturdy_core_windows_public_deps}
 

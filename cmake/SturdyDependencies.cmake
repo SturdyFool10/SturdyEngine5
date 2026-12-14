@@ -79,6 +79,9 @@ set(STURDY_STB_TAG "31c1ad37456438565541f4919958214b6e762fb4" CACHE STRING "stb 
 # cgltf (github.com/jkuhlmann/cgltf, MIT) — single-header glTF 2.0 (.gltf/.glb) parser used by the
 # glTF import path (plans/gltf-import.md). Thin parser only; engine code owns GPU upload.
 set(STURDY_CGLTF_TAG "v1.15" CACHE STRING "cgltf git tag to fetch.")
+# OpenXR-SDK (github.com/KhronosGroup/OpenXR-SDK, Apache-2.0 OR MIT) — headers only, for the XR package (plans/vr-support.md).
+# The loader library itself is opened at run time, never linked.
+set(STURDY_OPENXR_SDK_TAG "release-1.1.65" CACHE STRING "OpenXR-SDK git tag whose headers are fetched.")
 # nlohmann/json (MIT) — the JSON parser behind the Bedrock/Blockbench importers and animation graph
 # documents. It accepts // and /* */ comments when asked to (Bedrock files carry them).
 set(STURDY_NLOHMANN_JSON_TAG "v3.12.0" CACHE STRING "nlohmann/json git tag to fetch.")
@@ -767,6 +770,7 @@ function(sturdy_configure_dependencies)
         sturdy_fetch_cgltf()
         sturdy_fetch_nlohmann_json()
         sturdy_fetch_ufbx()
+        sturdy_fetch_openxr_headers()
         sturdy_fetch_bc7enc()
         if(STURDY_IMAGE_WEBP)
             sturdy_fetch_webp()
@@ -833,6 +837,8 @@ function(sturdy_configure_dependencies)
         sturdy_find_cgltf()
         sturdy_find_nlohmann_json()
         sturdy_find_ufbx()
+        # Headers only, so the same pinned checkout serves both dependency modes (no distro ships a stable header-only package).
+        sturdy_fetch_openxr_headers()
         sturdy_find_bc7enc()
         if(STURDY_IMAGE_WEBP)
             sturdy_find_webp()
@@ -2306,6 +2312,32 @@ endfunction()
 
 function(sturdy_find_nlohmann_json)
     find_package(nlohmann_json CONFIG REQUIRED)
+endfunction()
+
+function(sturdy_fetch_openxr_headers)
+    # Only the type and function-pointer declarations of the OpenXR API are build inputs: the engine loads the loader library at run time
+    # (XR/OpenXrLoader), so nothing links against OpenXR and the SDK's own CMake project (loader, layers, tests) is never configured.
+    sturdy_fetchcontent_declare(openxr
+        GIT_REPOSITORY https://github.com/KhronosGroup/OpenXR-SDK.git
+        GIT_TAG ${STURDY_OPENXR_SDK_TAG}
+    )
+    cmake_policy(PUSH)
+    if(POLICY CMP0169)
+        cmake_policy(SET CMP0169 OLD)
+    endif()
+    FetchContent_GetProperties(openxr)
+    if(NOT openxr_POPULATED)
+        FetchContent_Populate(openxr)
+    endif()
+    cmake_policy(POP)
+
+    if(NOT TARGET sturdy_openxr_headers)
+        add_library(sturdy_openxr_headers INTERFACE)
+        target_include_directories(sturdy_openxr_headers SYSTEM INTERFACE "${openxr_SOURCE_DIR}/include")
+        add_library(Sturdy::OpenXrHeaders ALIAS sturdy_openxr_headers)
+    endif()
+    sturdy_mark_dependency_targets_exclude_from_all(sturdy_openxr_headers)
+    sturdy_register_license(openxr "${openxr_SOURCE_DIR}")
 endfunction()
 
 function(sturdy_fetch_ufbx)

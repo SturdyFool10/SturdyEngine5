@@ -5,6 +5,7 @@
 #pragma clang diagnostic ignored "-Wmissing-designated-field-initializers"
 #endif
 #include "volk.h"
+#include "VulkanXrHooks.hpp"
 #if defined(__clang__)
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wnullability-extension"
@@ -193,7 +194,21 @@ namespace SFT::Core::Vulkan {
         }
 
         auto best = devices_result->end();
-        if (!init.physical_device_id.empty()) {
+        const auto *xr_hooks = init.backend == RHI::BackendType::Vulkan ? static_cast<const VulkanXrHooks *>(init.xr_graphics_hooks) : nullptr;
+        if (xr_hooks != nullptr && xr_hooks->select_physical_device) {
+            // The XR runtime's compositor runs on one GPU and the application must render on that same one, whatever the engine would have chosen.
+            VkPhysicalDevice required = VK_NULL_HANDLE;
+            if (const VkResult result = xr_hooks->select_physical_device(vulkan_instance, required); result != VK_SUCCESS) {
+                return graphics_backend_error(GraphicsBackendErrorCode::InitializationFailed,
+                                              vulkan_failure_message("the XR runtime's physical device query", result, ""));
+            }
+            best = std::ranges::find_if(*devices_result, [&](const VulkanPhysicalDevice &candidate) { return candidate.vk_handle() == required; });
+            if (best == devices_result->end()) {
+                return graphics_backend_error(GraphicsBackendErrorCode::Unsupported,
+                                              "The GPU the XR runtime requires cannot run the Vulkan backend (it needs Vulkan 1.3-level dynamic rendering and "
+                                              "synchronization2); update that GPU's driver or use another headset runtime.");
+            }
+        } else if (!init.physical_device_id.empty()) {
             best = std::ranges::find_if(*devices_result, [&](const VulkanPhysicalDevice &candidate) {
                 return candidate.stable_device_id() == init.physical_device_id;
             });
@@ -1299,6 +1314,10 @@ namespace SFT::Core::Vulkan {
             .api_version = api_version_,
             .features_pnext = &features,
         };
+        if (const auto *xr_hooks = init.backend == RHI::BackendType::Vulkan ? static_cast<const VulkanXrHooks *>(init.xr_graphics_hooks) : nullptr;
+            xr_hooks != nullptr && xr_hooks->create_device) {
+            desc.create_device_hook = &xr_hooks->create_device;
+        }
 
         auto device_result = VulkanDevice::create(this->physicalDevice.vk_handle(), desc);
         if (!device_result.has_value()) [[unlikely]] {

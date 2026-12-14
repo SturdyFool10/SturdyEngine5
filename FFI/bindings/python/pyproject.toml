@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sturdy-engine"
+version = "0.57.0"
+description = "Python binding for the Sturdy Engine C ABI (ctypes), plus the render-graph wrapper"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+
+[tool.setuptools]
+py-modules = ["sturdy", "sturdy_graph"]

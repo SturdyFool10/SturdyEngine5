@@ -6,6 +6,7 @@
 #pragma clang diagnostic ignored "-Wmissing-designated-field-initializers"
 #endif
 #include "volk.h"
+#include <functional>
 #include <algorithm>
 #include <optional>
 #include <ranges>
@@ -53,6 +54,9 @@ namespace SFT::Core::Vulkan {
 
 
             const void *features_pnext = nullptr;
+
+            /// When set, `vkCreateDevice` is replaced by this function (an XR runtime creating the device); see VulkanXrHooks.hpp.
+            const std::function<VkResult(VkPhysicalDevice, const VkDeviceCreateInfo &, VkDevice &)> *create_device_hook = nullptr;
         };
 
         /// Constructs a `VulkanDevice` in its default state.

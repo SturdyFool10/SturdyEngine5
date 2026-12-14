@@ -9,7 +9,7 @@
 use core::ffi::{c_char, c_void};
 
 pub const ABI_VERSION_MAJOR: u32 = 0;
-pub const ABI_VERSION_MINOR: u32 = 56;
+pub const ABI_VERSION_MINOR: u32 = 58;
 
 /// Matches `RHI::AccelerationStructureCopyMode`.
 pub type SturdyAccelerationStructureCopyMode = i32;
@@ -385,6 +385,14 @@ pub const STURDY_EDIT_STANDALONE: SturdyEditKind = 0;
 pub const STURDY_EDIT_TYPING: SturdyEditKind = 1;
 pub const STURDY_EDIT_DELETION: SturdyEditKind = 2;
 
+/// What the eyes are doing.
+pub type SturdyEyeState = i32;
+pub const STURDY_EYE_STATE_LOST: SturdyEyeState = 0;
+pub const STURDY_EYE_STATE_BLINK: SturdyEyeState = 1;
+pub const STURDY_EYE_STATE_FIXATION: SturdyEyeState = 2;
+pub const STURDY_EYE_STATE_SACCADE: SturdyEyeState = 3;
+pub const STURDY_EYE_STATE_PURSUIT: SturdyEyeState = 4;
+
 /// Where the four face buttons put their labels: the bottom one is A on Xbox, Cross on PlayStation, B on Nintendo.
 pub type SturdyFaceLayout = i32;
 pub const STURDY_FACE_LAYOUT_XBOX: SturdyFaceLayout = 0;
@@ -636,6 +644,23 @@ pub const STURDY_GAMEPAD_TRIGGER_OUTCOME_SOFTWARE_ONLY: SturdyGamepadTriggerOutc
 pub type SturdyGamepadTriggerSide = i32;
 pub const STURDY_GAMEPAD_TRIGGER_LEFT: SturdyGamepadTriggerSide = 0;
 pub const STURDY_GAMEPAD_TRIGGER_RIGHT: SturdyGamepadTriggerSide = 1;
+
+/// What produced a gaze sample.
+pub type SturdyGazeSource = i32;
+pub const STURDY_GAZE_SOURCE_NONE: SturdyGazeSource = 0;
+pub const STURDY_GAZE_SOURCE_SIMULATED: SturdyGazeSource = 1;
+pub const STURDY_GAZE_SOURCE_DISPLAY: SturdyGazeSource = 2;
+pub const STURDY_GAZE_SOURCE_HEADSET_OPENXR: SturdyGazeSource = 3;
+pub const STURDY_GAZE_SOURCE_HEADSET_VENDOR: SturdyGazeSource = 4;
+pub const STURDY_GAZE_SOURCE_HEAD_FORWARD: SturdyGazeSource = 5;
+pub const STURDY_GAZE_SOURCE_EXTERNAL: SturdyGazeSource = 6;
+
+/// The coordinate frame a sample's rays are in.
+pub type SturdyGazeSpace = i32;
+pub const STURDY_GAZE_SPACE_SCREEN: SturdyGazeSpace = 0;
+pub const STURDY_GAZE_SPACE_HEAD: SturdyGazeSpace = 1;
+pub const STURDY_GAZE_SPACE_TRACKING: SturdyGazeSpace = 2;
+pub const STURDY_GAZE_SPACE_WORLD: SturdyGazeSpace = 3;
 
 pub type SturdyGestureKind = i32;
 pub const STURDY_GESTURE_TAP: SturdyGestureKind = 0;
@@ -1004,6 +1029,16 @@ pub const STURDY_PLATFORM_QUERY_STATUS_PLATFORM_ERROR: SturdyPlatformQueryStatus
 pub type SturdyPluginLoadFlags = i32;
 pub const STURDY_PLUGIN_SHADOW_COPY: SturdyPluginLoadFlags = 1;
 pub const STURDY_PLUGIN_LOAD_FLAGS_FORCE_32: SturdyPluginLoadFlags = 2147483647;
+
+/// Which fact `sturdy_plugin_manifest_field` reads.
+pub type SturdyPluginManifestField = i32;
+pub const STURDY_PLUGIN_MANIFEST_NAME: SturdyPluginManifestField = 0;
+pub const STURDY_PLUGIN_MANIFEST_LANGUAGE: SturdyPluginManifestField = 1;
+pub const STURDY_PLUGIN_MANIFEST_VERSION: SturdyPluginManifestField = 2;
+pub const STURDY_PLUGIN_MANIFEST_DESCRIPTION: SturdyPluginManifestField = 3;
+pub const STURDY_PLUGIN_MANIFEST_LIBRARY: SturdyPluginManifestField = 4;
+pub const STURDY_PLUGIN_MANIFEST_REQUIRES: SturdyPluginManifestField = 5;
+pub const STURDY_PLUGIN_MANIFEST_FIELD_FORCE_32: SturdyPluginManifestField = 2147483647;
 
 /// Why the engine is calling a plugin's entry point.
 pub type SturdyPluginReason = i32;
@@ -4989,6 +5024,104 @@ const _: () = assert!(core::mem::size_of::<SturdyFileFilter>() == 16 && core::me
 const _: () = assert!(core::mem::offset_of!(SturdyFileFilter, name) == 0);
 const _: () = assert!(core::mem::offset_of!(SturdyFileFilter, pattern) == 8);
 
+/// One ring of a foveation profile: out to `radius_deg` from the gaze, fragments are `1 < < log2_width` by `1 < < log2_height` pixels.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyFoveationRing {
+    pub radius_deg: f32,
+    pub log2_width: u8,
+    pub log2_height: u8,
+    pub reserved: [u8; 2],
+}
+impl Default for SturdyFoveationRing {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyFoveationRing>() == 8 && core::mem::align_of::<SturdyFoveationRing>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyFoveationRing, radius_deg) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyFoveationRing, log2_width) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyFoveationRing, log2_height) == 5);
+const _: () = assert!(core::mem::offset_of!(SturdyFoveationRing, reserved) == 6);
+
+/// A foveation profile. Fill with `sturdy_foveation_config_init` first.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyFoveationConfig {
+    pub struct_size: u32,
+    pub rings: [SturdyFoveationRing; 3],
+    pub periphery: SturdyFoveationRing,
+    pub max_log2: u8,
+    pub reserved: [u8; 3],
+    pub tracking_error_deg: f32,
+    pub latency_ms: f32,
+    pub saccade_scale: f32,
+    pub fallback_scale: f32,
+}
+impl Default for SturdyFoveationConfig {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyFoveationConfig>() == 56 && core::mem::align_of::<SturdyFoveationConfig>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyFoveationConfig, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyFoveationConfig, rings) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyFoveationConfig, periphery) == 28);
+const _: () = assert!(core::mem::offset_of!(SturdyFoveationConfig, max_log2) == 36);
+const _: () = assert!(core::mem::offset_of!(SturdyFoveationConfig, reserved) == 37);
+const _: () = assert!(core::mem::offset_of!(SturdyFoveationConfig, tracking_error_deg) == 40);
+const _: () = assert!(core::mem::offset_of!(SturdyFoveationConfig, latency_ms) == 44);
+const _: () = assert!(core::mem::offset_of!(SturdyFoveationConfig, saccade_scale) == 48);
+const _: () = assert!(core::mem::offset_of!(SturdyFoveationConfig, fallback_scale) == 52);
+
+/// How a view maps directions to pixels: the tangents of its four edge angles (signed like OpenXR's: `tan_left` and `tan_down` are negative for a centred view) and its size. A flat display seen from a distance is the same thing with `tan_right = half_width / distance`.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyViewOptics {
+    pub struct_size: u32,
+    pub tan_left: f32,
+    pub tan_right: f32,
+    pub tan_up: f32,
+    pub tan_down: f32,
+    pub width_px: u32,
+    pub height_px: u32,
+}
+impl Default for SturdyViewOptics {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyViewOptics>() == 28 && core::mem::align_of::<SturdyViewOptics>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyViewOptics, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyViewOptics, tan_left) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyViewOptics, tan_right) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyViewOptics, tan_up) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyViewOptics, tan_down) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyViewOptics, width_px) == 20);
+const _: () = assert!(core::mem::offset_of!(SturdyViewOptics, height_px) == 24);
+
+/// One display of a headset (an eye) a foveation map is wanted for.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyFoveationTarget {
+    pub struct_size: u32,
+    pub optics: SturdyViewOptics,
+    pub space_to_view: [f32; 16],
+}
+impl Default for SturdyFoveationTarget {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyFoveationTarget>() == 96 && core::mem::align_of::<SturdyFoveationTarget>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyFoveationTarget, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyFoveationTarget, optics) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyFoveationTarget, space_to_view) == 32);
+
 /// Borrowed reference to the render-frame parameters being built for the current frame.
 ///
 /// Same scope and reuse rules as `SturdyEngine`. Valid only inside `request_render_frame`.
@@ -5472,6 +5605,109 @@ const _: () = assert!(core::mem::offset_of!(SturdyGamepadTriggerSample, resistan
 const _: () = assert!(core::mem::offset_of!(SturdyGamepadTriggerSample, vibration) == 4);
 const _: () = assert!(core::mem::offset_of!(SturdyGamepadTriggerSample, vibration_hz) == 8);
 const _: () = assert!(core::mem::offset_of!(SturdyGamepadTriggerSample, past_break) == 12);
+
+/// One eye's ray, or the combined (cyclopean) gaze.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyGazeEye {
+    pub origin: [f32; 3],
+    pub direction: [f32; 3],
+    pub openness: f32,
+    pub pupil_diameter_mm: f32,
+    pub valid: u8,
+    pub reserved: [u8; 3],
+}
+impl Default for SturdyGazeEye {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyGazeEye>() == 36 && core::mem::align_of::<SturdyGazeEye>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyGazeEye, origin) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyGazeEye, direction) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyGazeEye, openness) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyGazeEye, pupil_diameter_mm) == 28);
+const _: () = assert!(core::mem::offset_of!(SturdyGazeEye, valid) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyGazeEye, reserved) == 33);
+
+/// One gaze measurement. Initialise with `sturdy_gaze_sample_init`.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyGazeSample {
+    pub struct_size: u32,
+    pub source: i32,
+    pub space: i32,
+    pub display_id: u32,
+    pub timestamp_ns: i64,
+    pub left: SturdyGazeEye,
+    pub right: SturdyGazeEye,
+    pub combined: SturdyGazeEye,
+    pub screen_point: [f32; 2],
+    pub convergence_distance_m: f32,
+    pub confidence: f32,
+    pub valid: u8,
+    pub has_screen_point: u8,
+    pub blink: u8,
+    pub reserved: u8,
+}
+impl Default for SturdyGazeSample {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyGazeSample>() == 152 && core::mem::align_of::<SturdyGazeSample>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyGazeSample, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyGazeSample, source) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyGazeSample, space) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyGazeSample, display_id) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyGazeSample, timestamp_ns) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyGazeSample, left) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyGazeSample, right) == 60);
+const _: () = assert!(core::mem::offset_of!(SturdyGazeSample, combined) == 96);
+const _: () = assert!(core::mem::offset_of!(SturdyGazeSample, screen_point) == 132);
+const _: () = assert!(core::mem::offset_of!(SturdyGazeSample, convergence_distance_m) == 140);
+const _: () = assert!(core::mem::offset_of!(SturdyGazeSample, confidence) == 144);
+const _: () = assert!(core::mem::offset_of!(SturdyGazeSample, valid) == 148);
+const _: () = assert!(core::mem::offset_of!(SturdyGazeSample, has_screen_point) == 149);
+const _: () = assert!(core::mem::offset_of!(SturdyGazeSample, blink) == 150);
+const _: () = assert!(core::mem::offset_of!(SturdyGazeSample, reserved) == 151);
+
+/// The gaze as the service last resolved it. Initialise with `struct_size`.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyGazeState {
+    pub struct_size: u32,
+    pub eye_state: i32,
+    pub sample: SturdyGazeSample,
+    pub sample_time_ns: i64,
+    pub age_ns: i64,
+    pub sequence: u64,
+    pub angular_velocity_dps: f32,
+    pub fixation_duration_s: f32,
+    pub direction_rate: [f32; 3],
+    pub available: u8,
+    pub reserved: [u8; 3],
+}
+impl Default for SturdyGazeState {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyGazeState>() == 208 && core::mem::align_of::<SturdyGazeState>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyGazeState, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyGazeState, eye_state) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyGazeState, sample) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyGazeState, sample_time_ns) == 160);
+const _: () = assert!(core::mem::offset_of!(SturdyGazeState, age_ns) == 168);
+const _: () = assert!(core::mem::offset_of!(SturdyGazeState, sequence) == 176);
+const _: () = assert!(core::mem::offset_of!(SturdyGazeState, angular_velocity_dps) == 184);
+const _: () = assert!(core::mem::offset_of!(SturdyGazeState, fixation_duration_s) == 188);
+const _: () = assert!(core::mem::offset_of!(SturdyGazeState, direction_rate) == 192);
+const _: () = assert!(core::mem::offset_of!(SturdyGazeState, available) == 204);
+const _: () = assert!(core::mem::offset_of!(SturdyGazeState, reserved) == 205);
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -6576,6 +6812,9 @@ pub struct SturdyScriptInstance {
     pub call: Option<unsafe extern "C" fn(*mut c_void, *const c_char, *const u8, u64, *mut SturdyBytesSink, *mut SturdyBytesSink) -> u8>,
     pub on_message: Option<unsafe extern "C" fn(*mut c_void, *const SturdyScriptMessage)>,
     pub destroy: Option<unsafe extern "C" fn(*mut c_void)>,
+    pub attach: Option<unsafe extern "C" fn(SturdyEngine, SturdyEntity, *const u8, u64, *mut c_void, *mut SturdyBytesSink) -> u8>,
+    pub detach: Option<unsafe extern "C" fn(SturdyEngine, SturdyEntity, *mut c_void)>,
+    pub update_entity: Option<unsafe extern "C" fn(SturdyEngine, SturdyEntity, *const SturdyScriptTick, *mut c_void)>,
 }
 impl Default for SturdyScriptInstance {
     /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
@@ -6583,7 +6822,7 @@ impl Default for SturdyScriptInstance {
         unsafe { core::mem::zeroed() }
     }
 }
-const _: () = assert!(core::mem::size_of::<SturdyScriptInstance>() == 88 && core::mem::align_of::<SturdyScriptInstance>() == 8);
+const _: () = assert!(core::mem::size_of::<SturdyScriptInstance>() == 112 && core::mem::align_of::<SturdyScriptInstance>() == 8);
 const _: () = assert!(core::mem::offset_of!(SturdyScriptInstance, struct_size) == 0);
 const _: () = assert!(core::mem::offset_of!(SturdyScriptInstance, reserved) == 4);
 const _: () = assert!(core::mem::offset_of!(SturdyScriptInstance, user_data) == 8);
@@ -6596,6 +6835,9 @@ const _: () = assert!(core::mem::offset_of!(SturdyScriptInstance, restore_state)
 const _: () = assert!(core::mem::offset_of!(SturdyScriptInstance, call) == 64);
 const _: () = assert!(core::mem::offset_of!(SturdyScriptInstance, on_message) == 72);
 const _: () = assert!(core::mem::offset_of!(SturdyScriptInstance, destroy) == 80);
+const _: () = assert!(core::mem::offset_of!(SturdyScriptInstance, attach) == 88);
+const _: () = assert!(core::mem::offset_of!(SturdyScriptInstance, detach) == 96);
+const _: () = assert!(core::mem::offset_of!(SturdyScriptInstance, update_entity) == 104);
 
 /// A script built from callbacks directly (no language adapter): the way compiled languages write scripts.
 #[repr(C)]
@@ -6615,14 +6857,14 @@ impl Default for SturdyNativeScriptDesc {
         unsafe { core::mem::zeroed() }
     }
 }
-const _: () = assert!(core::mem::size_of::<SturdyNativeScriptDesc>() == 120 && core::mem::align_of::<SturdyNativeScriptDesc>() == 8);
+const _: () = assert!(core::mem::size_of::<SturdyNativeScriptDesc>() == 144 && core::mem::align_of::<SturdyNativeScriptDesc>() == 8);
 const _: () = assert!(core::mem::offset_of!(SturdyNativeScriptDesc, struct_size) == 0);
 const _: () = assert!(core::mem::offset_of!(SturdyNativeScriptDesc, reserved) == 4);
 const _: () = assert!(core::mem::offset_of!(SturdyNativeScriptDesc, name) == 8);
 const _: () = assert!(core::mem::offset_of!(SturdyNativeScriptDesc, instance) == 16);
-const _: () = assert!(core::mem::offset_of!(SturdyNativeScriptDesc, after) == 104);
-const _: () = assert!(core::mem::offset_of!(SturdyNativeScriptDesc, after_count) == 112);
-const _: () = assert!(core::mem::offset_of!(SturdyNativeScriptDesc, contributes_scene) == 116);
+const _: () = assert!(core::mem::offset_of!(SturdyNativeScriptDesc, after) == 128);
+const _: () = assert!(core::mem::offset_of!(SturdyNativeScriptDesc, after_count) == 136);
+const _: () = assert!(core::mem::offset_of!(SturdyNativeScriptDesc, contributes_scene) == 140);
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -12713,6 +12955,12 @@ unsafe extern "C" {
     /// Writes all of `data` at the cursor. Number: bytes written.
     pub fn sturdy_file_write(file: SturdyAsyncObject, data: *const u8, size: u64, out_op: *mut SturdyAsyncOp) -> i32;
     pub fn sturdy_file_write_at(file: SturdyAsyncObject, offset: u64, data: *const u8, size: u64, out_op: *mut SturdyAsyncOp) -> i32;
+    /// Builds the per-tile shading-rate map of a view for a gaze. Each output byte is `(log2_width < < 2) | log2_height` for one tile, row-major with the top row first. `gaze_direction` is three floats in the view's own space (see `sturdy_gaze_direction_in_view`), or null for "no usable gaze" (a fixed profile centred on the view). `out_tiles_x`, `out_tiles_y` and `out_relative_cost` (mean of 1 / fragment area; 1 is full rate everywhere) are always written when not null; `out_texels` (capacity `texel_capacity` bytes, may be null to only query the size) receives the map, and `STURDY_ERROR_BUFFER_TOO_SMALL` says it did not fit.
+    pub fn sturdy_foveation_build_rate_map(optics: *const SturdyViewOptics, tile_width_px: u32, tile_height_px: u32, gaze_direction: *const f32, eye_state: i32, angular_velocity_dps: f32, config: *const SturdyFoveationConfig, out_texels: *mut u8, texel_capacity: u64, out_tiles_x: *mut u32, out_tiles_y: *mut u32, out_relative_cost: *mut f32) -> i32;
+    /// Fills `config` with `struct_size` and the engine's defaults (three rings at 6, 18 and 35 degrees, up to 4x4 in the periphery).
+    pub fn sturdy_foveation_config_init(config: *mut SturdyFoveationConfig) -> i32;
+    /// Builds the foveation maps for every display of a headset from one gaze sample, projecting the gaze into each display separately through that display's own optics (an eye whose field of view is clipped on the nose side centres its fine region where the gaze lands in its own image). When `layered_rate_images` is false (the device has one shading-rate image for both eyes of a multiview pass) the maps are merged, finest rate winning, and `out_map_count` is 1. Maps are written back to back into `out_texels`, each `ceil(width_px / tile_width_px) * ceil(height_px / tile_height_px)` bytes in target order (the merged map is one such block for the first target). `fallback_distance_m` is the fixation distance assumed when the sample reports none (zero or less: direction only, which is right for an OpenXR eye gaze pose). A sample with no usable ray (invalid, or screen-space) gives each display the fixed profile centred on its view. `out_texels` may be null to only query `out_map_count` and `out_total_texels`; `STURDY_ERROR_BUFFER_TOO_SMALL` says it did not fit.
+    pub fn sturdy_foveation_plan_views(targets: *const SturdyFoveationTarget, target_count: u32, sample: *const SturdyGazeSample, eye_state: i32, angular_velocity_dps: f32, config: *const SturdyFoveationConfig, tile_width_px: u32, tile_height_px: u32, layered_rate_images: u8, fallback_distance_m: f32, out_texels: *mut u8, texel_capacity: u64, out_map_count: *mut u32, out_total_texels: *mut u64) -> i32;
     /// Points the camera at a world-space target, keeping `+Y` as up.
     pub fn sturdy_frame_camera_look_at(frame: SturdyFrame, x: f32, y: f32, z: f32) -> i32;
     /// Connects `from_pin` of one node to `to_pin` of another in the same stage (an input takes one connection: disconnect it first).
@@ -12894,6 +13142,18 @@ unsafe extern "C" {
     pub fn sturdy_gamepad_touchpad(id: u32, touchpad: u32, fingers: *mut SturdyGamepadTouchFinger, capacity: u32, out_count: *mut u32) -> i32;
     pub fn sturdy_gamepad_trigger_effect_init(effect: *mut SturdyGamepadTriggerEffect);
     pub fn sturdy_gamepad_trigger_sample(effect: *const SturdyGamepadTriggerEffect, pull: f32, time_seconds: f32, out_sample: *mut SturdyGamepadTriggerSample) -> i32;
+    /// A sample's gaze direction as seen from one view (an eye's, a camera's): the point the eyes converge on, expressed in that view's space. `space_to_view` is 16 floats, column-major, taking the sample's space to the view's; `fallback_distance_m` is used when the sample reports no convergence distance (2 is a good default). `out_direction` is three floats (a unit vector; (0, 0, -1) for an invalid sample).
+    pub fn sturdy_gaze_direction_in_view(sample: *const SturdyGazeSample, space_to_view: *const f32, fallback_distance_m: f32, out_direction: *mut f32) -> i32;
+    /// Looks for Tobii's Stream Engine runtime and, if it is installed, registers the eye tracker on the flat display as the engine's display gaze source (below a headset's tracker, above one a host feeds in). The engine neither bundles nor links Tobii's SDK: the library is opened at run time, so a machine without it is an ordinary result, not an error. `library_path` names the library (null or empty tries `STURDY_TOBII_LIBRARY`, then the usual names); `display_id` is the display the tracker is mounted to (`SturdyGazeSample::display_id`); `field_of_use` is 1 for interactive use (2, analytical, needs a Tobii licence). `out_enabled` (may be null) tells whether a provider was registered; the reason it was not is written to the engine log.
+    pub fn sturdy_gaze_enable_tobii(library_path: *const c_char, display_id: u32, field_of_use: i32, out_enabled: *mut u8) -> i32;
+    /// The current gaze. Fails with `STURDY_ERROR_UNSUPPORTED_STRUCT_SIZE` when `out_state->struct_size` is smaller than this engine's struct.
+    pub fn sturdy_gaze_get_state(out_state: *mut SturdyGazeState) -> i32;
+    /// Fills `sample` with `struct_size` and neutral defaults (looking straight ahead, full confidence, nothing valid).
+    pub fn sturdy_gaze_sample_init(sample: *mut SturdyGazeSample) -> i32;
+    /// Feeds a measurement from a tracker the host owns; every consumer of gaze (including foveation) then sees it, ranked below the engine's own headset and display trackers and above a simulation. The measurement is smoothed and classified like any other.
+    pub fn sturdy_gaze_submit(sample: *const SturdyGazeSample) -> i32;
+    /// A sample's combined ray in world space. `space_to_world` is 16 floats, column-major: the rig pose for a tracking-space sample, the head pose for a head-space one (ignored for a world-space one). `out_origin` and `out_direction` are three floats each; `out_ok` is false for a screen-space or invalid sample.
+    pub fn sturdy_gaze_to_world(sample: *const SturdyGazeSample, space_to_world: *const f32, out_origin: *mut f32, out_direction: *mut f32, out_ok: *mut u8) -> i32;
     pub fn sturdy_gesture_config_init(config: *mut SturdyGestureConfig);
     /// Imports a glTF or GLB file, creating a model asset for every mesh it contains.
     ///
@@ -13433,6 +13693,10 @@ unsafe extern "C" {
     pub fn sturdy_plugin_language(plugin: SturdyPlugin, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
     /// Opens a plugin library and runs its entry point with `STURDY_PLUGIN_LOAD`, collecting its modules (nothing is started).
     pub fn sturdy_plugin_load(desc: *const SturdyPluginLoadDesc, out_plugin: *mut SturdyPlugin) -> i32;
+    /// Loads a plugin described by a manifest file (a small JSON file: name, language, the library to open per platform, the C ABI it was built against, whether to shadow-copy it). The library is chosen for this platform (` <os >- <arch >`, then ` <os >`, then `default`; paths are relative to the manifest's folder), the ABI requirement is checked before the library is opened, and the load then proceeds exactly as `sturdy_plugin_load` (the manifest's `shadow_copy` becomes `STURDY_PLUGIN_SHADOW_COPY`). The format is documented in `Engine/src/Engine/PluginManifest.hpp`.
+    pub fn sturdy_plugin_load_manifest(manifest_path: *const c_char, previous: SturdyPlugin, out_plugin: *mut SturdyPlugin) -> i32;
+    /// Reads one fact from a manifest without loading anything. See the string-output convention above.
+    pub fn sturdy_plugin_manifest_field(manifest_path: *const c_char, field: i32, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
     /// How many modules the plugin added.
     pub fn sturdy_plugin_module_count(plugin: SturdyPlugin, out_count: *mut u32) -> i32;
     /// The name of module `index`, in the order the plugin added them.
@@ -14098,12 +14362,31 @@ unsafe extern "C" {
     pub fn sturdy_scheduler_shutdown() -> i32;
     /// Fills `settings` with `struct_size` and engine defaults (disabled).
     pub fn sturdy_screen_space_gi_settings_init(settings: *mut SturdyScreenSpaceGiSettings) -> i32;
+    /// Attaches `entity` to the script `name`: the script now runs for it every update (its `update_entity` callback), until `sturdy_script_detach`, until the entity is destroyed (the engine notices and detaches it), or until the script is unloaded. One loaded script, many entities: this is how "this goblin runs this behaviour" is expressed. `args` (may be null with `args_size` 0) is handed to the script's `attach` callback and kept, so a hot reload can attach the entity to the new version with the same bytes; an encoded `Value` is the usual choice (see Foundation/Value.hpp).
+    pub fn sturdy_script_attach(engine: SturdyEngine, name: *const c_char, entity: SturdyEntity, args: *const u8, args_size: u64) -> i32;
+    /// How many entities are attached to the script `name`, and entity `index` of them (in the order they were attached).
+    pub fn sturdy_script_attached_count(engine: SturdyEngine, name: *const c_char, out_count: *mut u32) -> i32;
+    pub fn sturdy_script_attached_entity(engine: SturdyEngine, name: *const c_char, index: u32, out_entity: *mut SturdyEntity) -> i32;
     /// Calls a function of a script now (taking the script lock, so it is safe from any thread). Returns a finished op: bytes on success, a failure otherwise (an unknown script or function, or the script's own error).
     pub fn sturdy_script_call(engine: SturdyEngine, script: *const c_char, function: *const c_char, args: *const u8, args_size: u64, out_op: *mut SturdyAsyncOp) -> i32;
     /// Calls a host function (what an adapter does on a script's behalf). Returns a finished op: bytes on success, a failure otherwise.
     pub fn sturdy_script_call_host_function(name: *const c_char, args: *const u8, args_size: u64, out_op: *mut SturdyAsyncOp) -> i32;
     /// How many scripts are loaded, and the name of script `index` (start order, string-output convention).
     pub fn sturdy_script_count(engine: SturdyEngine, out_count: *mut u32) -> i32;
+    /// Declares a signal: a named event with a payload shape (the same signature JSON; `returns` is ignored). Scripts subscribe to its name with `sturdy_script_subscribe` and are sent payloads by `sturdy_script_emit_signal`, which checks them. `STURDY_ERROR_INVALID_ARGUMENT` when the name is taken or the JSON is malformed.
+    pub fn sturdy_script_declare_signal(name: *const c_char, signature_json: *const c_char) -> i32;
+    /// Describes a registered host function as data, so an editor, a script or another language can list what it can call and the engine can check calls. `signature_json` is `{"doc": "...", "params": [{"name": "amount", "type": "int", "doc": "..."}], "returns": "map"}`; types are `any`, `nil`, `bool`, `int`, `float`, `number` (int or float), `string`, `bytes`, `array`, `map`. Arguments are then a `Value` map keyed by parameter name (see Foundation/Value.hpp). The description replaces an earlier one and does not by itself make calls checked: it is information (a function registered with the C++ `add_described_function` is checked). `STURDY_ERROR_NOT_AVAILABLE` when no function of that name is registered; `STURDY_ERROR_INVALID_ARGUMENT` for malformed JSON.
+    pub fn sturdy_script_describe_host_function(name: *const c_char, signature_json: *const c_char) -> i32;
+    /// Detaches `entity` from the script `name` (the script's `detach` callback runs). `STURDY_ERROR_NOT_AVAILABLE` when it was not attached.
+    pub fn sturdy_script_detach(engine: SturdyEngine, name: *const c_char, entity: SturdyEntity) -> i32;
+    /// Detaches `entity` from every script it is attached to (a game does this just before destroying it if it wants its scripts told first). `out_count` receives how many there were; it may be null.
+    pub fn sturdy_script_detach_all(engine: SturdyEngine, entity: SturdyEntity, out_count: *mut u32) -> i32;
+    /// Sends `payload` (an encoded `Value`, normally a map) to every script subscribed to the declared signal `name`, after checking it against the signal's signature. Messages are delivered at the next update boundary like `sturdy_script_publish`. `out_receivers` (may be null) receives how many scripts will get it. `STURDY_ERROR_INVALID_ARGUMENT` when the signal is not declared or the payload does not match; the reason is in the error message.
+    pub fn sturdy_script_emit_signal(engine: SturdyEngine, from: *const c_char, name: *const c_char, payload: *const u8, payload_size: u64, out_receivers: *mut u32) -> i32;
+    /// How many host functions are registered, the name of function `index` (alphabetical, string-output convention), and one's signature JSON (`{}` when it has none; `STURDY_ERROR_NOT_AVAILABLE` for an unknown name).
+    pub fn sturdy_script_host_function_count(out_count: *mut u32) -> i32;
+    pub fn sturdy_script_host_function_name(index: u32, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    pub fn sturdy_script_host_function_signature(name: *const c_char, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
     /// A script's details as a finished op's fields: `language`, `path`, `generation` (1 + reloads), `healthy` ("1"/"0") and `failure`. `STURDY_ERROR_NOT_AVAILABLE` for an unknown script.
     pub fn sturdy_script_info(engine: SturdyEngine, name: *const c_char, out_op: *mut SturdyAsyncOp) -> i32;
     pub fn sturdy_script_language_count(out_count: *mut u32) -> i32;
@@ -14129,8 +14412,12 @@ unsafe extern "C" {
     pub fn sturdy_script_reload(engine: SturdyEngine, source: *const SturdyScriptSource) -> i32;
     /// Hot reload of a script built from callbacks: `instance` replaces the running one.
     pub fn sturdy_script_reload_native(engine: SturdyEngine, name: *const c_char, instance: *const SturdyScriptInstance) -> i32;
+    pub fn sturdy_script_remove_signal(name: *const c_char) -> i32;
     /// Queues a message for `to` (delivered at the next update boundary). `from` null: the host application. `STURDY_ERROR_NOT_AVAILABLE` when no such script is loaded.
     pub fn sturdy_script_send(engine: SturdyEngine, from: *const c_char, to: *const c_char, topic: *const c_char, payload: *const u8, size: u64) -> i32;
+    pub fn sturdy_script_signal_count(out_count: *mut u32) -> i32;
+    pub fn sturdy_script_signal_name(index: u32, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    pub fn sturdy_script_signal_signature(name: *const c_char, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
     pub fn sturdy_script_subscribe(engine: SturdyEngine, script: *const c_char, topic: *const c_char) -> i32;
     /// Removes a script (as `sturdy_module_request_unload`).
     pub fn sturdy_script_unload(engine: SturdyEngine, name: *const c_char) -> i32;
@@ -14484,6 +14771,10 @@ unsafe extern "C" {
     pub fn sturdy_ui_tree_spawn(engine: SturdyEngine, desc: *const SturdyUiTreeDesc, out_entity: *mut SturdyEntity) -> i32;
     pub fn sturdy_ui_tree_stats(engine: SturdyEngine, entity: SturdyEntity, out_stats: *mut SturdyUiTreeStats) -> i32;
     pub fn sturdy_ui_tree_target(engine: SturdyEngine, entity: SturdyEntity, out_target: *mut SturdyUiTreeTarget) -> i32;
+    /// Optics of a flat display seen straight on. All lengths in millimetres.
+    pub fn sturdy_view_optics_from_display(width_mm: f32, height_mm: f32, viewing_distance_mm: f32, width_px: u32, height_px: u32, out_optics: *mut SturdyViewOptics) -> i32;
+    /// Optics of an HMD eye from OpenXR's field-of-view angles (radians) and the render-target size.
+    pub fn sturdy_view_optics_from_fov(angle_left: f32, angle_right: f32, angle_up: f32, angle_down: f32, width_px: u32, height_px: u32, out_optics: *mut SturdyViewOptics) -> i32;
     /// Puts the effect on one voice (the handle is consumed): it processes that voice alone, before it is placed in the mix, on the voice's own channels. It starts with the next block. Use `sturdy_audio_effect_create` / `_create_custom` / `sturdy_audio_graph_as_effect` to make one.
     pub fn sturdy_voice_add_effect(engine: SturdyEngine, voice: SturdyVoice, effect: SturdyAudioEffect) -> i32;
     /// A voice by its handle (what `sturdy_sound_play` and friends returned).

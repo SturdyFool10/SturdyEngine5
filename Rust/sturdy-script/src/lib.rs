@@ -33,6 +33,9 @@
 
 pub use sturdy_net::ffi;
 
+/// The universal dynamic value scripts and modules in different languages hand each other (call arguments, replies, message payloads).
+pub mod value;
+
 use core::ffi::{c_char, c_void, CStr};
 use std::ffi::CString;
 use std::panic::{catch_unwind, AssertUnwindSafe};

@@ -115,7 +115,7 @@ typedef uint8_t SturdyBool;
 /// changes when declarations are appended. Check it at load time with
 /// `sturdy_abi_version_major()` / `sturdy_abi_version_minor()` before calling anything else.
 #define STURDY_ABI_VERSION_MAJOR 0u
-#define STURDY_ABI_VERSION_MINOR 56u
+#define STURDY_ABI_VERSION_MINOR 58u
 
 // ---------------------------------------------------------------------------------------------
 // Results
@@ -965,6 +965,36 @@ typedef struct SturdyPluginLoadDesc {
 /// @return `STURDY_ERROR_NOT_AVAILABLE` when the library cannot be opened or exports no `sturdy_plugin_entry` (the cause is in the
 ///         error message); `STURDY_ERROR_INITIALIZATION_FAILED` when the entry point refuses; the entry point's own error otherwise.
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_plugin_load(const SturdyPluginLoadDesc *desc, SturdyPlugin *out_plugin);
+
+/// Loads a plugin described by a manifest file (a small JSON file: name, language, the library to open per platform, the C ABI it was built
+/// against, whether to shadow-copy it). The library is chosen for this platform (`<os>-<arch>`, then `<os>`, then `default`; paths are relative to
+/// the manifest's folder), the ABI requirement is checked before the library is opened, and the load then proceeds exactly as `sturdy_plugin_load`
+/// (the manifest's `shadow_copy` becomes `STURDY_PLUGIN_SHADOW_COPY`). The format is documented in `Engine/src/Engine/PluginManifest.hpp`.
+/// @param manifest_path Path of the manifest, null-terminated UTF-8.
+/// @param previous The plugin this one replaces (see `SturdyPluginLoadDesc::previous`), or a zero token.
+/// @return `STURDY_ERROR_INVALID_ARGUMENT` for a manifest that is unreadable, not valid, or has no library for this platform (the reason is in the
+///         error message); otherwise as `sturdy_plugin_load`, including the ABI mismatch
+///         reported as `STURDY_ERROR_NOT_AVAILABLE`.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_plugin_load_manifest(const char *manifest_path, SturdyPlugin previous, SturdyPlugin *out_plugin);
+
+/// Which fact `sturdy_plugin_manifest_field` reads.
+typedef enum SturdyPluginManifestField {
+    STURDY_PLUGIN_MANIFEST_NAME = 0,
+    STURDY_PLUGIN_MANIFEST_LANGUAGE = 1,
+    STURDY_PLUGIN_MANIFEST_VERSION = 2,
+    STURDY_PLUGIN_MANIFEST_DESCRIPTION = 3,
+    /// The library this platform would open, as an absolute path.
+    STURDY_PLUGIN_MANIFEST_LIBRARY = 4,
+    /// The modules the plugin says must start before it, one per line (empty when none), so a game can order its `after` lists before loading.
+    STURDY_PLUGIN_MANIFEST_REQUIRES = 5,
+    STURDY_PLUGIN_MANIFEST_FIELD_FORCE_32 = 0x7fffffff
+} SturdyPluginManifestField;
+
+/// Reads one fact from a manifest without loading anything. See the string-output convention above.
+/// @return `STURDY_ERROR_INVALID_ARGUMENT` for a bad manifest or an unknown `field`; `STURDY_ERROR_INVALID_ARGUMENT` for `STURDY_PLUGIN_MANIFEST_LIBRARY`
+///         when there is no library for this platform.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_plugin_manifest_field(const char *manifest_path, SturdyPluginManifestField field, char *buffer, size_t capacity,
+                                                                     size_t *out_length);
 
 /// Releases the caller's handle. The library closes once every module that was handed out has been destroyed (immediately when
 /// none was). Modules that were never handed out are destroyed now.
@@ -12047,6 +12077,14 @@ typedef struct SturdyScriptInstance {
     void(STURDY_ABI_CALL *on_message)(void *user_data, const SturdyScriptMessage *message);
     /// Releases `user_data`, exactly once, after `stop` (or if the script never started).
     void(STURDY_ABI_CALL *destroy)(void *user_data);
+    /// Per-entity use (appended in ABI 0.58; a caller built against 0.57 leaves these three out and its `struct_size` says so). `sturdy_script_attach` gave the
+    /// script an entity, with the bytes the caller chose: return `STURDY_FALSE` to refuse it (write the reason to `error`) and nothing is attached. After a hot
+    /// reload the engine attaches every entity again with the same bytes before the new version's first update.
+    SturdyBool(STURDY_ABI_CALL *attach)(SturdyEngine engine, SturdyEntity entity, const uint8_t *args, size_t args_size, void *user_data, SturdyBytesSink *error);
+    /// The entity is no longer attached: detached on request, destroyed, or the script is being unloaded or replaced. The entity may already be dead.
+    void(STURDY_ABI_CALL *detach)(SturdyEngine engine, SturdyEntity entity, void *user_data);
+    /// Runs once per update for every attached entity, after `update`, at the update boundary.
+    void(STURDY_ABI_CALL *update_entity)(SturdyEngine engine, SturdyEntity entity, const SturdyScriptTick *tick, void *user_data);
 } SturdyScriptInstance;
 
 /// A language adapter an application registers to run scripts in an interpreter it provides.
@@ -12128,6 +12166,47 @@ STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_script_reload(SturdyEngine engine
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_script_reload_native(SturdyEngine engine, const char *name, const SturdyScriptInstance *instance);
 /// Removes a script (as `sturdy_module_request_unload`).
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_script_unload(SturdyEngine engine, const char *name);
+
+/// Attaches `entity` to the script `name`: the script now runs for it every update (its `update_entity` callback), until `sturdy_script_detach`, until the
+/// entity is destroyed (the engine notices and detaches it), or until the script is unloaded. One loaded script, many entities: this is how "this goblin runs
+/// this behaviour" is expressed. `args` (may be null with `args_size` 0) is handed to the script's `attach` callback and kept, so a hot reload can attach the entity
+/// to the new version with the same bytes; an encoded `Value` is the usual choice (see Foundation/Value.hpp).
+/// @return `STURDY_ERROR_ENTITY_NOT_ALIVE` for a dead entity; `STURDY_ERROR_NOT_AVAILABLE` when no such script is loaded, it is unhealthy, it does not support
+///         entities, the entity is already attached to it, or it refused the entity (the reason is in the error message).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_script_attach(SturdyEngine engine, const char *name, SturdyEntity entity, const uint8_t *args, size_t args_size);
+/// Detaches `entity` from the script `name` (the script's `detach` callback runs). `STURDY_ERROR_NOT_AVAILABLE` when it was not attached.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_script_detach(SturdyEngine engine, const char *name, SturdyEntity entity);
+/// Detaches `entity` from every script it is attached to (a game does this just before destroying it if it wants its scripts told first). `out_count` receives
+/// how many there were; it may be null.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_script_detach_all(SturdyEngine engine, SturdyEntity entity, uint32_t *out_count);
+/// How many entities are attached to the script `name`, and entity `index` of them (in the order they were attached).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_script_attached_count(SturdyEngine engine, const char *name, uint32_t *out_count);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_script_attached_entity(SturdyEngine engine, const char *name, uint32_t index, SturdyEntity *out_entity);
+
+/// Describes a registered host function as data, so an editor, a script or another language can list what it can call and the engine can check calls.
+/// `signature_json` is `{"doc": "...", "params": [{"name": "amount", "type": "int", "doc": "..."}], "returns": "map"}`; types are `any`, `nil`, `bool`, `int`,
+/// `float`, `number` (int or float), `string`, `bytes`, `array`, `map`. Arguments are then a `Value` map keyed by parameter name (see Foundation/Value.hpp).
+/// The description replaces an earlier one and does not by itself make calls checked: it is information (a function registered with the C++ `add_described_function`
+/// is checked). `STURDY_ERROR_NOT_AVAILABLE` when no function of that name is registered; `STURDY_ERROR_INVALID_ARGUMENT` for malformed JSON.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_script_describe_host_function(const char *name, const char *signature_json);
+/// How many host functions are registered, the name of function `index` (alphabetical, string-output convention), and one's signature JSON (`{}` when it has
+/// none; `STURDY_ERROR_NOT_AVAILABLE` for an unknown name).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_script_host_function_count(uint32_t *out_count);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_script_host_function_name(uint32_t index, char *buffer, size_t capacity, size_t *out_length);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_script_host_function_signature(const char *name, char *buffer, size_t capacity, size_t *out_length);
+
+/// Declares a signal: a named event with a payload shape (the same signature JSON; `returns` is ignored). Scripts subscribe to its name with `sturdy_script_subscribe`
+/// and are sent payloads by `sturdy_script_emit_signal`, which checks them. `STURDY_ERROR_INVALID_ARGUMENT` when the name is taken or the JSON is malformed.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_script_declare_signal(const char *name, const char *signature_json);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_script_remove_signal(const char *name);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_script_signal_count(uint32_t *out_count);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_script_signal_name(uint32_t index, char *buffer, size_t capacity, size_t *out_length);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_script_signal_signature(const char *name, char *buffer, size_t capacity, size_t *out_length);
+/// Sends `payload` (an encoded `Value`, normally a map) to every script subscribed to the declared signal `name`, after checking it against the signal's
+/// signature. Messages are delivered at the next update boundary like `sturdy_script_publish`. `out_receivers` (may be null) receives how many scripts will get it.
+/// `STURDY_ERROR_INVALID_ARGUMENT` when the signal is not declared or the payload does not match; the reason is in the error message.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_script_emit_signal(SturdyEngine engine, const char *from, const char *name, const uint8_t *payload, size_t payload_size,
+                                                                 uint32_t *out_receivers);
 
 /// How many scripts are loaded, and the name of script `index` (start order, string-output convention).
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_script_count(SturdyEngine engine, uint32_t *out_count);
@@ -14139,6 +14218,232 @@ STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_world_ui_point(SturdyEngine engin
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_world_ui_point_from_screen(SturdyEngine engine, const float *view_projection, const float *camera_position, float screen_x,
                                                                           float screen_y, float frame_width, float frame_height, SturdyBool down, SturdyBool reversed_z,
                                                                           SturdyWorldUiHit *out_hit, SturdyBool *out_found);
+
+// ---------------------------------------------------------------------------------------------
+// Gaze and foveation
+// ---------------------------------------------------------------------------------------------
+//
+// One gaze for every source: a headset's eye tracker (OpenXR eye gaze interaction), an eye tracker on a flat display, or samples a host feeds in. The engine
+// keeps a process-wide service that picks the best live source, smooths it and says what the eyes are doing; `sturdy_gaze_get_state` reads it. A host with its own
+// tracker (a vendor SDK, a network bridge) pushes measurements with `sturdy_gaze_submit` and every other consumer sees them. Foveation turns a gaze into per-tile
+// shading rates for a render target. The service advances once per engine update; none of this needs an engine handle.
+
+/// What produced a gaze sample.
+typedef enum SturdyGazeSource {
+    STURDY_GAZE_SOURCE_NONE = 0,
+    STURDY_GAZE_SOURCE_SIMULATED = 1,
+    /// An eye tracker looking at a flat display.
+    STURDY_GAZE_SOURCE_DISPLAY = 2,
+    /// A headset's tracker through OpenXR.
+    STURDY_GAZE_SOURCE_HEADSET_OPENXR = 3,
+    /// A headset's tracker through a vendor extension or SDK.
+    STURDY_GAZE_SOURCE_HEADSET_VENDOR = 4,
+    /// No eye tracker: the head's forward direction stands in.
+    STURDY_GAZE_SOURCE_HEAD_FORWARD = 5,
+    /// Samples handed in by a host.
+    STURDY_GAZE_SOURCE_EXTERNAL = 6,
+    STURDY_GAZE_SOURCE_FORCE_U32 = 0x7fffffff
+} SturdyGazeSource;
+
+/// The coordinate frame a sample's rays are in.
+typedef enum SturdyGazeSpace {
+    /// Only `screen_point` is meaningful (a display tracker).
+    STURDY_GAZE_SPACE_SCREEN = 0,
+    /// Relative to the head: +X right, +Y up, -Z forward.
+    STURDY_GAZE_SPACE_HEAD = 1,
+    /// The headset's tracking space (an OpenXR reference space).
+    STURDY_GAZE_SPACE_TRACKING = 2,
+    STURDY_GAZE_SPACE_WORLD = 3,
+    STURDY_GAZE_SPACE_FORCE_U32 = 0x7fffffff
+} SturdyGazeSpace;
+
+/// What the eyes are doing.
+typedef enum SturdyEyeState {
+    /// No usable gaze.
+    STURDY_EYE_STATE_LOST = 0,
+    STURDY_EYE_STATE_BLINK = 1,
+    /// At rest on a point: the time to resolve detail.
+    STURDY_EYE_STATE_FIXATION = 2,
+    /// A fast jump between fixations.
+    STURDY_EYE_STATE_SACCADE = 3,
+    /// Following a moving target slowly.
+    STURDY_EYE_STATE_PURSUIT = 4,
+    STURDY_EYE_STATE_FORCE_U32 = 0x7fffffff
+} SturdyEyeState;
+
+/// One eye's ray, or the combined (cyclopean) gaze.
+typedef struct SturdyGazeEye {
+    /// Where the ray starts, in the sample's space, metres; zero for sources that report none.
+    float origin[3];
+    /// A unit vector; (0, 0, -1) when invalid.
+    float direction[3];
+    /// 0 (closed) to 1 (wide open); 1 when the source does not report it.
+    float openness;
+    /// Millimetres; 0 when unknown.
+    float pupil_diameter_mm;
+    SturdyBool valid;
+    uint8_t reserved[3];
+} SturdyGazeEye;
+
+/// One gaze measurement. Initialise with `sturdy_gaze_sample_init`.
+typedef struct SturdyGazeSample {
+    /// Set to `sizeof(SturdyGazeSample)`.
+    uint32_t struct_size;
+    SturdyGazeSource source;
+    SturdyGazeSpace space;
+    uint32_t display_id;
+    /// When the eyes looked there, nanoseconds on the engine's monotonic clock; 0 lets the engine stamp the arrival time.
+    int64_t timestamp_ns;
+    SturdyGazeEye left;
+    SturdyGazeEye right;
+    SturdyGazeEye combined;
+    /// Where the user looks on a flat display: normalized, (0,0) top-left, (1,1) bottom-right of display `display_id`. Meaningful when `has_screen_point`.
+    float screen_point[2];
+    /// Metres; 0 when unknown.
+    float convergence_distance_m;
+    /// 0 (unreliable) to 1 (excellent).
+    float confidence;
+    /// The measurement is usable at all.
+    SturdyBool valid;
+    SturdyBool has_screen_point;
+    /// Both eyes closed, as the source reports.
+    SturdyBool blink;
+    uint8_t reserved;
+} SturdyGazeSample;
+
+/// The gaze as the service last resolved it. Initialise with `struct_size`.
+typedef struct SturdyGazeState {
+    /// Set to `sizeof(SturdyGazeState)`.
+    uint32_t struct_size;
+    SturdyEyeState eye_state;
+    /// The filtered sample of the active source.
+    SturdyGazeSample sample;
+    /// The newest sample's time and age at the last update, nanoseconds.
+    int64_t sample_time_ns;
+    int64_t age_ns;
+    /// Counts samples taken in; lets a reader tell a new sample from a re-read.
+    uint64_t sequence;
+    /// Degrees per second.
+    float angular_velocity_dps;
+    float fixation_duration_s;
+    /// Rate of change of the combined direction, radians per second, for extrapolating a short way ahead.
+    float direction_rate[3];
+    /// Some source delivered a usable gaze recently.
+    SturdyBool available;
+    uint8_t reserved[3];
+} SturdyGazeState;
+
+/// Fills `sample` with `struct_size` and neutral defaults (looking straight ahead, full confidence, nothing valid).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gaze_sample_init(SturdyGazeSample *sample);
+
+/// The current gaze. Fails with `STURDY_ERROR_UNSUPPORTED_STRUCT_SIZE` when `out_state->struct_size` is smaller than this engine's struct.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gaze_get_state(SturdyGazeState *out_state);
+
+/// Feeds a measurement from a tracker the host owns; every consumer of gaze (including foveation) then sees it, ranked below the engine's own headset and
+/// display trackers and above a simulation. The measurement is smoothed and classified like any other.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gaze_submit(const SturdyGazeSample *sample);
+
+/// Looks for Tobii's Stream Engine runtime and, if it is installed, registers the eye tracker on the flat display as the engine's display gaze source (below a headset's
+/// tracker, above one a host feeds in). The engine neither bundles nor links Tobii's SDK: the library is opened at run time, so a machine without it is an ordinary
+/// result, not an error. `library_path` names the library (null or empty tries `STURDY_TOBII_LIBRARY`, then the usual names); `display_id` is the display the tracker
+/// is mounted to (`SturdyGazeSample::display_id`); `field_of_use` is 1 for interactive use (2, analytical, needs a Tobii licence). `out_enabled` (may be null) tells
+/// whether a provider was registered; the reason it was not is written to the engine log.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gaze_enable_tobii(const char *library_path, uint32_t display_id, int32_t field_of_use, SturdyBool *out_enabled);
+
+/// A sample's combined ray in world space. `space_to_world` is 16 floats, column-major: the rig pose for a tracking-space sample, the head pose for a head-space
+/// one (ignored for a world-space one). `out_origin` and `out_direction` are three floats each; `out_ok` is false for a screen-space or invalid sample.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gaze_to_world(const SturdyGazeSample *sample, const float *space_to_world, float *out_origin, float *out_direction,
+                                                             SturdyBool *out_ok);
+
+/// A sample's gaze direction as seen from one view (an eye's, a camera's): the point the eyes converge on, expressed in that view's space. `space_to_view` is 16
+/// floats, column-major, taking the sample's space to the view's; `fallback_distance_m` is used when the sample reports no convergence distance (2 is a good
+/// default). `out_direction` is three floats (a unit vector; (0, 0, -1) for an invalid sample).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gaze_direction_in_view(const SturdyGazeSample *sample, const float *space_to_view, float fallback_distance_m,
+                                                                      float *out_direction);
+
+/// How a view maps directions to pixels: the tangents of its four edge angles (signed like OpenXR's: `tan_left` and `tan_down` are negative for a centred view)
+/// and its size. A flat display seen from a distance is the same thing with `tan_right = half_width / distance`.
+typedef struct SturdyViewOptics {
+    /// Set to `sizeof(SturdyViewOptics)`.
+    uint32_t struct_size;
+    float tan_left;
+    float tan_right;
+    float tan_up;
+    float tan_down;
+    uint32_t width_px;
+    uint32_t height_px;
+} SturdyViewOptics;
+
+/// Optics of a flat display seen straight on. All lengths in millimetres.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_view_optics_from_display(float width_mm, float height_mm, float viewing_distance_mm, uint32_t width_px, uint32_t height_px,
+                                                                        SturdyViewOptics *out_optics);
+
+/// Optics of an HMD eye from OpenXR's field-of-view angles (radians) and the render-target size.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_view_optics_from_fov(float angle_left, float angle_right, float angle_up, float angle_down, uint32_t width_px,
+                                                                    uint32_t height_px, SturdyViewOptics *out_optics);
+
+/// One ring of a foveation profile: out to `radius_deg` from the gaze, fragments are `1 << log2_width` by `1 << log2_height` pixels.
+typedef struct SturdyFoveationRing {
+    float radius_deg;
+    uint8_t log2_width;
+    uint8_t log2_height;
+    uint8_t reserved[2];
+} SturdyFoveationRing;
+
+/// A foveation profile. Fill with `sturdy_foveation_config_init` first.
+typedef struct SturdyFoveationConfig {
+    /// Set to `sizeof(SturdyFoveationConfig)`.
+    uint32_t struct_size;
+    /// From the inside out; a tile beyond the last ring uses `periphery`.
+    SturdyFoveationRing rings[3];
+    SturdyFoveationRing periphery;
+    /// The coarsest fragment the hardware supports per axis (2 for 4x4, 1 for 2x2, 0 turns foveation off).
+    uint8_t max_log2;
+    uint8_t reserved[3];
+    /// Added to every radius: the tracker's accuracy.
+    float tracking_error_deg;
+    /// Time between the gaze sample and the frame reaching the display; the eye may move `velocity * latency` meanwhile.
+    float latency_ms;
+    /// Radii grow by this factor during a saccade.
+    float saccade_scale;
+    /// With no usable gaze, a fixed profile centred on the view with radii scaled by this.
+    float fallback_scale;
+} SturdyFoveationConfig;
+
+/// Fills `config` with `struct_size` and the engine's defaults (three rings at 6, 18 and 35 degrees, up to 4x4 in the periphery).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_foveation_config_init(SturdyFoveationConfig *config);
+
+/// Builds the per-tile shading-rate map of a view for a gaze. Each output byte is `(log2_width << 2) | log2_height` for one tile, row-major with the top row
+/// first. `gaze_direction` is three floats in the view's own space (see `sturdy_gaze_direction_in_view`), or null for "no usable gaze" (a fixed profile centred
+/// on the view). `out_tiles_x`, `out_tiles_y` and `out_relative_cost` (mean of 1 / fragment area; 1 is full rate everywhere) are always written when not null;
+/// `out_texels` (capacity `texel_capacity` bytes, may be null to only query the size) receives the map, and `STURDY_ERROR_BUFFER_TOO_SMALL` says it did not fit.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_foveation_build_rate_map(const SturdyViewOptics *optics, uint32_t tile_width_px, uint32_t tile_height_px,
+                                                                        const float *gaze_direction, SturdyEyeState eye_state, float angular_velocity_dps,
+                                                                        const SturdyFoveationConfig *config, uint8_t *out_texels, uint64_t texel_capacity,
+                                                                        uint32_t *out_tiles_x, uint32_t *out_tiles_y, float *out_relative_cost);
+
+/// One display of a headset (an eye) a foveation map is wanted for.
+typedef struct SturdyFoveationTarget {
+    /// Set to `sizeof(SturdyFoveationTarget)`.
+    uint32_t struct_size;
+    /// The display's field of view edges and render-target size.
+    SturdyViewOptics optics;
+    /// 16 floats, column-major: takes the gaze sample's space to this display's view space (an eye's view matrix for a tracking-space sample).
+    float space_to_view[16];
+} SturdyFoveationTarget;
+
+/// Builds the foveation maps for every display of a headset from one gaze sample, projecting the gaze into each display separately through that display's own optics (an
+/// eye whose field of view is clipped on the nose side centres its fine region where the gaze lands in its own image). When `layered_rate_images` is false (the device has
+/// one shading-rate image for both eyes of a multiview pass) the maps are merged, finest rate winning, and `out_map_count` is 1. Maps are written back to back into
+/// `out_texels`, each `ceil(width_px / tile_width_px) * ceil(height_px / tile_height_px)` bytes in target order (the merged map is one such block for the first
+/// target). `fallback_distance_m` is the fixation distance assumed when the sample reports none (zero or less: direction only, which is right for an OpenXR eye gaze
+/// pose). A sample with no usable ray (invalid, or screen-space) gives each display the fixed profile centred on its view. `out_texels` may be null to only query
+/// `out_map_count` and `out_total_texels`; `STURDY_ERROR_BUFFER_TOO_SMALL` says it did not fit.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_foveation_plan_views(const SturdyFoveationTarget *targets, uint32_t target_count, const SturdyGazeSample *sample,
+                                                                    SturdyEyeState eye_state, float angular_velocity_dps, const SturdyFoveationConfig *config,
+                                                                    uint32_t tile_width_px, uint32_t tile_height_px, SturdyBool layered_rate_images,
+                                                                    float fallback_distance_m, uint8_t *out_texels, uint64_t texel_capacity, uint32_t *out_map_count,
+                                                                    uint64_t *out_total_texels);
 
 #ifdef __cplusplus
 } // extern "C"

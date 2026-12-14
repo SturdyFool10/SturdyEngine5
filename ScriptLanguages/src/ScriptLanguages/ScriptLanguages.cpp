@@ -14,6 +14,12 @@ namespace SFT::ScriptLanguages {
 #if !STURDY_SCRIPT_PYTHON
     bool register_python(Engine::ScriptRegistry &) { return false; }
 #endif
+#if !STURDY_SCRIPT_JAVA
+    bool register_java(Engine::ScriptRegistry &) { return false; }
+#endif
+#if !STURDY_SCRIPT_DOTNET
+    bool register_dotnet(Engine::ScriptRegistry &) { return false; }
+#endif
 
     std::vector<std::string> available_languages() {
         std::vector<std::string> names;
@@ -26,12 +32,18 @@ namespace SFT::ScriptLanguages {
 #if STURDY_SCRIPT_PYTHON
         names.emplace_back("python");
 #endif
+#if STURDY_SCRIPT_JAVA
+        names.emplace_back("java");
+#endif
+#if STURDY_SCRIPT_DOTNET
+        names.emplace_back("dotnet");
+#endif
         return names;
     }
 
     std::size_t register_available(Engine::ScriptRegistry &registry) {
         return static_cast<std::size_t>(register_lua(registry)) + static_cast<std::size_t>(register_javascript(registry)) +
-               static_cast<std::size_t>(register_python(registry));
+               static_cast<std::size_t>(register_python(registry)) + static_cast<std::size_t>(register_java(registry)) + static_cast<std::size_t>(register_dotnet(registry));
     }
 
 } // namespace SFT::ScriptLanguages

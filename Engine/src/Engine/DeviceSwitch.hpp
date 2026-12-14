@@ -3,6 +3,7 @@
 #include <Foundation/Foundation.hpp>
 
 #pragma region Imports
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -41,6 +42,11 @@ namespace SFT::Engine {
         /// Rebuild the device even when the request resolves to the one already running (a manual "reset graphics",
         /// or after a driver update the app wants picked up).
         bool force_recreate = false;
+        /// Backend-specific hooks through which an XR runtime takes part in creating the device (for Vulkan a `Core::Vulkan::VulkanXrHooks`); see
+        /// `Core::RendererCreateInfo::xr_graphics_hooks`. `nullopt` keeps what is installed; an engaged null pointer removes the hooks (back to the engine's own
+        /// device choice); an engaged non-null pointer installs them. Installing or removing hooks always rebuilds the device, and the engine keeps the hooks alive
+        /// for as long as the device uses them, across device-loss recovery. This is how VR is turned on and off without restarting anything.
+        optional<std::shared_ptr<const void>> xr_graphics_hooks = std::nullopt;
     };
 
     enum class DeviceSwitchOutcome : u8 {

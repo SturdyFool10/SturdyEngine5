@@ -66,6 +66,7 @@ namespace SFT::ScriptLanguages {
             const char *(*PyUnicode_AsUTF8AndSize)(PyObject *, std::ptrdiff_t *) = nullptr;
             PyObject *(*PyFloat_FromDouble)(double) = nullptr;
             PyObject *(*PyLong_FromLongLong)(long long) = nullptr;
+            PyObject *(*PyLong_FromUnsignedLongLong)(unsigned long long) = nullptr;
             PyObject *(*PyBool_FromLong)(long) = nullptr;
             PyObject *(*Py_BuildValue)(const char *, ...) = nullptr;
             PyObject *(*PyCFunction_NewEx)(PyMethodDef *, PyObject *, PyObject *) = nullptr;
@@ -153,7 +154,7 @@ namespace SFT::ScriptLanguages {
                 BIND(PyObject_CallObject); BIND(PyObject_GetAttrString); BIND(PyObject_SetAttrString); BIND(PyObject_Str); BIND(PyObject_IsInstance);
                 BIND(PyCallable_Check); BIND(PyTuple_New); BIND(PyTuple_SetItem); BIND(PyTuple_GetItem); BIND(PyTuple_Size);
                 BIND(PyBytes_FromStringAndSize); BIND(PyBytes_AsStringAndSize); BIND(PyUnicode_FromStringAndSize); BIND(PyUnicode_AsUTF8AndSize);
-                BIND(PyFloat_FromDouble); BIND(PyLong_FromLongLong); BIND(PyBool_FromLong); BIND(Py_BuildValue); BIND(PyCFunction_NewEx);
+                BIND(PyFloat_FromDouble); BIND(PyLong_FromLongLong); BIND(PyLong_FromUnsignedLongLong); BIND(PyBool_FromLong); BIND(Py_BuildValue); BIND(PyCFunction_NewEx);
                 BIND(PyCapsule_New); BIND(PyCapsule_GetPointer); BIND(PyErr_Occurred); BIND(PyErr_Clear); BIND(PyErr_SetString);
 #undef BIND
                 if (!ok) return "the Python library does not export the C API this adapter needs (Python 3.10 or newer is required)";
@@ -442,6 +443,49 @@ namespace SFT::ScriptLanguages {
                 std::string failure;
                 if (!invoke(name.c_str(), arguments, &out, failure)) return std::unexpected(Support::error(failure));
                 return out;
+            }
+
+            // Per-entity use. The entity is one int (`Support::pack_entity`). A script supports entities when it defines `attach` or `update_entity`;
+            // `attach(entity, args)` refuses by raising (or by returning False).
+            Engine::ScriptValue<void> attach(Engine::Engine &, Ecs::Entity entity, std::span<const std::byte> args) override {
+                Api &api = py();
+                Gil gil{api};
+                if (!has_function("attach") && !has_function("update_entity")) return Engine::ScriptInstance::attach(*context_.engine, entity, args);
+                if (!has_function("attach")) return {};
+                std::vector<Ref> arguments;
+                arguments.emplace_back(api, api.PyLong_FromUnsignedLongLong(Support::pack_entity(entity)));
+                arguments.emplace_back(api, api.PyBytes_FromStringAndSize(reinterpret_cast<const char *>(args.data()), static_cast<std::ptrdiff_t>(args.size())));
+                Engine::ScriptBytes out;
+                std::string failure;
+                if (!invoke("attach", arguments, &out, failure)) return std::unexpected(Support::error(failure));
+                if (Support::to_string(out) == "False") return std::unexpected(Support::error("the script's attach returned False"));
+                return {};
+            }
+
+            void detach(Engine::Engine &, Ecs::Entity entity) noexcept override {
+                try {
+                    Api &api = py();
+                    Gil gil{api};
+                    if (!has_function("detach")) return;
+                    std::vector<Ref> arguments;
+                    arguments.emplace_back(api, api.PyLong_FromUnsignedLongLong(Support::pack_entity(entity)));
+                    std::string failure;
+                    if (!invoke("detach", arguments, nullptr, failure)) Foundation::log_warn("[script {}] detach failed: {}", context_.name, failure);
+                } catch (...) {
+                }
+            }
+
+            void update_entity(Engine::Engine &, Ecs::Entity entity, const Engine::ScriptTick &tick) override {
+                Api &api = py();
+                Gil gil{api};
+                if (!has_function("update_entity")) return;
+                std::vector<Ref> arguments;
+                arguments.emplace_back(api, api.PyLong_FromUnsignedLongLong(Support::pack_entity(entity)));
+                arguments.emplace_back(api, api.PyFloat_FromDouble(tick.delta_seconds));
+                arguments.emplace_back(api, api.PyFloat_FromDouble(tick.elapsed_seconds));
+                arguments.emplace_back(api, api.PyLong_FromLongLong(static_cast<long long>(tick.tick)));
+                std::string failure;
+                if (!invoke("update_entity", arguments, nullptr, failure)) throw std::runtime_error(failure);
             }
 
             void on_message(const Engine::ScriptMessage &message) override {

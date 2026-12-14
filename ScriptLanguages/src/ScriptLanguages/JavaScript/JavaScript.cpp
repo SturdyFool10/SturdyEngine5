@@ -8,8 +8,12 @@ extern "C" {
 #include <quickjs.h>
 }
 
+#include <Foundation/Value.hpp>
+
+#include <cmath>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 namespace SFT::ScriptLanguages {
 
@@ -32,6 +36,183 @@ namespace SFT::ScriptLanguages {
 
         std::span<const std::byte> as_span(const std::string &text) { return {reinterpret_cast<const std::byte *>(text.data()), text.size()}; }
 
+        /// Bytes of an ArrayBuffer or typed array (a view's own window of its buffer); false when `value` is neither.
+        bool buffer_bytes(JSContext *ctx, JSValueConst value, std::string &out) {
+            std::size_t size = 0;
+            if (JS_IsArrayBuffer(value)) {
+                if (const std::uint8_t *data = JS_GetArrayBuffer(ctx, &size, value)) {
+                    out.assign(reinterpret_cast<const char *>(data), size);
+                    return true;
+                }
+                return false;
+            }
+            std::size_t offset = 0, length = 0, element = 0;
+            JSValue buffer = JS_GetTypedArrayBuffer(ctx, value, &offset, &length, &element);
+            if (JS_IsException(buffer)) {
+                JSValue ignored = JS_GetException(ctx);
+                JS_FreeValue(ctx, ignored);
+                return false;
+            }
+            const std::uint8_t *data = JS_GetArrayBuffer(ctx, &size, buffer);
+            const bool ok = data != nullptr && offset + length <= size;
+            if (ok) out.assign(reinterpret_cast<const char *>(data) + offset, length);
+            JS_FreeValue(ctx, buffer);
+            return ok;
+        }
+
+        /// A payload argument: a string (UTF-8) or an ArrayBuffer / typed array (raw bytes, which is how an encoded Value travels).
+        std::string payload_arg(JSContext *ctx, int argc, JSValueConst *argv, int index) {
+            std::string bytes;
+            if (index < argc && buffer_bytes(ctx, argv[index], bytes)) return bytes;
+            return text_arg(ctx, argc, argv, index);
+        }
+
+        /// A payload as the script sees it: an encoded Value arrives as an ArrayBuffer (strings cannot carry arbitrary bytes), anything else as a string.
+        JSValue payload_value(JSContext *ctx, std::span<const std::byte> bytes) {
+            if (!bytes.empty() && static_cast<std::uint8_t>(bytes[0]) == Foundation::Value::magic[0]) {
+                return JS_NewArrayBufferCopy(ctx, reinterpret_cast<const std::uint8_t *>(bytes.data()), bytes.size());
+            }
+            return JS_NewStringLen(ctx, reinterpret_cast<const char *>(bytes.data()), bytes.size());
+        }
+
+        // ---- the universal Value (Foundation/Value.hpp) as JavaScript values: `value.encode(x)` -> ArrayBuffer, `value.decode(buffer)` ----
+        // null/undefined <-> nil, boolean, number (an integral number within +-2^53 is an integer, anything else a float; a BigInt is an integer), string,
+        // ArrayBuffer / typed array <-> bytes, Array <-> array, plain object <-> map. Encoded Values reach a script as ArrayBuffers and are returned as one.
+        std::optional<Foundation::Value> from_js(JSContext *ctx, JSValueConst v, int depth, std::string &problem) {
+            if (depth > static_cast<int>(Foundation::Value::max_depth)) {
+                problem = "value is nested deeper than 64";
+                return std::nullopt;
+            }
+            if (JS_IsNull(v) || JS_IsUndefined(v)) return Foundation::Value{};
+            if (JS_IsBool(v)) return Foundation::Value{JS_ToBool(ctx, v) != 0};
+            if (JS_IsBigInt(v)) {
+                std::int64_t big = 0;
+                if (JS_ToBigInt64(ctx, &big, v) != 0) {
+                    problem = "a BigInt does not fit 64 bits";
+                    JSValue ignored = JS_GetException(ctx);
+                    JS_FreeValue(ctx, ignored);
+                    return std::nullopt;
+                }
+                return Foundation::Value{static_cast<long long>(big)};
+            }
+            if (JS_IsNumber(v)) {
+                double number = 0;
+                JS_ToFloat64(ctx, &number, v);
+                if (std::isfinite(number) && number == std::floor(number) && std::fabs(number) <= 9007199254740992.0 && !(number == 0 && std::signbit(number))) {
+                    return Foundation::Value{static_cast<long long>(number)};
+                }
+                return Foundation::Value{number};
+            }
+            if (JS_IsString(v)) {
+                std::size_t length = 0;
+                const char *data = JS_ToCStringLen(ctx, &length, v);
+                if (data == nullptr) {
+                    problem = "cannot read a string";
+                    return std::nullopt;
+                }
+                Foundation::Value out{std::string{data, length}};
+                JS_FreeCString(ctx, data);
+                return out;
+            }
+            std::string bytes;
+            if (buffer_bytes(ctx, v, bytes)) {
+                return Foundation::Value{Foundation::ValueBytes{std::vector<Foundation::u8>(bytes.begin(), bytes.end())}};
+            }
+            if (JS_IsArray(v)) {
+                JSValue length_value = JS_GetPropertyStr(ctx, v, "length");
+                std::uint32_t length = 0;
+                JS_ToUint32(ctx, &length, length_value);
+                JS_FreeValue(ctx, length_value);
+                Foundation::Value out = Foundation::Value::array();
+                for (std::uint32_t i = 0; i < length; ++i) {
+                    JSValue item_value = JS_GetPropertyUint32(ctx, v, i);
+                    auto item = from_js(ctx, item_value, depth + 1, problem);
+                    JS_FreeValue(ctx, item_value);
+                    if (!item) return std::nullopt;
+                    out.push(std::move(*item));
+                }
+                return out;
+            }
+            if (JS_IsObject(v) && !JS_IsFunction(ctx, v)) {
+                JSPropertyEnum *properties = nullptr;
+                std::uint32_t count = 0;
+                if (JS_GetOwnPropertyNames(ctx, &properties, &count, v, JS_GPN_STRING_MASK | JS_GPN_ENUM_ONLY) < 0) {
+                    problem = "cannot list an object's properties";
+                    return std::nullopt;
+                }
+                Foundation::Value out = Foundation::Value::map();
+                bool ok = true;
+                for (std::uint32_t i = 0; i < count && ok; ++i) {
+                    const char *key = JS_AtomToCString(ctx, properties[i].atom);
+                    JSValue item_value = JS_GetProperty(ctx, v, properties[i].atom);
+                    auto item = key != nullptr ? from_js(ctx, item_value, depth + 1, problem) : std::nullopt;
+                    JS_FreeValue(ctx, item_value);
+                    if (item) out.set(key, std::move(*item));
+                    else ok = false;
+                    if (key != nullptr) JS_FreeCString(ctx, key);
+                }
+                for (std::uint32_t i = 0; i < count; ++i) JS_FreeAtom(ctx, properties[i].atom);
+                js_free(ctx, properties);
+                if (!ok) return std::nullopt;
+                return out;
+            }
+            problem = "cannot encode this JavaScript value (a function or symbol)";
+            return std::nullopt;
+        }
+
+        JSValue to_js(JSContext *ctx, const Foundation::Value &value) {
+            using Foundation::ValueKind;
+            switch (value.kind()) {
+            case ValueKind::Nil:
+                return JS_NULL;
+            case ValueKind::Bool:
+                return JS_NewBool(ctx, *value.as_bool());
+            case ValueKind::Int: {
+                const std::int64_t i = *value.as_int();
+                return (i >= -9007199254740992LL && i <= 9007199254740992LL) ? JS_NewInt64(ctx, i) : JS_NewBigInt64(ctx, i);
+            }
+            case ValueKind::Float:
+                return JS_NewFloat64(ctx, *value.as_float());
+            case ValueKind::String:
+                return JS_NewStringLen(ctx, value.as_string()->data(), value.as_string()->size());
+            case ValueKind::Bytes:
+                return JS_NewArrayBufferCopy(ctx, value.as_bytes()->data.data(), value.as_bytes()->data.size());
+            case ValueKind::Array: {
+                JSValue array = JS_NewArray(ctx);
+                std::uint32_t i = 0;
+                for (const Foundation::Value &item : *value.as_array()) JS_SetPropertyUint32(ctx, array, i++, to_js(ctx, item));
+                return array;
+            }
+            case ValueKind::Map: {
+                JSValue object = JS_NewObject(ctx);
+                for (const auto &[key, item] : *value.as_map()) {
+                    JSAtom atom = JS_NewAtomLen(ctx, key.data(), key.size());
+                    JS_DefinePropertyValue(ctx, object, atom, to_js(ctx, item), JS_PROP_C_W_E);
+                    JS_FreeAtom(ctx, atom);
+                }
+                return object;
+            }
+            }
+            return JS_UNDEFINED;
+        }
+
+        JSValue value_encode(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
+            std::string problem;
+            auto value = from_js(ctx, argc > 0 ? argv[0] : JS_UNDEFINED, 0, problem);
+            if (!value) return JS_ThrowTypeError(ctx, "value.encode: %s", problem.c_str());
+            auto bytes = value->encode();
+            if (!bytes) return JS_ThrowTypeError(ctx, "value.encode: %s", bytes.error().message.c_str());
+            return JS_NewArrayBufferCopy(ctx, bytes->data(), bytes->size());
+        }
+
+        JSValue value_decode(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
+            std::string bytes;
+            if (argc < 1 || !buffer_bytes(ctx, argv[0], bytes)) return JS_ThrowTypeError(ctx, "value.decode expects an ArrayBuffer or a typed array");
+            auto value = Foundation::Value::decode(std::span<const Foundation::u8>{reinterpret_cast<const Foundation::u8 *>(bytes.data()), bytes.size()});
+            if (!value) return JS_ThrowTypeError(ctx, "value.decode: %s (at byte %zu)", value.error().message.c_str(), value.error().offset);
+            return to_js(ctx, *value);
+        }
+
         JSValue host_log(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
             log(*context_of(ctx), text_arg(ctx, argc, argv, 0), text_arg(ctx, argc, argv, 1));
             return JS_UNDEFINED;
@@ -40,19 +221,19 @@ namespace SFT::ScriptLanguages {
         // host.call(function, payload) -> string; throws if the host function fails
         JSValue host_call(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
             const std::string function = text_arg(ctx, argc, argv, 0);
-            const std::string payload = text_arg(ctx, argc, argv, 1);
+            const std::string payload = payload_arg(ctx, argc, argv, 1);
             auto result = call(function, as_span(payload));
             if (!result) return JS_ThrowInternalError(ctx, "%s", message_of(result.error()).c_str());
-            return JS_NewStringLen(ctx, reinterpret_cast<const char *>(result->data()), result->size());
+            return payload_value(ctx, *result);
         }
 
         JSValue host_send(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
-            const std::string payload = text_arg(ctx, argc, argv, 2);
+            const std::string payload = payload_arg(ctx, argc, argv, 2);
             return JS_NewBool(ctx, send(*context_of(ctx), text_arg(ctx, argc, argv, 0), text_arg(ctx, argc, argv, 1), as_span(payload)));
         }
 
         JSValue host_publish(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
-            const std::string payload = text_arg(ctx, argc, argv, 1);
+            const std::string payload = payload_arg(ctx, argc, argv, 1);
             return JS_NewInt64(ctx, static_cast<std::int64_t>(publish(*context_of(ctx), text_arg(ctx, argc, argv, 0), as_span(payload))));
         }
 
@@ -154,7 +335,7 @@ namespace SFT::ScriptLanguages {
             Engine::ScriptValue<Engine::ScriptBytes> call(std::string_view function, std::span<const std::byte> args) override {
                 const std::string name{function};
                 if (!has_function(name.c_str())) return std::unexpected(Support::error("no function '" + name + "'"));
-                JSValue argument = JS_NewStringLen(ctx_, reinterpret_cast<const char *>(args.data()), args.size());
+                JSValue argument = payload_value(ctx_, args);
                 Engine::ScriptBytes out;
                 std::string failure;
                 const bool ok = invoke(name.c_str(), {&argument, 1}, &out, failure);
@@ -163,11 +344,42 @@ namespace SFT::ScriptLanguages {
                 return out;
             }
 
+            // Per-entity use. The entity is a string of decimal digits (`Support::pack_entity`: a Number cannot hold 64 bits). A script supports entities when it
+            // defines `attach` or `update_entity`; `attach(entity, args)` refuses by throwing.
+            JSValue entity_value(Ecs::Entity entity) { return JS_NewString(ctx_, std::to_string(Support::pack_entity(entity)).c_str()); }
+
+            Engine::ScriptValue<void> attach(Engine::Engine &, Ecs::Entity entity, std::span<const std::byte> args) override {
+                if (!has_function("attach") && !has_function("update_entity")) return Engine::ScriptInstance::attach(*context_.engine, entity, args);
+                JSValue arguments[2] = {entity_value(entity), payload_value(ctx_, args)};
+                std::string failure;
+                const bool ok = invoke("attach", {arguments, 2}, nullptr, failure);
+                for (JSValue &value : arguments) JS_FreeValue(ctx_, value);
+                if (!ok) return std::unexpected(Support::error(failure));
+                return {};
+            }
+
+            void detach(Engine::Engine &, Ecs::Entity entity) noexcept override {
+                JSValue argument = entity_value(entity);
+                std::string failure;
+                if (!invoke("detach", {&argument, 1}, nullptr, failure)) Foundation::log_warn("[script {}] detach failed: {}", context_.name, failure);
+                JS_FreeValue(ctx_, argument);
+            }
+
+            void update_entity(Engine::Engine &, Ecs::Entity entity, const Engine::ScriptTick &tick) override {
+                if (!has_function("update_entity")) return;
+                JSValue arguments[4] = {entity_value(entity), JS_NewFloat64(ctx_, tick.delta_seconds), JS_NewFloat64(ctx_, tick.elapsed_seconds),
+                                        JS_NewInt64(ctx_, static_cast<std::int64_t>(tick.tick))};
+                std::string failure;
+                const bool ok = invoke("update_entity", {arguments, 4}, nullptr, failure);
+                for (JSValue &value : arguments) JS_FreeValue(ctx_, value);
+                if (!ok) throw std::runtime_error(failure);
+            }
+
             void on_message(const Engine::ScriptMessage &message) override {
                 if (!has_function("on_message")) return;
                 JSValue arguments[3] = {JS_NewStringLen(ctx_, message.from.data(), message.from.size()),
                                         JS_NewStringLen(ctx_, message.topic.data(), message.topic.size()),
-                                        JS_NewStringLen(ctx_, reinterpret_cast<const char *>(message.payload.data()), message.payload.size())};
+                                        payload_value(ctx_, message.payload)};
                 std::string failure;
                 const bool ok = invoke("on_message", {arguments, 3}, nullptr, failure);
                 for (JSValue &value : arguments) JS_FreeValue(ctx_, value);
@@ -196,7 +408,10 @@ namespace SFT::ScriptLanguages {
                     failure = exception_text(ctx_);
                     return false;
                 }
-                if (result != nullptr && !JS_IsUndefined(value) && !JS_IsNull(value)) {
+                std::string raw;
+                if (result != nullptr && !JS_IsUndefined(value) && !JS_IsNull(value) && buffer_bytes(ctx_, value, raw)) {
+                    *result = to_bytes(raw);
+                } else if (result != nullptr && !JS_IsUndefined(value) && !JS_IsNull(value)) {
                     std::size_t length = 0;
                     if (const char *data = JS_ToCStringLen(ctx_, &length, value)) {
                         *result = to_bytes(std::string_view{data, length});
@@ -250,6 +465,10 @@ namespace SFT::ScriptLanguages {
                 JS_SetPropertyStr(ctx, host, "subscribe", JS_NewCFunction(ctx, host_subscribe, "subscribe", 1));
                 JS_SetPropertyStr(ctx, host, "unsubscribe", JS_NewCFunction(ctx, host_unsubscribe, "unsubscribe", 1));
                 JS_SetPropertyStr(ctx, global, "host", host);
+                JSValue value_object = JS_NewObject(ctx);
+                JS_SetPropertyStr(ctx, value_object, "encode", JS_NewCFunction(ctx, value_encode, "encode", 1));
+                JS_SetPropertyStr(ctx, value_object, "decode", JS_NewCFunction(ctx, value_decode, "decode", 1));
+                JS_SetPropertyStr(ctx, global, "value", value_object);
                 JS_FreeValue(ctx, global);
 
                 const std::string filename = source.path.empty() ? source.name : source.path;

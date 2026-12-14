@@ -113,3 +113,9 @@ FFI/api/sturdy_abi.json
 __pycache__/
 *.py[cod]
 Audio/third_party/alac
+
+# Zig and .NET build outputs next to the bindings
+.zig-cache/
+zig-out/
+FFI/bindings/csharp/obj/
+FFI/bindings/csharp/bin/

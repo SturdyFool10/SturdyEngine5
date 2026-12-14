@@ -4,6 +4,8 @@
 
 #include <ScriptLanguages/ScriptLanguages.hpp>
 
+#include <Engine/ScriptPayload.hpp>
+
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -16,6 +18,10 @@ using namespace SFT::Engine;
 using EngineT = SFT::Engine::Engine;
 
 namespace {
+
+    struct EntityMarker {
+        int value = 0;
+    };
 
     int failures = 0;
     void check(bool ok, const std::string &what) {
@@ -106,7 +112,35 @@ def version(args): return "@VERSION@"
 )"},
     };
 
+#ifndef STURDY_DOTNET_TEST_ASSEMBLY
+#define STURDY_DOTNET_TEST_ASSEMBLY ""
+#endif
+
+    /// A .NET script is a class in a compiled assembly: the `assembly` and `class` options, and the version as an option.
+    ScriptSource dotnet_source(const std::string &name, const std::string &class_name, const std::string &version = "v1") {
+        ScriptSource source;
+        source.name = name;
+        source.language = "dotnet";
+        source.options = {{"assembly", STURDY_DOTNET_TEST_ASSEMBLY}, {"class", class_name}, {"version", version}};
+        return source;
+    }
+
+#ifndef STURDY_JAVA_TEST_CLASSES
+#define STURDY_JAVA_TEST_CLASSES ""
+#endif
+
+    /// A Java script is a compiled class: its source is the `class` and `classpath` options, and the version travels as an option too.
+    ScriptSource java_source(const std::string &name, const std::string &class_name, const std::string &version = "v1") {
+        ScriptSource source;
+        source.name = name;
+        source.language = "java";
+        source.options = {{"class", class_name}, {"classpath", STURDY_JAVA_TEST_CLASSES}, {"version", version}};
+        return source;
+    }
+
     ScriptSource script(const std::string &language, const std::string &name, const std::string &version) {
+        if (language == "java") return java_source(name, "JavaTestScript", version);
+        if (language == "dotnet") return dotnet_source(name, "DotNetTestScript", version);
         std::string code = kScripts.at(language);
         for (std::size_t at = code.find("@VERSION@"); at != std::string::npos; at = code.find("@VERSION@", at)) {
             code.replace(at, 9, version);
@@ -116,6 +150,141 @@ def version(args): return "@VERSION@"
         source.language = language;
         source.code = bytes(code);
         return source;
+    }
+
+    /// A behaviour: one script, many entities. `events` collects what the script saw, so the test can read it back with a call.
+    const std::map<std::string, std::string> kEntityScripts = {
+        {"lua", R"(
+events = ""
+function attach(entity, args)
+  if args == "refuse" then return false, "lua refuses" end
+  events = events .. "attach " .. tostring(entity) .. " " .. args .. ";"
+end
+function detach(entity) events = events .. "detach " .. tostring(entity) .. ";" end
+function update_entity(entity, dt, elapsed, tick) events = events .. "update " .. tostring(entity) .. " " .. tostring(tick) .. ";" end
+function log(args) return events end
+)"},
+        {"javascript", R"(
+var events = "";
+function attach(entity, args) {
+  if (args === "refuse") throw new Error("js refuses");
+  events += "attach " + entity + " " + args + ";";
+}
+function detach(entity) { events += "detach " + entity + ";"; }
+function update_entity(entity, dt, elapsed, tick) { events += "update " + entity + " " + tick + ";"; }
+function log(args) { return events; }
+)"},
+        {"python", R"(
+events = ""
+def attach(entity, args):
+    global events
+    if args == b"refuse":
+        raise RuntimeError("python refuses")
+    events += "attach %d %s;" % (entity, args.decode())
+def detach(entity):
+    global events
+    events += "detach %d;" % entity
+def update_entity(entity, dt, elapsed, tick):
+    global events
+    events += "update %d %d;" % (entity, tick)
+def log(args): return events
+)"},
+    };
+
+    /// Typed payloads: the script decodes the Value it was called with, adds to it, and returns a Value. (Python scripts use `sturdy_value.py`, which a script
+    /// imports like any module; the adapter itself gives Lua and JavaScript a `value` global.)
+    const std::map<std::string, std::string> kValueScripts = {
+        {"lua", R"(
+function reflect(args)
+  local v, err = value.decode(args)
+  if v == nil then error(err) end
+  v.seen_by = "lua"
+  v.items = value.array({1, 2.5, "x"})
+  v.empty = value.array()
+  v.nothing = value.null
+  return value.encode(v)
+end
+function bad(args) local v, err = value.decode("not a value"); return err end
+)"},
+        {"javascript", R"(
+function reflect(args) {
+  var v = value.decode(args);
+  v.seen_by = "js";
+  v.items = [1, 2.5, "x"];
+  v.empty = [];
+  v.nothing = null;
+  v.big = 9007199254740993n;
+  return value.encode(v);
+}
+function bad(args) { try { value.decode(new Uint8Array([1, 2, 3]).buffer); } catch (e) { return String(e.message); } return "accepted"; }
+)"},
+    };
+
+    void exercise_values(const std::string &language) {
+        EngineT engine;
+        CompositeGameLogic game;
+        ScriptSource source;
+        source.name = "typed";
+        source.language = language;
+        source.code = (language == "java" || language == "dotnet") ? ScriptBytes{} : bytes(kValueScripts.at(language));
+        if (language == "java") source = java_source("typed", "JavaTypedScript");
+        if (language == "dotnet") source = dotnet_source("typed", "DotNetTypedScript");
+        check(game.add("typed", make_script_module(source)).has_value() && game.on_engine_initialized(engine).has_value(), language + ": the typed script starts");
+        auto *host = ScriptHost::find(engine);
+        if (host == nullptr) return;
+        using Foundation::Value;
+        Value request = Value::map();
+        request.set("n", 7).set("name", "enemy").set("raw", Foundation::ValueBytes{{0x00, 0xFF}});
+        auto reply = call_value(*host, "typed", "reflect", request);
+        check(reply.has_value(), language + ": a typed call round-trips" + (reply ? "" : " (" + message_of(reply.error()) + ")"));
+        if (reply) {
+            check(reply->find("n") && reply->find("n")->as_int() && *reply->find("n")->as_int() == 7, language + ": an integer survives");
+            check(reply->find("name") && reply->find("name")->as_string() && *reply->find("name")->as_string() == "enemy", language + ": a string survives");
+            check(reply->find("raw") && reply->find("raw")->as_bytes() && reply->find("raw")->as_bytes()->data.size() == 2, language + ": bytes survive");
+            check(reply->find("seen_by") && reply->find("seen_by")->as_string() && *reply->find("seen_by")->as_string() == std::string{language == "lua" ? "lua" : language == "java" ? "java" : language == "dotnet" ? "dotnet" : "js"}, language + ": the script added a field");
+            const Value *items = reply->find("items");
+            check(items && items->as_array() && items->as_array()->size() == 3 && (*items->as_array())[0].as_int() && (*items->as_array())[1].as_float() && *(*items->as_array())[1].as_float() == 2.5,
+                  language + ": an array mixes integers and floats");
+            check(reply->find("empty") && reply->find("empty")->as_array() && reply->find("empty")->as_array()->empty(), language + ": an empty array stays an array");
+            check(reply->find("nothing") && reply->find("nothing")->is_nil(), language + ": nil is kept as nil");
+            if (language == "javascript") check(reply->find("big") && reply->find("big")->as_int() && *reply->find("big")->as_int() == 9007199254740993LL, language + ": a BigInt keeps all 64 bits");
+        }
+        auto bad = host->call("typed", "bad", bytes("x"));
+        check(bad && text(*bad) != "accepted" && !text(*bad).empty(), language + ": decoding garbage reports why instead of returning a value");
+        game.on_shutdown(engine);
+    }
+
+    std::string packed(Ecs::Entity entity) { return std::to_string(static_cast<std::uint64_t>(entity.index) | (static_cast<std::uint64_t>(entity.generation) << 32)); }
+
+    void exercise_entities(const std::string &language) {
+        EngineT engine;
+        CompositeGameLogic game;
+        ScriptSource source;
+        source.name = "behaviour";
+        source.language = language;
+        source.code = (language == "java" || language == "dotnet") ? ScriptBytes{} : bytes(kEntityScripts.at(language));
+        if (language == "java") source = java_source("behaviour", "JavaEntityScript");
+        if (language == "dotnet") source = dotnet_source("behaviour", "DotNetEntityScript");
+        check(game.add("behaviour", make_script_module(source)).has_value() && game.on_engine_initialized(engine).has_value(), language + ": the behaviour script starts");
+        auto *host = ScriptHost::find(engine);
+        if (host == nullptr) return;
+        auto &world = engine.ecs_world();
+        const Ecs::Entity a = world.spawn(EntityMarker{});
+        const Ecs::Entity b = world.spawn(EntityMarker{});
+        check(host->attach(engine, "behaviour", a, bytes("sword")).has_value(), language + ": attach an entity");
+        auto refused = host->attach(engine, "behaviour", b, bytes("refuse"));
+        check(!refused && message_of(refused.error()).find("refuses") != std::string::npos, language + ": the script refuses an entity with its own message");
+        check(host->attached("behaviour").size() == 1, language + ": a refused entity is not attached");
+        engine.update(0.016);
+        world.destroy(a);
+        engine.update(0.016);
+        auto events = host->call("behaviour", "log", {});
+        const std::string expected_a = packed(a);
+        check(events && text(*events).find("attach " + expected_a + " sword;") != std::string::npos, language + ": attach got the packed entity and its arguments (got '" + (events ? text(*events) : "error") + "')");
+        check(events && text(*events).find("update " + expected_a + " 1;") != std::string::npos, language + ": update_entity ran");
+        check(events && text(*events).find("detach " + expected_a + ";") != std::string::npos && text(*events).find("update " + expected_a + " 2;") == std::string::npos,
+              language + ": a destroyed entity is detached and no longer updated");
+        game.on_shutdown(engine);
     }
 
     void exercise(const std::string &language, const std::vector<std::string> &others) {
@@ -176,6 +345,8 @@ def version(args): return "@VERSION@"
         // a reload that does not parse is refused at once and the old one keeps running
         ScriptSource broken = script(language, "subject", "v3");
         broken.code = bytes("this is ( not valid }{ code");
+        if (language == "java") broken.options = {{"class", "NoSuchClass"}, {"classpath", STURDY_JAVA_TEST_CLASSES}};
+        if (language == "dotnet") broken.options = {{"assembly", STURDY_DOTNET_TEST_ASSEMBLY}, {"class", "NoSuchClass"}};
         bool accepted = true;
         std::string reason;
         host->request_reload(engine, broken, [&](GameLogicResult r) {
@@ -199,6 +370,8 @@ def version(args): return "@VERSION@"
 
 } // namespace
 
+SFT_ECS_COMPONENT(EntityMarker, "test.script_languages.entity_marker");
+
 int main() {
     auto &registry = ScriptRegistry::global();
     const std::vector<std::string> available = ScriptLanguages::available_languages();
@@ -218,6 +391,30 @@ int main() {
     std::string ran;
     for (const std::string &language : available) {
         // Python needs a libpython on the machine; without one it reports that and the test notes it instead of failing the build machine.
+        if (language == "dotnet") {
+            EngineT engine;
+            CompositeGameLogic game;
+            (void)game.add("probe", make_script_module(script("dotnet", "probe", "v1")));
+            const auto started = game.on_engine_initialized(engine);
+            if (!started && message_of(started.error()).find("no .NET runtime") != std::string::npos) {
+                std::printf("SKIP dotnet: %s\n", message_of(started.error()).c_str());
+                game.on_shutdown(engine);
+                continue;
+            }
+            game.on_shutdown(engine);
+        }
+        if (language == "java") {
+            EngineT engine;
+            CompositeGameLogic game;
+            (void)game.add("probe", make_script_module(script("java", "probe", "v1")));
+            const auto started = game.on_engine_initialized(engine);
+            if (!started && message_of(started.error()).find("no Java runtime") != std::string::npos) {
+                std::printf("SKIP java: %s\n", message_of(started.error()).c_str());
+                game.on_shutdown(engine);
+                continue;
+            }
+            game.on_shutdown(engine);
+        }
         if (language == "python") {
             EngineT engine;
             CompositeGameLogic game;
@@ -235,6 +432,8 @@ int main() {
             if (other != language) peers.push_back(other);
         }
         exercise(language, peers);
+        exercise_entities(language);
+        if (kValueScripts.contains(language) || language == "java" || language == "dotnet") exercise_values(language);
         ran += (ran.empty() ? "" : ", ") + language;
     }
     std::printf("languages exercised: %s\n", ran.empty() ? "(none built)" : ran.c_str());

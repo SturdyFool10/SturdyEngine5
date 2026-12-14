@@ -1,5 +1,7 @@
 #include <Engine/EngineModule.hpp>
 #include <Foundation/Trace.hpp>
+#include <Gaze/Global.hpp>
+#include <Engine/VrHost.hpp>
 
 namespace SFT::Engine {
 
@@ -117,6 +119,11 @@ namespace SFT::Engine {
         for (std::function<void()> &action : actions) {
             action();
         }
+
+        // Gaze first: hooks and systems this update read the freshest eye position, from whichever tracker is live (headset, display, bridged).
+        // VR first, so the headset's gaze (registered while a session runs) is polled by the gaze update that follows.
+        if (vr_) vr_->update(SFT::Gaze::Service::now_ns());
+        SFT::Gaze::global_service().update(SFT::Gaze::Service::now_ns());
 
         frame_time_.advance(delta_seconds, time_scale_.value());
         fixed_time_.advance(frame_time_.delta_seconds());
