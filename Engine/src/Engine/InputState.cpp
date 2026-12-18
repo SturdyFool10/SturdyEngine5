@@ -7,6 +7,18 @@ namespace SFT::Engine {
     ///
     /// @return Returns the current begin tick value.
     /// @note This function does not throw exceptions.
+    void InputState::release_held_keys() noexcept {
+        for (usize index = 0; index < key_pressed_.size(); ++index) {
+            if (key_pressed_[index]) {
+                key_pressed_[index] = false;
+                key_just_released_[index] = true;
+            }
+        }
+        // Only the lock state (Caps, Num, Scroll) survives: it is a toggle, not a held key.
+        modifier_bits_ &= static_cast<u32>(WindowManager::KeyModifiers::CapsLock) | static_cast<u32>(WindowManager::KeyModifiers::NumLock) |
+                          static_cast<u32>(WindowManager::KeyModifiers::ScrollLock);
+    }
+
     void InputState::begin_tick() noexcept {
         std::fill(key_just_pressed_.begin(), key_just_pressed_.end(), false);
         std::fill(key_just_released_.begin(), key_just_released_.end(), false);

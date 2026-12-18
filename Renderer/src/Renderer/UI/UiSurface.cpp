@@ -84,6 +84,7 @@ namespace SFT::UI {
                 return luminance ? (0.2126f * r + 0.7152f * g + 0.0722f * b) * a : a;
             });
         }
+        context_.set_collect_interaction_targets(input_.collect_targets());
         context_.begin_layout(extent, input_.pointer(), delta_seconds);
         // The edges are spent below, but the widgets built after this call (and the application, through `frame_pointer`) still need to
         // know a press or release happened in this frame: reading them from `input()` here would always find them already cleared.

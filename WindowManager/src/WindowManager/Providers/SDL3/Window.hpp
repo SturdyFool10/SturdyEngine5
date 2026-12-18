@@ -519,6 +519,9 @@ namespace SFT::WindowManager::SDL3 {
 
         SDL_Window *window_ = nullptr;
         deque<WindowEvent> events_;
+        /// SDL_BUTTON_MASK bits of the buttons this window has seen go down and not yet up. A motion event reports the buttons actually
+        /// held, so a release that happened outside the window (never delivered) is found by comparing the two.
+        u32 held_mouse_buttons_ = 0;
         optional<WindowResize> pending_resize_;
         WindowExtent last_size_ = {};
         WindowExtent last_framebuffer_size_ = {};

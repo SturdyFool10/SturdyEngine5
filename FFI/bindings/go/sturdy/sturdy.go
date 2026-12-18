@@ -21,7 +21,7 @@ import "C"
 import "unsafe"
 
 const ABIVersionMajor uint32 = 0
-const ABIVersionMinor uint32 = 58
+const ABIVersionMinor uint32 = 60
 
 // Matches `RHI::AccelerationStructureCopyMode`.
 type AccelerationStructureCopyMode int32
@@ -948,6 +948,120 @@ const (
 	STURDY_INPUT_CONTROL_TOUCHPAD_AXIS InputControlKind = 6
 )
 
+type InputDeviceKind int32
+const (
+	STURDY_INPUT_DEVICE_UNKNOWN InputDeviceKind = 0
+	STURDY_INPUT_DEVICE_KEYBOARD InputDeviceKind = 1
+	STURDY_INPUT_DEVICE_MOUSE InputDeviceKind = 2
+	STURDY_INPUT_DEVICE_TOUCH InputDeviceKind = 3
+	STURDY_INPUT_DEVICE_PEN InputDeviceKind = 4
+	STURDY_INPUT_DEVICE_GAMEPAD InputDeviceKind = 5
+	STURDY_INPUT_DEVICE_JOYSTICK InputDeviceKind = 6
+	STURDY_INPUT_DEVICE_XR_CONTROLLER InputDeviceKind = 7
+	STURDY_INPUT_DEVICE_XR_HAND InputDeviceKind = 8
+	STURDY_INPUT_DEVICE_XR_HEADSET InputDeviceKind = 9
+	STURDY_INPUT_DEVICE_MIDI InputDeviceKind = 10
+	STURDY_INPUT_DEVICE_HID InputDeviceKind = 11
+	STURDY_INPUT_DEVICE_VIRTUAL InputDeviceKind = 12
+)
+
+// `SturdyInputEvent::flags`.
+type InputEventFlags int32
+const (
+	STURDY_INPUT_FLAG_CANCELLED InputEventFlags = 0
+	STURDY_INPUT_FLAG_REPEAT InputEventFlags = 1
+	STURDY_INPUT_FLAG_DERIVED InputEventFlags = 2
+	STURDY_INPUT_FLAG_PRIMARY InputEventFlags = 3
+	STURDY_INPUT_FLAG_HAS_RAY InputEventFlags = 4
+)
+
+// What an event is. The numbering is the engine's; new kinds are appended.
+type InputEventType int32
+const (
+	STURDY_INPUT_EVENT_KEY_DOWN InputEventType = 0
+	STURDY_INPUT_EVENT_KEY_UP InputEventType = 1
+	STURDY_INPUT_EVENT_KEY_REPEAT InputEventType = 2
+	STURDY_INPUT_EVENT_TEXT_INPUT InputEventType = 3
+	STURDY_INPUT_EVENT_COMPOSITION_START InputEventType = 4
+	STURDY_INPUT_EVENT_COMPOSITION_UPDATE InputEventType = 5
+	STURDY_INPUT_EVENT_COMPOSITION_END InputEventType = 6
+	STURDY_INPUT_EVENT_FOCUS_IN InputEventType = 7
+	STURDY_INPUT_EVENT_FOCUS_OUT InputEventType = 8
+	STURDY_INPUT_EVENT_MOUSE_MOVE InputEventType = 9
+	STURDY_INPUT_EVENT_MOUSE_DOWN InputEventType = 10
+	STURDY_INPUT_EVENT_MOUSE_UP InputEventType = 11
+	STURDY_INPUT_EVENT_MOUSE_CLICK InputEventType = 12
+	STURDY_INPUT_EVENT_MOUSE_DOUBLE_CLICK InputEventType = 13
+	STURDY_INPUT_EVENT_MOUSE_ENTER InputEventType = 14
+	STURDY_INPUT_EVENT_MOUSE_LEAVE InputEventType = 15
+	STURDY_INPUT_EVENT_MOUSE_OVER InputEventType = 16
+	STURDY_INPUT_EVENT_MOUSE_OUT InputEventType = 17
+	STURDY_INPUT_EVENT_WHEEL InputEventType = 18
+	STURDY_INPUT_EVENT_CONTEXT_MENU InputEventType = 19
+	STURDY_INPUT_EVENT_POINTER_DOWN InputEventType = 20
+	STURDY_INPUT_EVENT_POINTER_UP InputEventType = 21
+	STURDY_INPUT_EVENT_POINTER_MOVE InputEventType = 22
+	STURDY_INPUT_EVENT_POINTER_ENTER InputEventType = 23
+	STURDY_INPUT_EVENT_POINTER_LEAVE InputEventType = 24
+	STURDY_INPUT_EVENT_POINTER_OVER InputEventType = 25
+	STURDY_INPUT_EVENT_POINTER_OUT InputEventType = 26
+	STURDY_INPUT_EVENT_POINTER_CANCEL InputEventType = 27
+	STURDY_INPUT_EVENT_POINTER_GOT_CAPTURE InputEventType = 28
+	STURDY_INPUT_EVENT_POINTER_LOST_CAPTURE InputEventType = 29
+	STURDY_INPUT_EVENT_TOUCH_START InputEventType = 30
+	STURDY_INPUT_EVENT_TOUCH_MOVE InputEventType = 31
+	STURDY_INPUT_EVENT_TOUCH_END InputEventType = 32
+	STURDY_INPUT_EVENT_TOUCH_CANCEL InputEventType = 33
+	STURDY_INPUT_EVENT_GESTURE_TAP InputEventType = 34
+	STURDY_INPUT_EVENT_GESTURE_LONG_PRESS InputEventType = 35
+	STURDY_INPUT_EVENT_GESTURE_PAN_BEGIN InputEventType = 36
+	STURDY_INPUT_EVENT_GESTURE_PAN InputEventType = 37
+	STURDY_INPUT_EVENT_GESTURE_PAN_END InputEventType = 38
+	STURDY_INPUT_EVENT_GESTURE_SWIPE InputEventType = 39
+	STURDY_INPUT_EVENT_GESTURE_PINCH InputEventType = 40
+	STURDY_INPUT_EVENT_GESTURE_ROTATE InputEventType = 41
+	STURDY_INPUT_EVENT_GESTURE_TWO_FINGER_TAP InputEventType = 42
+	STURDY_INPUT_EVENT_CONTROLLER_CONNECTED InputEventType = 43
+	STURDY_INPUT_EVENT_CONTROLLER_DISCONNECTED InputEventType = 44
+	STURDY_INPUT_EVENT_CONTROLLER_BUTTON_DOWN InputEventType = 45
+	STURDY_INPUT_EVENT_CONTROLLER_BUTTON_UP InputEventType = 46
+	STURDY_INPUT_EVENT_CONTROLLER_BUTTON_HELD InputEventType = 47
+	STURDY_INPUT_EVENT_CONTROLLER_BUTTON_REPEAT InputEventType = 48
+	STURDY_INPUT_EVENT_CONTROLLER_AXIS InputEventType = 49
+	STURDY_INPUT_EVENT_XR_DEVICE_CONNECTED InputEventType = 50
+	STURDY_INPUT_EVENT_XR_DEVICE_DISCONNECTED InputEventType = 51
+	STURDY_INPUT_EVENT_XR_BUTTON_DOWN InputEventType = 52
+	STURDY_INPUT_EVENT_XR_BUTTON_UP InputEventType = 53
+	STURDY_INPUT_EVENT_XR_AXIS InputEventType = 54
+	STURDY_INPUT_EVENT_XR_POSE InputEventType = 55
+	STURDY_INPUT_EVENT_XR_HAND_JOINTS InputEventType = 56
+	STURDY_INPUT_EVENT_XR_HAND_GESTURE InputEventType = 57
+	STURDY_INPUT_EVENT_XR_TRACKING_LOST InputEventType = 58
+	STURDY_INPUT_EVENT_XR_TRACKING_RECOVERED InputEventType = 59
+	STURDY_INPUT_EVENT_DEVICE_ADDED InputEventType = 60
+	STURDY_INPUT_EVENT_DEVICE_REMOVED InputEventType = 61
+	STURDY_INPUT_EVENT_DEVICE_RAW InputEventType = 62
+	STURDY_INPUT_EVENT_CUSTOM InputEventType = 63
+	STURDY_INPUT_EVENT_DRAG_ENTER InputEventType = 64
+	STURDY_INPUT_EVENT_DRAG_OVER InputEventType = 65
+	STURDY_INPUT_EVENT_DROP InputEventType = 66
+	STURDY_INPUT_EVENT_DRAG_LEAVE InputEventType = 67
+	STURDY_INPUT_EVENT_CLIPBOARD_CHANGED InputEventType = 68
+	STURDY_INPUT_EVENT_WINDOW_FOCUS_GAINED InputEventType = 69
+	STURDY_INPUT_EVENT_WINDOW_FOCUS_LOST InputEventType = 70
+	STURDY_INPUT_EVENT_WINDOW_MINIMIZED InputEventType = 71
+	STURDY_INPUT_EVENT_WINDOW_RESTORED InputEventType = 72
+	STURDY_INPUT_EVENT_WINDOW_MAXIMIZED InputEventType = 73
+	STURDY_INPUT_EVENT_WINDOW_SHOWN InputEventType = 74
+	STURDY_INPUT_EVENT_WINDOW_HIDDEN InputEventType = 75
+	STURDY_INPUT_EVENT_WINDOW_RESIZED InputEventType = 76
+	STURDY_INPUT_EVENT_WINDOW_MOVED InputEventType = 77
+	STURDY_INPUT_EVENT_WINDOW_CLOSE_REQUESTED InputEventType = 78
+	STURDY_INPUT_EVENT_WINDOW_SCALE_CHANGED InputEventType = 79
+	STURDY_INPUT_EVENT_WINDOW_FULLSCREEN_CHANGED InputEventType = 80
+	STURDY_INPUT_EVENT_POINTER_LOCK_CHANGED InputEventType = 81
+)
+
 type InputKind int32
 const (
 	STURDY_INPUT_KIND_NONE InputKind = 0
@@ -972,6 +1086,13 @@ type InputSource int32
 const (
 	STURDY_INPUT_SOURCE_SDL InputSource = 0
 	STURDY_INPUT_SOURCE_GAME_INPUT InputSource = 1
+)
+
+// Whether the hardware or the application made an event.
+type InputTrust int32
+const (
+	STURDY_INPUT_TRUST_HARDWARE InputTrust = 0
+	STURDY_INPUT_TRUST_SYNTHETIC InputTrust = 1
 )
 
 // Why an operation failed.
@@ -1148,6 +1269,14 @@ const (
 	STURDY_MOUSE_ORIGIN_PEN MouseOrigin = 2
 )
 
+type NavDirection int32
+const (
+	STURDY_NAV_UP NavDirection = 0
+	STURDY_NAV_DOWN NavDirection = 1
+	STURDY_NAV_LEFT NavDirection = 2
+	STURDY_NAV_RIGHT NavDirection = 3
+)
+
 type NodeFailurePolicy int32
 const (
 	STURDY_NODE_FAILURE_FAIL_EXECUTION NodeFailurePolicy = 0
@@ -1300,6 +1429,15 @@ const (
 	STURDY_PLUGIN_LOAD PluginReason = 1
 	STURDY_PLUGIN_UNLOAD PluginReason = 2
 	STURDY_PLUGIN_REASON_FORCE_32 PluginReason = 2147483647
+)
+
+type PointerType int32
+const (
+	STURDY_POINTER_MOUSE PointerType = 0
+	STURDY_POINTER_TOUCH PointerType = 1
+	STURDY_POINTER_PEN PointerType = 2
+	STURDY_POINTER_XR_RAY PointerType = 3
+	STURDY_POINTER_VIRTUAL PointerType = 4
 )
 
 type PolygonMode int32
@@ -1909,6 +2047,13 @@ const (
 	STURDY_UI_HUE_DECREASING UiHueMethod = 3
 )
 
+type UiNavDecision int32
+const (
+	STURDY_UI_NAV_DEFAULT UiNavDecision = 0
+	STURDY_UI_NAV_GOTO UiNavDecision = 1
+	STURDY_UI_NAV_STAY UiNavDecision = 2
+)
+
 type UiRebuildPolicy int32
 const (
 	STURDY_UI_REBUILD_EVERY_UPDATE UiRebuildPolicy = 0
@@ -2238,6 +2383,10 @@ type FileDialogCallback = unsafe.Pointer
 // C signature: void (*SturdyHttpHandlerFn)(user_data void *, request const SturdyHttpRequest *, responder SturdyHttpResponder)
 type HttpHandlerFn = unsafe.Pointer
 
+// A listener. Return `STURDY_TRUE` to consume the event.
+// C signature: uint8_t (*SturdyInputListenerFn)(event const SturdyInputEvent *, user void *)
+type InputListenerFn = unsafe.Pointer
+
 // Invoked once per log message after registration via `sturdy_log_add_sink`.
 // C signature: void (*SturdyLogCallback)(level SturdyLogLevel, message const char *, message_length size_t, user_data void *)
 type LogCallback = unsafe.Pointer
@@ -2390,6 +2539,10 @@ type TaskWorkFn = unsafe.Pointer
 // Called on the main thread when a tray menu entry is clicked; `id` is the entry's `id`.
 // C signature: void (*SturdyTrayCallback)(user void *, id uint32_t)
 type TrayCallback = unsafe.Pointer
+
+// An application's rule for where a push goes; asked before the default.
+// C signature: SturdyUiNavDecision (*SturdyUiNavOverrideFn)(query const SturdyUiNavQuery *, out_key uint32_t *, user void *)
+type UiNavOverrideFn = unsafe.Pointer
 
 // C signature: void (*SturdyUiTreeBuilder)(engine SturdyEngine, frame SturdyUiTreeFrame *, user void *)
 type UiTreeBuilder = unsafe.Pointer
@@ -6969,6 +7122,251 @@ var _ [unsafe.Offsetof(C.SturdyInputBinding{}.scale) - unsafe.Offsetof(InputBind
 var _ [unsafe.Offsetof(InputBinding{}.Axis) - unsafe.Offsetof(C.SturdyInputBinding{}.axis)]byte
 var _ [unsafe.Offsetof(C.SturdyInputBinding{}.axis) - unsafe.Offsetof(InputBinding{}.Axis)]byte
 
+// A group of listeners that can be switched on and off together. A `modal` active context silences every context with a lower priority.
+type InputContextOptions struct {
+	StructSize uint32
+	Priority int32
+	Modal uint8
+	Active uint8
+}
+var _ [unsafe.Sizeof(InputContextOptions{}) - uintptr(C.sizeof_SturdyInputContextOptions)]byte
+var _ [uintptr(C.sizeof_SturdyInputContextOptions) - unsafe.Sizeof(InputContextOptions{})]byte
+var _ [unsafe.Offsetof(InputContextOptions{}.StructSize) - unsafe.Offsetof(C.SturdyInputContextOptions{}.struct_size)]byte
+var _ [unsafe.Offsetof(C.SturdyInputContextOptions{}.struct_size) - unsafe.Offsetof(InputContextOptions{}.StructSize)]byte
+var _ [unsafe.Offsetof(InputContextOptions{}.Priority) - unsafe.Offsetof(C.SturdyInputContextOptions{}.priority)]byte
+var _ [unsafe.Offsetof(C.SturdyInputContextOptions{}.priority) - unsafe.Offsetof(InputContextOptions{}.Priority)]byte
+var _ [unsafe.Offsetof(InputContextOptions{}.Modal) - unsafe.Offsetof(C.SturdyInputContextOptions{}.modal)]byte
+var _ [unsafe.Offsetof(C.SturdyInputContextOptions{}.modal) - unsafe.Offsetof(InputContextOptions{}.Modal)]byte
+var _ [unsafe.Offsetof(InputContextOptions{}.Active) - unsafe.Offsetof(C.SturdyInputContextOptions{}.active)]byte
+var _ [unsafe.Offsetof(C.SturdyInputContextOptions{}.active) - unsafe.Offsetof(InputContextOptions{}.Active)]byte
+
+// Identifies the render surface (window) a frame is being produced for.
+//
+// Opaque and informational in this ABI version: use it to tell surfaces apart across callbacks when an application has multiple windows. It carries no lifetime of its own.
+type Surface struct {
+	Id uint64
+}
+var _ [unsafe.Sizeof(Surface{}) - uintptr(C.sizeof_SturdySurface)]byte
+var _ [uintptr(C.sizeof_SturdySurface) - unsafe.Sizeof(Surface{})]byte
+var _ [unsafe.Offsetof(Surface{}.Id) - unsafe.Offsetof(C.SturdySurface{}.id)]byte
+var _ [unsafe.Offsetof(C.SturdySurface{}.id) - unsafe.Offsetof(Surface{}.Id)]byte
+
+// A device or joint pose in world space.
+type InputPose struct {
+	Position [3]float32
+	// x, y, z, w.
+	Orientation [4]float32
+	LinearVelocity [3]float32
+	AngularVelocity [3]float32
+	PositionValid uint8
+	OrientationValid uint8
+	Tracked uint8
+	// 0 to 1.
+	Confidence float32
+}
+var _ [unsafe.Sizeof(InputPose{}) - uintptr(C.sizeof_SturdyInputPose)]byte
+var _ [uintptr(C.sizeof_SturdyInputPose) - unsafe.Sizeof(InputPose{})]byte
+var _ [unsafe.Offsetof(InputPose{}.Position) - unsafe.Offsetof(C.SturdyInputPose{}.position)]byte
+var _ [unsafe.Offsetof(C.SturdyInputPose{}.position) - unsafe.Offsetof(InputPose{}.Position)]byte
+var _ [unsafe.Offsetof(InputPose{}.Orientation) - unsafe.Offsetof(C.SturdyInputPose{}.orientation)]byte
+var _ [unsafe.Offsetof(C.SturdyInputPose{}.orientation) - unsafe.Offsetof(InputPose{}.Orientation)]byte
+var _ [unsafe.Offsetof(InputPose{}.LinearVelocity) - unsafe.Offsetof(C.SturdyInputPose{}.linear_velocity)]byte
+var _ [unsafe.Offsetof(C.SturdyInputPose{}.linear_velocity) - unsafe.Offsetof(InputPose{}.LinearVelocity)]byte
+var _ [unsafe.Offsetof(InputPose{}.AngularVelocity) - unsafe.Offsetof(C.SturdyInputPose{}.angular_velocity)]byte
+var _ [unsafe.Offsetof(C.SturdyInputPose{}.angular_velocity) - unsafe.Offsetof(InputPose{}.AngularVelocity)]byte
+var _ [unsafe.Offsetof(InputPose{}.PositionValid) - unsafe.Offsetof(C.SturdyInputPose{}.position_valid)]byte
+var _ [unsafe.Offsetof(C.SturdyInputPose{}.position_valid) - unsafe.Offsetof(InputPose{}.PositionValid)]byte
+var _ [unsafe.Offsetof(InputPose{}.OrientationValid) - unsafe.Offsetof(C.SturdyInputPose{}.orientation_valid)]byte
+var _ [unsafe.Offsetof(C.SturdyInputPose{}.orientation_valid) - unsafe.Offsetof(InputPose{}.OrientationValid)]byte
+var _ [unsafe.Offsetof(InputPose{}.Tracked) - unsafe.Offsetof(C.SturdyInputPose{}.tracked)]byte
+var _ [unsafe.Offsetof(C.SturdyInputPose{}.tracked) - unsafe.Offsetof(InputPose{}.Tracked)]byte
+var _ [unsafe.Offsetof(InputPose{}.Confidence) - unsafe.Offsetof(C.SturdyInputPose{}.confidence)]byte
+var _ [unsafe.Offsetof(C.SturdyInputPose{}.confidence) - unsafe.Offsetof(InputPose{}.Confidence)]byte
+
+// One input event. Only the fields of its kind mean anything; the rest are zero. Set `struct_size` to `sizeof(SturdyInputEvent)` for events you build.
+type InputEvent struct {
+	StructSize uint32
+	Type InputEventType
+	Trust InputTrust
+	// `SturdyInputEventFlags`.
+	Flags uint32
+	// Nanoseconds on the steady clock; 0 on an event you build is replaced with the time of dispatch.
+	TimestampNs uint64
+	// Dispatch order, assigned by the engine.
+	Sequence uint64
+	Surface Surface
+	DeviceKind InputDeviceKind
+	DeviceId uint32
+	// Keyboard: the layout's key (the engine's key code), the physical position, and the modifier mask.
+	Key int32
+	Scancode int32
+	Modifiers uint32
+	// Text input and composition (UTF-8); null otherwise.
+	Text *byte
+	CompositionCursor int32
+	CompositionSelection int32
+	// Pointer, mouse, touch: window coordinates (logical pixels), motion since the last event, the button that changed and the mask held after it.
+	PointerId uint32
+	PointerType PointerType
+	Button MouseButton
+	Buttons uint32
+	ClickCount uint32
+	X float32
+	Y float32
+	DeltaX float32
+	DeltaY float32
+	Pressure float32
+	TiltX float32
+	TiltY float32
+	Twist float32
+	ContactWidth float32
+	ContactHeight float32
+	// `WHEEL`: lines (x right, y up).
+	WheelX float32
+	WheelY float32
+	RayOrigin [3]float32
+	RayDirection [3]float32
+	// Gestures: speed in pixels/s, pinch scale (now over start) and its change, twist since the start (radians, clockwise) and its change, consecutive taps, fingers.
+	VelocityX float32
+	VelocityY float32
+	Scale float32
+	ScaleDelta float32
+	Rotation float32
+	RotationDelta float32
+	Taps uint32
+	Fingers uint32
+	// Controllers and XR: the button/axis index, its value (dead-zoned for sticks) and as read, and for XR which hand (0 left, 1 right, 2 neither).
+	Control uint32
+	Value float32
+	RawValue float32
+	Hand uint32
+	Pose InputPose
+	// `XR_HAND_JOINTS`: the joints (26 in OpenXR order) and their count.
+	Joints *InputPose
+	JointCount uint32
+	// Window events: the new size.
+	WindowWidth float32
+	WindowHeight float32
+	// Custom and raw events: an application number and bytes (copied when you dispatch or inject).
+	CustomKind uint32
+	Payload unsafe.Pointer
+	PayloadSize uint64
+	// When nonzero, only listeners of this owner receive the event (capture notices).
+	TargetOwner uint64
+}
+var _ [unsafe.Sizeof(InputEvent{}) - uintptr(C.sizeof_SturdyInputEvent)]byte
+var _ [uintptr(C.sizeof_SturdyInputEvent) - unsafe.Sizeof(InputEvent{})]byte
+var _ [unsafe.Offsetof(InputEvent{}.StructSize) - unsafe.Offsetof(C.SturdyInputEvent{}.struct_size)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.struct_size) - unsafe.Offsetof(InputEvent{}.StructSize)]byte
+var _ [unsafe.Offsetof(InputEvent{}.Type) - unsafe.Offsetof(C.SturdyInputEvent{}._type)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}._type) - unsafe.Offsetof(InputEvent{}.Type)]byte
+var _ [unsafe.Offsetof(InputEvent{}.Trust) - unsafe.Offsetof(C.SturdyInputEvent{}.trust)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.trust) - unsafe.Offsetof(InputEvent{}.Trust)]byte
+var _ [unsafe.Offsetof(InputEvent{}.Flags) - unsafe.Offsetof(C.SturdyInputEvent{}.flags)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.flags) - unsafe.Offsetof(InputEvent{}.Flags)]byte
+var _ [unsafe.Offsetof(InputEvent{}.TimestampNs) - unsafe.Offsetof(C.SturdyInputEvent{}.timestamp_ns)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.timestamp_ns) - unsafe.Offsetof(InputEvent{}.TimestampNs)]byte
+var _ [unsafe.Offsetof(InputEvent{}.Sequence) - unsafe.Offsetof(C.SturdyInputEvent{}.sequence)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.sequence) - unsafe.Offsetof(InputEvent{}.Sequence)]byte
+var _ [unsafe.Offsetof(InputEvent{}.Surface) - unsafe.Offsetof(C.SturdyInputEvent{}.surface)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.surface) - unsafe.Offsetof(InputEvent{}.Surface)]byte
+var _ [unsafe.Offsetof(InputEvent{}.DeviceKind) - unsafe.Offsetof(C.SturdyInputEvent{}.device_kind)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.device_kind) - unsafe.Offsetof(InputEvent{}.DeviceKind)]byte
+var _ [unsafe.Offsetof(InputEvent{}.DeviceId) - unsafe.Offsetof(C.SturdyInputEvent{}.device_id)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.device_id) - unsafe.Offsetof(InputEvent{}.DeviceId)]byte
+var _ [unsafe.Offsetof(InputEvent{}.Key) - unsafe.Offsetof(C.SturdyInputEvent{}.key)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.key) - unsafe.Offsetof(InputEvent{}.Key)]byte
+var _ [unsafe.Offsetof(InputEvent{}.Scancode) - unsafe.Offsetof(C.SturdyInputEvent{}.scancode)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.scancode) - unsafe.Offsetof(InputEvent{}.Scancode)]byte
+var _ [unsafe.Offsetof(InputEvent{}.Modifiers) - unsafe.Offsetof(C.SturdyInputEvent{}.modifiers)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.modifiers) - unsafe.Offsetof(InputEvent{}.Modifiers)]byte
+var _ [unsafe.Offsetof(InputEvent{}.Text) - unsafe.Offsetof(C.SturdyInputEvent{}.text)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.text) - unsafe.Offsetof(InputEvent{}.Text)]byte
+var _ [unsafe.Offsetof(InputEvent{}.CompositionCursor) - unsafe.Offsetof(C.SturdyInputEvent{}.composition_cursor)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.composition_cursor) - unsafe.Offsetof(InputEvent{}.CompositionCursor)]byte
+var _ [unsafe.Offsetof(InputEvent{}.CompositionSelection) - unsafe.Offsetof(C.SturdyInputEvent{}.composition_selection)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.composition_selection) - unsafe.Offsetof(InputEvent{}.CompositionSelection)]byte
+var _ [unsafe.Offsetof(InputEvent{}.PointerId) - unsafe.Offsetof(C.SturdyInputEvent{}.pointer_id)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.pointer_id) - unsafe.Offsetof(InputEvent{}.PointerId)]byte
+var _ [unsafe.Offsetof(InputEvent{}.PointerType) - unsafe.Offsetof(C.SturdyInputEvent{}.pointer_type)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.pointer_type) - unsafe.Offsetof(InputEvent{}.PointerType)]byte
+var _ [unsafe.Offsetof(InputEvent{}.Button) - unsafe.Offsetof(C.SturdyInputEvent{}.button)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.button) - unsafe.Offsetof(InputEvent{}.Button)]byte
+var _ [unsafe.Offsetof(InputEvent{}.Buttons) - unsafe.Offsetof(C.SturdyInputEvent{}.buttons)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.buttons) - unsafe.Offsetof(InputEvent{}.Buttons)]byte
+var _ [unsafe.Offsetof(InputEvent{}.ClickCount) - unsafe.Offsetof(C.SturdyInputEvent{}.click_count)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.click_count) - unsafe.Offsetof(InputEvent{}.ClickCount)]byte
+var _ [unsafe.Offsetof(InputEvent{}.X) - unsafe.Offsetof(C.SturdyInputEvent{}.x)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.x) - unsafe.Offsetof(InputEvent{}.X)]byte
+var _ [unsafe.Offsetof(InputEvent{}.Y) - unsafe.Offsetof(C.SturdyInputEvent{}.y)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.y) - unsafe.Offsetof(InputEvent{}.Y)]byte
+var _ [unsafe.Offsetof(InputEvent{}.DeltaX) - unsafe.Offsetof(C.SturdyInputEvent{}.delta_x)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.delta_x) - unsafe.Offsetof(InputEvent{}.DeltaX)]byte
+var _ [unsafe.Offsetof(InputEvent{}.DeltaY) - unsafe.Offsetof(C.SturdyInputEvent{}.delta_y)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.delta_y) - unsafe.Offsetof(InputEvent{}.DeltaY)]byte
+var _ [unsafe.Offsetof(InputEvent{}.Pressure) - unsafe.Offsetof(C.SturdyInputEvent{}.pressure)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.pressure) - unsafe.Offsetof(InputEvent{}.Pressure)]byte
+var _ [unsafe.Offsetof(InputEvent{}.TiltX) - unsafe.Offsetof(C.SturdyInputEvent{}.tilt_x)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.tilt_x) - unsafe.Offsetof(InputEvent{}.TiltX)]byte
+var _ [unsafe.Offsetof(InputEvent{}.TiltY) - unsafe.Offsetof(C.SturdyInputEvent{}.tilt_y)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.tilt_y) - unsafe.Offsetof(InputEvent{}.TiltY)]byte
+var _ [unsafe.Offsetof(InputEvent{}.Twist) - unsafe.Offsetof(C.SturdyInputEvent{}.twist)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.twist) - unsafe.Offsetof(InputEvent{}.Twist)]byte
+var _ [unsafe.Offsetof(InputEvent{}.ContactWidth) - unsafe.Offsetof(C.SturdyInputEvent{}.contact_width)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.contact_width) - unsafe.Offsetof(InputEvent{}.ContactWidth)]byte
+var _ [unsafe.Offsetof(InputEvent{}.ContactHeight) - unsafe.Offsetof(C.SturdyInputEvent{}.contact_height)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.contact_height) - unsafe.Offsetof(InputEvent{}.ContactHeight)]byte
+var _ [unsafe.Offsetof(InputEvent{}.WheelX) - unsafe.Offsetof(C.SturdyInputEvent{}.wheel_x)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.wheel_x) - unsafe.Offsetof(InputEvent{}.WheelX)]byte
+var _ [unsafe.Offsetof(InputEvent{}.WheelY) - unsafe.Offsetof(C.SturdyInputEvent{}.wheel_y)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.wheel_y) - unsafe.Offsetof(InputEvent{}.WheelY)]byte
+var _ [unsafe.Offsetof(InputEvent{}.RayOrigin) - unsafe.Offsetof(C.SturdyInputEvent{}.ray_origin)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.ray_origin) - unsafe.Offsetof(InputEvent{}.RayOrigin)]byte
+var _ [unsafe.Offsetof(InputEvent{}.RayDirection) - unsafe.Offsetof(C.SturdyInputEvent{}.ray_direction)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.ray_direction) - unsafe.Offsetof(InputEvent{}.RayDirection)]byte
+var _ [unsafe.Offsetof(InputEvent{}.VelocityX) - unsafe.Offsetof(C.SturdyInputEvent{}.velocity_x)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.velocity_x) - unsafe.Offsetof(InputEvent{}.VelocityX)]byte
+var _ [unsafe.Offsetof(InputEvent{}.VelocityY) - unsafe.Offsetof(C.SturdyInputEvent{}.velocity_y)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.velocity_y) - unsafe.Offsetof(InputEvent{}.VelocityY)]byte
+var _ [unsafe.Offsetof(InputEvent{}.Scale) - unsafe.Offsetof(C.SturdyInputEvent{}.scale)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.scale) - unsafe.Offsetof(InputEvent{}.Scale)]byte
+var _ [unsafe.Offsetof(InputEvent{}.ScaleDelta) - unsafe.Offsetof(C.SturdyInputEvent{}.scale_delta)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.scale_delta) - unsafe.Offsetof(InputEvent{}.ScaleDelta)]byte
+var _ [unsafe.Offsetof(InputEvent{}.Rotation) - unsafe.Offsetof(C.SturdyInputEvent{}.rotation)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.rotation) - unsafe.Offsetof(InputEvent{}.Rotation)]byte
+var _ [unsafe.Offsetof(InputEvent{}.RotationDelta) - unsafe.Offsetof(C.SturdyInputEvent{}.rotation_delta)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.rotation_delta) - unsafe.Offsetof(InputEvent{}.RotationDelta)]byte
+var _ [unsafe.Offsetof(InputEvent{}.Taps) - unsafe.Offsetof(C.SturdyInputEvent{}.taps)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.taps) - unsafe.Offsetof(InputEvent{}.Taps)]byte
+var _ [unsafe.Offsetof(InputEvent{}.Fingers) - unsafe.Offsetof(C.SturdyInputEvent{}.fingers)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.fingers) - unsafe.Offsetof(InputEvent{}.Fingers)]byte
+var _ [unsafe.Offsetof(InputEvent{}.Control) - unsafe.Offsetof(C.SturdyInputEvent{}.control)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.control) - unsafe.Offsetof(InputEvent{}.Control)]byte
+var _ [unsafe.Offsetof(InputEvent{}.Value) - unsafe.Offsetof(C.SturdyInputEvent{}.value)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.value) - unsafe.Offsetof(InputEvent{}.Value)]byte
+var _ [unsafe.Offsetof(InputEvent{}.RawValue) - unsafe.Offsetof(C.SturdyInputEvent{}.raw_value)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.raw_value) - unsafe.Offsetof(InputEvent{}.RawValue)]byte
+var _ [unsafe.Offsetof(InputEvent{}.Hand) - unsafe.Offsetof(C.SturdyInputEvent{}.hand)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.hand) - unsafe.Offsetof(InputEvent{}.Hand)]byte
+var _ [unsafe.Offsetof(InputEvent{}.Pose) - unsafe.Offsetof(C.SturdyInputEvent{}.pose)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.pose) - unsafe.Offsetof(InputEvent{}.Pose)]byte
+var _ [unsafe.Offsetof(InputEvent{}.Joints) - unsafe.Offsetof(C.SturdyInputEvent{}.joints)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.joints) - unsafe.Offsetof(InputEvent{}.Joints)]byte
+var _ [unsafe.Offsetof(InputEvent{}.JointCount) - unsafe.Offsetof(C.SturdyInputEvent{}.joint_count)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.joint_count) - unsafe.Offsetof(InputEvent{}.JointCount)]byte
+var _ [unsafe.Offsetof(InputEvent{}.WindowWidth) - unsafe.Offsetof(C.SturdyInputEvent{}.window_width)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.window_width) - unsafe.Offsetof(InputEvent{}.WindowWidth)]byte
+var _ [unsafe.Offsetof(InputEvent{}.WindowHeight) - unsafe.Offsetof(C.SturdyInputEvent{}.window_height)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.window_height) - unsafe.Offsetof(InputEvent{}.WindowHeight)]byte
+var _ [unsafe.Offsetof(InputEvent{}.CustomKind) - unsafe.Offsetof(C.SturdyInputEvent{}.custom_kind)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.custom_kind) - unsafe.Offsetof(InputEvent{}.CustomKind)]byte
+var _ [unsafe.Offsetof(InputEvent{}.Payload) - unsafe.Offsetof(C.SturdyInputEvent{}.payload)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.payload) - unsafe.Offsetof(InputEvent{}.Payload)]byte
+var _ [unsafe.Offsetof(InputEvent{}.PayloadSize) - unsafe.Offsetof(C.SturdyInputEvent{}.payload_size)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.payload_size) - unsafe.Offsetof(InputEvent{}.PayloadSize)]byte
+var _ [unsafe.Offsetof(InputEvent{}.TargetOwner) - unsafe.Offsetof(C.SturdyInputEvent{}.target_owner)]byte
+var _ [unsafe.Offsetof(C.SturdyInputEvent{}.target_owner) - unsafe.Offsetof(InputEvent{}.TargetOwner)]byte
+
 type InputHardware struct {
 	// Set to `sizeof(SturdyInputHardware)` before the call.
 	StructSize uint32
@@ -7101,6 +7499,57 @@ var _ [unsafe.Offsetof(C.SturdyInputLast{}.layout) - unsafe.Offsetof(InputLast{}
 var _ [unsafe.Offsetof(InputLast{}.Family) - unsafe.Offsetof(C.SturdyInputLast{}.family)]byte
 var _ [unsafe.Offsetof(C.SturdyInputLast{}.family) - unsafe.Offsetof(InputLast{}.Family)]byte
 
+// What a listener hears and when. A zeroed struct (with `struct_size`) is "everything, in the default phase, forever".
+type InputListenerOptions struct {
+	StructSize uint32
+	// Higher runs first within a phase.
+	Priority int32
+	// `STURDY_TRUE`: runs before the ordinary (bubble) listeners.
+	CapturePhase uint8
+	// Removed after its first call.
+	Once uint8
+	// Only this kind of device (`STURDY_INPUT_DEVICE_UNKNOWN` = any) and, when nonzero, this device id.
+	DeviceKind InputDeviceKind
+	DeviceId uint32
+	// Only this surface, when `surface.id` is nonzero.
+	Surface Surface
+	// Skip hardware input / skip application-made input.
+	IgnoreHardware uint8
+	IgnoreSynthetic uint8
+	// A context from `sturdy_input_context_create` (0 = none): the listener runs only while it is active.
+	Context uint32
+	// An owner from `sturdy_input_owner_new` (0 = none): captured pointers' events go to the capturing owner's listeners only.
+	Owner uint64
+	// An observer that wants captured pointers' events too.
+	IgnoreCapture uint8
+}
+var _ [unsafe.Sizeof(InputListenerOptions{}) - uintptr(C.sizeof_SturdyInputListenerOptions)]byte
+var _ [uintptr(C.sizeof_SturdyInputListenerOptions) - unsafe.Sizeof(InputListenerOptions{})]byte
+var _ [unsafe.Offsetof(InputListenerOptions{}.StructSize) - unsafe.Offsetof(C.SturdyInputListenerOptions{}.struct_size)]byte
+var _ [unsafe.Offsetof(C.SturdyInputListenerOptions{}.struct_size) - unsafe.Offsetof(InputListenerOptions{}.StructSize)]byte
+var _ [unsafe.Offsetof(InputListenerOptions{}.Priority) - unsafe.Offsetof(C.SturdyInputListenerOptions{}.priority)]byte
+var _ [unsafe.Offsetof(C.SturdyInputListenerOptions{}.priority) - unsafe.Offsetof(InputListenerOptions{}.Priority)]byte
+var _ [unsafe.Offsetof(InputListenerOptions{}.CapturePhase) - unsafe.Offsetof(C.SturdyInputListenerOptions{}.capture_phase)]byte
+var _ [unsafe.Offsetof(C.SturdyInputListenerOptions{}.capture_phase) - unsafe.Offsetof(InputListenerOptions{}.CapturePhase)]byte
+var _ [unsafe.Offsetof(InputListenerOptions{}.Once) - unsafe.Offsetof(C.SturdyInputListenerOptions{}.once)]byte
+var _ [unsafe.Offsetof(C.SturdyInputListenerOptions{}.once) - unsafe.Offsetof(InputListenerOptions{}.Once)]byte
+var _ [unsafe.Offsetof(InputListenerOptions{}.DeviceKind) - unsafe.Offsetof(C.SturdyInputListenerOptions{}.device_kind)]byte
+var _ [unsafe.Offsetof(C.SturdyInputListenerOptions{}.device_kind) - unsafe.Offsetof(InputListenerOptions{}.DeviceKind)]byte
+var _ [unsafe.Offsetof(InputListenerOptions{}.DeviceId) - unsafe.Offsetof(C.SturdyInputListenerOptions{}.device_id)]byte
+var _ [unsafe.Offsetof(C.SturdyInputListenerOptions{}.device_id) - unsafe.Offsetof(InputListenerOptions{}.DeviceId)]byte
+var _ [unsafe.Offsetof(InputListenerOptions{}.Surface) - unsafe.Offsetof(C.SturdyInputListenerOptions{}.surface)]byte
+var _ [unsafe.Offsetof(C.SturdyInputListenerOptions{}.surface) - unsafe.Offsetof(InputListenerOptions{}.Surface)]byte
+var _ [unsafe.Offsetof(InputListenerOptions{}.IgnoreHardware) - unsafe.Offsetof(C.SturdyInputListenerOptions{}.ignore_hardware)]byte
+var _ [unsafe.Offsetof(C.SturdyInputListenerOptions{}.ignore_hardware) - unsafe.Offsetof(InputListenerOptions{}.IgnoreHardware)]byte
+var _ [unsafe.Offsetof(InputListenerOptions{}.IgnoreSynthetic) - unsafe.Offsetof(C.SturdyInputListenerOptions{}.ignore_synthetic)]byte
+var _ [unsafe.Offsetof(C.SturdyInputListenerOptions{}.ignore_synthetic) - unsafe.Offsetof(InputListenerOptions{}.IgnoreSynthetic)]byte
+var _ [unsafe.Offsetof(InputListenerOptions{}.Context) - unsafe.Offsetof(C.SturdyInputListenerOptions{}.context)]byte
+var _ [unsafe.Offsetof(C.SturdyInputListenerOptions{}.context) - unsafe.Offsetof(InputListenerOptions{}.Context)]byte
+var _ [unsafe.Offsetof(InputListenerOptions{}.Owner) - unsafe.Offsetof(C.SturdyInputListenerOptions{}.owner)]byte
+var _ [unsafe.Offsetof(C.SturdyInputListenerOptions{}.owner) - unsafe.Offsetof(InputListenerOptions{}.Owner)]byte
+var _ [unsafe.Offsetof(InputListenerOptions{}.IgnoreCapture) - unsafe.Offsetof(C.SturdyInputListenerOptions{}.ignore_capture)]byte
+var _ [unsafe.Offsetof(C.SturdyInputListenerOptions{}.ignore_capture) - unsafe.Offsetof(InputListenerOptions{}.IgnoreCapture)]byte
+
 type InputMouseInfo struct {
 	Id uint32
 	Name [128]byte
@@ -7133,6 +7582,52 @@ var _ [unsafe.Offsetof(InputMouseInfo{}.Vendor) - unsafe.Offsetof(C.SturdyInputM
 var _ [unsafe.Offsetof(C.SturdyInputMouseInfo{}.vendor) - unsafe.Offsetof(InputMouseInfo{}.Vendor)]byte
 var _ [unsafe.Offsetof(InputMouseInfo{}.Product) - unsafe.Offsetof(C.SturdyInputMouseInfo{}.product)]byte
 var _ [unsafe.Offsetof(C.SturdyInputMouseInfo{}.product) - unsafe.Offsetof(InputMouseInfo{}.Product)]byte
+
+type InputPointerInfo struct {
+	StructSize uint32
+	Id uint32
+	Type PointerType
+	DeviceKind InputDeviceKind
+	DeviceId uint32
+	X float32
+	Y float32
+	Buttons uint32
+	// A button, finger or pen tip is down.
+	Active uint8
+	Primary uint8
+	InsideWindow uint8
+	Pressure float32
+	// 0 when not captured.
+	CaptureOwner uint64
+}
+var _ [unsafe.Sizeof(InputPointerInfo{}) - uintptr(C.sizeof_SturdyInputPointerInfo)]byte
+var _ [uintptr(C.sizeof_SturdyInputPointerInfo) - unsafe.Sizeof(InputPointerInfo{})]byte
+var _ [unsafe.Offsetof(InputPointerInfo{}.StructSize) - unsafe.Offsetof(C.SturdyInputPointerInfo{}.struct_size)]byte
+var _ [unsafe.Offsetof(C.SturdyInputPointerInfo{}.struct_size) - unsafe.Offsetof(InputPointerInfo{}.StructSize)]byte
+var _ [unsafe.Offsetof(InputPointerInfo{}.Id) - unsafe.Offsetof(C.SturdyInputPointerInfo{}.id)]byte
+var _ [unsafe.Offsetof(C.SturdyInputPointerInfo{}.id) - unsafe.Offsetof(InputPointerInfo{}.Id)]byte
+var _ [unsafe.Offsetof(InputPointerInfo{}.Type) - unsafe.Offsetof(C.SturdyInputPointerInfo{}._type)]byte
+var _ [unsafe.Offsetof(C.SturdyInputPointerInfo{}._type) - unsafe.Offsetof(InputPointerInfo{}.Type)]byte
+var _ [unsafe.Offsetof(InputPointerInfo{}.DeviceKind) - unsafe.Offsetof(C.SturdyInputPointerInfo{}.device_kind)]byte
+var _ [unsafe.Offsetof(C.SturdyInputPointerInfo{}.device_kind) - unsafe.Offsetof(InputPointerInfo{}.DeviceKind)]byte
+var _ [unsafe.Offsetof(InputPointerInfo{}.DeviceId) - unsafe.Offsetof(C.SturdyInputPointerInfo{}.device_id)]byte
+var _ [unsafe.Offsetof(C.SturdyInputPointerInfo{}.device_id) - unsafe.Offsetof(InputPointerInfo{}.DeviceId)]byte
+var _ [unsafe.Offsetof(InputPointerInfo{}.X) - unsafe.Offsetof(C.SturdyInputPointerInfo{}.x)]byte
+var _ [unsafe.Offsetof(C.SturdyInputPointerInfo{}.x) - unsafe.Offsetof(InputPointerInfo{}.X)]byte
+var _ [unsafe.Offsetof(InputPointerInfo{}.Y) - unsafe.Offsetof(C.SturdyInputPointerInfo{}.y)]byte
+var _ [unsafe.Offsetof(C.SturdyInputPointerInfo{}.y) - unsafe.Offsetof(InputPointerInfo{}.Y)]byte
+var _ [unsafe.Offsetof(InputPointerInfo{}.Buttons) - unsafe.Offsetof(C.SturdyInputPointerInfo{}.buttons)]byte
+var _ [unsafe.Offsetof(C.SturdyInputPointerInfo{}.buttons) - unsafe.Offsetof(InputPointerInfo{}.Buttons)]byte
+var _ [unsafe.Offsetof(InputPointerInfo{}.Active) - unsafe.Offsetof(C.SturdyInputPointerInfo{}.active)]byte
+var _ [unsafe.Offsetof(C.SturdyInputPointerInfo{}.active) - unsafe.Offsetof(InputPointerInfo{}.Active)]byte
+var _ [unsafe.Offsetof(InputPointerInfo{}.Primary) - unsafe.Offsetof(C.SturdyInputPointerInfo{}.primary)]byte
+var _ [unsafe.Offsetof(C.SturdyInputPointerInfo{}.primary) - unsafe.Offsetof(InputPointerInfo{}.Primary)]byte
+var _ [unsafe.Offsetof(InputPointerInfo{}.InsideWindow) - unsafe.Offsetof(C.SturdyInputPointerInfo{}.inside_window)]byte
+var _ [unsafe.Offsetof(C.SturdyInputPointerInfo{}.inside_window) - unsafe.Offsetof(InputPointerInfo{}.InsideWindow)]byte
+var _ [unsafe.Offsetof(InputPointerInfo{}.Pressure) - unsafe.Offsetof(C.SturdyInputPointerInfo{}.pressure)]byte
+var _ [unsafe.Offsetof(C.SturdyInputPointerInfo{}.pressure) - unsafe.Offsetof(InputPointerInfo{}.Pressure)]byte
+var _ [unsafe.Offsetof(InputPointerInfo{}.CaptureOwner) - unsafe.Offsetof(C.SturdyInputPointerInfo{}.capture_owner)]byte
+var _ [unsafe.Offsetof(C.SturdyInputPointerInfo{}.capture_owner) - unsafe.Offsetof(InputPointerInfo{}.CaptureOwner)]byte
 
 type InputTouchDeviceInfo struct {
 	Id uint64
@@ -10898,17 +11393,6 @@ var _ [unsafe.Offsetof(C.SturdySteamController{}.input_type) - unsafe.Offsetof(S
 var _ [unsafe.Offsetof(SteamController{}.GamepadIndex) - unsafe.Offsetof(C.SturdySteamController{}.gamepad_index)]byte
 var _ [unsafe.Offsetof(C.SturdySteamController{}.gamepad_index) - unsafe.Offsetof(SteamController{}.GamepadIndex)]byte
 
-// Identifies the render surface (window) a frame is being produced for.
-//
-// Opaque and informational in this ABI version: use it to tell surfaces apart across callbacks when an application has multiple windows. It carries no lifetime of its own.
-type Surface struct {
-	Id uint64
-}
-var _ [unsafe.Sizeof(Surface{}) - uintptr(C.sizeof_SturdySurface)]byte
-var _ [uintptr(C.sizeof_SturdySurface) - unsafe.Sizeof(Surface{})]byte
-var _ [unsafe.Offsetof(Surface{}.Id) - unsafe.Offsetof(C.SturdySurface{}.id)]byte
-var _ [unsafe.Offsetof(C.SturdySurface{}.id) - unsafe.Offsetof(Surface{}.Id)]byte
-
 // Handle to a system registered through `sturdy_ecs_add_system_ex`.
 type System struct {
 	Token uint64
@@ -11860,6 +12344,54 @@ var _ [unsafe.Offsetof(C.SturdyUiElementExtras{}.clip_follow_corners) - unsafe.O
 var _ [unsafe.Offsetof(UiElementExtras{}.ClipPath) - unsafe.Offsetof(C.SturdyUiElementExtras{}.clip_path)]byte
 var _ [unsafe.Offsetof(C.SturdyUiElementExtras{}.clip_path) - unsafe.Offsetof(UiElementExtras{}.ClipPath)]byte
 
+// What the fingers did this frame, summed over the events fed in.
+type UiGesture struct {
+	// A two-finger pinch: this frame's multiplier (1 = no change) and the size now over the size at the start.
+	PinchScaleDelta float32
+	PinchScale float32
+	// A two-finger twist, radians, clockwise on screen.
+	RotationDelta float32
+	PanDeltaX float32
+	PanDeltaY float32
+	SwipeVelocityX float32
+	SwipeVelocityY float32
+	// Consecutive taps (2 = double tap) on the frame one lands, else 0.
+	Taps uint32
+	LongPress uint8
+	TwoFingerTap uint8
+	CenterX float32
+	CenterY float32
+	Fingers uint32
+}
+var _ [unsafe.Sizeof(UiGesture{}) - uintptr(C.sizeof_SturdyUiGesture)]byte
+var _ [uintptr(C.sizeof_SturdyUiGesture) - unsafe.Sizeof(UiGesture{})]byte
+var _ [unsafe.Offsetof(UiGesture{}.PinchScaleDelta) - unsafe.Offsetof(C.SturdyUiGesture{}.pinch_scale_delta)]byte
+var _ [unsafe.Offsetof(C.SturdyUiGesture{}.pinch_scale_delta) - unsafe.Offsetof(UiGesture{}.PinchScaleDelta)]byte
+var _ [unsafe.Offsetof(UiGesture{}.PinchScale) - unsafe.Offsetof(C.SturdyUiGesture{}.pinch_scale)]byte
+var _ [unsafe.Offsetof(C.SturdyUiGesture{}.pinch_scale) - unsafe.Offsetof(UiGesture{}.PinchScale)]byte
+var _ [unsafe.Offsetof(UiGesture{}.RotationDelta) - unsafe.Offsetof(C.SturdyUiGesture{}.rotation_delta)]byte
+var _ [unsafe.Offsetof(C.SturdyUiGesture{}.rotation_delta) - unsafe.Offsetof(UiGesture{}.RotationDelta)]byte
+var _ [unsafe.Offsetof(UiGesture{}.PanDeltaX) - unsafe.Offsetof(C.SturdyUiGesture{}.pan_delta_x)]byte
+var _ [unsafe.Offsetof(C.SturdyUiGesture{}.pan_delta_x) - unsafe.Offsetof(UiGesture{}.PanDeltaX)]byte
+var _ [unsafe.Offsetof(UiGesture{}.PanDeltaY) - unsafe.Offsetof(C.SturdyUiGesture{}.pan_delta_y)]byte
+var _ [unsafe.Offsetof(C.SturdyUiGesture{}.pan_delta_y) - unsafe.Offsetof(UiGesture{}.PanDeltaY)]byte
+var _ [unsafe.Offsetof(UiGesture{}.SwipeVelocityX) - unsafe.Offsetof(C.SturdyUiGesture{}.swipe_velocity_x)]byte
+var _ [unsafe.Offsetof(C.SturdyUiGesture{}.swipe_velocity_x) - unsafe.Offsetof(UiGesture{}.SwipeVelocityX)]byte
+var _ [unsafe.Offsetof(UiGesture{}.SwipeVelocityY) - unsafe.Offsetof(C.SturdyUiGesture{}.swipe_velocity_y)]byte
+var _ [unsafe.Offsetof(C.SturdyUiGesture{}.swipe_velocity_y) - unsafe.Offsetof(UiGesture{}.SwipeVelocityY)]byte
+var _ [unsafe.Offsetof(UiGesture{}.Taps) - unsafe.Offsetof(C.SturdyUiGesture{}.taps)]byte
+var _ [unsafe.Offsetof(C.SturdyUiGesture{}.taps) - unsafe.Offsetof(UiGesture{}.Taps)]byte
+var _ [unsafe.Offsetof(UiGesture{}.LongPress) - unsafe.Offsetof(C.SturdyUiGesture{}.long_press)]byte
+var _ [unsafe.Offsetof(C.SturdyUiGesture{}.long_press) - unsafe.Offsetof(UiGesture{}.LongPress)]byte
+var _ [unsafe.Offsetof(UiGesture{}.TwoFingerTap) - unsafe.Offsetof(C.SturdyUiGesture{}.two_finger_tap)]byte
+var _ [unsafe.Offsetof(C.SturdyUiGesture{}.two_finger_tap) - unsafe.Offsetof(UiGesture{}.TwoFingerTap)]byte
+var _ [unsafe.Offsetof(UiGesture{}.CenterX) - unsafe.Offsetof(C.SturdyUiGesture{}.center_x)]byte
+var _ [unsafe.Offsetof(C.SturdyUiGesture{}.center_x) - unsafe.Offsetof(UiGesture{}.CenterX)]byte
+var _ [unsafe.Offsetof(UiGesture{}.CenterY) - unsafe.Offsetof(C.SturdyUiGesture{}.center_y)]byte
+var _ [unsafe.Offsetof(C.SturdyUiGesture{}.center_y) - unsafe.Offsetof(UiGesture{}.CenterY)]byte
+var _ [unsafe.Offsetof(UiGesture{}.Fingers) - unsafe.Offsetof(C.SturdyUiGesture{}.fingers)]byte
+var _ [unsafe.Offsetof(C.SturdyUiGesture{}.fingers) - unsafe.Offsetof(UiGesture{}.Fingers)]byte
+
 // Describes a gradient for `sturdy_ui_gradient_create`. Initialize with `sturdy_ui_gradient_desc_init`.
 type UiGradientDesc struct {
 	// Set to `sizeof(SturdyUiGradientDesc)`.
@@ -12287,6 +12819,114 @@ var _ [unsafe.Offsetof(C.SturdyUiGraphSeriesRef{}.area_fill_opacity) - unsafe.Of
 var _ [unsafe.Offsetof(UiGraphSeriesRef{}.MarkerRadius) - unsafe.Offsetof(C.SturdyUiGraphSeriesRef{}.marker_radius)]byte
 var _ [unsafe.Offsetof(C.SturdyUiGraphSeriesRef{}.marker_radius) - unsafe.Offsetof(UiGraphSeriesRef{}.MarkerRadius)]byte
 
+type UiNavQuery struct {
+	Targets *UiNavTarget
+	TargetCount uint32
+	// The control the cursor is on, when `has_current`.
+	HasCurrent uint8
+	Current uint32
+	// The cursor.
+	FromX float32
+	FromY float32
+	Direction NavDirection
+}
+var _ [unsafe.Sizeof(UiNavQuery{}) - uintptr(C.sizeof_SturdyUiNavQuery)]byte
+var _ [uintptr(C.sizeof_SturdyUiNavQuery) - unsafe.Sizeof(UiNavQuery{})]byte
+var _ [unsafe.Offsetof(UiNavQuery{}.Targets) - unsafe.Offsetof(C.SturdyUiNavQuery{}.targets)]byte
+var _ [unsafe.Offsetof(C.SturdyUiNavQuery{}.targets) - unsafe.Offsetof(UiNavQuery{}.Targets)]byte
+var _ [unsafe.Offsetof(UiNavQuery{}.TargetCount) - unsafe.Offsetof(C.SturdyUiNavQuery{}.target_count)]byte
+var _ [unsafe.Offsetof(C.SturdyUiNavQuery{}.target_count) - unsafe.Offsetof(UiNavQuery{}.TargetCount)]byte
+var _ [unsafe.Offsetof(UiNavQuery{}.HasCurrent) - unsafe.Offsetof(C.SturdyUiNavQuery{}.has_current)]byte
+var _ [unsafe.Offsetof(C.SturdyUiNavQuery{}.has_current) - unsafe.Offsetof(UiNavQuery{}.HasCurrent)]byte
+var _ [unsafe.Offsetof(UiNavQuery{}.Current) - unsafe.Offsetof(C.SturdyUiNavQuery{}.current)]byte
+var _ [unsafe.Offsetof(C.SturdyUiNavQuery{}.current) - unsafe.Offsetof(UiNavQuery{}.Current)]byte
+var _ [unsafe.Offsetof(UiNavQuery{}.FromX) - unsafe.Offsetof(C.SturdyUiNavQuery{}.from_x)]byte
+var _ [unsafe.Offsetof(C.SturdyUiNavQuery{}.from_x) - unsafe.Offsetof(UiNavQuery{}.FromX)]byte
+var _ [unsafe.Offsetof(UiNavQuery{}.FromY) - unsafe.Offsetof(C.SturdyUiNavQuery{}.from_y)]byte
+var _ [unsafe.Offsetof(C.SturdyUiNavQuery{}.from_y) - unsafe.Offsetof(UiNavQuery{}.FromY)]byte
+var _ [unsafe.Offsetof(UiNavQuery{}.Direction) - unsafe.Offsetof(C.SturdyUiNavQuery{}.direction)]byte
+var _ [unsafe.Offsetof(C.SturdyUiNavQuery{}.direction) - unsafe.Offsetof(UiNavQuery{}.Direction)]byte
+
+// One control on screen, as the UI laid it out: its id hash and box in the UI's pixels.
+type UiNavTarget struct {
+	Key uint32
+	X float32
+	Y float32
+	Width float32
+	Height float32
+}
+var _ [unsafe.Sizeof(UiNavTarget{}) - uintptr(C.sizeof_SturdyUiNavTarget)]byte
+var _ [uintptr(C.sizeof_SturdyUiNavTarget) - unsafe.Sizeof(UiNavTarget{})]byte
+var _ [unsafe.Offsetof(UiNavTarget{}.Key) - unsafe.Offsetof(C.SturdyUiNavTarget{}.key)]byte
+var _ [unsafe.Offsetof(C.SturdyUiNavTarget{}.key) - unsafe.Offsetof(UiNavTarget{}.Key)]byte
+var _ [unsafe.Offsetof(UiNavTarget{}.X) - unsafe.Offsetof(C.SturdyUiNavTarget{}.x)]byte
+var _ [unsafe.Offsetof(C.SturdyUiNavTarget{}.x) - unsafe.Offsetof(UiNavTarget{}.X)]byte
+var _ [unsafe.Offsetof(UiNavTarget{}.Y) - unsafe.Offsetof(C.SturdyUiNavTarget{}.y)]byte
+var _ [unsafe.Offsetof(C.SturdyUiNavTarget{}.y) - unsafe.Offsetof(UiNavTarget{}.Y)]byte
+var _ [unsafe.Offsetof(UiNavTarget{}.Width) - unsafe.Offsetof(C.SturdyUiNavTarget{}.width)]byte
+var _ [unsafe.Offsetof(C.SturdyUiNavTarget{}.width) - unsafe.Offsetof(UiNavTarget{}.Width)]byte
+var _ [unsafe.Offsetof(UiNavTarget{}.Height) - unsafe.Offsetof(C.SturdyUiNavTarget{}.height)]byte
+var _ [unsafe.Offsetof(C.SturdyUiNavTarget{}.height) - unsafe.Offsetof(UiNavTarget{}.Height)]byte
+
+type UiNavigation struct {
+	Token uint64
+}
+var _ [unsafe.Sizeof(UiNavigation{}) - uintptr(C.sizeof_SturdyUiNavigation)]byte
+var _ [uintptr(C.sizeof_SturdyUiNavigation) - unsafe.Sizeof(UiNavigation{})]byte
+var _ [unsafe.Offsetof(UiNavigation{}.Token) - unsafe.Offsetof(C.SturdyUiNavigation{}.token)]byte
+var _ [unsafe.Offsetof(C.SturdyUiNavigation{}.token) - unsafe.Offsetof(UiNavigation{}.Token)]byte
+
+type UiNavigationOptions struct {
+	StructSize uint32
+	Enabled uint8
+	// The left stick also moves between controls (the D-pad always does).
+	UseLeftStick uint8
+	// A stick past this (0..1) is a push; held, it repeats after `repeat_delay_seconds` every `repeat_interval_seconds`.
+	StickThreshold float32
+	RepeatDelaySeconds float32
+	RepeatIntervalSeconds float32
+	// While the activate button is held the stick drags the cursor freely at this many pixels per second.
+	DragSpeed float32
+	// A move past the last control wraps to the far side.
+	Wrap uint8
+	// How much a sideways offset costs against distance along the direction.
+	CrossAxisWeight float32
+	// Listener priority on the bus: lower runs later, so an application listener (higher) can consume a controller event first.
+	ListenerPriority int32
+	// Optional.
+	OverrideMove unsafe.Pointer
+	User unsafe.Pointer
+	ReleaseUser unsafe.Pointer
+}
+var _ [unsafe.Sizeof(UiNavigationOptions{}) - uintptr(C.sizeof_SturdyUiNavigationOptions)]byte
+var _ [uintptr(C.sizeof_SturdyUiNavigationOptions) - unsafe.Sizeof(UiNavigationOptions{})]byte
+var _ [unsafe.Offsetof(UiNavigationOptions{}.StructSize) - unsafe.Offsetof(C.SturdyUiNavigationOptions{}.struct_size)]byte
+var _ [unsafe.Offsetof(C.SturdyUiNavigationOptions{}.struct_size) - unsafe.Offsetof(UiNavigationOptions{}.StructSize)]byte
+var _ [unsafe.Offsetof(UiNavigationOptions{}.Enabled) - unsafe.Offsetof(C.SturdyUiNavigationOptions{}.enabled)]byte
+var _ [unsafe.Offsetof(C.SturdyUiNavigationOptions{}.enabled) - unsafe.Offsetof(UiNavigationOptions{}.Enabled)]byte
+var _ [unsafe.Offsetof(UiNavigationOptions{}.UseLeftStick) - unsafe.Offsetof(C.SturdyUiNavigationOptions{}.use_left_stick)]byte
+var _ [unsafe.Offsetof(C.SturdyUiNavigationOptions{}.use_left_stick) - unsafe.Offsetof(UiNavigationOptions{}.UseLeftStick)]byte
+var _ [unsafe.Offsetof(UiNavigationOptions{}.StickThreshold) - unsafe.Offsetof(C.SturdyUiNavigationOptions{}.stick_threshold)]byte
+var _ [unsafe.Offsetof(C.SturdyUiNavigationOptions{}.stick_threshold) - unsafe.Offsetof(UiNavigationOptions{}.StickThreshold)]byte
+var _ [unsafe.Offsetof(UiNavigationOptions{}.RepeatDelaySeconds) - unsafe.Offsetof(C.SturdyUiNavigationOptions{}.repeat_delay_seconds)]byte
+var _ [unsafe.Offsetof(C.SturdyUiNavigationOptions{}.repeat_delay_seconds) - unsafe.Offsetof(UiNavigationOptions{}.RepeatDelaySeconds)]byte
+var _ [unsafe.Offsetof(UiNavigationOptions{}.RepeatIntervalSeconds) - unsafe.Offsetof(C.SturdyUiNavigationOptions{}.repeat_interval_seconds)]byte
+var _ [unsafe.Offsetof(C.SturdyUiNavigationOptions{}.repeat_interval_seconds) - unsafe.Offsetof(UiNavigationOptions{}.RepeatIntervalSeconds)]byte
+var _ [unsafe.Offsetof(UiNavigationOptions{}.DragSpeed) - unsafe.Offsetof(C.SturdyUiNavigationOptions{}.drag_speed)]byte
+var _ [unsafe.Offsetof(C.SturdyUiNavigationOptions{}.drag_speed) - unsafe.Offsetof(UiNavigationOptions{}.DragSpeed)]byte
+var _ [unsafe.Offsetof(UiNavigationOptions{}.Wrap) - unsafe.Offsetof(C.SturdyUiNavigationOptions{}.wrap)]byte
+var _ [unsafe.Offsetof(C.SturdyUiNavigationOptions{}.wrap) - unsafe.Offsetof(UiNavigationOptions{}.Wrap)]byte
+var _ [unsafe.Offsetof(UiNavigationOptions{}.CrossAxisWeight) - unsafe.Offsetof(C.SturdyUiNavigationOptions{}.cross_axis_weight)]byte
+var _ [unsafe.Offsetof(C.SturdyUiNavigationOptions{}.cross_axis_weight) - unsafe.Offsetof(UiNavigationOptions{}.CrossAxisWeight)]byte
+var _ [unsafe.Offsetof(UiNavigationOptions{}.ListenerPriority) - unsafe.Offsetof(C.SturdyUiNavigationOptions{}.listener_priority)]byte
+var _ [unsafe.Offsetof(C.SturdyUiNavigationOptions{}.listener_priority) - unsafe.Offsetof(UiNavigationOptions{}.ListenerPriority)]byte
+var _ [unsafe.Offsetof(UiNavigationOptions{}.OverrideMove) - unsafe.Offsetof(C.SturdyUiNavigationOptions{}.override_move)]byte
+var _ [unsafe.Offsetof(C.SturdyUiNavigationOptions{}.override_move) - unsafe.Offsetof(UiNavigationOptions{}.OverrideMove)]byte
+var _ [unsafe.Offsetof(UiNavigationOptions{}.User) - unsafe.Offsetof(C.SturdyUiNavigationOptions{}.user)]byte
+var _ [unsafe.Offsetof(C.SturdyUiNavigationOptions{}.user) - unsafe.Offsetof(UiNavigationOptions{}.User)]byte
+var _ [unsafe.Offsetof(UiNavigationOptions{}.ReleaseUser) - unsafe.Offsetof(C.SturdyUiNavigationOptions{}.release_user)]byte
+var _ [unsafe.Offsetof(C.SturdyUiNavigationOptions{}.release_user) - unsafe.Offsetof(UiNavigationOptions{}.ReleaseUser)]byte
+
 // How text is drawn.
 type UiTextStyle struct {
 	// Set to `sizeof(SturdyUiTextStyle)`.
@@ -12388,6 +13028,73 @@ var _ [unsafe.Offsetof(UiNodeState{}.Hovered) - unsafe.Offsetof(C.SturdyUiNodeSt
 var _ [unsafe.Offsetof(C.SturdyUiNodeState{}.hovered) - unsafe.Offsetof(UiNodeState{}.Hovered)]byte
 var _ [unsafe.Offsetof(UiNodeState{}.Clicked) - unsafe.Offsetof(C.SturdyUiNodeState{}.clicked)]byte
 var _ [unsafe.Offsetof(C.SturdyUiNodeState{}.clicked) - unsafe.Offsetof(UiNodeState{}.Clicked)]byte
+
+type UiScrollSettings struct {
+	// The mouse drags a scroll area's content.
+	ClickAndDragScroll uint8
+	SmoothScrolling uint8
+	SmoothingRate float32
+	WheelMultiplier float32
+	// A finger dragging inside a scroll area scrolls it, with momentum.
+	TouchDragScroll uint8
+	// How far (UI units) a finger may wander and still be a tap.
+	TouchSlop float32
+	// How long a finger may rest before it counts as a press and hold.
+	TouchHoldSeconds float32
+}
+var _ [unsafe.Sizeof(UiScrollSettings{}) - uintptr(C.sizeof_SturdyUiScrollSettings)]byte
+var _ [uintptr(C.sizeof_SturdyUiScrollSettings) - unsafe.Sizeof(UiScrollSettings{})]byte
+var _ [unsafe.Offsetof(UiScrollSettings{}.ClickAndDragScroll) - unsafe.Offsetof(C.SturdyUiScrollSettings{}.click_and_drag_scroll)]byte
+var _ [unsafe.Offsetof(C.SturdyUiScrollSettings{}.click_and_drag_scroll) - unsafe.Offsetof(UiScrollSettings{}.ClickAndDragScroll)]byte
+var _ [unsafe.Offsetof(UiScrollSettings{}.SmoothScrolling) - unsafe.Offsetof(C.SturdyUiScrollSettings{}.smooth_scrolling)]byte
+var _ [unsafe.Offsetof(C.SturdyUiScrollSettings{}.smooth_scrolling) - unsafe.Offsetof(UiScrollSettings{}.SmoothScrolling)]byte
+var _ [unsafe.Offsetof(UiScrollSettings{}.SmoothingRate) - unsafe.Offsetof(C.SturdyUiScrollSettings{}.smoothing_rate)]byte
+var _ [unsafe.Offsetof(C.SturdyUiScrollSettings{}.smoothing_rate) - unsafe.Offsetof(UiScrollSettings{}.SmoothingRate)]byte
+var _ [unsafe.Offsetof(UiScrollSettings{}.WheelMultiplier) - unsafe.Offsetof(C.SturdyUiScrollSettings{}.wheel_multiplier)]byte
+var _ [unsafe.Offsetof(C.SturdyUiScrollSettings{}.wheel_multiplier) - unsafe.Offsetof(UiScrollSettings{}.WheelMultiplier)]byte
+var _ [unsafe.Offsetof(UiScrollSettings{}.TouchDragScroll) - unsafe.Offsetof(C.SturdyUiScrollSettings{}.touch_drag_scroll)]byte
+var _ [unsafe.Offsetof(C.SturdyUiScrollSettings{}.touch_drag_scroll) - unsafe.Offsetof(UiScrollSettings{}.TouchDragScroll)]byte
+var _ [unsafe.Offsetof(UiScrollSettings{}.TouchSlop) - unsafe.Offsetof(C.SturdyUiScrollSettings{}.touch_slop)]byte
+var _ [unsafe.Offsetof(C.SturdyUiScrollSettings{}.touch_slop) - unsafe.Offsetof(UiScrollSettings{}.TouchSlop)]byte
+var _ [unsafe.Offsetof(UiScrollSettings{}.TouchHoldSeconds) - unsafe.Offsetof(C.SturdyUiScrollSettings{}.touch_hold_seconds)]byte
+var _ [unsafe.Offsetof(C.SturdyUiScrollSettings{}.touch_hold_seconds) - unsafe.Offsetof(UiScrollSettings{}.TouchHoldSeconds)]byte
+
+// One finger on the screen UI.
+type UiTouch struct {
+	Id uint64
+	X float32
+	Y float32
+	DeltaX float32
+	DeltaY float32
+	Pressure float32
+	Down uint8
+	Pressed uint8
+	Released uint8
+	// The system took the finger away (a palm): not a release the user meant.
+	Cancelled uint8
+}
+var _ [unsafe.Sizeof(UiTouch{}) - uintptr(C.sizeof_SturdyUiTouch)]byte
+var _ [uintptr(C.sizeof_SturdyUiTouch) - unsafe.Sizeof(UiTouch{})]byte
+var _ [unsafe.Offsetof(UiTouch{}.Id) - unsafe.Offsetof(C.SturdyUiTouch{}.id)]byte
+var _ [unsafe.Offsetof(C.SturdyUiTouch{}.id) - unsafe.Offsetof(UiTouch{}.Id)]byte
+var _ [unsafe.Offsetof(UiTouch{}.X) - unsafe.Offsetof(C.SturdyUiTouch{}.x)]byte
+var _ [unsafe.Offsetof(C.SturdyUiTouch{}.x) - unsafe.Offsetof(UiTouch{}.X)]byte
+var _ [unsafe.Offsetof(UiTouch{}.Y) - unsafe.Offsetof(C.SturdyUiTouch{}.y)]byte
+var _ [unsafe.Offsetof(C.SturdyUiTouch{}.y) - unsafe.Offsetof(UiTouch{}.Y)]byte
+var _ [unsafe.Offsetof(UiTouch{}.DeltaX) - unsafe.Offsetof(C.SturdyUiTouch{}.delta_x)]byte
+var _ [unsafe.Offsetof(C.SturdyUiTouch{}.delta_x) - unsafe.Offsetof(UiTouch{}.DeltaX)]byte
+var _ [unsafe.Offsetof(UiTouch{}.DeltaY) - unsafe.Offsetof(C.SturdyUiTouch{}.delta_y)]byte
+var _ [unsafe.Offsetof(C.SturdyUiTouch{}.delta_y) - unsafe.Offsetof(UiTouch{}.DeltaY)]byte
+var _ [unsafe.Offsetof(UiTouch{}.Pressure) - unsafe.Offsetof(C.SturdyUiTouch{}.pressure)]byte
+var _ [unsafe.Offsetof(C.SturdyUiTouch{}.pressure) - unsafe.Offsetof(UiTouch{}.Pressure)]byte
+var _ [unsafe.Offsetof(UiTouch{}.Down) - unsafe.Offsetof(C.SturdyUiTouch{}.down)]byte
+var _ [unsafe.Offsetof(C.SturdyUiTouch{}.down) - unsafe.Offsetof(UiTouch{}.Down)]byte
+var _ [unsafe.Offsetof(UiTouch{}.Pressed) - unsafe.Offsetof(C.SturdyUiTouch{}.pressed)]byte
+var _ [unsafe.Offsetof(C.SturdyUiTouch{}.pressed) - unsafe.Offsetof(UiTouch{}.Pressed)]byte
+var _ [unsafe.Offsetof(UiTouch{}.Released) - unsafe.Offsetof(C.SturdyUiTouch{}.released)]byte
+var _ [unsafe.Offsetof(C.SturdyUiTouch{}.released) - unsafe.Offsetof(UiTouch{}.Released)]byte
+var _ [unsafe.Offsetof(UiTouch{}.Cancelled) - unsafe.Offsetof(C.SturdyUiTouch{}.cancelled)]byte
+var _ [unsafe.Offsetof(C.SturdyUiTouch{}.cancelled) - unsafe.Offsetof(UiTouch{}.Cancelled)]byte
 
 type UiTreeTarget struct {
 	Kind UiTreeTargetKind
@@ -17455,6 +18162,25 @@ func InputBindingInit(binding *InputBinding) {
 	C.sturdy_input_binding_init((*C.SturdyInputBinding)(unsafe.Pointer(binding)))
 }
 
+//
+// C function: sturdy_input_context_create
+func InputContextCreate(engine Engine, name *byte, options *InputContextOptions, out_context *uint32) Result {
+	return Result(C.sturdy_input_context_create(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.char)(unsafe.Pointer(name)), (*C.SturdyInputContextOptions)(unsafe.Pointer(options)), (*C.uint32_t)(unsafe.Pointer(out_context))))
+}
+
+// Removes the context and its listeners.
+//
+// C function: sturdy_input_context_destroy
+func InputContextDestroy(engine Engine, context uint32) Result {
+	return Result(C.sturdy_input_context_destroy(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(context)))
+}
+
+//
+// C function: sturdy_input_context_set_active
+func InputContextSetActive(engine Engine, context uint32, active uint8) Result {
+	return Result(C.sturdy_input_context_set_active(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(context), C.uint8_t(active)))
+}
+
 // The modifier state straight from the window system, with no engine: `STURDY_ERROR_NOT_AVAILABLE` until a window provider has started it (the GLFW provider cannot be asked; its key events still carry Caps Lock and Num Lock).
 //
 // C function: sturdy_input_current_modifiers
@@ -17510,6 +18236,13 @@ func InputGestureGet(engine Engine, index uint32, out_gesture *Gesture) Result {
 // C function: sturdy_input_hardware_query
 func InputHardwareQuery(out_hardware *InputHardware) Result {
 	return Result(C.sturdy_input_hardware_query((*C.SturdyInputHardware)(unsafe.Pointer(out_hardware))))
+}
+
+// Runs an application-made event: marked synthetic. Mouse, key, text and wheel events also reach the engine's own input (so the built-in UI reacts); the listeners hear them once.
+//
+// C function: sturdy_input_inject_event
+func InputInjectEvent(engine Engine, event *InputEvent) Result {
+	return Result(C.sturdy_input_inject_event(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.SturdyInputEvent)(unsafe.Pointer(event))))
 }
 
 // Synthetic input. Each call builds a platform-shaped window event and queues it exactly as a real device event, so the ECS input events, `InputState` and the UI see it on the next update. Meant for replay, tests, remote control and scripting. `modifiers` / `buttons` use the engine's modifier and mouse-button bit masks (the same values `SturdyWindowEvent` reports).
@@ -17590,6 +18323,20 @@ func InputLast_(engine Engine, out_last *InputLast) Result {
 	return Result(C.sturdy_input_last(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.SturdyInputLast)(unsafe.Pointer(out_last))))
 }
 
+// Registers a listener for the given event types (`type_count` 0 = every type). `release_user` (may be null) runs when the listener is removed or the engine shuts down. Returns the id to remove it with.
+//
+// C function: sturdy_input_listener_add
+func InputListenerAdd(engine Engine, types *InputEventType, type_count uint32, options *InputListenerOptions, listener unsafe.Pointer, user unsafe.Pointer, release_user unsafe.Pointer, out_listener *uint64) Result {
+	return Result(C.sturdy_input_listener_add(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.SturdyInputEventType)(unsafe.Pointer(types)), C.uint32_t(type_count), (*C.SturdyInputListenerOptions)(unsafe.Pointer(options)), (C.SturdyInputListenerFn)(listener), user, (*[0]byte)(release_user), (*C.uint64_t)(unsafe.Pointer(out_listener))))
+}
+
+// A listener may remove itself or others while it runs.
+//
+// C function: sturdy_input_listener_remove
+func InputListenerRemove(engine Engine, listener uint64) Result {
+	return Result(C.sturdy_input_listener_remove(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint64_t(listener)))
+}
+
 // Whether Caps Lock, Num Lock and Scroll Lock are on.
 //
 // C function: sturdy_input_lock_keys
@@ -17610,6 +18357,20 @@ func InputMouseGet(index uint32, out_mouse *InputMouseInfo) Result {
 	return Result(C.sturdy_input_mouse_get(C.uint32_t(index), (*C.SturdyInputMouseInfo)(unsafe.Pointer(out_mouse))))
 }
 
+// A token for listeners and captures that belong together (a widget, a tool).
+//
+// C function: sturdy_input_owner_new
+func InputOwnerNew(engine Engine, out_owner *uint64) Result {
+	return Result(C.sturdy_input_owner_new(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.uint64_t)(unsafe.Pointer(out_owner))))
+}
+
+// Removes every listener of the owner and releases its pointer captures.
+//
+// C function: sturdy_input_owner_remove
+func InputOwnerRemove(engine Engine, owner uint64) Result {
+	return Result(C.sturdy_input_owner_remove(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint64_t(owner)))
+}
+
 //
 // C function: sturdy_input_pen_count
 func InputPenCount(engine Engine, out_count *uint32) Result {
@@ -17626,6 +18387,34 @@ func InputPenGet(engine Engine, index uint32, out_point *PenPoint) Result {
 // C function: sturdy_input_physical_key_name
 func InputPhysicalKeyName(scancode int32, buffer *byte, capacity uint64, out_length *uint64) Result {
 	return Result(C.sturdy_input_physical_key_name(C.int32_t(scancode), (*C.char)(unsafe.Pointer(buffer)), C.size_t(capacity), (*C.size_t)(unsafe.Pointer(out_length))))
+}
+
+// `owner` takes `pointer_id`: its events go to that owner alone until it is released, the pointer is released or cancelled, or focus is lost. Fails (`STURDY_ERROR_NOT_AVAILABLE`) for a pointer that is not active (a mouse with no button down).
+//
+// C function: sturdy_input_pointer_capture
+func InputPointerCapture(engine Engine, pointer_id uint32, owner uint64) Result {
+	return Result(C.sturdy_input_pointer_capture(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(pointer_id), C.uint64_t(owner)))
+}
+
+// 0 when the pointer is not captured (or unknown).
+//
+// C function: sturdy_input_pointer_capture_owner
+func InputPointerCaptureOwner(engine Engine, pointer_id uint32, out_owner *uint64) Result {
+	return Result(C.sturdy_input_pointer_capture_owner(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(pointer_id), (*C.uint64_t)(unsafe.Pointer(out_owner))))
+}
+
+// `owner` 0 releases whoever holds it. The previous owner gets `POINTER_LOST_CAPTURE`.
+//
+// C function: sturdy_input_pointer_release
+func InputPointerRelease(engine Engine, pointer_id uint32, owner uint64) Result {
+	return Result(C.sturdy_input_pointer_release(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(pointer_id), C.uint64_t(owner)))
+}
+
+// Runs an event through the listeners with the trust it carries: how a device backend written in another language (a MIDI controller, a custom HID device, an XR runtime) feeds the bus. `payload` and `text` are copied.
+//
+// C function: sturdy_input_publish
+func InputPublish(engine Engine, event *InputEvent) Result {
+	return Result(C.sturdy_input_publish(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.SturdyInputEvent)(unsafe.Pointer(event))))
 }
 
 // The keys held on a GameInput keyboard: reads the hardware directly, so it sees keys while the window is in the background and every key of a gaming keyboard's rollover. `out_count` is how many are down; `keys` takes up to `capacity` of them.
@@ -17667,6 +18456,72 @@ func InputSetGestureConfig(engine Engine, config *GestureConfig) Result {
 // C function: sturdy_input_set_steam_input_enabled
 func InputSetSteamInputEnabled(engine Engine, enabled uint8, out_available *uint8) Result {
 	return Result(C.sturdy_input_set_steam_input_enabled(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint8_t(enabled), (*C.uint8_t)(unsafe.Pointer(out_available))))
+}
+
+//
+// C function: sturdy_input_state_controller_axis
+func InputStateControllerAxis(engine Engine, controller uint32, axis uint32, out_value *float32) Result {
+	return Result(C.sturdy_input_state_controller_axis(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(controller), C.uint32_t(axis), (*C.float)(unsafe.Pointer(out_value))))
+}
+
+//
+// C function: sturdy_input_state_controller_button_down
+func InputStateControllerButtonDown(engine Engine, controller uint32, button uint32, out_down *uint8) Result {
+	return Result(C.sturdy_input_state_controller_button_down(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(controller), C.uint32_t(button), (*C.uint8_t)(unsafe.Pointer(out_down))))
+}
+
+// True on the frame the button went down / up.
+//
+// C function: sturdy_input_state_controller_button_pressed
+func InputStateControllerButtonPressed(engine Engine, controller uint32, button uint32, out_pressed *uint8) Result {
+	return Result(C.sturdy_input_state_controller_button_pressed(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(controller), C.uint32_t(button), (*C.uint8_t)(unsafe.Pointer(out_pressed))))
+}
+
+//
+// C function: sturdy_input_state_controller_button_released
+func InputStateControllerButtonReleased(engine Engine, controller uint32, button uint32, out_released *uint8) Result {
+	return Result(C.sturdy_input_state_controller_button_released(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(controller), C.uint32_t(button), (*C.uint8_t)(unsafe.Pointer(out_released))))
+}
+
+//
+// C function: sturdy_input_state_events_dispatched
+func InputStateEventsDispatched(engine Engine, out_count *uint64) Result {
+	return Result(C.sturdy_input_state_events_dispatched(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.uint64_t)(unsafe.Pointer(out_count))))
+}
+
+// State, as the events left it.
+//
+// C function: sturdy_input_state_key_down
+func InputStateKeyDown(engine Engine, key int32, out_down *uint8) Result {
+	return Result(C.sturdy_input_state_key_down(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.int32_t(key), (*C.uint8_t)(unsafe.Pointer(out_down))))
+}
+
+// Who produced the newest event.
+//
+// C function: sturdy_input_state_last_device
+func InputStateLastDevice(engine Engine, out_kind *InputDeviceKind, out_id *uint32) Result {
+	return Result(C.sturdy_input_state_last_device(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.SturdyInputDeviceKind)(unsafe.Pointer(out_kind)), (*C.uint32_t)(unsafe.Pointer(out_id))))
+}
+
+// `STURDY_ERROR_NOT_AVAILABLE` for an unknown pointer.
+//
+// C function: sturdy_input_state_pointer
+func InputStatePointer(engine Engine, pointer_id uint32, out_info *InputPointerInfo) Result {
+	return Result(C.sturdy_input_state_pointer(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(pointer_id), (*C.SturdyInputPointerInfo)(unsafe.Pointer(out_info))))
+}
+
+// The ids of the pointers the bus knows (the mouse, each finger on the screen, pens, rays), in ascending order (string-output style: pass null to count).
+//
+// C function: sturdy_input_state_pointer_ids
+func InputStatePointerIds(engine Engine, out_ids *uint32, capacity uint32, out_count *uint32) Result {
+	return Result(C.sturdy_input_state_pointer_ids(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.uint32_t)(unsafe.Pointer(out_ids)), C.uint32_t(capacity), (*C.uint32_t)(unsafe.Pointer(out_count))))
+}
+
+// By physical position (the same key on any layout).
+//
+// C function: sturdy_input_state_scancode_down
+func InputStateScancodeDown(engine Engine, scancode int32, out_down *uint8) Result {
+	return Result(C.sturdy_input_state_scancode_down(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.int32_t(scancode), (*C.uint8_t)(unsafe.Pointer(out_down))))
 }
 
 //
@@ -22938,6 +23793,18 @@ func UiEndElement(engine Engine) Result {
 	return Result(C.sturdy_ui_end_element(*(*C.SturdyEngine)(unsafe.Pointer(&engine))))
 }
 
+//
+// C function: sturdy_ui_gesture
+func UiGesture_(engine Engine, out_gesture *UiGesture) Result {
+	return Result(C.sturdy_ui_gesture(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.SturdyUiGesture)(unsafe.Pointer(out_gesture))))
+}
+
+//
+// C function: sturdy_ui_get_scroll_settings
+func UiGetScrollSettings(engine Engine, out_settings *UiScrollSettings) Result {
+	return Result(C.sturdy_ui_get_scroll_settings(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.SturdyUiScrollSettings)(unsafe.Pointer(out_settings))))
+}
+
 // Builds a gradient with every shape, any number of stops, and per-stop position, color space, easing and midpoint. `options` may be null.
 //
 // C function: sturdy_ui_gradient_create
@@ -23029,6 +23896,45 @@ func UiHovered(engine Engine, id *byte, out_hovered *uint8) Result {
 }
 
 //
+// C function: sturdy_ui_navigation_activate
+func UiNavigationActivate(navigation UiNavigation, down uint8) Result {
+	return Result(C.sturdy_ui_navigation_activate(*(*C.SturdyUiNavigation)(unsafe.Pointer(&navigation)), C.uint8_t(down)))
+}
+
+// Starts controller navigation of the engine's screen UI (the one `sturdy_ui_*` draws): the D-pad and the left stick move a cursor between controls by where they are on screen, South presses the control under it (and with the stick, drags), East sends Escape. Controls are found by what the UI asked the pointer about each frame. Pass null options for the defaults. Owned: lives until `sturdy_ui_navigation_destroy`.
+//
+// C function: sturdy_ui_navigation_create
+func UiNavigationCreate(engine Engine, options *UiNavigationOptions, out_navigation *UiNavigation) Result {
+	return Result(C.sturdy_ui_navigation_create(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.SturdyUiNavigationOptions)(unsafe.Pointer(options)), (*C.SturdyUiNavigation)(unsafe.Pointer(out_navigation))))
+}
+
+// The control the cursor is on (`out_has_current` false when none).
+//
+// C function: sturdy_ui_navigation_current
+func UiNavigationCurrent(navigation UiNavigation, out_has_current *uint8, out_key *uint32) Result {
+	return Result(C.sturdy_ui_navigation_current(*(*C.SturdyUiNavigation)(unsafe.Pointer(&navigation)), (*C.uint8_t)(unsafe.Pointer(out_has_current)), (*C.uint32_t)(unsafe.Pointer(out_key))))
+}
+
+//
+// C function: sturdy_ui_navigation_destroy
+func UiNavigationDestroy(navigation UiNavigation) Result {
+	return Result(C.sturdy_ui_navigation_destroy(*(*C.SturdyUiNavigation)(unsafe.Pointer(&navigation))))
+}
+
+// One step; `out_moved` (may be null) says whether the cursor moved.
+//
+// C function: sturdy_ui_navigation_move
+func UiNavigationMove(navigation UiNavigation, direction NavDirection, out_moved *uint8) Result {
+	return Result(C.sturdy_ui_navigation_move(*(*C.SturdyUiNavigation)(unsafe.Pointer(&navigation)), C.SturdyNavDirection(direction), (*C.uint8_t)(unsafe.Pointer(out_moved))))
+}
+
+//
+// C function: sturdy_ui_navigation_set_enabled
+func UiNavigationSetEnabled(navigation UiNavigation, enabled uint8) Result {
+	return Result(C.sturdy_ui_navigation_set_enabled(*(*C.SturdyUiNavigation)(unsafe.Pointer(&navigation)), C.uint8_t(enabled)))
+}
+
+//
 // C function: sturdy_ui_node_desc_init
 func UiNodeDescInit(desc *UiNodeDesc) Result {
 	return Result(C.sturdy_ui_node_desc_init((*C.SturdyUiNodeDesc)(unsafe.Pointer(desc))))
@@ -23082,6 +23988,13 @@ func UiPointerDown(engine Engine, out_down *uint8) Result {
 	return Result(C.sturdy_ui_pointer_down(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.uint8_t)(unsafe.Pointer(out_down))))
 }
 
+// The pointer's state: where, whether held, and whether it is a finger or pen rather than a mouse (stays after the finger lifts, until the mouse moves).
+//
+// C function: sturdy_ui_pointer_is_touch
+func UiPointerIsTouch(engine Engine, out_touch *uint8) Result {
+	return Result(C.sturdy_ui_pointer_is_touch(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.uint8_t)(unsafe.Pointer(out_touch))))
+}
+
 // Reads the pointer position in UI coordinates: the same units as element sizes and positions, which are framebuffer pixels divided by the content scale unless `STURDY_UI_SCALE_MODE_RAW_PIXELS` is set.
 //
 // C function: sturdy_ui_pointer_position
@@ -23112,6 +24025,12 @@ func UiSetScaleMode(engine Engine, mode UiScaleMode) Result {
 	return Result(C.sturdy_ui_set_scale_mode(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.SturdyUiScaleMode(mode)))
 }
 
+//
+// C function: sturdy_ui_set_scroll_settings
+func UiSetScrollSettings(engine Engine, settings *UiScrollSettings) Result {
+	return Result(C.sturdy_ui_set_scroll_settings(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.SturdyUiScrollSettings)(unsafe.Pointer(settings))))
+}
+
 // Draws text inside the current element.
 //
 // C function: sturdy_ui_text
@@ -23124,6 +24043,19 @@ func UiText(engine Engine, text *byte, style *UiTextStyle) Result {
 // C function: sturdy_ui_text_style_init
 func UiTextStyleInit(style *UiTextStyle) Result {
 	return Result(C.sturdy_ui_text_style_init((*C.SturdyUiTextStyle)(unsafe.Pointer(style))))
+}
+
+// The number of fingers the UI knows about this frame (the ones down, and the ones that lifted this frame).
+//
+// C function: sturdy_ui_touch_count
+func UiTouchCount(engine Engine, out_count *uint32) Result {
+	return Result(C.sturdy_ui_touch_count(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.uint32_t)(unsafe.Pointer(out_count))))
+}
+
+//
+// C function: sturdy_ui_touch_get
+func UiTouchGet(engine Engine, index uint32, out_touch *UiTouch) Result {
+	return Result(C.sturdy_ui_touch_get(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(index), (*C.SturdyUiTouch)(unsafe.Pointer(out_touch))))
 }
 
 // Types committed text (UTF-8) into the tree's focused field.

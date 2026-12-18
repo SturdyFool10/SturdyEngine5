@@ -39,6 +39,7 @@ pub mod app;
 pub mod assets;
 pub mod device;
 pub mod diagnostics;
+pub mod input_events;
 pub mod ecs;
 pub mod geometry;
 pub mod hot_reload;

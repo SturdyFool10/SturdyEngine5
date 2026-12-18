@@ -314,6 +314,39 @@ pub mod ffi {
         focused_part: u8,
     }
 
+    /// One finger on the screen UI (`UiInput::TouchState`), in the UI's framebuffer pixels.
+    #[derive(Debug, Clone, Copy)]
+    struct UiTouchDesc {
+        id: u64,
+        x: f32,
+        y: f32,
+        delta_x: f32,
+        delta_y: f32,
+        pressure: f32,
+        down: bool,
+        pressed: bool,
+        released: bool,
+        cancelled: bool,
+    }
+
+    /// What the fingers did this frame (`UiInput::GestureState`).
+    #[derive(Debug, Clone, Copy)]
+    struct UiGestureDesc {
+        pinch_scale_delta: f32,
+        pinch_scale: f32,
+        rotation_delta: f32,
+        pan_delta_x: f32,
+        pan_delta_y: f32,
+        swipe_velocity_x: f32,
+        swipe_velocity_y: f32,
+        taps: u32,
+        long_press: bool,
+        two_finger_tap: bool,
+        center_x: f32,
+        center_y: f32,
+        fingers: u32,
+    }
+
     /// `SFT::UI::ScrollSettings`.
     #[derive(Debug, Clone, Copy)]
     struct ScrollSettingsDesc {
@@ -321,6 +354,9 @@ pub mod ffi {
         smooth_scrolling: bool,
         smoothing_rate: f32,
         wheel_multiplier: f32,
+        touch_drag_scroll: bool,
+        touch_slop: f32,
+        touch_hold_seconds: f32,
     }
 
     /// `SFT::UI::MasonryConfig`.
@@ -397,6 +433,10 @@ pub mod ffi {
         /// Scroll behavior of the whole UI context (wheel speed, smoothing, drag-to-scroll).
         fn ui_scroll_settings(engine: &EngineView) -> ScrollSettingsDesc;
         fn ui_set_scroll_settings(engine: Pin<&mut EngineView>, settings: &ScrollSettingsDesc);
+        /// Whether a finger or pen (not a mouse) is what drives the screen UI's pointer.
+        fn ui_pointer_is_touch(engine: &EngineView) -> bool;
+        fn ui_touches(engine: &EngineView) -> Vec<UiTouchDesc>;
+        fn ui_gesture(engine: &EngineView) -> UiGestureDesc;
         /// 0 = Auto (size-based), 1 = SDF, 2 = MSDF. Applies from the next frame.
         fn ui_set_text_raster_mode(engine: Pin<&mut EngineView>, mode: u8);
         fn ui_text_raster_mode(engine: &EngineView) -> u8;

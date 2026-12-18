@@ -354,9 +354,24 @@ namespace sturdy_rs::ui_widgets {
         }
     }
 
+    bool ui_pointer_is_touch(const EngineView &engine) { return ui::screen(engine).input().pointer().touch; }
+    rust::Vec<UiTouchDesc> ui_touches(const EngineView &engine) {
+        rust::Vec<UiTouchDesc> out;
+        for (const auto &t : ui::screen(engine).input().touches()) {
+            out.push_back(UiTouchDesc{t.id, t.position.x, t.position.y, t.delta.x, t.delta.y, t.pressure, t.down, t.pressed, t.released, t.cancelled});
+        }
+        return out;
+    }
+    UiGestureDesc ui_gesture(const EngineView &engine) {
+        const auto &g = ui::screen(engine).input().gesture();
+        return UiGestureDesc{g.pinch_scale_delta, g.pinch_scale, g.rotation_delta, g.pan_delta.x, g.pan_delta.y, g.swipe_velocity.x, g.swipe_velocity.y,
+                             g.taps, g.long_press, g.two_finger_tap, g.center.x, g.center.y, g.fingers};
+    }
+
     ScrollSettingsDesc ui_scroll_settings(const EngineView &engine) {
         const U::ScrollSettings &s = ui::screen(engine).context().scroll_settings();
-        return ScrollSettingsDesc{s.click_and_drag_scroll, s.smooth_scrolling, s.smoothing_rate, s.wheel_multiplier};
+        return ScrollSettingsDesc{s.click_and_drag_scroll, s.smooth_scrolling, s.smoothing_rate, s.wheel_multiplier,
+                                  s.touch_drag_scroll, s.touch_slop, s.touch_hold_seconds};
     }
     void ui_set_scroll_settings(EngineView &engine, const ScrollSettingsDesc &settings) {
         U::ScrollSettings s{};
@@ -364,6 +379,9 @@ namespace sturdy_rs::ui_widgets {
         s.smooth_scrolling = settings.smooth_scrolling;
         s.smoothing_rate = settings.smoothing_rate;
         s.wheel_multiplier = settings.wheel_multiplier;
+        s.touch_drag_scroll = settings.touch_drag_scroll;
+        s.touch_slop = settings.touch_slop;
+        s.touch_hold_seconds = settings.touch_hold_seconds;
         ui::screen(engine).context().set_scroll_settings(s);
     }
     void ui_set_text_raster_mode(EngineView &engine, std::uint8_t mode) {

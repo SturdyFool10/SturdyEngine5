@@ -5,6 +5,7 @@
 #include <expected>
 #include <format>
 #include <memory>
+#include <unordered_map>
 
 #include <optional>
 #include <span>
@@ -318,8 +319,11 @@ namespace SFT::Engine {
         window_events_.reserve(256);
         mouse_move_events_.reserve(256);
 
+        // Which mouse buttons each window has seen go down. A press whose release can never arrive (focus lost, minimized, hidden, closed)
+        // is ended here, before any consumer reads the events, so InputState, UI trees and listeners all see one consistent release.
+        auto held_buttons = std::make_shared<std::unordered_map<WindowManager::WindowId, u32>>();
         update_schedule_.add_system(
-            [](Ecs::WriteResource<PlatformEventInbox> inbox,
+            [held_buttons](Ecs::WriteResource<PlatformEventInbox> inbox,
                Ecs::EventWriter<WindowEvent> window_events,
                Ecs::EventWriter<KeyboardEvent> keyboard_events,
                Ecs::EventWriter<TextInputEvent> text_events,
@@ -334,6 +338,36 @@ namespace SFT::Engine {
                 for (const WindowEvent &queued : pending) {
                     window_events.send(queued);
                     const WindowManager::WindowEvent &event = queued.event;
+                    const auto button_bit = [](WindowManager::MouseButton button) {
+                        const u32 index = static_cast<u32>(button);
+                        return index < 32 ? (1U << index) : 0U;
+                    };
+                    if (event.kind == WindowManager::WindowEventKind::MouseButtonPressed) {
+                        (*held_buttons)[queued.window] |= button_bit(event.mouse_button.button_code);
+                    } else if (event.kind == WindowManager::WindowEventKind::MouseButtonReleased) {
+                        (*held_buttons)[queued.window] &= ~button_bit(event.mouse_button.button_code);
+                    } else if (event.kind == WindowManager::WindowEventKind::FocusLost ||
+                               event.kind == WindowManager::WindowEventKind::Minimized ||
+                               event.kind == WindowManager::WindowEventKind::Hidden ||
+                               event.kind == WindowManager::WindowEventKind::CloseRequested) {
+                        const auto held = held_buttons->find(queued.window);
+                        if (held != held_buttons->end() && held->second != 0) {
+                            for (u32 index = 1; index < 32; ++index) {
+                                if ((held->second & (1U << index)) == 0) continue;
+                                WindowManager::WindowMouseButtonEvent release{};
+                                release.button_code = static_cast<WindowManager::MouseButton>(index);
+                                release.x = event.mouse_button.x;
+                                release.y = event.mouse_button.y;
+                                mouse_button_events.send(MouseButtonEvent{.window = queued.window,
+                                                                          .mouse = release,
+                                                                          .action = ButtonAction::Released,
+                                                                          .timestamp_ns = event.timestamp_ns,
+                                                                          .synthetic = true,
+                                                                          .cancelled = true});
+                            }
+                            held->second = 0;
+                        }
+                    }
                     switch (event.kind) {
                         case WindowManager::WindowEventKind::KeyPressed:
                         case WindowManager::WindowEventKind::KeyReleased:
@@ -352,7 +386,7 @@ namespace SFT::Engine {
                             });
                             break;
                         case WindowManager::WindowEventKind::TextInput:
-                            text_events.send(TextInputEvent{.window = queued.window, .text = event.text, .timestamp_ns = event.timestamp_ns});
+                            text_events.send(TextInputEvent{.window = queued.window, .text = event.text, .timestamp_ns = event.timestamp_ns, .source = event.source});
                             break;
                         case WindowManager::WindowEventKind::TextEditing:
                             text_editing_events.send(TextEditingEvent{.window = queued.window, .text = event.editing, .timestamp_ns = event.timestamp_ns});
@@ -414,8 +448,15 @@ namespace SFT::Engine {
                Ecs::EventReader<MouseButtonEvent> mouse_button,
                Ecs::EventReader<MouseWheelEvent> mouse_wheel,
                Ecs::EventReader<TouchEvent> touch,
-               Ecs::EventReader<PenEvent> pen) noexcept {
+               Ecs::EventReader<PenEvent> pen,
+               Ecs::EventReader<WindowStateEvent> window_state) noexcept {
                 input->begin_tick();
+                for (const WindowStateEvent &event : window_state.read()) {
+                    // Keys held when the window loses focus never report their release; do not leave them down.
+                    if (event.kind == WindowManager::WindowEventKind::FocusLost) {
+                        input->release_held_keys();
+                    }
+                }
                 for (const TouchEvent &event : touch.read()) {
                     input->apply(event);
                 }
@@ -448,6 +489,8 @@ namespace SFT::Engine {
         // reads); a device switch drops their GPU renderers while the old device is still alive (layout contexts survive, renderers
         // come back at the next build).
         ui_trees_.install(*this, update_schedule_);
+        // After the input systems and the window-event fan-out above, so it sees the same tick's events.
+        input_events_.attach(*this);
         (void)add_device_observer([this](const DeviceChangeEvent &event) {
             if (event.kind == DeviceChangeKind::Switching) {
                 if (RHI::RhiDevice *device = rhi_device()) {
@@ -1474,8 +1517,16 @@ namespace SFT::Engine {
             }
             default: return;
         }
+        guard->bus_events.push_back(drop);
         guard->events.push_back(std::move(drop));
         redraw_.request_redraw(); // a drop is user input: an on-demand app must react to it
+    }
+
+    std::vector<Engine::DropEvent> Engine::take_bus_drops() {
+        auto guard = drops_.lock();
+        std::vector<DropEvent> out;
+        out.swap(guard->bus_events);
+        return out;
     }
 
     std::vector<Engine::DropEvent> Engine::take_drop_events() {

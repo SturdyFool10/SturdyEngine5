@@ -103,6 +103,10 @@ namespace SFT::UI {
 
         glm::vec2 scroll_delta{0.0f};
 
+        /// The pointer is a finger or a pen (what the last button or motion came from), not a mouse. Stays after the finger lifts, until
+        /// the mouse moves, so the UI can tell "no hover because no finger" from "a mouse resting here".
+        bool touch = false;
+
         /// The same pointer with everything that happens once removed: no press, release, cancel, click count or scroll. Position and
         /// the held button stay.
         [[nodiscard]] PointerState without_edges() const noexcept {
@@ -120,6 +124,13 @@ namespace SFT::UI {
     struct ElementBounds {
         glm::vec2 position{0.0f};
         glm::vec2 size{0.0f};
+    };
+
+    /// An element something asked the pointer about (`hovered`, `clicked`) during a frame: where an on-screen control is, for moving a cursor
+    /// between controls without a mouse (`UI::SpatialNavigator`). `key` is the element's id hash.
+    struct InteractionTarget {
+        u32 key = 0;
+        ElementBounds box;
     };
 
 
@@ -811,6 +822,12 @@ namespace SFT::UI {
         /// @note This function does not throw exceptions.
         [[nodiscard]] std::optional<ElementBounds> element_bounds(const UString &id) const noexcept;
 
+        /// Turns on recording of every element the frame asked the pointer about, with its box. Off by default (it costs a table insert per
+        /// query); `UI::SpatialNavigator` and controller navigation turn it on.
+        void set_collect_interaction_targets(bool enabled) noexcept { nav_targets_.collect = enabled; }
+        /// The elements the last finished frame asked the pointer about (empty unless collection is on).
+        [[nodiscard]] std::span<const InteractionTarget> interaction_targets() const noexcept { return nav_targets_.last; }
+
 
         /// Attempts to capture pointer without requiring normal failure to be exceptional.
         ///
@@ -1147,6 +1164,15 @@ namespace SFT::UI {
         glm::vec2 pointer_position_{0.0f};
         glm::vec2 pointer_press_position_{0.0f};
         bool pointer_down_ = false;
+        /// What the input said about the button, before a finger that might turn into a scroll was held back from the widgets.
+        bool raw_pointer_down_ = false;
+        /// A finger's life: not down, down but undecided (held back from widgets), scrolling a list, or delivered to widgets as a press.
+        enum class TouchPhase : u8 { Idle, Pending, Scrolling, Delivered };
+        TouchPhase touch_phase_ = TouchPhase::Idle;
+        f32 touch_hold_seconds_ = 0.0f;
+        glm::vec2 touch_origin_{0.0f};
+        /// A tap was delivered as a press; its release goes out next frame so widgets see both edges.
+        bool touch_release_next_ = false;
         bool pointer_pressed_this_frame_ = false;
         bool pointer_released_this_frame_ = false;
         bool pointer_cancelled_this_frame_ = false;
@@ -1248,6 +1274,13 @@ namespace SFT::UI {
             u32 born_press = 0;
         };
         IdTable<LaidOutElement> last_frame_bounds_;
+        struct NavTargets {
+            bool collect = false;
+            mutable std::vector<InteractionTarget> building;
+            mutable IdTable<u8> seen;
+            std::vector<InteractionTarget> last;
+        };
+        NavTargets nav_targets_;
         /// The table finished two frames ago, kept to be rebuilt into: the per-frame rebuild allocates nothing once it has settled.
         IdTable<LaidOutElement> spare_bounds_;
 

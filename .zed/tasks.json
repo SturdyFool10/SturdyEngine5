@@ -329,6 +329,16 @@
     "allow_concurrent_runs": false
   },
   {
+    "label": "Clean Cached SturdyEngine Instances",
+    "command": "cmake",
+    "args": ["-P", "cmake/CleanStore.cmake"],
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "reveal": "always",
+    "hide": "never",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false
+  },
+  {
     "label": "Code Stats (tokei)",
     "command": "tokei",
     "args": [".", "--exclude", "build", "--exclude", "out", "--exclude", ".cache", "--exclude", "thirdparty", "--exclude", "'cmake-build-*'"],

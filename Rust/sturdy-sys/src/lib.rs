@@ -17,6 +17,7 @@ pub mod camera;
 pub mod color;
 pub mod device;
 pub mod diagnostics;
+pub mod input_events;
 pub mod media;
 pub mod ecs;
 pub mod geometry;

@@ -1055,6 +1055,9 @@ SECLAY_DLL_EXPORT void SEClay_SetCurrentContext(SEClay_Context* context);
 // - scrollDelta is the amount to scroll this frame on each axis in pixels.
 // - deltaTime is the time in seconds since the last "frame" (scroll update)
 SECLAY_DLL_EXPORT void SEClay_UpdateScrollContainers(bool enableDragScrolling, SEClay_Vector2 scrollDelta, float deltaTime);
+// True when the pointer (as last set by SEClay_SetPointerState) is over a scroll container that has somewhere to scroll. A touch that starts
+// there may be the start of a scroll, so a UI can wait to see before treating it as a press.
+SECLAY_DLL_EXPORT bool SEClay_PointerOverScrollable(void);
 // Returns the internally stored scroll offset for the currently open element.
 // Generally intended for use with clip elements to create scrolling containers.
 SECLAY_DLL_EXPORT SEClay_Vector2 SEClay_GetScrollOffset(void);
@@ -5717,6 +5720,33 @@ void SEClay_UpdateScrollContainers(bool enableDragScrolling, SEClay_Vector2 scro
             highestPriorityScrollData->scrollPosition.x = SECLAY__MAX(SECLAY__MIN(highestPriorityScrollData->scrollPosition.x, 0), -(highestPriorityScrollData->contentSize.width - scrollElement->dimensions.width));
         }
     }
+}
+
+SECLAY_WASM_EXPORT("SEClay_PointerOverScrollable")
+bool SEClay_PointerOverScrollable(void) {
+    SEClay_Context* context = SEClay_GetCurrentContext();
+    for (int32_t i = 0; i < context->scrollContainerDatas.length; i++) {
+        SEClay__ScrollContainerDataInternal *scrollData = SEClay__ScrollContainerDataInternalArray_Get(&context->scrollContainerDatas, i);
+        if (!scrollData->layoutElement) {
+            continue;
+        }
+        bool over = false;
+        for (int32_t j = 0; j < context->pointerOverIds.length; ++j) {
+            if (scrollData->layoutElement->id == SEClay_ElementIdArray_Get(&context->pointerOverIds, j)->id) {
+                over = true;
+                break;
+            }
+        }
+        if (!over) {
+            continue;
+        }
+        SEClay_ClipElementConfig *clip = SEClay__FindElementConfigWithType(scrollData->layoutElement, SEClay__ElementConfigType::Clip).clipElementConfig;
+        if (clip && ((clip->vertical && scrollData->contentSize.height > scrollData->layoutElement->dimensions.height) ||
+                     (clip->horizontal && scrollData->contentSize.width > scrollData->layoutElement->dimensions.width))) {
+            return true;
+        }
+    }
+    return false;
 }
 
 SECLAY_WASM_EXPORT("SEClay_BeginLayout")

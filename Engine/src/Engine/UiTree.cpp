@@ -144,6 +144,15 @@ namespace SFT::Engine {
         deliver(state_, fn);
     }
 
+    void UiTree::with_surface(const std::function<void(UI::UiInput &, UI::Context &)> &fn) {
+        if (!state_ || !fn) return;
+        {
+            auto inner = state_->inner.lock();
+            fn(inner->surface.input(), inner->surface.context());
+        }
+        state_->dirty.store(true, std::memory_order_release);
+    }
+
     void UiTree::point_at(std::optional<glm::vec2> uv, bool down) {
         if (!state_) return;
         {
@@ -211,10 +220,11 @@ namespace SFT::Engine {
             [this, engine_ptr = &engine](Ecs::EventReader<MouseMoveEvent> mouse_move, Ecs::EventReader<MouseButtonEvent> mouse_button,
                                          Ecs::EventReader<MouseWheelEvent> mouse_wheel, Ecs::EventReader<KeyboardEvent> keyboard,
                                          Ecs::EventReader<TextInputEvent> text, Ecs::EventReader<TextEditingEvent> text_editing,
-                                         Ecs::EventReader<WindowStateEvent> window_state) noexcept {
+                                         Ecs::EventReader<WindowStateEvent> window_state, Ecs::EventReader<TouchEvent> touch) noexcept {
                 Engine &engine = *engine_ptr;
                 if (mouse_move.read().empty() && mouse_button.read().empty() && mouse_wheel.read().empty() && keyboard.read().empty() &&
-                    text.read().empty() && text_editing.read().empty() && window_state.read().empty()) {
+                    text.read().empty() && text_editing.read().empty() && window_state.read().empty() && touch.read().empty() &&
+                    engine.input_state().gestures().empty()) {
                     return;
                 }
                 auto shared = shared_.lock();
@@ -273,11 +283,42 @@ namespace SFT::Engine {
                         if (target) {
                             deliver(target, [&](UI::UiInput &input) { apply_window_event(input, event, density(event.window)); });
                         }
+                        // A release must reach every tree still holding a press, whatever the routing says: the capturing tree can have
+                        // been destroyed, or the press may have gone to a tree the pointer has since left. Never leave one stuck down.
+                        if (event.action == ButtonAction::Released) {
+                            for (const auto &tree : trees) {
+                                if (tree == target) continue;
+                                deliver(tree, [&](UI::UiInput &input) {
+                                    if (input.pointer().down) apply_window_event(input, event, density(event.window));
+                                });
+                            }
+                        }
                     }
                     for (const MouseWheelEvent &event : mouse_wheel.read()) {
                         const auto trees = input_trees_for(engine, shared->live, event.window);
                         if (const auto target = pointer_tree(trees, shared->routing[event.window])) {
                             deliver(target, [&](UI::UiInput &input) { apply_window_event(input, event); });
+                        }
+                    }
+                    // Fingers and what they did go to the tree under the first finger (the one the system's mouse events already follow).
+                    for (const TouchEvent &event : touch.read()) {
+                        const auto trees = input_trees_for(engine, shared->live, event.window);
+                        if (const auto target = pointer_tree(trees, shared->routing[event.window])) {
+                            deliver(target, [&](UI::UiInput &input) { apply_window_event(input, event, density(event.window)); });
+                        } else if (!trees.empty() && event.kind == WindowManager::WindowEventKind::TouchUp) {
+                            for (const auto &tree : trees) {
+                                deliver(tree, [&](UI::UiInput &input) { apply_window_event(input, event, density(event.window)); });
+                            }
+                        }
+                    }
+                    if (!engine.input_state().gestures().empty()) {
+                        for (const auto &[window, routing] : shared->routing) {
+                            const auto trees = input_trees_for(engine, shared->live, window);
+                            if (const auto target = pointer_tree(trees, routing)) {
+                                for (const Gesture &gesture : engine.input_state().gestures()) {
+                                    deliver(target, [&](UI::UiInput &input) { apply_gesture(input, gesture, density(window)); });
+                                }
+                            }
                         }
                     }
                     for (const KeyboardEvent &event : keyboard.read()) {

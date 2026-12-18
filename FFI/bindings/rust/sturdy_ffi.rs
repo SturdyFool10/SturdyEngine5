@@ -9,7 +9,7 @@
 use core::ffi::{c_char, c_void};
 
 pub const ABI_VERSION_MAJOR: u32 = 0;
-pub const ABI_VERSION_MINOR: u32 = 58;
+pub const ABI_VERSION_MINOR: u32 = 60;
 
 /// Matches `RHI::AccelerationStructureCopyMode`.
 pub type SturdyAccelerationStructureCopyMode = i32;
@@ -766,6 +766,114 @@ pub const STURDY_INPUT_CONTROL_RAW_AXIS: SturdyInputControlKind = 4;
 pub const STURDY_INPUT_CONTROL_RAW_HAT: SturdyInputControlKind = 5;
 pub const STURDY_INPUT_CONTROL_TOUCHPAD_AXIS: SturdyInputControlKind = 6;
 
+pub type SturdyInputDeviceKind = i32;
+pub const STURDY_INPUT_DEVICE_UNKNOWN: SturdyInputDeviceKind = 0;
+pub const STURDY_INPUT_DEVICE_KEYBOARD: SturdyInputDeviceKind = 1;
+pub const STURDY_INPUT_DEVICE_MOUSE: SturdyInputDeviceKind = 2;
+pub const STURDY_INPUT_DEVICE_TOUCH: SturdyInputDeviceKind = 3;
+pub const STURDY_INPUT_DEVICE_PEN: SturdyInputDeviceKind = 4;
+pub const STURDY_INPUT_DEVICE_GAMEPAD: SturdyInputDeviceKind = 5;
+pub const STURDY_INPUT_DEVICE_JOYSTICK: SturdyInputDeviceKind = 6;
+pub const STURDY_INPUT_DEVICE_XR_CONTROLLER: SturdyInputDeviceKind = 7;
+pub const STURDY_INPUT_DEVICE_XR_HAND: SturdyInputDeviceKind = 8;
+pub const STURDY_INPUT_DEVICE_XR_HEADSET: SturdyInputDeviceKind = 9;
+pub const STURDY_INPUT_DEVICE_MIDI: SturdyInputDeviceKind = 10;
+pub const STURDY_INPUT_DEVICE_HID: SturdyInputDeviceKind = 11;
+pub const STURDY_INPUT_DEVICE_VIRTUAL: SturdyInputDeviceKind = 12;
+
+/// `SturdyInputEvent::flags`.
+pub type SturdyInputEventFlags = i32;
+pub const STURDY_INPUT_FLAG_CANCELLED: SturdyInputEventFlags = 0;
+pub const STURDY_INPUT_FLAG_REPEAT: SturdyInputEventFlags = 1;
+pub const STURDY_INPUT_FLAG_DERIVED: SturdyInputEventFlags = 2;
+pub const STURDY_INPUT_FLAG_PRIMARY: SturdyInputEventFlags = 3;
+pub const STURDY_INPUT_FLAG_HAS_RAY: SturdyInputEventFlags = 4;
+
+/// What an event is. The numbering is the engine's; new kinds are appended.
+pub type SturdyInputEventType = i32;
+pub const STURDY_INPUT_EVENT_KEY_DOWN: SturdyInputEventType = 0;
+pub const STURDY_INPUT_EVENT_KEY_UP: SturdyInputEventType = 1;
+pub const STURDY_INPUT_EVENT_KEY_REPEAT: SturdyInputEventType = 2;
+pub const STURDY_INPUT_EVENT_TEXT_INPUT: SturdyInputEventType = 3;
+pub const STURDY_INPUT_EVENT_COMPOSITION_START: SturdyInputEventType = 4;
+pub const STURDY_INPUT_EVENT_COMPOSITION_UPDATE: SturdyInputEventType = 5;
+pub const STURDY_INPUT_EVENT_COMPOSITION_END: SturdyInputEventType = 6;
+pub const STURDY_INPUT_EVENT_FOCUS_IN: SturdyInputEventType = 7;
+pub const STURDY_INPUT_EVENT_FOCUS_OUT: SturdyInputEventType = 8;
+pub const STURDY_INPUT_EVENT_MOUSE_MOVE: SturdyInputEventType = 9;
+pub const STURDY_INPUT_EVENT_MOUSE_DOWN: SturdyInputEventType = 10;
+pub const STURDY_INPUT_EVENT_MOUSE_UP: SturdyInputEventType = 11;
+pub const STURDY_INPUT_EVENT_MOUSE_CLICK: SturdyInputEventType = 12;
+pub const STURDY_INPUT_EVENT_MOUSE_DOUBLE_CLICK: SturdyInputEventType = 13;
+pub const STURDY_INPUT_EVENT_MOUSE_ENTER: SturdyInputEventType = 14;
+pub const STURDY_INPUT_EVENT_MOUSE_LEAVE: SturdyInputEventType = 15;
+pub const STURDY_INPUT_EVENT_MOUSE_OVER: SturdyInputEventType = 16;
+pub const STURDY_INPUT_EVENT_MOUSE_OUT: SturdyInputEventType = 17;
+pub const STURDY_INPUT_EVENT_WHEEL: SturdyInputEventType = 18;
+pub const STURDY_INPUT_EVENT_CONTEXT_MENU: SturdyInputEventType = 19;
+pub const STURDY_INPUT_EVENT_POINTER_DOWN: SturdyInputEventType = 20;
+pub const STURDY_INPUT_EVENT_POINTER_UP: SturdyInputEventType = 21;
+pub const STURDY_INPUT_EVENT_POINTER_MOVE: SturdyInputEventType = 22;
+pub const STURDY_INPUT_EVENT_POINTER_ENTER: SturdyInputEventType = 23;
+pub const STURDY_INPUT_EVENT_POINTER_LEAVE: SturdyInputEventType = 24;
+pub const STURDY_INPUT_EVENT_POINTER_OVER: SturdyInputEventType = 25;
+pub const STURDY_INPUT_EVENT_POINTER_OUT: SturdyInputEventType = 26;
+pub const STURDY_INPUT_EVENT_POINTER_CANCEL: SturdyInputEventType = 27;
+pub const STURDY_INPUT_EVENT_POINTER_GOT_CAPTURE: SturdyInputEventType = 28;
+pub const STURDY_INPUT_EVENT_POINTER_LOST_CAPTURE: SturdyInputEventType = 29;
+pub const STURDY_INPUT_EVENT_TOUCH_START: SturdyInputEventType = 30;
+pub const STURDY_INPUT_EVENT_TOUCH_MOVE: SturdyInputEventType = 31;
+pub const STURDY_INPUT_EVENT_TOUCH_END: SturdyInputEventType = 32;
+pub const STURDY_INPUT_EVENT_TOUCH_CANCEL: SturdyInputEventType = 33;
+pub const STURDY_INPUT_EVENT_GESTURE_TAP: SturdyInputEventType = 34;
+pub const STURDY_INPUT_EVENT_GESTURE_LONG_PRESS: SturdyInputEventType = 35;
+pub const STURDY_INPUT_EVENT_GESTURE_PAN_BEGIN: SturdyInputEventType = 36;
+pub const STURDY_INPUT_EVENT_GESTURE_PAN: SturdyInputEventType = 37;
+pub const STURDY_INPUT_EVENT_GESTURE_PAN_END: SturdyInputEventType = 38;
+pub const STURDY_INPUT_EVENT_GESTURE_SWIPE: SturdyInputEventType = 39;
+pub const STURDY_INPUT_EVENT_GESTURE_PINCH: SturdyInputEventType = 40;
+pub const STURDY_INPUT_EVENT_GESTURE_ROTATE: SturdyInputEventType = 41;
+pub const STURDY_INPUT_EVENT_GESTURE_TWO_FINGER_TAP: SturdyInputEventType = 42;
+pub const STURDY_INPUT_EVENT_CONTROLLER_CONNECTED: SturdyInputEventType = 43;
+pub const STURDY_INPUT_EVENT_CONTROLLER_DISCONNECTED: SturdyInputEventType = 44;
+pub const STURDY_INPUT_EVENT_CONTROLLER_BUTTON_DOWN: SturdyInputEventType = 45;
+pub const STURDY_INPUT_EVENT_CONTROLLER_BUTTON_UP: SturdyInputEventType = 46;
+pub const STURDY_INPUT_EVENT_CONTROLLER_BUTTON_HELD: SturdyInputEventType = 47;
+pub const STURDY_INPUT_EVENT_CONTROLLER_BUTTON_REPEAT: SturdyInputEventType = 48;
+pub const STURDY_INPUT_EVENT_CONTROLLER_AXIS: SturdyInputEventType = 49;
+pub const STURDY_INPUT_EVENT_XR_DEVICE_CONNECTED: SturdyInputEventType = 50;
+pub const STURDY_INPUT_EVENT_XR_DEVICE_DISCONNECTED: SturdyInputEventType = 51;
+pub const STURDY_INPUT_EVENT_XR_BUTTON_DOWN: SturdyInputEventType = 52;
+pub const STURDY_INPUT_EVENT_XR_BUTTON_UP: SturdyInputEventType = 53;
+pub const STURDY_INPUT_EVENT_XR_AXIS: SturdyInputEventType = 54;
+pub const STURDY_INPUT_EVENT_XR_POSE: SturdyInputEventType = 55;
+pub const STURDY_INPUT_EVENT_XR_HAND_JOINTS: SturdyInputEventType = 56;
+pub const STURDY_INPUT_EVENT_XR_HAND_GESTURE: SturdyInputEventType = 57;
+pub const STURDY_INPUT_EVENT_XR_TRACKING_LOST: SturdyInputEventType = 58;
+pub const STURDY_INPUT_EVENT_XR_TRACKING_RECOVERED: SturdyInputEventType = 59;
+pub const STURDY_INPUT_EVENT_DEVICE_ADDED: SturdyInputEventType = 60;
+pub const STURDY_INPUT_EVENT_DEVICE_REMOVED: SturdyInputEventType = 61;
+pub const STURDY_INPUT_EVENT_DEVICE_RAW: SturdyInputEventType = 62;
+pub const STURDY_INPUT_EVENT_CUSTOM: SturdyInputEventType = 63;
+pub const STURDY_INPUT_EVENT_DRAG_ENTER: SturdyInputEventType = 64;
+pub const STURDY_INPUT_EVENT_DRAG_OVER: SturdyInputEventType = 65;
+pub const STURDY_INPUT_EVENT_DROP: SturdyInputEventType = 66;
+pub const STURDY_INPUT_EVENT_DRAG_LEAVE: SturdyInputEventType = 67;
+pub const STURDY_INPUT_EVENT_CLIPBOARD_CHANGED: SturdyInputEventType = 68;
+pub const STURDY_INPUT_EVENT_WINDOW_FOCUS_GAINED: SturdyInputEventType = 69;
+pub const STURDY_INPUT_EVENT_WINDOW_FOCUS_LOST: SturdyInputEventType = 70;
+pub const STURDY_INPUT_EVENT_WINDOW_MINIMIZED: SturdyInputEventType = 71;
+pub const STURDY_INPUT_EVENT_WINDOW_RESTORED: SturdyInputEventType = 72;
+pub const STURDY_INPUT_EVENT_WINDOW_MAXIMIZED: SturdyInputEventType = 73;
+pub const STURDY_INPUT_EVENT_WINDOW_SHOWN: SturdyInputEventType = 74;
+pub const STURDY_INPUT_EVENT_WINDOW_HIDDEN: SturdyInputEventType = 75;
+pub const STURDY_INPUT_EVENT_WINDOW_RESIZED: SturdyInputEventType = 76;
+pub const STURDY_INPUT_EVENT_WINDOW_MOVED: SturdyInputEventType = 77;
+pub const STURDY_INPUT_EVENT_WINDOW_CLOSE_REQUESTED: SturdyInputEventType = 78;
+pub const STURDY_INPUT_EVENT_WINDOW_SCALE_CHANGED: SturdyInputEventType = 79;
+pub const STURDY_INPUT_EVENT_WINDOW_FULLSCREEN_CHANGED: SturdyInputEventType = 80;
+pub const STURDY_INPUT_EVENT_POINTER_LOCK_CHANGED: SturdyInputEventType = 81;
+
 pub type SturdyInputKind = i32;
 pub const STURDY_INPUT_KIND_NONE: SturdyInputKind = 0;
 pub const STURDY_INPUT_KIND_KEYBOARD: SturdyInputKind = 1;
@@ -785,6 +893,11 @@ pub const STURDY_INPUT_SCHEME_MIXED: SturdyInputScheme = 4;
 pub type SturdyInputSource = i32;
 pub const STURDY_INPUT_SOURCE_SDL: SturdyInputSource = 0;
 pub const STURDY_INPUT_SOURCE_GAME_INPUT: SturdyInputSource = 1;
+
+/// Whether the hardware or the application made an event.
+pub type SturdyInputTrust = i32;
+pub const STURDY_INPUT_TRUST_HARDWARE: SturdyInputTrust = 0;
+pub const STURDY_INPUT_TRUST_SYNTHETIC: SturdyInputTrust = 1;
 
 /// Why an operation failed.
 pub type SturdyIoError = i32;
@@ -926,6 +1039,12 @@ pub const STURDY_MOUSE_ORIGIN_HARDWARE: SturdyMouseOrigin = 0;
 pub const STURDY_MOUSE_ORIGIN_TOUCH: SturdyMouseOrigin = 1;
 pub const STURDY_MOUSE_ORIGIN_PEN: SturdyMouseOrigin = 2;
 
+pub type SturdyNavDirection = i32;
+pub const STURDY_NAV_UP: SturdyNavDirection = 0;
+pub const STURDY_NAV_DOWN: SturdyNavDirection = 1;
+pub const STURDY_NAV_LEFT: SturdyNavDirection = 2;
+pub const STURDY_NAV_RIGHT: SturdyNavDirection = 3;
+
 pub type SturdyNodeFailurePolicy = i32;
 pub const STURDY_NODE_FAILURE_FAIL_EXECUTION: SturdyNodeFailurePolicy = 0;
 pub const STURDY_NODE_FAILURE_SKIP_NODE: SturdyNodeFailurePolicy = 1;
@@ -1045,6 +1164,13 @@ pub type SturdyPluginReason = i32;
 pub const STURDY_PLUGIN_LOAD: SturdyPluginReason = 1;
 pub const STURDY_PLUGIN_UNLOAD: SturdyPluginReason = 2;
 pub const STURDY_PLUGIN_REASON_FORCE_32: SturdyPluginReason = 2147483647;
+
+pub type SturdyPointerType = i32;
+pub const STURDY_POINTER_MOUSE: SturdyPointerType = 0;
+pub const STURDY_POINTER_TOUCH: SturdyPointerType = 1;
+pub const STURDY_POINTER_PEN: SturdyPointerType = 2;
+pub const STURDY_POINTER_XR_RAY: SturdyPointerType = 3;
+pub const STURDY_POINTER_VIRTUAL: SturdyPointerType = 4;
 
 pub type SturdyPolygonMode = i32;
 pub const STURDY_POLYGON_MODE_FILL: SturdyPolygonMode = 0;
@@ -1535,6 +1661,11 @@ pub const STURDY_UI_HUE_LONGER: SturdyUiHueMethod = 1;
 pub const STURDY_UI_HUE_INCREASING: SturdyUiHueMethod = 2;
 pub const STURDY_UI_HUE_DECREASING: SturdyUiHueMethod = 3;
 
+pub type SturdyUiNavDecision = i32;
+pub const STURDY_UI_NAV_DEFAULT: SturdyUiNavDecision = 0;
+pub const STURDY_UI_NAV_GOTO: SturdyUiNavDecision = 1;
+pub const STURDY_UI_NAV_STAY: SturdyUiNavDecision = 2;
+
 pub type SturdyUiRebuildPolicy = i32;
 pub const STURDY_UI_REBUILD_EVERY_UPDATE: SturdyUiRebuildPolicy = 0;
 pub const STURDY_UI_REBUILD_ON_DIRTY: SturdyUiRebuildPolicy = 1;
@@ -1813,6 +1944,9 @@ pub type SturdyFileDialogCallback = unsafe extern "C" fn(*mut c_void, *const *co
 /// Called for every request, on a handler thread (not the network thread). Call `sturdy_http_respond` exactly once with `responder`, now or later from any thread. A request that is never answered holds its connection until the client gives up.
 pub type SturdyHttpHandlerFn = unsafe extern "C" fn(*mut c_void, *const SturdyHttpRequest, SturdyHttpResponder);
 
+/// A listener. Return `STURDY_TRUE` to consume the event.
+pub type SturdyInputListenerFn = unsafe extern "C" fn(*const SturdyInputEvent, *mut c_void) -> u8;
+
 /// Invoked once per log message after registration via `sturdy_log_add_sink`.
 pub type SturdyLogCallback = unsafe extern "C" fn(i32, *const c_char, u64, *mut c_void);
 
@@ -1926,6 +2060,9 @@ pub type SturdyTaskWorkFn = unsafe extern "C" fn(*mut c_void, SturdyAsyncObject,
 
 /// Called on the main thread when a tray menu entry is clicked; `id` is the entry's `id`.
 pub type SturdyTrayCallback = unsafe extern "C" fn(*mut c_void, u32);
+
+/// An application's rule for where a push goes; asked before the default.
+pub type SturdyUiNavOverrideFn = unsafe extern "C" fn(*const SturdyUiNavQuery, *mut u32, *mut c_void) -> i32;
 
 pub type SturdyUiTreeBuilder = unsafe extern "C" fn(SturdyEngine, *mut SturdyUiTreeFrame, *mut c_void);
 
@@ -6375,6 +6512,196 @@ const _: () = assert!(core::mem::offset_of!(SturdyInputBinding, family) == 36);
 const _: () = assert!(core::mem::offset_of!(SturdyInputBinding, scale) == 40);
 const _: () = assert!(core::mem::offset_of!(SturdyInputBinding, axis) == 44);
 
+/// A group of listeners that can be switched on and off together. A `modal` active context silences every context with a lower priority.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyInputContextOptions {
+    pub struct_size: u32,
+    pub priority: i32,
+    pub modal: u8,
+    pub active: u8,
+}
+impl Default for SturdyInputContextOptions {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyInputContextOptions>() == 12 && core::mem::align_of::<SturdyInputContextOptions>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyInputContextOptions, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyInputContextOptions, priority) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyInputContextOptions, modal) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyInputContextOptions, active) == 9);
+
+/// Identifies the render surface (window) a frame is being produced for.
+///
+/// Opaque and informational in this ABI version: use it to tell surfaces apart across callbacks when an application has multiple windows. It carries no lifetime of its own.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdySurface {
+    pub id: u64,
+}
+impl Default for SturdySurface {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdySurface>() == 8 && core::mem::align_of::<SturdySurface>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdySurface, id) == 0);
+
+/// A device or joint pose in world space.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyInputPose {
+    pub position: [f32; 3],
+    pub orientation: [f32; 4],
+    pub linear_velocity: [f32; 3],
+    pub angular_velocity: [f32; 3],
+    pub position_valid: u8,
+    pub orientation_valid: u8,
+    pub tracked: u8,
+    pub confidence: f32,
+}
+impl Default for SturdyInputPose {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyInputPose>() == 60 && core::mem::align_of::<SturdyInputPose>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyInputPose, position) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyInputPose, orientation) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyInputPose, linear_velocity) == 28);
+const _: () = assert!(core::mem::offset_of!(SturdyInputPose, angular_velocity) == 40);
+const _: () = assert!(core::mem::offset_of!(SturdyInputPose, position_valid) == 52);
+const _: () = assert!(core::mem::offset_of!(SturdyInputPose, orientation_valid) == 53);
+const _: () = assert!(core::mem::offset_of!(SturdyInputPose, tracked) == 54);
+const _: () = assert!(core::mem::offset_of!(SturdyInputPose, confidence) == 56);
+
+/// One input event. Only the fields of its kind mean anything; the rest are zero. Set `struct_size` to `sizeof(SturdyInputEvent)` for events you build.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyInputEvent {
+    pub struct_size: u32,
+    pub r#type: i32,
+    pub trust: i32,
+    pub flags: u32,
+    pub timestamp_ns: u64,
+    pub sequence: u64,
+    pub surface: SturdySurface,
+    pub device_kind: i32,
+    pub device_id: u32,
+    pub key: i32,
+    pub scancode: i32,
+    pub modifiers: u32,
+    pub text: *const c_char,
+    pub composition_cursor: i32,
+    pub composition_selection: i32,
+    pub pointer_id: u32,
+    pub pointer_type: i32,
+    pub button: i32,
+    pub buttons: u32,
+    pub click_count: u32,
+    pub x: f32,
+    pub y: f32,
+    pub delta_x: f32,
+    pub delta_y: f32,
+    pub pressure: f32,
+    pub tilt_x: f32,
+    pub tilt_y: f32,
+    pub twist: f32,
+    pub contact_width: f32,
+    pub contact_height: f32,
+    pub wheel_x: f32,
+    pub wheel_y: f32,
+    pub ray_origin: [f32; 3],
+    pub ray_direction: [f32; 3],
+    pub velocity_x: f32,
+    pub velocity_y: f32,
+    pub scale: f32,
+    pub scale_delta: f32,
+    pub rotation: f32,
+    pub rotation_delta: f32,
+    pub taps: u32,
+    pub fingers: u32,
+    pub control: u32,
+    pub value: f32,
+    pub raw_value: f32,
+    pub hand: u32,
+    pub pose: SturdyInputPose,
+    pub joints: *const SturdyInputPose,
+    pub joint_count: u32,
+    pub window_width: f32,
+    pub window_height: f32,
+    pub custom_kind: u32,
+    pub payload: *const c_void,
+    pub payload_size: u64,
+    pub target_owner: u64,
+}
+impl Default for SturdyInputEvent {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyInputEvent>() == 328 && core::mem::align_of::<SturdyInputEvent>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, r#type) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, trust) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, flags) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, timestamp_ns) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, sequence) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, surface) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, device_kind) == 40);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, device_id) == 44);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, key) == 48);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, scancode) == 52);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, modifiers) == 56);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, text) == 64);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, composition_cursor) == 72);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, composition_selection) == 76);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, pointer_id) == 80);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, pointer_type) == 84);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, button) == 88);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, buttons) == 92);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, click_count) == 96);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, x) == 100);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, y) == 104);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, delta_x) == 108);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, delta_y) == 112);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, pressure) == 116);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, tilt_x) == 120);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, tilt_y) == 124);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, twist) == 128);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, contact_width) == 132);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, contact_height) == 136);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, wheel_x) == 140);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, wheel_y) == 144);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, ray_origin) == 148);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, ray_direction) == 160);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, velocity_x) == 172);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, velocity_y) == 176);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, scale) == 180);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, scale_delta) == 184);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, rotation) == 188);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, rotation_delta) == 192);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, taps) == 196);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, fingers) == 200);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, control) == 204);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, value) == 208);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, raw_value) == 212);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, hand) == 216);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, pose) == 220);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, joints) == 280);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, joint_count) == 288);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, window_width) == 292);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, window_height) == 296);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, custom_kind) == 300);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, payload) == 304);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, payload_size) == 312);
+const _: () = assert!(core::mem::offset_of!(SturdyInputEvent, target_owner) == 320);
+
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct SturdyInputHardware {
@@ -6481,6 +6808,43 @@ const _: () = assert!(core::mem::offset_of!(SturdyInputLast, brand) == 44);
 const _: () = assert!(core::mem::offset_of!(SturdyInputLast, layout) == 48);
 const _: () = assert!(core::mem::offset_of!(SturdyInputLast, family) == 52);
 
+/// What a listener hears and when. A zeroed struct (with `struct_size`) is "everything, in the default phase, forever".
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyInputListenerOptions {
+    pub struct_size: u32,
+    pub priority: i32,
+    pub capture_phase: u8,
+    pub once: u8,
+    pub device_kind: i32,
+    pub device_id: u32,
+    pub surface: SturdySurface,
+    pub ignore_hardware: u8,
+    pub ignore_synthetic: u8,
+    pub context: u32,
+    pub owner: u64,
+    pub ignore_capture: u8,
+}
+impl Default for SturdyInputListenerOptions {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyInputListenerOptions>() == 56 && core::mem::align_of::<SturdyInputListenerOptions>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyInputListenerOptions, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyInputListenerOptions, priority) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyInputListenerOptions, capture_phase) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyInputListenerOptions, once) == 9);
+const _: () = assert!(core::mem::offset_of!(SturdyInputListenerOptions, device_kind) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyInputListenerOptions, device_id) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyInputListenerOptions, surface) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyInputListenerOptions, ignore_hardware) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyInputListenerOptions, ignore_synthetic) == 33);
+const _: () = assert!(core::mem::offset_of!(SturdyInputListenerOptions, context) == 36);
+const _: () = assert!(core::mem::offset_of!(SturdyInputListenerOptions, owner) == 40);
+const _: () = assert!(core::mem::offset_of!(SturdyInputListenerOptions, ignore_capture) == 48);
+
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct SturdyInputMouseInfo {
@@ -6510,6 +6874,44 @@ const _: () = assert!(core::mem::offset_of!(SturdyInputMouseInfo, has_wheel_x) =
 const _: () = assert!(core::mem::offset_of!(SturdyInputMouseInfo, has_wheel_y) == 145);
 const _: () = assert!(core::mem::offset_of!(SturdyInputMouseInfo, vendor) == 146);
 const _: () = assert!(core::mem::offset_of!(SturdyInputMouseInfo, product) == 148);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyInputPointerInfo {
+    pub struct_size: u32,
+    pub id: u32,
+    pub r#type: i32,
+    pub device_kind: i32,
+    pub device_id: u32,
+    pub x: f32,
+    pub y: f32,
+    pub buttons: u32,
+    pub active: u8,
+    pub primary: u8,
+    pub inside_window: u8,
+    pub pressure: f32,
+    pub capture_owner: u64,
+}
+impl Default for SturdyInputPointerInfo {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyInputPointerInfo>() == 48 && core::mem::align_of::<SturdyInputPointerInfo>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyInputPointerInfo, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyInputPointerInfo, id) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyInputPointerInfo, r#type) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyInputPointerInfo, device_kind) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyInputPointerInfo, device_id) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyInputPointerInfo, x) == 20);
+const _: () = assert!(core::mem::offset_of!(SturdyInputPointerInfo, y) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyInputPointerInfo, buttons) == 28);
+const _: () = assert!(core::mem::offset_of!(SturdyInputPointerInfo, active) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyInputPointerInfo, primary) == 33);
+const _: () = assert!(core::mem::offset_of!(SturdyInputPointerInfo, inside_window) == 34);
+const _: () = assert!(core::mem::offset_of!(SturdyInputPointerInfo, pressure) == 36);
+const _: () = assert!(core::mem::offset_of!(SturdyInputPointerInfo, capture_owner) == 40);
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -10100,23 +10502,6 @@ const _: () = assert!(core::mem::offset_of!(SturdySteamController, handle) == 0)
 const _: () = assert!(core::mem::offset_of!(SturdySteamController, input_type) == 8);
 const _: () = assert!(core::mem::offset_of!(SturdySteamController, gamepad_index) == 12);
 
-/// Identifies the render surface (window) a frame is being produced for.
-///
-/// Opaque and informational in this ABI version: use it to tell surfaces apart across callbacks when an application has multiple windows. It carries no lifetime of its own.
-#[repr(C)]
-#[derive(Clone, Copy)]
-pub struct SturdySurface {
-    pub id: u64,
-}
-impl Default for SturdySurface {
-    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
-    fn default() -> Self {
-        unsafe { core::mem::zeroed() }
-    }
-}
-const _: () = assert!(core::mem::size_of::<SturdySurface>() == 8 && core::mem::align_of::<SturdySurface>() == 8);
-const _: () = assert!(core::mem::offset_of!(SturdySurface, id) == 0);
-
 /// Handle to a system registered through `sturdy_ecs_add_system_ex`.
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -10983,6 +11368,45 @@ const _: () = assert!(core::mem::offset_of!(SturdyUiElementExtras, clip_vertical
 const _: () = assert!(core::mem::offset_of!(SturdyUiElementExtras, clip_follow_corners) == 135);
 const _: () = assert!(core::mem::offset_of!(SturdyUiElementExtras, clip_path) == 136);
 
+/// What the fingers did this frame, summed over the events fed in.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyUiGesture {
+    pub pinch_scale_delta: f32,
+    pub pinch_scale: f32,
+    pub rotation_delta: f32,
+    pub pan_delta_x: f32,
+    pub pan_delta_y: f32,
+    pub swipe_velocity_x: f32,
+    pub swipe_velocity_y: f32,
+    pub taps: u32,
+    pub long_press: u8,
+    pub two_finger_tap: u8,
+    pub center_x: f32,
+    pub center_y: f32,
+    pub fingers: u32,
+}
+impl Default for SturdyUiGesture {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyUiGesture>() == 48 && core::mem::align_of::<SturdyUiGesture>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGesture, pinch_scale_delta) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGesture, pinch_scale) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGesture, rotation_delta) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGesture, pan_delta_x) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGesture, pan_delta_y) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGesture, swipe_velocity_x) == 20);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGesture, swipe_velocity_y) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGesture, taps) == 28);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGesture, long_press) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGesture, two_finger_tap) == 33);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGesture, center_x) == 36);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGesture, center_y) == 40);
+const _: () = assert!(core::mem::offset_of!(SturdyUiGesture, fingers) == 44);
+
 /// Describes a gradient for `sturdy_ui_gradient_create`. Initialize with `sturdy_ui_gradient_desc_init`.
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -11308,6 +11732,107 @@ const _: () = assert!(core::mem::offset_of!(SturdyUiGraphSeriesRef, feather_px) 
 const _: () = assert!(core::mem::offset_of!(SturdyUiGraphSeriesRef, area_fill_opacity) == 68);
 const _: () = assert!(core::mem::offset_of!(SturdyUiGraphSeriesRef, marker_radius) == 72);
 
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyUiNavQuery {
+    pub targets: *const SturdyUiNavTarget,
+    pub target_count: u32,
+    pub has_current: u8,
+    pub current: u32,
+    pub from_x: f32,
+    pub from_y: f32,
+    pub direction: i32,
+}
+impl Default for SturdyUiNavQuery {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyUiNavQuery>() == 32 && core::mem::align_of::<SturdyUiNavQuery>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyUiNavQuery, targets) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyUiNavQuery, target_count) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyUiNavQuery, has_current) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyUiNavQuery, current) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyUiNavQuery, from_x) == 20);
+const _: () = assert!(core::mem::offset_of!(SturdyUiNavQuery, from_y) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyUiNavQuery, direction) == 28);
+
+/// One control on screen, as the UI laid it out: its id hash and box in the UI's pixels.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyUiNavTarget {
+    pub key: u32,
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+}
+impl Default for SturdyUiNavTarget {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyUiNavTarget>() == 20 && core::mem::align_of::<SturdyUiNavTarget>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyUiNavTarget, key) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyUiNavTarget, x) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyUiNavTarget, y) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyUiNavTarget, width) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyUiNavTarget, height) == 16);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyUiNavigation {
+    pub token: u64,
+}
+impl Default for SturdyUiNavigation {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyUiNavigation>() == 8 && core::mem::align_of::<SturdyUiNavigation>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyUiNavigation, token) == 0);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyUiNavigationOptions {
+    pub struct_size: u32,
+    pub enabled: u8,
+    pub use_left_stick: u8,
+    pub stick_threshold: f32,
+    pub repeat_delay_seconds: f32,
+    pub repeat_interval_seconds: f32,
+    pub drag_speed: f32,
+    pub wrap: u8,
+    pub cross_axis_weight: f32,
+    pub listener_priority: i32,
+    pub override_move: Option<SturdyUiNavOverrideFn>,
+    pub user: *mut c_void,
+    pub release_user: Option<unsafe extern "C" fn(*mut c_void)>,
+}
+impl Default for SturdyUiNavigationOptions {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyUiNavigationOptions>() == 64 && core::mem::align_of::<SturdyUiNavigationOptions>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyUiNavigationOptions, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyUiNavigationOptions, enabled) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyUiNavigationOptions, use_left_stick) == 5);
+const _: () = assert!(core::mem::offset_of!(SturdyUiNavigationOptions, stick_threshold) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyUiNavigationOptions, repeat_delay_seconds) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyUiNavigationOptions, repeat_interval_seconds) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyUiNavigationOptions, drag_speed) == 20);
+const _: () = assert!(core::mem::offset_of!(SturdyUiNavigationOptions, wrap) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyUiNavigationOptions, cross_axis_weight) == 28);
+const _: () = assert!(core::mem::offset_of!(SturdyUiNavigationOptions, listener_priority) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyUiNavigationOptions, override_move) == 40);
+const _: () = assert!(core::mem::offset_of!(SturdyUiNavigationOptions, user) == 48);
+const _: () = assert!(core::mem::offset_of!(SturdyUiNavigationOptions, release_user) == 56);
+
 /// How text is drawn.
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -11392,6 +11917,65 @@ impl Default for SturdyUiNodeState {
 const _: () = assert!(core::mem::size_of::<SturdyUiNodeState>() == 2 && core::mem::align_of::<SturdyUiNodeState>() == 1);
 const _: () = assert!(core::mem::offset_of!(SturdyUiNodeState, hovered) == 0);
 const _: () = assert!(core::mem::offset_of!(SturdyUiNodeState, clicked) == 1);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyUiScrollSettings {
+    pub click_and_drag_scroll: u8,
+    pub smooth_scrolling: u8,
+    pub smoothing_rate: f32,
+    pub wheel_multiplier: f32,
+    pub touch_drag_scroll: u8,
+    pub touch_slop: f32,
+    pub touch_hold_seconds: f32,
+}
+impl Default for SturdyUiScrollSettings {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyUiScrollSettings>() == 24 && core::mem::align_of::<SturdyUiScrollSettings>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyUiScrollSettings, click_and_drag_scroll) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyUiScrollSettings, smooth_scrolling) == 1);
+const _: () = assert!(core::mem::offset_of!(SturdyUiScrollSettings, smoothing_rate) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyUiScrollSettings, wheel_multiplier) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyUiScrollSettings, touch_drag_scroll) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyUiScrollSettings, touch_slop) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyUiScrollSettings, touch_hold_seconds) == 20);
+
+/// One finger on the screen UI.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyUiTouch {
+    pub id: u64,
+    pub x: f32,
+    pub y: f32,
+    pub delta_x: f32,
+    pub delta_y: f32,
+    pub pressure: f32,
+    pub down: u8,
+    pub pressed: u8,
+    pub released: u8,
+    pub cancelled: u8,
+}
+impl Default for SturdyUiTouch {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyUiTouch>() == 32 && core::mem::align_of::<SturdyUiTouch>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyUiTouch, id) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyUiTouch, x) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyUiTouch, y) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyUiTouch, delta_x) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyUiTouch, delta_y) == 20);
+const _: () = assert!(core::mem::offset_of!(SturdyUiTouch, pressure) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyUiTouch, down) == 28);
+const _: () = assert!(core::mem::offset_of!(SturdyUiTouch, pressed) == 29);
+const _: () = assert!(core::mem::offset_of!(SturdyUiTouch, released) == 30);
+const _: () = assert!(core::mem::offset_of!(SturdyUiTouch, cancelled) == 31);
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -13258,6 +13842,10 @@ unsafe extern "C" {
     /// A prompt for a binding as the pad prints it ("A", "Cross", "RT", "Axis 3", "Hat 0 Up").
     pub fn sturdy_input_binding_describe(binding: *const SturdyInputBinding, kind: i32, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
     pub fn sturdy_input_binding_init(binding: *mut SturdyInputBinding);
+    pub fn sturdy_input_context_create(engine: SturdyEngine, name: *const c_char, options: *const SturdyInputContextOptions, out_context: *mut u32) -> i32;
+    /// Removes the context and its listeners.
+    pub fn sturdy_input_context_destroy(engine: SturdyEngine, context: u32) -> i32;
+    pub fn sturdy_input_context_set_active(engine: SturdyEngine, context: u32, active: u8) -> i32;
     /// The modifier state straight from the window system, with no engine: `STURDY_ERROR_NOT_AVAILABLE` until a window provider has started it (the GLFW provider cannot be asked; its key events still carry Caps Lock and Num Lock).
     pub fn sturdy_input_current_modifiers(out_modifiers: *mut u32) -> i32;
     pub fn sturdy_input_gamepad_count(engine: SturdyEngine, out_count: *mut u32) -> i32;
@@ -13270,6 +13858,8 @@ unsafe extern "C" {
     pub fn sturdy_input_gesture_count(engine: SturdyEngine, out_count: *mut u32) -> i32;
     pub fn sturdy_input_gesture_get(engine: SturdyEngine, index: u32, out_gesture: *mut SturdyGesture) -> i32;
     pub fn sturdy_input_hardware_query(out_hardware: *mut SturdyInputHardware) -> i32;
+    /// Runs an application-made event: marked synthetic. Mouse, key, text and wheel events also reach the engine's own input (so the built-in UI reacts); the listeners hear them once.
+    pub fn sturdy_input_inject_event(engine: SturdyEngine, event: *const SturdyInputEvent) -> i32;
     /// Synthetic input. Each call builds a platform-shaped window event and queues it exactly as a real device event, so the ECS input events, `InputState` and the UI see it on the next update. Meant for replay, tests, remote control and scripting. `modifiers` / `buttons` use the engine's modifier and mouse-button bit masks (the same values `SturdyWindowEvent` reports).
     pub fn sturdy_input_inject_key(engine: SturdyEngine, surface: SturdySurface, key: i32, pressed: u8, modifiers: u32, repeat: u8) -> i32;
     pub fn sturdy_input_inject_mouse_button(engine: SturdyEngine, surface: SturdySurface, button: i32, pressed: u8, x: f32, y: f32, clicks: u8) -> i32;
@@ -13288,14 +13878,30 @@ unsafe extern "C" {
     pub fn sturdy_input_keyboard_get(index: u32, out_keyboard: *mut SturdyInputKeyboardInfo) -> i32;
     pub fn sturdy_input_keycode_name(keycode: i32, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
     pub fn sturdy_input_last(engine: SturdyEngine, out_last: *mut SturdyInputLast) -> i32;
+    /// Registers a listener for the given event types (`type_count` 0 = every type). `release_user` (may be null) runs when the listener is removed or the engine shuts down. Returns the id to remove it with.
+    pub fn sturdy_input_listener_add(engine: SturdyEngine, types: *const i32, type_count: u32, options: *const SturdyInputListenerOptions, listener: Option<SturdyInputListenerFn>, user: *mut c_void, release_user: Option<unsafe extern "C" fn(*mut c_void)>, out_listener: *mut u64) -> i32;
+    /// A listener may remove itself or others while it runs.
+    pub fn sturdy_input_listener_remove(engine: SturdyEngine, listener: u64) -> i32;
     /// Whether Caps Lock, Num Lock and Scroll Lock are on.
     pub fn sturdy_input_lock_keys(engine: SturdyEngine, out_caps_lock: *mut u8, out_num_lock: *mut u8, out_scroll_lock: *mut u8) -> i32;
     /// The modifier state this tick (`SturdyKeyModifier` bits): the window system's live state when it can be asked, else the latest key event's, plus the modifier keys seen held.
     pub fn sturdy_input_modifiers(engine: SturdyEngine, out_modifiers: *mut u32) -> i32;
     pub fn sturdy_input_mouse_get(index: u32, out_mouse: *mut SturdyInputMouseInfo) -> i32;
+    /// A token for listeners and captures that belong together (a widget, a tool).
+    pub fn sturdy_input_owner_new(engine: SturdyEngine, out_owner: *mut u64) -> i32;
+    /// Removes every listener of the owner and releases its pointer captures.
+    pub fn sturdy_input_owner_remove(engine: SturdyEngine, owner: u64) -> i32;
     pub fn sturdy_input_pen_count(engine: SturdyEngine, out_count: *mut u32) -> i32;
     pub fn sturdy_input_pen_get(engine: SturdyEngine, index: u32, out_point: *mut SturdyPenPoint) -> i32;
     pub fn sturdy_input_physical_key_name(scancode: i32, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    /// `owner` takes `pointer_id`: its events go to that owner alone until it is released, the pointer is released or cancelled, or focus is lost. Fails (`STURDY_ERROR_NOT_AVAILABLE`) for a pointer that is not active (a mouse with no button down).
+    pub fn sturdy_input_pointer_capture(engine: SturdyEngine, pointer_id: u32, owner: u64) -> i32;
+    /// 0 when the pointer is not captured (or unknown).
+    pub fn sturdy_input_pointer_capture_owner(engine: SturdyEngine, pointer_id: u32, out_owner: *mut u64) -> i32;
+    /// `owner` 0 releases whoever holds it. The previous owner gets `POINTER_LOST_CAPTURE`.
+    pub fn sturdy_input_pointer_release(engine: SturdyEngine, pointer_id: u32, owner: u64) -> i32;
+    /// Runs an event through the listeners with the trust it carries: how a device backend written in another language (a MIDI controller, a custom HID device, an XR runtime) feeds the bus. `payload` and `text` are copied.
+    pub fn sturdy_input_publish(engine: SturdyEngine, event: *const SturdyInputEvent) -> i32;
     /// The keys held on a GameInput keyboard: reads the hardware directly, so it sees keys while the window is in the background and every key of a gaming keyboard's rollover. `out_count` is how many are down; `keys` takes up to `capacity` of them.
     pub fn sturdy_input_raw_keyboard_keys(keyboard_id: u32, keys: *mut SturdyRawKey, capacity: u32, out_count: *mut u32) -> i32;
     /// The raw motion of a GameInput mouse since the last call, with no pointer acceleration, at the mouse's own polling rate.
@@ -13307,6 +13913,22 @@ unsafe extern "C" {
     pub fn sturdy_input_set_gesture_config(engine: SturdyEngine, config: *const SturdyGestureConfig) -> i32;
     /// Connects to Steam Input when the Steam client is there and pumps it every tick; `out_available` says whether it is (the game carries on either way). Needs `sturdy_input_set_gamepads_enabled`.
     pub fn sturdy_input_set_steam_input_enabled(engine: SturdyEngine, enabled: u8, out_available: *mut u8) -> i32;
+    pub fn sturdy_input_state_controller_axis(engine: SturdyEngine, controller: u32, axis: u32, out_value: *mut f32) -> i32;
+    pub fn sturdy_input_state_controller_button_down(engine: SturdyEngine, controller: u32, button: u32, out_down: *mut u8) -> i32;
+    /// True on the frame the button went down / up.
+    pub fn sturdy_input_state_controller_button_pressed(engine: SturdyEngine, controller: u32, button: u32, out_pressed: *mut u8) -> i32;
+    pub fn sturdy_input_state_controller_button_released(engine: SturdyEngine, controller: u32, button: u32, out_released: *mut u8) -> i32;
+    pub fn sturdy_input_state_events_dispatched(engine: SturdyEngine, out_count: *mut u64) -> i32;
+    /// State, as the events left it.
+    pub fn sturdy_input_state_key_down(engine: SturdyEngine, key: i32, out_down: *mut u8) -> i32;
+    /// Who produced the newest event.
+    pub fn sturdy_input_state_last_device(engine: SturdyEngine, out_kind: *mut i32, out_id: *mut u32) -> i32;
+    /// `STURDY_ERROR_NOT_AVAILABLE` for an unknown pointer.
+    pub fn sturdy_input_state_pointer(engine: SturdyEngine, pointer_id: u32, out_info: *mut SturdyInputPointerInfo) -> i32;
+    /// The ids of the pointers the bus knows (the mouse, each finger on the screen, pens, rays), in ascending order (string-output style: pass null to count).
+    pub fn sturdy_input_state_pointer_ids(engine: SturdyEngine, out_ids: *mut u32, capacity: u32, out_count: *mut u32) -> i32;
+    /// By physical position (the same key on any layout).
+    pub fn sturdy_input_state_scancode_down(engine: SturdyEngine, scancode: i32, out_down: *mut u8) -> i32;
     pub fn sturdy_input_touch_count(engine: SturdyEngine, out_count: *mut u32) -> i32;
     pub fn sturdy_input_touch_device_get(index: u32, out_device: *mut SturdyInputTouchDeviceInfo) -> i32;
     pub fn sturdy_input_touch_get(engine: SturdyEngine, index: u32, out_point: *mut SturdyTouchPoint) -> i32;
@@ -14691,6 +15313,8 @@ unsafe extern "C" {
     ///
     /// Reports `STURDY_ERROR_INVALID_ARGUMENT` if nothing is open, rather than unbalancing the tree.
     pub fn sturdy_ui_end_element(engine: SturdyEngine) -> i32;
+    pub fn sturdy_ui_gesture(engine: SturdyEngine, out_gesture: *mut SturdyUiGesture) -> i32;
+    pub fn sturdy_ui_get_scroll_settings(engine: SturdyEngine, out_settings: *mut SturdyUiScrollSettings) -> i32;
     /// Builds a gradient with every shape, any number of stops, and per-stop position, color space, easing and midpoint. `options` may be null.
     pub fn sturdy_ui_gradient_create(desc: *const SturdyUiGradientDesc, options: *const SturdyUiEffectOptions, out_effect: *mut SturdyUiEffect) -> i32;
     pub fn sturdy_ui_gradient_desc_init(desc: *mut SturdyUiGradientDesc) -> i32;
@@ -14716,6 +15340,15 @@ unsafe extern "C" {
     ///
     /// Reflects the previous frame's layout, which is how immediate-mode UI works: an element's bounds are not known until it has been laid out once.
     pub fn sturdy_ui_hovered(engine: SturdyEngine, id: *const c_char, out_hovered: *mut u8) -> i32;
+    pub fn sturdy_ui_navigation_activate(navigation: SturdyUiNavigation, down: u8) -> i32;
+    /// Starts controller navigation of the engine's screen UI (the one `sturdy_ui_*` draws): the D-pad and the left stick move a cursor between controls by where they are on screen, South presses the control under it (and with the stick, drags), East sends Escape. Controls are found by what the UI asked the pointer about each frame. Pass null options for the defaults. Owned: lives until `sturdy_ui_navigation_destroy`.
+    pub fn sturdy_ui_navigation_create(engine: SturdyEngine, options: *const SturdyUiNavigationOptions, out_navigation: *mut SturdyUiNavigation) -> i32;
+    /// The control the cursor is on (`out_has_current` false when none).
+    pub fn sturdy_ui_navigation_current(navigation: SturdyUiNavigation, out_has_current: *mut u8, out_key: *mut u32) -> i32;
+    pub fn sturdy_ui_navigation_destroy(navigation: SturdyUiNavigation) -> i32;
+    /// One step; `out_moved` (may be null) says whether the cursor moved.
+    pub fn sturdy_ui_navigation_move(navigation: SturdyUiNavigation, direction: i32, out_moved: *mut u8) -> i32;
+    pub fn sturdy_ui_navigation_set_enabled(navigation: SturdyUiNavigation, enabled: u8) -> i32;
     pub fn sturdy_ui_node_desc_init(desc: *mut SturdyUiNodeDesc) -> i32;
     /// Destroys a node. With `recursive` non-zero everything under it goes too; otherwise its children become roots.
     pub fn sturdy_ui_node_destroy(engine: SturdyEngine, node: SturdyEntity, recursive: u8) -> i32;
@@ -14730,6 +15363,8 @@ unsafe extern "C" {
     pub fn sturdy_ui_node_update(engine: SturdyEngine, node: SturdyEntity, desc: *const SturdyUiNodeDesc) -> i32;
     /// Reports whether the pointer is currently held down.
     pub fn sturdy_ui_pointer_down(engine: SturdyEngine, out_down: *mut u8) -> i32;
+    /// The pointer's state: where, whether held, and whether it is a finger or pen rather than a mouse (stays after the finger lifts, until the mouse moves).
+    pub fn sturdy_ui_pointer_is_touch(engine: SturdyEngine, out_touch: *mut u8) -> i32;
     /// Reads the pointer position in UI coordinates: the same units as element sizes and positions, which are framebuffer pixels divided by the content scale unless `STURDY_UI_SCALE_MODE_RAW_PIXELS` is set.
     pub fn sturdy_ui_pointer_position(engine: SturdyEngine, out_x: *mut f32, out_y: *mut f32) -> i32;
     /// Loads a font file and registers it under `font_id`.
@@ -14740,10 +15375,14 @@ unsafe extern "C" {
     pub fn sturdy_ui_set_hit_test_mode(engine: SturdyEngine, mode: i32) -> i32;
     /// Chooses how UI units map onto the framebuffer. Takes effect at the next `sturdy_ui_begin`.
     pub fn sturdy_ui_set_scale_mode(engine: SturdyEngine, mode: i32) -> i32;
+    pub fn sturdy_ui_set_scroll_settings(engine: SturdyEngine, settings: *const SturdyUiScrollSettings) -> i32;
     /// Draws text inside the current element.
     pub fn sturdy_ui_text(engine: SturdyEngine, text: *const c_char, style: *const SturdyUiTextStyle) -> i32;
     /// Fills a text style with defaults: font 0, 16px, opaque white.
     pub fn sturdy_ui_text_style_init(style: *mut SturdyUiTextStyle) -> i32;
+    /// The number of fingers the UI knows about this frame (the ones down, and the ones that lifted this frame).
+    pub fn sturdy_ui_touch_count(engine: SturdyEngine, out_count: *mut u32) -> i32;
+    pub fn sturdy_ui_touch_get(engine: SturdyEngine, index: u32, out_touch: *mut SturdyUiTouch) -> i32;
     /// Types committed text (UTF-8) into the tree's focused field.
     pub fn sturdy_ui_tree_add_text(engine: SturdyEngine, entity: SturdyEntity, utf8: *const c_char) -> i32;
     /// How many trees the engine laid out at its last build.

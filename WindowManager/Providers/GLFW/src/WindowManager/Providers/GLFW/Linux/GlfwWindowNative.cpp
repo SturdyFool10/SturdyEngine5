@@ -935,6 +935,9 @@ namespace SFT::WindowManager::GLFW::Detail {
         return status == 0 /* GrabSuccess */;
     }
 
+    unsigned long long clipboard_change_counter() noexcept { return 0; }
+    int current_input_origin() noexcept { return 0; }
+    bool install_pointer_hook(void *, NativePointerCallback, void *) noexcept { return false; }
     bool native_typed_clipboard_available() noexcept { return false; }
     bool native_clipboard_has(std::string_view) noexcept { return false; }
     std::vector<std::byte> native_clipboard_get(std::string_view) noexcept { return {}; }
@@ -1036,6 +1039,9 @@ namespace SFT::WindowManager::GLFW::Detail {
 
     bool set_native_mouse_capture(void *, bool) noexcept { return false; }
 
+    unsigned long long clipboard_change_counter() noexcept { return 0; }
+    int current_input_origin() noexcept { return 0; }
+    bool install_pointer_hook(void *, NativePointerCallback, void *) noexcept { return false; }
     bool native_typed_clipboard_available() noexcept { return false; }
     bool native_clipboard_has(std::string_view) noexcept { return false; }
     std::vector<std::byte> native_clipboard_get(std::string_view) noexcept { return {}; }

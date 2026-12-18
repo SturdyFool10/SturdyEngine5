@@ -7,6 +7,7 @@
 
 #include <Ecs/System.hpp>
 #include <Engine/EcsEvents.hpp>
+#include <Engine/TouchGestures.hpp>
 #include <Engine/WindowState.hpp>
 #include <Renderer/UI/UI.hpp>
 #include <WindowManager/WindowManager.hpp>
@@ -21,6 +22,10 @@ namespace SFT::Engine {
     void apply_window_event(UI::UiInput &input, const MouseMoveEvent &event, glm::vec2 pixel_density = glm::vec2{1.0f}) noexcept;
     void apply_window_event(UI::UiInput &input, const MouseButtonEvent &event, glm::vec2 pixel_density = glm::vec2{1.0f}) noexcept;
     void apply_window_event(UI::UiInput &input, const MouseWheelEvent &event) noexcept;
+    /// A finger on a touchscreen (a trackpad's fingers are not UI touches). The primary finger also arrives as the system's mouse events.
+    void apply_window_event(UI::UiInput &input, const TouchEvent &event, glm::vec2 pixel_density = glm::vec2{1.0f}) noexcept;
+    /// What the fingers did (`InputState::gestures`): pinch, twist, pan, swipe, taps and long press, into `input.gesture()`.
+    void apply_gesture(UI::UiInput &input, const Gesture &gesture, glm::vec2 pixel_density = glm::vec2{1.0f}) noexcept;
     void apply_window_event(UI::UiInput &input, const KeyboardEvent &event);
     void apply_window_event(UI::UiInput &input, const TextInputEvent &event);
     void apply_window_event(UI::UiInput &input, const TextEditingEvent &event);

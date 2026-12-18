@@ -222,6 +222,8 @@ namespace SFT::WindowManager {
         /// The keyboard or mouse that produced it, the same id `InputDevices` lists (0 when the provider cannot say).
         u32 device = 0;
         EventOrigin origin = EventOrigin::Hardware;
+        /// The application made this event (`Engine::inject_*`); no device produced it. Listeners can tell it from hardware input.
+        bool synthetic = false;
     };
 
     /// `WindowPenEvent::axis`, in SDL's order.

@@ -626,6 +626,7 @@ namespace SFT::UI {
           focused_id_(std::move(other.focused_id_)),
           current_frame_ids_(std::move(other.current_frame_ids_)),
           last_frame_bounds_(std::move(other.last_frame_bounds_)),
+          nav_targets_(std::move(other.nav_targets_)),
           current_frame_clip_ids_(std::move(other.current_frame_clip_ids_)),
           last_frame_scroll_offsets_(std::move(other.last_frame_scroll_offsets_)),
           scroll_settings_(other.scroll_settings_),
@@ -685,6 +686,7 @@ namespace SFT::UI {
             focused_id_ = std::move(other.focused_id_);
             current_frame_ids_ = std::move(other.current_frame_ids_);
             last_frame_bounds_ = std::move(other.last_frame_bounds_);
+            nav_targets_ = std::move(other.nav_targets_);
             current_frame_clip_ids_ = std::move(other.current_frame_clip_ids_);
             last_frame_scroll_offsets_ = std::move(other.last_frame_scroll_offsets_);
             scroll_settings_ = other.scroll_settings_;
@@ -1048,7 +1050,8 @@ namespace SFT::UI {
         });
 
 
-        const bool was_down = pointer_down_;
+        const bool was_down = raw_pointer_down_;
+        raw_pointer_down_ = pointer.down;
         pointer_position_ = pointer.position * to_logical;
         pointer_pressed_this_frame_ = pointer.pressed || (pointer.down && !was_down);
         if (pointer_pressed_this_frame_) {
@@ -1058,10 +1061,98 @@ namespace SFT::UI {
         pointer_cancelled_this_frame_ = pointer.cancelled;
         pointer_down_ = pointer.down;
         click_count_ = pointer.click_count != 0 ? pointer.click_count : u8{1};
+        delta_seconds_ = std::max(delta_seconds, 0.0f);
+
+        // A finger is not a mouse. A press that begins over something scrollable is held back from the widgets until it is clear whether it
+        // is a tap (it lifts, or rests) or the start of a scroll (it moves), so swiping a list does not press the button it began on. And a
+        // finger that has lifted is not hovering anything.
+        bool touch_scrolling = false;
+        const glm::vec2 offscreen{-1.0e6f, -1.0e6f};
+        if (!pointer.touch) {
+            touch_phase_ = TouchPhase::Idle;
+            touch_release_next_ = false;
+            SEClay_SetPointerState(SEClay_Vector2{.x = pointer_position_.x, .y = pointer_position_.y}, pointer.down);
+        } else {
+            const bool touch_mode = scroll_settings_.touch_drag_scroll;
+            const bool lifted_and_idle = !pointer.down && !pointer.released && !pointer_pressed_this_frame_ && !touch_release_next_;
+            const glm::vec2 real_position = pointer_position_;
+            if (lifted_and_idle) {
+                pointer_position_ = offscreen;
+            }
+            SEClay_SetPointerState(SEClay_Vector2{.x = pointer_position_.x, .y = pointer_position_.y}, pointer.down);
+            const f32 slop = scroll_settings_.touch_slop;
+            const auto deliver_tap = [&] {
+                pointer_pressed_this_frame_ = true;
+                pointer_released_this_frame_ = false;
+                pointer_down_ = true;
+                pointer_press_position_ = touch_origin_;
+                touch_release_next_ = true;
+                touch_phase_ = TouchPhase::Idle;
+            };
+            if (touch_release_next_) {
+                touch_release_next_ = false;
+                pointer_pressed_this_frame_ = false;
+                pointer_released_this_frame_ = true;
+                pointer_down_ = false;
+                touch_phase_ = TouchPhase::Idle;
+            } else if (pointer_cancelled_this_frame_) {
+                touch_phase_ = TouchPhase::Idle;
+            } else {
+                switch (touch_phase_) {
+                    case TouchPhase::Idle:
+                        if (pointer_pressed_this_frame_ && touch_mode && SEClay_PointerOverScrollable()) {
+                            touch_origin_ = pointer_press_position_;
+                            touch_hold_seconds_ = 0.0f;
+                            if (pointer_released_this_frame_ || !pointer.down) { // pressed and lifted inside one frame: a tap
+                                deliver_tap();
+                            } else {
+                                touch_phase_ = TouchPhase::Pending;
+                                pointer_pressed_this_frame_ = false;
+                                pointer_down_ = false;
+                            }
+                        } else if (pointer_pressed_this_frame_ && pointer.down) {
+                            touch_phase_ = TouchPhase::Delivered;
+                        }
+                        break;
+                    case TouchPhase::Pending: {
+                        touch_hold_seconds_ += delta_seconds_;
+                        const glm::vec2 moved = pointer_position_ - touch_origin_;
+                        pointer_pressed_this_frame_ = false;
+                        pointer_released_this_frame_ = false;
+                        pointer_down_ = false;
+                        if (!pointer.down) {
+                            deliver_tap();
+                        } else if (glm::dot(moved, moved) > slop * slop) {
+                            touch_phase_ = TouchPhase::Scrolling;
+                        } else if (touch_hold_seconds_ >= scroll_settings_.touch_hold_seconds) {
+                            // Resting: it is a press and hold, not a scroll.
+                            pointer_pressed_this_frame_ = true;
+                            pointer_down_ = true;
+                            pointer_press_position_ = touch_origin_;
+                            touch_phase_ = TouchPhase::Delivered;
+                        }
+                        break;
+                    }
+                    case TouchPhase::Scrolling:
+                        pointer_pressed_this_frame_ = false;
+                        pointer_released_this_frame_ = false;
+                        pointer_down_ = false;
+                        touch_scrolling = pointer.down;
+                        if (!pointer.down) {
+                            touch_phase_ = TouchPhase::Idle;
+                        }
+                        break;
+                    case TouchPhase::Delivered:
+                        if (!pointer.down || pointer_released_this_frame_) {
+                            touch_phase_ = TouchPhase::Idle;
+                        }
+                        break;
+                }
+            }
+        }
         if (pointer_pressed_this_frame_) {
             ++press_serial_;
         }
-        delta_seconds_ = std::max(delta_seconds, 0.0f);
         ++frame_counter_;
 
         // A drag that ended last frame has been acted on by now.
@@ -1087,8 +1178,6 @@ namespace SFT::UI {
                 }
             }
         }
-        SEClay_SetPointerState(SEClay_Vector2{.x = pointer_position_.x, .y = pointer_position_.y}, pointer.down);
-
 
         pending_scroll_delta_ += pointer.scroll_delta * scroll_settings_.wheel_multiplier;
         glm::vec2 applied_scroll_delta = pending_scroll_delta_;
@@ -1102,7 +1191,7 @@ namespace SFT::UI {
         } else {
             pending_scroll_delta_ = glm::vec2{0.0f};
         }
-        SEClay_UpdateScrollContainers(scroll_settings_.click_and_drag_scroll,
+        SEClay_UpdateScrollContainers(scroll_settings_.click_and_drag_scroll || touch_scrolling,
                                     SEClay_Vector2{.x = applied_scroll_delta.x, .y = applied_scroll_delta.y},
                                     delta_seconds);
         SEClay_BeginLayout();
@@ -1775,6 +1864,15 @@ namespace SFT::UI {
     bool Context::hovered(const UString &id) const noexcept {
         if (context_ == nullptr || id.size() == 0) {
             return false;
+        }
+        if (nav_targets_.collect) {
+            const u32 key = element_key(id);
+            if (!nav_targets_.seen.contains(key)) {
+                nav_targets_.seen.insert_or_assign(key, u8{1});
+                if (const LaidOutElement *known = last_frame_bounds_.find(key)) {
+                    nav_targets_.building.push_back(InteractionTarget{key, known->box});
+                }
+            }
         }
         if (const std::optional<bool> shaped = shaped_hit(id, pointer_position_)) {
             return *shaped;
@@ -2609,6 +2707,13 @@ namespace SFT::UI {
         last_frame_scroll_offsets_ = std::move(completed_scroll_offsets);
         spare_bounds_ = std::move(last_frame_bounds_);
         last_frame_bounds_ = std::move(completed_bounds);
+        if (nav_targets_.collect) {
+            std::swap(nav_targets_.last, nav_targets_.building);
+            nav_targets_.building.clear();
+            nav_targets_.seen.clear();
+        } else if (!nav_targets_.last.empty()) {
+            nav_targets_.last.clear();
+        }
 
         // Tweens nobody asked for this frame are gone (their next ask starts at its target); the rest tell whether anything still moves.
         {

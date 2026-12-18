@@ -681,6 +681,40 @@ impl<'a> Ui<'a> {
     }
 }
 
+/// One finger on the screen UI, in the UI's framebuffer pixels.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct UiTouch {
+    pub id: u64,
+    pub x: f32,
+    pub y: f32,
+    pub delta_x: f32,
+    pub delta_y: f32,
+    pub pressure: f32,
+    pub down: bool,
+    pub pressed: bool,
+    pub released: bool,
+    /// The system took the finger away (a palm): not a release the user meant.
+    pub cancelled: bool,
+}
+
+/// What the fingers did this frame, summed over the events fed in.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct UiGesture {
+    /// A two-finger pinch: this frame's multiplier (1 = no change) and the size now over the size at the start.
+    pub pinch_scale_delta: f32,
+    pub pinch_scale: f32,
+    /// A two-finger twist, radians, clockwise on screen.
+    pub rotation_delta: f32,
+    pub pan_delta: (f32, f32),
+    pub swipe_velocity: (f32, f32),
+    /// Consecutive taps (2 = double tap) on the frame one lands, else 0.
+    pub taps: u32,
+    pub long_press: bool,
+    pub two_finger_tap: bool,
+    pub center: (f32, f32),
+    pub fingers: u32,
+}
+
 /// Scroll behavior of the UI context.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ScrollSettings {
@@ -688,6 +722,12 @@ pub struct ScrollSettings {
     pub smooth_scrolling: bool,
     pub smoothing_rate: f32,
     pub wheel_multiplier: f32,
+    /// A finger dragging inside a scroll area scrolls it, with momentum.
+    pub touch_drag_scroll: bool,
+    /// How far (UI units) a finger may wander and still be a tap.
+    pub touch_slop: f32,
+    /// How long a finger may rest before it counts as a press and hold.
+    pub touch_hold_seconds: f32,
 }
 
 // -- Color picker and easing ----------------------------------------------------------------
@@ -1234,6 +1274,9 @@ impl Ui<'_> {
             smooth_scrolling: s.smooth_scrolling,
             smoothing_rate: s.smoothing_rate,
             wheel_multiplier: s.wheel_multiplier,
+            touch_drag_scroll: s.touch_drag_scroll,
+            touch_slop: s.touch_slop,
+            touch_hold_seconds: s.touch_hold_seconds,
         }
     }
 
@@ -1245,8 +1288,52 @@ impl Ui<'_> {
                 smooth_scrolling: settings.smooth_scrolling,
                 smoothing_rate: settings.smoothing_rate,
                 wheel_multiplier: settings.wheel_multiplier,
+                touch_drag_scroll: settings.touch_drag_scroll,
+                touch_slop: settings.touch_slop,
+                touch_hold_seconds: settings.touch_hold_seconds,
             },
         );
+    }
+
+    /// Whether a finger or pen (not a mouse) drives the UI's pointer. Stays true after the finger lifts, until the mouse moves.
+    pub fn pointer_is_touch(&self) -> bool {
+        ffi::ui_pointer_is_touch(self.view_shared())
+    }
+
+    /// Every finger the UI knows about this frame (those down, and those that lifted this frame).
+    pub fn touches(&self) -> Vec<UiTouch> {
+        ffi::ui_touches(self.view_shared())
+            .into_iter()
+            .map(|t| UiTouch {
+                id: t.id,
+                x: t.x,
+                y: t.y,
+                delta_x: t.delta_x,
+                delta_y: t.delta_y,
+                pressure: t.pressure,
+                down: t.down,
+                pressed: t.pressed,
+                released: t.released,
+                cancelled: t.cancelled,
+            })
+            .collect()
+    }
+
+    /// The gestures the fingers made this frame.
+    pub fn gesture(&self) -> UiGesture {
+        let g = ffi::ui_gesture(self.view_shared());
+        UiGesture {
+            pinch_scale_delta: g.pinch_scale_delta,
+            pinch_scale: g.pinch_scale,
+            rotation_delta: g.rotation_delta,
+            pan_delta: (g.pan_delta_x, g.pan_delta_y),
+            swipe_velocity: (g.swipe_velocity_x, g.swipe_velocity_y),
+            taps: g.taps,
+            long_press: g.long_press,
+            two_finger_tap: g.two_finger_tap,
+            center: (g.center_x, g.center_y),
+            fingers: g.fingers,
+        }
     }
 
     /// The cursor icon the UI wants for the current pointer position.

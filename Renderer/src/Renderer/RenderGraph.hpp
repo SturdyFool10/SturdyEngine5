@@ -110,6 +110,9 @@ namespace SFT::Renderer {
     struct RenderGraphImportedTextureDesc {
         RHI::TextureHandle texture{};
         RHI::TextureViewHandle default_view{};
+        /// For an imported 2D array (a runtime's stereo swapchain image): the single-layer 2D view of each layer, which the caller made and keeps (the graph never
+        /// destroys it). Per-view passes read and render through these; without them a per-view pass sees the array view.
+        std::vector<RHI::TextureViewHandle> layer_views;
         RHI::Format format = RHI::Format::Undefined;
         RHI::Extent3D extent{};
         u32 mip_levels = 1;
@@ -166,6 +169,20 @@ namespace SFT::Renderer {
         RHI::AccessFlags access = RHI::AccessFlags::ShaderRead;
     };
 
+    /// How a pass relates to the frame's views (`ViewSet`, `Renderer/Views/ViewSet.hpp`). A frame with one view (`RenderGraph::set_view_count(1)`, the default)
+    /// ignores this entirely, so every pass behaves exactly as it did before views existed.
+    enum class RenderGraphViewMode : u8 {
+        /// Runs once and does not care about views (shadow maps, culling, simulation, sky tables).
+        Shared,
+        /// Render passes only: runs once with `view_mask` covering every view, the GPU repeating its draws into layer i for view i (`VK_KHR_multiview`). The pass's
+        /// attachments must be array textures with one layer per view. Scene geometry: z prepass, G-buffer, background.
+        Multiview,
+        /// Runs once per view. `RenderGraphContext::texture` / `RenderGraphComputeContext::texture` hand back, for a texture that has one layer per view, the
+        /// single-layer 2D view of the current view's layer, and attachments that were left at their default view follow the same rule, so a pass written for one view
+        /// (2D shaders, one camera) needs no change but its declaration: it reads `view_index()` to pick that view's uniform data. Screen-space effects.
+        PerView,
+    };
+
     struct RenderGraphTextureAccess {
         RHI::TextureHandle texture{};
         RHI::TextureViewHandle default_view{};
@@ -218,10 +235,18 @@ namespace SFT::Renderer {
         /// @note This function does not throw exceptions.
         [[nodiscard]] RenderGraphBufferAccess buffer(RenderGraphBufferHandle handle) const noexcept;
 
+        /// In a `PerView` pass: which view this execution is for (0 .. view_count - 1). 0 in every other pass.
+        [[nodiscard]] u32 view_index() const noexcept { return view_index_ == ~0u ? 0u : view_index_; }
+        /// True while a `PerView` pass of a multi-view frame runs (and `texture` hands out layer views).
+        [[nodiscard]] bool is_per_view() const noexcept { return view_index_ != ~0u; }
+        /// Set by the graph before it calls the pass.
+        void set_view(u32 index) noexcept { view_index_ = index; }
+
       private:
         RenderGraph *graph_ = nullptr;
         RHI::CommandEncoder *command_encoder_ = nullptr;
         RHI::RenderPassEncoder *render_pass_ = nullptr;
+        u32 view_index_ = ~0u;
     };
 
     using RenderGraphExecuteFn = function<Core::RendererResult(RenderGraphContext &)>;
@@ -286,10 +311,16 @@ namespace SFT::Renderer {
         /// @note This function does not throw exceptions.
         [[nodiscard]] RenderGraphBufferAccess buffer(RenderGraphBufferHandle handle) const noexcept;
 
+        /// See `RenderGraphContext::view_index`.
+        [[nodiscard]] u32 view_index() const noexcept { return view_index_ == ~0u ? 0u : view_index_; }
+        [[nodiscard]] bool is_per_view() const noexcept { return view_index_ != ~0u; }
+        void set_view(u32 index) noexcept { view_index_ = index; }
+
       private:
         RenderGraph *graph_ = nullptr;
         RHI::CommandEncoder *command_encoder_ = nullptr;
         RHI::ComputePassEncoder *compute_pass_ = nullptr;
+        u32 view_index_ = ~0u;
     };
 
     using RenderGraphComputeExecuteFn = function<Core::RendererResult(RenderGraphComputeContext &)>;
@@ -338,6 +369,9 @@ namespace SFT::Renderer {
         /// @note This function does not throw exceptions.
         RenderGraphComputePassBuilder &set_side_effect(bool side_effect = true) noexcept;
 
+        /// How this pass relates to the frame's views (default `Shared`). A compute pass cannot be `Multiview`; that is treated as `Shared`.
+        RenderGraphComputePassBuilder &set_view_mode(RenderGraphViewMode mode) noexcept;
+
         /// The execute callback runs on the command encoder with no compute pass open (`RenderGraphComputeContext::compute_pass()` must not be
         /// used): for commands that are recorded outside a pass, such as acceleration-structure builds and copies. Barriers for the declared
         /// textures and buffers are still inserted before the callback.
@@ -360,6 +394,7 @@ namespace SFT::Renderer {
         vector<RenderGraphBufferAccessDesc> buffers_;
         bool side_effect_ = false;
         bool raw_encoder_ = false;
+        RenderGraphViewMode view_mode_ = RenderGraphViewMode::Shared;
         RenderGraphComputeExecuteFn execute_;
     };
 
@@ -438,6 +473,10 @@ namespace SFT::Renderer {
         /// @note This function does not throw exceptions.
         RenderGraphRenderPassBuilder &set_side_effect(bool side_effect = true) noexcept;
 
+        /// How this pass relates to the frame's views (default `Shared`): see `RenderGraphViewMode`. `Multiview` sets the pass's `view_mask` to cover every view
+        /// of a multi-view frame (an explicit `set_view_mask` still wins); in a one-view frame the mode changes nothing.
+        RenderGraphRenderPassBuilder &set_view_mode(RenderGraphViewMode mode) noexcept;
+
         /// Sets the execute for this `RenderGraphRenderPassBuilder`.
         ///
         /// @param execute `execute` value used by the operation.
@@ -457,6 +496,7 @@ namespace SFT::Renderer {
         vector<RenderGraphBufferAccessDesc> buffers_;
         RHI::Rect2D render_area_{};
         u32 view_mask_ = 0;
+        RenderGraphViewMode view_mode_ = RenderGraphViewMode::Shared;
         bool allow_bundles_ = false;
         bool side_effect_ = false;
         RenderGraphExecuteFn execute_;
@@ -584,6 +624,14 @@ namespace SFT::Renderer {
         /// @return Returns the value produced by the operation.
         /// @note This function does not throw exceptions.
         [[nodiscard]] RenderGraphTextureAccess texture_access(RenderGraphTextureHandle handle) const noexcept;
+        /// `texture_access` for view `view_index` of a multi-view frame: for a texture with one layer per view, `default_view` is the single-layer 2D view of that
+        /// layer; any other texture is returned as `texture_access(handle)` does.
+        [[nodiscard]] RenderGraphTextureAccess texture_access(RenderGraphTextureHandle handle, u32 view_index) const noexcept;
+
+        /// How many views the frame has (1..4; default 1). Set it before the passes that use views run (they are declared at any time, executed after). `reset()`
+        /// returns it to 1, so a frame states its views every time.
+        void set_view_count(u32 count) noexcept { view_count_ = count == 0 ? 1u : count; }
+        [[nodiscard]] u32 view_count() const noexcept { return view_count_; }
         /// The size a texture was declared (created or imported) with; usable while passes are still being declared,
         /// unlike `texture_access`. Zero for an unknown handle.
         [[nodiscard]] RHI::Extent3D texture_extent(RenderGraphTextureHandle handle) const noexcept;
@@ -731,6 +779,8 @@ namespace SFT::Renderer {
         struct PhysicalSlot {
             RHI::TextureHandle texture{};
             RHI::TextureViewHandle default_view{};
+            /// For a transient 2D array texture: one single-layer 2D view per layer (what per-view passes see).
+            vector<RHI::TextureViewHandle> layer_views;
             vector<TextureState> mip_states;
             bool owns_resource = false;
             /// Created on a memory heap that other slots (with later, non-overlapping use) share.
@@ -1001,6 +1051,7 @@ namespace SFT::Renderer {
         [[nodiscard]] vector<u32> compute_levels_from_usage(const vector<PassUsage> &usage_by_position) const;
 
         vector<TextureRecord> textures_;
+        u32 view_count_ = 1;
         vector<PhysicalSlot> physical_slots_;
         vector<RHI::MemoryHeapHandle> placed_heaps_;
         bool placed_aliasing_ = false;

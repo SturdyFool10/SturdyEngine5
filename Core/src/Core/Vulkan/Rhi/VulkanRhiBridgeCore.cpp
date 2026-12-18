@@ -251,9 +251,13 @@ namespace SFT::Core::Vulkan {
             .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEPTH_STENCIL_RESOLVE_PROPERTIES,
             .pNext = &ray_tracing_properties,
         };
+        VkPhysicalDeviceMultiviewProperties multiview_properties{
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTIVIEW_PROPERTIES,
+            .pNext = &depth_resolve_properties,
+        };
         VkPhysicalDeviceFragmentShadingRatePropertiesKHR fragment_shading_rate_properties{
             .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADING_RATE_PROPERTIES_KHR,
-            .pNext = &depth_resolve_properties,
+            .pNext = &multiview_properties,
         };
         // Only chained when the extension is enabled: the struct is illegal to query otherwise.
         VkPhysicalDeviceMeshShaderPropertiesEXT mesh_shader_properties{
@@ -280,6 +284,7 @@ namespace SFT::Core::Vulkan {
                 std::min(mesh_shader_properties.maxTaskPayloadSize,
                          mesh_shader_properties.maxTaskPayloadAndSharedMemorySize);
         }
+        limits_.max_multiview_view_count = enabled_features_.has(rhi::Feature::Multiview) ? multiview_properties.maxMultiviewViewCount : 0;
         limits_.supports_minimum_depth_resolve =
             (depth_resolve_properties.supportedDepthResolveModes & VK_RESOLVE_MODE_MIN_BIT) != 0;
         if (enabled_features_.has(rhi::Feature::RayTracingPipeline)) {

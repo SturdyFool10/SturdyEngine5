@@ -30,6 +30,9 @@ namespace SFT::UI {
       public:
         // ---- pointer ----
         void move_pointer(glm::vec2 position) noexcept;
+        /// Says what is driving the pointer: a finger or pen (true), or a mouse (false). Set it before the move or press it belongs to.
+        /// Touch lifts hover when the finger lifts, can scroll lists by dragging, and needs a wider reach for a double tap.
+        void set_pointer_touch(bool touch) noexcept { pointer_.touch = touch; }
         /// Press or release the primary button. A press remembers where it started (drag detection) and counts toward a double click
         /// when it lands near and soon after the one before. `time_seconds` is the event's own timestamp on any monotonic clock; left
         /// out, the clock reads now.
@@ -42,6 +45,51 @@ namespace SFT::UI {
         /// Cancels an in-progress press (the pointer left the surface, focus was lost).
         void cancel_pointer() noexcept;
         void add_scroll(glm::vec2 delta) noexcept;
+
+        // ---- multi-touch and gestures ----
+        // The single pointer above stays the primary pointer (the first finger, or a mouse). These are every finger, for widgets that use
+        // more than one (a map that pinches, a canvas that rotates), and the gestures a recognizer made from them.
+
+        /// One finger on the surface, in the UI's pixels.
+        struct TouchState {
+            u64 id = 0;
+            glm::vec2 position{0.0f};
+            glm::vec2 delta{0.0f};
+            f32 pressure = 0.0f;
+            bool down = false;
+            bool pressed = false;
+            bool released = false;
+            /// The system took the finger away (a palm): not a release the user meant.
+            bool cancelled = false;
+        };
+        /// What the fingers did this frame, summed over the events fed in since the last frame.
+        struct GestureState {
+            /// A two-finger pinch: the multiplier this frame (1 = no change) and the size now over the size at the start.
+            f32 pinch_scale_delta = 1.0f;
+            f32 pinch_scale = 1.0f;
+            /// A two-finger twist, radians, clockwise on screen.
+            f32 rotation_delta = 0.0f;
+            /// One finger dragging (the pointer already follows it): this frame's movement, and the speed at the end of a swipe.
+            glm::vec2 pan_delta{0.0f};
+            glm::vec2 swipe_velocity{0.0f};
+            /// The number of consecutive taps (2 = double tap) on the frame one lands, else 0; `long_press` is true on the frame it fires.
+            u32 taps = 0;
+            bool long_press = false;
+            bool two_finger_tap = false;
+            /// Where the gesture is: the finger, or the middle of two.
+            glm::vec2 center{0.0f};
+            u32 fingers = 0;
+        };
+        /// Updates a finger (`down` false = lifted). The first finger down also drives the primary pointer if `drive_pointer` is set.
+        void set_touch(u64 id, glm::vec2 position, bool down, f32 pressure = 1.0f, bool cancelled = false) noexcept;
+        void add_pinch(f32 scale_delta, f32 scale, glm::vec2 center) noexcept;
+        void add_rotation(f32 delta_radians, glm::vec2 center) noexcept;
+        void add_pan(glm::vec2 delta, glm::vec2 center) noexcept;
+        void add_swipe(glm::vec2 velocity) noexcept;
+        void add_tap(u32 taps, glm::vec2 position, u32 fingers = 1) noexcept;
+        void add_long_press(glm::vec2 position) noexcept;
+        [[nodiscard]] const std::vector<TouchState> &touches() const noexcept { return touches_; }
+        [[nodiscard]] const GestureState &gesture() const noexcept { return gesture_; }
 
         // ---- text and editing keys ----
         /// Committed text. Ends any composition in progress.
@@ -65,6 +113,11 @@ namespace SFT::UI {
         [[nodiscard]] bool pointer_consumed() const noexcept { return pointer_consumed_; }
         void set_pointer_consumed(bool consumed) noexcept { pointer_consumed_ = consumed; }
 
+        /// Asks the UI to record where its controls are (`Context::interaction_targets`) for a cursor that moves between them. Kept here, not
+        /// on the context, so it survives the context being rebuilt.
+        void set_collect_targets(bool enabled) noexcept { collect_targets_ = enabled; }
+        [[nodiscard]] bool collect_targets() const noexcept { return collect_targets_; }
+
         /// Clears one-frame transitions (press/release edges, scroll, typed text, key presses).
         void end_frame() noexcept;
 
@@ -77,6 +130,9 @@ namespace SFT::UI {
         void end_text_frame() noexcept;
 
       private:
+        std::vector<TouchState> touches_;
+        GestureState gesture_;
+        bool collect_targets_ = false;
         PointerState pointer_{};
         f64 last_press_time_ = -1.0e9;
         f64 multi_click_interval_ = 0.5;

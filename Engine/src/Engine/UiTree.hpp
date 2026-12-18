@@ -189,6 +189,8 @@ namespace SFT::Engine {
         /// Runs `fn` on the tree's input under the tree's lock, and marks the tree dirty. The way to drive an off-screen or headless
         /// tree (or a window tree with `window_input` off). Do not call from inside this tree's builder.
         void with_input(const std::function<void(UI::UiInput &)> &fn);
+        /// The same with the tree's UI context too (to read where its controls are: `Context::interaction_targets`). Marks the tree dirty.
+        void with_surface(const std::function<void(UI::UiInput &, UI::Context &)> &fn);
 
         /// Points at the tree: `uv` in [0, 1] across it (`UI::ui_uv_at_ray` gives one for a world panel), or empty when the pointer
         /// is not on it (cancels a press in progress). `down` is the primary button.

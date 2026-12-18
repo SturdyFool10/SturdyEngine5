@@ -39,6 +39,10 @@ namespace SFT::Engine {
         /// @note This function does not throw exceptions.
         void begin_tick() noexcept;
 
+        /// Marks every held key as released (reporting each as just released). For a window that lost focus: its key releases go to
+        /// whoever has focus now, so without this the keys would stay down forever.
+        void release_held_keys() noexcept;
+
         /// Applies the supplied operation or state to `InputState`.
         ///
         /// @param event Event used or affected by the operation.

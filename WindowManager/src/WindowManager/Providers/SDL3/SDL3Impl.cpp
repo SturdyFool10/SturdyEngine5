@@ -891,6 +891,9 @@ namespace SFT::WindowManager::SDL3 {
         }
 
 
+        // Native pointer capture: SDL grabs the pointer while a button is held, so a drag keeps its motion and its release when the
+        // cursor leaves the window. (The default, set explicitly because the UI's drag handling relies on it.)
+        SDL_SetHint(SDL_HINT_MOUSE_AUTO_CAPTURE, "1");
         SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE, "0");
         SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_WARP_MOTION, "0");
 
@@ -1431,6 +1434,27 @@ namespace SFT::WindowManager::SDL3 {
                 }
             } else if (event.type == SDL_EVENT_MOUSE_MOTION) {
                 if (auto found = sdl_window_registry().find(event.motion.windowID); found != sdl_window_registry().end() && found->second) [[likely]] {
+                    // Where the platform gives no capture (or loses it), the release of a drag that ended outside the window never
+                    // arrives. The motion event says which buttons are really held: end any press it contradicts.
+                    for (u32 bit = 0; bit < 32; ++bit) {
+                        const u32 mask = 1U << bit;
+                        if ((found->second->held_mouse_buttons_ & mask) == 0 || (static_cast<u32>(event.motion.state) & mask) != 0) {
+                            continue;
+                        }
+                        found->second->held_mouse_buttons_ &= ~mask;
+                        WindowEvent release{WindowEventKind::MouseButtonReleased};
+                        release.timestamp_ns = event_timestamp_ns;
+                        release.mouse_button = WindowMouseButtonEvent{
+                            .button = static_cast<u8>(bit + 1),
+                            .clicks = 1,
+                            .x = event.motion.x,
+                            .y = event.motion.y,
+                            .button_code = Detail::normalize_mouse_button(static_cast<u8>(bit + 1)),
+                        };
+                        release.source = event_source(event.motion.which);
+                        found->second->events_.push_back(release);
+                        ++queued_event_count;
+                    }
                     WindowEvent window_event{WindowEventKind::MouseMoved};
                     window_event.timestamp_ns = event_timestamp_ns;
                     window_event.mouse_move = WindowMouseMoveEvent{
@@ -1456,6 +1480,14 @@ namespace SFT::WindowManager::SDL3 {
                         .button_code = Detail::normalize_mouse_button(event.button.button),
                     };
                     window_event.source = event_source(event.button.which);
+                    if (event.button.button >= 1 && event.button.button <= 32) {
+                        const u32 mask = 1U << (event.button.button - 1);
+                        if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+                            found->second->held_mouse_buttons_ |= mask;
+                        } else {
+                            found->second->held_mouse_buttons_ &= ~mask;
+                        }
+                    }
                     found->second->events_.push_back(window_event);
                     ++queued_event_count;
                 }

@@ -128,6 +128,8 @@ namespace SFT::RHI {
     struct DeviceLimits {
         u32 max_texture_dimension_2d = 0;
         u32 max_texture_array_layers = 0;
+        /// The most views one multiview pass can render (`RenderPassDesc::view_mask` bits; 0 without `Feature::Multiview`). 2 is enough for a headset, 4 for a quad-view one.
+        u32 max_multiview_view_count = 0;
         u32 max_bind_groups = 0;
         u32 max_push_constants_size = 0;
         u32 max_vertex_buffers = 0;

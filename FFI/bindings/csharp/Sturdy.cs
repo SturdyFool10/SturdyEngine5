@@ -9,7 +9,7 @@ using System.Runtime.InteropServices;
 
 namespace Sturdy
 {
-    public static class AbiVersion { public const uint Major = 0; public const uint Minor = 58; }
+    public static class AbiVersion { public const uint Major = 0; public const uint Minor = 60; }
 
     /// Matches `RHI::AccelerationStructureCopyMode`.
     public enum SturdyAccelerationStructureCopyMode : int
@@ -936,6 +936,120 @@ namespace Sturdy
         STURDY_INPUT_CONTROL_TOUCHPAD_AXIS = 6,
     }
 
+    public enum SturdyInputDeviceKind : int
+    {
+        STURDY_INPUT_DEVICE_UNKNOWN = 0,
+        STURDY_INPUT_DEVICE_KEYBOARD = 1,
+        STURDY_INPUT_DEVICE_MOUSE = 2,
+        STURDY_INPUT_DEVICE_TOUCH = 3,
+        STURDY_INPUT_DEVICE_PEN = 4,
+        STURDY_INPUT_DEVICE_GAMEPAD = 5,
+        STURDY_INPUT_DEVICE_JOYSTICK = 6,
+        STURDY_INPUT_DEVICE_XR_CONTROLLER = 7,
+        STURDY_INPUT_DEVICE_XR_HAND = 8,
+        STURDY_INPUT_DEVICE_XR_HEADSET = 9,
+        STURDY_INPUT_DEVICE_MIDI = 10,
+        STURDY_INPUT_DEVICE_HID = 11,
+        STURDY_INPUT_DEVICE_VIRTUAL = 12,
+    }
+
+    /// `SturdyInputEvent::flags`.
+    public enum SturdyInputEventFlags : int
+    {
+        STURDY_INPUT_FLAG_CANCELLED = 0,
+        STURDY_INPUT_FLAG_REPEAT = 1,
+        STURDY_INPUT_FLAG_DERIVED = 2,
+        STURDY_INPUT_FLAG_PRIMARY = 3,
+        STURDY_INPUT_FLAG_HAS_RAY = 4,
+    }
+
+    /// What an event is. The numbering is the engine's; new kinds are appended.
+    public enum SturdyInputEventType : int
+    {
+        STURDY_INPUT_EVENT_KEY_DOWN = 0,
+        STURDY_INPUT_EVENT_KEY_UP = 1,
+        STURDY_INPUT_EVENT_KEY_REPEAT = 2,
+        STURDY_INPUT_EVENT_TEXT_INPUT = 3,
+        STURDY_INPUT_EVENT_COMPOSITION_START = 4,
+        STURDY_INPUT_EVENT_COMPOSITION_UPDATE = 5,
+        STURDY_INPUT_EVENT_COMPOSITION_END = 6,
+        STURDY_INPUT_EVENT_FOCUS_IN = 7,
+        STURDY_INPUT_EVENT_FOCUS_OUT = 8,
+        STURDY_INPUT_EVENT_MOUSE_MOVE = 9,
+        STURDY_INPUT_EVENT_MOUSE_DOWN = 10,
+        STURDY_INPUT_EVENT_MOUSE_UP = 11,
+        STURDY_INPUT_EVENT_MOUSE_CLICK = 12,
+        STURDY_INPUT_EVENT_MOUSE_DOUBLE_CLICK = 13,
+        STURDY_INPUT_EVENT_MOUSE_ENTER = 14,
+        STURDY_INPUT_EVENT_MOUSE_LEAVE = 15,
+        STURDY_INPUT_EVENT_MOUSE_OVER = 16,
+        STURDY_INPUT_EVENT_MOUSE_OUT = 17,
+        STURDY_INPUT_EVENT_WHEEL = 18,
+        STURDY_INPUT_EVENT_CONTEXT_MENU = 19,
+        STURDY_INPUT_EVENT_POINTER_DOWN = 20,
+        STURDY_INPUT_EVENT_POINTER_UP = 21,
+        STURDY_INPUT_EVENT_POINTER_MOVE = 22,
+        STURDY_INPUT_EVENT_POINTER_ENTER = 23,
+        STURDY_INPUT_EVENT_POINTER_LEAVE = 24,
+        STURDY_INPUT_EVENT_POINTER_OVER = 25,
+        STURDY_INPUT_EVENT_POINTER_OUT = 26,
+        STURDY_INPUT_EVENT_POINTER_CANCEL = 27,
+        STURDY_INPUT_EVENT_POINTER_GOT_CAPTURE = 28,
+        STURDY_INPUT_EVENT_POINTER_LOST_CAPTURE = 29,
+        STURDY_INPUT_EVENT_TOUCH_START = 30,
+        STURDY_INPUT_EVENT_TOUCH_MOVE = 31,
+        STURDY_INPUT_EVENT_TOUCH_END = 32,
+        STURDY_INPUT_EVENT_TOUCH_CANCEL = 33,
+        STURDY_INPUT_EVENT_GESTURE_TAP = 34,
+        STURDY_INPUT_EVENT_GESTURE_LONG_PRESS = 35,
+        STURDY_INPUT_EVENT_GESTURE_PAN_BEGIN = 36,
+        STURDY_INPUT_EVENT_GESTURE_PAN = 37,
+        STURDY_INPUT_EVENT_GESTURE_PAN_END = 38,
+        STURDY_INPUT_EVENT_GESTURE_SWIPE = 39,
+        STURDY_INPUT_EVENT_GESTURE_PINCH = 40,
+        STURDY_INPUT_EVENT_GESTURE_ROTATE = 41,
+        STURDY_INPUT_EVENT_GESTURE_TWO_FINGER_TAP = 42,
+        STURDY_INPUT_EVENT_CONTROLLER_CONNECTED = 43,
+        STURDY_INPUT_EVENT_CONTROLLER_DISCONNECTED = 44,
+        STURDY_INPUT_EVENT_CONTROLLER_BUTTON_DOWN = 45,
+        STURDY_INPUT_EVENT_CONTROLLER_BUTTON_UP = 46,
+        STURDY_INPUT_EVENT_CONTROLLER_BUTTON_HELD = 47,
+        STURDY_INPUT_EVENT_CONTROLLER_BUTTON_REPEAT = 48,
+        STURDY_INPUT_EVENT_CONTROLLER_AXIS = 49,
+        STURDY_INPUT_EVENT_XR_DEVICE_CONNECTED = 50,
+        STURDY_INPUT_EVENT_XR_DEVICE_DISCONNECTED = 51,
+        STURDY_INPUT_EVENT_XR_BUTTON_DOWN = 52,
+        STURDY_INPUT_EVENT_XR_BUTTON_UP = 53,
+        STURDY_INPUT_EVENT_XR_AXIS = 54,
+        STURDY_INPUT_EVENT_XR_POSE = 55,
+        STURDY_INPUT_EVENT_XR_HAND_JOINTS = 56,
+        STURDY_INPUT_EVENT_XR_HAND_GESTURE = 57,
+        STURDY_INPUT_EVENT_XR_TRACKING_LOST = 58,
+        STURDY_INPUT_EVENT_XR_TRACKING_RECOVERED = 59,
+        STURDY_INPUT_EVENT_DEVICE_ADDED = 60,
+        STURDY_INPUT_EVENT_DEVICE_REMOVED = 61,
+        STURDY_INPUT_EVENT_DEVICE_RAW = 62,
+        STURDY_INPUT_EVENT_CUSTOM = 63,
+        STURDY_INPUT_EVENT_DRAG_ENTER = 64,
+        STURDY_INPUT_EVENT_DRAG_OVER = 65,
+        STURDY_INPUT_EVENT_DROP = 66,
+        STURDY_INPUT_EVENT_DRAG_LEAVE = 67,
+        STURDY_INPUT_EVENT_CLIPBOARD_CHANGED = 68,
+        STURDY_INPUT_EVENT_WINDOW_FOCUS_GAINED = 69,
+        STURDY_INPUT_EVENT_WINDOW_FOCUS_LOST = 70,
+        STURDY_INPUT_EVENT_WINDOW_MINIMIZED = 71,
+        STURDY_INPUT_EVENT_WINDOW_RESTORED = 72,
+        STURDY_INPUT_EVENT_WINDOW_MAXIMIZED = 73,
+        STURDY_INPUT_EVENT_WINDOW_SHOWN = 74,
+        STURDY_INPUT_EVENT_WINDOW_HIDDEN = 75,
+        STURDY_INPUT_EVENT_WINDOW_RESIZED = 76,
+        STURDY_INPUT_EVENT_WINDOW_MOVED = 77,
+        STURDY_INPUT_EVENT_WINDOW_CLOSE_REQUESTED = 78,
+        STURDY_INPUT_EVENT_WINDOW_SCALE_CHANGED = 79,
+        STURDY_INPUT_EVENT_WINDOW_FULLSCREEN_CHANGED = 80,
+        STURDY_INPUT_EVENT_POINTER_LOCK_CHANGED = 81,
+    }
+
     public enum SturdyInputKind : int
     {
         STURDY_INPUT_KIND_NONE = 0,
@@ -960,6 +1074,13 @@ namespace Sturdy
     {
         STURDY_INPUT_SOURCE_SDL = 0,
         STURDY_INPUT_SOURCE_GAME_INPUT = 1,
+    }
+
+    /// Whether the hardware or the application made an event.
+    public enum SturdyInputTrust : int
+    {
+        STURDY_INPUT_TRUST_HARDWARE = 0,
+        STURDY_INPUT_TRUST_SYNTHETIC = 1,
     }
 
     /// Why an operation failed.
@@ -1136,6 +1257,14 @@ namespace Sturdy
         STURDY_MOUSE_ORIGIN_PEN = 2,
     }
 
+    public enum SturdyNavDirection : int
+    {
+        STURDY_NAV_UP = 0,
+        STURDY_NAV_DOWN = 1,
+        STURDY_NAV_LEFT = 2,
+        STURDY_NAV_RIGHT = 3,
+    }
+
     public enum SturdyNodeFailurePolicy : int
     {
         STURDY_NODE_FAILURE_FAIL_EXECUTION = 0,
@@ -1288,6 +1417,15 @@ namespace Sturdy
         STURDY_PLUGIN_LOAD = 1,
         STURDY_PLUGIN_UNLOAD = 2,
         STURDY_PLUGIN_REASON_FORCE_32 = 2147483647,
+    }
+
+    public enum SturdyPointerType : int
+    {
+        STURDY_POINTER_MOUSE = 0,
+        STURDY_POINTER_TOUCH = 1,
+        STURDY_POINTER_PEN = 2,
+        STURDY_POINTER_XR_RAY = 3,
+        STURDY_POINTER_VIRTUAL = 4,
     }
 
     public enum SturdyPolygonMode : int
@@ -1895,6 +2033,13 @@ namespace Sturdy
         STURDY_UI_HUE_LONGER = 1,
         STURDY_UI_HUE_INCREASING = 2,
         STURDY_UI_HUE_DECREASING = 3,
+    }
+
+    public enum SturdyUiNavDecision : int
+    {
+        STURDY_UI_NAV_DEFAULT = 0,
+        STURDY_UI_NAV_GOTO = 1,
+        STURDY_UI_NAV_STAY = 2,
     }
 
     public enum SturdyUiRebuildPolicy : int
@@ -4253,6 +4398,100 @@ namespace Sturdy
         public uint axis;
     }
 
+    /// A group of listeners that can be switched on and off together. A `modal` active context silences every context with a lower priority.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyInputContextOptions
+    {
+        public uint struct_size;
+        public int priority;
+        public byte modal;
+        public byte active;
+    }
+
+    /// Identifies the render surface (window) a frame is being produced for.
+    ///
+    /// Opaque and informational in this ABI version: use it to tell surfaces apart across callbacks when an application has multiple windows. It carries no lifetime of its own.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdySurface
+    {
+        public ulong id;
+    }
+
+    /// A device or joint pose in world space.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyInputPose
+    {
+        public fixed float position[3];
+        public fixed float orientation[4];
+        public fixed float linear_velocity[3];
+        public fixed float angular_velocity[3];
+        public byte position_valid;
+        public byte orientation_valid;
+        public byte tracked;
+        public float confidence;
+    }
+
+    /// One input event. Only the fields of its kind mean anything; the rest are zero. Set `struct_size` to `sizeof(SturdyInputEvent)` for events you build.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyInputEvent
+    {
+        public uint struct_size;
+        public SturdyInputEventType type;
+        public SturdyInputTrust trust;
+        public uint flags;
+        public ulong timestamp_ns;
+        public ulong sequence;
+        public SturdySurface surface;
+        public SturdyInputDeviceKind device_kind;
+        public uint device_id;
+        public int key;
+        public int scancode;
+        public uint modifiers;
+        public byte* text;
+        public int composition_cursor;
+        public int composition_selection;
+        public uint pointer_id;
+        public SturdyPointerType pointer_type;
+        public SturdyMouseButton button;
+        public uint buttons;
+        public uint click_count;
+        public float x;
+        public float y;
+        public float delta_x;
+        public float delta_y;
+        public float pressure;
+        public float tilt_x;
+        public float tilt_y;
+        public float twist;
+        public float contact_width;
+        public float contact_height;
+        public float wheel_x;
+        public float wheel_y;
+        public fixed float ray_origin[3];
+        public fixed float ray_direction[3];
+        public float velocity_x;
+        public float velocity_y;
+        public float scale;
+        public float scale_delta;
+        public float rotation;
+        public float rotation_delta;
+        public uint taps;
+        public uint fingers;
+        public uint control;
+        public float value;
+        public float raw_value;
+        public uint hand;
+        public SturdyInputPose pose;
+        public SturdyInputPose* joints;
+        public uint joint_count;
+        public float window_width;
+        public float window_height;
+        public uint custom_kind;
+        public void* payload;
+        public ulong payload_size;
+        public ulong target_owner;
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     public unsafe struct SturdyInputHardware
     {
@@ -4303,6 +4542,24 @@ namespace Sturdy
         public SturdyGamepadFamily family;
     }
 
+    /// What a listener hears and when. A zeroed struct (with `struct_size`) is "everything, in the default phase, forever".
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyInputListenerOptions
+    {
+        public uint struct_size;
+        public int priority;
+        public byte capture_phase;
+        public byte once;
+        public SturdyInputDeviceKind device_kind;
+        public uint device_id;
+        public SturdySurface surface;
+        public byte ignore_hardware;
+        public byte ignore_synthetic;
+        public uint context;
+        public ulong owner;
+        public byte ignore_capture;
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     public unsafe struct SturdyInputMouseInfo
     {
@@ -4315,6 +4572,24 @@ namespace Sturdy
         public byte has_wheel_y;
         public ushort vendor;
         public ushort product;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyInputPointerInfo
+    {
+        public uint struct_size;
+        public uint id;
+        public SturdyPointerType type;
+        public SturdyInputDeviceKind device_kind;
+        public uint device_id;
+        public float x;
+        public float y;
+        public uint buttons;
+        public byte active;
+        public byte primary;
+        public byte inside_window;
+        public float pressure;
+        public ulong capture_owner;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -6012,15 +6287,6 @@ namespace Sturdy
         public int gamepad_index;
     }
 
-    /// Identifies the render surface (window) a frame is being produced for.
-    ///
-    /// Opaque and informational in this ABI version: use it to tell surfaces apart across callbacks when an application has multiple windows. It carries no lifetime of its own.
-    [StructLayout(LayoutKind.Sequential)]
-    public unsafe struct SturdySurface
-    {
-        public ulong id;
-    }
-
     /// Handle to a system registered through `sturdy_ecs_add_system_ex`.
     [StructLayout(LayoutKind.Sequential)]
     public unsafe struct SturdySystem
@@ -6439,6 +6705,25 @@ namespace Sturdy
         public SturdyUiEffect clip_path;
     }
 
+    /// What the fingers did this frame, summed over the events fed in.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyUiGesture
+    {
+        public float pinch_scale_delta;
+        public float pinch_scale;
+        public float rotation_delta;
+        public float pan_delta_x;
+        public float pan_delta_y;
+        public float swipe_velocity_x;
+        public float swipe_velocity_y;
+        public uint taps;
+        public byte long_press;
+        public byte two_finger_tap;
+        public float center_x;
+        public float center_y;
+        public uint fingers;
+    }
+
     /// Describes a gradient for `sturdy_ui_gradient_create`. Initialize with `sturdy_ui_gradient_desc_init`.
     [StructLayout(LayoutKind.Sequential)]
     public unsafe struct SturdyUiGradientDesc
@@ -6597,6 +6882,53 @@ namespace Sturdy
         public float marker_radius;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyUiNavQuery
+    {
+        public SturdyUiNavTarget* targets;
+        public uint target_count;
+        public byte has_current;
+        public uint current;
+        public float from_x;
+        public float from_y;
+        public SturdyNavDirection direction;
+    }
+
+    /// One control on screen, as the UI laid it out: its id hash and box in the UI's pixels.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyUiNavTarget
+    {
+        public uint key;
+        public float x;
+        public float y;
+        public float width;
+        public float height;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyUiNavigation
+    {
+        public ulong token;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyUiNavigationOptions
+    {
+        public uint struct_size;
+        public byte enabled;
+        public byte use_left_stick;
+        public float stick_threshold;
+        public float repeat_delay_seconds;
+        public float repeat_interval_seconds;
+        public float drag_speed;
+        public byte wrap;
+        public float cross_axis_weight;
+        public int listener_priority;
+        public delegate* unmanaged[Cdecl]<SturdyUiNavQuery*, uint*, void*, SturdyUiNavDecision> override_move;
+        public void* user;
+        public delegate* unmanaged[Cdecl]<void*, void> release_user;
+    }
+
     /// How text is drawn.
     [StructLayout(LayoutKind.Sequential)]
     public unsafe struct SturdyUiTextStyle
@@ -6636,6 +6968,34 @@ namespace Sturdy
     {
         public byte hovered;
         public byte clicked;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyUiScrollSettings
+    {
+        public byte click_and_drag_scroll;
+        public byte smooth_scrolling;
+        public float smoothing_rate;
+        public float wheel_multiplier;
+        public byte touch_drag_scroll;
+        public float touch_slop;
+        public float touch_hold_seconds;
+    }
+
+    /// One finger on the screen UI.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyUiTouch
+    {
+        public ulong id;
+        public float x;
+        public float y;
+        public float delta_x;
+        public float delta_y;
+        public float pressure;
+        public byte down;
+        public byte pressed;
+        public byte released;
+        public byte cancelled;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -9378,6 +9738,16 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern void sturdy_input_binding_init(SturdyInputBinding* binding);
 
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_context_create(SturdyEngine engine, byte* name, SturdyInputContextOptions* options, uint* out_context);
+
+        /// Removes the context and its listeners.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_context_destroy(SturdyEngine engine, uint context);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_context_set_active(SturdyEngine engine, uint context, byte active);
+
         /// The modifier state straight from the window system, with no engine: `STURDY_ERROR_NOT_AVAILABLE` until a window provider has started it (the GLFW provider cannot be asked; its key events still carry Caps Lock and Num Lock).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_input_current_modifiers(uint* out_modifiers);
@@ -9407,6 +9777,10 @@ namespace Sturdy
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_input_hardware_query(SturdyInputHardware* out_hardware);
+
+        /// Runs an application-made event: marked synthetic. Mouse, key, text and wheel events also reach the engine's own input (so the built-in UI reacts); the listeners hear them once.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_inject_event(SturdyEngine engine, SturdyInputEvent* @event);
 
         /// Synthetic input. Each call builds a platform-shaped window event and queues it exactly as a real device event, so the ECS input events, `InputState` and the UI see it on the next update. Meant for replay, tests, remote control and scripting. `modifiers` / `buttons` use the engine's modifier and mouse-button bit masks (the same values `SturdyWindowEvent` reports).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -9450,6 +9824,14 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_input_last(SturdyEngine engine, SturdyInputLast* out_last);
 
+        /// Registers a listener for the given event types (`type_count` 0 = every type). `release_user` (may be null) runs when the listener is removed or the engine shuts down. Returns the id to remove it with.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_listener_add(SturdyEngine engine, SturdyInputEventType* types, uint type_count, SturdyInputListenerOptions* options, delegate* unmanaged[Cdecl]<SturdyInputEvent*, void*, byte> listener, void* user, delegate* unmanaged[Cdecl]<void*, void> release_user, ulong* out_listener);
+
+        /// A listener may remove itself or others while it runs.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_listener_remove(SturdyEngine engine, ulong listener);
+
         /// Whether Caps Lock, Num Lock and Scroll Lock are on.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_input_lock_keys(SturdyEngine engine, byte* out_caps_lock, byte* out_num_lock, byte* out_scroll_lock);
@@ -9461,6 +9843,14 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_input_mouse_get(uint index, SturdyInputMouseInfo* out_mouse);
 
+        /// A token for listeners and captures that belong together (a widget, a tool).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_owner_new(SturdyEngine engine, ulong* out_owner);
+
+        /// Removes every listener of the owner and releases its pointer captures.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_owner_remove(SturdyEngine engine, ulong owner);
+
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_input_pen_count(SturdyEngine engine, uint* out_count);
 
@@ -9469,6 +9859,22 @@ namespace Sturdy
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_input_physical_key_name(int scancode, byte* buffer, ulong capacity, ulong* out_length);
+
+        /// `owner` takes `pointer_id`: its events go to that owner alone until it is released, the pointer is released or cancelled, or focus is lost. Fails (`STURDY_ERROR_NOT_AVAILABLE`) for a pointer that is not active (a mouse with no button down).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_pointer_capture(SturdyEngine engine, uint pointer_id, ulong owner);
+
+        /// 0 when the pointer is not captured (or unknown).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_pointer_capture_owner(SturdyEngine engine, uint pointer_id, ulong* out_owner);
+
+        /// `owner` 0 releases whoever holds it. The previous owner gets `POINTER_LOST_CAPTURE`.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_pointer_release(SturdyEngine engine, uint pointer_id, ulong owner);
+
+        /// Runs an event through the listeners with the trust it carries: how a device backend written in another language (a MIDI controller, a custom HID device, an XR runtime) feeds the bus. `payload` and `text` are copied.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_publish(SturdyEngine engine, SturdyInputEvent* @event);
 
         /// The keys held on a GameInput keyboard: reads the hardware directly, so it sees keys while the window is in the background and every key of a gaming keyboard's rollover. `out_count` is how many are down; `keys` takes up to `capacity` of them.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -9492,6 +9898,42 @@ namespace Sturdy
         /// Connects to Steam Input when the Steam client is there and pumps it every tick; `out_available` says whether it is (the game carries on either way). Needs `sturdy_input_set_gamepads_enabled`.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_input_set_steam_input_enabled(SturdyEngine engine, byte enabled, byte* out_available);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_state_controller_axis(SturdyEngine engine, uint controller, uint axis, float* out_value);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_state_controller_button_down(SturdyEngine engine, uint controller, uint button, byte* out_down);
+
+        /// True on the frame the button went down / up.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_state_controller_button_pressed(SturdyEngine engine, uint controller, uint button, byte* out_pressed);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_state_controller_button_released(SturdyEngine engine, uint controller, uint button, byte* out_released);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_state_events_dispatched(SturdyEngine engine, ulong* out_count);
+
+        /// State, as the events left it.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_state_key_down(SturdyEngine engine, int key, byte* out_down);
+
+        /// Who produced the newest event.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_state_last_device(SturdyEngine engine, SturdyInputDeviceKind* out_kind, uint* out_id);
+
+        /// `STURDY_ERROR_NOT_AVAILABLE` for an unknown pointer.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_state_pointer(SturdyEngine engine, uint pointer_id, SturdyInputPointerInfo* out_info);
+
+        /// The ids of the pointers the bus knows (the mouse, each finger on the screen, pens, rays), in ascending order (string-output style: pass null to count).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_state_pointer_ids(SturdyEngine engine, uint* out_ids, uint capacity, uint* out_count);
+
+        /// By physical position (the same key on any layout).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_state_scancode_down(SturdyEngine engine, int scancode, byte* out_down);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_input_touch_count(SturdyEngine engine, uint* out_count);
@@ -12431,6 +12873,12 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_ui_end_element(SturdyEngine engine);
 
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_ui_gesture(SturdyEngine engine, SturdyUiGesture* out_gesture);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_ui_get_scroll_settings(SturdyEngine engine, SturdyUiScrollSettings* out_settings);
+
         /// Builds a gradient with every shape, any number of stops, and per-stop position, color space, easing and midpoint. `options` may be null.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_ui_gradient_create(SturdyUiGradientDesc* desc, SturdyUiEffectOptions* options, SturdyUiEffect* out_effect);
@@ -12483,6 +12931,27 @@ namespace Sturdy
         public static extern SturdyResult sturdy_ui_hovered(SturdyEngine engine, byte* id, byte* out_hovered);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_ui_navigation_activate(SturdyUiNavigation navigation, byte down);
+
+        /// Starts controller navigation of the engine's screen UI (the one `sturdy_ui_*` draws): the D-pad and the left stick move a cursor between controls by where they are on screen, South presses the control under it (and with the stick, drags), East sends Escape. Controls are found by what the UI asked the pointer about each frame. Pass null options for the defaults. Owned: lives until `sturdy_ui_navigation_destroy`.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_ui_navigation_create(SturdyEngine engine, SturdyUiNavigationOptions* options, SturdyUiNavigation* out_navigation);
+
+        /// The control the cursor is on (`out_has_current` false when none).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_ui_navigation_current(SturdyUiNavigation navigation, byte* out_has_current, uint* out_key);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_ui_navigation_destroy(SturdyUiNavigation navigation);
+
+        /// One step; `out_moved` (may be null) says whether the cursor moved.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_ui_navigation_move(SturdyUiNavigation navigation, SturdyNavDirection direction, byte* out_moved);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_ui_navigation_set_enabled(SturdyUiNavigation navigation, byte enabled);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_ui_node_desc_init(SturdyUiNodeDesc* desc);
 
         /// Destroys a node. With `recursive` non-zero everything under it goes too; otherwise its children become roots.
@@ -12512,6 +12981,10 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_ui_pointer_down(SturdyEngine engine, byte* out_down);
 
+        /// The pointer's state: where, whether held, and whether it is a finger or pen rather than a mouse (stays after the finger lifts, until the mouse moves).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_ui_pointer_is_touch(SturdyEngine engine, byte* out_touch);
+
         /// Reads the pointer position in UI coordinates: the same units as element sizes and positions, which are framebuffer pixels divided by the content scale unless `STURDY_UI_SCALE_MODE_RAW_PIXELS` is set.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_ui_pointer_position(SturdyEngine engine, float* out_x, float* out_y);
@@ -12530,6 +13003,9 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_ui_set_scale_mode(SturdyEngine engine, SturdyUiScaleMode mode);
 
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_ui_set_scroll_settings(SturdyEngine engine, SturdyUiScrollSettings* settings);
+
         /// Draws text inside the current element.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_ui_text(SturdyEngine engine, byte* text, SturdyUiTextStyle* style);
@@ -12537,6 +13013,13 @@ namespace Sturdy
         /// Fills a text style with defaults: font 0, 16px, opaque white.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_ui_text_style_init(SturdyUiTextStyle* style);
+
+        /// The number of fingers the UI knows about this frame (the ones down, and the ones that lifted this frame).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_ui_touch_count(SturdyEngine engine, uint* out_count);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_ui_touch_get(SturdyEngine engine, uint index, SturdyUiTouch* out_touch);
 
         /// Types committed text (UTF-8) into the tree's focused field.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]

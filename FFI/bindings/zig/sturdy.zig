@@ -8,7 +8,7 @@
 const std = @import("std");
 
 pub const ABI_VERSION_MAJOR: u32 = 0;
-pub const ABI_VERSION_MINOR: u32 = 58;
+pub const ABI_VERSION_MINOR: u32 = 60;
 
 /// The all-zero value of a C struct: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
 pub fn zero(comptime T: type) T {
@@ -770,6 +770,114 @@ pub const STURDY_INPUT_CONTROL_RAW_AXIS: SturdyInputControlKind = 4;
 pub const STURDY_INPUT_CONTROL_RAW_HAT: SturdyInputControlKind = 5;
 pub const STURDY_INPUT_CONTROL_TOUCHPAD_AXIS: SturdyInputControlKind = 6;
 
+pub const SturdyInputDeviceKind = i32;
+pub const STURDY_INPUT_DEVICE_UNKNOWN: SturdyInputDeviceKind = 0;
+pub const STURDY_INPUT_DEVICE_KEYBOARD: SturdyInputDeviceKind = 1;
+pub const STURDY_INPUT_DEVICE_MOUSE: SturdyInputDeviceKind = 2;
+pub const STURDY_INPUT_DEVICE_TOUCH: SturdyInputDeviceKind = 3;
+pub const STURDY_INPUT_DEVICE_PEN: SturdyInputDeviceKind = 4;
+pub const STURDY_INPUT_DEVICE_GAMEPAD: SturdyInputDeviceKind = 5;
+pub const STURDY_INPUT_DEVICE_JOYSTICK: SturdyInputDeviceKind = 6;
+pub const STURDY_INPUT_DEVICE_XR_CONTROLLER: SturdyInputDeviceKind = 7;
+pub const STURDY_INPUT_DEVICE_XR_HAND: SturdyInputDeviceKind = 8;
+pub const STURDY_INPUT_DEVICE_XR_HEADSET: SturdyInputDeviceKind = 9;
+pub const STURDY_INPUT_DEVICE_MIDI: SturdyInputDeviceKind = 10;
+pub const STURDY_INPUT_DEVICE_HID: SturdyInputDeviceKind = 11;
+pub const STURDY_INPUT_DEVICE_VIRTUAL: SturdyInputDeviceKind = 12;
+
+/// `SturdyInputEvent::flags`.
+pub const SturdyInputEventFlags = i32;
+pub const STURDY_INPUT_FLAG_CANCELLED: SturdyInputEventFlags = 0;
+pub const STURDY_INPUT_FLAG_REPEAT: SturdyInputEventFlags = 1;
+pub const STURDY_INPUT_FLAG_DERIVED: SturdyInputEventFlags = 2;
+pub const STURDY_INPUT_FLAG_PRIMARY: SturdyInputEventFlags = 3;
+pub const STURDY_INPUT_FLAG_HAS_RAY: SturdyInputEventFlags = 4;
+
+/// What an event is. The numbering is the engine's; new kinds are appended.
+pub const SturdyInputEventType = i32;
+pub const STURDY_INPUT_EVENT_KEY_DOWN: SturdyInputEventType = 0;
+pub const STURDY_INPUT_EVENT_KEY_UP: SturdyInputEventType = 1;
+pub const STURDY_INPUT_EVENT_KEY_REPEAT: SturdyInputEventType = 2;
+pub const STURDY_INPUT_EVENT_TEXT_INPUT: SturdyInputEventType = 3;
+pub const STURDY_INPUT_EVENT_COMPOSITION_START: SturdyInputEventType = 4;
+pub const STURDY_INPUT_EVENT_COMPOSITION_UPDATE: SturdyInputEventType = 5;
+pub const STURDY_INPUT_EVENT_COMPOSITION_END: SturdyInputEventType = 6;
+pub const STURDY_INPUT_EVENT_FOCUS_IN: SturdyInputEventType = 7;
+pub const STURDY_INPUT_EVENT_FOCUS_OUT: SturdyInputEventType = 8;
+pub const STURDY_INPUT_EVENT_MOUSE_MOVE: SturdyInputEventType = 9;
+pub const STURDY_INPUT_EVENT_MOUSE_DOWN: SturdyInputEventType = 10;
+pub const STURDY_INPUT_EVENT_MOUSE_UP: SturdyInputEventType = 11;
+pub const STURDY_INPUT_EVENT_MOUSE_CLICK: SturdyInputEventType = 12;
+pub const STURDY_INPUT_EVENT_MOUSE_DOUBLE_CLICK: SturdyInputEventType = 13;
+pub const STURDY_INPUT_EVENT_MOUSE_ENTER: SturdyInputEventType = 14;
+pub const STURDY_INPUT_EVENT_MOUSE_LEAVE: SturdyInputEventType = 15;
+pub const STURDY_INPUT_EVENT_MOUSE_OVER: SturdyInputEventType = 16;
+pub const STURDY_INPUT_EVENT_MOUSE_OUT: SturdyInputEventType = 17;
+pub const STURDY_INPUT_EVENT_WHEEL: SturdyInputEventType = 18;
+pub const STURDY_INPUT_EVENT_CONTEXT_MENU: SturdyInputEventType = 19;
+pub const STURDY_INPUT_EVENT_POINTER_DOWN: SturdyInputEventType = 20;
+pub const STURDY_INPUT_EVENT_POINTER_UP: SturdyInputEventType = 21;
+pub const STURDY_INPUT_EVENT_POINTER_MOVE: SturdyInputEventType = 22;
+pub const STURDY_INPUT_EVENT_POINTER_ENTER: SturdyInputEventType = 23;
+pub const STURDY_INPUT_EVENT_POINTER_LEAVE: SturdyInputEventType = 24;
+pub const STURDY_INPUT_EVENT_POINTER_OVER: SturdyInputEventType = 25;
+pub const STURDY_INPUT_EVENT_POINTER_OUT: SturdyInputEventType = 26;
+pub const STURDY_INPUT_EVENT_POINTER_CANCEL: SturdyInputEventType = 27;
+pub const STURDY_INPUT_EVENT_POINTER_GOT_CAPTURE: SturdyInputEventType = 28;
+pub const STURDY_INPUT_EVENT_POINTER_LOST_CAPTURE: SturdyInputEventType = 29;
+pub const STURDY_INPUT_EVENT_TOUCH_START: SturdyInputEventType = 30;
+pub const STURDY_INPUT_EVENT_TOUCH_MOVE: SturdyInputEventType = 31;
+pub const STURDY_INPUT_EVENT_TOUCH_END: SturdyInputEventType = 32;
+pub const STURDY_INPUT_EVENT_TOUCH_CANCEL: SturdyInputEventType = 33;
+pub const STURDY_INPUT_EVENT_GESTURE_TAP: SturdyInputEventType = 34;
+pub const STURDY_INPUT_EVENT_GESTURE_LONG_PRESS: SturdyInputEventType = 35;
+pub const STURDY_INPUT_EVENT_GESTURE_PAN_BEGIN: SturdyInputEventType = 36;
+pub const STURDY_INPUT_EVENT_GESTURE_PAN: SturdyInputEventType = 37;
+pub const STURDY_INPUT_EVENT_GESTURE_PAN_END: SturdyInputEventType = 38;
+pub const STURDY_INPUT_EVENT_GESTURE_SWIPE: SturdyInputEventType = 39;
+pub const STURDY_INPUT_EVENT_GESTURE_PINCH: SturdyInputEventType = 40;
+pub const STURDY_INPUT_EVENT_GESTURE_ROTATE: SturdyInputEventType = 41;
+pub const STURDY_INPUT_EVENT_GESTURE_TWO_FINGER_TAP: SturdyInputEventType = 42;
+pub const STURDY_INPUT_EVENT_CONTROLLER_CONNECTED: SturdyInputEventType = 43;
+pub const STURDY_INPUT_EVENT_CONTROLLER_DISCONNECTED: SturdyInputEventType = 44;
+pub const STURDY_INPUT_EVENT_CONTROLLER_BUTTON_DOWN: SturdyInputEventType = 45;
+pub const STURDY_INPUT_EVENT_CONTROLLER_BUTTON_UP: SturdyInputEventType = 46;
+pub const STURDY_INPUT_EVENT_CONTROLLER_BUTTON_HELD: SturdyInputEventType = 47;
+pub const STURDY_INPUT_EVENT_CONTROLLER_BUTTON_REPEAT: SturdyInputEventType = 48;
+pub const STURDY_INPUT_EVENT_CONTROLLER_AXIS: SturdyInputEventType = 49;
+pub const STURDY_INPUT_EVENT_XR_DEVICE_CONNECTED: SturdyInputEventType = 50;
+pub const STURDY_INPUT_EVENT_XR_DEVICE_DISCONNECTED: SturdyInputEventType = 51;
+pub const STURDY_INPUT_EVENT_XR_BUTTON_DOWN: SturdyInputEventType = 52;
+pub const STURDY_INPUT_EVENT_XR_BUTTON_UP: SturdyInputEventType = 53;
+pub const STURDY_INPUT_EVENT_XR_AXIS: SturdyInputEventType = 54;
+pub const STURDY_INPUT_EVENT_XR_POSE: SturdyInputEventType = 55;
+pub const STURDY_INPUT_EVENT_XR_HAND_JOINTS: SturdyInputEventType = 56;
+pub const STURDY_INPUT_EVENT_XR_HAND_GESTURE: SturdyInputEventType = 57;
+pub const STURDY_INPUT_EVENT_XR_TRACKING_LOST: SturdyInputEventType = 58;
+pub const STURDY_INPUT_EVENT_XR_TRACKING_RECOVERED: SturdyInputEventType = 59;
+pub const STURDY_INPUT_EVENT_DEVICE_ADDED: SturdyInputEventType = 60;
+pub const STURDY_INPUT_EVENT_DEVICE_REMOVED: SturdyInputEventType = 61;
+pub const STURDY_INPUT_EVENT_DEVICE_RAW: SturdyInputEventType = 62;
+pub const STURDY_INPUT_EVENT_CUSTOM: SturdyInputEventType = 63;
+pub const STURDY_INPUT_EVENT_DRAG_ENTER: SturdyInputEventType = 64;
+pub const STURDY_INPUT_EVENT_DRAG_OVER: SturdyInputEventType = 65;
+pub const STURDY_INPUT_EVENT_DROP: SturdyInputEventType = 66;
+pub const STURDY_INPUT_EVENT_DRAG_LEAVE: SturdyInputEventType = 67;
+pub const STURDY_INPUT_EVENT_CLIPBOARD_CHANGED: SturdyInputEventType = 68;
+pub const STURDY_INPUT_EVENT_WINDOW_FOCUS_GAINED: SturdyInputEventType = 69;
+pub const STURDY_INPUT_EVENT_WINDOW_FOCUS_LOST: SturdyInputEventType = 70;
+pub const STURDY_INPUT_EVENT_WINDOW_MINIMIZED: SturdyInputEventType = 71;
+pub const STURDY_INPUT_EVENT_WINDOW_RESTORED: SturdyInputEventType = 72;
+pub const STURDY_INPUT_EVENT_WINDOW_MAXIMIZED: SturdyInputEventType = 73;
+pub const STURDY_INPUT_EVENT_WINDOW_SHOWN: SturdyInputEventType = 74;
+pub const STURDY_INPUT_EVENT_WINDOW_HIDDEN: SturdyInputEventType = 75;
+pub const STURDY_INPUT_EVENT_WINDOW_RESIZED: SturdyInputEventType = 76;
+pub const STURDY_INPUT_EVENT_WINDOW_MOVED: SturdyInputEventType = 77;
+pub const STURDY_INPUT_EVENT_WINDOW_CLOSE_REQUESTED: SturdyInputEventType = 78;
+pub const STURDY_INPUT_EVENT_WINDOW_SCALE_CHANGED: SturdyInputEventType = 79;
+pub const STURDY_INPUT_EVENT_WINDOW_FULLSCREEN_CHANGED: SturdyInputEventType = 80;
+pub const STURDY_INPUT_EVENT_POINTER_LOCK_CHANGED: SturdyInputEventType = 81;
+
 pub const SturdyInputKind = i32;
 pub const STURDY_INPUT_KIND_NONE: SturdyInputKind = 0;
 pub const STURDY_INPUT_KIND_KEYBOARD: SturdyInputKind = 1;
@@ -789,6 +897,11 @@ pub const STURDY_INPUT_SCHEME_MIXED: SturdyInputScheme = 4;
 pub const SturdyInputSource = i32;
 pub const STURDY_INPUT_SOURCE_SDL: SturdyInputSource = 0;
 pub const STURDY_INPUT_SOURCE_GAME_INPUT: SturdyInputSource = 1;
+
+/// Whether the hardware or the application made an event.
+pub const SturdyInputTrust = i32;
+pub const STURDY_INPUT_TRUST_HARDWARE: SturdyInputTrust = 0;
+pub const STURDY_INPUT_TRUST_SYNTHETIC: SturdyInputTrust = 1;
 
 /// Why an operation failed.
 pub const SturdyIoError = i32;
@@ -930,6 +1043,12 @@ pub const STURDY_MOUSE_ORIGIN_HARDWARE: SturdyMouseOrigin = 0;
 pub const STURDY_MOUSE_ORIGIN_TOUCH: SturdyMouseOrigin = 1;
 pub const STURDY_MOUSE_ORIGIN_PEN: SturdyMouseOrigin = 2;
 
+pub const SturdyNavDirection = i32;
+pub const STURDY_NAV_UP: SturdyNavDirection = 0;
+pub const STURDY_NAV_DOWN: SturdyNavDirection = 1;
+pub const STURDY_NAV_LEFT: SturdyNavDirection = 2;
+pub const STURDY_NAV_RIGHT: SturdyNavDirection = 3;
+
 pub const SturdyNodeFailurePolicy = i32;
 pub const STURDY_NODE_FAILURE_FAIL_EXECUTION: SturdyNodeFailurePolicy = 0;
 pub const STURDY_NODE_FAILURE_SKIP_NODE: SturdyNodeFailurePolicy = 1;
@@ -1049,6 +1168,13 @@ pub const SturdyPluginReason = i32;
 pub const STURDY_PLUGIN_LOAD: SturdyPluginReason = 1;
 pub const STURDY_PLUGIN_UNLOAD: SturdyPluginReason = 2;
 pub const STURDY_PLUGIN_REASON_FORCE_32: SturdyPluginReason = 2147483647;
+
+pub const SturdyPointerType = i32;
+pub const STURDY_POINTER_MOUSE: SturdyPointerType = 0;
+pub const STURDY_POINTER_TOUCH: SturdyPointerType = 1;
+pub const STURDY_POINTER_PEN: SturdyPointerType = 2;
+pub const STURDY_POINTER_XR_RAY: SturdyPointerType = 3;
+pub const STURDY_POINTER_VIRTUAL: SturdyPointerType = 4;
 
 pub const SturdyPolygonMode = i32;
 pub const STURDY_POLYGON_MODE_FILL: SturdyPolygonMode = 0;
@@ -1539,6 +1665,11 @@ pub const STURDY_UI_HUE_LONGER: SturdyUiHueMethod = 1;
 pub const STURDY_UI_HUE_INCREASING: SturdyUiHueMethod = 2;
 pub const STURDY_UI_HUE_DECREASING: SturdyUiHueMethod = 3;
 
+pub const SturdyUiNavDecision = i32;
+pub const STURDY_UI_NAV_DEFAULT: SturdyUiNavDecision = 0;
+pub const STURDY_UI_NAV_GOTO: SturdyUiNavDecision = 1;
+pub const STURDY_UI_NAV_STAY: SturdyUiNavDecision = 2;
+
 pub const SturdyUiRebuildPolicy = i32;
 pub const STURDY_UI_REBUILD_EVERY_UPDATE: SturdyUiRebuildPolicy = 0;
 pub const STURDY_UI_REBUILD_ON_DIRTY: SturdyUiRebuildPolicy = 1;
@@ -1817,6 +1948,9 @@ pub const SturdyFileDialogCallback = ?*const fn (?*anyopaque, [*c]const [*c]cons
 /// Called for every request, on a handler thread (not the network thread). Call `sturdy_http_respond` exactly once with `responder`, now or later from any thread. A request that is never answered holds its connection until the client gives up.
 pub const SturdyHttpHandlerFn = ?*const fn (?*anyopaque, [*c]const SturdyHttpRequest, SturdyHttpResponder) callconv(.c) void;
 
+/// A listener. Return `STURDY_TRUE` to consume the event.
+pub const SturdyInputListenerFn = ?*const fn ([*c]const SturdyInputEvent, ?*anyopaque) callconv(.c) u8;
+
 /// Invoked once per log message after registration via `sturdy_log_add_sink`.
 pub const SturdyLogCallback = ?*const fn (i32, [*c]const u8, u64, ?*anyopaque) callconv(.c) void;
 
@@ -1930,6 +2064,9 @@ pub const SturdyTaskWorkFn = ?*const fn (?*anyopaque, SturdyAsyncObject, [*c]Stu
 
 /// Called on the main thread when a tray menu entry is clicked; `id` is the entry's `id`.
 pub const SturdyTrayCallback = ?*const fn (?*anyopaque, u32) callconv(.c) void;
+
+/// An application's rule for where a push goes; asked before the default.
+pub const SturdyUiNavOverrideFn = ?*const fn ([*c]const SturdyUiNavQuery, [*c]u32, ?*anyopaque) callconv(.c) i32;
 
 pub const SturdyUiTreeBuilder = ?*const fn (SturdyEngine, [*c]SturdyUiTreeFrame, ?*anyopaque) callconv(.c) void;
 
@@ -5639,6 +5776,187 @@ comptime {
     if (@offsetOf(SturdyInputBinding, "axis") != 44) @compileError("SturdyInputBinding.axis: offset differs from the C header");
 }
 
+/// A group of listeners that can be switched on and off together. A `modal` active context silences every context with a lower priority.
+pub const SturdyInputContextOptions = extern struct {
+    struct_size: u32,
+    priority: i32,
+    modal: u8,
+    active: u8,
+};
+comptime {
+    if (@sizeOf(SturdyInputContextOptions) != 12 or @alignOf(SturdyInputContextOptions) != 4) @compileError("SturdyInputContextOptions: layout differs from the C header");
+    if (@offsetOf(SturdyInputContextOptions, "struct_size") != 0) @compileError("SturdyInputContextOptions.struct_size: offset differs from the C header");
+    if (@offsetOf(SturdyInputContextOptions, "priority") != 4) @compileError("SturdyInputContextOptions.priority: offset differs from the C header");
+    if (@offsetOf(SturdyInputContextOptions, "modal") != 8) @compileError("SturdyInputContextOptions.modal: offset differs from the C header");
+    if (@offsetOf(SturdyInputContextOptions, "active") != 9) @compileError("SturdyInputContextOptions.active: offset differs from the C header");
+}
+
+/// Identifies the render surface (window) a frame is being produced for.
+///
+/// Opaque and informational in this ABI version: use it to tell surfaces apart across callbacks when an application has multiple windows. It carries no lifetime of its own.
+pub const SturdySurface = extern struct {
+    id: u64,
+};
+comptime {
+    if (@sizeOf(SturdySurface) != 8 or @alignOf(SturdySurface) != 8) @compileError("SturdySurface: layout differs from the C header");
+    if (@offsetOf(SturdySurface, "id") != 0) @compileError("SturdySurface.id: offset differs from the C header");
+}
+
+/// A device or joint pose in world space.
+pub const SturdyInputPose = extern struct {
+    position: [3]f32,
+    /// x, y, z, w.
+    orientation: [4]f32,
+    linear_velocity: [3]f32,
+    angular_velocity: [3]f32,
+    position_valid: u8,
+    orientation_valid: u8,
+    tracked: u8,
+    /// 0 to 1.
+    confidence: f32,
+};
+comptime {
+    if (@sizeOf(SturdyInputPose) != 60 or @alignOf(SturdyInputPose) != 4) @compileError("SturdyInputPose: layout differs from the C header");
+    if (@offsetOf(SturdyInputPose, "position") != 0) @compileError("SturdyInputPose.position: offset differs from the C header");
+    if (@offsetOf(SturdyInputPose, "orientation") != 12) @compileError("SturdyInputPose.orientation: offset differs from the C header");
+    if (@offsetOf(SturdyInputPose, "linear_velocity") != 28) @compileError("SturdyInputPose.linear_velocity: offset differs from the C header");
+    if (@offsetOf(SturdyInputPose, "angular_velocity") != 40) @compileError("SturdyInputPose.angular_velocity: offset differs from the C header");
+    if (@offsetOf(SturdyInputPose, "position_valid") != 52) @compileError("SturdyInputPose.position_valid: offset differs from the C header");
+    if (@offsetOf(SturdyInputPose, "orientation_valid") != 53) @compileError("SturdyInputPose.orientation_valid: offset differs from the C header");
+    if (@offsetOf(SturdyInputPose, "tracked") != 54) @compileError("SturdyInputPose.tracked: offset differs from the C header");
+    if (@offsetOf(SturdyInputPose, "confidence") != 56) @compileError("SturdyInputPose.confidence: offset differs from the C header");
+}
+
+/// One input event. Only the fields of its kind mean anything; the rest are zero. Set `struct_size` to `sizeof(SturdyInputEvent)` for events you build.
+pub const SturdyInputEvent = extern struct {
+    struct_size: u32,
+    @"type": i32,
+    trust: i32,
+    /// `SturdyInputEventFlags`.
+    flags: u32,
+    /// Nanoseconds on the steady clock; 0 on an event you build is replaced with the time of dispatch.
+    timestamp_ns: u64,
+    /// Dispatch order, assigned by the engine.
+    sequence: u64,
+    surface: SturdySurface,
+    device_kind: i32,
+    device_id: u32,
+    /// Keyboard: the layout's key (the engine's key code), the physical position, and the modifier mask.
+    key: i32,
+    scancode: i32,
+    modifiers: u32,
+    /// Text input and composition (UTF-8); null otherwise.
+    text: [*c]const u8,
+    composition_cursor: i32,
+    composition_selection: i32,
+    /// Pointer, mouse, touch: window coordinates (logical pixels), motion since the last event, the button that changed and the mask held after it.
+    pointer_id: u32,
+    pointer_type: i32,
+    button: i32,
+    buttons: u32,
+    click_count: u32,
+    x: f32,
+    y: f32,
+    delta_x: f32,
+    delta_y: f32,
+    pressure: f32,
+    tilt_x: f32,
+    tilt_y: f32,
+    twist: f32,
+    contact_width: f32,
+    contact_height: f32,
+    /// `WHEEL`: lines (x right, y up).
+    wheel_x: f32,
+    wheel_y: f32,
+    ray_origin: [3]f32,
+    ray_direction: [3]f32,
+    /// Gestures: speed in pixels/s, pinch scale (now over start) and its change, twist since the start (radians, clockwise) and its change, consecutive taps, fingers.
+    velocity_x: f32,
+    velocity_y: f32,
+    scale: f32,
+    scale_delta: f32,
+    rotation: f32,
+    rotation_delta: f32,
+    taps: u32,
+    fingers: u32,
+    /// Controllers and XR: the button/axis index, its value (dead-zoned for sticks) and as read, and for XR which hand (0 left, 1 right, 2 neither).
+    control: u32,
+    value: f32,
+    raw_value: f32,
+    hand: u32,
+    pose: SturdyInputPose,
+    /// `XR_HAND_JOINTS`: the joints (26 in OpenXR order) and their count.
+    joints: [*c]const SturdyInputPose,
+    joint_count: u32,
+    /// Window events: the new size.
+    window_width: f32,
+    window_height: f32,
+    /// Custom and raw events: an application number and bytes (copied when you dispatch or inject).
+    custom_kind: u32,
+    payload: ?*const anyopaque,
+    payload_size: u64,
+    /// When nonzero, only listeners of this owner receive the event (capture notices).
+    target_owner: u64,
+};
+comptime {
+    if (@sizeOf(SturdyInputEvent) != 328 or @alignOf(SturdyInputEvent) != 8) @compileError("SturdyInputEvent: layout differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "struct_size") != 0) @compileError("SturdyInputEvent.struct_size: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "type") != 4) @compileError("SturdyInputEvent.type: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "trust") != 8) @compileError("SturdyInputEvent.trust: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "flags") != 12) @compileError("SturdyInputEvent.flags: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "timestamp_ns") != 16) @compileError("SturdyInputEvent.timestamp_ns: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "sequence") != 24) @compileError("SturdyInputEvent.sequence: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "surface") != 32) @compileError("SturdyInputEvent.surface: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "device_kind") != 40) @compileError("SturdyInputEvent.device_kind: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "device_id") != 44) @compileError("SturdyInputEvent.device_id: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "key") != 48) @compileError("SturdyInputEvent.key: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "scancode") != 52) @compileError("SturdyInputEvent.scancode: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "modifiers") != 56) @compileError("SturdyInputEvent.modifiers: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "text") != 64) @compileError("SturdyInputEvent.text: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "composition_cursor") != 72) @compileError("SturdyInputEvent.composition_cursor: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "composition_selection") != 76) @compileError("SturdyInputEvent.composition_selection: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "pointer_id") != 80) @compileError("SturdyInputEvent.pointer_id: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "pointer_type") != 84) @compileError("SturdyInputEvent.pointer_type: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "button") != 88) @compileError("SturdyInputEvent.button: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "buttons") != 92) @compileError("SturdyInputEvent.buttons: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "click_count") != 96) @compileError("SturdyInputEvent.click_count: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "x") != 100) @compileError("SturdyInputEvent.x: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "y") != 104) @compileError("SturdyInputEvent.y: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "delta_x") != 108) @compileError("SturdyInputEvent.delta_x: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "delta_y") != 112) @compileError("SturdyInputEvent.delta_y: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "pressure") != 116) @compileError("SturdyInputEvent.pressure: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "tilt_x") != 120) @compileError("SturdyInputEvent.tilt_x: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "tilt_y") != 124) @compileError("SturdyInputEvent.tilt_y: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "twist") != 128) @compileError("SturdyInputEvent.twist: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "contact_width") != 132) @compileError("SturdyInputEvent.contact_width: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "contact_height") != 136) @compileError("SturdyInputEvent.contact_height: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "wheel_x") != 140) @compileError("SturdyInputEvent.wheel_x: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "wheel_y") != 144) @compileError("SturdyInputEvent.wheel_y: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "ray_origin") != 148) @compileError("SturdyInputEvent.ray_origin: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "ray_direction") != 160) @compileError("SturdyInputEvent.ray_direction: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "velocity_x") != 172) @compileError("SturdyInputEvent.velocity_x: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "velocity_y") != 176) @compileError("SturdyInputEvent.velocity_y: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "scale") != 180) @compileError("SturdyInputEvent.scale: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "scale_delta") != 184) @compileError("SturdyInputEvent.scale_delta: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "rotation") != 188) @compileError("SturdyInputEvent.rotation: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "rotation_delta") != 192) @compileError("SturdyInputEvent.rotation_delta: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "taps") != 196) @compileError("SturdyInputEvent.taps: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "fingers") != 200) @compileError("SturdyInputEvent.fingers: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "control") != 204) @compileError("SturdyInputEvent.control: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "value") != 208) @compileError("SturdyInputEvent.value: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "raw_value") != 212) @compileError("SturdyInputEvent.raw_value: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "hand") != 216) @compileError("SturdyInputEvent.hand: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "pose") != 220) @compileError("SturdyInputEvent.pose: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "joints") != 280) @compileError("SturdyInputEvent.joints: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "joint_count") != 288) @compileError("SturdyInputEvent.joint_count: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "window_width") != 292) @compileError("SturdyInputEvent.window_width: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "window_height") != 296) @compileError("SturdyInputEvent.window_height: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "custom_kind") != 300) @compileError("SturdyInputEvent.custom_kind: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "payload") != 304) @compileError("SturdyInputEvent.payload: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "payload_size") != 312) @compileError("SturdyInputEvent.payload_size: offset differs from the C header");
+    if (@offsetOf(SturdyInputEvent, "target_owner") != 320) @compileError("SturdyInputEvent.target_owner: offset differs from the C header");
+}
+
 pub const SturdyInputHardware = extern struct {
     /// Set to `sizeof(SturdyInputHardware)` before the call.
     struct_size: u32,
@@ -5739,6 +6057,46 @@ comptime {
     if (@offsetOf(SturdyInputLast, "family") != 52) @compileError("SturdyInputLast.family: offset differs from the C header");
 }
 
+/// What a listener hears and when. A zeroed struct (with `struct_size`) is "everything, in the default phase, forever".
+pub const SturdyInputListenerOptions = extern struct {
+    struct_size: u32,
+    /// Higher runs first within a phase.
+    priority: i32,
+    /// `STURDY_TRUE`: runs before the ordinary (bubble) listeners.
+    capture_phase: u8,
+    /// Removed after its first call.
+    once: u8,
+    /// Only this kind of device (`STURDY_INPUT_DEVICE_UNKNOWN` = any) and, when nonzero, this device id.
+    device_kind: i32,
+    device_id: u32,
+    /// Only this surface, when `surface.id` is nonzero.
+    surface: SturdySurface,
+    /// Skip hardware input / skip application-made input.
+    ignore_hardware: u8,
+    ignore_synthetic: u8,
+    /// A context from `sturdy_input_context_create` (0 = none): the listener runs only while it is active.
+    context: u32,
+    /// An owner from `sturdy_input_owner_new` (0 = none): captured pointers' events go to the capturing owner's listeners only.
+    owner: u64,
+    /// An observer that wants captured pointers' events too.
+    ignore_capture: u8,
+};
+comptime {
+    if (@sizeOf(SturdyInputListenerOptions) != 56 or @alignOf(SturdyInputListenerOptions) != 8) @compileError("SturdyInputListenerOptions: layout differs from the C header");
+    if (@offsetOf(SturdyInputListenerOptions, "struct_size") != 0) @compileError("SturdyInputListenerOptions.struct_size: offset differs from the C header");
+    if (@offsetOf(SturdyInputListenerOptions, "priority") != 4) @compileError("SturdyInputListenerOptions.priority: offset differs from the C header");
+    if (@offsetOf(SturdyInputListenerOptions, "capture_phase") != 8) @compileError("SturdyInputListenerOptions.capture_phase: offset differs from the C header");
+    if (@offsetOf(SturdyInputListenerOptions, "once") != 9) @compileError("SturdyInputListenerOptions.once: offset differs from the C header");
+    if (@offsetOf(SturdyInputListenerOptions, "device_kind") != 12) @compileError("SturdyInputListenerOptions.device_kind: offset differs from the C header");
+    if (@offsetOf(SturdyInputListenerOptions, "device_id") != 16) @compileError("SturdyInputListenerOptions.device_id: offset differs from the C header");
+    if (@offsetOf(SturdyInputListenerOptions, "surface") != 24) @compileError("SturdyInputListenerOptions.surface: offset differs from the C header");
+    if (@offsetOf(SturdyInputListenerOptions, "ignore_hardware") != 32) @compileError("SturdyInputListenerOptions.ignore_hardware: offset differs from the C header");
+    if (@offsetOf(SturdyInputListenerOptions, "ignore_synthetic") != 33) @compileError("SturdyInputListenerOptions.ignore_synthetic: offset differs from the C header");
+    if (@offsetOf(SturdyInputListenerOptions, "context") != 36) @compileError("SturdyInputListenerOptions.context: offset differs from the C header");
+    if (@offsetOf(SturdyInputListenerOptions, "owner") != 40) @compileError("SturdyInputListenerOptions.owner: offset differs from the C header");
+    if (@offsetOf(SturdyInputListenerOptions, "ignore_capture") != 48) @compileError("SturdyInputListenerOptions.ignore_capture: offset differs from the C header");
+}
+
 pub const SturdyInputMouseInfo = extern struct {
     id: u32,
     name: [128]u8,
@@ -5762,6 +6120,40 @@ comptime {
     if (@offsetOf(SturdyInputMouseInfo, "has_wheel_y") != 145) @compileError("SturdyInputMouseInfo.has_wheel_y: offset differs from the C header");
     if (@offsetOf(SturdyInputMouseInfo, "vendor") != 146) @compileError("SturdyInputMouseInfo.vendor: offset differs from the C header");
     if (@offsetOf(SturdyInputMouseInfo, "product") != 148) @compileError("SturdyInputMouseInfo.product: offset differs from the C header");
+}
+
+pub const SturdyInputPointerInfo = extern struct {
+    struct_size: u32,
+    id: u32,
+    @"type": i32,
+    device_kind: i32,
+    device_id: u32,
+    x: f32,
+    y: f32,
+    buttons: u32,
+    /// A button, finger or pen tip is down.
+    active: u8,
+    primary: u8,
+    inside_window: u8,
+    pressure: f32,
+    /// 0 when not captured.
+    capture_owner: u64,
+};
+comptime {
+    if (@sizeOf(SturdyInputPointerInfo) != 48 or @alignOf(SturdyInputPointerInfo) != 8) @compileError("SturdyInputPointerInfo: layout differs from the C header");
+    if (@offsetOf(SturdyInputPointerInfo, "struct_size") != 0) @compileError("SturdyInputPointerInfo.struct_size: offset differs from the C header");
+    if (@offsetOf(SturdyInputPointerInfo, "id") != 4) @compileError("SturdyInputPointerInfo.id: offset differs from the C header");
+    if (@offsetOf(SturdyInputPointerInfo, "type") != 8) @compileError("SturdyInputPointerInfo.type: offset differs from the C header");
+    if (@offsetOf(SturdyInputPointerInfo, "device_kind") != 12) @compileError("SturdyInputPointerInfo.device_kind: offset differs from the C header");
+    if (@offsetOf(SturdyInputPointerInfo, "device_id") != 16) @compileError("SturdyInputPointerInfo.device_id: offset differs from the C header");
+    if (@offsetOf(SturdyInputPointerInfo, "x") != 20) @compileError("SturdyInputPointerInfo.x: offset differs from the C header");
+    if (@offsetOf(SturdyInputPointerInfo, "y") != 24) @compileError("SturdyInputPointerInfo.y: offset differs from the C header");
+    if (@offsetOf(SturdyInputPointerInfo, "buttons") != 28) @compileError("SturdyInputPointerInfo.buttons: offset differs from the C header");
+    if (@offsetOf(SturdyInputPointerInfo, "active") != 32) @compileError("SturdyInputPointerInfo.active: offset differs from the C header");
+    if (@offsetOf(SturdyInputPointerInfo, "primary") != 33) @compileError("SturdyInputPointerInfo.primary: offset differs from the C header");
+    if (@offsetOf(SturdyInputPointerInfo, "inside_window") != 34) @compileError("SturdyInputPointerInfo.inside_window: offset differs from the C header");
+    if (@offsetOf(SturdyInputPointerInfo, "pressure") != 36) @compileError("SturdyInputPointerInfo.pressure: offset differs from the C header");
+    if (@offsetOf(SturdyInputPointerInfo, "capture_owner") != 40) @compileError("SturdyInputPointerInfo.capture_owner: offset differs from the C header");
 }
 
 pub const SturdyInputTouchDeviceInfo = extern struct {
@@ -8786,17 +9178,6 @@ comptime {
     if (@offsetOf(SturdySteamController, "gamepad_index") != 12) @compileError("SturdySteamController.gamepad_index: offset differs from the C header");
 }
 
-/// Identifies the render surface (window) a frame is being produced for.
-///
-/// Opaque and informational in this ABI version: use it to tell surfaces apart across callbacks when an application has multiple windows. It carries no lifetime of its own.
-pub const SturdySurface = extern struct {
-    id: u64,
-};
-comptime {
-    if (@sizeOf(SturdySurface) != 8 or @alignOf(SturdySurface) != 8) @compileError("SturdySurface: layout differs from the C header");
-    if (@offsetOf(SturdySurface, "id") != 0) @compileError("SturdySurface.id: offset differs from the C header");
-}
-
 /// Handle to a system registered through `sturdy_ecs_add_system_ex`.
 pub const SturdySystem = extern struct {
     token: u64,
@@ -9548,6 +9929,42 @@ comptime {
     if (@offsetOf(SturdyUiElementExtras, "clip_path") != 136) @compileError("SturdyUiElementExtras.clip_path: offset differs from the C header");
 }
 
+/// What the fingers did this frame, summed over the events fed in.
+pub const SturdyUiGesture = extern struct {
+    /// A two-finger pinch: this frame's multiplier (1 = no change) and the size now over the size at the start.
+    pinch_scale_delta: f32,
+    pinch_scale: f32,
+    /// A two-finger twist, radians, clockwise on screen.
+    rotation_delta: f32,
+    pan_delta_x: f32,
+    pan_delta_y: f32,
+    swipe_velocity_x: f32,
+    swipe_velocity_y: f32,
+    /// Consecutive taps (2 = double tap) on the frame one lands, else 0.
+    taps: u32,
+    long_press: u8,
+    two_finger_tap: u8,
+    center_x: f32,
+    center_y: f32,
+    fingers: u32,
+};
+comptime {
+    if (@sizeOf(SturdyUiGesture) != 48 or @alignOf(SturdyUiGesture) != 4) @compileError("SturdyUiGesture: layout differs from the C header");
+    if (@offsetOf(SturdyUiGesture, "pinch_scale_delta") != 0) @compileError("SturdyUiGesture.pinch_scale_delta: offset differs from the C header");
+    if (@offsetOf(SturdyUiGesture, "pinch_scale") != 4) @compileError("SturdyUiGesture.pinch_scale: offset differs from the C header");
+    if (@offsetOf(SturdyUiGesture, "rotation_delta") != 8) @compileError("SturdyUiGesture.rotation_delta: offset differs from the C header");
+    if (@offsetOf(SturdyUiGesture, "pan_delta_x") != 12) @compileError("SturdyUiGesture.pan_delta_x: offset differs from the C header");
+    if (@offsetOf(SturdyUiGesture, "pan_delta_y") != 16) @compileError("SturdyUiGesture.pan_delta_y: offset differs from the C header");
+    if (@offsetOf(SturdyUiGesture, "swipe_velocity_x") != 20) @compileError("SturdyUiGesture.swipe_velocity_x: offset differs from the C header");
+    if (@offsetOf(SturdyUiGesture, "swipe_velocity_y") != 24) @compileError("SturdyUiGesture.swipe_velocity_y: offset differs from the C header");
+    if (@offsetOf(SturdyUiGesture, "taps") != 28) @compileError("SturdyUiGesture.taps: offset differs from the C header");
+    if (@offsetOf(SturdyUiGesture, "long_press") != 32) @compileError("SturdyUiGesture.long_press: offset differs from the C header");
+    if (@offsetOf(SturdyUiGesture, "two_finger_tap") != 33) @compileError("SturdyUiGesture.two_finger_tap: offset differs from the C header");
+    if (@offsetOf(SturdyUiGesture, "center_x") != 36) @compileError("SturdyUiGesture.center_x: offset differs from the C header");
+    if (@offsetOf(SturdyUiGesture, "center_y") != 40) @compileError("SturdyUiGesture.center_y: offset differs from the C header");
+    if (@offsetOf(SturdyUiGesture, "fingers") != 44) @compileError("SturdyUiGesture.fingers: offset differs from the C header");
+}
+
 /// Describes a gradient for `sturdy_ui_gradient_create`. Initialize with `sturdy_ui_gradient_desc_init`.
 pub const SturdyUiGradientDesc = extern struct {
     /// Set to `sizeof(SturdyUiGradientDesc)`.
@@ -9872,6 +10289,92 @@ comptime {
     if (@offsetOf(SturdyUiGraphSeriesRef, "marker_radius") != 72) @compileError("SturdyUiGraphSeriesRef.marker_radius: offset differs from the C header");
 }
 
+pub const SturdyUiNavQuery = extern struct {
+    targets: [*c]const SturdyUiNavTarget,
+    target_count: u32,
+    /// The control the cursor is on, when `has_current`.
+    has_current: u8,
+    current: u32,
+    /// The cursor.
+    from_x: f32,
+    from_y: f32,
+    direction: i32,
+};
+comptime {
+    if (@sizeOf(SturdyUiNavQuery) != 32 or @alignOf(SturdyUiNavQuery) != 8) @compileError("SturdyUiNavQuery: layout differs from the C header");
+    if (@offsetOf(SturdyUiNavQuery, "targets") != 0) @compileError("SturdyUiNavQuery.targets: offset differs from the C header");
+    if (@offsetOf(SturdyUiNavQuery, "target_count") != 8) @compileError("SturdyUiNavQuery.target_count: offset differs from the C header");
+    if (@offsetOf(SturdyUiNavQuery, "has_current") != 12) @compileError("SturdyUiNavQuery.has_current: offset differs from the C header");
+    if (@offsetOf(SturdyUiNavQuery, "current") != 16) @compileError("SturdyUiNavQuery.current: offset differs from the C header");
+    if (@offsetOf(SturdyUiNavQuery, "from_x") != 20) @compileError("SturdyUiNavQuery.from_x: offset differs from the C header");
+    if (@offsetOf(SturdyUiNavQuery, "from_y") != 24) @compileError("SturdyUiNavQuery.from_y: offset differs from the C header");
+    if (@offsetOf(SturdyUiNavQuery, "direction") != 28) @compileError("SturdyUiNavQuery.direction: offset differs from the C header");
+}
+
+/// One control on screen, as the UI laid it out: its id hash and box in the UI's pixels.
+pub const SturdyUiNavTarget = extern struct {
+    key: u32,
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+};
+comptime {
+    if (@sizeOf(SturdyUiNavTarget) != 20 or @alignOf(SturdyUiNavTarget) != 4) @compileError("SturdyUiNavTarget: layout differs from the C header");
+    if (@offsetOf(SturdyUiNavTarget, "key") != 0) @compileError("SturdyUiNavTarget.key: offset differs from the C header");
+    if (@offsetOf(SturdyUiNavTarget, "x") != 4) @compileError("SturdyUiNavTarget.x: offset differs from the C header");
+    if (@offsetOf(SturdyUiNavTarget, "y") != 8) @compileError("SturdyUiNavTarget.y: offset differs from the C header");
+    if (@offsetOf(SturdyUiNavTarget, "width") != 12) @compileError("SturdyUiNavTarget.width: offset differs from the C header");
+    if (@offsetOf(SturdyUiNavTarget, "height") != 16) @compileError("SturdyUiNavTarget.height: offset differs from the C header");
+}
+
+pub const SturdyUiNavigation = extern struct {
+    token: u64,
+};
+comptime {
+    if (@sizeOf(SturdyUiNavigation) != 8 or @alignOf(SturdyUiNavigation) != 8) @compileError("SturdyUiNavigation: layout differs from the C header");
+    if (@offsetOf(SturdyUiNavigation, "token") != 0) @compileError("SturdyUiNavigation.token: offset differs from the C header");
+}
+
+pub const SturdyUiNavigationOptions = extern struct {
+    struct_size: u32,
+    enabled: u8,
+    /// The left stick also moves between controls (the D-pad always does).
+    use_left_stick: u8,
+    /// A stick past this (0..1) is a push; held, it repeats after `repeat_delay_seconds` every `repeat_interval_seconds`.
+    stick_threshold: f32,
+    repeat_delay_seconds: f32,
+    repeat_interval_seconds: f32,
+    /// While the activate button is held the stick drags the cursor freely at this many pixels per second.
+    drag_speed: f32,
+    /// A move past the last control wraps to the far side.
+    wrap: u8,
+    /// How much a sideways offset costs against distance along the direction.
+    cross_axis_weight: f32,
+    /// Listener priority on the bus: lower runs later, so an application listener (higher) can consume a controller event first.
+    listener_priority: i32,
+    /// Optional.
+    override_move: SturdyUiNavOverrideFn,
+    user: ?*anyopaque,
+    release_user: ?*const fn (?*anyopaque) callconv(.c) void,
+};
+comptime {
+    if (@sizeOf(SturdyUiNavigationOptions) != 64 or @alignOf(SturdyUiNavigationOptions) != 8) @compileError("SturdyUiNavigationOptions: layout differs from the C header");
+    if (@offsetOf(SturdyUiNavigationOptions, "struct_size") != 0) @compileError("SturdyUiNavigationOptions.struct_size: offset differs from the C header");
+    if (@offsetOf(SturdyUiNavigationOptions, "enabled") != 4) @compileError("SturdyUiNavigationOptions.enabled: offset differs from the C header");
+    if (@offsetOf(SturdyUiNavigationOptions, "use_left_stick") != 5) @compileError("SturdyUiNavigationOptions.use_left_stick: offset differs from the C header");
+    if (@offsetOf(SturdyUiNavigationOptions, "stick_threshold") != 8) @compileError("SturdyUiNavigationOptions.stick_threshold: offset differs from the C header");
+    if (@offsetOf(SturdyUiNavigationOptions, "repeat_delay_seconds") != 12) @compileError("SturdyUiNavigationOptions.repeat_delay_seconds: offset differs from the C header");
+    if (@offsetOf(SturdyUiNavigationOptions, "repeat_interval_seconds") != 16) @compileError("SturdyUiNavigationOptions.repeat_interval_seconds: offset differs from the C header");
+    if (@offsetOf(SturdyUiNavigationOptions, "drag_speed") != 20) @compileError("SturdyUiNavigationOptions.drag_speed: offset differs from the C header");
+    if (@offsetOf(SturdyUiNavigationOptions, "wrap") != 24) @compileError("SturdyUiNavigationOptions.wrap: offset differs from the C header");
+    if (@offsetOf(SturdyUiNavigationOptions, "cross_axis_weight") != 28) @compileError("SturdyUiNavigationOptions.cross_axis_weight: offset differs from the C header");
+    if (@offsetOf(SturdyUiNavigationOptions, "listener_priority") != 32) @compileError("SturdyUiNavigationOptions.listener_priority: offset differs from the C header");
+    if (@offsetOf(SturdyUiNavigationOptions, "override_move") != 40) @compileError("SturdyUiNavigationOptions.override_move: offset differs from the C header");
+    if (@offsetOf(SturdyUiNavigationOptions, "user") != 48) @compileError("SturdyUiNavigationOptions.user: offset differs from the C header");
+    if (@offsetOf(SturdyUiNavigationOptions, "release_user") != 56) @compileError("SturdyUiNavigationOptions.release_user: offset differs from the C header");
+}
+
 /// How text is drawn.
 pub const SturdyUiTextStyle = extern struct {
     /// Set to `sizeof(SturdyUiTextStyle)`.
@@ -9952,6 +10455,58 @@ comptime {
     if (@sizeOf(SturdyUiNodeState) != 2 or @alignOf(SturdyUiNodeState) != 1) @compileError("SturdyUiNodeState: layout differs from the C header");
     if (@offsetOf(SturdyUiNodeState, "hovered") != 0) @compileError("SturdyUiNodeState.hovered: offset differs from the C header");
     if (@offsetOf(SturdyUiNodeState, "clicked") != 1) @compileError("SturdyUiNodeState.clicked: offset differs from the C header");
+}
+
+pub const SturdyUiScrollSettings = extern struct {
+    /// The mouse drags a scroll area's content.
+    click_and_drag_scroll: u8,
+    smooth_scrolling: u8,
+    smoothing_rate: f32,
+    wheel_multiplier: f32,
+    /// A finger dragging inside a scroll area scrolls it, with momentum.
+    touch_drag_scroll: u8,
+    /// How far (UI units) a finger may wander and still be a tap.
+    touch_slop: f32,
+    /// How long a finger may rest before it counts as a press and hold.
+    touch_hold_seconds: f32,
+};
+comptime {
+    if (@sizeOf(SturdyUiScrollSettings) != 24 or @alignOf(SturdyUiScrollSettings) != 4) @compileError("SturdyUiScrollSettings: layout differs from the C header");
+    if (@offsetOf(SturdyUiScrollSettings, "click_and_drag_scroll") != 0) @compileError("SturdyUiScrollSettings.click_and_drag_scroll: offset differs from the C header");
+    if (@offsetOf(SturdyUiScrollSettings, "smooth_scrolling") != 1) @compileError("SturdyUiScrollSettings.smooth_scrolling: offset differs from the C header");
+    if (@offsetOf(SturdyUiScrollSettings, "smoothing_rate") != 4) @compileError("SturdyUiScrollSettings.smoothing_rate: offset differs from the C header");
+    if (@offsetOf(SturdyUiScrollSettings, "wheel_multiplier") != 8) @compileError("SturdyUiScrollSettings.wheel_multiplier: offset differs from the C header");
+    if (@offsetOf(SturdyUiScrollSettings, "touch_drag_scroll") != 12) @compileError("SturdyUiScrollSettings.touch_drag_scroll: offset differs from the C header");
+    if (@offsetOf(SturdyUiScrollSettings, "touch_slop") != 16) @compileError("SturdyUiScrollSettings.touch_slop: offset differs from the C header");
+    if (@offsetOf(SturdyUiScrollSettings, "touch_hold_seconds") != 20) @compileError("SturdyUiScrollSettings.touch_hold_seconds: offset differs from the C header");
+}
+
+/// One finger on the screen UI.
+pub const SturdyUiTouch = extern struct {
+    id: u64,
+    x: f32,
+    y: f32,
+    delta_x: f32,
+    delta_y: f32,
+    pressure: f32,
+    down: u8,
+    pressed: u8,
+    released: u8,
+    /// The system took the finger away (a palm): not a release the user meant.
+    cancelled: u8,
+};
+comptime {
+    if (@sizeOf(SturdyUiTouch) != 32 or @alignOf(SturdyUiTouch) != 8) @compileError("SturdyUiTouch: layout differs from the C header");
+    if (@offsetOf(SturdyUiTouch, "id") != 0) @compileError("SturdyUiTouch.id: offset differs from the C header");
+    if (@offsetOf(SturdyUiTouch, "x") != 8) @compileError("SturdyUiTouch.x: offset differs from the C header");
+    if (@offsetOf(SturdyUiTouch, "y") != 12) @compileError("SturdyUiTouch.y: offset differs from the C header");
+    if (@offsetOf(SturdyUiTouch, "delta_x") != 16) @compileError("SturdyUiTouch.delta_x: offset differs from the C header");
+    if (@offsetOf(SturdyUiTouch, "delta_y") != 20) @compileError("SturdyUiTouch.delta_y: offset differs from the C header");
+    if (@offsetOf(SturdyUiTouch, "pressure") != 24) @compileError("SturdyUiTouch.pressure: offset differs from the C header");
+    if (@offsetOf(SturdyUiTouch, "down") != 28) @compileError("SturdyUiTouch.down: offset differs from the C header");
+    if (@offsetOf(SturdyUiTouch, "pressed") != 29) @compileError("SturdyUiTouch.pressed: offset differs from the C header");
+    if (@offsetOf(SturdyUiTouch, "released") != 30) @compileError("SturdyUiTouch.released: offset differs from the C header");
+    if (@offsetOf(SturdyUiTouch, "cancelled") != 31) @compileError("SturdyUiTouch.cancelled: offset differs from the C header");
 }
 
 pub const SturdyUiTreeTarget = extern struct {
@@ -11754,6 +12309,10 @@ pub extern fn sturdy_input_action_map_update(map: SturdyInputActionMap, engine: 
 /// A prompt for a binding as the pad prints it ("A", "Cross", "RT", "Axis 3", "Hat 0 Up").
 pub extern fn sturdy_input_binding_describe(binding: [*c]const SturdyInputBinding, kind: i32, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
 pub extern fn sturdy_input_binding_init(binding: [*c]SturdyInputBinding) void;
+pub extern fn sturdy_input_context_create(engine: SturdyEngine, name: [*c]const u8, options: [*c]const SturdyInputContextOptions, out_context: [*c]u32) i32;
+/// Removes the context and its listeners.
+pub extern fn sturdy_input_context_destroy(engine: SturdyEngine, context: u32) i32;
+pub extern fn sturdy_input_context_set_active(engine: SturdyEngine, context: u32, active: u8) i32;
 /// The modifier state straight from the window system, with no engine: `STURDY_ERROR_NOT_AVAILABLE` until a window provider has started it (the GLFW provider cannot be asked; its key events still carry Caps Lock and Num Lock).
 pub extern fn sturdy_input_current_modifiers(out_modifiers: [*c]u32) i32;
 pub extern fn sturdy_input_gamepad_count(engine: SturdyEngine, out_count: [*c]u32) i32;
@@ -11766,6 +12325,8 @@ pub extern fn sturdy_input_gamepad_get_ex(engine: SturdyEngine, index: u32, out_
 pub extern fn sturdy_input_gesture_count(engine: SturdyEngine, out_count: [*c]u32) i32;
 pub extern fn sturdy_input_gesture_get(engine: SturdyEngine, index: u32, out_gesture: [*c]SturdyGesture) i32;
 pub extern fn sturdy_input_hardware_query(out_hardware: [*c]SturdyInputHardware) i32;
+/// Runs an application-made event: marked synthetic. Mouse, key, text and wheel events also reach the engine's own input (so the built-in UI reacts); the listeners hear them once.
+pub extern fn sturdy_input_inject_event(engine: SturdyEngine, event: [*c]const SturdyInputEvent) i32;
 /// Synthetic input. Each call builds a platform-shaped window event and queues it exactly as a real device event, so the ECS input events, `InputState` and the UI see it on the next update. Meant for replay, tests, remote control and scripting. `modifiers` / `buttons` use the engine's modifier and mouse-button bit masks (the same values `SturdyWindowEvent` reports).
 pub extern fn sturdy_input_inject_key(engine: SturdyEngine, surface: SturdySurface, key: i32, pressed: u8, modifiers: u32, repeat: u8) i32;
 pub extern fn sturdy_input_inject_mouse_button(engine: SturdyEngine, surface: SturdySurface, button: i32, pressed: u8, x: f32, y: f32, clicks: u8) i32;
@@ -11784,14 +12345,30 @@ pub extern fn sturdy_input_key_state(engine: SturdyEngine, key_code: i32, out_do
 pub extern fn sturdy_input_keyboard_get(index: u32, out_keyboard: [*c]SturdyInputKeyboardInfo) i32;
 pub extern fn sturdy_input_keycode_name(keycode: i32, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
 pub extern fn sturdy_input_last(engine: SturdyEngine, out_last: [*c]SturdyInputLast) i32;
+/// Registers a listener for the given event types (`type_count` 0 = every type). `release_user` (may be null) runs when the listener is removed or the engine shuts down. Returns the id to remove it with.
+pub extern fn sturdy_input_listener_add(engine: SturdyEngine, types: [*c]const i32, type_count: u32, options: [*c]const SturdyInputListenerOptions, listener: SturdyInputListenerFn, user: ?*anyopaque, release_user: ?*const fn (?*anyopaque) callconv(.c) void, out_listener: [*c]u64) i32;
+/// A listener may remove itself or others while it runs.
+pub extern fn sturdy_input_listener_remove(engine: SturdyEngine, listener: u64) i32;
 /// Whether Caps Lock, Num Lock and Scroll Lock are on.
 pub extern fn sturdy_input_lock_keys(engine: SturdyEngine, out_caps_lock: [*c]u8, out_num_lock: [*c]u8, out_scroll_lock: [*c]u8) i32;
 /// The modifier state this tick (`SturdyKeyModifier` bits): the window system's live state when it can be asked, else the latest key event's, plus the modifier keys seen held.
 pub extern fn sturdy_input_modifiers(engine: SturdyEngine, out_modifiers: [*c]u32) i32;
 pub extern fn sturdy_input_mouse_get(index: u32, out_mouse: [*c]SturdyInputMouseInfo) i32;
+/// A token for listeners and captures that belong together (a widget, a tool).
+pub extern fn sturdy_input_owner_new(engine: SturdyEngine, out_owner: [*c]u64) i32;
+/// Removes every listener of the owner and releases its pointer captures.
+pub extern fn sturdy_input_owner_remove(engine: SturdyEngine, owner: u64) i32;
 pub extern fn sturdy_input_pen_count(engine: SturdyEngine, out_count: [*c]u32) i32;
 pub extern fn sturdy_input_pen_get(engine: SturdyEngine, index: u32, out_point: [*c]SturdyPenPoint) i32;
 pub extern fn sturdy_input_physical_key_name(scancode: i32, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
+/// `owner` takes `pointer_id`: its events go to that owner alone until it is released, the pointer is released or cancelled, or focus is lost. Fails (`STURDY_ERROR_NOT_AVAILABLE`) for a pointer that is not active (a mouse with no button down).
+pub extern fn sturdy_input_pointer_capture(engine: SturdyEngine, pointer_id: u32, owner: u64) i32;
+/// 0 when the pointer is not captured (or unknown).
+pub extern fn sturdy_input_pointer_capture_owner(engine: SturdyEngine, pointer_id: u32, out_owner: [*c]u64) i32;
+/// `owner` 0 releases whoever holds it. The previous owner gets `POINTER_LOST_CAPTURE`.
+pub extern fn sturdy_input_pointer_release(engine: SturdyEngine, pointer_id: u32, owner: u64) i32;
+/// Runs an event through the listeners with the trust it carries: how a device backend written in another language (a MIDI controller, a custom HID device, an XR runtime) feeds the bus. `payload` and `text` are copied.
+pub extern fn sturdy_input_publish(engine: SturdyEngine, event: [*c]const SturdyInputEvent) i32;
 /// The keys held on a GameInput keyboard: reads the hardware directly, so it sees keys while the window is in the background and every key of a gaming keyboard's rollover. `out_count` is how many are down; `keys` takes up to `capacity` of them.
 pub extern fn sturdy_input_raw_keyboard_keys(keyboard_id: u32, keys: [*c]SturdyRawKey, capacity: u32, out_count: [*c]u32) i32;
 /// The raw motion of a GameInput mouse since the last call, with no pointer acceleration, at the mouse's own polling rate.
@@ -11803,6 +12380,22 @@ pub extern fn sturdy_input_set_gamepads_enabled(engine: SturdyEngine, enabled: u
 pub extern fn sturdy_input_set_gesture_config(engine: SturdyEngine, config: [*c]const SturdyGestureConfig) i32;
 /// Connects to Steam Input when the Steam client is there and pumps it every tick; `out_available` says whether it is (the game carries on either way). Needs `sturdy_input_set_gamepads_enabled`.
 pub extern fn sturdy_input_set_steam_input_enabled(engine: SturdyEngine, enabled: u8, out_available: [*c]u8) i32;
+pub extern fn sturdy_input_state_controller_axis(engine: SturdyEngine, controller: u32, axis: u32, out_value: [*c]f32) i32;
+pub extern fn sturdy_input_state_controller_button_down(engine: SturdyEngine, controller: u32, button: u32, out_down: [*c]u8) i32;
+/// True on the frame the button went down / up.
+pub extern fn sturdy_input_state_controller_button_pressed(engine: SturdyEngine, controller: u32, button: u32, out_pressed: [*c]u8) i32;
+pub extern fn sturdy_input_state_controller_button_released(engine: SturdyEngine, controller: u32, button: u32, out_released: [*c]u8) i32;
+pub extern fn sturdy_input_state_events_dispatched(engine: SturdyEngine, out_count: [*c]u64) i32;
+/// State, as the events left it.
+pub extern fn sturdy_input_state_key_down(engine: SturdyEngine, key: i32, out_down: [*c]u8) i32;
+/// Who produced the newest event.
+pub extern fn sturdy_input_state_last_device(engine: SturdyEngine, out_kind: [*c]i32, out_id: [*c]u32) i32;
+/// `STURDY_ERROR_NOT_AVAILABLE` for an unknown pointer.
+pub extern fn sturdy_input_state_pointer(engine: SturdyEngine, pointer_id: u32, out_info: [*c]SturdyInputPointerInfo) i32;
+/// The ids of the pointers the bus knows (the mouse, each finger on the screen, pens, rays), in ascending order (string-output style: pass null to count).
+pub extern fn sturdy_input_state_pointer_ids(engine: SturdyEngine, out_ids: [*c]u32, capacity: u32, out_count: [*c]u32) i32;
+/// By physical position (the same key on any layout).
+pub extern fn sturdy_input_state_scancode_down(engine: SturdyEngine, scancode: i32, out_down: [*c]u8) i32;
 pub extern fn sturdy_input_touch_count(engine: SturdyEngine, out_count: [*c]u32) i32;
 pub extern fn sturdy_input_touch_device_get(index: u32, out_device: [*c]SturdyInputTouchDeviceInfo) i32;
 pub extern fn sturdy_input_touch_get(engine: SturdyEngine, index: u32, out_point: [*c]SturdyTouchPoint) i32;
@@ -13187,6 +13780,8 @@ pub extern fn sturdy_ui_end(engine: SturdyEngine, frame: SturdyFrame) i32;
 ///
 /// Reports `STURDY_ERROR_INVALID_ARGUMENT` if nothing is open, rather than unbalancing the tree.
 pub extern fn sturdy_ui_end_element(engine: SturdyEngine) i32;
+pub extern fn sturdy_ui_gesture(engine: SturdyEngine, out_gesture: [*c]SturdyUiGesture) i32;
+pub extern fn sturdy_ui_get_scroll_settings(engine: SturdyEngine, out_settings: [*c]SturdyUiScrollSettings) i32;
 /// Builds a gradient with every shape, any number of stops, and per-stop position, color space, easing and midpoint. `options` may be null.
 pub extern fn sturdy_ui_gradient_create(desc: [*c]const SturdyUiGradientDesc, options: [*c]const SturdyUiEffectOptions, out_effect: [*c]SturdyUiEffect) i32;
 pub extern fn sturdy_ui_gradient_desc_init(desc: [*c]SturdyUiGradientDesc) i32;
@@ -13212,6 +13807,15 @@ pub extern fn sturdy_ui_graph_series_release(series: SturdyGraphSeries) void;
 ///
 /// Reflects the previous frame's layout, which is how immediate-mode UI works: an element's bounds are not known until it has been laid out once.
 pub extern fn sturdy_ui_hovered(engine: SturdyEngine, id: [*c]const u8, out_hovered: [*c]u8) i32;
+pub extern fn sturdy_ui_navigation_activate(navigation: SturdyUiNavigation, down: u8) i32;
+/// Starts controller navigation of the engine's screen UI (the one `sturdy_ui_*` draws): the D-pad and the left stick move a cursor between controls by where they are on screen, South presses the control under it (and with the stick, drags), East sends Escape. Controls are found by what the UI asked the pointer about each frame. Pass null options for the defaults. Owned: lives until `sturdy_ui_navigation_destroy`.
+pub extern fn sturdy_ui_navigation_create(engine: SturdyEngine, options: [*c]const SturdyUiNavigationOptions, out_navigation: [*c]SturdyUiNavigation) i32;
+/// The control the cursor is on (`out_has_current` false when none).
+pub extern fn sturdy_ui_navigation_current(navigation: SturdyUiNavigation, out_has_current: [*c]u8, out_key: [*c]u32) i32;
+pub extern fn sturdy_ui_navigation_destroy(navigation: SturdyUiNavigation) i32;
+/// One step; `out_moved` (may be null) says whether the cursor moved.
+pub extern fn sturdy_ui_navigation_move(navigation: SturdyUiNavigation, direction: i32, out_moved: [*c]u8) i32;
+pub extern fn sturdy_ui_navigation_set_enabled(navigation: SturdyUiNavigation, enabled: u8) i32;
 pub extern fn sturdy_ui_node_desc_init(desc: [*c]SturdyUiNodeDesc) i32;
 /// Destroys a node. With `recursive` non-zero everything under it goes too; otherwise its children become roots.
 pub extern fn sturdy_ui_node_destroy(engine: SturdyEngine, node: SturdyEntity, recursive: u8) i32;
@@ -13226,6 +13830,8 @@ pub extern fn sturdy_ui_node_tree_spawn(engine: SturdyEngine, root: SturdyEntity
 pub extern fn sturdy_ui_node_update(engine: SturdyEngine, node: SturdyEntity, desc: [*c]const SturdyUiNodeDesc) i32;
 /// Reports whether the pointer is currently held down.
 pub extern fn sturdy_ui_pointer_down(engine: SturdyEngine, out_down: [*c]u8) i32;
+/// The pointer's state: where, whether held, and whether it is a finger or pen rather than a mouse (stays after the finger lifts, until the mouse moves).
+pub extern fn sturdy_ui_pointer_is_touch(engine: SturdyEngine, out_touch: [*c]u8) i32;
 /// Reads the pointer position in UI coordinates: the same units as element sizes and positions, which are framebuffer pixels divided by the content scale unless `STURDY_UI_SCALE_MODE_RAW_PIXELS` is set.
 pub extern fn sturdy_ui_pointer_position(engine: SturdyEngine, out_x: [*c]f32, out_y: [*c]f32) i32;
 /// Loads a font file and registers it under `font_id`.
@@ -13236,10 +13842,14 @@ pub extern fn sturdy_ui_register_font(engine: SturdyEngine, source: [*c]const u8
 pub extern fn sturdy_ui_set_hit_test_mode(engine: SturdyEngine, mode: i32) i32;
 /// Chooses how UI units map onto the framebuffer. Takes effect at the next `sturdy_ui_begin`.
 pub extern fn sturdy_ui_set_scale_mode(engine: SturdyEngine, mode: i32) i32;
+pub extern fn sturdy_ui_set_scroll_settings(engine: SturdyEngine, settings: [*c]const SturdyUiScrollSettings) i32;
 /// Draws text inside the current element.
 pub extern fn sturdy_ui_text(engine: SturdyEngine, text: [*c]const u8, style: [*c]const SturdyUiTextStyle) i32;
 /// Fills a text style with defaults: font 0, 16px, opaque white.
 pub extern fn sturdy_ui_text_style_init(style: [*c]SturdyUiTextStyle) i32;
+/// The number of fingers the UI knows about this frame (the ones down, and the ones that lifted this frame).
+pub extern fn sturdy_ui_touch_count(engine: SturdyEngine, out_count: [*c]u32) i32;
+pub extern fn sturdy_ui_touch_get(engine: SturdyEngine, index: u32, out_touch: [*c]SturdyUiTouch) i32;
 /// Types committed text (UTF-8) into the tree's focused field.
 pub extern fn sturdy_ui_tree_add_text(engine: SturdyEngine, entity: SturdyEntity, utf8: [*c]const u8) i32;
 /// How many trees the engine laid out at its last build.

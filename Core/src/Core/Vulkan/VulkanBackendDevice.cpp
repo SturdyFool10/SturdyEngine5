@@ -476,6 +476,8 @@ namespace SFT::Core::Vulkan {
         report_if(RHI::Feature::HostQueryReset, supportedFeatures12.hostQueryReset);
         report_if(RHI::Feature::DrawIndirectCount, supportedFeatures12.drawIndirectCount);
         report_if(RHI::Feature::SeparateDepthStencilLayouts, supportedFeatures12.separateDepthStencilLayouts);
+        // Multiview (VK_KHR_multiview, core since 1.1) is recorded through dynamic rendering's viewMask, so it is only reported where dynamic rendering is used.
+        report_if(RHI::Feature::Multiview, supportedFeatures11.multiview == VK_TRUE && dynamic_rendering_supported);
         if (core13) {
             // Core since 1.3 and always usable then; below it they come from extensions, enabled further down where the device has them.
             supported_rhi_features.set(RHI::Feature::ExtendedDynamicState).set(RHI::Feature::ExtendedDynamicState2);
@@ -768,6 +770,7 @@ namespace SFT::Core::Vulkan {
 
         optional_rhi_features.set(RHI::Feature::DepthBoundsTest);
         optional_rhi_features.set(RHI::Feature::TimestampQueries);
+        optional_rhi_features.set(RHI::Feature::Multiview);
 
 
         optional_rhi_features.set(RHI::Feature::ConservativeRasterization);
@@ -1090,6 +1093,8 @@ namespace SFT::Core::Vulkan {
         VkPhysicalDeviceVulkan11Features features11{
             .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES,
             .pNext = &features12,
+            // Free to switch on and needed by anything that sets a view mask (VR); a view mask without it is invalid usage.
+            .multiview = supportedFeatures11.multiview,
             .shaderDrawParameters = VK_TRUE,
         };
         VkPhysicalDeviceFeatures2 features{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &features11};

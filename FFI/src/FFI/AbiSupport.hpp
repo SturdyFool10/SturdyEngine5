@@ -151,6 +151,8 @@ namespace SFT::Ffi {
         NodeConfig = 53,
         NodeContext = 54,
         NodeRecord = 55,
+        /// Also owned: controller navigation of the screen UI, until `sturdy_ui_navigation_destroy`.
+        UiNavigation = 56,
     };
 
     /// Mints a token referring to `pointer`, valid until `revoke_handle`.

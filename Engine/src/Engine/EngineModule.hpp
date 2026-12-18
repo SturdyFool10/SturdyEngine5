@@ -30,6 +30,7 @@
 #include <Engine/EcsRendering.hpp>
 #include <Engine/EcsUi.hpp>
 #include <Engine/FrameTime.hpp>
+#include <Engine/InputEvents.hpp>
 #include <Engine/InputState.hpp>
 #include <Engine/RenderTarget.hpp>
 #include <Engine/TimeScale.hpp>
@@ -402,6 +403,8 @@ namespace SFT::Engine {
         void queue_drop_event(WindowManager::WindowId window, const WindowManager::WindowEvent &event);
         /// Drains the drag-and-drop steps since the last call, in order. Any thread.
         [[nodiscard]] std::vector<DropEvent> take_drop_events();
+        /// The same steps, for the input bus (drained once per update by it; separate from `take_drop_events`, so reading one never starves the other).
+        [[nodiscard]] std::vector<DropEvent> take_bus_drops();
 
         /// Synthetic input: each of these builds a platform-shaped event and queues it through
         /// `queue_window_event`, so it takes exactly the path a real device event takes -- the ECS event
@@ -503,6 +506,8 @@ namespace SFT::Engine {
         ///
         /// @return Returns a reference to the requested state; the reference is tied to the lifetime of its owning object.
         /// @note This function does not throw exceptions.
+        /// The input event bus: listeners, pointer capture, queryable state and injection (see `InputEvents.hpp`).
+        [[nodiscard]] InputEvents &input_events() noexcept { return input_events_; }
         [[nodiscard]] InputState &input_state() noexcept;
         /// Returns the current or globally available input state value.
         ///
@@ -735,6 +740,7 @@ namespace SFT::Engine {
         WindowState window_state_{};
         DockWindowCoordinator dock_coordinator_{};
         InputState input_state_{};
+        InputEvents input_events_;
         WindowRequests window_requests_{};
         FrameTime frame_time_{};
         FixedTime fixed_time_{};
@@ -759,6 +765,7 @@ namespace SFT::Engine {
         std::atomic<FrameMode> frame_mode_{FrameMode::Continuous};
         struct DropQueue {
             std::vector<DropEvent> events;
+            std::vector<DropEvent> bus_events;
             /// Strings fetched from the window manager's drop store but not yet paired with their event.
             std::unordered_map<WindowManager::WindowId, std::deque<WindowManager::DroppedItem>> unpaired;
         };

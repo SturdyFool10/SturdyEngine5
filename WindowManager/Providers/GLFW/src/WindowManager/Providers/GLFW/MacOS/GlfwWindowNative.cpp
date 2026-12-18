@@ -193,6 +193,9 @@ namespace SFT::WindowManager::GLFW::Detail {
     } // namespace
 #endif
 
+    unsigned long long clipboard_change_counter() noexcept { return 0; }
+    int current_input_origin() noexcept { return 0; }
+    bool install_pointer_hook(void *, NativePointerCallback, void *) noexcept { return false; }
     bool native_typed_clipboard_available() noexcept { return true; }
 
     bool native_clipboard_has(std::string_view mime_type) noexcept {

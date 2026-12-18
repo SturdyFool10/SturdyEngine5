@@ -591,6 +591,98 @@ namespace SFT::WindowManager::GLFW::Detail {
 
     } // namespace
 
+    unsigned long long clipboard_change_counter() noexcept { return GetClipboardSequenceNumber(); }
+
+    int current_input_origin() noexcept {
+        // The system marks mouse messages it made from touch or pen with a signature in the message's extra info.
+        const LPARAM info = GetMessageExtraInfo();
+        if ((info & 0xFFFFFF00) != 0xFF515700) {
+            return 0;
+        }
+        return (info & 0x80) != 0 ? 1 : 2;
+    }
+
+    namespace {
+        constexpr UINT_PTR kPointerSubclassId = 0x50544552; // 'PTER'
+
+        struct PointerSubclassState {
+            NativePointerCallback callback = nullptr;
+            void *user_data = nullptr;
+        };
+
+        void report_pointer(HWND hwnd, PointerSubclassState *state, UINT msg, UINT32 id) {
+            POINTER_INPUT_TYPE type = PT_POINTER;
+            if (!GetPointerType(id, &type) || (type != PT_TOUCH && type != PT_PEN)) {
+                return;
+            }
+            NativePointerSample sample;
+            sample.pen = type == PT_PEN;
+            sample.id = id;
+            POINT point{};
+            if (type == PT_PEN) {
+                POINTER_PEN_INFO info{};
+                if (!GetPointerPenInfo(id, &info)) {
+                    return;
+                }
+                point = info.pointerInfo.ptPixelLocation;
+                sample.pressure = (info.penMask & PEN_MASK_PRESSURE) != 0 ? static_cast<float>(info.pressure) / 1024.0F : 0.0F;
+                sample.tilt_x = (info.penMask & PEN_MASK_TILT_X) != 0 ? static_cast<float>(info.tiltX) : 0.0F;
+                sample.tilt_y = (info.penMask & PEN_MASK_TILT_Y) != 0 ? static_cast<float>(info.tiltY) : 0.0F;
+                sample.eraser = (info.penFlags & PEN_FLAG_ERASER) != 0;
+                sample.buttons = ((info.penFlags & PEN_FLAG_BARREL) != 0 ? 1U : 0U) | ((info.penFlags & PEN_FLAG_ERASER) != 0 ? 2U : 0U);
+            } else {
+                POINTER_TOUCH_INFO info{};
+                if (!GetPointerTouchInfo(id, &info)) {
+                    return;
+                }
+                point = info.pointerInfo.ptPixelLocation;
+                sample.pressure = (info.touchMask & TOUCH_MASK_PRESSURE) != 0 ? static_cast<float>(info.pressure) / 1024.0F : 1.0F;
+            }
+            ScreenToClient(hwnd, &point);
+            sample.x = static_cast<float>(point.x);
+            sample.y = static_cast<float>(point.y);
+            sample.phase = msg == WM_POINTERDOWN ? 0 : msg == WM_POINTERUP ? 2 : msg == WM_POINTERUPDATE ? 1 : 3;
+            state->callback(sample, state->user_data);
+        }
+
+        LRESULT CALLBACK pointer_subclass_proc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, UINT_PTR, DWORD_PTR ref) {
+            auto *state = reinterpret_cast<PointerSubclassState *>(ref);
+            switch (msg) {
+            case WM_POINTERDOWN:
+            case WM_POINTERUPDATE:
+            case WM_POINTERUP:
+            case WM_POINTERCAPTURECHANGED: // the system took the contact away: end it as cancelled
+                report_pointer(hwnd, state, msg, GET_POINTERID_WPARAM(wParam));
+                break;
+            case WM_NCDESTROY:
+                RemoveWindowSubclass(hwnd, pointer_subclass_proc, kPointerSubclassId);
+                delete state;
+                break;
+            default:
+                break;
+            }
+            // Always passed on: the default handling is what makes the mouse messages GLFW listens to.
+            return DefSubclassProc(hwnd, msg, wParam, lParam);
+        }
+    } // namespace
+
+    bool install_pointer_hook(void *window_handle, NativePointerCallback callback, void *user_data) noexcept {
+        auto *window = static_cast<GLFWwindow *>(window_handle);
+        if (window == nullptr || callback == nullptr) {
+            return false;
+        }
+        HWND hwnd = glfwGetWin32Window(window);
+        if (hwnd == nullptr) {
+            return false;
+        }
+        auto *state = new PointerSubclassState{callback, user_data};
+        if (!SetWindowSubclass(hwnd, pointer_subclass_proc, kPointerSubclassId, reinterpret_cast<DWORD_PTR>(state))) {
+            delete state;
+            return false;
+        }
+        return true;
+    }
+
     bool native_typed_clipboard_available() noexcept { return true; }
 
     bool native_clipboard_has(std::string_view mime_type) noexcept {
@@ -745,6 +837,9 @@ namespace SFT::WindowManager::GLFW::Detail {
         return false;
     }
 
+    unsigned long long clipboard_change_counter() noexcept { return 0; }
+    int current_input_origin() noexcept { return 0; }
+    bool install_pointer_hook(void *, NativePointerCallback, void *) noexcept { return false; }
     bool native_typed_clipboard_available() noexcept { return false; }
     bool native_clipboard_has(std::string_view) noexcept { return false; }
     std::vector<std::byte> native_clipboard_get(std::string_view) noexcept { return {}; }

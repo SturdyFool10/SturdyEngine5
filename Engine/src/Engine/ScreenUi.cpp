@@ -6,6 +6,7 @@ namespace SFT::Engine {
 
     void apply_window_event(UI::UiInput &input, const MouseMoveEvent &event, glm::vec2 pixel_density) noexcept {
         // Mouse events arrive in window coordinates; UiInput works in framebuffer pixels.
+        input.set_pointer_touch(event.source.origin != WindowManager::EventOrigin::Hardware);
         input.move_pointer(glm::vec2{event.mouse.x, event.mouse.y} * pixel_density);
         // Every motion event says which buttons are down *now*. A release that happened outside the window (or while
         // another window had focus) is never delivered as a button event, so a drag would stay held forever; the first
@@ -20,8 +21,41 @@ namespace SFT::Engine {
         if (event.mouse.button_code != WindowManager::MouseButton::Left) {
             return;
         }
-        input.move_pointer(glm::vec2{event.mouse.x, event.mouse.y} * pixel_density);
+        // A synthetic release carries no position; the pointer stays where it was.
+        if (!event.synthetic) {
+            input.set_pointer_touch(event.source.origin != WindowManager::EventOrigin::Hardware);
+            input.move_pointer(glm::vec2{event.mouse.x, event.mouse.y} * pixel_density);
+        }
+        if (event.cancelled) {
+            input.cancel_pointer();
+            return;
+        }
         input.set_pointer_down(event.action == ButtonAction::Pressed);
+    }
+
+    void apply_window_event(UI::UiInput &input, const TouchEvent &event, glm::vec2 pixel_density) noexcept {
+        using Kind = WindowManager::WindowEventKind;
+        if (event.touch.surface != WindowManager::TouchSurface::Touchscreen && event.touch.surface != WindowManager::TouchSurface::Unknown) {
+            return;
+        }
+        const bool lifted = event.kind == Kind::TouchUp || event.kind == Kind::TouchCanceled;
+        input.set_touch(event.touch.finger, glm::vec2{event.touch.x, event.touch.y} * pixel_density, !lifted, event.touch.pressure,
+                        event.kind == Kind::TouchCanceled);
+    }
+
+    void apply_gesture(UI::UiInput &input, const Gesture &gesture, glm::vec2 pixel_density) noexcept {
+        const glm::vec2 center = glm::vec2{gesture.x, gesture.y} * pixel_density;
+        switch (gesture.kind) {
+            case GestureKind::Tap: input.add_tap(gesture.taps, center, 1); break;
+            case GestureKind::TwoFingerTap: input.add_tap(1, center, 2); break;
+            case GestureKind::LongPress: input.add_long_press(center); break;
+            case GestureKind::Pan: input.add_pan(glm::vec2{gesture.dx, gesture.dy} * pixel_density, center); break;
+            case GestureKind::Swipe: input.add_swipe(glm::vec2{gesture.vx, gesture.vy} * pixel_density); break;
+            case GestureKind::Pinch: input.add_pinch(1.0f + gesture.scale_delta / std::max(gesture.scale - gesture.scale_delta, 1.0e-3f), gesture.scale, center); break;
+            case GestureKind::Rotate: input.add_rotation(gesture.rotation_delta, center); break;
+            case GestureKind::PanBegin:
+            case GestureKind::PanEnd: break;
+        }
     }
 
     void apply_window_event(UI::UiInput &input, const MouseWheelEvent &event) noexcept {
@@ -74,7 +108,7 @@ namespace SFT::Engine {
     ScreenUi::ScreenUi(Engine &engine) : engine_(engine) {
         systems_.push_back(engine.update_schedule().add_system(
             [this](Ecs::EventReader<MouseMoveEvent> mouse_move, Ecs::EventReader<MouseButtonEvent> mouse_button,
-                   Ecs::EventReader<MouseWheelEvent> mouse_wheel) noexcept {
+                   Ecs::EventReader<MouseWheelEvent> mouse_wheel, Ecs::EventReader<TouchEvent> touch) noexcept {
                 const auto wanted = [this](WindowManager::WindowId window) { return !window_ || *window_ == window; };
                 for (const MouseMoveEvent &event : mouse_move.read()) {
                     if (wanted(event.window)) apply_window_event(surface_.input(), event, pixel_density_for(event.window));
@@ -84,6 +118,13 @@ namespace SFT::Engine {
                 }
                 for (const MouseWheelEvent &event : mouse_wheel.read()) {
                     if (wanted(event.window)) apply_window_event(surface_.input(), event);
+                }
+                for (const TouchEvent &event : touch.read()) {
+                    if (wanted(event.window)) apply_window_event(surface_.input(), event, pixel_density_for(event.window));
+                }
+                const glm::vec2 density = pixel_density_for(window_ ? *window_ : WindowManager::WindowId{});
+                for (const Gesture &gesture : engine_.input_state().gestures()) {
+                    apply_gesture(surface_.input(), gesture, window_ ? density : glm::vec2{1.0f});
                 }
             }));
         systems_.push_back(engine.update_schedule().add_system(

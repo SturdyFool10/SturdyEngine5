@@ -262,6 +262,16 @@ RenderGraphRenderPassBuilder &RenderGraphRenderPassBuilder::set_render_area(cons
 ///
 /// @return Returns `*this` so the operation can be chained.
 /// @note This function does not throw exceptions.
+RenderGraphRenderPassBuilder &RenderGraphRenderPassBuilder::set_view_mode(RenderGraphViewMode mode) noexcept {
+            view_mode_ = mode;
+            return *this;
+        }
+
+RenderGraphComputePassBuilder &RenderGraphComputePassBuilder::set_view_mode(RenderGraphViewMode mode) noexcept {
+            view_mode_ = mode == RenderGraphViewMode::Multiview ? RenderGraphViewMode::Shared : mode;
+            return *this;
+        }
+
 RenderGraphRenderPassBuilder &RenderGraphRenderPassBuilder::set_view_mask(u32 view_mask) noexcept {
             ZoneScopedN("RenderGraphRenderPassBuilder::set_view_mask");
             view_mask_ = view_mask;
@@ -391,6 +401,7 @@ RenderGraphComputePassBuilder &RenderGraphComputePassBuilder::set_execute(Render
             physical_slots_.push_back(PhysicalSlot{
                 .texture = desc.texture,
                 .default_view = desc.default_view,
+                .layer_views = vector<RHI::TextureViewHandle>(desc.layer_views.begin(), desc.layer_views.end()),
                 .mip_states = vector<TextureState>(std::max(desc.mip_levels, 1u), TextureState{
                     .layout = desc.initial_layout,
                     .stage = desc.initial_stage,
@@ -550,6 +561,16 @@ void RenderGraph::mark_output(RenderGraphTextureHandle texture) {
                 .extent = record->extent,
                 .current_layout = slot->mip_states.empty() ? RHI::TextureLayout::Undefined : slot->mip_states.front().layout,
             };
+        }
+
+[[nodiscard]] RenderGraphTextureAccess RenderGraph::texture_access(RenderGraphTextureHandle handle, u32 view_index) const noexcept {
+            RenderGraphTextureAccess access = texture_access(handle);
+            const PhysicalSlot *slot = physical_slot_for(handle);
+            if (slot != nullptr && view_index < slot->layer_views.size() && slot->layer_views.size() == view_count_ && slot->layer_views[view_index]) {
+                access.default_view = slot->layer_views[view_index];
+                access.extent.depth_or_layers = 1;
+            }
+            return access;
         }
 
 [[nodiscard]] RHI::Extent3D RenderGraph::texture_extent(RenderGraphTextureHandle handle) const noexcept {
@@ -1444,6 +1465,10 @@ void RenderGraph::destroy_transient_resources(RHI::RhiDevice &device) noexcept {
                 if (!slot.owns_resource) {
                     continue;
                 }
+                for (const RHI::TextureViewHandle layer_view : slot.layer_views) {
+                    if (layer_view) device.destroy_texture_view(layer_view);
+                }
+                slot.layer_views.clear();
                 if (slot.default_view) {
                     device.destroy_texture_view(slot.default_view);
                 }
@@ -1501,6 +1526,10 @@ void RenderGraph::take_transient_resources(vector<RHI::TextureHandle> &textures,
                 if (slot.default_view) {
                     views.push_back(slot.default_view);
                 }
+                for (const RHI::TextureViewHandle layer_view : slot.layer_views) {
+                    if (layer_view) views.push_back(layer_view);
+                }
+                slot.layer_views.clear();
                 slot.texture = {};
                 slot.default_view = {};
             }
@@ -1521,6 +1550,7 @@ void RenderGraph::reset() noexcept {
             textures_.clear();
             physical_slots_.clear();
             buffers_.clear();
+            view_count_ = 1;
         }
 
 /// Performs the texture record operation for `Renderer` using the supplied arguments.
@@ -1849,30 +1879,67 @@ void RenderGraph::reset() noexcept {
                 };
             }
 
-            const RHI::RenderPassDesc pass_desc{
-                .color_attachments = span<const RHI::ColorAttachment>{color_attachments.data(), color_attachments.size()},
-                .depth_stencil = depth_stencil,
-                .render_area = pass.render_area_,
-                .view_mask = pass.view_mask_,
-                .allow_bundles = pass.allow_bundles_,
-                .label = pass.label_.empty() ? nullptr : pass.label_.c_str(),
-            };
-            auto render_pass = encoder.begin_render_pass(pass_desc);
-            if (!render_pass) {
-                return Core::graphics_backend_error(
-                    Core::GraphicsBackendErrorCode::OperationFailed,
-                    render_graph_labeled_error("begin render graph pass"_ustr, pass.label_, render_pass.error().message));
+            // How the frame's views reach this pass: a multiview pass covers them all with its view mask (an explicit mask wins); a per-view pass runs once per
+            // view, its default-view attachments swapped for the layer of that view. One view: nothing changes.
+            const bool multi_view_frame = view_count_ > 1;
+            const bool per_view = multi_view_frame && pass.view_mode_ == RenderGraphViewMode::PerView;
+            u32 view_mask = pass.view_mask_;
+            if (view_mask == 0 && multi_view_frame && pass.view_mode_ == RenderGraphViewMode::Multiview) {
+                view_mask = view_count_ >= 32 ? ~0u : (1u << view_count_) - 1u;
             }
-
-            if (pass.execute_) {
-                RenderGraphContext context{*this, encoder, **render_pass};
-                Core::RendererResult result = pass.execute_(context);
-                if (!result.has_value()) {
-                    (*render_pass)->end();
-                    return result;
+            const u32 iterations = per_view ? view_count_ : 1u;
+            for (u32 view_index = 0; view_index < iterations; ++view_index) {
+                vector<RHI::ColorAttachment> attachments_for_view = color_attachments;
+                RHI::DepthStencilAttachment depth_for_view = depth_stencil;
+                if (per_view) {
+                    for (usize k = 0; k < attachments_for_view.size() && k < pass.color_attachments_.size(); ++k) {
+                        const RenderGraphColorAttachmentDesc &desc = pass.color_attachments_[k];
+                        if (!desc.view) {
+                            if (const PhysicalSlot *slot = physical_slot_for(desc.texture); slot != nullptr && slot->layer_views.size() == view_count_ && slot->layer_views[view_index]) {
+                                attachments_for_view[k].view = slot->layer_views[view_index];
+                            }
+                        }
+                        if (desc.resolve_texture && !desc.resolve_view) {
+                            if (const PhysicalSlot *slot = physical_slot_for(desc.resolve_texture); slot != nullptr && slot->layer_views.size() == view_count_ && slot->layer_views[view_index]) {
+                                attachments_for_view[k].resolve_view = slot->layer_views[view_index];
+                            }
+                        }
+                    }
+                    if (pass.has_depth_stencil_attachment_) {
+                        const RenderGraphDepthStencilAttachmentDesc &desc = pass.depth_stencil_attachment_;
+                        if (!desc.view) {
+                            if (const PhysicalSlot *slot = physical_slot_for(desc.texture); slot != nullptr && slot->layer_views.size() == view_count_ && slot->layer_views[view_index]) {
+                                depth_for_view.view = slot->layer_views[view_index];
+                            }
+                        }
+                    }
                 }
+                const RHI::RenderPassDesc pass_desc{
+                    .color_attachments = span<const RHI::ColorAttachment>{attachments_for_view.data(), attachments_for_view.size()},
+                    .depth_stencil = depth_for_view,
+                    .render_area = pass.render_area_,
+                    .view_mask = view_mask,
+                    .allow_bundles = pass.allow_bundles_,
+                    .label = pass.label_.empty() ? nullptr : pass.label_.c_str(),
+                };
+                auto render_pass = encoder.begin_render_pass(pass_desc);
+                if (!render_pass) {
+                    return Core::graphics_backend_error(
+                        Core::GraphicsBackendErrorCode::OperationFailed,
+                        render_graph_labeled_error("begin render graph pass"_ustr, pass.label_, render_pass.error().message));
+                }
+
+                if (pass.execute_) {
+                    RenderGraphContext context{*this, encoder, **render_pass};
+                    if (per_view) context.set_view(view_index);
+                    Core::RendererResult result = pass.execute_(context);
+                    if (!result.has_value()) {
+                        (*render_pass)->end();
+                        return result;
+                    }
+                }
+                (*render_pass)->end();
             }
-            (*render_pass)->end();
             return {};
         }
 
@@ -1991,11 +2058,17 @@ void RenderGraph::reset() noexcept {
             }
 
             if (pass.execute_) {
-                RenderGraphComputeContext context{*this, encoder, **compute_pass};
-                Core::RendererResult result = pass.execute_(context);
-                if (!result.has_value()) {
-                    (*compute_pass)->end();
-                    return result;
+                // A per-view compute pass runs once per view inside one compute pass (its dispatches are ordered, and each sees its view's layer views).
+                const bool per_view = view_count_ > 1 && pass.view_mode_ == RenderGraphViewMode::PerView;
+                const u32 iterations = per_view ? view_count_ : 1u;
+                for (u32 view_index = 0; view_index < iterations; ++view_index) {
+                    RenderGraphComputeContext context{*this, encoder, **compute_pass};
+                    if (per_view) context.set_view(view_index);
+                    Core::RendererResult result = pass.execute_(context);
+                    if (!result.has_value()) {
+                        (*compute_pass)->end();
+                        return result;
+                    }
                 }
             }
             (*compute_pass)->end();
@@ -2261,6 +2334,20 @@ void RenderGraph::reset() noexcept {
 
                 slot.texture = *texture_handle;
                 slot.default_view = *view_handle;
+                // A 2D array texture also gets one single-layer 2D view per layer, so a per-view pass sees its own layer as an ordinary 2D texture.
+                slot.layer_views.clear();
+                if (pending_slot.desc.dimension == RHI::TextureDimension::Dim2D && pending_slot.desc.extent.depth_or_layers > 1) {
+                    for (u32 layer = 0; layer < pending_slot.desc.extent.depth_or_layers; ++layer) {
+                        auto layer_view = device.create_texture_view(RHI::TextureViewDesc{
+                            .texture = *texture_handle,
+                            .view_type = RHI::TextureViewType::View2D,
+                            .base_array_layer = layer,
+                            .array_layer_count = 1,
+                            .label = "render graph layer view",
+                        });
+                        slot.layer_views.push_back(layer_view ? *layer_view : RHI::TextureViewHandle{});
+                    }
+                }
                 // A placed texture's memory may have been written by whatever used it before: its first transition (from Undefined) waits for
                 // everything recorded earlier, and makes those writes available.
                 slot.placed = static_cast<bool>(heap_for[p]);
@@ -2359,7 +2446,8 @@ RHI::RenderPassEncoder &RenderGraphContext::render_pass() const noexcept {
 /// @note This function does not throw exceptions.
 RenderGraphTextureAccess RenderGraphContext::texture(RenderGraphTextureHandle handle) const noexcept {
         ZoneScopedN("RenderGraphContext::texture");
-        return graph_ != nullptr ? graph_->texture_access(handle) : RenderGraphTextureAccess{};
+        if (graph_ == nullptr) return RenderGraphTextureAccess{};
+        return view_index_ != ~0u ? graph_->texture_access(handle, view_index_) : graph_->texture_access(handle);
     }
 
 /// Performs the buffer operation for `Renderer` using the supplied arguments.
@@ -2411,7 +2499,8 @@ RHI::ComputePassEncoder &RenderGraphComputeContext::compute_pass() const noexcep
 /// @note This function does not throw exceptions.
 RenderGraphTextureAccess RenderGraphComputeContext::texture(RenderGraphTextureHandle handle) const noexcept {
         ZoneScopedN("RenderGraphComputeContext::texture");
-        return graph_ != nullptr ? graph_->texture_access(handle) : RenderGraphTextureAccess{};
+        if (graph_ == nullptr) return RenderGraphTextureAccess{};
+        return view_index_ != ~0u ? graph_->texture_access(handle, view_index_) : graph_->texture_access(handle);
     }
 
 /// Performs the buffer operation for `Renderer` using the supplied arguments.

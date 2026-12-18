@@ -115,7 +115,7 @@ typedef uint8_t SturdyBool;
 /// changes when declarations are appended. Check it at load time with
 /// `sturdy_abi_version_major()` / `sturdy_abi_version_minor()` before calling anything else.
 #define STURDY_ABI_VERSION_MAJOR 0u
-#define STURDY_ABI_VERSION_MINOR 58u
+#define STURDY_ABI_VERSION_MINOR 60u
 
 // ---------------------------------------------------------------------------------------------
 // Results
@@ -14444,6 +14444,501 @@ STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_foveation_plan_views(const Sturdy
                                                                     uint32_t tile_width_px, uint32_t tile_height_px, SturdyBool layered_rate_images,
                                                                     float fallback_distance_m, uint8_t *out_texels, uint64_t texel_capacity, uint32_t *out_map_count,
                                                                     uint64_t *out_total_texels);
+
+
+// ---------------------------------------------------------------------------------------------
+// Input event bus (appended in ABI 0.59)
+//
+// One stream of input events for keyboards, mice, pointers (mouse, touch, pen and 3D rays under one set of events), touch and its gestures, controllers,
+// XR devices, drag and drop and window state, with listeners, pointer capture, state queries and injection. It sits beside the polled `InputState` API
+// (`sturdy_input_*` above) and the rebindable actions; none of it needs the built-in UI.
+//
+// A listener is a function the engine calls for each matching event, on the thread that dispatches it (the engine's update thread for platform input).
+// The `SturdyInputEvent` and what it points to are valid only during the call. Return `STURDY_TRUE` to consume the event: no later listener sees it.
+// ---------------------------------------------------------------------------------------------
+
+/// What an event is. The numbering is the engine's; new kinds are appended.
+typedef enum SturdyInputEventType {
+    STURDY_INPUT_EVENT_KEY_DOWN = 0,
+    STURDY_INPUT_EVENT_KEY_UP = 1,
+    STURDY_INPUT_EVENT_KEY_REPEAT = 2,
+    STURDY_INPUT_EVENT_TEXT_INPUT = 3,
+    STURDY_INPUT_EVENT_COMPOSITION_START = 4,
+    STURDY_INPUT_EVENT_COMPOSITION_UPDATE = 5,
+    STURDY_INPUT_EVENT_COMPOSITION_END = 6,
+    STURDY_INPUT_EVENT_FOCUS_IN = 7,
+    STURDY_INPUT_EVENT_FOCUS_OUT = 8,
+    STURDY_INPUT_EVENT_MOUSE_MOVE = 9,
+    STURDY_INPUT_EVENT_MOUSE_DOWN = 10,
+    STURDY_INPUT_EVENT_MOUSE_UP = 11,
+    STURDY_INPUT_EVENT_MOUSE_CLICK = 12,
+    STURDY_INPUT_EVENT_MOUSE_DOUBLE_CLICK = 13,
+    STURDY_INPUT_EVENT_MOUSE_ENTER = 14,
+    STURDY_INPUT_EVENT_MOUSE_LEAVE = 15,
+    STURDY_INPUT_EVENT_MOUSE_OVER = 16,
+    STURDY_INPUT_EVENT_MOUSE_OUT = 17,
+    STURDY_INPUT_EVENT_WHEEL = 18,
+    STURDY_INPUT_EVENT_CONTEXT_MENU = 19,
+    STURDY_INPUT_EVENT_POINTER_DOWN = 20,
+    STURDY_INPUT_EVENT_POINTER_UP = 21,
+    STURDY_INPUT_EVENT_POINTER_MOVE = 22,
+    STURDY_INPUT_EVENT_POINTER_ENTER = 23,
+    STURDY_INPUT_EVENT_POINTER_LEAVE = 24,
+    STURDY_INPUT_EVENT_POINTER_OVER = 25,
+    STURDY_INPUT_EVENT_POINTER_OUT = 26,
+    STURDY_INPUT_EVENT_POINTER_CANCEL = 27,
+    STURDY_INPUT_EVENT_POINTER_GOT_CAPTURE = 28,
+    STURDY_INPUT_EVENT_POINTER_LOST_CAPTURE = 29,
+    STURDY_INPUT_EVENT_TOUCH_START = 30,
+    STURDY_INPUT_EVENT_TOUCH_MOVE = 31,
+    STURDY_INPUT_EVENT_TOUCH_END = 32,
+    STURDY_INPUT_EVENT_TOUCH_CANCEL = 33,
+    STURDY_INPUT_EVENT_GESTURE_TAP = 34,
+    STURDY_INPUT_EVENT_GESTURE_LONG_PRESS = 35,
+    STURDY_INPUT_EVENT_GESTURE_PAN_BEGIN = 36,
+    STURDY_INPUT_EVENT_GESTURE_PAN = 37,
+    STURDY_INPUT_EVENT_GESTURE_PAN_END = 38,
+    STURDY_INPUT_EVENT_GESTURE_SWIPE = 39,
+    STURDY_INPUT_EVENT_GESTURE_PINCH = 40,
+    STURDY_INPUT_EVENT_GESTURE_ROTATE = 41,
+    STURDY_INPUT_EVENT_GESTURE_TWO_FINGER_TAP = 42,
+    STURDY_INPUT_EVENT_CONTROLLER_CONNECTED = 43,
+    STURDY_INPUT_EVENT_CONTROLLER_DISCONNECTED = 44,
+    STURDY_INPUT_EVENT_CONTROLLER_BUTTON_DOWN = 45,
+    STURDY_INPUT_EVENT_CONTROLLER_BUTTON_UP = 46,
+    STURDY_INPUT_EVENT_CONTROLLER_BUTTON_HELD = 47,
+    STURDY_INPUT_EVENT_CONTROLLER_BUTTON_REPEAT = 48,
+    STURDY_INPUT_EVENT_CONTROLLER_AXIS = 49,
+    STURDY_INPUT_EVENT_XR_DEVICE_CONNECTED = 50,
+    STURDY_INPUT_EVENT_XR_DEVICE_DISCONNECTED = 51,
+    STURDY_INPUT_EVENT_XR_BUTTON_DOWN = 52,
+    STURDY_INPUT_EVENT_XR_BUTTON_UP = 53,
+    STURDY_INPUT_EVENT_XR_AXIS = 54,
+    STURDY_INPUT_EVENT_XR_POSE = 55,
+    STURDY_INPUT_EVENT_XR_HAND_JOINTS = 56,
+    STURDY_INPUT_EVENT_XR_HAND_GESTURE = 57,
+    STURDY_INPUT_EVENT_XR_TRACKING_LOST = 58,
+    STURDY_INPUT_EVENT_XR_TRACKING_RECOVERED = 59,
+    STURDY_INPUT_EVENT_DEVICE_ADDED = 60,
+    STURDY_INPUT_EVENT_DEVICE_REMOVED = 61,
+    STURDY_INPUT_EVENT_DEVICE_RAW = 62,
+    STURDY_INPUT_EVENT_CUSTOM = 63,
+    STURDY_INPUT_EVENT_DRAG_ENTER = 64,
+    STURDY_INPUT_EVENT_DRAG_OVER = 65,
+    STURDY_INPUT_EVENT_DROP = 66,
+    STURDY_INPUT_EVENT_DRAG_LEAVE = 67,
+    STURDY_INPUT_EVENT_CLIPBOARD_CHANGED = 68,
+    STURDY_INPUT_EVENT_WINDOW_FOCUS_GAINED = 69,
+    STURDY_INPUT_EVENT_WINDOW_FOCUS_LOST = 70,
+    STURDY_INPUT_EVENT_WINDOW_MINIMIZED = 71,
+    STURDY_INPUT_EVENT_WINDOW_RESTORED = 72,
+    STURDY_INPUT_EVENT_WINDOW_MAXIMIZED = 73,
+    STURDY_INPUT_EVENT_WINDOW_SHOWN = 74,
+    STURDY_INPUT_EVENT_WINDOW_HIDDEN = 75,
+    STURDY_INPUT_EVENT_WINDOW_RESIZED = 76,
+    STURDY_INPUT_EVENT_WINDOW_MOVED = 77,
+    STURDY_INPUT_EVENT_WINDOW_CLOSE_REQUESTED = 78,
+    STURDY_INPUT_EVENT_WINDOW_SCALE_CHANGED = 79,
+    STURDY_INPUT_EVENT_WINDOW_FULLSCREEN_CHANGED = 80,
+    STURDY_INPUT_EVENT_POINTER_LOCK_CHANGED = 81,
+    STURDY_INPUT_EVENT_FORCE_U32 = 0x7fffffff
+} SturdyInputEventType;
+
+typedef enum SturdyInputDeviceKind {
+    STURDY_INPUT_DEVICE_UNKNOWN = 0,
+    STURDY_INPUT_DEVICE_KEYBOARD = 1,
+    STURDY_INPUT_DEVICE_MOUSE = 2,
+    STURDY_INPUT_DEVICE_TOUCH = 3,
+    STURDY_INPUT_DEVICE_PEN = 4,
+    STURDY_INPUT_DEVICE_GAMEPAD = 5,
+    /// A joystick with no gamepad mapping (flight stick, wheel, pedals).
+    STURDY_INPUT_DEVICE_JOYSTICK = 6,
+    STURDY_INPUT_DEVICE_XR_CONTROLLER = 7,
+    STURDY_INPUT_DEVICE_XR_HAND = 8,
+    STURDY_INPUT_DEVICE_XR_HEADSET = 9,
+    STURDY_INPUT_DEVICE_MIDI = 10,
+    /// Any other device a backend feeds in.
+    STURDY_INPUT_DEVICE_HID = 11,
+    /// Nothing physical: a ray an application aims, a network peer, a script.
+    STURDY_INPUT_DEVICE_VIRTUAL = 12,
+    STURDY_INPUT_DEVICE_FORCE_U32 = 0x7fffffff
+} SturdyInputDeviceKind;
+
+typedef enum SturdyPointerType {
+    STURDY_POINTER_MOUSE = 0,
+    STURDY_POINTER_TOUCH = 1,
+    STURDY_POINTER_PEN = 2,
+    /// A pointing ray in the world (an XR controller, a hand, a cursor in 3D).
+    STURDY_POINTER_XR_RAY = 3,
+    STURDY_POINTER_VIRTUAL = 4,
+    STURDY_POINTER_FORCE_U32 = 0x7fffffff
+} SturdyPointerType;
+
+/// Whether the hardware or the application made an event.
+typedef enum SturdyInputTrust {
+    STURDY_INPUT_TRUST_HARDWARE = 0,
+    STURDY_INPUT_TRUST_SYNTHETIC = 1,
+    STURDY_INPUT_TRUST_FORCE_U32 = 0x7fffffff
+} SturdyInputTrust;
+
+/// `SturdyInputEvent::flags`.
+typedef enum SturdyInputEventFlags {
+    /// The interaction ended abnormally (focus lost, device unplugged): a release with this set is not a click.
+    STURDY_INPUT_FLAG_CANCELLED = 1u << 0,
+    STURDY_INPUT_FLAG_REPEAT = 1u << 1,
+    /// The engine made this event to clean up after another.
+    STURDY_INPUT_FLAG_DERIVED = 1u << 2,
+    /// The primary pointer of its type (the first finger, the mouse).
+    STURDY_INPUT_FLAG_PRIMARY = 1u << 3,
+    /// The pointer carries a world-space ray (`ray_origin`, `ray_direction`).
+    STURDY_INPUT_FLAG_HAS_RAY = 1u << 4,
+    STURDY_INPUT_FLAG_FORCE_U32 = 0x7fffffff
+} SturdyInputEventFlags;
+
+/// A device or joint pose in world space.
+typedef struct SturdyInputPose {
+    float position[3];
+    /// x, y, z, w.
+    float orientation[4];
+    float linear_velocity[3];
+    float angular_velocity[3];
+    SturdyBool position_valid;
+    SturdyBool orientation_valid;
+    SturdyBool tracked;
+    /// 0 to 1.
+    float confidence;
+} SturdyInputPose;
+
+/// One input event. Only the fields of its kind mean anything; the rest are zero. Set `struct_size` to `sizeof(SturdyInputEvent)` for events you build.
+typedef struct SturdyInputEvent {
+    uint32_t struct_size;
+    SturdyInputEventType type;
+    SturdyInputTrust trust;
+    /// `SturdyInputEventFlags`.
+    uint32_t flags;
+    /// Nanoseconds on the steady clock; 0 on an event you build is replaced with the time of dispatch.
+    uint64_t timestamp_ns;
+    /// Dispatch order, assigned by the engine.
+    uint64_t sequence;
+    SturdySurface surface;
+    SturdyInputDeviceKind device_kind;
+    uint32_t device_id;
+
+    /// Keyboard: the layout's key (the engine's key code), the physical position, and the modifier mask.
+    int32_t key;
+    int32_t scancode;
+    uint32_t modifiers;
+    /// Text input and composition (UTF-8); null otherwise.
+    const char *text;
+    int32_t composition_cursor;
+    int32_t composition_selection;
+
+    /// Pointer, mouse, touch: window coordinates (logical pixels), motion since the last event, the button that changed and the mask held after it.
+    uint32_t pointer_id;
+    SturdyPointerType pointer_type;
+    SturdyMouseButton button;
+    uint32_t buttons;
+    uint32_t click_count;
+    float x;
+    float y;
+    float delta_x;
+    float delta_y;
+    float pressure;
+    float tilt_x;
+    float tilt_y;
+    float twist;
+    float contact_width;
+    float contact_height;
+    /// `WHEEL`: lines (x right, y up).
+    float wheel_x;
+    float wheel_y;
+    float ray_origin[3];
+    float ray_direction[3];
+
+    /// Gestures: speed in pixels/s, pinch scale (now over start) and its change, twist since the start (radians, clockwise) and its change, consecutive taps, fingers.
+    float velocity_x;
+    float velocity_y;
+    float scale;
+    float scale_delta;
+    float rotation;
+    float rotation_delta;
+    uint32_t taps;
+    uint32_t fingers;
+
+    /// Controllers and XR: the button/axis index, its value (dead-zoned for sticks) and as read, and for XR which hand (0 left, 1 right, 2 neither).
+    uint32_t control;
+    float value;
+    float raw_value;
+    uint32_t hand;
+    SturdyInputPose pose;
+    /// `XR_HAND_JOINTS`: the joints (26 in OpenXR order) and their count.
+    const SturdyInputPose *joints;
+    uint32_t joint_count;
+
+    /// Window events: the new size.
+    float window_width;
+    float window_height;
+
+    /// Custom and raw events: an application number and bytes (copied when you dispatch or inject).
+    uint32_t custom_kind;
+    const void *payload;
+    uint64_t payload_size;
+    /// When nonzero, only listeners of this owner receive the event (capture notices).
+    uint64_t target_owner;
+} SturdyInputEvent;
+
+/// A listener. Return `STURDY_TRUE` to consume the event.
+typedef SturdyBool(STURDY_ABI_CALL *SturdyInputListenerFn)(const SturdyInputEvent *event, void *user);
+
+/// What a listener hears and when. A zeroed struct (with `struct_size`) is "everything, in the default phase, forever".
+typedef struct SturdyInputListenerOptions {
+    uint32_t struct_size;
+    /// Higher runs first within a phase.
+    int32_t priority;
+    /// `STURDY_TRUE`: runs before the ordinary (bubble) listeners.
+    SturdyBool capture_phase;
+    /// Removed after its first call.
+    SturdyBool once;
+    /// Only this kind of device (`STURDY_INPUT_DEVICE_UNKNOWN` = any) and, when nonzero, this device id.
+    SturdyInputDeviceKind device_kind;
+    uint32_t device_id;
+    /// Only this surface, when `surface.id` is nonzero.
+    SturdySurface surface;
+    /// Skip hardware input / skip application-made input.
+    SturdyBool ignore_hardware;
+    SturdyBool ignore_synthetic;
+    /// A context from `sturdy_input_context_create` (0 = none): the listener runs only while it is active.
+    uint32_t context;
+    /// An owner from `sturdy_input_owner_new` (0 = none): captured pointers' events go to the capturing owner's listeners only.
+    uint64_t owner;
+    /// An observer that wants captured pointers' events too.
+    SturdyBool ignore_capture;
+} SturdyInputListenerOptions;
+
+/// Registers a listener for the given event types (`type_count` 0 = every type). `release_user` (may be null) runs when the listener is removed or the engine
+/// shuts down. Returns the id to remove it with.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_listener_add(SturdyEngine engine, const SturdyInputEventType *types, uint32_t type_count,
+                                                                  const SturdyInputListenerOptions *options, SturdyInputListenerFn listener, void *user,
+                                                                  void(STURDY_ABI_CALL *release_user)(void *user), uint64_t *out_listener);
+/// A listener may remove itself or others while it runs.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_listener_remove(SturdyEngine engine, uint64_t listener);
+/// A token for listeners and captures that belong together (a widget, a tool).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_owner_new(SturdyEngine engine, uint64_t *out_owner);
+/// Removes every listener of the owner and releases its pointer captures.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_owner_remove(SturdyEngine engine, uint64_t owner);
+
+/// A group of listeners that can be switched on and off together. A `modal` active context silences every context with a lower priority.
+typedef struct SturdyInputContextOptions {
+    uint32_t struct_size;
+    int32_t priority;
+    SturdyBool modal;
+    SturdyBool active;
+} SturdyInputContextOptions;
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_context_create(SturdyEngine engine, const char *name, const SturdyInputContextOptions *options,
+                                                                    uint32_t *out_context);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_context_set_active(SturdyEngine engine, uint32_t context, SturdyBool active);
+/// Removes the context and its listeners.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_context_destroy(SturdyEngine engine, uint32_t context);
+
+/// `owner` takes `pointer_id`: its events go to that owner alone until it is released, the pointer is released or cancelled, or focus is lost. Fails
+/// (`STURDY_ERROR_NOT_AVAILABLE`) for a pointer that is not active (a mouse with no button down).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_pointer_capture(SturdyEngine engine, uint32_t pointer_id, uint64_t owner);
+/// `owner` 0 releases whoever holds it. The previous owner gets `POINTER_LOST_CAPTURE`.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_pointer_release(SturdyEngine engine, uint32_t pointer_id, uint64_t owner);
+/// 0 when the pointer is not captured (or unknown).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_pointer_capture_owner(SturdyEngine engine, uint32_t pointer_id, uint64_t *out_owner);
+
+/// Runs an event through the listeners with the trust it carries: how a device backend written in another language (a MIDI controller, a custom HID
+/// device, an XR runtime) feeds the bus. `payload` and `text` are copied.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_publish(SturdyEngine engine, const SturdyInputEvent *event);
+/// Runs an application-made event: marked synthetic. Mouse, key, text and wheel events also reach the engine's own input (so the built-in UI reacts); the
+/// listeners hear them once.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_inject_event(SturdyEngine engine, const SturdyInputEvent *event);
+
+/// State, as the events left it.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_state_key_down(SturdyEngine engine, int32_t key, SturdyBool *out_down);
+/// By physical position (the same key on any layout).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_state_scancode_down(SturdyEngine engine, int32_t scancode, SturdyBool *out_down);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_state_controller_button_down(SturdyEngine engine, uint32_t controller, uint32_t button, SturdyBool *out_down);
+/// True on the frame the button went down / up.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_state_controller_button_pressed(SturdyEngine engine, uint32_t controller, uint32_t button, SturdyBool *out_pressed);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_state_controller_button_released(SturdyEngine engine, uint32_t controller, uint32_t button, SturdyBool *out_released);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_state_controller_axis(SturdyEngine engine, uint32_t controller, uint32_t axis, float *out_value);
+/// Who produced the newest event.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_state_last_device(SturdyEngine engine, SturdyInputDeviceKind *out_kind, uint32_t *out_id);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_state_events_dispatched(SturdyEngine engine, uint64_t *out_count);
+
+typedef struct SturdyInputPointerInfo {
+    uint32_t struct_size;
+    uint32_t id;
+    SturdyPointerType type;
+    SturdyInputDeviceKind device_kind;
+    uint32_t device_id;
+    float x;
+    float y;
+    uint32_t buttons;
+    /// A button, finger or pen tip is down.
+    SturdyBool active;
+    SturdyBool primary;
+    SturdyBool inside_window;
+    float pressure;
+    /// 0 when not captured.
+    uint64_t capture_owner;
+} SturdyInputPointerInfo;
+/// `STURDY_ERROR_NOT_AVAILABLE` for an unknown pointer.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_state_pointer(SturdyEngine engine, uint32_t pointer_id, SturdyInputPointerInfo *out_info);
+/// The ids of the pointers the bus knows (the mouse, each finger on the screen, pens, rays), in ascending order (string-output style: pass null to count).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_state_pointer_ids(SturdyEngine engine, uint32_t *out_ids, uint32_t capacity, uint32_t *out_count);
+
+// ---- Controller navigation of the engine's screen UI ----
+
+typedef struct SturdyUiNavigation {
+    uint64_t token;
+} SturdyUiNavigation;
+
+typedef enum SturdyNavDirection {
+    STURDY_NAV_UP = 0,
+    STURDY_NAV_DOWN = 1,
+    STURDY_NAV_LEFT = 2,
+    STURDY_NAV_RIGHT = 3,
+    STURDY_NAV_FORCE_U32 = 0x7fffffff
+} SturdyNavDirection;
+
+/// One control on screen, as the UI laid it out: its id hash and box in the UI's pixels.
+typedef struct SturdyUiNavTarget {
+    uint32_t key;
+    float x;
+    float y;
+    float width;
+    float height;
+} SturdyUiNavTarget;
+
+typedef struct SturdyUiNavQuery {
+    const SturdyUiNavTarget *targets;
+    uint32_t target_count;
+    /// The control the cursor is on, when `has_current`.
+    SturdyBool has_current;
+    uint32_t current;
+    /// The cursor.
+    float from_x;
+    float from_y;
+    SturdyNavDirection direction;
+} SturdyUiNavQuery;
+
+typedef enum SturdyUiNavDecision {
+    /// Let the engine pick (the nearest control in that direction).
+    STURDY_UI_NAV_DEFAULT = 0,
+    /// Go to `*out_key`.
+    STURDY_UI_NAV_GOTO = 1,
+    /// Handled: stay where it is.
+    STURDY_UI_NAV_STAY = 2,
+    STURDY_UI_NAV_FORCE_U32 = 0x7fffffff
+} SturdyUiNavDecision;
+
+/// An application's rule for where a push goes; asked before the default.
+typedef SturdyUiNavDecision(STURDY_ABI_CALL *SturdyUiNavOverrideFn)(const SturdyUiNavQuery *query, uint32_t *out_key, void *user);
+
+typedef struct SturdyUiNavigationOptions {
+    uint32_t struct_size;
+    SturdyBool enabled;
+    /// The left stick also moves between controls (the D-pad always does).
+    SturdyBool use_left_stick;
+    /// A stick past this (0..1) is a push; held, it repeats after `repeat_delay_seconds` every `repeat_interval_seconds`.
+    float stick_threshold;
+    float repeat_delay_seconds;
+    float repeat_interval_seconds;
+    /// While the activate button is held the stick drags the cursor freely at this many pixels per second.
+    float drag_speed;
+    /// A move past the last control wraps to the far side.
+    SturdyBool wrap;
+    /// How much a sideways offset costs against distance along the direction.
+    float cross_axis_weight;
+    /// Listener priority on the bus: lower runs later, so an application listener (higher) can consume a controller event first.
+    int32_t listener_priority;
+    /// Optional.
+    SturdyUiNavOverrideFn override_move;
+    void *user;
+    void(STURDY_ABI_CALL *release_user)(void *user);
+} SturdyUiNavigationOptions;
+
+/// Starts controller navigation of the engine's screen UI (the one `sturdy_ui_*` draws): the D-pad and the left stick move a cursor between controls by where
+/// they are on screen, South presses the control under it (and with the stick, drags), East sends Escape. Controls are found by what the UI asked the
+/// pointer about each frame. Pass null options for the defaults. Owned: lives until `sturdy_ui_navigation_destroy`.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ui_navigation_create(SturdyEngine engine, const SturdyUiNavigationOptions *options, SturdyUiNavigation *out_navigation);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ui_navigation_destroy(SturdyUiNavigation navigation);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ui_navigation_set_enabled(SturdyUiNavigation navigation, SturdyBool enabled);
+/// One step; `out_moved` (may be null) says whether the cursor moved.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ui_navigation_move(SturdyUiNavigation navigation, SturdyNavDirection direction, SturdyBool *out_moved);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ui_navigation_activate(SturdyUiNavigation navigation, SturdyBool down);
+/// The control the cursor is on (`out_has_current` false when none).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ui_navigation_current(SturdyUiNavigation navigation, SturdyBool *out_has_current, uint32_t *out_key);
+
+// ---------------------------------------------------------------------------------------------
+// Touch in the screen UI (appended in ABI 0.60)
+// ---------------------------------------------------------------------------------------------
+//
+// The widgets handle fingers by themselves (a drag inside a scroll area scrolls it, a tap presses on lift, a lifted finger hovers nothing). These
+// settings tune that, and the queries read what the UI was fed this frame for a program that draws its own touch widgets. Positions are in the UI's
+// framebuffer pixels, like `sturdy_ui_pointer_position`'s source. The raw touch and gesture events are on the input bus (SturdyInputEvent).
+
+typedef struct SturdyUiScrollSettings {
+    /// The mouse drags a scroll area's content.
+    SturdyBool click_and_drag_scroll;
+    SturdyBool smooth_scrolling;
+    float smoothing_rate;
+    float wheel_multiplier;
+    /// A finger dragging inside a scroll area scrolls it, with momentum.
+    SturdyBool touch_drag_scroll;
+    /// How far (UI units) a finger may wander and still be a tap.
+    float touch_slop;
+    /// How long a finger may rest before it counts as a press and hold.
+    float touch_hold_seconds;
+} SturdyUiScrollSettings;
+
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ui_get_scroll_settings(SturdyEngine engine, SturdyUiScrollSettings *out_settings);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ui_set_scroll_settings(SturdyEngine engine, const SturdyUiScrollSettings *settings);
+
+/// One finger on the screen UI.
+typedef struct SturdyUiTouch {
+    uint64_t id;
+    float x;
+    float y;
+    float delta_x;
+    float delta_y;
+    float pressure;
+    SturdyBool down;
+    SturdyBool pressed;
+    SturdyBool released;
+    /// The system took the finger away (a palm): not a release the user meant.
+    SturdyBool cancelled;
+} SturdyUiTouch;
+
+/// What the fingers did this frame, summed over the events fed in.
+typedef struct SturdyUiGesture {
+    /// A two-finger pinch: this frame's multiplier (1 = no change) and the size now over the size at the start.
+    float pinch_scale_delta;
+    float pinch_scale;
+    /// A two-finger twist, radians, clockwise on screen.
+    float rotation_delta;
+    float pan_delta_x;
+    float pan_delta_y;
+    float swipe_velocity_x;
+    float swipe_velocity_y;
+    /// Consecutive taps (2 = double tap) on the frame one lands, else 0.
+    uint32_t taps;
+    SturdyBool long_press;
+    SturdyBool two_finger_tap;
+    float center_x;
+    float center_y;
+    uint32_t fingers;
+} SturdyUiGesture;
+
+/// The pointer's state: where, whether held, and whether it is a finger or pen rather than a mouse (stays after the finger lifts, until the mouse moves).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ui_pointer_is_touch(SturdyEngine engine, SturdyBool *out_touch);
+/// The number of fingers the UI knows about this frame (the ones down, and the ones that lifted this frame).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ui_touch_count(SturdyEngine engine, uint32_t *out_count);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ui_touch_get(SturdyEngine engine, uint32_t index, SturdyUiTouch *out_touch);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ui_gesture(SturdyEngine engine, SturdyUiGesture *out_gesture);
 
 #ifdef __cplusplus
 } // extern "C"

@@ -143,6 +143,36 @@ namespace SFT::WindowManager::GLFW::Detail {
     //    macOS) expose them here. X11 and Wayland selections cannot be served without owning the event loop GLFW owns. --
 
     [[nodiscard]] bool native_typed_clipboard_available() noexcept;
+
+    /// A counter that changes whenever the system clipboard changes, or 0 when the platform has none (then the window
+    /// compares the clipboard text now and then instead).
+    [[nodiscard]] unsigned long long clipboard_change_counter() noexcept;
+
+    /// Where the input that produced the message being handled came from: 0 a mouse or keyboard, 1 a finger (the system
+    /// turned a touch into this mouse event), 2 a pen. Only meaningful inside a GLFW callback, and only Windows tells.
+    [[nodiscard]] int current_input_origin() noexcept;
+
+    /// One finger or pen sample, in client-area pixels.
+    struct NativePointerSample {
+        bool pen = false;
+        /// 0 down, 1 move, 2 up, 3 cancelled.
+        int phase = 0;
+        unsigned int id = 0;
+        float x = 0.0F;
+        float y = 0.0F;
+        /// 0 to 1.
+        float pressure = 0.0F;
+        float tilt_x = 0.0F;
+        float tilt_y = 0.0F;
+        bool eraser = false;
+        /// Bit 0 barrel button, bit 1 eraser button.
+        unsigned int buttons = 0;
+    };
+    using NativePointerCallback = void (*)(const NativePointerSample &sample, void *user_data);
+
+    /// Reports touch and pen input as it is, ahead of the mouse events the system makes from it. False where the platform
+    /// gives GLFW's windows no such stream (GLFW itself has no touch API; only Windows is wired up).
+    [[nodiscard]] bool install_pointer_hook(void *window_handle, NativePointerCallback callback, void *user_data) noexcept;
     [[nodiscard]] bool native_clipboard_has(std::string_view mime_type) noexcept;
     [[nodiscard]] std::vector<std::byte> native_clipboard_get(std::string_view mime_type) noexcept;
     /// Replaces the clipboard with `bytes` in format `mime_type`.

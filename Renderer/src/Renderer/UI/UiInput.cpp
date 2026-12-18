@@ -16,8 +16,10 @@ namespace SFT::UI {
                     time_seconds = std::chrono::duration<f64>(std::chrono::steady_clock::now().time_since_epoch()).count();
                 }
                 const glm::vec2 offset = pointer_.position - last_press_position_;
+                // A fingertip is not a pixel: a second tap lands a good way from the first.
+                const f32 radius = pointer_.touch ? std::max(multi_click_radius_, 24.0f) : multi_click_radius_;
                 const bool in_run = time_seconds - last_press_time_ <= multi_click_interval_ &&
-                                    glm::dot(offset, offset) <= multi_click_radius_ * multi_click_radius_;
+                                    glm::dot(offset, offset) <= radius * radius;
                 click_run_ = in_run ? static_cast<u8>(std::min<u32>(click_run_ + 1u, 255u)) : u8{1};
                 last_press_time_ = time_seconds;
                 last_press_position_ = pointer_.position;
@@ -31,6 +33,52 @@ namespace SFT::UI {
     void UiInput::cancel_pointer() noexcept {
         pointer_.cancelled = true;
         pointer_.down = false;
+    }
+
+    void UiInput::set_touch(u64 id, glm::vec2 position, bool down, f32 pressure, bool cancelled) noexcept {
+        auto found = std::ranges::find(touches_, id, &TouchState::id);
+        if (found == touches_.end()) {
+            if (!down) return;
+            touches_.push_back(TouchState{.id = id, .position = position, .pressure = pressure, .down = true, .pressed = true});
+            return;
+        }
+        found->delta += position - found->position;
+        found->position = position;
+        found->pressure = pressure;
+        if (down != found->down) {
+            found->pressed = found->pressed || down;
+            found->released = found->released || !down;
+        }
+        found->down = down;
+        found->cancelled = found->cancelled || cancelled;
+    }
+
+    void UiInput::add_pinch(f32 scale_delta, f32 scale, glm::vec2 center) noexcept {
+        gesture_.pinch_scale_delta *= scale_delta;
+        gesture_.pinch_scale = scale;
+        gesture_.center = center;
+        gesture_.fingers = 2;
+    }
+    void UiInput::add_rotation(f32 delta_radians, glm::vec2 center) noexcept {
+        gesture_.rotation_delta += delta_radians;
+        gesture_.center = center;
+        gesture_.fingers = 2;
+    }
+    void UiInput::add_pan(glm::vec2 delta, glm::vec2 center) noexcept {
+        gesture_.pan_delta += delta;
+        gesture_.center = center;
+        gesture_.fingers = std::max<u32>(gesture_.fingers, 1);
+    }
+    void UiInput::add_swipe(glm::vec2 velocity) noexcept { gesture_.swipe_velocity = velocity; }
+    void UiInput::add_tap(u32 taps, glm::vec2 position, u32 fingers) noexcept {
+        gesture_.taps = taps;
+        gesture_.two_finger_tap = fingers >= 2;
+        gesture_.center = position;
+        gesture_.fingers = fingers;
+    }
+    void UiInput::add_long_press(glm::vec2 position) noexcept {
+        gesture_.long_press = true;
+        gesture_.center = position;
     }
 
     void UiInput::add_scroll(glm::vec2 delta) noexcept { pointer_.scroll_delta += delta; }
@@ -78,6 +126,15 @@ namespace SFT::UI {
         pointer_.released = false;
         pointer_.cancelled = false;
         pointer_.scroll_delta = glm::vec2{0.0f};
+        // A finger that lifted was seen for this frame (with its `released` edge); now it goes. The others lose their edges and movement.
+        std::erase_if(touches_, [](const TouchState &touch) { return !touch.down; });
+        for (TouchState &touch : touches_) {
+            touch.pressed = false;
+            touch.released = false;
+            touch.cancelled = false;
+            touch.delta = glm::vec2{0.0f};
+        }
+        gesture_ = GestureState{};
     }
 
     void UiInput::end_text_frame() noexcept {

@@ -779,13 +779,98 @@ namespace SFT::WindowManager::GLFW {
     /// @param y `y` value used by the operation.
     ///
     /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
+    /// The origin of the message GLFW is handling: a mouse the player holds, or one the system made from a finger or pen.
+    WindowEventSource glfw_current_source() noexcept {
+        switch (Detail::current_input_origin()) {
+            case 1: return WindowEventSource{0, EventOrigin::Touch};
+            case 2: return WindowEventSource{0, EventOrigin::Pen};
+            default: return WindowEventSource{};
+        }
+    }
+
+    /// Touch and pen straight from the platform (Windows' pointer messages). The mouse events the system makes from the same
+    /// contact still arrive, tagged with their origin, so a program that ignores touch keeps working.
+    void glfw_native_pointer_trampoline(const Detail::NativePointerSample &sample, void *user_data) {
+        auto *target = static_cast<GLFWWindow *>(user_data);
+        if (target == nullptr) [[unlikely]] {
+            return;
+        }
+        const u64 now = steady_now_ns();
+        WindowEvent event{};
+        event.timestamp_ns = now;
+        if (sample.pen) {
+            event.pen = WindowPenEvent{.pen = sample.id, .x = sample.x, .y = sample.y};
+            const auto push_axis = [&](PenAxis axis, f32 value) {
+                WindowEvent axis_event = event;
+                axis_event.kind = WindowEventKind::PenAxis;
+                axis_event.pen.axis = axis;
+                axis_event.pen.value = value;
+                target->events_.push_back(axis_event);
+            };
+            event.pen.eraser = sample.eraser;
+            if (sample.phase == 0) {
+                event.kind = WindowEventKind::PenProximityIn;
+                target->events_.push_back(event);
+                event.kind = WindowEventKind::PenDown;
+            } else if (sample.phase == 1) {
+                event.kind = WindowEventKind::PenMotion;
+            } else {
+                event.kind = WindowEventKind::PenUp;
+            }
+            target->events_.push_back(event);
+            if (sample.phase <= 1) {
+                push_axis(PenAxis::Pressure, sample.pressure);
+                push_axis(PenAxis::XTilt, sample.tilt_x);
+                push_axis(PenAxis::YTilt, sample.tilt_y);
+            } else {
+                event.kind = WindowEventKind::PenProximityOut;
+                target->events_.push_back(event);
+            }
+            return;
+        }
+        // A finger: motion is reported against the last position the window saw for it.
+        event.kind = sample.phase == 0   ? WindowEventKind::TouchDown
+                     : sample.phase == 1 ? WindowEventKind::TouchMotion
+                     : sample.phase == 2 ? WindowEventKind::TouchUp
+                                         : WindowEventKind::TouchCanceled;
+        event.touch = WindowTouchEvent{.device = 1,
+                                       .finger = sample.id,
+                                       .x = sample.x,
+                                       .y = sample.y,
+                                       .pressure = sample.pressure,
+                                       .surface = TouchSurface::Touchscreen};
+        target->events_.push_back(event);
+    }
+
     void glfw_cursor_pos_callback(GLFWwindow *window, f64 x, f64 y) {
         ZoneScopedN("GLFW::glfw_cursor_pos_callback");
         if (GLFWWindow *target = window_from_glfw(window)) [[likely]] {
             const f64 previous_x = target->has_last_mouse_position_ ? target->last_mouse_x_ : x;
             const f64 previous_y = target->has_last_mouse_position_ ? target->last_mouse_y_ : y;
+            // A release that never arrived (the cursor was outside and the grab was lost): the live button state contradicts what was seen.
+            if (target->held_mouse_buttons_ != 0) {
+                const u32 live = mouse_button_state(window);
+                for (u32 button = 0; button < 8; ++button) {
+                    const u32 mask = 1U << button;
+                    if ((target->held_mouse_buttons_ & mask) == 0 || (live & mask) != 0) {
+                        continue;
+                    }
+                    target->held_mouse_buttons_ &= ~mask;
+                    WindowEvent release{WindowEventKind::MouseButtonReleased};
+                    release.timestamp_ns = steady_now_ns();
+                    release.mouse_button = WindowMouseButtonEvent{
+                        .button = static_cast<u8>(button),
+                        .clicks = 1,
+                        .x = static_cast<f32>(x),
+                        .y = static_cast<f32>(y),
+                        .button_code = Detail::normalize_mouse_button(static_cast<int>(button)),
+                    };
+                    target->events_.push_back(release);
+                }
+            }
             WindowEvent event{WindowEventKind::MouseMoved};
             event.timestamp_ns = steady_now_ns();
+            event.source = glfw_current_source();
             event.mouse_move = WindowMouseMoveEvent{
                 static_cast<f32>(x),
                 static_cast<f32>(y),
@@ -821,6 +906,7 @@ namespace SFT::WindowManager::GLFW {
                                   ? WindowEventKind::MouseButtonPressed
                                   : WindowEventKind::MouseButtonReleased};
             event.timestamp_ns = steady_now_ns();
+            event.source = glfw_current_source();
             event.mouse_button = WindowMouseButtonEvent{
                 .button = static_cast<u8>(button),
                 .clicks = 1,
@@ -828,6 +914,13 @@ namespace SFT::WindowManager::GLFW {
                 .y = static_cast<f32>(y),
                 .button_code = Detail::normalize_mouse_button(button),
             };
+            if (button >= 0 && button < 32) {
+                if (action == GLFW_PRESS) {
+                    target->held_mouse_buttons_ |= 1U << button;
+                } else {
+                    target->held_mouse_buttons_ &= ~(1U << button);
+                }
+            }
             target->events_.push_back(event);
 
             // Custom title bar on a platform with no hit-test message (X11, macOS): a press on a drag region or edge
@@ -1133,6 +1226,7 @@ namespace SFT::WindowManager::GLFW {
 
 
             (void)Detail::install_ime_composition_hook(window, &glfw_native_preedit_trampoline, wrapper.get());
+            (void)Detail::install_pointer_hook(window, &glfw_native_pointer_trampoline, wrapper.get());
             ++glfw_window_count();
             Foundation::log_info("GLFW window wrapper constructed: wrapper={} "
                                 "native_ptr={} active_count={}",
@@ -1247,6 +1341,7 @@ namespace SFT::WindowManager::GLFW {
                              close_requested_locked());
         glfwPollEvents();
         poll_system_theme_locked();
+        poll_clipboard_locked();
         advance_animated_cursor_locked();
         Desktop::pump_events(); // tray clicks: this program is not pumping SDL itself
         Foundation::log_trace("GLFW poll events complete: wrapper={} native_ptr={} "
@@ -2524,6 +2619,34 @@ namespace SFT::WindowManager::GLFW {
     }
 
     SystemTheme GLFWWindow::system_theme() const noexcept { return Detail::native_system_theme(); }
+
+    void GLFWWindow::poll_clipboard_locked() noexcept {
+        const u64 now = steady_now_ns();
+        // The sequence number is cheap to read every pump; reading the text is not (X11 asks the owning program), so it is
+        // sampled twice a second.
+        const unsigned long long counter = Detail::clipboard_change_counter();
+        bool changed = false;
+        if (counter != 0) {
+            changed = clipboard_seen_ && counter != last_clipboard_counter_;
+            last_clipboard_counter_ = counter;
+        } else {
+            constexpr u64 poll_interval_ns = 500'000'000ull;
+            if (last_clipboard_poll_ns_ != 0 && now - last_clipboard_poll_ns_ < poll_interval_ns) {
+                return;
+            }
+            last_clipboard_poll_ns_ = now;
+            const char *text = glfwGetClipboardString(window_);
+            const std::size_t hash = text != nullptr ? std::hash<std::string_view>{}(std::string_view{text}) : 0;
+            changed = clipboard_seen_ && hash != last_clipboard_text_hash_;
+            last_clipboard_text_hash_ = hash;
+        }
+        clipboard_seen_ = true;
+        if (changed) {
+            WindowEvent event{WindowEventKind::ClipboardUpdated};
+            event.timestamp_ns = now;
+            events_.push_back(event);
+        }
+    }
 
     void GLFWWindow::poll_system_theme_locked() noexcept {
         // GLFW has no theme-change event, so compare against the OS preference about every two seconds.

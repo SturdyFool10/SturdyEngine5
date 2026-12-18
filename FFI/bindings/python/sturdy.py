@@ -13,7 +13,7 @@ import glob
 import os
 import sys
 
-ABI_VERSION = (0, 58)
+ABI_VERSION = (0, 60)
 """The ABI version this binding was generated from; `load()` refuses a library that cannot satisfy it."""
 
 
@@ -769,6 +769,114 @@ class SturdyInputControlKind(enum.IntEnum):
     STURDY_INPUT_CONTROL_RAW_HAT = 5
     STURDY_INPUT_CONTROL_TOUCHPAD_AXIS = 6
 
+class SturdyInputDeviceKind(enum.IntEnum):
+    STURDY_INPUT_DEVICE_UNKNOWN = 0
+    STURDY_INPUT_DEVICE_KEYBOARD = 1
+    STURDY_INPUT_DEVICE_MOUSE = 2
+    STURDY_INPUT_DEVICE_TOUCH = 3
+    STURDY_INPUT_DEVICE_PEN = 4
+    STURDY_INPUT_DEVICE_GAMEPAD = 5
+    STURDY_INPUT_DEVICE_JOYSTICK = 6
+    STURDY_INPUT_DEVICE_XR_CONTROLLER = 7
+    STURDY_INPUT_DEVICE_XR_HAND = 8
+    STURDY_INPUT_DEVICE_XR_HEADSET = 9
+    STURDY_INPUT_DEVICE_MIDI = 10
+    STURDY_INPUT_DEVICE_HID = 11
+    STURDY_INPUT_DEVICE_VIRTUAL = 12
+
+class SturdyInputEventFlags(enum.IntEnum):
+    """`SturdyInputEvent::flags`."""
+    STURDY_INPUT_FLAG_CANCELLED = 0
+    STURDY_INPUT_FLAG_REPEAT = 1
+    STURDY_INPUT_FLAG_DERIVED = 2
+    STURDY_INPUT_FLAG_PRIMARY = 3
+    STURDY_INPUT_FLAG_HAS_RAY = 4
+
+class SturdyInputEventType(enum.IntEnum):
+    """What an event is. The numbering is the engine's; new kinds are appended."""
+    STURDY_INPUT_EVENT_KEY_DOWN = 0
+    STURDY_INPUT_EVENT_KEY_UP = 1
+    STURDY_INPUT_EVENT_KEY_REPEAT = 2
+    STURDY_INPUT_EVENT_TEXT_INPUT = 3
+    STURDY_INPUT_EVENT_COMPOSITION_START = 4
+    STURDY_INPUT_EVENT_COMPOSITION_UPDATE = 5
+    STURDY_INPUT_EVENT_COMPOSITION_END = 6
+    STURDY_INPUT_EVENT_FOCUS_IN = 7
+    STURDY_INPUT_EVENT_FOCUS_OUT = 8
+    STURDY_INPUT_EVENT_MOUSE_MOVE = 9
+    STURDY_INPUT_EVENT_MOUSE_DOWN = 10
+    STURDY_INPUT_EVENT_MOUSE_UP = 11
+    STURDY_INPUT_EVENT_MOUSE_CLICK = 12
+    STURDY_INPUT_EVENT_MOUSE_DOUBLE_CLICK = 13
+    STURDY_INPUT_EVENT_MOUSE_ENTER = 14
+    STURDY_INPUT_EVENT_MOUSE_LEAVE = 15
+    STURDY_INPUT_EVENT_MOUSE_OVER = 16
+    STURDY_INPUT_EVENT_MOUSE_OUT = 17
+    STURDY_INPUT_EVENT_WHEEL = 18
+    STURDY_INPUT_EVENT_CONTEXT_MENU = 19
+    STURDY_INPUT_EVENT_POINTER_DOWN = 20
+    STURDY_INPUT_EVENT_POINTER_UP = 21
+    STURDY_INPUT_EVENT_POINTER_MOVE = 22
+    STURDY_INPUT_EVENT_POINTER_ENTER = 23
+    STURDY_INPUT_EVENT_POINTER_LEAVE = 24
+    STURDY_INPUT_EVENT_POINTER_OVER = 25
+    STURDY_INPUT_EVENT_POINTER_OUT = 26
+    STURDY_INPUT_EVENT_POINTER_CANCEL = 27
+    STURDY_INPUT_EVENT_POINTER_GOT_CAPTURE = 28
+    STURDY_INPUT_EVENT_POINTER_LOST_CAPTURE = 29
+    STURDY_INPUT_EVENT_TOUCH_START = 30
+    STURDY_INPUT_EVENT_TOUCH_MOVE = 31
+    STURDY_INPUT_EVENT_TOUCH_END = 32
+    STURDY_INPUT_EVENT_TOUCH_CANCEL = 33
+    STURDY_INPUT_EVENT_GESTURE_TAP = 34
+    STURDY_INPUT_EVENT_GESTURE_LONG_PRESS = 35
+    STURDY_INPUT_EVENT_GESTURE_PAN_BEGIN = 36
+    STURDY_INPUT_EVENT_GESTURE_PAN = 37
+    STURDY_INPUT_EVENT_GESTURE_PAN_END = 38
+    STURDY_INPUT_EVENT_GESTURE_SWIPE = 39
+    STURDY_INPUT_EVENT_GESTURE_PINCH = 40
+    STURDY_INPUT_EVENT_GESTURE_ROTATE = 41
+    STURDY_INPUT_EVENT_GESTURE_TWO_FINGER_TAP = 42
+    STURDY_INPUT_EVENT_CONTROLLER_CONNECTED = 43
+    STURDY_INPUT_EVENT_CONTROLLER_DISCONNECTED = 44
+    STURDY_INPUT_EVENT_CONTROLLER_BUTTON_DOWN = 45
+    STURDY_INPUT_EVENT_CONTROLLER_BUTTON_UP = 46
+    STURDY_INPUT_EVENT_CONTROLLER_BUTTON_HELD = 47
+    STURDY_INPUT_EVENT_CONTROLLER_BUTTON_REPEAT = 48
+    STURDY_INPUT_EVENT_CONTROLLER_AXIS = 49
+    STURDY_INPUT_EVENT_XR_DEVICE_CONNECTED = 50
+    STURDY_INPUT_EVENT_XR_DEVICE_DISCONNECTED = 51
+    STURDY_INPUT_EVENT_XR_BUTTON_DOWN = 52
+    STURDY_INPUT_EVENT_XR_BUTTON_UP = 53
+    STURDY_INPUT_EVENT_XR_AXIS = 54
+    STURDY_INPUT_EVENT_XR_POSE = 55
+    STURDY_INPUT_EVENT_XR_HAND_JOINTS = 56
+    STURDY_INPUT_EVENT_XR_HAND_GESTURE = 57
+    STURDY_INPUT_EVENT_XR_TRACKING_LOST = 58
+    STURDY_INPUT_EVENT_XR_TRACKING_RECOVERED = 59
+    STURDY_INPUT_EVENT_DEVICE_ADDED = 60
+    STURDY_INPUT_EVENT_DEVICE_REMOVED = 61
+    STURDY_INPUT_EVENT_DEVICE_RAW = 62
+    STURDY_INPUT_EVENT_CUSTOM = 63
+    STURDY_INPUT_EVENT_DRAG_ENTER = 64
+    STURDY_INPUT_EVENT_DRAG_OVER = 65
+    STURDY_INPUT_EVENT_DROP = 66
+    STURDY_INPUT_EVENT_DRAG_LEAVE = 67
+    STURDY_INPUT_EVENT_CLIPBOARD_CHANGED = 68
+    STURDY_INPUT_EVENT_WINDOW_FOCUS_GAINED = 69
+    STURDY_INPUT_EVENT_WINDOW_FOCUS_LOST = 70
+    STURDY_INPUT_EVENT_WINDOW_MINIMIZED = 71
+    STURDY_INPUT_EVENT_WINDOW_RESTORED = 72
+    STURDY_INPUT_EVENT_WINDOW_MAXIMIZED = 73
+    STURDY_INPUT_EVENT_WINDOW_SHOWN = 74
+    STURDY_INPUT_EVENT_WINDOW_HIDDEN = 75
+    STURDY_INPUT_EVENT_WINDOW_RESIZED = 76
+    STURDY_INPUT_EVENT_WINDOW_MOVED = 77
+    STURDY_INPUT_EVENT_WINDOW_CLOSE_REQUESTED = 78
+    STURDY_INPUT_EVENT_WINDOW_SCALE_CHANGED = 79
+    STURDY_INPUT_EVENT_WINDOW_FULLSCREEN_CHANGED = 80
+    STURDY_INPUT_EVENT_POINTER_LOCK_CHANGED = 81
+
 class SturdyInputKind(enum.IntEnum):
     STURDY_INPUT_KIND_NONE = 0
     STURDY_INPUT_KIND_KEYBOARD = 1
@@ -788,6 +896,11 @@ class SturdyInputSource(enum.IntEnum):
     """Which service describes a device. SDL's keyboards and mice are the ones events name as their source; GameInput's are described in more detail and can be read raw, but their ids are GameInput's own (0x80000000 and up), so one physical keyboard can appear once from each."""
     STURDY_INPUT_SOURCE_SDL = 0
     STURDY_INPUT_SOURCE_GAME_INPUT = 1
+
+class SturdyInputTrust(enum.IntEnum):
+    """Whether the hardware or the application made an event."""
+    STURDY_INPUT_TRUST_HARDWARE = 0
+    STURDY_INPUT_TRUST_SYNTHETIC = 1
 
 class SturdyIoError(enum.IntEnum):
     """Why an operation failed."""
@@ -929,6 +1042,12 @@ class SturdyMouseOrigin(enum.IntEnum):
     STURDY_MOUSE_ORIGIN_TOUCH = 1
     STURDY_MOUSE_ORIGIN_PEN = 2
 
+class SturdyNavDirection(enum.IntEnum):
+    STURDY_NAV_UP = 0
+    STURDY_NAV_DOWN = 1
+    STURDY_NAV_LEFT = 2
+    STURDY_NAV_RIGHT = 3
+
 class SturdyNodeFailurePolicy(enum.IntEnum):
     STURDY_NODE_FAILURE_FAIL_EXECUTION = 0
     STURDY_NODE_FAILURE_SKIP_NODE = 1
@@ -1048,6 +1167,13 @@ class SturdyPluginReason(enum.IntEnum):
     STURDY_PLUGIN_LOAD = 1
     STURDY_PLUGIN_UNLOAD = 2
     STURDY_PLUGIN_REASON_FORCE_32 = 2147483647
+
+class SturdyPointerType(enum.IntEnum):
+    STURDY_POINTER_MOUSE = 0
+    STURDY_POINTER_TOUCH = 1
+    STURDY_POINTER_PEN = 2
+    STURDY_POINTER_XR_RAY = 3
+    STURDY_POINTER_VIRTUAL = 4
 
 class SturdyPolygonMode(enum.IntEnum):
     STURDY_POLYGON_MODE_FILL = 0
@@ -1533,6 +1659,11 @@ class SturdyUiHueMethod(enum.IntEnum):
     STURDY_UI_HUE_LONGER = 1
     STURDY_UI_HUE_INCREASING = 2
     STURDY_UI_HUE_DECREASING = 3
+
+class SturdyUiNavDecision(enum.IntEnum):
+    STURDY_UI_NAV_DEFAULT = 0
+    STURDY_UI_NAV_GOTO = 1
+    STURDY_UI_NAV_STAY = 2
 
 class SturdyUiRebuildPolicy(enum.IntEnum):
     STURDY_UI_REBUILD_EVERY_UPDATE = 0
@@ -2098,14 +2229,24 @@ class SturdyInputActionState(ctypes.Structure):
     pass
 class SturdyInputBinding(ctypes.Structure):
     """One physical control bound to an action. Start from `sturdy_input_binding_init`."""
+class SturdyInputContextOptions(ctypes.Structure):
+    """A group of listeners that can be switched on and off together. A `modal` active context silences every context with a lower priority."""
+class SturdyInputEvent(ctypes.Structure):
+    """One input event. Only the fields of its kind mean anything; the rest are zero. Set `struct_size` to `sizeof(SturdyInputEvent)` for events you build."""
 class SturdyInputHardware(ctypes.Structure):
     pass
 class SturdyInputKeyboardInfo(ctypes.Structure):
     pass
 class SturdyInputLast(ctypes.Structure):
     pass
+class SturdyInputListenerOptions(ctypes.Structure):
+    """What a listener hears and when. A zeroed struct (with `struct_size`) is "everything, in the default phase, forever"."""
 class SturdyInputMouseInfo(ctypes.Structure):
     pass
+class SturdyInputPointerInfo(ctypes.Structure):
+    pass
+class SturdyInputPose(ctypes.Structure):
+    """A device or joint pose in world space."""
 class SturdyInputTouchDeviceInfo(ctypes.Structure):
     pass
 class SturdyKeyEvent(ctypes.Structure):
@@ -2472,6 +2613,8 @@ class SturdyUiElement(ctypes.Structure):
     """One element in the layout tree."""
 class SturdyUiElementExtras(ctypes.Structure):
     """Per-element additions to `SturdyUiElement`: an effect, per-corner shapes. Initialize with `sturdy_ui_element_extras_init`."""
+class SturdyUiGesture(ctypes.Structure):
+    """What the fingers did this frame, summed over the events fed in."""
 class SturdyUiGradientDesc(ctypes.Structure):
     """Describes a gradient for `sturdy_ui_gradient_create`. Initialize with `sturdy_ui_gradient_desc_init`."""
 class SturdyUiGradientNode(ctypes.Structure):
@@ -2488,12 +2631,24 @@ class SturdyUiGraphPieSlice(ctypes.Structure):
     """One wedge of a `GraphType::Pie` chart."""
 class SturdyUiGraphSeriesRef(ctypes.Structure):
     """One data series bound to `sturdy_ui_graph_draw`."""
+class SturdyUiNavQuery(ctypes.Structure):
+    pass
+class SturdyUiNavTarget(ctypes.Structure):
+    """One control on screen, as the UI laid it out: its id hash and box in the UI's pixels."""
+class SturdyUiNavigation(ctypes.Structure):
+    pass
+class SturdyUiNavigationOptions(ctypes.Structure):
+    pass
 class SturdyUiNodeDesc(ctypes.Structure):
     """One node. Initialize with `sturdy_ui_node_desc_init`."""
 class SturdyUiNodeState(ctypes.Structure):
     """What the last layout found for a node that has an `id`."""
+class SturdyUiScrollSettings(ctypes.Structure):
+    pass
 class SturdyUiTextStyle(ctypes.Structure):
     """How text is drawn."""
+class SturdyUiTouch(ctypes.Structure):
+    """One finger on the screen UI."""
 class SturdyUiTreeDesc(ctypes.Structure):
     pass
 class SturdyUiTreeFrame(ctypes.Structure):
@@ -2571,6 +2726,7 @@ SturdyDeviceObserver = ctypes.CFUNCTYPE(None, SturdyEngine, ctypes.POINTER(Sturd
 SturdyEcsVisitFn = ctypes.CFUNCTYPE(None, SturdyEntity, ctypes.POINTER(ctypes.c_void_p), ctypes.c_void_p)
 SturdyFileDialogCallback = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.POINTER(ctypes.c_char_p), ctypes.c_uint32, ctypes.c_int32, ctypes.c_uint8, ctypes.c_char_p)
 SturdyHttpHandlerFn = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.POINTER(SturdyHttpRequest), SturdyHttpResponder)
+SturdyInputListenerFn = ctypes.CFUNCTYPE(ctypes.c_uint8, ctypes.POINTER(SturdyInputEvent), ctypes.c_void_p)
 SturdyLogCallback = ctypes.CFUNCTYPE(None, ctypes.c_int32, ctypes.c_char_p, ctypes.c_uint64, ctypes.c_void_p)
 SturdyLogRecordCallback = ctypes.CFUNCTYPE(None, ctypes.POINTER(SturdyLogRecord), ctypes.c_void_p)
 SturdyNodeComputeRecordCallback = ctypes.CFUNCTYPE(ctypes.c_int32, SturdyNodeRecord, SturdyCommandEncoder, SturdyComputePassEncoder, ctypes.c_void_p)
@@ -2610,6 +2766,7 @@ SturdyTaskFn = ctypes.CFUNCTYPE(None, ctypes.c_void_p)
 SturdyTaskThenFn = ctypes.CFUNCTYPE(None, ctypes.c_void_p, SturdyAsyncObject, ctypes.POINTER(SturdyTaskInput), ctypes.POINTER(SturdyTaskOutput))
 SturdyTaskWorkFn = ctypes.CFUNCTYPE(None, ctypes.c_void_p, SturdyAsyncObject, ctypes.POINTER(SturdyTaskOutput))
 SturdyTrayCallback = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_uint32)
+SturdyUiNavOverrideFn = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.POINTER(SturdyUiNavQuery), ctypes.POINTER(ctypes.c_uint32), ctypes.c_void_p)
 SturdyUiTreeBuilder = ctypes.CFUNCTYPE(None, SturdyEngine, ctypes.POINTER(SturdyUiTreeFrame), ctypes.c_void_p)
 SturdyUiTreeDirtyCheck = ctypes.CFUNCTYPE(ctypes.c_uint8, ctypes.c_void_p)
 SturdyUpdateHook = ctypes.CFUNCTYPE(None, SturdyEngine, ctypes.c_double, ctypes.c_void_p)
@@ -2639,6 +2796,7 @@ SturdyPluginHost_set_info_fn = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p,
 SturdyPluginHost_set_state_fn = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p)
 SturdyScriptLanguage_load_fn = ctypes.CFUNCTYPE(ctypes.c_uint8, ctypes.c_void_p, ctypes.POINTER(SturdyScriptSource), ctypes.POINTER(SturdyScriptInstance), ctypes.POINTER(SturdyBytesSink))
 SturdyScriptLanguage_destroy_fn = ctypes.CFUNCTYPE(None, ctypes.c_void_p)
+SturdyUiNavigationOptions_release_user_fn = ctypes.CFUNCTYPE(None, ctypes.c_void_p)
 SturdyUiTreeDesc_release_user_fn = ctypes.CFUNCTYPE(None, ctypes.c_void_p)
 
 # Any other unnamed function-pointer types.
@@ -4075,6 +4233,82 @@ SturdyInputBinding._fields_ = [
     ('scale', ctypes.c_float),
     ('axis', ctypes.c_uint32),
 ]
+SturdyInputContextOptions._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('priority', ctypes.c_int32),
+    ('modal', ctypes.c_uint8),
+    ('active', ctypes.c_uint8),
+]
+SturdySurface._fields_ = [
+    ('id', ctypes.c_uint64),
+]
+SturdyInputPose._fields_ = [
+    ('position', (ctypes.c_float * 3)),
+    ('orientation', (ctypes.c_float * 4)),
+    ('linear_velocity', (ctypes.c_float * 3)),
+    ('angular_velocity', (ctypes.c_float * 3)),
+    ('position_valid', ctypes.c_uint8),
+    ('orientation_valid', ctypes.c_uint8),
+    ('tracked', ctypes.c_uint8),
+    ('confidence', ctypes.c_float),
+]
+SturdyInputEvent._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('type', ctypes.c_int32),
+    ('trust', ctypes.c_int32),
+    ('flags', ctypes.c_uint32),
+    ('timestamp_ns', ctypes.c_uint64),
+    ('sequence', ctypes.c_uint64),
+    ('surface', SturdySurface),
+    ('device_kind', ctypes.c_int32),
+    ('device_id', ctypes.c_uint32),
+    ('key', ctypes.c_int32),
+    ('scancode', ctypes.c_int32),
+    ('modifiers', ctypes.c_uint32),
+    ('text', ctypes.c_char_p),
+    ('composition_cursor', ctypes.c_int32),
+    ('composition_selection', ctypes.c_int32),
+    ('pointer_id', ctypes.c_uint32),
+    ('pointer_type', ctypes.c_int32),
+    ('button', ctypes.c_int32),
+    ('buttons', ctypes.c_uint32),
+    ('click_count', ctypes.c_uint32),
+    ('x', ctypes.c_float),
+    ('y', ctypes.c_float),
+    ('delta_x', ctypes.c_float),
+    ('delta_y', ctypes.c_float),
+    ('pressure', ctypes.c_float),
+    ('tilt_x', ctypes.c_float),
+    ('tilt_y', ctypes.c_float),
+    ('twist', ctypes.c_float),
+    ('contact_width', ctypes.c_float),
+    ('contact_height', ctypes.c_float),
+    ('wheel_x', ctypes.c_float),
+    ('wheel_y', ctypes.c_float),
+    ('ray_origin', (ctypes.c_float * 3)),
+    ('ray_direction', (ctypes.c_float * 3)),
+    ('velocity_x', ctypes.c_float),
+    ('velocity_y', ctypes.c_float),
+    ('scale', ctypes.c_float),
+    ('scale_delta', ctypes.c_float),
+    ('rotation', ctypes.c_float),
+    ('rotation_delta', ctypes.c_float),
+    ('taps', ctypes.c_uint32),
+    ('fingers', ctypes.c_uint32),
+    ('control', ctypes.c_uint32),
+    ('value', ctypes.c_float),
+    ('raw_value', ctypes.c_float),
+    ('hand', ctypes.c_uint32),
+    ('pose', SturdyInputPose),
+    ('joints', ctypes.POINTER(SturdyInputPose)),
+    ('joint_count', ctypes.c_uint32),
+    ('window_width', ctypes.c_float),
+    ('window_height', ctypes.c_float),
+    ('custom_kind', ctypes.c_uint32),
+    ('payload', ctypes.c_void_p),
+    ('payload_size', ctypes.c_uint64),
+    ('target_owner', ctypes.c_uint64),
+]
 SturdyInputHardware._fields_ = [
     ('struct_size', ctypes.c_uint32),
     ('keyboard_count', ctypes.c_uint32),
@@ -4116,6 +4350,20 @@ SturdyInputLast._fields_ = [
     ('layout', ctypes.c_int32),
     ('family', ctypes.c_int32),
 ]
+SturdyInputListenerOptions._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('priority', ctypes.c_int32),
+    ('capture_phase', ctypes.c_uint8),
+    ('once', ctypes.c_uint8),
+    ('device_kind', ctypes.c_int32),
+    ('device_id', ctypes.c_uint32),
+    ('surface', SturdySurface),
+    ('ignore_hardware', ctypes.c_uint8),
+    ('ignore_synthetic', ctypes.c_uint8),
+    ('context', ctypes.c_uint32),
+    ('owner', ctypes.c_uint64),
+    ('ignore_capture', ctypes.c_uint8),
+]
 SturdyInputMouseInfo._fields_ = [
     ('id', ctypes.c_uint32),
     ('name', (ctypes.c_char * 128)),
@@ -4126,6 +4374,21 @@ SturdyInputMouseInfo._fields_ = [
     ('has_wheel_y', ctypes.c_uint8),
     ('vendor', ctypes.c_uint16),
     ('product', ctypes.c_uint16),
+]
+SturdyInputPointerInfo._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('id', ctypes.c_uint32),
+    ('type', ctypes.c_int32),
+    ('device_kind', ctypes.c_int32),
+    ('device_id', ctypes.c_uint32),
+    ('x', ctypes.c_float),
+    ('y', ctypes.c_float),
+    ('buttons', ctypes.c_uint32),
+    ('active', ctypes.c_uint8),
+    ('primary', ctypes.c_uint8),
+    ('inside_window', ctypes.c_uint8),
+    ('pressure', ctypes.c_float),
+    ('capture_owner', ctypes.c_uint64),
 ]
 SturdyInputTouchDeviceInfo._fields_ = [
     ('id', ctypes.c_uint64),
@@ -5301,9 +5564,6 @@ SturdySteamController._fields_ = [
     ('input_type', ctypes.c_uint32),
     ('gamepad_index', ctypes.c_int32),
 ]
-SturdySurface._fields_ = [
-    ('id', ctypes.c_uint64),
-]
 SturdySystem._fields_ = [
     ('token', ctypes.c_uint64),
 ]
@@ -5597,6 +5857,21 @@ SturdyUiElementExtras._fields_ = [
     ('clip_follow_corners', ctypes.c_uint8),
     ('clip_path', SturdyUiEffect),
 ]
+SturdyUiGesture._fields_ = [
+    ('pinch_scale_delta', ctypes.c_float),
+    ('pinch_scale', ctypes.c_float),
+    ('rotation_delta', ctypes.c_float),
+    ('pan_delta_x', ctypes.c_float),
+    ('pan_delta_y', ctypes.c_float),
+    ('swipe_velocity_x', ctypes.c_float),
+    ('swipe_velocity_y', ctypes.c_float),
+    ('taps', ctypes.c_uint32),
+    ('long_press', ctypes.c_uint8),
+    ('two_finger_tap', ctypes.c_uint8),
+    ('center_x', ctypes.c_float),
+    ('center_y', ctypes.c_float),
+    ('fingers', ctypes.c_uint32),
+]
 SturdyUiGradientDesc._fields_ = [
     ('struct_size', ctypes.c_uint32),
     ('shape', ctypes.c_int32),
@@ -5724,6 +5999,40 @@ SturdyUiGraphSeriesRef._fields_ = [
     ('area_fill_opacity', ctypes.c_float),
     ('marker_radius', ctypes.c_float),
 ]
+SturdyUiNavQuery._fields_ = [
+    ('targets', ctypes.POINTER(SturdyUiNavTarget)),
+    ('target_count', ctypes.c_uint32),
+    ('has_current', ctypes.c_uint8),
+    ('current', ctypes.c_uint32),
+    ('from_x', ctypes.c_float),
+    ('from_y', ctypes.c_float),
+    ('direction', ctypes.c_int32),
+]
+SturdyUiNavTarget._fields_ = [
+    ('key', ctypes.c_uint32),
+    ('x', ctypes.c_float),
+    ('y', ctypes.c_float),
+    ('width', ctypes.c_float),
+    ('height', ctypes.c_float),
+]
+SturdyUiNavigation._fields_ = [
+    ('token', ctypes.c_uint64),
+]
+SturdyUiNavigationOptions._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('enabled', ctypes.c_uint8),
+    ('use_left_stick', ctypes.c_uint8),
+    ('stick_threshold', ctypes.c_float),
+    ('repeat_delay_seconds', ctypes.c_float),
+    ('repeat_interval_seconds', ctypes.c_float),
+    ('drag_speed', ctypes.c_float),
+    ('wrap', ctypes.c_uint8),
+    ('cross_axis_weight', ctypes.c_float),
+    ('listener_priority', ctypes.c_int32),
+    ('override_move', SturdyUiNavOverrideFn),
+    ('user', ctypes.c_void_p),
+    ('release_user', SturdyUiNavigationOptions_release_user_fn),
+]
 SturdyUiTextStyle._fields_ = [
     ('struct_size', ctypes.c_uint32),
     ('font_id', ctypes.c_uint32),
@@ -5752,6 +6061,27 @@ SturdyUiNodeDesc._fields_ = [
 SturdyUiNodeState._fields_ = [
     ('hovered', ctypes.c_uint8),
     ('clicked', ctypes.c_uint8),
+]
+SturdyUiScrollSettings._fields_ = [
+    ('click_and_drag_scroll', ctypes.c_uint8),
+    ('smooth_scrolling', ctypes.c_uint8),
+    ('smoothing_rate', ctypes.c_float),
+    ('wheel_multiplier', ctypes.c_float),
+    ('touch_drag_scroll', ctypes.c_uint8),
+    ('touch_slop', ctypes.c_float),
+    ('touch_hold_seconds', ctypes.c_float),
+]
+SturdyUiTouch._fields_ = [
+    ('id', ctypes.c_uint64),
+    ('x', ctypes.c_float),
+    ('y', ctypes.c_float),
+    ('delta_x', ctypes.c_float),
+    ('delta_y', ctypes.c_float),
+    ('pressure', ctypes.c_float),
+    ('down', ctypes.c_uint8),
+    ('pressed', ctypes.c_uint8),
+    ('released', ctypes.c_uint8),
+    ('cancelled', ctypes.c_uint8),
 ]
 SturdyUiTreeTarget._fields_ = [
     ('kind', ctypes.c_int32),
@@ -6642,6 +6972,9 @@ _FUNCTIONS = {
     'sturdy_input_action_map_update': (ctypes.c_int32, (SturdyInputActionMap, SturdyEngine, ctypes.c_float)),
     'sturdy_input_binding_describe': (ctypes.c_int32, (ctypes.POINTER(SturdyInputBinding), ctypes.c_int32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_input_binding_init': (None, (ctypes.POINTER(SturdyInputBinding),)),
+    'sturdy_input_context_create': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.POINTER(SturdyInputContextOptions), ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_input_context_destroy': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32)),
+    'sturdy_input_context_set_active': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.c_uint8)),
     'sturdy_input_current_modifiers': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_uint32),)),
     'sturdy_input_gamepad_count': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_input_gamepad_event_count': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint32))),
@@ -6651,6 +6984,7 @@ _FUNCTIONS = {
     'sturdy_input_gesture_count': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_input_gesture_get': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.POINTER(SturdyGesture))),
     'sturdy_input_hardware_query': (ctypes.c_int32, (ctypes.POINTER(SturdyInputHardware),)),
+    'sturdy_input_inject_event': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyInputEvent))),
     'sturdy_input_inject_key': (ctypes.c_int32, (SturdyEngine, SturdySurface, ctypes.c_int32, ctypes.c_uint8, ctypes.c_uint32, ctypes.c_uint8)),
     'sturdy_input_inject_mouse_button': (ctypes.c_int32, (SturdyEngine, SturdySurface, ctypes.c_int32, ctypes.c_uint8, ctypes.c_float, ctypes.c_float, ctypes.c_uint8)),
     'sturdy_input_inject_mouse_move': (ctypes.c_int32, (SturdyEngine, SturdySurface, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_uint32)),
@@ -6663,18 +6997,36 @@ _FUNCTIONS = {
     'sturdy_input_keyboard_get': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(SturdyInputKeyboardInfo))),
     'sturdy_input_keycode_name': (ctypes.c_int32, (ctypes.c_int32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_input_last': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyInputLast))),
+    'sturdy_input_listener_add': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_int32), ctypes.c_uint32, ctypes.POINTER(SturdyInputListenerOptions), ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_input_listener_remove': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint64)),
     'sturdy_input_lock_keys': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint8), ctypes.POINTER(ctypes.c_uint8), ctypes.POINTER(ctypes.c_uint8))),
     'sturdy_input_modifiers': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_input_mouse_get': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(SturdyInputMouseInfo))),
+    'sturdy_input_owner_new': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_input_owner_remove': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint64)),
     'sturdy_input_pen_count': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_input_pen_get': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.POINTER(SturdyPenPoint))),
     'sturdy_input_physical_key_name': (ctypes.c_int32, (ctypes.c_int32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_input_pointer_capture': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.c_uint64)),
+    'sturdy_input_pointer_capture_owner': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_input_pointer_release': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.c_uint64)),
+    'sturdy_input_publish': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyInputEvent))),
     'sturdy_input_raw_keyboard_keys': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(SturdyRawKey), ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_input_raw_mouse_sample': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(SturdyRawMouseSample))),
     'sturdy_input_set_gamepad_motion_enabled': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint8)),
     'sturdy_input_set_gamepads_enabled': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint8)),
     'sturdy_input_set_gesture_config': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyGestureConfig))),
     'sturdy_input_set_steam_input_enabled': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint8, ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_input_state_controller_axis': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(ctypes.c_float))),
+    'sturdy_input_state_controller_button_down': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_input_state_controller_button_pressed': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_input_state_controller_button_released': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_input_state_events_dispatched': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_input_state_key_down': (ctypes.c_int32, (SturdyEngine, ctypes.c_int32, ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_input_state_last_device': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_int32), ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_input_state_pointer': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.POINTER(SturdyInputPointerInfo))),
+    'sturdy_input_state_pointer_ids': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint32), ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_input_state_scancode_down': (ctypes.c_int32, (SturdyEngine, ctypes.c_int32, ctypes.POINTER(ctypes.c_uint8))),
     'sturdy_input_touch_count': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_input_touch_device_get': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(SturdyInputTouchDeviceInfo))),
     'sturdy_input_touch_get': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.POINTER(SturdyTouchPoint))),
@@ -7452,6 +7804,8 @@ _FUNCTIONS = {
     'sturdy_ui_element_init': (ctypes.c_int32, (ctypes.POINTER(SturdyUiElement),)),
     'sturdy_ui_end': (ctypes.c_int32, (SturdyEngine, SturdyFrame)),
     'sturdy_ui_end_element': (ctypes.c_int32, (SturdyEngine,)),
+    'sturdy_ui_gesture': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyUiGesture))),
+    'sturdy_ui_get_scroll_settings': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyUiScrollSettings))),
     'sturdy_ui_gradient_create': (ctypes.c_int32, (ctypes.POINTER(SturdyUiGradientDesc), ctypes.POINTER(SturdyUiEffectOptions), ctypes.POINTER(SturdyUiEffect))),
     'sturdy_ui_gradient_desc_init': (ctypes.c_int32, (ctypes.POINTER(SturdyUiGradientDesc),)),
     'sturdy_ui_gradient_node_init': (ctypes.c_int32, (ctypes.POINTER(SturdyUiGradientNode),)),
@@ -7465,6 +7819,12 @@ _FUNCTIONS = {
     'sturdy_ui_graph_series_push': (ctypes.c_int32, (SturdyGraphSeries, ctypes.c_double, ctypes.c_double)),
     'sturdy_ui_graph_series_release': (None, (SturdyGraphSeries,)),
     'sturdy_ui_hovered': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_ui_navigation_activate': (ctypes.c_int32, (SturdyUiNavigation, ctypes.c_uint8)),
+    'sturdy_ui_navigation_create': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyUiNavigationOptions), ctypes.POINTER(SturdyUiNavigation))),
+    'sturdy_ui_navigation_current': (ctypes.c_int32, (SturdyUiNavigation, ctypes.POINTER(ctypes.c_uint8), ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_ui_navigation_destroy': (ctypes.c_int32, (SturdyUiNavigation,)),
+    'sturdy_ui_navigation_move': (ctypes.c_int32, (SturdyUiNavigation, ctypes.c_int32, ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_ui_navigation_set_enabled': (ctypes.c_int32, (SturdyUiNavigation, ctypes.c_uint8)),
     'sturdy_ui_node_desc_init': (ctypes.c_int32, (ctypes.POINTER(SturdyUiNodeDesc),)),
     'sturdy_ui_node_destroy': (ctypes.c_int32, (SturdyEngine, SturdyEntity, ctypes.c_uint8)),
     'sturdy_ui_node_spawn': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyUiNodeDesc), ctypes.POINTER(SturdyEntity))),
@@ -7473,12 +7833,16 @@ _FUNCTIONS = {
     'sturdy_ui_node_tree_spawn': (ctypes.c_int32, (SturdyEngine, SturdyEntity, ctypes.POINTER(SturdyUiTreeDesc), ctypes.POINTER(SturdyEntity))),
     'sturdy_ui_node_update': (ctypes.c_int32, (SturdyEngine, SturdyEntity, ctypes.POINTER(SturdyUiNodeDesc))),
     'sturdy_ui_pointer_down': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_ui_pointer_is_touch': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint8))),
     'sturdy_ui_pointer_position': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float))),
     'sturdy_ui_register_font': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.c_uint32)),
     'sturdy_ui_set_hit_test_mode': (ctypes.c_int32, (SturdyEngine, ctypes.c_int32)),
     'sturdy_ui_set_scale_mode': (ctypes.c_int32, (SturdyEngine, ctypes.c_int32)),
+    'sturdy_ui_set_scroll_settings': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyUiScrollSettings))),
     'sturdy_ui_text': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.POINTER(SturdyUiTextStyle))),
     'sturdy_ui_text_style_init': (ctypes.c_int32, (ctypes.POINTER(SturdyUiTextStyle),)),
+    'sturdy_ui_touch_count': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_ui_touch_get': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.POINTER(SturdyUiTouch))),
     'sturdy_ui_tree_add_text': (ctypes.c_int32, (SturdyEngine, SturdyEntity, ctypes.c_char_p)),
     'sturdy_ui_tree_count': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_ui_tree_desc_init': (ctypes.c_int32, (ctypes.POINTER(SturdyUiTreeDesc),)),
@@ -8046,22 +8410,38 @@ _DOCS = {
     'sturdy_input_action_map_load': 'Loads what `sturdy_input_action_map_save` wrote; `out_bad_lines` counts the lines that were skipped.',
     'sturdy_input_action_map_update': "Computes every action from the pads this tick (call once per frame after the engine's input update).",
     'sturdy_input_binding_describe': 'A prompt for a binding as the pad prints it ("A", "Cross", "RT", "Axis 3", "Hat 0 Up").',
+    'sturdy_input_context_destroy': 'Removes the context and its listeners.',
     'sturdy_input_current_modifiers': 'The modifier state straight from the window system, with no engine: `STURDY_ERROR_NOT_AVAILABLE` until a window provider has started it (the GLFW provider cannot be asked; its key events still carry Caps Lock and Num Lock).',
     'sturdy_input_gamepad_event_count': 'Pads plugged or unplugged since the previous tick.',
     'sturdy_input_gesture_count': "Gestures recognized on touchscreen fingers this tick (a trackpad's fingers never make them).",
+    'sturdy_input_inject_event': "Runs an application-made event: marked synthetic. Mouse, key, text and wheel events also reach the engine's own input (so the built-in UI reacts); the listeners hear them once.",
     'sturdy_input_inject_key': "Synthetic input. Each call builds a platform-shaped window event and queues it exactly as a real device event, so the ECS input events, `InputState` and the UI see it on the next update. Meant for replay, tests, remote control and scripting. `modifiers` / `buttons` use the engine's modifier and mouse-button bit masks (the same values `SturdyWindowEvent` reports).",
     'sturdy_input_inject_mouse_wheel': '`x` / `y` are the scroll deltas, with the pointer at (`mouse_x`, `mouse_y`).',
     'sturdy_input_inject_text': 'Committed text (what a text-input method delivers after composition), UTF-8.',
     'sturdy_input_key_event_get': 'Events are in the order they happened.',
     'sturdy_input_key_name': 'What the key at a physical position is called on the player\'s layout ("Q" on QWERTY, "A" on AZERTY at the same place), for prompts like "Press W to move"; the physical name is the same on every layout. `scancode` is the key event\'s scancode, `keycode` its key.',
     'sturdy_input_key_state': "A key's state this tick.",
+    'sturdy_input_listener_add': 'Registers a listener for the given event types (`type_count` 0 = every type). `release_user` (may be null) runs when the listener is removed or the engine shuts down. Returns the id to remove it with.',
+    'sturdy_input_listener_remove': 'A listener may remove itself or others while it runs.',
     'sturdy_input_lock_keys': 'Whether Caps Lock, Num Lock and Scroll Lock are on.',
     'sturdy_input_modifiers': "The modifier state this tick (`SturdyKeyModifier` bits): the window system's live state when it can be asked, else the latest key event's, plus the modifier keys seen held.",
+    'sturdy_input_owner_new': 'A token for listeners and captures that belong together (a widget, a tool).',
+    'sturdy_input_owner_remove': 'Removes every listener of the owner and releases its pointer captures.',
+    'sturdy_input_pointer_capture': '`owner` takes `pointer_id`: its events go to that owner alone until it is released, the pointer is released or cancelled, or focus is lost. Fails (`STURDY_ERROR_NOT_AVAILABLE`) for a pointer that is not active (a mouse with no button down).',
+    'sturdy_input_pointer_capture_owner': '0 when the pointer is not captured (or unknown).',
+    'sturdy_input_pointer_release': '`owner` 0 releases whoever holds it. The previous owner gets `POINTER_LOST_CAPTURE`.',
+    'sturdy_input_publish': 'Runs an event through the listeners with the trust it carries: how a device backend written in another language (a MIDI controller, a custom HID device, an XR runtime) feeds the bus. `payload` and `text` are copied.',
     'sturdy_input_raw_keyboard_keys': "The keys held on a GameInput keyboard: reads the hardware directly, so it sees keys while the window is in the background and every key of a gaming keyboard's rollover. `out_count` is how many are down; `keys` takes up to `capacity` of them.",
     'sturdy_input_raw_mouse_sample': "The raw motion of a GameInput mouse since the last call, with no pointer acceleration, at the mouse's own polling rate.",
     'sturdy_input_set_gamepad_motion_enabled': 'Starts (or stops) reading gyroscopes and accelerometers every tick and fusing them. Off by default.',
     'sturdy_input_set_gamepads_enabled': 'Starts (or stops) sampling gamepads every tick. Off by default.',
     'sturdy_input_set_steam_input_enabled': 'Connects to Steam Input when the Steam client is there and pumps it every tick; `out_available` says whether it is (the game carries on either way). Needs `sturdy_input_set_gamepads_enabled`.',
+    'sturdy_input_state_controller_button_pressed': 'True on the frame the button went down / up.',
+    'sturdy_input_state_key_down': 'State, as the events left it.',
+    'sturdy_input_state_last_device': 'Who produced the newest event.',
+    'sturdy_input_state_pointer': '`STURDY_ERROR_NOT_AVAILABLE` for an unknown pointer.',
+    'sturdy_input_state_pointer_ids': 'The ids of the pointers the bus knows (the mouse, each finger on the screen, pens, rays), in ascending order (string-output style: pass null to count).',
+    'sturdy_input_state_scancode_down': 'By physical position (the same key on any layout).',
     'sturdy_interval_create': 'A periodic timer that does not drift. Object "interval"; `sturdy_interval_tick` finishes at each period boundary.',
     'sturdy_io_copy': 'Copies until the reader ends, overlapping each read with the previous write. Number: bytes copied.',
     'sturdy_io_lane_configure': 'Tunes the blocking-IO lane (0 workers: automatic; 0 `max_pending`: 1024). `out_applied` says whether it took effect (false once it started).',
@@ -8629,18 +9009,23 @@ _DOCS = {
     'sturdy_ui_graph_series_push': 'Appends one `(x, y)` sample to `series`.',
     'sturdy_ui_graph_series_release': 'Releases a data series created with `sturdy_ui_graph_series_create`. Unknown/already-released tokens are ignored.',
     'sturdy_ui_hovered': "Reports whether the pointer is over the element with this id.\n\nReflects the previous frame's layout, which is how immediate-mode UI works: an element's bounds are not known until it has been laid out once.",
+    'sturdy_ui_navigation_create': "Starts controller navigation of the engine's screen UI (the one `sturdy_ui_*` draws): the D-pad and the left stick move a cursor between controls by where they are on screen, South presses the control under it (and with the stick, drags), East sends Escape. Controls are found by what the UI asked the pointer about each frame. Pass null options for the defaults. Owned: lives until `sturdy_ui_navigation_destroy`.",
+    'sturdy_ui_navigation_current': 'The control the cursor is on (`out_has_current` false when none).',
+    'sturdy_ui_navigation_move': 'One step; `out_moved` (may be null) says whether the cursor moved.',
     'sturdy_ui_node_destroy': 'Destroys a node. With `recursive` non-zero everything under it goes too; otherwise its children become roots.',
     'sturdy_ui_node_spawn': 'Creates a node entity.',
     'sturdy_ui_node_touch': 'Tells every node tree that something changed which the engine cannot see on its own. Edits made through `sturdy_ui_node_update` need no call; this is for code that changes node components some other way.',
     'sturdy_ui_node_tree_spawn': "Spawns a UI tree that lays out the nodes under `root`, only when one of them changes. `desc` is read like `sturdy_ui_tree_spawn`'s (target, layer, scale, ...), except that `builder` must be null and `rebuild` is forced to on-dirty.",
     'sturdy_ui_node_update': "Replaces a node's data and parent (a zeroed `parent` makes it a root). Refuses a parent that would make a loop.",
     'sturdy_ui_pointer_down': 'Reports whether the pointer is currently held down.',
+    'sturdy_ui_pointer_is_touch': "The pointer's state: where, whether held, and whether it is a finger or pen rather than a mouse (stays after the finger lifts, until the mouse moves).",
     'sturdy_ui_pointer_position': 'Reads the pointer position in UI coordinates: the same units as element sizes and positions, which are framebuffer pixels divided by the content scale unless `STURDY_UI_SCALE_MODE_RAW_PIXELS` is set.',
     'sturdy_ui_register_font': 'Loads a font file and registers it under `font_id`.\n\nText draws nothing until a font is registered, so do this once during `on_engine_initialized`. `font_id` 0 is the default the text style starts with.',
     'sturdy_ui_set_hit_test_mode': 'Chooses the hit-test mode of the window UI (the `sturdy_ui_begin` frames). Takes effect at the next `sturdy_ui_begin`. UI trees choose theirs in `SturdyUiTreeDesc::hit_test_mode`.',
     'sturdy_ui_set_scale_mode': 'Chooses how UI units map onto the framebuffer. Takes effect at the next `sturdy_ui_begin`.',
     'sturdy_ui_text': 'Draws text inside the current element.',
     'sturdy_ui_text_style_init': 'Fills a text style with defaults: font 0, 16px, opaque white.',
+    'sturdy_ui_touch_count': 'The number of fingers the UI knows about this frame (the ones down, and the ones that lifted this frame).',
     'sturdy_ui_tree_add_text': "Types committed text (UTF-8) into the tree's focused field.",
     'sturdy_ui_tree_count': 'How many trees the engine laid out at its last build.',
     'sturdy_ui_tree_last_error': 'Message of the last failed build (string-output convention); empty if none.',

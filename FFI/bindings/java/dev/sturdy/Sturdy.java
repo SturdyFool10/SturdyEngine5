@@ -18,7 +18,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public final class Sturdy {
     public static final int ABI_MAJOR = 0;
-    public static final int ABI_MINOR = 58;
+    public static final int ABI_MINOR = 60;
 
     private Sturdy() {}
 
@@ -989,6 +989,121 @@ public final class Sturdy {
         public static final int STURDY_INPUT_CONTROL_TOUCHPAD_AXIS = 6;
     }
 
+    /** SturdyInputDeviceKind */
+    public static final class SturdyInputDeviceKind {
+        private SturdyInputDeviceKind() {}
+        public static final int STURDY_INPUT_DEVICE_UNKNOWN = 0;
+        public static final int STURDY_INPUT_DEVICE_KEYBOARD = 1;
+        public static final int STURDY_INPUT_DEVICE_MOUSE = 2;
+        public static final int STURDY_INPUT_DEVICE_TOUCH = 3;
+        public static final int STURDY_INPUT_DEVICE_PEN = 4;
+        public static final int STURDY_INPUT_DEVICE_GAMEPAD = 5;
+        public static final int STURDY_INPUT_DEVICE_JOYSTICK = 6;
+        public static final int STURDY_INPUT_DEVICE_XR_CONTROLLER = 7;
+        public static final int STURDY_INPUT_DEVICE_XR_HAND = 8;
+        public static final int STURDY_INPUT_DEVICE_XR_HEADSET = 9;
+        public static final int STURDY_INPUT_DEVICE_MIDI = 10;
+        public static final int STURDY_INPUT_DEVICE_HID = 11;
+        public static final int STURDY_INPUT_DEVICE_VIRTUAL = 12;
+    }
+
+    /** `SturdyInputEvent::flags`. */
+    public static final class SturdyInputEventFlags {
+        private SturdyInputEventFlags() {}
+        public static final int STURDY_INPUT_FLAG_CANCELLED = 0;
+        public static final int STURDY_INPUT_FLAG_REPEAT = 1;
+        public static final int STURDY_INPUT_FLAG_DERIVED = 2;
+        public static final int STURDY_INPUT_FLAG_PRIMARY = 3;
+        public static final int STURDY_INPUT_FLAG_HAS_RAY = 4;
+    }
+
+    /** What an event is. The numbering is the engine's; new kinds are appended. */
+    public static final class SturdyInputEventType {
+        private SturdyInputEventType() {}
+        public static final int STURDY_INPUT_EVENT_KEY_DOWN = 0;
+        public static final int STURDY_INPUT_EVENT_KEY_UP = 1;
+        public static final int STURDY_INPUT_EVENT_KEY_REPEAT = 2;
+        public static final int STURDY_INPUT_EVENT_TEXT_INPUT = 3;
+        public static final int STURDY_INPUT_EVENT_COMPOSITION_START = 4;
+        public static final int STURDY_INPUT_EVENT_COMPOSITION_UPDATE = 5;
+        public static final int STURDY_INPUT_EVENT_COMPOSITION_END = 6;
+        public static final int STURDY_INPUT_EVENT_FOCUS_IN = 7;
+        public static final int STURDY_INPUT_EVENT_FOCUS_OUT = 8;
+        public static final int STURDY_INPUT_EVENT_MOUSE_MOVE = 9;
+        public static final int STURDY_INPUT_EVENT_MOUSE_DOWN = 10;
+        public static final int STURDY_INPUT_EVENT_MOUSE_UP = 11;
+        public static final int STURDY_INPUT_EVENT_MOUSE_CLICK = 12;
+        public static final int STURDY_INPUT_EVENT_MOUSE_DOUBLE_CLICK = 13;
+        public static final int STURDY_INPUT_EVENT_MOUSE_ENTER = 14;
+        public static final int STURDY_INPUT_EVENT_MOUSE_LEAVE = 15;
+        public static final int STURDY_INPUT_EVENT_MOUSE_OVER = 16;
+        public static final int STURDY_INPUT_EVENT_MOUSE_OUT = 17;
+        public static final int STURDY_INPUT_EVENT_WHEEL = 18;
+        public static final int STURDY_INPUT_EVENT_CONTEXT_MENU = 19;
+        public static final int STURDY_INPUT_EVENT_POINTER_DOWN = 20;
+        public static final int STURDY_INPUT_EVENT_POINTER_UP = 21;
+        public static final int STURDY_INPUT_EVENT_POINTER_MOVE = 22;
+        public static final int STURDY_INPUT_EVENT_POINTER_ENTER = 23;
+        public static final int STURDY_INPUT_EVENT_POINTER_LEAVE = 24;
+        public static final int STURDY_INPUT_EVENT_POINTER_OVER = 25;
+        public static final int STURDY_INPUT_EVENT_POINTER_OUT = 26;
+        public static final int STURDY_INPUT_EVENT_POINTER_CANCEL = 27;
+        public static final int STURDY_INPUT_EVENT_POINTER_GOT_CAPTURE = 28;
+        public static final int STURDY_INPUT_EVENT_POINTER_LOST_CAPTURE = 29;
+        public static final int STURDY_INPUT_EVENT_TOUCH_START = 30;
+        public static final int STURDY_INPUT_EVENT_TOUCH_MOVE = 31;
+        public static final int STURDY_INPUT_EVENT_TOUCH_END = 32;
+        public static final int STURDY_INPUT_EVENT_TOUCH_CANCEL = 33;
+        public static final int STURDY_INPUT_EVENT_GESTURE_TAP = 34;
+        public static final int STURDY_INPUT_EVENT_GESTURE_LONG_PRESS = 35;
+        public static final int STURDY_INPUT_EVENT_GESTURE_PAN_BEGIN = 36;
+        public static final int STURDY_INPUT_EVENT_GESTURE_PAN = 37;
+        public static final int STURDY_INPUT_EVENT_GESTURE_PAN_END = 38;
+        public static final int STURDY_INPUT_EVENT_GESTURE_SWIPE = 39;
+        public static final int STURDY_INPUT_EVENT_GESTURE_PINCH = 40;
+        public static final int STURDY_INPUT_EVENT_GESTURE_ROTATE = 41;
+        public static final int STURDY_INPUT_EVENT_GESTURE_TWO_FINGER_TAP = 42;
+        public static final int STURDY_INPUT_EVENT_CONTROLLER_CONNECTED = 43;
+        public static final int STURDY_INPUT_EVENT_CONTROLLER_DISCONNECTED = 44;
+        public static final int STURDY_INPUT_EVENT_CONTROLLER_BUTTON_DOWN = 45;
+        public static final int STURDY_INPUT_EVENT_CONTROLLER_BUTTON_UP = 46;
+        public static final int STURDY_INPUT_EVENT_CONTROLLER_BUTTON_HELD = 47;
+        public static final int STURDY_INPUT_EVENT_CONTROLLER_BUTTON_REPEAT = 48;
+        public static final int STURDY_INPUT_EVENT_CONTROLLER_AXIS = 49;
+        public static final int STURDY_INPUT_EVENT_XR_DEVICE_CONNECTED = 50;
+        public static final int STURDY_INPUT_EVENT_XR_DEVICE_DISCONNECTED = 51;
+        public static final int STURDY_INPUT_EVENT_XR_BUTTON_DOWN = 52;
+        public static final int STURDY_INPUT_EVENT_XR_BUTTON_UP = 53;
+        public static final int STURDY_INPUT_EVENT_XR_AXIS = 54;
+        public static final int STURDY_INPUT_EVENT_XR_POSE = 55;
+        public static final int STURDY_INPUT_EVENT_XR_HAND_JOINTS = 56;
+        public static final int STURDY_INPUT_EVENT_XR_HAND_GESTURE = 57;
+        public static final int STURDY_INPUT_EVENT_XR_TRACKING_LOST = 58;
+        public static final int STURDY_INPUT_EVENT_XR_TRACKING_RECOVERED = 59;
+        public static final int STURDY_INPUT_EVENT_DEVICE_ADDED = 60;
+        public static final int STURDY_INPUT_EVENT_DEVICE_REMOVED = 61;
+        public static final int STURDY_INPUT_EVENT_DEVICE_RAW = 62;
+        public static final int STURDY_INPUT_EVENT_CUSTOM = 63;
+        public static final int STURDY_INPUT_EVENT_DRAG_ENTER = 64;
+        public static final int STURDY_INPUT_EVENT_DRAG_OVER = 65;
+        public static final int STURDY_INPUT_EVENT_DROP = 66;
+        public static final int STURDY_INPUT_EVENT_DRAG_LEAVE = 67;
+        public static final int STURDY_INPUT_EVENT_CLIPBOARD_CHANGED = 68;
+        public static final int STURDY_INPUT_EVENT_WINDOW_FOCUS_GAINED = 69;
+        public static final int STURDY_INPUT_EVENT_WINDOW_FOCUS_LOST = 70;
+        public static final int STURDY_INPUT_EVENT_WINDOW_MINIMIZED = 71;
+        public static final int STURDY_INPUT_EVENT_WINDOW_RESTORED = 72;
+        public static final int STURDY_INPUT_EVENT_WINDOW_MAXIMIZED = 73;
+        public static final int STURDY_INPUT_EVENT_WINDOW_SHOWN = 74;
+        public static final int STURDY_INPUT_EVENT_WINDOW_HIDDEN = 75;
+        public static final int STURDY_INPUT_EVENT_WINDOW_RESIZED = 76;
+        public static final int STURDY_INPUT_EVENT_WINDOW_MOVED = 77;
+        public static final int STURDY_INPUT_EVENT_WINDOW_CLOSE_REQUESTED = 78;
+        public static final int STURDY_INPUT_EVENT_WINDOW_SCALE_CHANGED = 79;
+        public static final int STURDY_INPUT_EVENT_WINDOW_FULLSCREEN_CHANGED = 80;
+        public static final int STURDY_INPUT_EVENT_POINTER_LOCK_CHANGED = 81;
+    }
+
     /** SturdyInputKind */
     public static final class SturdyInputKind {
         private SturdyInputKind() {}
@@ -1015,6 +1130,13 @@ public final class Sturdy {
         private SturdyInputSource() {}
         public static final int STURDY_INPUT_SOURCE_SDL = 0;
         public static final int STURDY_INPUT_SOURCE_GAME_INPUT = 1;
+    }
+
+    /** Whether the hardware or the application made an event. */
+    public static final class SturdyInputTrust {
+        private SturdyInputTrust() {}
+        public static final int STURDY_INPUT_TRUST_HARDWARE = 0;
+        public static final int STURDY_INPUT_TRUST_SYNTHETIC = 1;
     }
 
     /** Why an operation failed. */
@@ -1195,6 +1317,15 @@ public final class Sturdy {
         public static final int STURDY_MOUSE_ORIGIN_PEN = 2;
     }
 
+    /** SturdyNavDirection */
+    public static final class SturdyNavDirection {
+        private SturdyNavDirection() {}
+        public static final int STURDY_NAV_UP = 0;
+        public static final int STURDY_NAV_DOWN = 1;
+        public static final int STURDY_NAV_LEFT = 2;
+        public static final int STURDY_NAV_RIGHT = 3;
+    }
+
     /** SturdyNodeFailurePolicy */
     public static final class SturdyNodeFailurePolicy {
         private SturdyNodeFailurePolicy() {}
@@ -1356,6 +1487,16 @@ public final class Sturdy {
         public static final int STURDY_PLUGIN_LOAD = 1;
         public static final int STURDY_PLUGIN_UNLOAD = 2;
         public static final int STURDY_PLUGIN_REASON_FORCE_32 = 2147483647;
+    }
+
+    /** SturdyPointerType */
+    public static final class SturdyPointerType {
+        private SturdyPointerType() {}
+        public static final int STURDY_POINTER_MOUSE = 0;
+        public static final int STURDY_POINTER_TOUCH = 1;
+        public static final int STURDY_POINTER_PEN = 2;
+        public static final int STURDY_POINTER_XR_RAY = 3;
+        public static final int STURDY_POINTER_VIRTUAL = 4;
     }
 
     /** SturdyPolygonMode */
@@ -1985,6 +2126,14 @@ public final class Sturdy {
         public static final int STURDY_UI_HUE_LONGER = 1;
         public static final int STURDY_UI_HUE_INCREASING = 2;
         public static final int STURDY_UI_HUE_DECREASING = 3;
+    }
+
+    /** SturdyUiNavDecision */
+    public static final class SturdyUiNavDecision {
+        private SturdyUiNavDecision() {}
+        public static final int STURDY_UI_NAV_DEFAULT = 0;
+        public static final int STURDY_UI_NAV_GOTO = 1;
+        public static final int STURDY_UI_NAV_STAY = 2;
     }
 
     /** SturdyUiRebuildPolicy */
@@ -5162,6 +5311,161 @@ public final class Sturdy {
     public static final long OFFSET_SturdyInputBinding_axis = 44L;
     public static final long SIZE_SturdyInputBinding = 48L;
 
+    /** A group of listeners that can be switched on and off together. A `modal` active context silences every context with a lower priority. (size 12, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyInputContextOptions = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            ValueLayout.JAVA_INT.withName("priority"),
+            ValueLayout.JAVA_BYTE.withName("modal"),
+            ValueLayout.JAVA_BYTE.withName("active"),
+            MemoryLayout.paddingLayout(2)).withName("SturdyInputContextOptions");
+    public static final long OFFSET_SturdyInputContextOptions_struct_size = 0L;
+    public static final long OFFSET_SturdyInputContextOptions_priority = 4L;
+    public static final long OFFSET_SturdyInputContextOptions_modal = 8L;
+    public static final long OFFSET_SturdyInputContextOptions_active = 9L;
+    public static final long SIZE_SturdyInputContextOptions = 12L;
+
+    /** Identifies the render surface (window) a frame is being produced for. (size 8, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdySurface = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("id")).withName("SturdySurface");
+    public static final long OFFSET_SturdySurface_id = 0L;
+    public static final long SIZE_SturdySurface = 8L;
+
+    /** A device or joint pose in world space. (size 60, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyInputPose = MemoryLayout.structLayout(
+            MemoryLayout.sequenceLayout(3, ValueLayout.JAVA_FLOAT).withName("position"),
+            MemoryLayout.sequenceLayout(4, ValueLayout.JAVA_FLOAT).withName("orientation"),
+            MemoryLayout.sequenceLayout(3, ValueLayout.JAVA_FLOAT).withName("linear_velocity"),
+            MemoryLayout.sequenceLayout(3, ValueLayout.JAVA_FLOAT).withName("angular_velocity"),
+            ValueLayout.JAVA_BYTE.withName("position_valid"),
+            ValueLayout.JAVA_BYTE.withName("orientation_valid"),
+            ValueLayout.JAVA_BYTE.withName("tracked"),
+            MemoryLayout.paddingLayout(1),
+            ValueLayout.JAVA_FLOAT.withName("confidence")).withName("SturdyInputPose");
+    public static final long OFFSET_SturdyInputPose_position = 0L;
+    public static final long OFFSET_SturdyInputPose_orientation = 12L;
+    public static final long OFFSET_SturdyInputPose_linear_velocity = 28L;
+    public static final long OFFSET_SturdyInputPose_angular_velocity = 40L;
+    public static final long OFFSET_SturdyInputPose_position_valid = 52L;
+    public static final long OFFSET_SturdyInputPose_orientation_valid = 53L;
+    public static final long OFFSET_SturdyInputPose_tracked = 54L;
+    public static final long OFFSET_SturdyInputPose_confidence = 56L;
+    public static final long SIZE_SturdyInputPose = 60L;
+
+    /** One input event. Only the fields of its kind mean anything; the rest are zero. Set `struct_size` to `sizeof(SturdyInputEvent)` for events you build. (size 328, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyInputEvent = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            ValueLayout.JAVA_INT.withName("type"),
+            ValueLayout.JAVA_INT.withName("trust"),
+            ValueLayout.JAVA_INT.withName("flags"),
+            ValueLayout.JAVA_LONG.withName("timestamp_ns"),
+            ValueLayout.JAVA_LONG.withName("sequence"),
+            LAYOUT_SturdySurface.withName("surface"),
+            ValueLayout.JAVA_INT.withName("device_kind"),
+            ValueLayout.JAVA_INT.withName("device_id"),
+            ValueLayout.JAVA_INT.withName("key"),
+            ValueLayout.JAVA_INT.withName("scancode"),
+            ValueLayout.JAVA_INT.withName("modifiers"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.ADDRESS.withName("text"),
+            ValueLayout.JAVA_INT.withName("composition_cursor"),
+            ValueLayout.JAVA_INT.withName("composition_selection"),
+            ValueLayout.JAVA_INT.withName("pointer_id"),
+            ValueLayout.JAVA_INT.withName("pointer_type"),
+            ValueLayout.JAVA_INT.withName("button"),
+            ValueLayout.JAVA_INT.withName("buttons"),
+            ValueLayout.JAVA_INT.withName("click_count"),
+            ValueLayout.JAVA_FLOAT.withName("x"),
+            ValueLayout.JAVA_FLOAT.withName("y"),
+            ValueLayout.JAVA_FLOAT.withName("delta_x"),
+            ValueLayout.JAVA_FLOAT.withName("delta_y"),
+            ValueLayout.JAVA_FLOAT.withName("pressure"),
+            ValueLayout.JAVA_FLOAT.withName("tilt_x"),
+            ValueLayout.JAVA_FLOAT.withName("tilt_y"),
+            ValueLayout.JAVA_FLOAT.withName("twist"),
+            ValueLayout.JAVA_FLOAT.withName("contact_width"),
+            ValueLayout.JAVA_FLOAT.withName("contact_height"),
+            ValueLayout.JAVA_FLOAT.withName("wheel_x"),
+            ValueLayout.JAVA_FLOAT.withName("wheel_y"),
+            MemoryLayout.sequenceLayout(3, ValueLayout.JAVA_FLOAT).withName("ray_origin"),
+            MemoryLayout.sequenceLayout(3, ValueLayout.JAVA_FLOAT).withName("ray_direction"),
+            ValueLayout.JAVA_FLOAT.withName("velocity_x"),
+            ValueLayout.JAVA_FLOAT.withName("velocity_y"),
+            ValueLayout.JAVA_FLOAT.withName("scale"),
+            ValueLayout.JAVA_FLOAT.withName("scale_delta"),
+            ValueLayout.JAVA_FLOAT.withName("rotation"),
+            ValueLayout.JAVA_FLOAT.withName("rotation_delta"),
+            ValueLayout.JAVA_INT.withName("taps"),
+            ValueLayout.JAVA_INT.withName("fingers"),
+            ValueLayout.JAVA_INT.withName("control"),
+            ValueLayout.JAVA_FLOAT.withName("value"),
+            ValueLayout.JAVA_FLOAT.withName("raw_value"),
+            ValueLayout.JAVA_INT.withName("hand"),
+            LAYOUT_SturdyInputPose.withName("pose"),
+            ValueLayout.ADDRESS.withName("joints"),
+            ValueLayout.JAVA_INT.withName("joint_count"),
+            ValueLayout.JAVA_FLOAT.withName("window_width"),
+            ValueLayout.JAVA_FLOAT.withName("window_height"),
+            ValueLayout.JAVA_INT.withName("custom_kind"),
+            ValueLayout.ADDRESS.withName("payload"),
+            ValueLayout.JAVA_LONG.withName("payload_size"),
+            ValueLayout.JAVA_LONG.withName("target_owner")).withName("SturdyInputEvent");
+    public static final long OFFSET_SturdyInputEvent_struct_size = 0L;
+    public static final long OFFSET_SturdyInputEvent_type = 4L;
+    public static final long OFFSET_SturdyInputEvent_trust = 8L;
+    public static final long OFFSET_SturdyInputEvent_flags = 12L;
+    public static final long OFFSET_SturdyInputEvent_timestamp_ns = 16L;
+    public static final long OFFSET_SturdyInputEvent_sequence = 24L;
+    public static final long OFFSET_SturdyInputEvent_surface = 32L;
+    public static final long OFFSET_SturdyInputEvent_device_kind = 40L;
+    public static final long OFFSET_SturdyInputEvent_device_id = 44L;
+    public static final long OFFSET_SturdyInputEvent_key = 48L;
+    public static final long OFFSET_SturdyInputEvent_scancode = 52L;
+    public static final long OFFSET_SturdyInputEvent_modifiers = 56L;
+    public static final long OFFSET_SturdyInputEvent_text = 64L;
+    public static final long OFFSET_SturdyInputEvent_composition_cursor = 72L;
+    public static final long OFFSET_SturdyInputEvent_composition_selection = 76L;
+    public static final long OFFSET_SturdyInputEvent_pointer_id = 80L;
+    public static final long OFFSET_SturdyInputEvent_pointer_type = 84L;
+    public static final long OFFSET_SturdyInputEvent_button = 88L;
+    public static final long OFFSET_SturdyInputEvent_buttons = 92L;
+    public static final long OFFSET_SturdyInputEvent_click_count = 96L;
+    public static final long OFFSET_SturdyInputEvent_x = 100L;
+    public static final long OFFSET_SturdyInputEvent_y = 104L;
+    public static final long OFFSET_SturdyInputEvent_delta_x = 108L;
+    public static final long OFFSET_SturdyInputEvent_delta_y = 112L;
+    public static final long OFFSET_SturdyInputEvent_pressure = 116L;
+    public static final long OFFSET_SturdyInputEvent_tilt_x = 120L;
+    public static final long OFFSET_SturdyInputEvent_tilt_y = 124L;
+    public static final long OFFSET_SturdyInputEvent_twist = 128L;
+    public static final long OFFSET_SturdyInputEvent_contact_width = 132L;
+    public static final long OFFSET_SturdyInputEvent_contact_height = 136L;
+    public static final long OFFSET_SturdyInputEvent_wheel_x = 140L;
+    public static final long OFFSET_SturdyInputEvent_wheel_y = 144L;
+    public static final long OFFSET_SturdyInputEvent_ray_origin = 148L;
+    public static final long OFFSET_SturdyInputEvent_ray_direction = 160L;
+    public static final long OFFSET_SturdyInputEvent_velocity_x = 172L;
+    public static final long OFFSET_SturdyInputEvent_velocity_y = 176L;
+    public static final long OFFSET_SturdyInputEvent_scale = 180L;
+    public static final long OFFSET_SturdyInputEvent_scale_delta = 184L;
+    public static final long OFFSET_SturdyInputEvent_rotation = 188L;
+    public static final long OFFSET_SturdyInputEvent_rotation_delta = 192L;
+    public static final long OFFSET_SturdyInputEvent_taps = 196L;
+    public static final long OFFSET_SturdyInputEvent_fingers = 200L;
+    public static final long OFFSET_SturdyInputEvent_control = 204L;
+    public static final long OFFSET_SturdyInputEvent_value = 208L;
+    public static final long OFFSET_SturdyInputEvent_raw_value = 212L;
+    public static final long OFFSET_SturdyInputEvent_hand = 216L;
+    public static final long OFFSET_SturdyInputEvent_pose = 220L;
+    public static final long OFFSET_SturdyInputEvent_joints = 280L;
+    public static final long OFFSET_SturdyInputEvent_joint_count = 288L;
+    public static final long OFFSET_SturdyInputEvent_window_width = 292L;
+    public static final long OFFSET_SturdyInputEvent_window_height = 296L;
+    public static final long OFFSET_SturdyInputEvent_custom_kind = 300L;
+    public static final long OFFSET_SturdyInputEvent_payload = 304L;
+    public static final long OFFSET_SturdyInputEvent_payload_size = 312L;
+    public static final long OFFSET_SturdyInputEvent_target_owner = 320L;
+    public static final long SIZE_SturdyInputEvent = 328L;
+
     /** SturdyInputHardware (size 32, alignment 4) */
     public static final MemoryLayout LAYOUT_SturdyInputHardware = MemoryLayout.structLayout(
             ValueLayout.JAVA_INT.withName("struct_size"),
@@ -5246,6 +5550,38 @@ public final class Sturdy {
     public static final long OFFSET_SturdyInputLast_family = 52L;
     public static final long SIZE_SturdyInputLast = 56L;
 
+    /** What a listener hears and when. A zeroed struct (with `struct_size`) is "everything, in the default phase, forever". (size 56, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyInputListenerOptions = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            ValueLayout.JAVA_INT.withName("priority"),
+            ValueLayout.JAVA_BYTE.withName("capture_phase"),
+            ValueLayout.JAVA_BYTE.withName("once"),
+            MemoryLayout.paddingLayout(2),
+            ValueLayout.JAVA_INT.withName("device_kind"),
+            ValueLayout.JAVA_INT.withName("device_id"),
+            MemoryLayout.paddingLayout(4),
+            LAYOUT_SturdySurface.withName("surface"),
+            ValueLayout.JAVA_BYTE.withName("ignore_hardware"),
+            ValueLayout.JAVA_BYTE.withName("ignore_synthetic"),
+            MemoryLayout.paddingLayout(2),
+            ValueLayout.JAVA_INT.withName("context"),
+            ValueLayout.JAVA_LONG.withName("owner"),
+            ValueLayout.JAVA_BYTE.withName("ignore_capture"),
+            MemoryLayout.paddingLayout(7)).withName("SturdyInputListenerOptions");
+    public static final long OFFSET_SturdyInputListenerOptions_struct_size = 0L;
+    public static final long OFFSET_SturdyInputListenerOptions_priority = 4L;
+    public static final long OFFSET_SturdyInputListenerOptions_capture_phase = 8L;
+    public static final long OFFSET_SturdyInputListenerOptions_once = 9L;
+    public static final long OFFSET_SturdyInputListenerOptions_device_kind = 12L;
+    public static final long OFFSET_SturdyInputListenerOptions_device_id = 16L;
+    public static final long OFFSET_SturdyInputListenerOptions_surface = 24L;
+    public static final long OFFSET_SturdyInputListenerOptions_ignore_hardware = 32L;
+    public static final long OFFSET_SturdyInputListenerOptions_ignore_synthetic = 33L;
+    public static final long OFFSET_SturdyInputListenerOptions_context = 36L;
+    public static final long OFFSET_SturdyInputListenerOptions_owner = 40L;
+    public static final long OFFSET_SturdyInputListenerOptions_ignore_capture = 48L;
+    public static final long SIZE_SturdyInputListenerOptions = 56L;
+
     /** SturdyInputMouseInfo (size 152, alignment 4) */
     public static final MemoryLayout LAYOUT_SturdyInputMouseInfo = MemoryLayout.structLayout(
             ValueLayout.JAVA_INT.withName("id"),
@@ -5268,6 +5604,37 @@ public final class Sturdy {
     public static final long OFFSET_SturdyInputMouseInfo_vendor = 146L;
     public static final long OFFSET_SturdyInputMouseInfo_product = 148L;
     public static final long SIZE_SturdyInputMouseInfo = 152L;
+
+    /** SturdyInputPointerInfo (size 48, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyInputPointerInfo = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            ValueLayout.JAVA_INT.withName("id"),
+            ValueLayout.JAVA_INT.withName("type"),
+            ValueLayout.JAVA_INT.withName("device_kind"),
+            ValueLayout.JAVA_INT.withName("device_id"),
+            ValueLayout.JAVA_FLOAT.withName("x"),
+            ValueLayout.JAVA_FLOAT.withName("y"),
+            ValueLayout.JAVA_INT.withName("buttons"),
+            ValueLayout.JAVA_BYTE.withName("active"),
+            ValueLayout.JAVA_BYTE.withName("primary"),
+            ValueLayout.JAVA_BYTE.withName("inside_window"),
+            MemoryLayout.paddingLayout(1),
+            ValueLayout.JAVA_FLOAT.withName("pressure"),
+            ValueLayout.JAVA_LONG.withName("capture_owner")).withName("SturdyInputPointerInfo");
+    public static final long OFFSET_SturdyInputPointerInfo_struct_size = 0L;
+    public static final long OFFSET_SturdyInputPointerInfo_id = 4L;
+    public static final long OFFSET_SturdyInputPointerInfo_type = 8L;
+    public static final long OFFSET_SturdyInputPointerInfo_device_kind = 12L;
+    public static final long OFFSET_SturdyInputPointerInfo_device_id = 16L;
+    public static final long OFFSET_SturdyInputPointerInfo_x = 20L;
+    public static final long OFFSET_SturdyInputPointerInfo_y = 24L;
+    public static final long OFFSET_SturdyInputPointerInfo_buttons = 28L;
+    public static final long OFFSET_SturdyInputPointerInfo_active = 32L;
+    public static final long OFFSET_SturdyInputPointerInfo_primary = 33L;
+    public static final long OFFSET_SturdyInputPointerInfo_inside_window = 34L;
+    public static final long OFFSET_SturdyInputPointerInfo_pressure = 36L;
+    public static final long OFFSET_SturdyInputPointerInfo_capture_owner = 40L;
+    public static final long SIZE_SturdyInputPointerInfo = 48L;
 
     /** SturdyInputTouchDeviceInfo (size 168, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyInputTouchDeviceInfo = MemoryLayout.structLayout(
@@ -7709,12 +8076,6 @@ public final class Sturdy {
     public static final long OFFSET_SturdySteamController_gamepad_index = 12L;
     public static final long SIZE_SturdySteamController = 16L;
 
-    /** Identifies the render surface (window) a frame is being produced for. (size 8, alignment 8) */
-    public static final MemoryLayout LAYOUT_SturdySurface = MemoryLayout.structLayout(
-            ValueLayout.JAVA_LONG.withName("id")).withName("SturdySurface");
-    public static final long OFFSET_SturdySurface_id = 0L;
-    public static final long SIZE_SturdySurface = 8L;
-
     /** Handle to a system registered through `sturdy_ecs_add_system_ex`. (size 8, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdySystem = MemoryLayout.structLayout(
             ValueLayout.JAVA_LONG.withName("token")).withName("SturdySystem");
@@ -8321,6 +8682,37 @@ public final class Sturdy {
     public static final long OFFSET_SturdyUiElementExtras_clip_path = 136L;
     public static final long SIZE_SturdyUiElementExtras = 144L;
 
+    /** What the fingers did this frame, summed over the events fed in. (size 48, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyUiGesture = MemoryLayout.structLayout(
+            ValueLayout.JAVA_FLOAT.withName("pinch_scale_delta"),
+            ValueLayout.JAVA_FLOAT.withName("pinch_scale"),
+            ValueLayout.JAVA_FLOAT.withName("rotation_delta"),
+            ValueLayout.JAVA_FLOAT.withName("pan_delta_x"),
+            ValueLayout.JAVA_FLOAT.withName("pan_delta_y"),
+            ValueLayout.JAVA_FLOAT.withName("swipe_velocity_x"),
+            ValueLayout.JAVA_FLOAT.withName("swipe_velocity_y"),
+            ValueLayout.JAVA_INT.withName("taps"),
+            ValueLayout.JAVA_BYTE.withName("long_press"),
+            ValueLayout.JAVA_BYTE.withName("two_finger_tap"),
+            MemoryLayout.paddingLayout(2),
+            ValueLayout.JAVA_FLOAT.withName("center_x"),
+            ValueLayout.JAVA_FLOAT.withName("center_y"),
+            ValueLayout.JAVA_INT.withName("fingers")).withName("SturdyUiGesture");
+    public static final long OFFSET_SturdyUiGesture_pinch_scale_delta = 0L;
+    public static final long OFFSET_SturdyUiGesture_pinch_scale = 4L;
+    public static final long OFFSET_SturdyUiGesture_rotation_delta = 8L;
+    public static final long OFFSET_SturdyUiGesture_pan_delta_x = 12L;
+    public static final long OFFSET_SturdyUiGesture_pan_delta_y = 16L;
+    public static final long OFFSET_SturdyUiGesture_swipe_velocity_x = 20L;
+    public static final long OFFSET_SturdyUiGesture_swipe_velocity_y = 24L;
+    public static final long OFFSET_SturdyUiGesture_taps = 28L;
+    public static final long OFFSET_SturdyUiGesture_long_press = 32L;
+    public static final long OFFSET_SturdyUiGesture_two_finger_tap = 33L;
+    public static final long OFFSET_SturdyUiGesture_center_x = 36L;
+    public static final long OFFSET_SturdyUiGesture_center_y = 40L;
+    public static final long OFFSET_SturdyUiGesture_fingers = 44L;
+    public static final long SIZE_SturdyUiGesture = 48L;
+
     /** Describes a gradient for `sturdy_ui_gradient_create`. Initialize with `sturdy_ui_gradient_desc_init`. (size 160, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyUiGradientDesc = MemoryLayout.structLayout(
             ValueLayout.JAVA_INT.withName("struct_size"),
@@ -8594,6 +8986,78 @@ public final class Sturdy {
     public static final long OFFSET_SturdyUiGraphSeriesRef_marker_radius = 72L;
     public static final long SIZE_SturdyUiGraphSeriesRef = 80L;
 
+    /** SturdyUiNavQuery (size 32, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyUiNavQuery = MemoryLayout.structLayout(
+            ValueLayout.ADDRESS.withName("targets"),
+            ValueLayout.JAVA_INT.withName("target_count"),
+            ValueLayout.JAVA_BYTE.withName("has_current"),
+            MemoryLayout.paddingLayout(3),
+            ValueLayout.JAVA_INT.withName("current"),
+            ValueLayout.JAVA_FLOAT.withName("from_x"),
+            ValueLayout.JAVA_FLOAT.withName("from_y"),
+            ValueLayout.JAVA_INT.withName("direction")).withName("SturdyUiNavQuery");
+    public static final long OFFSET_SturdyUiNavQuery_targets = 0L;
+    public static final long OFFSET_SturdyUiNavQuery_target_count = 8L;
+    public static final long OFFSET_SturdyUiNavQuery_has_current = 12L;
+    public static final long OFFSET_SturdyUiNavQuery_current = 16L;
+    public static final long OFFSET_SturdyUiNavQuery_from_x = 20L;
+    public static final long OFFSET_SturdyUiNavQuery_from_y = 24L;
+    public static final long OFFSET_SturdyUiNavQuery_direction = 28L;
+    public static final long SIZE_SturdyUiNavQuery = 32L;
+
+    /** One control on screen, as the UI laid it out: its id hash and box in the UI's pixels. (size 20, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyUiNavTarget = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("key"),
+            ValueLayout.JAVA_FLOAT.withName("x"),
+            ValueLayout.JAVA_FLOAT.withName("y"),
+            ValueLayout.JAVA_FLOAT.withName("width"),
+            ValueLayout.JAVA_FLOAT.withName("height")).withName("SturdyUiNavTarget");
+    public static final long OFFSET_SturdyUiNavTarget_key = 0L;
+    public static final long OFFSET_SturdyUiNavTarget_x = 4L;
+    public static final long OFFSET_SturdyUiNavTarget_y = 8L;
+    public static final long OFFSET_SturdyUiNavTarget_width = 12L;
+    public static final long OFFSET_SturdyUiNavTarget_height = 16L;
+    public static final long SIZE_SturdyUiNavTarget = 20L;
+
+    /** SturdyUiNavigation (size 8, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyUiNavigation = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("token")).withName("SturdyUiNavigation");
+    public static final long OFFSET_SturdyUiNavigation_token = 0L;
+    public static final long SIZE_SturdyUiNavigation = 8L;
+
+    /** SturdyUiNavigationOptions (size 64, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyUiNavigationOptions = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            ValueLayout.JAVA_BYTE.withName("enabled"),
+            ValueLayout.JAVA_BYTE.withName("use_left_stick"),
+            MemoryLayout.paddingLayout(2),
+            ValueLayout.JAVA_FLOAT.withName("stick_threshold"),
+            ValueLayout.JAVA_FLOAT.withName("repeat_delay_seconds"),
+            ValueLayout.JAVA_FLOAT.withName("repeat_interval_seconds"),
+            ValueLayout.JAVA_FLOAT.withName("drag_speed"),
+            ValueLayout.JAVA_BYTE.withName("wrap"),
+            MemoryLayout.paddingLayout(3),
+            ValueLayout.JAVA_FLOAT.withName("cross_axis_weight"),
+            ValueLayout.JAVA_INT.withName("listener_priority"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.ADDRESS.withName("override_move"),
+            ValueLayout.ADDRESS.withName("user"),
+            ValueLayout.ADDRESS.withName("release_user")).withName("SturdyUiNavigationOptions");
+    public static final long OFFSET_SturdyUiNavigationOptions_struct_size = 0L;
+    public static final long OFFSET_SturdyUiNavigationOptions_enabled = 4L;
+    public static final long OFFSET_SturdyUiNavigationOptions_use_left_stick = 5L;
+    public static final long OFFSET_SturdyUiNavigationOptions_stick_threshold = 8L;
+    public static final long OFFSET_SturdyUiNavigationOptions_repeat_delay_seconds = 12L;
+    public static final long OFFSET_SturdyUiNavigationOptions_repeat_interval_seconds = 16L;
+    public static final long OFFSET_SturdyUiNavigationOptions_drag_speed = 20L;
+    public static final long OFFSET_SturdyUiNavigationOptions_wrap = 24L;
+    public static final long OFFSET_SturdyUiNavigationOptions_cross_axis_weight = 28L;
+    public static final long OFFSET_SturdyUiNavigationOptions_listener_priority = 32L;
+    public static final long OFFSET_SturdyUiNavigationOptions_override_move = 40L;
+    public static final long OFFSET_SturdyUiNavigationOptions_user = 48L;
+    public static final long OFFSET_SturdyUiNavigationOptions_release_user = 56L;
+    public static final long SIZE_SturdyUiNavigationOptions = 64L;
+
     /** How text is drawn. (size 92, alignment 4) */
     public static final MemoryLayout LAYOUT_SturdyUiTextStyle = MemoryLayout.structLayout(
             ValueLayout.JAVA_INT.withName("struct_size"),
@@ -8656,6 +9120,50 @@ public final class Sturdy {
     public static final long OFFSET_SturdyUiNodeState_hovered = 0L;
     public static final long OFFSET_SturdyUiNodeState_clicked = 1L;
     public static final long SIZE_SturdyUiNodeState = 2L;
+
+    /** SturdyUiScrollSettings (size 24, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyUiScrollSettings = MemoryLayout.structLayout(
+            ValueLayout.JAVA_BYTE.withName("click_and_drag_scroll"),
+            ValueLayout.JAVA_BYTE.withName("smooth_scrolling"),
+            MemoryLayout.paddingLayout(2),
+            ValueLayout.JAVA_FLOAT.withName("smoothing_rate"),
+            ValueLayout.JAVA_FLOAT.withName("wheel_multiplier"),
+            ValueLayout.JAVA_BYTE.withName("touch_drag_scroll"),
+            MemoryLayout.paddingLayout(3),
+            ValueLayout.JAVA_FLOAT.withName("touch_slop"),
+            ValueLayout.JAVA_FLOAT.withName("touch_hold_seconds")).withName("SturdyUiScrollSettings");
+    public static final long OFFSET_SturdyUiScrollSettings_click_and_drag_scroll = 0L;
+    public static final long OFFSET_SturdyUiScrollSettings_smooth_scrolling = 1L;
+    public static final long OFFSET_SturdyUiScrollSettings_smoothing_rate = 4L;
+    public static final long OFFSET_SturdyUiScrollSettings_wheel_multiplier = 8L;
+    public static final long OFFSET_SturdyUiScrollSettings_touch_drag_scroll = 12L;
+    public static final long OFFSET_SturdyUiScrollSettings_touch_slop = 16L;
+    public static final long OFFSET_SturdyUiScrollSettings_touch_hold_seconds = 20L;
+    public static final long SIZE_SturdyUiScrollSettings = 24L;
+
+    /** One finger on the screen UI. (size 32, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyUiTouch = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("id"),
+            ValueLayout.JAVA_FLOAT.withName("x"),
+            ValueLayout.JAVA_FLOAT.withName("y"),
+            ValueLayout.JAVA_FLOAT.withName("delta_x"),
+            ValueLayout.JAVA_FLOAT.withName("delta_y"),
+            ValueLayout.JAVA_FLOAT.withName("pressure"),
+            ValueLayout.JAVA_BYTE.withName("down"),
+            ValueLayout.JAVA_BYTE.withName("pressed"),
+            ValueLayout.JAVA_BYTE.withName("released"),
+            ValueLayout.JAVA_BYTE.withName("cancelled")).withName("SturdyUiTouch");
+    public static final long OFFSET_SturdyUiTouch_id = 0L;
+    public static final long OFFSET_SturdyUiTouch_x = 8L;
+    public static final long OFFSET_SturdyUiTouch_y = 12L;
+    public static final long OFFSET_SturdyUiTouch_delta_x = 16L;
+    public static final long OFFSET_SturdyUiTouch_delta_y = 20L;
+    public static final long OFFSET_SturdyUiTouch_pressure = 24L;
+    public static final long OFFSET_SturdyUiTouch_down = 28L;
+    public static final long OFFSET_SturdyUiTouch_pressed = 29L;
+    public static final long OFFSET_SturdyUiTouch_released = 30L;
+    public static final long OFFSET_SturdyUiTouch_cancelled = 31L;
+    public static final long SIZE_SturdyUiTouch = 32L;
 
     /** SturdyUiTreeTarget (size 32, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyUiTreeTarget = MemoryLayout.structLayout(
@@ -9249,6 +9757,7 @@ public final class Sturdy {
     public static final FunctionDescriptor DESCRIPTOR_SturdyEcsVisitFn = FunctionDescriptor.ofVoid(LAYOUT_SturdyEntity, ValueLayout.ADDRESS, ValueLayout.ADDRESS);
     public static final FunctionDescriptor DESCRIPTOR_SturdyFileDialogCallback = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS);
     public static final FunctionDescriptor DESCRIPTOR_SturdyHttpHandlerFn = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.ADDRESS, LAYOUT_SturdyHttpResponder);
+    public static final FunctionDescriptor DESCRIPTOR_SturdyInputListenerFn = FunctionDescriptor.of(ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS, ValueLayout.ADDRESS);
     public static final FunctionDescriptor DESCRIPTOR_SturdyLogCallback = FunctionDescriptor.ofVoid(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS);
     public static final FunctionDescriptor DESCRIPTOR_SturdyLogRecordCallback = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.ADDRESS);
     public static final FunctionDescriptor DESCRIPTOR_SturdyNodeComputeRecordCallback = FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyNodeRecord, LAYOUT_SturdyCommandEncoder, LAYOUT_SturdyComputePassEncoder, ValueLayout.ADDRESS);
@@ -9288,6 +9797,7 @@ public final class Sturdy {
     public static final FunctionDescriptor DESCRIPTOR_SturdyTaskThenFn = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, LAYOUT_SturdyAsyncObject, ValueLayout.ADDRESS, ValueLayout.ADDRESS);
     public static final FunctionDescriptor DESCRIPTOR_SturdyTaskWorkFn = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, LAYOUT_SturdyAsyncObject, ValueLayout.ADDRESS);
     public static final FunctionDescriptor DESCRIPTOR_SturdyTrayCallback = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.JAVA_INT);
+    public static final FunctionDescriptor DESCRIPTOR_SturdyUiNavOverrideFn = FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS);
     public static final FunctionDescriptor DESCRIPTOR_SturdyUiTreeBuilder = FunctionDescriptor.ofVoid(LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS);
     public static final FunctionDescriptor DESCRIPTOR_SturdyUiTreeDirtyCheck = FunctionDescriptor.of(ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS);
     public static final FunctionDescriptor DESCRIPTOR_SturdyUpdateHook = FunctionDescriptor.ofVoid(LAYOUT_SturdyEngine, ValueLayout.JAVA_DOUBLE, ValueLayout.ADDRESS);
@@ -12905,6 +13415,22 @@ public final class Sturdy {
         h.invokeExact(binding);
     }
 
+    public static int sturdy_input_context_create(MemorySegment engine, MemorySegment name, MemorySegment options, MemorySegment out_context) throws Throwable {
+        MethodHandle h = handle("sturdy_input_context_create", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, name, options, out_context);
+    }
+
+    // Removes the context and its listeners.
+    public static int sturdy_input_context_destroy(MemorySegment engine, int context) throws Throwable {
+        MethodHandle h = handle("sturdy_input_context_destroy", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT));
+        return (int) h.invokeExact(engine, context);
+    }
+
+    public static int sturdy_input_context_set_active(MemorySegment engine, int context, byte active) throws Throwable {
+        MethodHandle h = handle("sturdy_input_context_set_active", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.JAVA_BYTE));
+        return (int) h.invokeExact(engine, context, active);
+    }
+
     // The modifier state straight from the window system, with no engine: `STURDY_ERROR_NOT_AVAILABLE` until a window provider has started it (the GLFW provider cannot be asked; its key events still carry Caps Lock and Num Lock).
     public static int sturdy_input_current_modifiers(MemorySegment out_modifiers) throws Throwable {
         MethodHandle h = handle("sturdy_input_current_modifiers", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
@@ -12951,6 +13477,12 @@ public final class Sturdy {
     public static int sturdy_input_hardware_query(MemorySegment out_hardware) throws Throwable {
         MethodHandle h = handle("sturdy_input_hardware_query", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
         return (int) h.invokeExact(out_hardware);
+    }
+
+    // Runs an application-made event: marked synthetic. Mouse, key, text and wheel events also reach the engine's own input (so the built-in UI reacts); the listeners hear them once.
+    public static int sturdy_input_inject_event(MemorySegment engine, MemorySegment event) throws Throwable {
+        MethodHandle h = handle("sturdy_input_inject_event", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, event);
     }
 
     // Synthetic input. Each call builds a platform-shaped window event and queues it exactly as a real device event, so the ECS input events, `InputState` and the UI see it on the next update. Meant for replay, tests, remote control and scripting. `modifiers` / `buttons` use the engine's modifier and mouse-button bit masks (the same values `SturdyWindowEvent` reports).
@@ -13019,6 +13551,18 @@ public final class Sturdy {
         return (int) h.invokeExact(engine, out_last);
     }
 
+    // Registers a listener for the given event types (`type_count` 0 = every type). `release_user` (may be null) runs when the listener is removed or the engine shuts down. Returns the id to remove it with.
+    public static int sturdy_input_listener_add(MemorySegment engine, MemorySegment types, int type_count, MemorySegment options, MemorySegment listener, MemorySegment user, MemorySegment release_user, MemorySegment out_listener) throws Throwable {
+        MethodHandle h = handle("sturdy_input_listener_add", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, types, type_count, options, listener, user, release_user, out_listener);
+    }
+
+    // A listener may remove itself or others while it runs.
+    public static int sturdy_input_listener_remove(MemorySegment engine, long listener) throws Throwable {
+        MethodHandle h = handle("sturdy_input_listener_remove", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_LONG));
+        return (int) h.invokeExact(engine, listener);
+    }
+
     // Whether Caps Lock, Num Lock and Scroll Lock are on.
     public static int sturdy_input_lock_keys(MemorySegment engine, MemorySegment out_caps_lock, MemorySegment out_num_lock, MemorySegment out_scroll_lock) throws Throwable {
         MethodHandle h = handle("sturdy_input_lock_keys", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
@@ -13036,6 +13580,18 @@ public final class Sturdy {
         return (int) h.invokeExact(index, out_mouse);
     }
 
+    // A token for listeners and captures that belong together (a widget, a tool).
+    public static int sturdy_input_owner_new(MemorySegment engine, MemorySegment out_owner) throws Throwable {
+        MethodHandle h = handle("sturdy_input_owner_new", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out_owner);
+    }
+
+    // Removes every listener of the owner and releases its pointer captures.
+    public static int sturdy_input_owner_remove(MemorySegment engine, long owner) throws Throwable {
+        MethodHandle h = handle("sturdy_input_owner_remove", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_LONG));
+        return (int) h.invokeExact(engine, owner);
+    }
+
     public static int sturdy_input_pen_count(MemorySegment engine, MemorySegment out_count) throws Throwable {
         MethodHandle h = handle("sturdy_input_pen_count", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
         return (int) h.invokeExact(engine, out_count);
@@ -13049,6 +13605,30 @@ public final class Sturdy {
     public static int sturdy_input_physical_key_name(int scancode, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
         MethodHandle h = handle("sturdy_input_physical_key_name", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
         return (int) h.invokeExact(scancode, buffer, capacity, out_length);
+    }
+
+    // `owner` takes `pointer_id`: its events go to that owner alone until it is released, the pointer is released or cancelled, or focus is lost. Fails (`STURDY_ERROR_NOT_AVAILABLE`) for a pointer that is not active (a mouse with no button down).
+    public static int sturdy_input_pointer_capture(MemorySegment engine, int pointer_id, long owner) throws Throwable {
+        MethodHandle h = handle("sturdy_input_pointer_capture", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.JAVA_LONG));
+        return (int) h.invokeExact(engine, pointer_id, owner);
+    }
+
+    // 0 when the pointer is not captured (or unknown).
+    public static int sturdy_input_pointer_capture_owner(MemorySegment engine, int pointer_id, MemorySegment out_owner) throws Throwable {
+        MethodHandle h = handle("sturdy_input_pointer_capture_owner", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, pointer_id, out_owner);
+    }
+
+    // `owner` 0 releases whoever holds it. The previous owner gets `POINTER_LOST_CAPTURE`.
+    public static int sturdy_input_pointer_release(MemorySegment engine, int pointer_id, long owner) throws Throwable {
+        MethodHandle h = handle("sturdy_input_pointer_release", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.JAVA_LONG));
+        return (int) h.invokeExact(engine, pointer_id, owner);
+    }
+
+    // Runs an event through the listeners with the trust it carries: how a device backend written in another language (a MIDI controller, a custom HID device, an XR runtime) feeds the bus. `payload` and `text` are copied.
+    public static int sturdy_input_publish(MemorySegment engine, MemorySegment event) throws Throwable {
+        MethodHandle h = handle("sturdy_input_publish", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, event);
     }
 
     // The keys held on a GameInput keyboard: reads the hardware directly, so it sees keys while the window is in the background and every key of a gaming keyboard's rollover. `out_count` is how many are down; `keys` takes up to `capacity` of them.
@@ -13084,6 +13664,62 @@ public final class Sturdy {
     public static int sturdy_input_set_steam_input_enabled(MemorySegment engine, byte enabled, MemorySegment out_available) throws Throwable {
         MethodHandle h = handle("sturdy_input_set_steam_input_enabled", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS));
         return (int) h.invokeExact(engine, enabled, out_available);
+    }
+
+    public static int sturdy_input_state_controller_axis(MemorySegment engine, int controller, int axis, MemorySegment out_value) throws Throwable {
+        MethodHandle h = handle("sturdy_input_state_controller_axis", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, controller, axis, out_value);
+    }
+
+    public static int sturdy_input_state_controller_button_down(MemorySegment engine, int controller, int button, MemorySegment out_down) throws Throwable {
+        MethodHandle h = handle("sturdy_input_state_controller_button_down", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, controller, button, out_down);
+    }
+
+    // True on the frame the button went down / up.
+    public static int sturdy_input_state_controller_button_pressed(MemorySegment engine, int controller, int button, MemorySegment out_pressed) throws Throwable {
+        MethodHandle h = handle("sturdy_input_state_controller_button_pressed", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, controller, button, out_pressed);
+    }
+
+    public static int sturdy_input_state_controller_button_released(MemorySegment engine, int controller, int button, MemorySegment out_released) throws Throwable {
+        MethodHandle h = handle("sturdy_input_state_controller_button_released", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, controller, button, out_released);
+    }
+
+    public static int sturdy_input_state_events_dispatched(MemorySegment engine, MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_input_state_events_dispatched", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out_count);
+    }
+
+    // State, as the events left it.
+    public static int sturdy_input_state_key_down(MemorySegment engine, int key, MemorySegment out_down) throws Throwable {
+        MethodHandle h = handle("sturdy_input_state_key_down", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, key, out_down);
+    }
+
+    // Who produced the newest event.
+    public static int sturdy_input_state_last_device(MemorySegment engine, MemorySegment out_kind, MemorySegment out_id) throws Throwable {
+        MethodHandle h = handle("sturdy_input_state_last_device", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out_kind, out_id);
+    }
+
+    // `STURDY_ERROR_NOT_AVAILABLE` for an unknown pointer.
+    public static int sturdy_input_state_pointer(MemorySegment engine, int pointer_id, MemorySegment out_info) throws Throwable {
+        MethodHandle h = handle("sturdy_input_state_pointer", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, pointer_id, out_info);
+    }
+
+    // The ids of the pointers the bus knows (the mouse, each finger on the screen, pens, rays), in ascending order (string-output style: pass null to count).
+    public static int sturdy_input_state_pointer_ids(MemorySegment engine, MemorySegment out_ids, int capacity, MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_input_state_pointer_ids", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out_ids, capacity, out_count);
+    }
+
+    // By physical position (the same key on any layout).
+    public static int sturdy_input_state_scancode_down(MemorySegment engine, int scancode, MemorySegment out_down) throws Throwable {
+        MethodHandle h = handle("sturdy_input_state_scancode_down", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, scancode, out_down);
     }
 
     public static int sturdy_input_touch_count(MemorySegment engine, MemorySegment out_count) throws Throwable {
@@ -17578,6 +18214,16 @@ public final class Sturdy {
         return (int) h.invokeExact(engine);
     }
 
+    public static int sturdy_ui_gesture(MemorySegment engine, MemorySegment out_gesture) throws Throwable {
+        MethodHandle h = handle("sturdy_ui_gesture", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out_gesture);
+    }
+
+    public static int sturdy_ui_get_scroll_settings(MemorySegment engine, MemorySegment out_settings) throws Throwable {
+        MethodHandle h = handle("sturdy_ui_get_scroll_settings", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out_settings);
+    }
+
     // Builds a gradient with every shape, any number of stops, and per-stop position, color space, easing and midpoint. `options` may be null.
     public static int sturdy_ui_gradient_create(MemorySegment desc, MemorySegment options, MemorySegment out_effect) throws Throwable {
         MethodHandle h = handle("sturdy_ui_gradient_create", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
@@ -17655,6 +18301,39 @@ public final class Sturdy {
         return (int) h.invokeExact(engine, id, out_hovered);
     }
 
+    public static int sturdy_ui_navigation_activate(MemorySegment navigation, byte down) throws Throwable {
+        MethodHandle h = handle("sturdy_ui_navigation_activate", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyUiNavigation, ValueLayout.JAVA_BYTE));
+        return (int) h.invokeExact(navigation, down);
+    }
+
+    // Starts controller navigation of the engine's screen UI (the one `sturdy_ui_*` draws): the D-pad and the left stick move a cursor between controls by where they are on screen, South presses the control under it (and with the stick, drags), East sends Escape. Controls are found by what the UI asked the pointer about each frame. Pass null options for the defaults. Owned: lives until `sturdy_ui_navigation_destroy`.
+    public static int sturdy_ui_navigation_create(MemorySegment engine, MemorySegment options, MemorySegment out_navigation) throws Throwable {
+        MethodHandle h = handle("sturdy_ui_navigation_create", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, options, out_navigation);
+    }
+
+    // The control the cursor is on (`out_has_current` false when none).
+    public static int sturdy_ui_navigation_current(MemorySegment navigation, MemorySegment out_has_current, MemorySegment out_key) throws Throwable {
+        MethodHandle h = handle("sturdy_ui_navigation_current", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyUiNavigation, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(navigation, out_has_current, out_key);
+    }
+
+    public static int sturdy_ui_navigation_destroy(MemorySegment navigation) throws Throwable {
+        MethodHandle h = handle("sturdy_ui_navigation_destroy", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyUiNavigation));
+        return (int) h.invokeExact(navigation);
+    }
+
+    // One step; `out_moved` (may be null) says whether the cursor moved.
+    public static int sturdy_ui_navigation_move(MemorySegment navigation, int direction, MemorySegment out_moved) throws Throwable {
+        MethodHandle h = handle("sturdy_ui_navigation_move", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyUiNavigation, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(navigation, direction, out_moved);
+    }
+
+    public static int sturdy_ui_navigation_set_enabled(MemorySegment navigation, byte enabled) throws Throwable {
+        MethodHandle h = handle("sturdy_ui_navigation_set_enabled", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyUiNavigation, ValueLayout.JAVA_BYTE));
+        return (int) h.invokeExact(navigation, enabled);
+    }
+
     public static int sturdy_ui_node_desc_init(MemorySegment desc) throws Throwable {
         MethodHandle h = handle("sturdy_ui_node_desc_init", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
         return (int) h.invokeExact(desc);
@@ -17701,6 +18380,12 @@ public final class Sturdy {
         return (int) h.invokeExact(engine, out_down);
     }
 
+    // The pointer's state: where, whether held, and whether it is a finger or pen rather than a mouse (stays after the finger lifts, until the mouse moves).
+    public static int sturdy_ui_pointer_is_touch(MemorySegment engine, MemorySegment out_touch) throws Throwable {
+        MethodHandle h = handle("sturdy_ui_pointer_is_touch", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out_touch);
+    }
+
     // Reads the pointer position in UI coordinates: the same units as element sizes and positions, which are framebuffer pixels divided by the content scale unless `STURDY_UI_SCALE_MODE_RAW_PIXELS` is set.
     public static int sturdy_ui_pointer_position(MemorySegment engine, MemorySegment out_x, MemorySegment out_y) throws Throwable {
         MethodHandle h = handle("sturdy_ui_pointer_position", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
@@ -17727,6 +18412,11 @@ public final class Sturdy {
         return (int) h.invokeExact(engine, mode);
     }
 
+    public static int sturdy_ui_set_scroll_settings(MemorySegment engine, MemorySegment settings) throws Throwable {
+        MethodHandle h = handle("sturdy_ui_set_scroll_settings", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, settings);
+    }
+
     // Draws text inside the current element.
     public static int sturdy_ui_text(MemorySegment engine, MemorySegment text, MemorySegment style) throws Throwable {
         MethodHandle h = handle("sturdy_ui_text", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
@@ -17737,6 +18427,17 @@ public final class Sturdy {
     public static int sturdy_ui_text_style_init(MemorySegment style) throws Throwable {
         MethodHandle h = handle("sturdy_ui_text_style_init", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
         return (int) h.invokeExact(style);
+    }
+
+    // The number of fingers the UI knows about this frame (the ones down, and the ones that lifted this frame).
+    public static int sturdy_ui_touch_count(MemorySegment engine, MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_ui_touch_count", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out_count);
+    }
+
+    public static int sturdy_ui_touch_get(MemorySegment engine, int index, MemorySegment out_touch) throws Throwable {
+        MethodHandle h = handle("sturdy_ui_touch_get", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, index, out_touch);
     }
 
     // Types committed text (UTF-8) into the tree's focused field.

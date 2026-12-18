@@ -10,6 +10,7 @@
 #include <Core/Renderer.hpp>
 #include <Core/Slang/Shader.hpp>
 #include <Renderer/ReflectionBinding.hpp>
+#include <Renderer/RenderGraph.hpp>
 #include <Renderer/RendererModule.hpp>
 #include <Renderer/ShaderTarget.hpp>
 #include <RHI/RHI.hpp>
@@ -157,6 +158,10 @@ namespace {
         bool bundle = false;
         /// Build the pipeline with `cull_state_dynamic` and set this cull state after binding it (needs Feature::ExtendedDynamicState).
         std::optional<std::pair<rhi::CullMode, rhi::FrontFace>> dynamic_cull;
+        /// Render into an array texture of this many layers (the result holds every layer, layer 0 first) ...
+        u32 layers = 1;
+        /// ... with this multiview mask (bit i = view i, drawn into layer i; needs Feature::Multiview). 0 is an ordinary pass.
+        u32 view_mask = 0;
     };
 
     /// Renders the case into a kSize x kSize target and returns its bytes (4 per pixel, row 0 = top).
@@ -185,20 +190,23 @@ namespace {
         pipeline_desc.depth_stencil = c.depth_state;
         pipeline_desc.color_targets = std::span<const rhi::ColorTargetState>{&color_target, 1};
         pipeline_desc.multisample.samples = c.msaa ? rhi::SampleCount::X4 : rhi::SampleCount::X1;
+        pipeline_desc.view_mask = c.view_mask;
         auto pipeline = h.device.create_render_pipeline(pipeline_desc);
         if (!pipeline) {
             error = "pipeline: " + pipeline.error().message;
             return {};
         }
 
-        auto color = h.device.create_texture(rhi::TextureDesc{.format = c.format, .extent = {kSize, kSize, 1},
+        auto color = h.device.create_texture(rhi::TextureDesc{.format = c.format, .extent = {kSize, kSize, c.layers},
                                                               .usage = rhi::TextureUsage::ColorAttachment | rhi::TextureUsage::TransferSrc,
                                                               .label = "conformance color"});
         if (!color) {
             error = "color target: " + color.error().message;
             return {};
         }
-        auto color_view = h.device.create_texture_view(rhi::TextureViewDesc{.texture = *color, .format = c.format, .mip_level_count = 1, .array_layer_count = 1});
+        // A multiview pass renders through a 2D-array view of every layer it writes; an ordinary pass through a plain 2D view.
+        auto color_view = h.device.create_texture_view(rhi::TextureViewDesc{.texture = *color, .view_type = c.layers > 1 ? rhi::TextureViewType::View2DArray : rhi::TextureViewType::View2D,
+                                                                            .format = c.format, .mip_level_count = 1, .array_layer_count = c.layers});
         // With msaa the pass draws into this and resolves into `color`, which is what gets read back.
         std::optional<rhi::TextureHandle> msaa_texture;
         rhi::TextureViewHandle msaa_view{};
@@ -235,7 +243,7 @@ namespace {
             }
             depth_view = *view;
         }
-        const u64 bytes = static_cast<u64>(kSize) * kSize * 4;
+        const u64 bytes = static_cast<u64>(kSize) * kSize * 4 * c.layers;
         auto readback = h.device.create_buffer(rhi::BufferDesc{.size = bytes, .usage = rhi::BufferUsage::TransferDst,
                                                                 .memory = rhi::MemoryLocation::HostReadback, .label = "conformance pixels"});
         auto encoder = h.device.create_command_encoder(rhi::CommandEncoderDesc{.label = "conformance render"});
@@ -266,6 +274,7 @@ namespace {
         rhi::RenderPassDesc pass_desc{};
         pass_desc.color_attachments = std::span<const rhi::ColorAttachment>{&attachment, 1};
         pass_desc.render_area = rhi::Rect2D{0, 0, kSize, kSize};
+        pass_desc.view_mask = c.view_mask;
         if (c.depth) {
             pass_desc.depth_stencil = rhi::DepthStencilAttachment{.view = depth_view, .depth_load_op = rhi::LoadOp::Clear,
                                                                   .depth_store_op = rhi::StoreOp::DontCare, .clear_value = {.depth = 1.0f, .stencil = 0}};
@@ -278,7 +287,7 @@ namespace {
         if (c.bundle) {
             const rhi::Format bundle_format = c.format;
             auto recorder = h.device.create_render_bundle_encoder(rhi::RenderBundleDesc{.color_formats = std::span<const rhi::Format>{&bundle_format, 1},
-                                                                                        .samples = c.msaa ? rhi::SampleCount::X4 : rhi::SampleCount::X1});
+                                                                                        .samples = c.msaa ? rhi::SampleCount::X4 : rhi::SampleCount::X1, .view_mask = c.view_mask});
             if (!recorder) {
                 error = "render bundle encoder: " + recorder.error().message;
                 return {};
@@ -317,7 +326,7 @@ namespace {
                                           .dst_access = rhi::AccessFlags::TransferRead, .old_layout = rhi::TextureLayout::ColorAttachment,
                                           .new_layout = rhi::TextureLayout::TransferSrc};
         (*encoder)->barrier({}, {}, std::span<const rhi::TextureBarrier>{&to_copy, 1});
-        (*encoder)->copy_texture_to_buffer(*color, *readback, rhi::BufferTextureCopy{.texture_extent = {kSize, kSize, 1}});
+        (*encoder)->copy_texture_to_buffer(*color, *readback, rhi::BufferTextureCopy{.array_layer_count = c.layers, .texture_extent = {kSize, kSize, 1}});
 
         std::vector<u8> pixels;
         if (submit_and_wait(h, **encoder, error)) {
@@ -338,8 +347,8 @@ namespace {
     struct Pixel {
         int r, g, b, a;
     };
-    Pixel at(const std::vector<u8> &pixels, u32 x, u32 y) {
-        const usize i = (static_cast<usize>(y) * kSize + x) * 4;
+    Pixel at(const std::vector<u8> &pixels, u32 x, u32 y, u32 layer = 0) {
+        const usize i = ((static_cast<usize>(layer) * kSize + y) * kSize + x) * 4;
         return {pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3]};
     }
     bool near(int a, int b, int tolerance) { return std::abs(a - b) <= tolerance; }
@@ -1119,6 +1128,183 @@ namespace {
         return std::nullopt;
     }
 
+    std::optional<Failure> probe_multiview(Harness &h) {
+        if (!h.device.is_enabled(rhi::Feature::Multiview)) return Failure{"SKIP: this backend/device does not enable multiview"};
+        if (h.device.limits().max_multiview_view_count < 2) return Failure{"multiview is enabled but the device reports fewer than 2 views"};
+        // One draw, view mask 0b11: the vertex stage sees SV_ViewID 0 and 1 and the same triangle lands in layer 0 and layer 1. View 0 draws the upper-left half red; view 1
+        // mirrors it horizontally (the way two eyes see the same scene from two places) and draws the upper-right half green.
+        RenderCase c;
+        c.source = R"(
+            struct MVOut { float4 pos : SV_Position; nointerpolation uint view : VIEWID; };
+            [shader("vertex")] MVOut vs(uint id : SV_VertexID, uint view : SV_ViewID) {
+                float2 p = id == 0 ? float2(-1.0, 1.0) : (id == 1 ? float2(-1.0, -1.0) : float2(1.0, 1.0));
+                if (view == 1) p.x = -p.x;
+                MVOut o; o.pos = float4(p, 0.5, 1.0); o.view = view; return o;
+            }
+            [shader("fragment")] float4 fs(MVOut i) : SV_Target { return i.view == 0 ? float4(1.0, 0.0, 0.0, 1.0) : float4(0.0, 1.0, 0.0, 1.0); })";
+        c.layers = 2;
+        c.view_mask = 0b11;
+        std::string error;
+        const auto pixels = render(h, c, error);
+        if (pixels.empty()) return Failure{error};
+        if (pixels.size() != static_cast<usize>(kSize) * kSize * 4 * 2) return Failure{"the readback is not two layers"};
+        for (u32 layer = 0; layer < 2; ++layer) {
+            for (u32 y = 0; y < kSize; ++y) {
+                for (u32 x = 0; x < kSize; ++x) {
+                    const glm::vec2 p = pixel_ndc(x, y);
+                    const float margin = layer == 0 ? p.y - p.x : p.y + p.x;
+                    if (std::abs(margin) < 0.2f) continue;
+                    const Pixel px = at(pixels, x, y, layer);
+                    const bool want_color = margin > 0.0f;
+                    const bool red = px.r > 200 && px.g < 50 && px.b < 50;
+                    const bool green = px.g > 200 && px.r < 50 && px.b < 50;
+                    const bool black = px.r < 50 && px.g < 50 && px.b < 50;
+                    const bool ok = want_color ? (layer == 0 ? red : green) : black;
+                    if (!ok) {
+                        return Failure{"multiview layer " + std::to_string(layer) + ": pixel (" + std::to_string(x) + "," + std::to_string(y) + ") is rgb(" + std::to_string(px.r) + "," +
+                                       std::to_string(px.g) + "," + std::to_string(px.b) + "), expected " + (want_color ? (layer == 0 ? "red" : "green") : "black") +
+                                       " (view 0 draws the upper-left half red, view 1 the mirrored half green)"};
+                    }
+                }
+            }
+        }
+        return std::nullopt;
+    }
+
+    /// A plain (non-array) render pipeline for the graph probe: one colour target, no blending, cull none.
+    std::optional<rhi::RenderPipelineHandle> graph_pipeline(Harness &h, const std::string &source, const char *vs, const char *fs, u32 view_mask, std::string &error) {
+        auto program = build_program(h, source, {{vs, slang::ShaderStage::Vertex, rhi::ShaderStage::Vertex}, {fs, slang::ShaderStage::Fragment, rhi::ShaderStage::Fragment}}, error);
+        if (!program) return std::nullopt;
+        auto layout = h.device.create_pipeline_layout(rhi::PipelineLayoutDesc{.label = "graph probe layout"});
+        if (!layout) {
+            error = "pipeline layout: " + layout.error().message;
+            return std::nullopt;
+        }
+        const rhi::ColorTargetState color_target{.format = rhi::Format::RGBA8Unorm};
+        rhi::RenderPipelineDesc desc{};
+        desc.layout = *layout;
+        desc.vertex = rhi::ShaderEntry{.module = program->modules[0], .entry_point = vs, .stage = rhi::ShaderStage::Vertex};
+        desc.fragment = rhi::ShaderEntry{.module = program->modules[1], .entry_point = fs, .stage = rhi::ShaderStage::Fragment};
+        desc.topology = rhi::PrimitiveTopology::TriangleList;
+        desc.rasterization = rhi::RasterizationState{.cull_mode = rhi::CullMode::None};
+        desc.color_targets = std::span<const rhi::ColorTargetState>{&color_target, 1};
+        desc.view_mask = view_mask;
+        auto pipeline = h.device.create_render_pipeline(desc);
+        if (!pipeline) {
+            error = "pipeline: " + pipeline.error().message;
+            return std::nullopt;
+        }
+        return *pipeline;
+    }
+
+    /// The render graph's view modes on a real device: a Multiview pass draws both eyes in one go, then a PerView pass runs once per view and, with no change to its
+    /// own code, lands in the layer of that view (the graph swaps its default-view attachment for the layer view and the pass reads `view_index()`).
+    std::optional<Failure> probe_render_graph_views(Harness &h) {
+        if (!h.device.is_enabled(rhi::Feature::Multiview)) return Failure{"SKIP: this backend/device does not enable multiview"};
+        std::string error;
+        const std::string multiview_source = R"(
+            struct MVOut { float4 pos : SV_Position; nointerpolation uint view : VIEWID; };
+            [shader("vertex")] MVOut vs(uint id : SV_VertexID, uint view : SV_ViewID) {
+                float2 p = id == 0 ? float2(-1.0, 1.0) : (id == 1 ? float2(-1.0, -1.0) : float2(1.0, 1.0));
+                if (view == 1) p.x = -p.x;
+                MVOut o; o.pos = float4(p, 0.5, 1.0); o.view = view; return o;
+            }
+            [shader("fragment")] float4 fs(MVOut i) : SV_Target { return i.view == 0 ? float4(1.0, 0.0, 0.0, 1.0) : float4(0.0, 1.0, 0.0, 1.0); })";
+        const std::string band_source = R"(
+            [shader("vertex")] float4 vs(uint id : SV_VertexID) : SV_Position { return float4(float((id << 1) & 2) * 2.0 - 1.0, float(id & 2) * 2.0 - 1.0, 0.5, 1.0); }
+            [shader("fragment")] float4 fs() : SV_Target { return float4(0.0, 0.0, 1.0, 1.0); })";
+        const auto multiview_pipeline = graph_pipeline(h, multiview_source, "vs", "fs", 0b11, error);
+        if (!multiview_pipeline) return Failure{error};
+        const auto band_pipeline = graph_pipeline(h, band_source, "vs", "fs", 0, error);
+        if (!band_pipeline) return Failure{error};
+
+        auto texture = h.device.create_texture(rhi::TextureDesc{.format = rhi::Format::RGBA8Unorm, .extent = {kSize, kSize, 2},
+                                                                .usage = rhi::TextureUsage::ColorAttachment | rhi::TextureUsage::TransferSrc | rhi::TextureUsage::Sampled,
+                                                                .label = "graph views probe"});
+        if (!texture) return Failure{"array texture: " + texture.error().message};
+        auto array_view = h.device.create_texture_view(rhi::TextureViewDesc{.texture = *texture, .view_type = rhi::TextureViewType::View2DArray, .format = rhi::Format::RGBA8Unorm,
+                                                                            .mip_level_count = 1, .array_layer_count = 2});
+        std::vector<rhi::TextureViewHandle> layer_views;
+        for (u32 layer = 0; layer < 2; ++layer) {
+            auto view = h.device.create_texture_view(rhi::TextureViewDesc{.texture = *texture, .view_type = rhi::TextureViewType::View2D, .format = rhi::Format::RGBA8Unorm,
+                                                                          .mip_level_count = 1, .base_array_layer = layer, .array_layer_count = 1});
+            if (!view) return Failure{"layer view"};
+            layer_views.push_back(*view);
+        }
+        if (!array_view) return Failure{"array view"};
+
+        Renderer::RenderGraph graph;
+        graph.set_view_count(2);
+        const auto target = graph.import_texture(Renderer::RenderGraphImportedTextureDesc{
+            .texture = *texture, .default_view = *array_view, .layer_views = layer_views, .format = rhi::Format::RGBA8Unorm, .extent = {kSize, kSize, 2},
+            .usage = rhi::TextureUsage::ColorAttachment | rhi::TextureUsage::TransferSrc | rhi::TextureUsage::Sampled,
+            .final_layout = rhi::TextureLayout::TransferSrc, .final_stage = rhi::PipelineStage::Transfer, .final_access = rhi::AccessFlags::TransferRead,
+            .label = "graph views probe"});
+        const rhi::Viewport viewport{.x = 0.0f, .y = 0.0f, .width = static_cast<f32>(kSize), .height = static_cast<f32>(kSize), .min_depth = 0.0f, .max_depth = 1.0f};
+        std::vector<u32> seen_views;
+        graph.add_render_pass("multiview triangle")
+            .add_color_attachment(Renderer::RenderGraphColorAttachmentDesc{.texture = target, .load_op = rhi::LoadOp::Clear, .store_op = rhi::StoreOp::Store})
+            .set_render_area(rhi::Rect2D{0, 0, kSize, kSize})
+            .set_view_mode(Renderer::RenderGraphViewMode::Multiview)
+            .set_execute([&](Renderer::RenderGraphContext &context) -> Core::RendererResult {
+                context.render_pass().set_pipeline(*multiview_pipeline);
+                context.render_pass().set_viewport(viewport);
+                context.render_pass().set_scissor(rhi::Rect2D{0, 0, kSize, kSize});
+                context.render_pass().draw(rhi::DrawArgs{.vertex_count = 3, .instance_count = 1, .first_vertex = 0, .first_instance = 0});
+                return {};
+            });
+        graph.add_render_pass("per-view band")
+            .add_color_attachment(Renderer::RenderGraphColorAttachmentDesc{.texture = target, .load_op = rhi::LoadOp::Load, .store_op = rhi::StoreOp::Store})
+            .set_render_area(rhi::Rect2D{0, 0, kSize, kSize})
+            .set_view_mode(Renderer::RenderGraphViewMode::PerView)
+            .set_execute([&](Renderer::RenderGraphContext &context) -> Core::RendererResult {
+                const u32 view = context.view_index();
+                seen_views.push_back(view);
+                // The pass's own work depends on its view only through view_index(): view 0 fills the lower-left quadrant, view 1 the lower-right.
+                context.render_pass().set_pipeline(*band_pipeline);
+                context.render_pass().set_viewport(viewport);
+                context.render_pass().set_scissor(rhi::Rect2D{static_cast<i32>(view * kSize / 2), static_cast<i32>(kSize / 2), kSize / 2, kSize / 2});
+                context.render_pass().draw(rhi::DrawArgs{.vertex_count = 3, .instance_count = 1, .first_vertex = 0, .first_instance = 0});
+                return {};
+            });
+        graph.mark_output(target);
+
+        const u64 bytes = static_cast<u64>(kSize) * kSize * 4 * 2;
+        auto readback = h.device.create_buffer(rhi::BufferDesc{.size = bytes, .usage = rhi::BufferUsage::TransferDst, .memory = rhi::MemoryLocation::HostReadback, .label = "graph views pixels"});
+        auto encoder = h.device.create_command_encoder(rhi::CommandEncoderDesc{.label = "graph views"});
+        if (!readback || !encoder) return Failure{"readback buffer or encoder"};
+        if (auto executed = graph.execute(h.device, **encoder, rhi::QuerySetHandle{}, nullptr, nullptr); !executed) return Failure{"graph execute: " + std::string{std::string_view{executed.error().message}}};
+        (*encoder)->copy_texture_to_buffer(*texture, *readback, rhi::BufferTextureCopy{.array_layer_count = 2, .texture_extent = {kSize, kSize, 1}});
+        std::vector<u8> pixels;
+        if (!submit_and_wait(h, **encoder, error)) return Failure{error};
+        if (auto mapped = h.device.map_buffer(*readback)) {
+            pixels.assign(reinterpret_cast<const u8 *>(mapped->data()), reinterpret_cast<const u8 *>(mapped->data()) + bytes);
+            h.device.unmap_buffer(*readback);
+        } else {
+            return Failure{"map the pixel readback"};
+        }
+        h.device.destroy_buffer(*readback);
+
+        if (seen_views != std::vector<u32>{0u, 1u}) return Failure{"the per-view pass must run once for view 0 and once for view 1"};
+        const auto expect = [&](u32 layer, u32 x, u32 y, int r, int g, int b, const char *what) -> std::optional<Failure> {
+            const Pixel p = at(pixels, x, y, layer);
+            if (near(p.r, r, 40) && near(p.g, g, 40) && near(p.b, b, 40)) return std::nullopt;
+            return Failure{std::string{what} + ": layer " + std::to_string(layer) + " pixel (" + std::to_string(x) + "," + std::to_string(y) + ") is rgb(" + std::to_string(p.r) + "," +
+                           std::to_string(p.g) + "," + std::to_string(p.b) + "), expected rgb(" + std::to_string(r) + "," + std::to_string(g) + "," + std::to_string(b) + ")"};
+        };
+        // The multiview pass drew both layers (red upper-left half / green upper-right half) ...
+        if (auto f = expect(0, 2, 5, 255, 0, 0, "multiview pass, view 0")) return f;
+        if (auto f = expect(1, 13, 5, 0, 255, 0, "multiview pass, view 1")) return f;
+        if (auto f = expect(0, 13, 5, 0, 0, 0, "multiview pass leaves the far half of view 0 clear")) return f;
+        if (auto f = expect(1, 2, 5, 0, 0, 0, "multiview pass leaves the far half of view 1 clear")) return f;
+        // ... and the per-view pass painted each layer's own quadrant blue, once per view, on top (Load kept what the first pass drew).
+        if (auto f = expect(0, 2, 12, 0, 0, 255, "per-view pass, view 0 quadrant")) return f;
+        if (auto f = expect(1, 13, 12, 0, 0, 255, "per-view pass, view 1 quadrant")) return f;
+        if (auto f = expect(0, 13, 12, 0, 0, 0, "per-view pass must not touch the other view's quadrant (view 0)")) return f;
+        if (auto f = expect(1, 2, 12, 0, 0, 0, "per-view pass must not touch the other view's quadrant (view 1)")) return f;
+        return std::nullopt;
+    }
+
     struct NamedProbe {
         const char *name;
         std::optional<Failure> (*run)(Harness &);
@@ -1126,6 +1312,8 @@ namespace {
 
     const NamedProbe kProbes[] = {
         {"clip space +Y up, origin top-left", probe_clip_orientation},
+        {"multiview: one draw, two layers (SV_ViewID)", probe_multiview},
+        {"render graph view modes: multiview pass + per-view pass", probe_render_graph_views},
         {"depth range 0..1 clipping and SV_InstanceID", probe_depth_range},
         {"depth test order", probe_depth_test_order},
         {"winding, front face and culling", probe_winding},
@@ -1219,7 +1407,9 @@ int main() {
         }
         for (const NamedProbe &probe : kProbes) {
             const auto failure = probe.run(harness);
-            if (failure) {
+            if (failure && failure->message.rfind("SKIP", 0) == 0) {
+                std::cout << "  skip  " << probe.name << ": " << failure->message.substr(5) << "\n";
+            } else if (failure) {
                 ++failures;
                 std::cout << "  FAIL  " << probe.name << ": " << failure->message << "\n";
             } else {

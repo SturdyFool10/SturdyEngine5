@@ -301,6 +301,15 @@ namespace SFT::UI {
         bool click_and_drag_scroll = false;
 
 
+        /// A finger dragging inside a scroll area scrolls it (with momentum), the way touch screens do, even when `click_and_drag_scroll` is
+        /// off for the mouse. A touch that starts over something scrollable is held back until it moves or lifts, so a swipe does not
+        /// press the button it began on.
+        bool touch_drag_scroll = true;
+        /// How far a finger may wander (UI units) and still be a tap, and how long it may rest before it counts as a press and hold.
+        f32 touch_slop = 10.0f;
+        f32 touch_hold_seconds = 0.4f;
+
+
         bool smooth_scrolling = true;
 
 

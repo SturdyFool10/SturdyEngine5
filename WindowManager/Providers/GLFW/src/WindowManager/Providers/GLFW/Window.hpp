@@ -24,6 +24,9 @@ using std::unique_ptr;
 using std::vector;
 
 namespace SFT::WindowManager::GLFW {
+    namespace Detail {
+        struct NativePointerSample;
+    }
 
     namespace Detail {
 
@@ -621,6 +624,7 @@ namespace SFT::WindowManager::GLFW {
         ///
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
         friend void glfw_char_callback(GLFWwindow *window, unsigned int codepoint);
+        friend void glfw_native_pointer_trampoline(const Detail::NativePointerSample &sample, void *user_data);
         /// Performs the GLFW native preedit trampoline operation using the supplied arguments.
         ///
         /// @param text Text consumed by the operation.
@@ -673,6 +677,8 @@ namespace SFT::WindowManager::GLFW {
         void reapply_size_dependent_effects_locked() noexcept;
         void fill_effect_geometry_locked(WindowEffect &effect) const noexcept;
         void poll_system_theme_locked() noexcept;
+        /// Raises `ClipboardUpdated` when the clipboard changed since the last look (GLFW has no such event).
+        void poll_clipboard_locked() noexcept;
 
 
         /// Closes requested locked using the supplied arguments and current state.
@@ -702,6 +708,16 @@ namespace SFT::WindowManager::GLFW {
         f64 last_mouse_x_ = 0.0;
         f64 last_mouse_y_ = 0.0;
         bool has_last_mouse_position_ = false;
+        /// Bit `n` is GLFW mouse button `n`, set between a press and its release as the window saw them. The window system normally keeps
+        /// delivering a drag's motion and release to the window; where it does not (a compositor that drops the implicit grab, a release over
+        /// another window), the next cursor event says which buttons are really down, and the missing releases are made from that.
+        u32 held_mouse_buttons_ = 0;
+        u64 last_clipboard_poll_ns_ = 0;
+        unsigned long long last_clipboard_counter_ = 0;
+        std::size_t last_clipboard_text_hash_ = 0;
+        bool clipboard_seen_ = false;
+        /// Touch contacts the platform hook reported down (so a late move or up for an unknown one is dropped).
+        u32 native_touch_count_ = 0;
         bool mouse_locked_ = false;
         GLFWcursor *current_cursor_ = nullptr;
         optional<CursorIcon> current_cursor_icon_;

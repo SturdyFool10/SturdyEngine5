@@ -59,6 +59,7 @@ namespace SFT::Engine {
         event.keyboard.key_code = key;
         event.keyboard.modifiers = modifiers;
         event.keyboard.repeat = repeat;
+        event.source.synthetic = true;
         queue_window_event(window, event);
     }
 
@@ -78,6 +79,7 @@ namespace SFT::Engine {
             }
             event.text = {};
             std::copy_n(utf8.data(), take, event.text.utf8);
+            event.source.synthetic = true;
             queue_window_event(window, event);
             utf8.remove_prefix(take);
         }
@@ -87,6 +89,7 @@ namespace SFT::Engine {
         WindowManager::WindowEvent event;
         event.kind = WindowManager::WindowEventKind::MouseMoved;
         event.mouse_move = {.x = x, .y = y, .delta_x = delta_x, .delta_y = delta_y, .buttons = buttons};
+        event.source.synthetic = true;
         queue_window_event(window, event);
     }
 
@@ -94,6 +97,7 @@ namespace SFT::Engine {
         WindowManager::WindowEvent event;
         event.kind = pressed ? WindowManager::WindowEventKind::MouseButtonPressed : WindowManager::WindowEventKind::MouseButtonReleased;
         event.mouse_button = {.button = static_cast<u8>(button), .clicks = clicks, .x = x, .y = y, .button_code = button};
+        event.source.synthetic = true;
         queue_window_event(window, event);
     }
 
@@ -101,6 +105,7 @@ namespace SFT::Engine {
         WindowManager::WindowEvent event;
         event.kind = WindowManager::WindowEventKind::MouseWheel;
         event.mouse_wheel = {.x = x, .y = y, .mouse_x = mouse_x, .mouse_y = mouse_y};
+        event.source.synthetic = true;
         queue_window_event(window, event);
     }
 

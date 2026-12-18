@@ -524,6 +524,64 @@ namespace {
         assert(near(ui.element_bounds(UString{"list"})->size.y, 260.0f));
     }
 
+    /// A finger is not a mouse: dragging a list scrolls it and does not press what the finger started on; a tap over a list still presses, on
+    /// lifting; a finger that lifted hovers nothing.
+    void touch_scrolls_lists_and_taps_press() {
+        UI::Context ui = make_context();
+        int row_presses = 0;
+        bool row_hovered = false;
+        const auto frame = [&](UI::PointerState pointer) {
+            ui.begin_layout(kViewport, pointer, kDt);
+            {
+                auto root = ui.element(UI::ElementDecl{.sizing = {UI::SizingAxis::fixed(400.0f), UI::SizingAxis::fixed(300.0f)},
+                                                       .direction = UI::LayoutDirection::TopToBottom,
+                                                       .id = UString{"root"}});
+                auto scroller = ui.element(UI::ElementDecl{.sizing = {UI::SizingAxis::grow(), UI::SizingAxis::grow()},
+                                                           .direction = UI::LayoutDirection::TopToBottom,
+                                                           .clip = UI::ClipConfig{.vertical = true},
+                                                           .id = UString{"list"}});
+                for (int i = 0; i < 30; ++i) {
+                    const UString id{("row" + std::to_string(i)).c_str()};
+                    { auto row = ui.element(box(("row" + std::to_string(i)).c_str(), 100.0f, 20.0f)); }
+                    if (ui.clicked(id)) ++row_presses;
+                    if (i == 2 && ui.hovered(id)) row_hovered = true;
+                }
+            }
+            (void)ui.finish_frame();
+        };
+        const auto touch = [](glm::vec2 position, bool down, bool pressed, bool released) {
+            UI::PointerState pointer;
+            pointer.position = position;
+            pointer.down = down;
+            pointer.pressed = pressed;
+            pointer.released = released;
+            pointer.touch = true;
+            if (pressed) pointer.press_position = position;
+            return pointer;
+        };
+        frame({});
+        frame({});
+        // Press on row 2 and drag up 60 px: the list scrolls, and no row was pressed.
+        frame(touch({50.0f, 50.0f}, true, true, false));
+        for (int step = 1; step <= 6; ++step) {
+            frame(touch({50.0f, 50.0f - 10.0f * static_cast<f32>(step)}, true, false, false));
+        }
+        frame(touch({50.0f, -10.0f}, false, false, true));
+        assert(row_presses == 0);
+        assert(ui.scroll_metrics(UString{"list"}).offset.y < -10.0f);
+        // A tap: down and up in place presses once (the press goes out with the lift).
+        row_presses = 0;
+        frame(touch({50.0f, 50.0f}, true, true, false));
+        assert(row_presses == 0);
+        frame(touch({50.0f, 50.0f}, false, false, true));
+        assert(row_presses == 1);
+        frame(touch({50.0f, 50.0f}, false, false, false));
+        // The finger is up: nothing is hovered.
+        row_hovered = false;
+        frame(touch({50.0f, 50.0f}, false, false, false));
+        assert(!row_hovered);
+    }
+
     void wrap_modes() {
         UI::Context ui = make_context();
         register_test_font(ui);
@@ -908,6 +966,7 @@ int main() {
     text_caret_is_drawn_above_a_floating_panel();
     max_height_containers_scroll();
     scroll_containers_shrink_below_their_children();
+    touch_scrolls_lists_and_taps_press();
     wrap_modes();
     lifecycle_and_follow_end();
     collapsing_sections();
