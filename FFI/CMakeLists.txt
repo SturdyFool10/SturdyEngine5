@@ -86,6 +86,7 @@ sturdy_add_tests(FFI
         AudioFfiTest=FfiAudioTest
         AudioAcousticsFfiTest=FfiAudioAcousticsTest
         AudioMediaFfiTest=FfiAudioMediaTest
+        AudioCaptureCloseFfiTest=FfiAudioCaptureCloseTest
         ReflectionFfiTest=FfiReflectionTest
         PhysicsFfiTest=FfiPhysicsTest
         EngineControlFfiTest=FfiEngineControlTest

@@ -466,3 +466,57 @@ fn multichannel_patches_per_voice_effects_and_the_realtime_watch() {
     let bypassed = bus_info.split("\"name\":\"bypassed\",\"value\":").nth(1).map(|s| s.starts_with("true")).unwrap_or(false);
     assert!(bypassed, "and has been bypassed after overrunning block after block");
 }
+
+/// Drops `value` on a fresh thread and fails the test if that does not return: a hung close cannot be joined, so the process exits.
+fn drop_on_new_thread<T: Send + 'static>(value: T) -> std::time::Duration {
+    let (done, finished) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let begin = std::time::Instant::now();
+        drop(value);
+        let _ = done.send(begin.elapsed());
+    });
+    match finished.recv_timeout(std::time::Duration::from_secs(10)) {
+        Ok(took) => took,
+        Err(_) => {
+            eprintln!("closing the microphone did not return within 10 s");
+            std::process::exit(1);
+        }
+    }
+}
+
+#[test]
+fn a_microphone_closes_promptly_from_any_thread() {
+    // Opened on a thread that exits, read on a second, dropped on a third; then many open/close cycles. A build machine without a
+    // microphone skips the check.
+    let Ok(Ok(mic)) = std::thread::spawn(|| sturdy::audio::Capture::start(None, 48_000, 2)).join() else {
+        eprintln!("skipped: no capture device");
+        return;
+    };
+    let mic = std::thread::spawn(move || {
+        let mut mic = mic;
+        let mut samples = vec![0.0f32; 480 * 2];
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(3);
+        while std::time::Instant::now() < end {
+            mic.read(&mut samples);
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        mic
+    })
+    .join()
+    .expect("reader thread");
+    let took = drop_on_new_thread(mic);
+    assert!(took.as_secs_f64() < 2.0, "closing the microphone took {took:?}");
+
+    for cycle in 0..20u64 {
+        let mic = sturdy::audio::Capture::start(None, 48_000, 2).expect("a microphone that opened once opens again");
+        std::thread::sleep(std::time::Duration::from_millis(cycle % 4 * 50));
+        let took = if cycle % 2 == 0 {
+            let begin = std::time::Instant::now();
+            drop(mic);
+            begin.elapsed()
+        } else {
+            drop_on_new_thread(mic)
+        };
+        assert!(took.as_secs_f64() < 2.0, "cycle {cycle}: closing took {took:?}");
+    }
+}

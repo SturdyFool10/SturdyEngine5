@@ -12,6 +12,12 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <thread>
 #include <cmath>
 #include <cctype>
 #include <cstdlib>
@@ -59,7 +65,7 @@ namespace SFT::Audio {
         }
 
         struct Callback {
-            AudioEngine *engine = nullptr;
+            std::atomic<AudioEngine *> engine{nullptr}; // cleared when a close is abandoned, so a late callback cannot reach a dead engine
             OutputId output = 0;
             u32 channels = 0;
         };
@@ -68,7 +74,60 @@ namespace SFT::Audio {
             // The device thread is the audio thread: flush denormals and ask for audio scheduling (both once per thread).
             prepare_realtime_thread(RealtimeOptions{.period_seconds = static_cast<f64>(frames) / static_cast<f64>(std::max<ma_uint32>(device->sampleRate, 1))});
             auto *cb = static_cast<Callback *>(device->pUserData);
-            cb->engine->pull(cb->output, static_cast<f32 *>(output), frames);
+            AudioEngine *engine = cb->engine.load(std::memory_order_acquire);
+            if (engine == nullptr) {
+                std::memset(output, 0, static_cast<usize>(frames) * cb->channels * sizeof(f32));
+                return;
+            }
+            engine->pull(cb->output, static_cast<f32 *>(output), frames);
+        }
+
+        // ---- closing a device -----------------------------------------------------------------------------------------
+        //
+        // ma_device_uninit() alone does not wake PulseAudio's main loop: it flips the state and joins miniaudio's worker, which sits in
+        // pa_mainloop_iterate(block) -> ppoll and only looks at the state again when the server next sends something. A stream the server
+        // is not feeding (a suspended or idle source, a PipeWire node that is not scheduled) never sends anything, so the join, and the
+        // thread that dropped the device, wait for ever. ma_device_stop() does wake the loop (onDeviceDataLoopWakeup), so a close stops
+        // first. A server that does not answer even that must not hold the caller either: the teardown runs on its own thread and is
+        // waited for only so long; after that it is abandoned to finish (or not) by itself, which is why everything it touches is owned
+        // by the teardown rather than by the caller.
+        constexpr std::chrono::seconds close_timeout{3};
+
+        void stop_and_uninit(ma_device &device) {
+            if (ma_device_is_started(&device)) {
+                ma_device_stop(&device);
+            }
+            ma_device_uninit(&device);
+        }
+
+        /// Runs `teardown` on its own thread and waits up to `close_timeout`. True when it finished; false when it was abandoned, with a
+        /// warning naming `what` and `backend`.
+        bool teardown_bounded(std::function<void()> teardown, const char *what, const char *backend) {
+            struct State {
+                std::mutex mutex;
+                std::condition_variable finished;
+                bool done = false;
+            };
+            auto state = std::make_shared<State>();
+            std::thread worker([state, teardown = std::move(teardown)] {
+                teardown();
+                {
+                    std::lock_guard lock(state->mutex);
+                    state->done = true;
+                }
+                state->finished.notify_all();
+            });
+            std::unique_lock lock(state->mutex);
+            if (state->finished.wait_for(lock, close_timeout, [&] { return state->done; })) {
+                lock.unlock();
+                worker.join();
+                return true;
+            }
+            lock.unlock();
+            worker.detach();
+            Foundation::log_warn("audio: closing the {} on the {} backend did not finish within {} s; abandoning it (the server is not answering)",
+                                 what, backend, close_timeout.count());
+            return false;
         }
 
     } // namespace
@@ -252,7 +311,7 @@ namespace SFT::Audio {
                 if (running->pipewire) {
                     running->pipewire.reset(); // stops its process callback
                 } else {
-                    ma_device_uninit(&running->device); // stops the callback before the engine can go away
+                    stop_and_uninit(running->device); // stops the callback before the engine can go away
                 }
             }
             devices.clear();
@@ -264,7 +323,17 @@ namespace SFT::Audio {
 
     DeviceSink::DeviceSink(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
 
-    DeviceSink::~DeviceSink() = default;
+    DeviceSink::~DeviceSink() {
+        if (!impl_) {
+            return;
+        }
+        // The engine stops being pulled first: if a device never answers its close and is abandoned, its callback must not outlive the engine.
+        for (auto &running : impl_->devices) {
+            running->callback.engine.store(nullptr, std::memory_order_release);
+        }
+        const std::string backend = impl_->backend;
+        teardown_bounded([owned = std::shared_ptr<Impl>(std::move(impl_))]() mutable { owned.reset(); }, "output devices", backend.c_str());
+    }
 
     u32 DeviceSink::device_count() const noexcept { return static_cast<u32>(impl_->devices.size()); }
 
@@ -362,7 +431,9 @@ namespace SFT::Audio {
                         return std::unexpected(UString{std::format("{}: no playback device named '{}'", candidate.label, name)});
                     }
                 }
-                running->callback = Callback{&engine, output, layout.channel_count()};
+                running->callback.engine.store(&engine, std::memory_order_release);
+                running->callback.output = output;
+                running->callback.channels = layout.channel_count();
                 for (const Speaker &s : layout.speakers) {
                     running->channel_map.push_back(to_miniaudio(s.role));
                 }
@@ -464,6 +535,17 @@ namespace SFT::Audio {
         ChannelLayoutInfo layout;
         CaptureContext callback_context;
         usize ring_frames = 0;
+        std::string backend = "unknown";
+
+        // Also runs for a start() that failed half way, so the device and context are never left open behind it.
+        ~Impl() {
+            if (device_ready) {
+                stop_and_uninit(device); // the callback is stopped before the rings go away
+            }
+            if (context_ready) {
+                ma_context_uninit(&context);
+            }
+        }
     };
 
     CaptureDevice::CaptureDevice(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
@@ -472,12 +554,10 @@ namespace SFT::Audio {
         if (!impl_) {
             return;
         }
-        if (impl_->device_ready) {
-            ma_device_uninit(&impl_->device); // the callback is stopped before the rings go away
-        }
-        if (impl_->context_ready) {
-            ma_context_uninit(&impl_->context);
-        }
+        // Closed on its own thread and waited for only so long (see teardown_bounded): the device, its context and the rings the callback
+        // writes to are owned by the teardown, so a close that never returns is abandoned with them rather than freed under it.
+        const std::string backend = impl_->backend;
+        teardown_bounded([owned = std::shared_ptr<Impl>(std::move(impl_))]() mutable { owned.reset(); }, "capture device", backend.c_str());
     }
 
     std::shared_ptr<LiveSource> CaptureDevice::source() const { return impl_->sources.front(); }
@@ -527,10 +607,12 @@ namespace SFT::Audio {
 
     std::expected<std::unique_ptr<CaptureDevice>, UString> CaptureDevice::start(const CaptureConfig &requested) {
         auto impl = std::make_unique<Impl>();
-        if (init_context_with_devices(impl->context, true) != MA_SUCCESS) {
+        const char *backend_label = "unknown";
+        if (init_context_with_devices(impl->context, true, &backend_label) != MA_SUCCESS) {
             return std::unexpected("audio: could not initialize the audio backend");
         }
         impl->context_ready = true;
+        impl->backend = backend_label;
 
         const ma_device_id *device_id = nullptr;
         ma_device_info *capture = nullptr;
