@@ -576,7 +576,10 @@ namespace SFT::UI::Effects {
                                            {UiEffectInput{.kind = UiEffectInputKind::GroupContent},
                                             UiEffectInput{.kind = UiEffectInputKind::PassOutput, .pass = reconstructed}},
                                            1.0f));
-        effect->outset = UiEffectOutset::all(std::ldexp(1.0f, static_cast<int>(levels) + 1));
+        // The halo reaches about 2^(levels + 2) pixels (the coarsest level is 2^-levels of the size and its kernel reaches a few of its own texels), and it is not cut off by the
+        // clip of what holds the element: a glow spreads over whatever is around it.
+        effect->outset = UiEffectOutset::all(std::ldexp(1.0f, static_cast<int>(levels) + 2));
+        effect->bleed = true;
         return effect;
     }
 

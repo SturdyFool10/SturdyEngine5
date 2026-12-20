@@ -51,7 +51,7 @@ int main() {
         }
         check(smallest == std::ldexp(1.0f, -static_cast<int>(levels)), "the smallest level is 2^-levels");
         // The effect has room for its own halo.
-        check(effect->outset.left == std::ldexp(1.0f, static_cast<int>(levels) + 1), "the outset is the reach of the halo");
+        check(effect->outset.left == std::ldexp(1.0f, static_cast<int>(levels) + 2) && effect->bleed, "the outset is the reach of the halo, and it bleeds past the clip of what holds the element");
     }
 
     // Levels are clamped, and the parameters are what was asked for: no threshold unless one is given.

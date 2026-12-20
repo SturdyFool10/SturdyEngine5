@@ -227,6 +227,9 @@ namespace SFT::UI {
         UiEffectOutset outset{};
         /// Draw the result only inside the element's own box (plus the outset) rather than the whole surface.
         bool clip_to_bounds = true;
+        /// Draw the result past the clip of the element's ancestors (a scroll area, a panel that cuts off its contents), still within the region (the box plus the outset):
+        /// the element's own drawing is clipped as ever, but what the effect makes of it -- a glow -- is not cut off in a straight line at the edge of what holds the element.
+        bool bleed = false;
         /// 0 draws the group where it sits in paint order. A higher value hoists the element and everything inside it out of the main
         /// pass into a later one (`UiSurface::finish_overlays` returns one overlay pass per layer, lowest first), so what it draws can
         /// read, as `Backdrop`, everything the lower layers drew. Only a top-level group (not nested inside another effect group) is

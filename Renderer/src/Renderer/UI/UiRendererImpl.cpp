@@ -1163,10 +1163,12 @@ namespace SFT::UI {
             if (effect.opacity <= 0.0f || last_target == nullptr) {
                 continue;
             }
-            const i32 x0 = std::max<i32>(group.scissor.x, region_x0);
-            const i32 y0 = std::max<i32>(group.scissor.y, region_y0);
-            const i32 x1 = std::min<i32>(group.scissor.x + static_cast<i32>(group.scissor.width), region_x1);
-            const i32 y1 = std::min<i32>(group.scissor.y + static_cast<i32>(group.scissor.height), region_y1);
+            // An effect that bleeds is not cut off by the clip of what holds it, only by its own region.
+            const RHI::Rect2D clip = effect.bleed ? RHI::Rect2D{.x = 0, .y = 0, .width = static_cast<u32>(viewport_f.x), .height = static_cast<u32>(viewport_f.y)} : group.scissor;
+            const i32 x0 = std::max<i32>(clip.x, region_x0);
+            const i32 y0 = std::max<i32>(clip.y, region_y0);
+            const i32 x1 = std::min<i32>(clip.x + static_cast<i32>(clip.width), region_x1);
+            const i32 y1 = std::min<i32>(clip.y + static_cast<i32>(clip.height), region_y1);
             if (x1 <= x0 || y1 <= y0) {
                 continue;
             }
