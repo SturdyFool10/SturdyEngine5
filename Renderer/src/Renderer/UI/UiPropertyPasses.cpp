@@ -259,10 +259,14 @@ namespace SFT::UI {
                 region_lo = glm::clamp(glm::vec2{ranges.bounds.x, ranges.bounds.y} - glm::vec2{reach}, glm::vec2{0.0f}, viewport_f);
                 region_hi = glm::clamp(glm::vec2{ranges.bounds.z, ranges.bounds.w} + glm::vec2{reach}, glm::vec2{0.0f}, viewport_f);
             }
-            const i32 region_x0 = static_cast<i32>(std::floor(region_lo.x));
-            const i32 region_y0 = static_cast<i32>(std::floor(region_lo.y));
-            const i32 region_x1 = static_cast<i32>(std::ceil(region_hi.x));
-            const i32 region_y1 = static_cast<i32>(std::ceil(region_hi.y));
+            // Rounded outward to a grid, so the images keep their size while the elements move a little (a name scrolling, a gradient running) instead of being made again.
+            constexpr i32 kGrid = 64;
+            const auto down = [](f32 v) { return static_cast<i32>(std::floor(v / kGrid)) * kGrid; };
+            const auto up = [](f32 v) { return static_cast<i32>(std::ceil(v / kGrid)) * kGrid; };
+            const i32 region_x0 = std::max(down(region_lo.x), 0);
+            const i32 region_y0 = std::max(down(region_lo.y), 0);
+            const i32 region_x1 = std::min(up(region_hi.x), static_cast<i32>(viewport.x));
+            const i32 region_y1 = std::min(up(region_hi.y), static_cast<i32>(viewport.y));
             if (region_x1 <= region_x0 || region_y1 <= region_y0) {
                 continue;
             }
@@ -406,6 +410,8 @@ namespace SFT::UI {
                     return as_property_target(**target, "ui property output");
                 },
                 .composite = [&, region_origin, region_f, region](const PropertyTarget &target, UiQuadBlend blend) {
+                    // The pass that draws the frame samples this image, so the graph has to know it must be written first, and in what layout it is read.
+                    out_glow_bloom_outputs.push_back(target.texture);
                     // After everything the interface drew: the last place in paint order, in the order the handlers made them.
                     out_effective.quads_.push_back(QuadDraw{
                         .instance = UiQuadInstance{
