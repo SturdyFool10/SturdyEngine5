@@ -55,13 +55,16 @@ float4 fragmentMain(VertexOutput input) : SV_Target {
     float intensity = saturate(composite.bloomIntensity);
     // Thresholded bloom is an artistic emission layer and remains additive. In the Jimenez
     // no-threshold mode, interpolation conserves a spatially constant HDR image exactly.
-    float3 combined = composite.thresholdEnabled != 0
-        ? scene + bloom * composite.bloomIntensity
-        : lerp(scene, bloom, intensity);
+    // thresholdEnabled 2: the halo alone, as light to add to what is already drawn.
+    float3 combined = composite.thresholdEnabled == 2
+        ? bloom * composite.bloomIntensity
+        : (composite.thresholdEnabled != 0
+            ? scene + bloom * composite.bloomIntensity
+            : lerp(scene, bloom, intensity));
     // Preserves real coverage instead of forcing full opacity: the main scene's own scene texture is
     // already fully opaque everywhere, so this is a no-op there, but a transparent-background source
     // (e.g. one small UI element rendered alone for its own glow) needs its actual — and the bloom's
     // own blurred-outward — alpha to composite correctly instead of painting a solid opaque rect.
-    float alpha = saturate(max(sceneSample.a, bloomSample.a));
+    float alpha = composite.thresholdEnabled == 2 ? saturate(bloomSample.a) : saturate(max(sceneSample.a, bloomSample.a));
     return float4(combined, alpha);
 }

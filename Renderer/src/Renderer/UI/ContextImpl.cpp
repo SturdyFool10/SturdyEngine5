@@ -1264,6 +1264,7 @@ namespace SFT::UI {
         }
         const std::shared_ptr<const UiEffect> effect = resolve_effect(decl);
         declaration.custom.effectData = const_cast<UiEffect *>(effect.get());
+        declaration.custom.propertyData = const_cast<UiProperties *>(resolve_properties(decl).get());
         if (decl.border_edges) {
             // The edges are read when the frame is finished; storage keeps them alive until then. The single color only has to be visible so the
             // layout emits a Border command at all.
@@ -1419,6 +1420,7 @@ namespace SFT::UI {
         SEClay_ElementDeclaration declaration = to_clay_declaration(decl, effective_z, floating_z(decl));
         const std::shared_ptr<const UiEffect> effect = resolve_effect(decl);
         declaration.custom.effectData = const_cast<UiEffect *>(effect.get());
+        declaration.custom.propertyData = const_cast<UiProperties *>(resolve_properties(decl).get());
         declaration.image = SEClay_ImageElementConfig{.imageData = stored};
         SEClay__OpenElement();
         SEClay__ConfigureOpenElement(declaration);
@@ -1455,6 +1457,7 @@ namespace SFT::UI {
         SEClay_ElementDeclaration declaration = to_clay_declaration(decl, effective_z, floating_z(decl));
         const std::shared_ptr<const UiEffect> effect = resolve_effect(decl);
         declaration.custom.effectData = const_cast<UiEffect *>(effect.get());
+        declaration.custom.propertyData = const_cast<UiProperties *>(resolve_properties(decl).get());
         declaration.custom.customData = stored; // not `custom = {...}`: that would drop a declared effect
         SEClay__OpenElement();
         SEClay__ConfigureOpenElement(declaration);
@@ -1494,6 +1497,7 @@ namespace SFT::UI {
         SEClay_ElementDeclaration declaration = to_clay_declaration(decl, effective_z, floating_z(decl));
         const std::shared_ptr<const UiEffect> effect = resolve_effect(decl);
         declaration.custom.effectData = const_cast<UiEffect *>(effect.get());
+        declaration.custom.propertyData = const_cast<UiProperties *>(resolve_properties(decl).get());
         declaration.custom.customData = stored; // not `custom = {...}`: that would drop a declared effect
         SEClay__OpenElement();
         SEClay__ConfigureOpenElement(declaration);
@@ -1521,6 +1525,7 @@ namespace SFT::UI {
         SEClay_ElementDeclaration declaration = to_clay_declaration(decl, effective_z, floating_z(decl));
         const std::shared_ptr<const UiEffect> effect = resolve_effect(decl);
         declaration.custom.effectData = const_cast<UiEffect *>(effect.get());
+        declaration.custom.propertyData = const_cast<UiProperties *>(resolve_properties(decl).get());
         declaration.custom.customData = stored; // not `custom = {...}`: that would drop a declared effect
         SEClay__OpenElement();
         SEClay__ConfigureOpenElement(declaration);
@@ -1555,6 +1560,7 @@ namespace SFT::UI {
         SEClay_ElementDeclaration declaration = to_clay_declaration(decl, effective_z, floating_z(decl));
         const std::shared_ptr<const UiEffect> effect = resolve_effect(decl);
         declaration.custom.effectData = const_cast<UiEffect *>(effect.get());
+        declaration.custom.propertyData = const_cast<UiProperties *>(resolve_properties(decl).get());
         declaration.custom.customData = stored; // not `custom = {...}`: that would drop a declared effect
         SEClay__OpenElement();
         SEClay__ConfigureOpenElement(declaration);
@@ -1596,6 +1602,7 @@ namespace SFT::UI {
         }
         const std::shared_ptr<const UiEffect> effect = resolve_effect(decl);
         declaration.custom.effectData = const_cast<UiEffect *>(effect.get());
+        declaration.custom.propertyData = const_cast<UiProperties *>(resolve_properties(decl).get());
         SEClay__ConfigureOpenElement(declaration);
         record_hit(decl, effect.get());
         return ElementScope{context_, &z_stack_};
@@ -1649,6 +1656,15 @@ namespace SFT::UI {
         // the snapshot.
         effect_storage_.push_back(effect);
         return effect;
+    }
+
+    std::shared_ptr<const UiProperties> Context::resolve_properties(const ElementDecl &decl) {
+        if (!decl.properties || decl.properties->list.empty()) {
+            return nullptr;
+        }
+        // SEClay keeps only a raw pointer until the layout ends; property_storage_ keeps the object alive, and finish_frame() hands that to the snapshot.
+        property_storage_.push_back(decl.properties);
+        return decl.properties;
     }
 
     std::shared_ptr<const UiEffect> Context::shaped_clip_effect(const ElementDecl &decl) {
@@ -2797,6 +2813,7 @@ namespace SFT::UI {
         unordered_map<u32, RHI::Rect2D> ambient_scissor_by_clip_id;
         // Indices into snapshot.effect_groups_ of the effect groups open at this point of the command stream, innermost last.
         vector<i32> effect_stack;
+        vector<i32> property_stack;
 
         OutlineMemo outline_memo;
         // The snapshot's per-glyph vectors start at last frame's size (they rarely change much frame to frame) so a text-heavy frame does not
@@ -3066,6 +3083,31 @@ namespace SFT::UI {
                     effect_stack.push_back(static_cast<i32>(snapshot.effect_groups_.size()) - 1);
                     break;
                 }
+                case SEClay_RenderCommandType::PropertyStart: {
+                    const auto *properties = static_cast<const UiProperties *>(command.renderData.property.propertyData);
+                    if (properties == nullptr) {
+                        break;
+                    }
+                    snapshot.property_scopes_.push_back(PropertyScopeDraw{
+                        .properties = properties,
+                        .position = {command.boundingBox.x, command.boundingBox.y},
+                        .size = {command.boundingBox.width, command.boundingBox.height},
+                        .scissor = active_scissor,
+                        .paint = paint,
+                        .last_order = paint.order,
+                        .parent = property_stack.empty() ? -1 : property_stack.back(),
+                        .pixel_scale = pixel_scale_,
+                    });
+                    property_stack.push_back(static_cast<i32>(snapshot.property_scopes_.size()) - 1);
+                    break;
+                }
+                case SEClay_RenderCommandType::PropertyEnd: {
+                    if (!property_stack.empty()) {
+                        snapshot.property_scopes_[static_cast<usize>(property_stack.back())].last_order = paint.order;
+                        property_stack.pop_back();
+                    }
+                    break;
+                }
                 case SEClay_RenderCommandType::EffectEnd: {
                     if (!effect_stack.empty()) {
                         snapshot.effect_groups_[static_cast<usize>(effect_stack.back())].last_order = paint.order;
@@ -3094,6 +3136,8 @@ namespace SFT::UI {
         perf.mark("pixel_scale");
         snapshot.effect_storage_ = std::move(effect_storage_);
         effect_storage_.clear();
+        snapshot.property_storage_ = std::move(property_storage_);
+        property_storage_.clear();
         snapshot.image_storage_ = std::move(image_storage_);
         image_storage_.clear();
         snapshot.custom_storage_ = std::move(custom_storage_);

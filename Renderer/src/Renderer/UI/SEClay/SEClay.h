@@ -584,6 +584,11 @@ typedef struct SEClay_CustomElementConfig {
     // renderer can always rely on it nesting properly with other EFFECT and SCISSOR pairs. Effects may be nested. SEClay never
     // dereferences the pointer; both commands carry it in renderData.effect.effectData.
     void* effectData;
+    // SEClay addition: a transparent pointer describing *properties* of this element as a whole (a glow, or whatever the application registers): like an effect it covers the
+    // element and everything inside it, but it changes nothing about how that is drawn and an element can have both. Generates a balanced pair of render commands around the
+    // effect pair (PROPERTY_START before EFFECT_START, PROPERTY_END after EFFECT_END), so what the element's effect makes is inside it. Never dereferenced; both commands carry
+    // it in renderData.property.propertyData.
+    void* propertyData;
 } SEClay_CustomElementConfig;
 
 SECLAY__WRAPPER_STRUCT(SEClay_CustomElementConfig);
@@ -701,6 +706,13 @@ typedef struct SEClay_EffectRenderData {
     void* effectData;
 } SEClay_EffectRenderData;
 
+// Render command data when commandType == SEClay_RenderCommandType::PropertyStart || commandType == SEClay_RenderCommandType::PropertyEnd
+// (SEClay addition, see SEClay_CustomElementConfig::propertyData)
+typedef struct SEClay_PropertyRenderData {
+    // The pointer from the element declaration's .custom.propertyData; the same value on the START and its matching END.
+    void* propertyData;
+} SEClay_PropertyRenderData;
+
 // A struct union containing data specific to this command's .commandType
 typedef union SEClay_RenderData {
     // Render command data when commandType == SEClay_RenderCommandType::Rectangle
@@ -717,6 +729,8 @@ typedef union SEClay_RenderData {
     SEClay_ClipRenderData clip;
     // Render command data when commandType == SEClay_RenderCommandType::EffectStart|END
     SEClay_EffectRenderData effect;
+    // Render command data when commandType == SEClay_RenderCommandType::PropertyStart|END
+    SEClay_PropertyRenderData property;
 } SEClay_RenderData;
 
 // Miscellaneous Structs & Enums ---------------------------------
@@ -766,6 +780,10 @@ enum class SEClay_RenderCommandType : uint8_t {
     EffectStart,
     // SEClay addition: closes the innermost open EFFECT_START.
     EffectEnd,
+    // SEClay addition: every command up to the matching PROPERTY_END belongs to an element with properties (see SEClay_CustomElementConfig::propertyData).
+    PropertyStart,
+    // SEClay addition: closes the innermost open PROPERTY_START.
+    PropertyEnd,
 };
 
 typedef struct SEClay_RenderCommand {
@@ -2897,7 +2915,7 @@ void SEClay__ConfigureOpenElementPtr(const SEClay_ElementDeclaration *declaratio
             SEClay__AttachElementConfig(SEClay_ElementConfigUnion { .floatingElementConfig = SEClay__StoreFloatingElementConfig(floatingConfig) }, SEClay__ElementConfigType::Floating);
         }
     }
-    if (declaration->custom.customData || declaration->custom.effectData) {
+    if (declaration->custom.customData || declaration->custom.effectData || declaration->custom.propertyData) {
         SEClay__AttachElementConfig(SEClay_ElementConfigUnion { .customElementConfig = SEClay__StoreCustomElementConfig(declaration->custom) }, SEClay__ElementConfigType::Custom);
     }
 
@@ -3960,6 +3978,21 @@ void SEClay__CalculateFinalLayout(void) {
                     sortMax--;
                 }
 
+                // SEClay: open this element's property scope, outside its effect group so what the effect makes is inside it.
+                {
+                    SEClay_CustomElementConfig *propertyConfig = SEClay__FindElementConfigWithType(currentElement, SEClay__ElementConfigType::Custom).customElementConfig;
+                    if (propertyConfig && propertyConfig->propertyData) {
+                        SEClay_SharedElementConfig *propertyShared = SEClay__FindElementConfigWithType(currentElement, SEClay__ElementConfigType::Shared).sharedElementConfig;
+                        SEClay__AddRenderCommand(SEClay_RenderCommand {
+                            .boundingBox = currentElementBoundingBox,
+                            .renderData = { .property = { .propertyData = propertyConfig->propertyData } },
+                            .userData = propertyShared ? propertyShared->userData : 0,
+                            .id = currentElement->id,
+                            .zIndex = root->zIndex,
+                            .commandType = SEClay_RenderCommandType::PropertyStart,
+                        });
+                    }
+                }
                 // SEClay: open this element's effect group before anything the element or its descendants draw. Always emitted (even
                 // offscreen) so it pairs with the EFFECT_END written when the traversal returns to this element.
                 {
@@ -4261,6 +4294,21 @@ void SEClay__CalculateFinalLayout(void) {
                             .id = currentElement->id,
                             .zIndex = root->zIndex,
                             .commandType = SEClay_RenderCommandType::EffectEnd,
+                        });
+                    }
+                }
+                // SEClay: close this element's property scope, after its effect group.
+                {
+                    SEClay_CustomElementConfig *propertyConfig = SEClay__FindElementConfigWithType(currentElement, SEClay__ElementConfigType::Custom).customElementConfig;
+                    if (propertyConfig && propertyConfig->propertyData) {
+                        SEClay_SharedElementConfig *propertyShared = SEClay__FindElementConfigWithType(currentElement, SEClay__ElementConfigType::Shared).sharedElementConfig;
+                        SEClay__AddRenderCommand(SEClay_RenderCommand {
+                            .boundingBox = { currentElementTreeNode->position.x, currentElementTreeNode->position.y, currentElement->dimensions.width, currentElement->dimensions.height },
+                            .renderData = { .property = { .propertyData = propertyConfig->propertyData } },
+                            .userData = propertyShared ? propertyShared->userData : 0,
+                            .id = currentElement->id,
+                            .zIndex = root->zIndex,
+                            .commandType = SEClay_RenderCommandType::PropertyEnd,
                         });
                     }
                 }

@@ -1398,6 +1398,21 @@ namespace SFT::UI {
                                         built.error().message);
             }
         }
+        if (active_snapshot == &effective) {
+            effective.property_scopes_ = input_snapshot.property_scopes_;
+        }
+        // Element properties (a glow): each property's elements are drawn into a mask, its handler runs on that, and what it makes is laid over the frame after everything else.
+        FrameSnapshot with_properties;
+        if (!active_snapshot->property_scopes_.empty()) {
+            Core::RendererResult built = build_property_passes(device, encoder, render_graph, *active_snapshot, texture_resolver, surface, frame_resource_index,
+                                                               frame_resources, out_transient_buffers, out_retired_atlas_resources, out_transient_bind_groups,
+                                                               out_glow_bloom_outputs, with_properties);
+            if (!built) {
+                SFT_LOG_ERROR_THROTTLED(5000, "UI element properties could not be rendered, the elements are drawn without them: {}", built.error().message);
+            } else if (!with_properties.quads_.empty() || !with_properties.glyphs_.empty()) {
+                active_snapshot = &with_properties;
+            }
+        }
         const FrameSnapshot &snapshot = *active_snapshot;
         marks.mark("effect_groups");
         if (!frame_resources.effect_targets.empty()) {

@@ -15,6 +15,7 @@
 #pragma endregion
 
 #include <Renderer/UI/UiColor.hpp>
+#include <Renderer/UI/UiProperties.hpp>
 
 
 namespace SFT::UI {
@@ -435,6 +436,9 @@ namespace SFT::UI {
         /// Runs a shader effect over this element and everything inside it (UI/UiEffect.hpp). Null for none. Shared and
         /// read-only: build the effect once and point many elements, and many frames, at it.
         std::shared_ptr<const UiEffect> effect;
+        /// Facts about this element for the renderer to act on across the whole frame, such as a glow (UI/UiProperties.hpp). Null for none. Independent of `effect`: an element can
+        /// have both. Shared and read-only like `effect`.
+        std::shared_ptr<const UiProperties> properties;
         /// Per-edge border colors and styles; null for the single `border.color` solid border. Shared and read-only like `effect`.
         std::shared_ptr<const BorderEdges> border_edges;
         /// Edge-aware layout: grows the padding just enough that a child's corner cannot poke out through this element's rounded, bevelled,

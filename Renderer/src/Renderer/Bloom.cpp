@@ -170,7 +170,7 @@ namespace SFT::Renderer {
         composite.label = UString{prefix + " composite"};
         set_constants(composite, BloomCompositeConstants{
                                      .bloom_intensity = settings.frame.bloom.intensity,
-                                     .threshold_enabled = description.additive_composite ? 1u : 0u,
+                                     .threshold_enabled = description.halo_only ? 2u : (description.additive_composite ? 1u : 0u),
                                  });
         RHI::Format composite_format = description.output_format;
         if (composite_format == RHI::Format::Undefined) {

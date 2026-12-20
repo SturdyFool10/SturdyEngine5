@@ -371,6 +371,9 @@ namespace SFT::UI {
         vector<EffectGroupDraw> effect_groups_;
         /// Keeps every effect this frame points at alive for as long as the snapshot is.
         vector<std::shared_ptr<const UiEffect>> effect_storage_;
+        /// The elements with properties (a glow), outermost first: the scope of draws (by paint order) each covers.
+        vector<PropertyScopeDraw> property_scopes_;
+        vector<std::shared_ptr<const UiProperties>> property_storage_;
 
 
         deque<ImageRef> image_storage_;
@@ -1149,6 +1152,8 @@ namespace SFT::UI {
         deque<CustomStrokeElementData> custom_stroke_storage_;
         /// Effects declared this frame: SEClay holds raw pointers to them until the layout ends, and the snapshot then takes over.
         vector<std::shared_ptr<const UiEffect>> effect_storage_;
+        /// Properties declared this frame, kept alive the same way.
+        vector<std::shared_ptr<const UiProperties>> property_storage_;
 
 
         unordered_map<OutlineCacheKey, Text::GlyphOutline, OutlineCacheKeyHash> outline_cache_;
@@ -1258,6 +1263,8 @@ namespace SFT::UI {
         [[nodiscard]] std::shared_ptr<const UiEffect> shaped_clip_effect(const ElementDecl &decl);
         /// An element that draws something of its own and has no children (an image, a custom shader element, strokes, a chart).
         void record_leaf(const ElementDecl &decl, const UiEffect *effect = nullptr);
+        /// The element's properties as the layout is told of them (null for none), kept alive until the frame is finished.
+        [[nodiscard]] std::shared_ptr<const UiProperties> resolve_properties(const ElementDecl &decl);
         /// The floating z `decl` is sorted by: its own, plus (when attached to its parent) that of the floating panel it sits in.
         [[nodiscard]] i16 floating_z(const ElementDecl &decl) const noexcept;
         /// The effect `decl` is drawn with (its declared one under its shaped clip), kept alive for the frame, or null when it has none or it is

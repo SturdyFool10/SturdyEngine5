@@ -209,6 +209,9 @@ pub struct ElementDesc {
     /// A shader effect on this element and everything inside it (blur, shadow, gradient, glass, a custom shader, ...). See
     /// [`crate::ui_effects`]. `None` draws it plainly.
     pub effect: Option<crate::ui_effects::UiEffect>,
+    /// Facts about this element and everything inside it for the renderer to act on across the whole frame: a glow ([`ElementDesc::glow`]), or properties an application
+    /// registered a handler for ([`ElementDesc::property`]). Up to four. Independent of `effect`: an element can have both. See [`crate::ui_effects::Property`].
+    pub properties: Vec<crate::ui_effects::Property>,
     /// The profile of each corner; the corner's size is `corner_radius`. Round by default.
     pub corner_shape: crate::ui_effects::CornerShapes,
     /// A color and style per border edge (CSS `border-left-color`, `border-top-style`, ...); the widths come from `border`. `None`
@@ -414,6 +417,10 @@ impl ElementDesc {
                 self.border.between_children,
             ],
             effect: self.effect.as_ref().map_or(0, |effect| effect.id()),
+            property_count: self.properties.len().min(4) as u32,
+            property_ids: std::array::from_fn(|i| self.properties.get(i).map_or(0, |p| p.id)),
+            property_weights: std::array::from_fn(|i| self.properties.get(i).map_or(0.0, |p| p.weight)),
+            property_values: std::array::from_fn(|i| self.properties.get(i / 6).map_or(0.0, |p| p.values[i % 6])),
             corner_shape: self.corner_shape.to_array(),
             inset_for_corners: self.inset_for_corners,
             has_border_edges: self.border_edges.is_some(),

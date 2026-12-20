@@ -91,6 +91,15 @@ namespace SFT::UI {
             new_index[i] = static_cast<i32>(piece.effect_groups_.size());
             piece.effect_groups_.push_back(group);
         }
+        // Property scopes stay with the piece their start falls in (indices re-made per piece, a scope coming after its parent).
+        std::vector<i32> scope_index(base->property_scopes_.size(), -1);
+        for (usize i = 0; i < base->property_scopes_.size(); ++i) {
+            PropertyScopeDraw scope = base->property_scopes_[i];
+            FrameSnapshot &piece = *pieces[piece_of_order(scope.paint.order)];
+            scope.parent = scope.parent < 0 || scope_index[static_cast<usize>(scope.parent)] < 0 ? -1 : scope_index[static_cast<usize>(scope.parent)];
+            scope_index[i] = static_cast<i32>(piece.property_scopes_.size());
+            piece.property_scopes_.push_back(scope);
+        }
         // Layer markers have done their job; a piece's remaining groups are the ones with passes to run.
         for (auto &piece : pieces) {
             piece->effect_groups_ = flatten_effect_groups(piece->effect_groups_);

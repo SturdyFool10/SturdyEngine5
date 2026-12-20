@@ -696,7 +696,62 @@ impl BorderEdges {
     }
 }
 
+/// The id of the glow property, and the first id an application's own properties may use.
+pub const PROPERTY_GLOW: u32 = 1;
+pub const FIRST_CUSTOM_PROPERTY: u32 = 1024;
+
+/// One property of an element (see [`ElementDesc::properties`]): which, how much of it (`weight`: the element's draws are scaled by it in the property's mask, so a glow of 0.5
+/// is half as bright), and six values the property's handler reads.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Property {
+    pub id: u32,
+    pub weight: f32,
+    pub values: [f32; 6],
+}
+
+/// The settings of a glow. `levels` and `scatter` and `threshold` are those of the first glowing element of the frame (one bloom serves them all); `intensity` is each one's own.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Glow {
+    /// How much light is added: 1 adds as much as the element has.
+    pub intensity: f32,
+    /// 0..1: how far the glow spreads through the image's levels.
+    pub scatter: f32,
+    /// 1..8: halvings of the image; the glow reaches about 2^(levels + 2) pixels.
+    pub levels: u32,
+    /// 0 (the default) is no threshold: all of the element glows. Above 0 only what is brighter than it does.
+    pub threshold: f32,
+    pub soft_knee: f32,
+}
+
+impl Default for Glow {
+    fn default() -> Self {
+        Self { intensity: 0.9, scatter: 0.7, levels: 5, threshold: 0.0, soft_knee: 0.5 }
+    }
+}
+
+impl Property {
+    pub fn glow(glow: Glow) -> Self {
+        Self { id: PROPERTY_GLOW, weight: glow.intensity.max(0.0), values: [glow.scatter, glow.levels as f32, glow.threshold, glow.soft_knee, 0.0, 0.0] }
+    }
+}
+
 impl ElementDesc {
+    /// The element and everything inside it glows: bloom, with no threshold, of exactly what it drew, over the whole window (whatever its containers clip, the element's own
+    /// drawing is still clipped by them).
+    #[must_use]
+    pub fn glow(self, glow: Glow) -> Self {
+        self.property(Property::glow(glow))
+    }
+
+    /// Adds a property (at most four) for a handler registered under `property.id` to act on.
+    #[must_use]
+    pub fn property(mut self, property: Property) -> Self {
+        if self.properties.len() < 4 {
+            self.properties.push(property);
+        }
+        self
+    }
+
     /// Per-edge border colors and styles.
     #[must_use]
     pub fn border_edges(mut self, edges: Option<BorderEdges>) -> Self {

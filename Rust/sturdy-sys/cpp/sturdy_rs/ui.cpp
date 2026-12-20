@@ -337,6 +337,20 @@ namespace sturdy_rs::ui {
                 // An id that was released (or never existed) leaves the element plain rather than failing the frame.
                 decl.effect = SFT::Engine::find_foreign_ui_effect(desc.effect);
             }
+            if (desc.property_count > 0) {
+                auto properties = std::make_shared<SFT::UI::UiProperties>();
+                const std::uint32_t count = std::min<std::uint32_t>(desc.property_count, 4u);
+                for (std::uint32_t i = 0; i < count; ++i) {
+                    SFT::UI::UiProperty property;
+                    property.id = desc.property_ids[i];
+                    property.weight = desc.property_weights[i];
+                    for (std::size_t k = 0; k < property.values.size(); ++k) {
+                        property.values[k] = desc.property_values[i * 6 + k];
+                    }
+                    properties->list.push_back(property);
+                }
+                decl.properties = std::move(properties);
+            }
             decl.z = desc.z;
             decl.aspect_ratio = desc.aspect_ratio;
             decl.cursor = static_cast<SFT::UI::CursorIcon>(static_cast<std::uint8_t>(desc.cursor));

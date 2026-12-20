@@ -223,6 +223,11 @@ pub mod ffi {
         debug_label: String,
         /// A [`UiEffectOutcome::id`] from `ui_effect_create*`, or 0 for none: the element and everything in it is drawn through it.
         effect: u64,
+        /// Properties of the element (a glow, or an application's own): how many of the four slots below are used, and for each its id, its weight and six values.
+        property_count: u32,
+        property_ids: [u32; 4],
+        property_weights: [f32; 4],
+        property_values: [f32; 24],
         /// Profile of each corner in the order of `corner_radius`: 1 round, 2 squircle, 0 bevel, -1 scoop, +inf square, -inf notch, or
         /// any CSS `superellipse(k)`.
         corner_shape: [f32; 4],

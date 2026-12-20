@@ -15,6 +15,7 @@
 #include <RHI/RHI.hpp>
 #include <Renderer/Handles.hpp>
 #include <Renderer/UI/Style.hpp>
+#include <Renderer/UI/UiProperties.hpp>
 #include <Renderer/UI/UiQuad.hpp>
 
 // Shader effects on UI content. An `ElementDecl::effect` makes everything an element draws -- its own background, border and
@@ -355,6 +356,21 @@ namespace SFT::UI {
         i32 parent = -1;
         /// Pixels per logical unit this frame was laid out at. `position`, `size` and `scissor` are already in pixels; the effect's
         /// own outset (and anything else the application states in logical units) is multiplied by this.
+        f32 pixel_scale = 1.0f;
+    };
+
+    /// One element with properties in a FrameSnapshot (see `FrameSnapshot::property_scopes()`): where it is and which draws are inside it. Draws belong to the scope when their
+    /// `PaintKey::order` is in (`paint.order`, `last_order`), as for an effect group; its effect group, if it has one, is inside the scope.
+    struct PropertyScopeDraw {
+        const UiProperties *properties = nullptr;
+        /// The element's box, in surface pixels.
+        glm::vec2 position{0.0f};
+        glm::vec2 size{0.0f};
+        RHI::Rect2D scissor{};
+        PaintKey paint{};
+        u32 last_order = 0;
+        /// Index in the snapshot's scopes of the scope this one is inside, or -1.
+        i32 parent = -1;
         f32 pixel_scale = 1.0f;
     };
 

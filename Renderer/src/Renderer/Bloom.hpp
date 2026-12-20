@@ -39,6 +39,9 @@ namespace SFT::Renderer {
         /// towards it. Thresholded bloom is always additive; the no-threshold mode conserves a constant
         /// image by interpolating.
         bool additive_composite = true;
+        /// Write only the bloom (`bloom * intensity`), not the source with it: for a source that is drawn where it is already, whose halo is to be laid over the frame as light
+        /// (the UI's glow property). Overrides `additive_composite`.
+        bool halo_only = false;
         std::string_view label_prefix = "bloom";
     };
 

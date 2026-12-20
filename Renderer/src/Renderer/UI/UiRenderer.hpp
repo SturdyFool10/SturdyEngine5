@@ -316,12 +316,23 @@ namespace SFT::UI {
         /// whole `UiRenderer` for the content format, so a group's text, strokes and clipping go through exactly the code the main
         /// surface uses, and a group nested in a group is the child's own effect group.
         vector<std::unique_ptr<UiRenderer>> effect_children_;
+        /// Child renderers that draw each property's mask (UI/UiProperties.hpp), one per property the frame has.
+        vector<std::unique_ptr<UiRenderer>> property_children_;
         u64 next_effect_revision_ = 1;
         u32 parallel_group_prepares_ = 0;
 
         /// Renders every top-level effect group in `input` (see `FrameSnapshot::effect_groups`) and writes the snapshot the normal
         /// path then prepares into `out_effective`: the draws no group claimed, plus one composite quad per group that samples the
         /// group's final image. On an error nothing is written to `out_effective` and the caller draws `input` as it is.
+        /// Draws the elements that have properties (`FrameSnapshot::property_scopes`) into one mask for each property, runs that property's handler on it (UiPropertyHandler.hpp),
+        /// and writes `out_effective`: `input` with what the handlers lay over the frame added after everything else. Writes nothing when the frame has no property with a handler.
+        [[nodiscard]] Core::RendererResult build_property_passes(
+            RHI::RhiDevice &device, RHI::CommandEncoder &encoder, Renderer::RenderGraph &render_graph, const FrameSnapshot &input,
+            Renderer::Renderer *texture_resolver, Core::RenderSurfaceHandle surface, u32 frame_resource_index, FrameResources &frame_resources,
+            vector<RHI::BufferHandle> &out_transient_buffers, Renderer::TextAtlasRetiredResources &out_retired_atlas_resources,
+            vector<RHI::BindGroupHandle> &out_transient_bind_groups, vector<Renderer::RenderGraphTextureHandle> &out_glow_bloom_outputs,
+            FrameSnapshot &out_effective);
+
         [[nodiscard]] Core::RendererResult build_effect_groups(
             RHI::RhiDevice &device, RHI::CommandEncoder &encoder, Renderer::RenderGraph &render_graph, const FrameSnapshot &input,
             Renderer::Renderer *texture_resolver, Core::RenderSurfaceHandle surface, u32 frame_resource_index,
