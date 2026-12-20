@@ -40,7 +40,7 @@ int main() {
         check(effect->passes.size() <= kUiEffectMaxPasses, "within the pass limit");
         // The first pass reads the element, is half its size, and the last is the element's size.
         check(effect->passes.front().fragment_entry_point.cpp_string() == "prefilterMain", "the first pass is the prefilter");
-        check(effect->passes.front().inputs.size() == 1 && effect->passes.front().inputs[0].kind == UiEffectInputKind::GroupContent, "it reads the content");
+        check(effect->passes.front().inputs.size() == 2 && effect->passes.front().inputs[0].kind == UiEffectInputKind::GroupContent, "it reads the content");
         check(effect->passes.front().output.scale == 0.5f, "level 0 is half size");
         check(effect->passes.back().fragment_entry_point.cpp_string() == "compositeMain" && effect->passes.back().output.scale == 1.0f, "the last pass is the composite at full size");
         check(effect->passes.back().inputs.size() == 2 && effect->passes.back().inputs[0].kind == UiEffectInputKind::GroupContent, "it reads the content and the bloom");

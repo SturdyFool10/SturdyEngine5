@@ -544,6 +544,8 @@ namespace SFT::UI::Effects {
             pass.shader_path = UString{"Shaders/ui_effect_bloom.slang"};
             pass.module_name = UString{"ui_effect_bloom"};
             pass.fragment_entry_point = UString{entry};
+            // The shader declares both textures for every entry point and a pass is checked against all of them, so a pass that reads one still binds a second (the same one).
+            if (inputs.size() == 1) inputs.push_back(inputs.front());
             pass.inputs = std::move(inputs);
             pass.output.scale = scale;
             detail::append_bytes(pass.parameters, a);
