@@ -531,13 +531,16 @@ namespace SFT::UI::Effects {
     /// pyramid), `levels` how many halvings (1..`kBloomMaxLevels`; the halo reaches about 2^(levels+1) pixels). `threshold` 0 is *no threshold*: the whole element blooms,
     /// which is the point -- which parts bloom is chosen by what is put inside the element, not by brightness. A threshold above 0 keeps only what is brighter than it
     /// (in the element's linear color), softened by `soft_knee`, as the scene bloom does.
+    ///
+    /// With `halo_only` the result is the halo alone, added as light (`Additive`) to what is under it: for an element that is drawn in place as it is, with this effect on a copy
+    /// of it in a later layer (`UiEffect::layer`), so the glow lies over everything drawn after the element and not only over what was drawn before it.
     [[nodiscard]] inline std::shared_ptr<UiEffect> bloom(f32 intensity = 0.8f, f32 scatter = 0.7f, u32 levels = kBloomDefaultLevels, f32 threshold = 0.0f,
-                                                         f32 soft_knee = 0.5f) {
+                                                         f32 soft_knee = 0.5f, bool halo_only = false) {
         auto effect = std::make_shared<UiEffect>();
         effect->name = UString{"bloom"};
         levels = std::clamp(levels, 1u, kBloomMaxLevels);
         const glm::vec4 a{std::max(threshold, 0.0f), std::clamp(soft_knee, 0.0f, 1.0f), std::clamp(scatter, 0.0f, 1.0f), std::max(intensity, 0.0f)};
-        const glm::vec4 b{0.0f};
+        const glm::vec4 b{halo_only ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f};
         const auto make_pass = [&](const char *label, const char *entry, std::vector<UiEffectInput> inputs, f32 scale) {
             UiEffectPass pass;
             pass.label = UString{label};
@@ -580,6 +583,9 @@ namespace SFT::UI::Effects {
         // clip of what holds the element: a glow spreads over whatever is around it.
         effect->outset = UiEffectOutset::all(std::ldexp(1.0f, static_cast<int>(levels) + 2));
         effect->bleed = true;
+        if (halo_only) {
+            effect->composite = UiEffectBlend::Additive;
+        }
         return effect;
     }
 

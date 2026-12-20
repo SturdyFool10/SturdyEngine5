@@ -117,7 +117,7 @@ namespace SFT::Engine {
                 effect = UI::Effects::clip_polygon(list);
                 break;
             }
-            case Kind::Bloom: effect = UI::Effects::bloom(v[0], v[1], static_cast<u32>(std::max(v[2], 1.0f)), v[3], v[4]); break;
+            case Kind::Bloom: effect = UI::Effects::bloom(v[0], v[1], static_cast<u32>(std::max(v[2], 1.0f)), v[3], v[4], v[5] > 0.5f); break;
             case Kind::MaskLinear: effect = UI::Effects::mask_linear(v[0], v[1], v[2], v[3], v[4], v[5] > 0.5f); break;
             case Kind::MaskImage: {
                 if (spec.texture == 0) {

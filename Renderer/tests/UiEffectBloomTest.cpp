@@ -61,5 +61,11 @@ int main() {
     check(none.x == 0.0f && none.z == 0.7f && none.w == 0.8f, "the defaults: no threshold, scatter 0.7, intensity 0.8");
     const glm::vec4 given = parameter_a(Effects::bloom(2.0f, 3.0f, 4, 1.5f, 0.25f)->passes.front());
     check(given.x == 1.5f && given.y == 0.25f && given.z == 1.0f && given.w == 2.0f, "a threshold and knee are carried, and scatter is clamped to 1");
+    // The halo alone is added as light, and the element is written only in the plain variant.
+    const auto halo = Effects::bloom(1.0f, 0.5f, 3, 0.0f, 0.5f, true);
+    check(halo->composite == UiEffectBlend::Additive && halo->bleed, "a halo alone is added as light and bleeds");
+    const glm::vec4 halo_flag = [&] { glm::vec4 b{}; std::memcpy(&b, halo->passes.back().parameters.data() + sizeof(glm::vec4), sizeof(glm::vec4)); return b; }();
+    check(halo_flag.x == 1.0f, "the composite is told to leave the element out");
+    check(Effects::bloom()->composite == UiEffectBlend::Normal, "the plain bloom is laid over normally");
     return failures == 0 ? 0 : 1;
 }

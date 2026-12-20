@@ -15,7 +15,7 @@
 //
 // Parameters (32 bytes, two registers):
 //   a.x threshold  a.y soft knee  a.z scatter  a.w intensity
-//   b.x, b.y, b.z, b.w  unused (zero)
+//   b.x halo only (1: the composite writes the halo without the element; 0: the element and its halo)   b.y, b.z, b.w  unused (zero)
 // A threshold of 0 (the default) is no threshold: everything the element drew is bloomed, the way the engine's own bloom is at threshold 0.
 
 import sturdy_common;
@@ -165,7 +165,8 @@ float4 upsampleMain(VertexOutput input) : SV_Target {
 float4 compositeMain(VertexOutput input) : SV_Target {
     float4 content = sourceTexture.SampleLevel(sourceSampler, input.uv, 0.0);
     float4 bloom = extraTexture0.SampleLevel(sourceSampler, input.uv, 0.0);
-    float4 lit = content + bloom * max(parameters.a.w, 0.0);
+    // b.x set: only the halo is written (the element is drawn elsewhere, and this is laid over the interface as light).
+    float4 lit = (parameters.b.x > 0.5 ? float4(0.0, 0.0, 0.0, 0.0) : content) + bloom * max(parameters.a.w, 0.0);
     lit.a = saturate(lit.a);
     return lit;
 }

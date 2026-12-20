@@ -380,6 +380,10 @@ impl UiEffect {
     }
 
     fn library(kind: u32, values: &[f32], color: glam::Vec4, space: ColorSpace) -> Result<Self, String> {
+        Self::library_with(kind, values, color, space, EffectOptions::default())
+    }
+
+    fn library_with(kind: u32, values: &[f32], color: glam::Vec4, space: ColorSpace, options: EffectOptions) -> Result<Self, String> {
         let mut v = [0.0f32; 16];
         v[..values.len()].copy_from_slice(values);
         Self::make(
@@ -394,7 +398,7 @@ impl UiEffect {
                 interpolation_hue: HueMethod::Shorter as u32,
                 stops: Vec::new(),
             },
-            EffectOptions::default(),
+            options,
         )
     }
 
@@ -449,6 +453,19 @@ impl UiEffect {
     /// not by brightness); above 0 only what is brighter than it does, softened by `soft_knee`.
     pub fn bloom(intensity: f32, scatter: f32, levels: u32, threshold: f32, soft_knee: f32) -> Result<Self, String> {
         Self::library(20, &[intensity, scatter, levels as f32, threshold, soft_knee], glam::Vec4::ONE, ColorSpace::Srgb)
+    }
+
+    /// Only the halo of [`bloom`](Self::bloom), added as light, in `layer` (1 and up: hoisted, so it lies over everything the main pass drew, whatever is drawn after the
+    /// element). For a copy of an element that is also drawn in place without an effect: the element keeps its place and clip in the interface, and its glow spreads over what
+    /// is around it, wherever that is.
+    pub fn bloom_halo(intensity: f32, scatter: f32, levels: u32, threshold: f32, soft_knee: f32, layer: u32) -> Result<Self, String> {
+        Self::library_with(
+            20,
+            &[intensity, scatter, levels as f32, threshold, soft_knee, 1.0],
+            glam::Vec4::ONE,
+            ColorSpace::Srgb,
+            EffectOptions { composite: Composite::Additive, layer, ..EffectOptions::default() },
+        )
     }
 
     /// A ring `width` px wide, `offset` px away from the element's edge.
