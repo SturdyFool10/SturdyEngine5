@@ -440,6 +440,17 @@ impl UiEffect {
         Self::library(5, &[radius_sigma, strength], color, ColorSpace::Srgb)
     }
 
+    /// A bloom of the element and everything inside it, drawn off-screen: the engine's own bloom (the Karis-weighted 13-tap prefilter, the progressive 13-tap
+    /// downsample pyramid and tent reconstruction of `add_bloom_passes`) made of effect passes, so it runs on one part of the interface. Every pixel of the element lights
+    /// the pixels around it in its own color (a gradient has a gradient halo), added to the element as drawn.
+    ///
+    /// `intensity` is how much of the blurred copy is added (1 adds as much light as the element has), `scatter` 0..1 how far it spreads, `levels` (1..7) how many halvings
+    /// (the halo reaches about 2^(levels+1) px). `threshold` 0 is no threshold: the whole element blooms (which parts bloom is chosen by what is put inside the element,
+    /// not by brightness); above 0 only what is brighter than it does, softened by `soft_knee`.
+    pub fn bloom(intensity: f32, scatter: f32, levels: u32, threshold: f32, soft_knee: f32) -> Result<Self, String> {
+        Self::library(20, &[intensity, scatter, levels as f32, threshold, soft_knee], glam::Vec4::ONE, ColorSpace::Srgb)
+    }
+
     /// A ring `width` px wide, `offset` px away from the element's edge.
     pub fn outline(width: f32, color: glam::Vec4, offset: f32) -> Result<Self, String> {
         Self::library(6, &[width, offset], color, ColorSpace::Srgb)

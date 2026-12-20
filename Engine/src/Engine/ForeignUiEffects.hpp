@@ -62,6 +62,9 @@ namespace SFT::Engine {
         MaskLinear = 18,
         /// values: use luminance (0/1), invert (0/1); `texture`: a renderer texture id.
         MaskImage = 19,
+        /// values: intensity, scatter (0..1), levels (1..7), threshold (0 = none: the whole element blooms), soft knee. A per-pixel bloom of the element and what is
+        /// inside it, drawn off-screen (see `UI::Effects::bloom`).
+        Bloom = 20,
     };
 
     /// `space` and `hue_method` carry `UI::ColorSpace` and `UI::HueInterpolation` values.

@@ -518,6 +518,66 @@ namespace SFT::UI::Effects {
         f32 midpoint = 0.5f;
     };
 
+    /// How many levels of its pyramid a bloom is made of, at the most and by default (each is half the size of the one before).
+    inline constexpr u32 kBloomMaxLevels = 7;
+    inline constexpr u32 kBloomDefaultLevels = 5;
+
+    /// A bloom of what the element draws (and everything inside it): the engine's own bloom (`add_bloom_passes`, Shaders/fullscreen_bloom.slang -- a Karis-weighted
+    /// 13-tap prefilter, a progressive 13-tap downsample pyramid, tent reconstruction with a scatter mix) made of effect passes, so it runs on one part of the interface,
+    /// drawn off-screen, instead of on the whole frame. Every pixel of the element lights the pixels around it in its own color (a gradient name has a gradient halo),
+    /// added to the element as it is drawn (premultiplied, so the halo is a translucent light, not a rectangle).
+    ///
+    /// `intensity` is how much of the blurred copy is added (1 adds as much light as the element has), `scatter` 0..1 how far it spreads (0 stays tight, 1 reaches the whole
+    /// pyramid), `levels` how many halvings (1..`kBloomMaxLevels`; the halo reaches about 2^(levels+1) pixels). `threshold` 0 is *no threshold*: the whole element blooms,
+    /// which is the point -- which parts bloom is chosen by what is put inside the element, not by brightness. A threshold above 0 keeps only what is brighter than it
+    /// (in the element's linear color), softened by `soft_knee`, as the scene bloom does.
+    [[nodiscard]] inline std::shared_ptr<UiEffect> bloom(f32 intensity = 0.8f, f32 scatter = 0.7f, u32 levels = kBloomDefaultLevels, f32 threshold = 0.0f,
+                                                         f32 soft_knee = 0.5f) {
+        auto effect = std::make_shared<UiEffect>();
+        effect->name = UString{"bloom"};
+        levels = std::clamp(levels, 1u, kBloomMaxLevels);
+        const glm::vec4 a{std::max(threshold, 0.0f), std::clamp(soft_knee, 0.0f, 1.0f), std::clamp(scatter, 0.0f, 1.0f), std::max(intensity, 0.0f)};
+        const glm::vec4 b{0.0f};
+        const auto make_pass = [&](const char *label, const char *entry, std::vector<UiEffectInput> inputs, f32 scale) {
+            UiEffectPass pass;
+            pass.label = UString{label};
+            pass.shader_path = UString{"Shaders/ui_effect_bloom.slang"};
+            pass.module_name = UString{"ui_effect_bloom"};
+            pass.fragment_entry_point = UString{entry};
+            pass.inputs = std::move(inputs);
+            pass.output.scale = scale;
+            detail::append_bytes(pass.parameters, a);
+            detail::append_bytes(pass.parameters, b);
+            return pass;
+        };
+        // Down: level 0 from the content (the Karis step, and the threshold), level n from level n-1.
+        std::vector<u32> down(levels);
+        for (u32 level = 0; level < levels; ++level) {
+            down[level] = static_cast<u32>(effect->passes.size());
+            const UiEffectInput source = level == 0 ? UiEffectInput{.kind = UiEffectInputKind::GroupContent}
+                                                    : UiEffectInput{.kind = UiEffectInputKind::PassOutput, .pass = down[level - 1]};
+            effect->passes.push_back(make_pass(level == 0 ? "bloom prefilter" : "bloom downsample", level == 0 ? "prefilterMain" : "downsampleMain", {source},
+                                               std::ldexp(1.0f, -static_cast<int>(level + 1))));
+        }
+        // Up: from the coarsest level back to level 0, each mixing the reconstructed coarser level into the one of its own size.
+        u32 reconstructed = down[levels - 1];
+        for (u32 level = levels - 1; level-- > 0;) {
+            const u32 index = static_cast<u32>(effect->passes.size());
+            effect->passes.push_back(make_pass("bloom upsample", "upsampleMain",
+                                               {UiEffectInput{.kind = UiEffectInputKind::PassOutput, .pass = reconstructed},
+                                                UiEffectInput{.kind = UiEffectInputKind::PassOutput, .pass = down[level]}},
+                                               std::ldexp(1.0f, -static_cast<int>(level + 1))));
+            reconstructed = index;
+        }
+        // The element and its halo.
+        effect->passes.push_back(make_pass("bloom composite", "compositeMain",
+                                           {UiEffectInput{.kind = UiEffectInputKind::GroupContent},
+                                            UiEffectInput{.kind = UiEffectInputKind::PassOutput, .pass = reconstructed}},
+                                           1.0f));
+        effect->outset = UiEffectOutset::all(std::ldexp(1.0f, static_cast<int>(levels) + 1));
+        return effect;
+    }
+
     /// One color stop of a gradient.
     struct GradientStop {
         /// Straight-alpha components in `space`.
