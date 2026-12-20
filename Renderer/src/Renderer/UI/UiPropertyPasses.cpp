@@ -7,6 +7,7 @@
 #include <limits>
 #include <map>
 #include <mutex>
+#include <tuple>
 
 #include <Renderer/Bloom.hpp>
 #include <Renderer/UI/UiPropertyHandler.hpp>
@@ -141,9 +142,10 @@ namespace SFT::UI {
             return {};
         }
         const glm::vec2 viewport_f{viewport};
-        // For each setting of each property the frame has (and has a handler for): the paint orders of the scopes that have it. Scopes of one property with different values
-        // are served by separate handler calls. The scopes come outermost first, so the nesting is a stack.
-        using Key = std::pair<u32, std::array<f32, 6>>;
+        // For each setting of each property the frame has (and has a handler for), on each floating layer (`PaintKey::z`) its elements are on: the paint orders of the scopes that have it.
+        // Scopes of one property with different values, or on different layers, are served by separate handler calls: what a handler makes is laid over its layer, so a popover or a menu
+        // (a higher layer) is drawn over the glow of what is under it and not under it. The scopes come outermost first, so the nesting is a stack.
+        using Key = std::tuple<u32, std::array<f32, 6>, i32>;
         std::map<Key, Ranges> by_property;
         std::map<Key, vector<i32>> stacks;
         for (const PropertyScopeDraw &scope : input.property_scopes_) {
@@ -151,7 +153,7 @@ namespace SFT::UI {
                 continue;
             }
             for (const UiProperty &property : scope.properties->list) {
-                const Key key{property.id, property.values};
+                const Key key{property.id, property.values, scope.paint.z};
                 Ranges &ranges = by_property[key];
                 vector<i32> &stack = stacks[key];
                 while (!stack.empty() && ranges.list[static_cast<usize>(stack.back())].last <= scope.paint.order) {
@@ -166,7 +168,7 @@ namespace SFT::UI {
                                           std::max(ranges.bounds.z, scope.position.x + scope.size.x), std::max(ranges.bounds.w, scope.position.y + scope.size.y)};
             }
         }
-        std::erase_if(by_property, [](const auto &entry) { return !static_cast<bool>(find_ui_property_handler(entry.first.first)); });
+        std::erase_if(by_property, [](const auto &entry) { return !static_cast<bool>(find_ui_property_handler(std::get<0>(entry.first))); });
         if (by_property.empty()) {
             return {};
         }
@@ -248,7 +250,8 @@ namespace SFT::UI {
 
         usize index = 0;
         for (const auto &[key, ranges] : by_property) {
-            const u32 id = key.first;
+            const u32 id = std::get<0>(key);
+            const i32 layer = std::get<2>(key);
             const UiPropertyHandler handler = find_ui_property_handler(id);
 
             // 1. The part of the interface this setting's elements and their reach cover (the whole of it when the property says so).
@@ -409,10 +412,10 @@ namespace SFT::UI {
                     }
                     return as_property_target(**target, "ui property output");
                 },
-                .composite = [&, region_origin, region_f, region](const PropertyTarget &target, UiQuadBlend blend) {
+                .composite = [&, region_origin, region_f, region, layer](const PropertyTarget &target, UiQuadBlend blend) {
                     // The pass that draws the frame samples this image, so the graph has to know it must be written first, and in what layout it is read.
                     out_glow_bloom_outputs.push_back(target.texture);
-                    // After everything the interface drew: the last place in paint order, in the order the handlers made them.
+                    // After everything its layer drew (and under every higher layer): the last place in paint order, in the order the handlers made them.
                     out_effective.quads_.push_back(QuadDraw{
                         .instance = UiQuadInstance{
                             .position = region_origin,
@@ -424,7 +427,7 @@ namespace SFT::UI {
                         },
                         .image_ref = nullptr,
                         .scissor = RHI::Rect2D{.x = region_x0, .y = region_y0, .width = region.x, .height = region.y},
-                        .paint = PaintKey{std::numeric_limits<i32>::max(), 0xFFFF0000u + composites++},
+                        .paint = PaintKey{layer, 0xFFFF0000u + composites++},
                         .view_override = target.view,
                         .view_revision = target.revision,
                         .blend = blend,
