@@ -760,7 +760,7 @@ namespace SFT::Foundation::Cpu {
             vfloat32m1_t acc = __riscv_vfmv_v_f_f32m1(0.0f, __riscv_vsetvlmax_e32m1());
             for (usize i = 0; i < n;) {
                 const usize vl = __riscv_vsetvl_e32m1(n - i);
-                acc = __riscv_vfmacc_vv_f32m1(acc, __riscv_vle32_v_f32m1(a + i, vl), __riscv_vle32_v_f32m1(b + i, vl), vl);
+                acc = __riscv_vfmacc_vv_f32m1_tu(acc, __riscv_vle32_v_f32m1(a + i, vl), __riscv_vle32_v_f32m1(b + i, vl), vl);
                 i += vl;
             }
             const vfloat32m1_t zero = __riscv_vfmv_v_f_f32m1(0.0f, 1);
@@ -779,7 +779,7 @@ namespace SFT::Foundation::Cpu {
             vfloat64m1_t acc = __riscv_vfmv_v_f_f64m1(0.0, __riscv_vsetvlmax_e64m1());
             for (usize i = 0; i < n;) {
                 const usize vl = __riscv_vsetvl_e64m1(n - i);
-                acc = __riscv_vfmacc_vv_f64m1(acc, __riscv_vle64_v_f64m1(a + i, vl), __riscv_vle64_v_f64m1(b + i, vl), vl);
+                acc = __riscv_vfmacc_vv_f64m1_tu(acc, __riscv_vle64_v_f64m1(a + i, vl), __riscv_vle64_v_f64m1(b + i, vl), vl);
                 i += vl;
             }
             const vfloat64m1_t zero = __riscv_vfmv_v_f_f64m1(0.0, 1);
