@@ -27,7 +27,13 @@ struct ColorParameters {
     float4 extra;
 };
 
+#ifdef SFT_EMULATE_PUSH_CONSTANTS
+// WebGPU has no push constants, so on that target the same block is an ordinary uniform buffer in the reserved set 3 that the backend binds a slice of
+// per draw (see ReflectionBinding.hpp). Its members are all 16-byte vectors after UiEffectConstants, so std140 and std430 lay it out the same.
+[[vk::binding(0, 3)]] ConstantBuffer<ColorParameters> parameters;
+#else
 [[push_constant]] ConstantBuffer<ColorParameters> parameters;
+#endif
 
 Texture2D<float4> sourceTexture;
 SamplerState sourceSampler;
