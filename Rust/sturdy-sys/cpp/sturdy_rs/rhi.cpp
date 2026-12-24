@@ -762,6 +762,25 @@ namespace sturdy_rs::rhi {
         return out;
     }
 
+    MemoryBudgetInfo rhi_memory_budget(const RhiDevice &device) {
+        MemoryBudgetInfo out{};
+        const R::RhiExpected<R::MemoryBudget> budget = device.memory_budget();
+        if (!budget) {
+            return out;
+        }
+        out.supported = true;
+        out.measured = budget->measured;
+        for (const R::MemoryHeapBudget &heap : budget->heaps) {
+            MemoryHeapBudget info{};
+            info.size_bytes = heap.size_bytes;
+            info.budget_bytes = heap.budget_bytes;
+            info.usage_bytes = heap.usage_bytes;
+            info.device_local = heap.device_local;
+            out.heaps.push_back(info);
+        }
+        return out;
+    }
+
     // ─── Buffers ──────────────────────────────────────────────────────────────────
 
     BufferHandle rhi_create_buffer(RhiDevice &device, const BufferDesc &desc, RhiStatus &status) {

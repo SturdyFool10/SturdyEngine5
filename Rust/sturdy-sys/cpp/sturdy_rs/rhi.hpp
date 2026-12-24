@@ -170,11 +170,13 @@ namespace sturdy_rs::rhi {
     struct DeviceLimits;
     struct ExtensionInfo;
     struct QueueInfo;
+    struct MemoryBudgetInfo;
     DeviceLimits rhi_device_limits(const RhiDevice &device) noexcept;
     rust::Vec<rust::String> rhi_enabled_features(const RhiDevice &device);
     rust::Vec<rust::String> rhi_all_feature_names();
     rust::Vec<ExtensionInfo> rhi_enabled_extensions(const RhiDevice &device);
     rust::Vec<QueueInfo> rhi_queue_infos(const RhiDevice &device);
+    MemoryBudgetInfo rhi_memory_budget(const RhiDevice &device);
     struct RendererTextureResources;
     bool renderer_texture_resources(EngineView &engine, std::uint64_t renderer_texture, RendererTextureResources &out) noexcept;
 

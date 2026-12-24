@@ -91,7 +91,38 @@ impl RendererTextureResources {
         }
     }
 }
-pub use sys::{DeviceLimits, ExtensionInfo, QueueInfo};
+pub use sys::{DeviceLimits, ExtensionInfo, MemoryHeapBudget, QueueInfo};
+
+/// What the device reports about its memory: every heap with the budget this process may use and what it uses now.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MemoryBudget {
+    pub heaps: Vec<MemoryHeapBudget>,
+    /// The numbers come from the operating system (`VK_EXT_memory_budget`). When false they are the device's own
+    /// accounting, and usage counts only what this engine allocated.
+    pub measured: bool,
+}
+
+impl MemoryBudget {
+    fn device_local(&self) -> impl Iterator<Item = &MemoryHeapBudget> {
+        self.heaps.iter().filter(|heap| heap.device_local)
+    }
+
+    /// Combined size of the device-local heaps: the VRAM of a discrete GPU. On an integrated GPU this is the share of
+    /// system memory the GPU can use directly.
+    pub fn device_local_size(&self) -> u64 {
+        self.device_local().map(|heap| heap.size_bytes).sum()
+    }
+
+    /// What this process uses of the device-local heaps now.
+    pub fn device_local_usage(&self) -> u64 {
+        self.device_local().map(|heap| heap.usage_bytes).sum()
+    }
+
+    /// How much of the device-local heaps this process may use before the OS starts evicting its allocations.
+    pub fn device_local_budget(&self) -> u64 {
+        self.device_local().map(|heap| heap.budget_bytes).sum()
+    }
+}
 
 /// Every RHI handle carries `value == 0` for "invalid"; this is the one thing that isn't obvious
 /// from the bridge's plain `{ value: u64 }` structs.
@@ -437,6 +468,13 @@ impl<'a> Rhi<'a> {
     /// Every queue family the device exposes.
     pub fn queue_infos(&self) -> Vec<QueueInfo> {
         sys::rhi_queue_infos(self.device_ref())
+    }
+
+    /// The device's memory heaps with their budget and this process's usage, or `None` when the backend does not
+    /// report memory (only Vulkan does so far). Cheap enough to ask once a second.
+    pub fn memory_budget(&self) -> Option<MemoryBudget> {
+        let info = sys::rhi_memory_budget(self.device_ref());
+        info.supported.then(|| MemoryBudget { heaps: info.heaps, measured: info.measured })
     }
 
     // ─── Buffers ───────────────────────────────────────────────────────────────

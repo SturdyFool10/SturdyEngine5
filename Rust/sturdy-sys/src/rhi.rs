@@ -1340,6 +1340,28 @@ pub mod ffi {
         label: String,
     }
 
+    /// Mirrors `SFT::RHI::MemoryHeapBudget`: one memory heap as the operating system sees this process's use of it.
+    #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+    struct MemoryHeapBudget {
+        /// The heap's physical capacity.
+        size_bytes: u64,
+        /// How much of it this process may use before the OS starts evicting its allocations.
+        budget_bytes: u64,
+        /// How much of it this process uses now.
+        usage_bytes: u64,
+        /// Fast memory the GPU reads directly (VRAM on a discrete GPU).
+        device_local: bool,
+    }
+
+    /// Mirrors `SFT::RHI::MemoryBudget`. `supported` is false when the backend does not report memory at all.
+    #[derive(Debug, Clone, Default, PartialEq, Eq)]
+    struct MemoryBudgetInfo {
+        heaps: Vec<MemoryHeapBudget>,
+        /// The numbers come from the operating system (`VK_EXT_memory_budget`), not the device's own accounting.
+        measured: bool,
+        supported: bool,
+    }
+
     /// One TLAS instance, unpacked (the C++ side packs it into the backend's 64-byte layout via
     /// `AccelerationStructureInstance::set_*`, so this bridge never depends on that bit layout).
     #[derive(Debug, Clone, Copy, Default)]
@@ -1402,6 +1424,8 @@ pub mod ffi {
         fn rhi_enabled_extensions(device: &RhiDevice) -> Vec<ExtensionInfo>;
         /// Every queue family the device exposes (`RhiDevice::queue_infos`).
         fn rhi_queue_infos(device: &RhiDevice) -> Vec<QueueInfo>;
+        /// The device's memory heaps with budget and usage (`RhiDevice::memory_budget`).
+        fn rhi_memory_budget(device: &RhiDevice) -> MemoryBudgetInfo;
 
         // ─── Resources ───────────────────────────────────────────────────────────
         fn rhi_create_buffer(device: Pin<&mut RhiDevice>, desc: &BufferDesc, status: &mut RhiStatus) -> BufferHandle;
