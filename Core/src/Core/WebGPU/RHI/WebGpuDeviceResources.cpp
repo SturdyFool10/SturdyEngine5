@@ -134,12 +134,18 @@ namespace SFT::Core::WebGpu {
         // padded through a small staging copy rather than rejected.
         const usize aligned_size = (data.size() + 3u) & ~usize{3u};
         if (aligned_size == data.size()) {
-            wgpuQueueWriteBuffer(queue_, entry->buffer, offset, data.data(), data.size());
+            {
+                const std::lock_guard<std::mutex> queue_lock{queue_mutex_};
+                wgpuQueueWriteBuffer(queue_, entry->buffer, offset, data.data(), data.size());
+            }
             return {};
         }
         vector<std::byte> padded(aligned_size, std::byte{0});
         std::memcpy(padded.data(), data.data(), data.size());
-        wgpuQueueWriteBuffer(queue_, entry->buffer, offset, padded.data(), padded.size());
+        {
+            const std::lock_guard<std::mutex> queue_lock{queue_mutex_};
+            wgpuQueueWriteBuffer(queue_, entry->buffer, offset, padded.data(), padded.size());
+        }
         return {};
     }
 
@@ -204,7 +210,10 @@ namespace SFT::Core::WebGpu {
             if (commands == nullptr) {
                 return std::unexpected(webgpu_error("map_buffer", "could not finish the readback copy"));
             }
-            wgpuQueueSubmit(queue_, 1, &commands);
+            {
+                const std::lock_guard<std::mutex> queue_lock{queue_mutex_};
+                wgpuQueueSubmit(queue_, 1, &commands);
+            }
             wgpuCommandBufferRelease(commands);
             target = entry->readback;
         }
@@ -249,7 +258,10 @@ namespace SFT::Core::WebGpu {
         if (entry->shadow_mapped) {
             // The whole shadow goes across, because the RHI's map/unmap contract hands the caller a
             // plain span and never reports which parts of it were touched.
-            wgpuQueueWriteBuffer(queue_, entry->buffer, 0, entry->shadow.data(), entry->shadow.size());
+            {
+                const std::lock_guard<std::mutex> queue_lock{queue_mutex_};
+                wgpuQueueWriteBuffer(queue_, entry->buffer, 0, entry->shadow.data(), entry->shadow.size());
+            }
             entry->shadow_mapped = false;
             return;
         }

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <mutex>
 #include <Foundation/Foundation.hpp>
 
 #pragma region Imports
@@ -508,6 +509,10 @@ namespace SFT::Core::WebGpu {
         WGPUAdapter adapter_ = nullptr;
         WGPUDevice device_ = nullptr;
         WGPUQueue queue_ = nullptr;
+        /// Held around every call that goes to Dawn's queue (submit, write, work-done, present). The queue is one object that Vulkan drivers do not let two threads
+        /// into at once, and the renderer does reach it from several: a texture made on a worker thread is uploaded with a submit of its own. Only ever held for the one
+        /// call, never while taking another lock, so it cannot be part of a deadlock.
+        mutable std::mutex queue_mutex_;
         std::optional<WebGpuNativeAccessExtension> native_access_extension_;
 
         rhi::AdapterInfo adapter_info_{};

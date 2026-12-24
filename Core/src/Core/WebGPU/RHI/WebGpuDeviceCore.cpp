@@ -271,7 +271,12 @@ namespace SFT::Core::WebGpu {
             static_cast<WorkDone *>(user_data)->done = true;
         };
         info.userdata1 = &state;
-        (void)wait_for(wgpuQueueOnSubmittedWorkDone(queue_, info));
+        WGPUFuture work_done;
+        {
+            const std::lock_guard<std::mutex> queue_lock{queue_mutex_};
+            work_done = wgpuQueueOnSubmittedWorkDone(queue_, info);
+        }
+        (void)wait_for(work_done);
     }
 
 } // namespace SFT::Core::WebGpu

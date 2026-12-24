@@ -159,6 +159,7 @@ namespace SFT::Core::WebGpu {
 
     void WebGpuDevice::flush_push_constants_locked(PushConstantState &state) noexcept {
         if (state.ring != nullptr && state.dirty_begin < state.dirty_end && state.dirty_end <= state.shadow.size()) {
+            const std::lock_guard<std::mutex> queue_lock{queue_mutex_};
             wgpuQueueWriteBuffer(queue_, state.ring, state.dirty_begin, state.shadow.data() + state.dirty_begin,
                                  static_cast<usize>(state.dirty_end - state.dirty_begin));
         }
@@ -279,7 +280,10 @@ namespace SFT::Core::WebGpu {
         WGPUQueueWorkDoneCallbackInfo info{};
         info.mode = WGPUCallbackMode_WaitAnyOnly;
         info.callback = [](WGPUQueueWorkDoneStatus, WGPUStringView, void *, void *) {};
-        state->claims.push_back(wgpuQueueOnSubmittedWorkDone(queue_, info));
+        {
+            const std::lock_guard<std::mutex> queue_lock{queue_mutex_};
+            state->claims.push_back(wgpuQueueOnSubmittedWorkDone(queue_, info));
+        }
 
         // Sweep without blocking so a long-running process does not accumulate claims for work that
         // finished long ago.

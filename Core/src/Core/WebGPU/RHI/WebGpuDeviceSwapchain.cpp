@@ -130,7 +130,10 @@ namespace SFT::Core::WebGpu {
             WGPUCommandBuffer commands = wgpuCommandEncoderFinish(encoder, nullptr);
             wgpuCommandEncoderRelease(encoder);
             if (commands != nullptr) {
-                wgpuQueueSubmit(queue_, 1, &commands);
+                {
+                    const std::lock_guard<std::mutex> queue_lock{queue_mutex_};
+                    wgpuQueueSubmit(queue_, 1, &commands);
+                }
                 wgpuCommandBufferRelease(commands);
             }
         }
@@ -463,7 +466,10 @@ namespace SFT::Core::WebGpu {
         }
 
 #if !defined(STURDY_PLATFORM_WEB)
-        wgpuSurfacePresent(entry->surface);
+        {
+            const std::lock_guard<std::mutex> queue_lock{queue_mutex_};
+            wgpuSurfacePresent(entry->surface);
+        }
 #else
         // Emscripten's WebGPU port has no wgpuSurfacePresent implementation at all -- it aborts
         // unconditionally (see emdawnwebgpu's library_webgpu.js), because presentation on Web is

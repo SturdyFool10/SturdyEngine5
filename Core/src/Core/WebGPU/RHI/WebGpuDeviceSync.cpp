@@ -44,7 +44,10 @@ namespace SFT::Core::WebGpu {
             // The push-constant slices these command buffers read were composed on the CPU; they must be in the ring
             // before the queue runs them.
             flush_push_constants();
-            wgpuQueueSubmit(queue_, buffers.size(), buffers.data());
+            {
+                const std::lock_guard<std::mutex> queue_lock{queue_mutex_};
+                wgpuQueueSubmit(queue_, buffers.size(), buffers.data());
+            }
             // Whatever push-constant slices these command buffers named are now owned by this
             // submission and cannot be reused until it completes.
             mark_push_constants_submitted();
@@ -73,7 +76,10 @@ namespace SFT::Core::WebGpu {
                 WGPUQueueWorkDoneCallbackInfo info{};
                 info.mode = WGPUCallbackMode_WaitAnyOnly;
                 info.callback = [](WGPUQueueWorkDoneStatus, WGPUStringView, void *, void *) {};
-                state->pending_future = wgpuQueueOnSubmittedWorkDone(queue_, info);
+                {
+                    const std::lock_guard<std::mutex> queue_lock{queue_mutex_};
+                    state->pending_future = wgpuQueueOnSubmittedWorkDone(queue_, info);
+                }
                 state->has_pending = true;
                 state->signaled = false;
             }
