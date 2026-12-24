@@ -56,7 +56,7 @@ namespace SFT::Renderer {
             if (resource.shader_path == effect.shader_path && resource.module_name == effect.module_name &&
                 resource.fragment_entry_point == effect.fragment_entry_point && resource.color_format == color_format &&
                 resource.blend == effect.blend && resource.sampler_desc == effect.sampler) {
-                if (effect.push_constants.size() != resource.push_constant_size) {
+                if (!push_constant_payload_fits(effect.push_constants.size(), resource.push_constant_size)) {
                     return unexpected(custom_effect_error(
                         "Custom post-process push-constant payload size does not match the shader's reflected range."));
                 }
@@ -217,7 +217,7 @@ namespace SFT::Renderer {
                 "Custom post-process supports at most one push-constant range beginning at byte zero."));
         }
         resource.push_constant_size = push_ranges.empty() ? 0u : push_ranges.front().size;
-        if (effect.push_constants.size() != resource.push_constant_size) {
+        if (!push_constant_payload_fits(effect.push_constants.size(), resource.push_constant_size)) {
             cleanup();
             return unexpected(custom_effect_error(
                 "Custom post-process push-constant payload size does not match the shader's reflected range."));

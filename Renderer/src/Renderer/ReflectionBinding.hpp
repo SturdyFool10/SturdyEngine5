@@ -83,6 +83,19 @@ namespace SFT::Renderer {
     /// available, and therefore the one least likely to collide with a real binding.
     inline constexpr u32 emulated_push_constant_set = 3;
 
+    /// Whether a push-constant payload of `payload` bytes fits the range a shader reflected as `reflected` bytes.
+    ///
+    /// Equal sizes fit. So does a payload that is shorter by only the alignment padding at the end of the block: where push constants are emulated by a uniform buffer
+    /// (WGSL), the block is laid out std140, which rounds a struct's size up to a multiple of 16, so a struct of 24 bytes is reflected as 32. The tail is zero.
+    ///
+    /// @param payload Size of the bytes the effect supplies.
+    /// @param reflected Size of the range the shader reflected.
+    ///
+    /// @return Returns `true` when the payload can be sent for the range.
+    [[nodiscard]] constexpr bool push_constant_payload_fits(usize payload, u32 reflected) noexcept {
+        return payload == reflected || (payload < reflected && (payload + 15) / 16 * 16 == reflected);
+    }
+
     /// Performs the generate push constant ranges operation using the supplied arguments.
     ///
     /// @param reflection `reflection` value used by the operation.

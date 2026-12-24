@@ -53,7 +53,7 @@ namespace SFT::Renderer {
         for (const CustomComputeEffectResources &resource : *resources) {
             if (resource.shader_path == effect.shader_path && resource.module_name == effect.module_name &&
                 resource.compute_entry_point == effect.compute_entry_point) {
-                if (effect.push_constants.size() != resource.push_constant_size) {
+                if (!push_constant_payload_fits(effect.push_constants.size(), resource.push_constant_size)) {
                     return unexpected(custom_compute_error(
                         "Custom compute push-constant payload size does not match the shader's reflected range."));
                 }
@@ -189,7 +189,7 @@ namespace SFT::Renderer {
                 "Custom compute effects support at most one push-constant range beginning at byte zero."));
         }
         resource.push_constant_size = push_ranges.empty() ? 0u : push_ranges.front().size;
-        if (effect.push_constants.size() != resource.push_constant_size) {
+        if (!push_constant_payload_fits(effect.push_constants.size(), resource.push_constant_size)) {
             cleanup();
             return unexpected(custom_compute_error(
                 "Custom compute push-constant payload size does not match the shader's reflected range."));
