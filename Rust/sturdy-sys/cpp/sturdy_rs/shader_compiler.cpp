@@ -28,6 +28,11 @@ namespace sturdy_rs::shader_compiler {
             return rust::String::lossy(text);
         }
 
+        rust::String to_rust_string(const SFT::UString &text) {
+            const auto view = text.cpp_string_view();
+            return rust::String::lossy(view.data(), view.size());
+        }
+
         /// Combines a `ShaderError`'s message and (if present) its compiler diagnostics into one
         /// human-readable string for `ShaderCompileResult::error`.
         rust::String describe(const S::ShaderError &error) {

@@ -17,6 +17,10 @@ namespace sturdy_rs::device {
         namespace R = SFT::RHI;
 
         rust::String rs(const std::string &text) { return rust::String::lossy(text.data(), text.size()); }
+        rust::String rs(const SFT::UString &text) {
+            const auto view = text.cpp_string_view();
+            return rust::String::lossy(view.data(), view.size());
+        }
 
         DeviceBackend to_bridge(R::BackendType backend) noexcept {
             switch (backend) {

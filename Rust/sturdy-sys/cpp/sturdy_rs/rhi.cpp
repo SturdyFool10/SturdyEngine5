@@ -58,7 +58,8 @@ namespace sturdy_rs::rhi {
         void set_error(RhiStatus &status, const R::RhiError &error) {
             status.ok = false;
             status.code = map_error_code(error.code);
-            status.message = rust::String::lossy(error.message);
+            const auto message = error.message.cpp_string_view();
+            status.message = rust::String::lossy(message.data(), message.size());
         }
 
         template <class OurValue, class RhiValue>

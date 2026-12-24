@@ -21,6 +21,7 @@
 
 // Generated from src/window.rs.
 #include "sturdy_rs/window_bridge.h"
+#include "text_convert.hpp"
 
 namespace sturdy_rs::window {
     namespace {
@@ -35,7 +36,7 @@ namespace sturdy_rs::window {
             if (result) {
                 return WindowStatus{true, rust::String()};
             }
-            return WindowStatus{false, rust::String::lossy(result.error().message)};
+            return WindowStatus{false, sturdy_rs::lossy(result.error().message)};
         }
 
         template <class F>
@@ -119,7 +120,7 @@ namespace sturdy_rs::window {
         }
         auto value = w->opacity();
         if (!value) {
-            return WindowStatus{false, rust::String::lossy(value.error().message)};
+            return WindowStatus{false, sturdy_rs::lossy(value.error().message)};
         }
         out = *value;
         return WindowStatus{true, rust::String()};
@@ -475,7 +476,7 @@ namespace sturdy_rs::window {
         }
         auto profile = w->icc_profile();
         if (!profile) {
-            out.error = rust::String::lossy(profile.error().message);
+            out.error = sturdy_rs::lossy(profile.error().message);
             return out;
         }
         out.ok = true;
@@ -709,7 +710,7 @@ namespace sturdy_rs::window {
                 ticket->ready = true;
             });
             if (!started) {
-                error = rust::String::lossy(started.error().message);
+                error = sturdy_rs::lossy(started.error().message);
                 const std::lock_guard lock{g_dialog_mutex};
                 g_dialogs.erase(number);
                 return 0;
@@ -778,7 +779,7 @@ namespace sturdy_rs::window {
         rust::Vec<GamepadInfoBridge> out;
         const auto devices = G::list();
         if (!devices) {
-            error = rust::String::lossy(devices.error().message);
+            error = sturdy_rs::lossy(devices.error().message);
             return out;
         }
         for (const G::Info &d : *devices) {
@@ -943,7 +944,7 @@ namespace sturdy_rs::window {
         HapticOutcomeBridge out{};
         const auto outcome = W::Gamepads::play_haptic(id, static_cast<W::Gamepads::HapticMotor>(motor), amplitude, frequency_hz, duration_ms);
         if (!outcome) {
-            out.error = rust::String::lossy(outcome.error().message);
+            out.error = sturdy_rs::lossy(outcome.error().message);
             return out;
         }
         out.ok = true;
@@ -997,7 +998,7 @@ namespace sturdy_rs::window {
         const auto outcome = W::Gamepads::set_trigger_effect(id, side == 0 ? W::Gamepads::TriggerSide::Left : W::Gamepads::TriggerSide::Right,
                                                              to_trigger_effect(effect));
         if (!outcome) {
-            out.error = rust::String::lossy(outcome.error().message);
+            out.error = sturdy_rs::lossy(outcome.error().message);
             return out;
         }
         out.ok = true;
@@ -1041,7 +1042,7 @@ namespace sturdy_rs::window {
     rust::String gamepad_mapping(std::uint32_t id, rust::String &error) {
         const auto mapping = W::Gamepads::mapping(id);
         if (!mapping) {
-            error = rust::String::lossy(mapping.error().message);
+            error = sturdy_rs::lossy(mapping.error().message);
             return rust::String();
         }
         return rust::String::lossy(mapping->text);
@@ -1052,7 +1053,7 @@ namespace sturdy_rs::window {
     WindowStatus gamepad_add_mappings(rust::Str database, std::uint32_t &added) {
         const auto count = W::Gamepads::add_mappings(std::string{database.data(), database.size()});
         if (!count) {
-            return WindowStatus{false, rust::String::lossy(count.error().message)};
+            return WindowStatus{false, sturdy_rs::lossy(count.error().message)};
         }
         added = *count;
         return WindowStatus{true, rust::String()};
@@ -1208,7 +1209,7 @@ namespace sturdy_rs::window {
     WindowStatus desktop_screensaver_enabled(bool &out) {
         const auto value = W::Desktop::screensaver_enabled();
         if (!value) {
-            return WindowStatus{false, rust::String::lossy(value.error().message)};
+            return WindowStatus{false, sturdy_rs::lossy(value.error().message)};
         }
         out = *value;
         return WindowStatus{true, rust::String()};
@@ -1227,7 +1228,7 @@ namespace sturdy_rs::window {
         options.escape_button = escape_button;
         const auto pressed = W::Desktop::show_message_box(options);
         if (!pressed) {
-            return MessageBoxResult{false, rust::String::lossy(pressed.error().message), -1};
+            return MessageBoxResult{false, sturdy_rs::lossy(pressed.error().message), -1};
         }
         return MessageBoxResult{true, rust::String(), *pressed};
     }
@@ -1312,7 +1313,7 @@ namespace sturdy_rs::window {
         auto state = std::make_shared<TrayState>();
         auto created = W::Desktop::Tray::create(width, height, as_bytes(rgba), std::string(tooltip), build_tray(entries, state, -1));
         if (!created) {
-            return TrayResult{false, rust::String::lossy(created.error().message), 0};
+            return TrayResult{false, sturdy_rs::lossy(created.error().message), 0};
         }
         state->tray = std::move(*created);
         const std::lock_guard lock{g_tray_mutex};

@@ -628,7 +628,8 @@ namespace sturdy_rs::assets {
             }
             const std::span<const std::byte> bytes{reinterpret_cast<const std::byte *>(pixels.data()), pixels.size()};
             if (const auto updated = renderer->update_texture(*handle, bytes); !updated) {
-                return rust::String::lossy(updated.error().message);
+                const auto message = updated.error().message.cpp_string_view();
+                return rust::String::lossy(message.data(), message.size());
             }
             return rust::String();
         } catch (const std::exception &e) {
