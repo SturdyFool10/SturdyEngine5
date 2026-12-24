@@ -945,6 +945,12 @@ namespace SFT::Engine {
     namespace {
         constexpr u32 mouse_pointer_id = 1;
         constexpr u32 pen_pointer_base = 50;
+        /// A mouse button released within this many pixels of its press is a click.
+        constexpr f32 click_slop_px = 8.0f;
+        constexpr u64 pad_repeat_delay_ns = 400'000'000ULL;
+        constexpr u64 pad_repeat_interval_ns = 100'000'000ULL;
+        /// An axis must move more than this to count as changed.
+        constexpr f32 axis_change_epsilon = 0.0005f;
 
         InputTrust trust_of(const WindowManager::WindowEventSource &source, bool engine_made = false) noexcept {
             return source.synthetic || engine_made ? InputTrust::Synthetic : InputTrust::Hardware;
@@ -963,6 +969,547 @@ namespace SFT::Engine {
             if (magnitude <= deadzone) return 0.0f;
             return std::copysign((magnitude - deadzone) / (1.0f - deadzone), value);
         }
+
+        /// A mouse event the system made from a finger or pen has a real touch/pen event of its own: only the real mouse is a pointer here.
+        bool is_real_mouse(const WindowManager::WindowEventSource &source) noexcept {
+            return source.origin == WindowManager::EventOrigin::Hardware;
+        }
+
+        InputEventType gesture_event_type(GestureKind kind) noexcept {
+            switch (kind) {
+                case GestureKind::Tap: return InputEventType::GestureTap;
+                case GestureKind::LongPress: return InputEventType::GestureLongPress;
+                case GestureKind::PanBegin: return InputEventType::GesturePanBegin;
+                case GestureKind::Pan: return InputEventType::GesturePan;
+                case GestureKind::PanEnd: return InputEventType::GesturePanEnd;
+                case GestureKind::Swipe: return InputEventType::GestureSwipe;
+                case GestureKind::Pinch: return InputEventType::GesturePinch;
+                case GestureKind::Rotate: return InputEventType::GestureRotate;
+                case GestureKind::TwoFingerTap: return InputEventType::GestureTwoFingerTap;
+            }
+            return InputEventType::GestureTap;
+        }
+
+        /// Turns one tick's platform events into bus events. One method per source, so each kind of device can change independently;
+        /// the per-device state it keeps between ticks lives in `InputEvents::Impl::Bridge`.
+        class PlatformBridge {
+          public:
+            using Impl = InputEvents::Impl;
+
+            PlatformBridge(InputEvents &bus, Impl::Bridge &bridge, Engine &engine) : bus_(bus), bridge_(bridge), engine_(engine) {}
+
+            // ---- Keyboard and text ----
+
+            void keyboard(const KeyboardEvent &event) {
+                InputEvent out;
+                out.type = event.pressed() ? (event.repeat ? InputEventType::KeyRepeat : InputEventType::KeyDown) : InputEventType::KeyUp;
+                out.trust = trust_of(event.source);
+                out.timestamp_ns = event.timestamp_ns;
+                out.window = event.window;
+                out.device = {InputDeviceKind::Keyboard, event.source.device};
+                out.key = event.key_code;
+                out.scancode = event.scancode;
+                out.modifiers = event.modifiers;
+                out.repeat = event.repeat;
+                bridge_.modifiers = event.modifiers;
+                bus_.dispatch(std::move(out));
+            }
+
+            void text_editing(const TextEditingEvent &event) {
+                const usize length = strnlen(event.text.utf8, sizeof(event.text.utf8));
+                bool &composing = bridge_.composing[event.window];
+                InputEvent out;
+                out.window = event.window;
+                out.timestamp_ns = event.timestamp_ns;
+                out.device = {InputDeviceKind::Keyboard, 0};
+                out.text.assign(event.text.utf8, length);
+                out.composition_cursor = event.text.cursor;
+                out.composition_selection = event.text.selection_length;
+                if (length != 0 && !composing) {
+                    composing = true;
+                    InputEvent start = out;
+                    start.type = InputEventType::CompositionStart;
+                    bus_.dispatch(std::move(start));
+                }
+                if (length != 0) {
+                    out.type = InputEventType::CompositionUpdate;
+                    bus_.dispatch(std::move(out));
+                } else if (composing) {
+                    composing = false;
+                    out.type = InputEventType::CompositionEnd;
+                    out.cancelled = true;
+                    bus_.dispatch(std::move(out));
+                }
+            }
+
+            void text_input(const TextInputEvent &event) {
+                InputEvent out;
+                out.window = event.window;
+                out.trust = trust_of(event.source);
+                out.timestamp_ns = event.timestamp_ns;
+                out.device = {InputDeviceKind::Keyboard, event.source.device};
+                out.text.assign(event.text.utf8, strnlen(event.text.utf8, sizeof(event.text.utf8)));
+                // Committed text ends the composition that produced it.
+                if (bool &composing = bridge_.composing[event.window]; composing) {
+                    composing = false;
+                    InputEvent end = out;
+                    end.type = InputEventType::CompositionEnd;
+                    bus_.dispatch(std::move(end));
+                }
+                out.type = InputEventType::TextInput;
+                bus_.dispatch(std::move(out));
+            }
+
+            // ---- Mouse and pointer ----
+
+            void mouse_move(const MouseMoveEvent &event) {
+                const glm::vec2 position{event.mouse.x, event.mouse.y};
+                bridge_.last_mouse = position;
+                InputEvent move = mouse_base(InputEventType::MouseMove, event.window, event.source, event.timestamp_ns, position);
+                move.delta = {event.mouse.delta_x, event.mouse.delta_y};
+                InputEvent pointer_move = move;
+                pointer_move.type = InputEventType::PointerMove;
+                bus_.dispatch(std::move(move));
+                if (is_real_mouse(event.source)) bus_.dispatch(std::move(pointer_move));
+            }
+
+            void mouse_button(const MouseButtonEvent &event) {
+                const u32 bit = button_bit(event.mouse.button_code);
+                const glm::vec2 position = event.synthetic ? bridge_.last_mouse : glm::vec2{event.mouse.x, event.mouse.y};
+                const bool pressed = event.action == ButtonAction::Pressed;
+                if (pressed) bridge_.mouse_buttons |= bit; else bridge_.mouse_buttons &= ~bit;
+                InputEvent out = mouse_base(pressed ? InputEventType::MouseDown : InputEventType::MouseUp, event.window, event.source, event.timestamp_ns, position);
+                out.trust = trust_of(event.source, false);
+                out.button = event.mouse.button_code;
+                out.click_count = event.mouse.clicks;
+                out.cancelled = event.cancelled;
+                // An engine-made release (focus lost) is the hardware's loss, not the application's choice: it keeps Hardware trust.
+                InputEvent pointer = out;
+                pointer.type = pressed ? InputEventType::PointerDown : (event.cancelled ? InputEventType::PointerCancel : InputEventType::PointerUp);
+                pointer.derived = event.synthetic;
+                out.derived = event.synthetic;
+                const u32 press_key = static_cast<u32>(event.mouse.button_code);
+                if (pressed) bridge_.presses[press_key] = {position, event.mouse.clicks};
+                bus_.dispatch(out);
+                if (is_real_mouse(event.source)) bus_.dispatch(std::move(pointer));
+                if (!pressed && !event.cancelled) emit_click_if_released_in_place(out, press_key, position);
+                if (!pressed) bridge_.presses.erase(press_key);
+            }
+
+            void mouse_wheel(const MouseWheelEvent &event) {
+                InputEvent out = mouse_base(InputEventType::Wheel, event.window, event.source, event.timestamp_ns, {event.wheel.mouse_x, event.wheel.mouse_y});
+                out.wheel = {event.wheel.x, event.wheel.y};
+                bus_.dispatch(std::move(out));
+            }
+
+            // ---- Touch ----
+
+            void touch(const TouchEvent &event) {
+                using Kind = WindowManager::WindowEventKind;
+                const u32 id = finger_pointer(event.touch.finger);
+                InputEvent out;
+                out.window = event.window;
+                out.timestamp_ns = event.timestamp_ns;
+                out.device = {InputDeviceKind::Touch, static_cast<u32>(event.touch.device)};
+                out.pointer_id = id;
+                out.pointer_type = PointerType::Touch;
+                out.primary = bridge_.fingers.size() == 1 || id == std::ranges::min(bridge_.fingers | std::views::values);
+                // Touch positions arrive in window coordinates already (the window provider scales SDL's normalized ones).
+                out.position = {event.touch.x, event.touch.y};
+                out.delta = {event.touch.dx, event.touch.dy};
+                out.pressure = event.touch.pressure;
+                out.button = MouseButton::Left;
+                out.buttons = 1;
+                InputEvent pointer = out;
+                switch (event.kind) {
+                    case Kind::TouchDown: {
+                        out.type = InputEventType::TouchStart;
+                        pointer.type = InputEventType::PointerDown;
+                        InputEvent enter = pointer;
+                        enter.type = InputEventType::PointerEnter;
+                        bus_.dispatch(std::move(enter));
+                        break;
+                    }
+                    case Kind::TouchMotion: out.type = InputEventType::TouchMove; pointer.type = InputEventType::PointerMove; break;
+                    case Kind::TouchUp: out.type = InputEventType::TouchEnd; pointer.type = InputEventType::PointerUp; pointer.buttons = 0; break;
+                    default:
+                        out.type = InputEventType::TouchCancel;
+                        pointer.type = InputEventType::PointerCancel;
+                        pointer.buttons = 0;
+                        out.cancelled = pointer.cancelled = true;
+                        break;
+                }
+                const bool ends = event.kind == Kind::TouchUp || event.kind == Kind::TouchCanceled;
+                bus_.dispatch(std::move(out));
+                bus_.dispatch(pointer);
+                if (ends) {
+                    InputEvent leave = pointer;
+                    leave.type = InputEventType::PointerLeave;
+                    bus_.dispatch(std::move(leave));
+                    bridge_.fingers.erase(event.touch.finger);
+                }
+            }
+
+            // ---- Pen ----
+
+            void pen(const PenEvent &event) {
+                using Kind = WindowManager::WindowEventKind;
+                const u32 id = pen_pointer_base + event.pen.pen;
+                Impl::Bridge::PenTrack &track = bridge_.pens[id];
+                update_pen_track(track, event);
+                InputEvent out;
+                out.window = event.window;
+                out.timestamp_ns = event.timestamp_ns;
+                out.device = {InputDeviceKind::Pen, event.pen.pen};
+                out.pointer_id = id;
+                out.pointer_type = PointerType::Pen;
+                out.position = track.position;
+                out.pressure = track.pressure;
+                out.tilt = track.tilt;
+                out.twist = track.twist;
+                out.button = MouseButton::Left;
+                out.buttons = (track.down ? (track.eraser ? 32U : 1U) : 0U) | track.buttons;
+                switch (event.kind) {
+                    case Kind::PenProximityIn: out.type = InputEventType::PointerEnter; break;
+                    case Kind::PenProximityOut:
+                        if (track.down) {
+                            InputEvent cancel = out;
+                            cancel.type = InputEventType::PointerCancel;
+                            cancel.cancelled = true;
+                            cancel.buttons = 0;
+                            bus_.dispatch(std::move(cancel));
+                        }
+                        track.down = false;
+                        out.type = InputEventType::PointerLeave;
+                        out.buttons = 0;
+                        break;
+                    case Kind::PenDown: out.type = InputEventType::PointerDown; break;
+                    case Kind::PenUp: track.down = false; out.type = InputEventType::PointerUp; out.buttons = track.buttons; break;
+                    default: out.type = InputEventType::PointerMove; break;
+                }
+                bus_.dispatch(std::move(out));
+            }
+
+            // ---- Window state ----
+
+            void window_state(const WindowStateEvent &event) {
+                using Kind = WindowManager::WindowEventKind;
+                InputEvent out;
+                out.window = event.window;
+                out.timestamp_ns = event.timestamp_ns;
+                out.device = {InputDeviceKind::Mouse, 0};
+                out.pointer_id = mouse_pointer_id;
+                out.position = bridge_.last_mouse;
+                out.buttons = bridge_.mouse_buttons;
+                const auto send = [&](InputEventType type) {
+                    InputEvent copy = out;
+                    copy.type = type;
+                    bus_.dispatch(std::move(copy));
+                };
+                switch (event.kind) {
+                    case Kind::MouseEntered:
+                        send(InputEventType::MouseEnter); send(InputEventType::MouseOver);
+                        send(InputEventType::PointerEnter); send(InputEventType::PointerOver);
+                        break;
+                    case Kind::MouseLeft:
+                        send(InputEventType::PointerOut); send(InputEventType::PointerLeave);
+                        send(InputEventType::MouseOut); send(InputEventType::MouseLeave);
+                        break;
+                    case Kind::FocusGained: send(InputEventType::WindowFocusGained); send(InputEventType::FocusIn); break;
+                    case Kind::FocusLost:
+                        end_window_holds(event.window);
+                        send(InputEventType::FocusOut);
+                        send(InputEventType::WindowFocusLost);
+                        break;
+                    case Kind::Minimized:
+                    case Kind::Hidden:
+                    case Kind::CloseRequested:
+                        // The bus ends what the window held on these (the release would go elsewhere); the mouse's engine-made
+                        // releases already arrived through the mouse path.
+                        end_window_holds(event.window);
+                        send(event.kind == Kind::Minimized ? InputEventType::WindowMinimized
+                             : event.kind == Kind::Hidden  ? InputEventType::WindowHidden
+                                                           : InputEventType::WindowCloseRequested);
+                        break;
+                    case Kind::Restored: send(InputEventType::WindowRestored); break;
+                    case Kind::Maximized: send(InputEventType::WindowMaximized); break;
+                    case Kind::Shown: send(InputEventType::WindowShown); break;
+                    case Kind::Resized:
+                    case Kind::FramebufferResized:
+                        out.window_size = {event.resize.current};
+                        send(InputEventType::WindowResized);
+                        break;
+                    case Kind::Moved: out.position = {event.position}; send(InputEventType::WindowMoved); break;
+                    case Kind::ContentScaleChanged:
+                    case Kind::DisplayChanged: send(InputEventType::WindowScaleChanged); break;
+                    case Kind::EnteredFullscreen: out.value = 1.0f; send(InputEventType::WindowFullscreenChanged); break;
+                    case Kind::LeftFullscreen: out.value = 0.0f; send(InputEventType::WindowFullscreenChanged); break;
+                    case Kind::MouseLocked: out.value = 1.0f; send(InputEventType::PointerLockChanged); break;
+                    case Kind::MouseUnlocked: out.value = 0.0f; send(InputEventType::PointerLockChanged); break;
+                    case Kind::ClipboardUpdated: send(InputEventType::ClipboardChanged); break;
+                    default: break;
+                }
+            }
+
+            // ---- Drag and drop (the engine pairs each dropped item with its path or text; see `Engine::queue_drop_event`) ----
+
+            void drops() {
+                for (const Engine::DropEvent &drop : engine_.take_bus_drops()) {
+                    InputEvent out;
+                    out.window = drop.window;
+                    out.device = {InputDeviceKind::Mouse, 0};
+                    out.position = {drop.position};
+                    out.text = drop.data;
+                    switch (drop.kind) {
+                        case Engine::DropEvent::Kind::Begin: out.type = InputEventType::DragEnter; break;
+                        case Engine::DropEvent::Kind::Hover: out.type = InputEventType::DragOver; break;
+                        case Engine::DropEvent::Kind::File: out.type = InputEventType::Drop; out.custom_kind = 1; break;
+                        case Engine::DropEvent::Kind::Text: out.type = InputEventType::Drop; out.custom_kind = 2; break;
+                        case Engine::DropEvent::Kind::Complete: out.type = InputEventType::DragLeave; break;
+                    }
+                    bus_.dispatch(std::move(out));
+                }
+            }
+
+            // ---- Gestures (recognized from the fingers by InputState) ----
+
+            void gestures() {
+                for (const Gesture &gesture : engine_.input_state().gestures()) {
+                    InputEvent out;
+                    out.type = gesture_event_type(gesture.kind);
+                    out.device = {InputDeviceKind::Touch, 0};
+                    out.pointer_type = PointerType::Touch;
+                    out.position = {gesture.x, gesture.y};
+                    out.delta = {gesture.dx, gesture.dy};
+                    out.velocity = {gesture.vx, gesture.vy};
+                    out.scale = gesture.scale;
+                    out.scale_delta = gesture.scale_delta;
+                    out.rotation = gesture.rotation;
+                    out.rotation_delta = gesture.rotation_delta;
+                    out.taps = gesture.taps;
+                    out.fingers = gesture.fingers;
+                    bus_.dispatch(std::move(out));
+                }
+            }
+
+            // ---- Controllers ----
+
+            void controllers() {
+                const InputState &input_state = engine_.input_state();
+                now_ = steady_now_ns();
+                controller_connections(input_state);
+                for (const InputState::GamepadFrame &frame : input_state.gamepads()) mapped_gamepad(frame);
+                // Joysticks with no gamepad mapping (flight sticks, wheels, pedals): read as the hardware gives them.
+                for (auto &[id, track] : bridge_.pads) {
+                    if (!track.mapped) raw_joystick(id, track);
+                }
+            }
+
+          private:
+            using PadTrack = Impl::Bridge::PadTrack;
+
+            [[nodiscard]] InputEvent mouse_base(InputEventType type, WindowManager::WindowId window, const WindowManager::WindowEventSource &source,
+                                                u64 timestamp, glm::vec2 position) const {
+                InputEvent out;
+                out.type = type;
+                out.trust = trust_of(source);
+                out.timestamp_ns = timestamp;
+                out.window = window;
+                out.device = mouse_device(source);
+                out.pointer_id = mouse_pointer_id;
+                out.pointer_type = source.origin == WindowManager::EventOrigin::Touch  ? PointerType::Touch
+                                   : source.origin == WindowManager::EventOrigin::Pen ? PointerType::Pen
+                                                                                       : PointerType::Mouse;
+                out.position = position;
+                out.buttons = bridge_.mouse_buttons;
+                return out;
+            }
+
+            /// A release near where its press happened is a click (and a double click, and for the right button a context menu).
+            void emit_click_if_released_in_place(const InputEvent &release, u32 press_key, glm::vec2 position) {
+                const auto press = bridge_.presses.find(press_key);
+                if (press == bridge_.presses.end()) return;
+                const glm::vec2 offset = position - press->second.position;
+                if (glm::dot(offset, offset) > click_slop_px * click_slop_px) return;
+                InputEvent click = release;
+                click.type = InputEventType::MouseClick;
+                click.click_count = press->second.clicks;
+                bus_.dispatch(click);
+                if (press->second.clicks == 2) {
+                    click.type = InputEventType::MouseDoubleClick;
+                    bus_.dispatch(click);
+                }
+                if (release.button == MouseButton::Right) {
+                    click.type = InputEventType::ContextMenu;
+                    bus_.dispatch(std::move(click));
+                }
+            }
+
+            /// The pointer id of a finger, assigning the next one the first time it is seen.
+            [[nodiscard]] u32 finger_pointer(u64 finger) {
+                if (const auto found = bridge_.fingers.find(finger); found != bridge_.fingers.end()) return found->second;
+                const u32 id = bridge_.next_finger_pointer++;
+                bridge_.fingers[finger] = id;
+                return id;
+            }
+
+            static void update_pen_track(Impl::Bridge::PenTrack &track, const PenEvent &event) {
+                using Kind = WindowManager::WindowEventKind;
+                using WindowManager::PenAxis;
+                if (event.kind != Kind::PenAxis && event.kind != Kind::PenButtonDown && event.kind != Kind::PenButtonUp) {
+                    track.position = {event.pen.x, event.pen.y};
+                }
+                if (event.kind == Kind::PenAxis) {
+                    switch (event.pen.axis) {
+                        case PenAxis::Pressure: track.pressure = event.pen.value; break;
+                        case PenAxis::XTilt: track.tilt.x = event.pen.value; break;
+                        case PenAxis::YTilt: track.tilt.y = event.pen.value; break;
+                        case PenAxis::Rotation: track.twist = event.pen.value; break;
+                        default: break;
+                    }
+                }
+                if (event.kind == Kind::PenButtonDown && event.pen.button >= 1 && event.pen.button < 6) track.buttons |= 1U << event.pen.button;
+                if (event.kind == Kind::PenButtonUp && event.pen.button >= 1 && event.pen.button < 6) track.buttons &= ~(1U << event.pen.button);
+                if (event.kind == Kind::PenDown) {
+                    track.down = true;
+                    track.eraser = event.pen.eraser;
+                }
+            }
+
+            /// What a window held ends with it: mouse buttons and any composition in progress.
+            void end_window_holds(WindowManager::WindowId window) {
+                bridge_.mouse_buttons = 0;
+                bridge_.composing[window] = false;
+            }
+
+            // ---- controller helpers ----
+
+            void emit_button(u32 id, InputDeviceKind kind, InputEventType type, u32 control, f32 value) {
+                InputEvent out;
+                out.type = type;
+                out.device = {kind, id};
+                out.control = control;
+                out.value = out.raw_value = value;
+                out.timestamp_ns = now_;
+                bus_.dispatch(std::move(out));
+            }
+
+            void emit_axis(u32 id, InputDeviceKind kind, u32 control, f32 raw, f32 value) {
+                InputEvent out;
+                out.type = InputEventType::ControllerAxis;
+                out.device = {kind, id};
+                out.control = control;
+                out.raw_value = raw;
+                out.value = value;
+                out.timestamp_ns = now_;
+                bus_.dispatch(std::move(out));
+            }
+
+            /// A held button reports Held every tick and Repeat on the repeat schedule; a fresh press only starts the clock.
+            void tick_held(PadTrack &track, u32 id, InputDeviceKind kind, u32 control, bool just_pressed) {
+                if (just_pressed) {
+                    track.held_since_ns[control] = now_;
+                    track.last_repeat_ns[control] = now_;
+                    return;
+                }
+                emit_button(id, kind, InputEventType::ControllerButtonHeld, control, 1.0f);
+                const u64 since = track.held_since_ns[control];
+                u64 &last = track.last_repeat_ns[control];
+                if (now_ - since >= pad_repeat_delay_ns && now_ - last >= pad_repeat_interval_ns) {
+                    last = now_;
+                    emit_button(id, kind, InputEventType::ControllerButtonRepeat, control, 1.0f);
+                }
+            }
+
+            static void forget_held(PadTrack &track, u32 button) {
+                track.held_since_ns.erase(button);
+                track.last_repeat_ns.erase(button);
+            }
+
+            /// Emits an axis event when `value` differs from what was last reported for the axis.
+            void report_axis_change(PadTrack &track, u32 id, InputDeviceKind kind, u32 axis, f32 raw, f32 value) {
+                const auto previous = track.axes.find(axis);
+                if (previous == track.axes.end() ? value == 0.0f : std::abs(previous->second - value) <= axis_change_epsilon) return;
+                track.axes[axis] = value;
+                emit_axis(id, kind, axis, raw, value);
+            }
+
+            void controller_connections(const InputState &input_state) {
+                for (const WindowManager::Gamepads::Event &event : input_state.gamepad_events()) {
+                    InputEvent out;
+                    out.device = {InputDeviceKind::Gamepad, event.id};
+                    if (event.kind == WindowManager::Gamepads::EventKind::Connected) {
+                        PadTrack &track = bridge_.pads[event.id];
+                        track = {};
+                        track.mapped = input_state.gamepad(event.id) != nullptr || WindowManager::Gamepads::state(event.id).has_value();
+                        if (!track.mapped) out.device.kind = InputDeviceKind::Joystick;
+                        out.type = InputEventType::ControllerConnected;
+                    } else {
+                        if (const auto found = bridge_.pads.find(event.id); found != bridge_.pads.end()) {
+                            if (!found->second.mapped) out.device.kind = InputDeviceKind::Joystick;
+                            bridge_.pads.erase(found);
+                        }
+                        out.type = InputEventType::ControllerDisconnected;
+                    }
+                    bus_.dispatch(std::move(out));
+                }
+            }
+
+            void mapped_gamepad(const InputState::GamepadFrame &frame) {
+                PadTrack &track = bridge_.pads[frame.id];
+                track.mapped = true;
+                constexpr InputDeviceKind kind = InputDeviceKind::Gamepad;
+                for (u32 button = 0; button < 32; ++button) {
+                    const u32 bit = 1U << button;
+                    if ((frame.pressed_this_tick & bit) != 0) {
+                        emit_button(frame.id, kind, InputEventType::ControllerButtonDown, button, 1.0f);
+                        tick_held(track, frame.id, kind, button, true);
+                    }
+                    if ((frame.released_this_tick & bit) != 0) {
+                        emit_button(frame.id, kind, InputEventType::ControllerButtonUp, button, 0.0f);
+                        forget_held(track, button);
+                    } else if ((frame.state.buttons & bit) != 0 && (frame.pressed_this_tick & bit) == 0) {
+                        tick_held(track, frame.id, kind, button, false);
+                    }
+                }
+                track.buttons = frame.state.buttons;
+                for (u32 axis = 0; axis < frame.state.axes.size(); ++axis) {
+                    const f32 raw = frame.state.axes[axis];
+                    const f32 value = axis < 4 ? apply_deadzone(raw, bridge_.stick_deadzone) : raw;
+                    report_axis_change(track, frame.id, kind, axis, raw, value);
+                }
+            }
+
+            void raw_joystick(u32 id, PadTrack &track) {
+                const auto raw = WindowManager::Gamepads::raw_state(id);
+                if (!raw) return;
+                constexpr InputDeviceKind kind = InputDeviceKind::Joystick;
+                track.raw_buttons.resize(raw->buttons.size(), 0);
+                for (u32 button = 0; button < raw->buttons.size(); ++button) {
+                    const bool down = raw->buttons[button] != 0;
+                    const bool was = track.raw_buttons[button] != 0;
+                    if (down && !was) {
+                        emit_button(id, kind, InputEventType::ControllerButtonDown, button, 1.0f);
+                        tick_held(track, id, kind, button, true);
+                    } else if (!down && was) {
+                        emit_button(id, kind, InputEventType::ControllerButtonUp, button, 0.0f);
+                        forget_held(track, button);
+                    } else if (down) {
+                        tick_held(track, id, kind, button, false);
+                    }
+                    track.raw_buttons[button] = down ? 1 : 0;
+                }
+                for (u32 axis = 0; axis < raw->axes.size(); ++axis) {
+                    report_axis_change(track, id, kind, axis, raw->axes[axis], apply_deadzone(raw->axes[axis], bridge_.stick_deadzone));
+                }
+            }
+
+            InputEvents &bus_;
+            Impl::Bridge &bridge_;
+            Engine &engine_;
+            /// The tick's timestamp for controller events.
+            u64 now_ = 0;
+        };
     } // namespace
 
     void InputEvents::attach(Engine &engine) {
@@ -978,466 +1525,20 @@ namespace SFT::Engine {
                                     Ecs::EventReader<MouseWheelEvent> mouse_wheel, Ecs::EventReader<TouchEvent> touch, Ecs::EventReader<PenEvent> pen,
                                     Ecs::EventReader<WindowStateEvent> window_state) noexcept {
                 try {
-                    Impl::Bridge &bridge = impl->bridge;
                     bus->begin_frame();
-
-                    // ---- Keyboard ----
-                    for (const KeyboardEvent &event : keyboard.read()) {
-                        InputEvent out;
-                        out.type = event.pressed() ? (event.repeat ? InputEventType::KeyRepeat : InputEventType::KeyDown) : InputEventType::KeyUp;
-                        out.trust = trust_of(event.source);
-                        out.timestamp_ns = event.timestamp_ns;
-                        out.window = event.window;
-                        out.device = {InputDeviceKind::Keyboard, event.source.device};
-                        out.key = event.key_code;
-                        out.scancode = event.scancode;
-                        out.modifiers = event.modifiers;
-                        out.repeat = event.repeat;
-                        bridge.modifiers = event.modifiers;
-                        bus->dispatch(std::move(out));
-                    }
-                    // ---- Text and composition ----
-                    for (const TextEditingEvent &event : editing.read()) {
-                        const usize length = strnlen(event.text.utf8, sizeof(event.text.utf8));
-                        bool &composing = bridge.composing[event.window];
-                        InputEvent out;
-                        out.window = event.window;
-                        out.timestamp_ns = event.timestamp_ns;
-                        out.device = {InputDeviceKind::Keyboard, 0};
-                        out.text.assign(event.text.utf8, length);
-                        out.composition_cursor = event.text.cursor;
-                        out.composition_selection = event.text.selection_length;
-                        if (length != 0 && !composing) {
-                            composing = true;
-                            InputEvent start = out;
-                            start.type = InputEventType::CompositionStart;
-                            bus->dispatch(std::move(start));
-                        }
-                        if (length != 0) {
-                            out.type = InputEventType::CompositionUpdate;
-                            bus->dispatch(std::move(out));
-                        } else if (composing) {
-                            composing = false;
-                            out.type = InputEventType::CompositionEnd;
-                            out.cancelled = true;
-                            bus->dispatch(std::move(out));
-                        }
-                    }
-                    for (const TextInputEvent &event : text.read()) {
-                        InputEvent out;
-                        out.window = event.window;
-                        out.trust = trust_of(event.source);
-                        out.timestamp_ns = event.timestamp_ns;
-                        out.device = {InputDeviceKind::Keyboard, event.source.device};
-                        out.text.assign(event.text.utf8, strnlen(event.text.utf8, sizeof(event.text.utf8)));
-                        // Committed text ends the composition that produced it.
-                        if (bool &composing = bridge.composing[event.window]; composing) {
-                            composing = false;
-                            InputEvent end = out;
-                            end.type = InputEventType::CompositionEnd;
-                            bus->dispatch(std::move(end));
-                        }
-                        out.type = InputEventType::TextInput;
-                        bus->dispatch(std::move(out));
-                    }
-
-                    // ---- Mouse and pointer ----
-                    const auto mouse_base = [&](InputEventType type, WindowManager::WindowId window, const WindowManager::WindowEventSource &source,
-                                                u64 timestamp, glm::vec2 position) {
-                        InputEvent out;
-                        out.type = type;
-                        out.trust = trust_of(source);
-                        out.timestamp_ns = timestamp;
-                        out.window = window;
-                        out.device = mouse_device(source);
-                        out.pointer_id = mouse_pointer_id;
-                        out.pointer_type = source.origin == WindowManager::EventOrigin::Touch  ? PointerType::Touch
-                                           : source.origin == WindowManager::EventOrigin::Pen ? PointerType::Pen
-                                                                                               : PointerType::Mouse;
-                        out.position = position;
-                        out.buttons = bridge.mouse_buttons;
-                        return out;
-                    };
-                    // A mouse event the system made from a finger or pen has a real touch/pen event of its own: only the real mouse is a pointer here.
-                    const auto is_real_mouse = [](const WindowManager::WindowEventSource &source) { return source.origin == WindowManager::EventOrigin::Hardware; };
-
-                    for (const MouseMoveEvent &event : mouse_move.read()) {
-                        const glm::vec2 position{event.mouse.x, event.mouse.y};
-                        bridge.last_mouse = position;
-                        InputEvent move = mouse_base(InputEventType::MouseMove, event.window, event.source, event.timestamp_ns, position);
-                        move.delta = {event.mouse.delta_x, event.mouse.delta_y};
-                        InputEvent pointer_move = move;
-                        pointer_move.type = InputEventType::PointerMove;
-                        bus->dispatch(std::move(move));
-                        if (is_real_mouse(event.source)) bus->dispatch(std::move(pointer_move));
-                    }
-                    for (const MouseButtonEvent &event : mouse_button.read()) {
-                        const u32 bit = button_bit(event.mouse.button_code);
-                        const glm::vec2 position = event.synthetic ? bridge.last_mouse : glm::vec2{event.mouse.x, event.mouse.y};
-                        const bool pressed = event.action == ButtonAction::Pressed;
-                        if (pressed) bridge.mouse_buttons |= bit; else bridge.mouse_buttons &= ~bit;
-                        InputEvent out = mouse_base(pressed ? InputEventType::MouseDown : InputEventType::MouseUp, event.window, event.source, event.timestamp_ns, position);
-                        out.trust = trust_of(event.source, false);
-                        out.button = event.mouse.button_code;
-                        out.click_count = event.mouse.clicks;
-                        out.cancelled = event.cancelled;
-                        // An engine-made release (focus lost) is the hardware's loss, not the application's choice: it keeps Hardware trust.
-                        const bool real = is_real_mouse(event.source);
-                        InputEvent pointer = out;
-                        pointer.type = pressed ? InputEventType::PointerDown : (event.cancelled ? InputEventType::PointerCancel : InputEventType::PointerUp);
-                        pointer.derived = event.synthetic;
-                        out.derived = event.synthetic;
-                        const u32 press_key = static_cast<u32>(event.mouse.button_code);
-                        if (pressed) bridge.presses[press_key] = {position, event.mouse.clicks};
-                        bus->dispatch(out);
-                        if (real) bus->dispatch(std::move(pointer));
-                        if (!pressed && !event.cancelled) {
-                            const auto press = bridge.presses.find(press_key);
-                            if (press != bridge.presses.end()) {
-                                const glm::vec2 offset = position - press->second.position;
-                                if (glm::dot(offset, offset) <= 8.0f * 8.0f) {
-                                    InputEvent click = out;
-                                    click.type = InputEventType::MouseClick;
-                                    click.click_count = press->second.clicks;
-                                    bus->dispatch(click);
-                                    if (press->second.clicks == 2) {
-                                        click.type = InputEventType::MouseDoubleClick;
-                                        bus->dispatch(click);
-                                    }
-                                    if (event.mouse.button_code == MouseButton::Right) {
-                                        click.type = InputEventType::ContextMenu;
-                                        bus->dispatch(std::move(click));
-                                    }
-                                }
-                            }
-                        }
-                        if (!pressed) bridge.presses.erase(press_key);
-                    }
-                    for (const MouseWheelEvent &event : mouse_wheel.read()) {
-                        InputEvent out = mouse_base(InputEventType::Wheel, event.window, event.source, event.timestamp_ns, {event.wheel.mouse_x, event.wheel.mouse_y});
-                        out.wheel = {event.wheel.x, event.wheel.y};
-                        bus->dispatch(std::move(out));
-                    }
-
-                    // ---- Touch ----
-                    for (const TouchEvent &event : touch.read()) {
-                        // Touch positions arrive in window coordinates already (the window provider scales SDL's normalized ones).
-                        const glm::vec2 position{event.touch.x, event.touch.y};
-                        const glm::vec2 delta{event.touch.dx, event.touch.dy};
-                        u32 id;
-                        if (const auto found = bridge.fingers.find(event.touch.finger); found != bridge.fingers.end()) {
-                            id = found->second;
-                        } else {
-                            id = bridge.next_finger_pointer++;
-                            bridge.fingers[event.touch.finger] = id;
-                        }
-                        const bool first = bridge.fingers.size() == 1 || id == std::ranges::min(bridge.fingers | std::views::values);
-                        InputEvent out;
-                        out.window = event.window;
-                        out.timestamp_ns = event.timestamp_ns;
-                        out.device = {InputDeviceKind::Touch, static_cast<u32>(event.touch.device)};
-                        out.pointer_id = id;
-                        out.pointer_type = PointerType::Touch;
-                        out.primary = first;
-                        out.position = position;
-                        out.delta = delta;
-                        out.pressure = event.touch.pressure;
-                        out.button = MouseButton::Left;
-                        out.buttons = 1;
-                        InputEvent pointer = out;
-                        using Kind = WindowManager::WindowEventKind;
-                        switch (event.kind) {
-                            case Kind::TouchDown:
-                                out.type = InputEventType::TouchStart;
-                                pointer.type = InputEventType::PointerDown;
-                                { InputEvent enter = pointer; enter.type = InputEventType::PointerEnter; bus->dispatch(std::move(enter)); }
-                                break;
-                            case Kind::TouchMotion: out.type = InputEventType::TouchMove; pointer.type = InputEventType::PointerMove; break;
-                            case Kind::TouchUp: out.type = InputEventType::TouchEnd; pointer.type = InputEventType::PointerUp; pointer.buttons = 0; break;
-                            default:
-                                out.type = InputEventType::TouchCancel;
-                                pointer.type = InputEventType::PointerCancel;
-                                pointer.buttons = 0;
-                                out.cancelled = pointer.cancelled = true;
-                                break;
-                        }
-                        const bool ends = event.kind == Kind::TouchUp || event.kind == Kind::TouchCanceled;
-                        bus->dispatch(std::move(out));
-                        bus->dispatch(pointer);
-                        if (ends) {
-                            InputEvent leave = pointer;
-                            leave.type = InputEventType::PointerLeave;
-                            bus->dispatch(std::move(leave));
-                            bridge.fingers.erase(event.touch.finger);
-                        }
-                    }
-
-                    // ---- Pen ----
-                    for (const PenEvent &event : pen.read()) {
-                        const u32 id = pen_pointer_base + event.pen.pen;
-                        Impl::Bridge::PenTrack &track = bridge.pens[id];
-                        using Kind = WindowManager::WindowEventKind;
-                        using WindowManager::PenAxis;
-                        if (event.kind != Kind::PenAxis && event.kind != Kind::PenButtonDown && event.kind != Kind::PenButtonUp) {
-                            track.position = {event.pen.x, event.pen.y};
-                        }
-                        if (event.kind == Kind::PenAxis) {
-                            switch (event.pen.axis) {
-                                case PenAxis::Pressure: track.pressure = event.pen.value; break;
-                                case PenAxis::XTilt: track.tilt.x = event.pen.value; break;
-                                case PenAxis::YTilt: track.tilt.y = event.pen.value; break;
-                                case PenAxis::Rotation: track.twist = event.pen.value; break;
-                                default: break;
-                            }
-                        }
-                        if (event.kind == Kind::PenButtonDown && event.pen.button >= 1 && event.pen.button < 6) track.buttons |= 1U << event.pen.button;
-                        if (event.kind == Kind::PenButtonUp && event.pen.button >= 1 && event.pen.button < 6) track.buttons &= ~(1U << event.pen.button);
-                        if (event.kind == Kind::PenDown) { track.down = true; track.eraser = event.pen.eraser; }
-                        InputEvent out;
-                        out.window = event.window;
-                        out.timestamp_ns = event.timestamp_ns;
-                        out.device = {InputDeviceKind::Pen, event.pen.pen};
-                        out.pointer_id = id;
-                        out.pointer_type = PointerType::Pen;
-                        out.position = track.position;
-                        out.pressure = track.pressure;
-                        out.tilt = track.tilt;
-                        out.twist = track.twist;
-                        out.button = MouseButton::Left;
-                        out.buttons = (track.down ? (track.eraser ? 32U : 1U) : 0U) | track.buttons;
-                        switch (event.kind) {
-                            case Kind::PenProximityIn: out.type = InputEventType::PointerEnter; break;
-                            case Kind::PenProximityOut:
-                                if (track.down) { InputEvent cancel = out; cancel.type = InputEventType::PointerCancel; cancel.cancelled = true; cancel.buttons = 0; bus->dispatch(std::move(cancel)); }
-                                track.down = false;
-                                out.type = InputEventType::PointerLeave;
-                                out.buttons = 0;
-                                break;
-                            case Kind::PenDown: out.type = InputEventType::PointerDown; break;
-                            case Kind::PenUp: track.down = false; out.type = InputEventType::PointerUp; out.buttons = track.buttons; break;
-                            default: out.type = InputEventType::PointerMove; break;
-                        }
-                        bus->dispatch(std::move(out));
-                    }
-
-                    // ---- Window state ----
-                    for (const WindowStateEvent &event : window_state.read()) {
-                        using Kind = WindowManager::WindowEventKind;
-                        InputEvent out;
-                        out.window = event.window;
-                        out.timestamp_ns = event.timestamp_ns;
-                        out.device = {InputDeviceKind::Mouse, 0};
-                        out.pointer_id = mouse_pointer_id;
-                        out.position = bridge.last_mouse;
-                        out.buttons = bridge.mouse_buttons;
-                        const auto send = [&](InputEventType type) { InputEvent copy = out; copy.type = type; bus->dispatch(std::move(copy)); };
-                        switch (event.kind) {
-                            case Kind::MouseEntered:
-                                send(InputEventType::MouseEnter); send(InputEventType::MouseOver);
-                                send(InputEventType::PointerEnter); send(InputEventType::PointerOver);
-                                break;
-                            case Kind::MouseLeft:
-                                send(InputEventType::PointerOut); send(InputEventType::PointerLeave);
-                                send(InputEventType::MouseOut); send(InputEventType::MouseLeave);
-                                break;
-                            case Kind::FocusGained: send(InputEventType::WindowFocusGained); send(InputEventType::FocusIn); break;
-                            case Kind::FocusLost:
-                                bridge.mouse_buttons = 0;
-                                bridge.composing[event.window] = false;
-                                send(InputEventType::FocusOut);
-                                send(InputEventType::WindowFocusLost);
-                                break;
-                            case Kind::Minimized:
-                            case Kind::Hidden:
-                            case Kind::CloseRequested:
-                                // The bus ends what the window held on these (the release would go elsewhere); the mouse's engine-made
-                                // releases already arrived through the mouse path.
-                                bridge.mouse_buttons = 0;
-                                bridge.composing[event.window] = false;
-                                send(event.kind == Kind::Minimized ? InputEventType::WindowMinimized
-                                     : event.kind == Kind::Hidden  ? InputEventType::WindowHidden
-                                                                   : InputEventType::WindowCloseRequested);
-                                break;
-                            case Kind::Restored: send(InputEventType::WindowRestored); break;
-                            case Kind::Maximized: send(InputEventType::WindowMaximized); break;
-                            case Kind::Shown: send(InputEventType::WindowShown); break;
-                            case Kind::Resized:
-                            case Kind::FramebufferResized:
-                                out.window_size = {event.resize.current};
-                                send(InputEventType::WindowResized);
-                                break;
-                            case Kind::Moved: out.position = {event.position}; send(InputEventType::WindowMoved); break;
-                            case Kind::ContentScaleChanged:
-                            case Kind::DisplayChanged: send(InputEventType::WindowScaleChanged); break;
-                            case Kind::EnteredFullscreen: out.value = 1.0f; send(InputEventType::WindowFullscreenChanged); break;
-                            case Kind::LeftFullscreen: out.value = 0.0f; send(InputEventType::WindowFullscreenChanged); break;
-                            case Kind::MouseLocked: out.value = 1.0f; send(InputEventType::PointerLockChanged); break;
-                            case Kind::MouseUnlocked: out.value = 0.0f; send(InputEventType::PointerLockChanged); break;
-                            case Kind::ClipboardUpdated: send(InputEventType::ClipboardChanged); break;
-                            default: break;
-                        }
-                    }
-
-                    // ---- Drag and drop (the engine pairs each dropped item with its path or text; see `Engine::queue_drop_event`) ----
-                    for (const Engine::DropEvent &drop : engine_ptr->take_bus_drops()) {
-                        InputEvent out;
-                        out.window = drop.window;
-                        out.device = {InputDeviceKind::Mouse, 0};
-                        out.position = {drop.position};
-                        out.text = drop.data;
-                        switch (drop.kind) {
-                            case Engine::DropEvent::Kind::Begin: out.type = InputEventType::DragEnter; break;
-                            case Engine::DropEvent::Kind::Hover: out.type = InputEventType::DragOver; break;
-                            case Engine::DropEvent::Kind::File: out.type = InputEventType::Drop; out.custom_kind = 1; break;
-                            case Engine::DropEvent::Kind::Text: out.type = InputEventType::Drop; out.custom_kind = 2; break;
-                            case Engine::DropEvent::Kind::Complete: out.type = InputEventType::DragLeave; break;
-                        }
-                        bus->dispatch(std::move(out));
-                    }
-
-                    // ---- Gestures (recognized from the fingers by InputState) ----
-                    for (const Gesture &gesture : engine_ptr->input_state().gestures()) {
-                        InputEvent out;
-                        out.device = {InputDeviceKind::Touch, 0};
-                        out.pointer_type = PointerType::Touch;
-                        out.position = {gesture.x, gesture.y};
-                        out.delta = {gesture.dx, gesture.dy};
-                        out.velocity = {gesture.vx, gesture.vy};
-                        out.scale = gesture.scale;
-                        out.scale_delta = gesture.scale_delta;
-                        out.rotation = gesture.rotation;
-                        out.rotation_delta = gesture.rotation_delta;
-                        out.taps = gesture.taps;
-                        out.fingers = gesture.fingers;
-                        switch (gesture.kind) {
-                            case GestureKind::Tap: out.type = InputEventType::GestureTap; break;
-                            case GestureKind::LongPress: out.type = InputEventType::GestureLongPress; break;
-                            case GestureKind::PanBegin: out.type = InputEventType::GesturePanBegin; break;
-                            case GestureKind::Pan: out.type = InputEventType::GesturePan; break;
-                            case GestureKind::PanEnd: out.type = InputEventType::GesturePanEnd; break;
-                            case GestureKind::Swipe: out.type = InputEventType::GestureSwipe; break;
-                            case GestureKind::Pinch: out.type = InputEventType::GesturePinch; break;
-                            case GestureKind::Rotate: out.type = InputEventType::GestureRotate; break;
-                            case GestureKind::TwoFingerTap: out.type = InputEventType::GestureTwoFingerTap; break;
-                        }
-                        bus->dispatch(std::move(out));
-                    }
-
-                    // ---- Controllers ----
-                    const InputState &input_state = engine_ptr->input_state();
-                    const u64 now = steady_now_ns();
-                    for (const WindowManager::Gamepads::Event &event : input_state.gamepad_events()) {
-                        InputEvent out;
-                        out.device = {InputDeviceKind::Gamepad, event.id};
-                        if (event.kind == WindowManager::Gamepads::EventKind::Connected) {
-                            Impl::Bridge::PadTrack &track = bridge.pads[event.id];
-                            track = {};
-                            track.mapped = input_state.gamepad(event.id) != nullptr || WindowManager::Gamepads::state(event.id).has_value();
-                            if (!track.mapped) out.device.kind = InputDeviceKind::Joystick;
-                            out.type = InputEventType::ControllerConnected;
-                            bus->dispatch(std::move(out));
-                        } else {
-                            if (const auto found = bridge.pads.find(event.id); found != bridge.pads.end()) {
-                                if (!found->second.mapped) out.device.kind = InputDeviceKind::Joystick;
-                                bridge.pads.erase(found);
-                            }
-                            out.type = InputEventType::ControllerDisconnected;
-                            bus->dispatch(std::move(out));
-                        }
-                    }
-                    const auto emit_button = [&](u32 id, InputDeviceKind kind, InputEventType type, u32 control, f32 value) {
-                        InputEvent out;
-                        out.type = type;
-                        out.device = {kind, id};
-                        out.control = control;
-                        out.value = out.raw_value = value;
-                        out.timestamp_ns = now;
-                        bus->dispatch(std::move(out));
-                    };
-                    const auto emit_axis = [&](u32 id, InputDeviceKind kind, u32 control, f32 raw, f32 value) {
-                        InputEvent out;
-                        out.type = InputEventType::ControllerAxis;
-                        out.device = {kind, id};
-                        out.control = control;
-                        out.raw_value = raw;
-                        out.value = value;
-                        out.timestamp_ns = now;
-                        bus->dispatch(std::move(out));
-                    };
-                    constexpr u64 repeat_delay_ns = 400'000'000ULL;
-                    constexpr u64 repeat_interval_ns = 100'000'000ULL;
-                    const auto tick_held = [&](Impl::Bridge::PadTrack &track, u32 id, InputDeviceKind kind, u32 control, bool just_pressed) {
-                        if (just_pressed) {
-                            track.held_since_ns[control] = now;
-                            track.last_repeat_ns[control] = now;
-                            return;
-                        }
-                        emit_button(id, kind, InputEventType::ControllerButtonHeld, control, 1.0f);
-                        const u64 since = track.held_since_ns[control];
-                        u64 &last = track.last_repeat_ns[control];
-                        if (now - since >= repeat_delay_ns && now - last >= repeat_interval_ns) {
-                            last = now;
-                            emit_button(id, kind, InputEventType::ControllerButtonRepeat, control, 1.0f);
-                        }
-                    };
-                    for (const InputState::GamepadFrame &frame : input_state.gamepads()) {
-                        Impl::Bridge::PadTrack &track = bridge.pads[frame.id];
-                        track.mapped = true;
-                        for (u32 button = 0; button < 32; ++button) {
-                            const u32 bit = 1U << button;
-                            if ((frame.pressed_this_tick & bit) != 0) {
-                                emit_button(frame.id, InputDeviceKind::Gamepad, InputEventType::ControllerButtonDown, button, 1.0f);
-                                tick_held(track, frame.id, InputDeviceKind::Gamepad, button, true);
-                            }
-                            if ((frame.released_this_tick & bit) != 0) {
-                                emit_button(frame.id, InputDeviceKind::Gamepad, InputEventType::ControllerButtonUp, button, 0.0f);
-                                track.held_since_ns.erase(button);
-                                track.last_repeat_ns.erase(button);
-                            } else if ((frame.state.buttons & bit) != 0 && (frame.pressed_this_tick & bit) == 0) {
-                                tick_held(track, frame.id, InputDeviceKind::Gamepad, button, false);
-                            }
-                        }
-                        track.buttons = frame.state.buttons;
-                        for (u32 axis = 0; axis < frame.state.axes.size(); ++axis) {
-                            const f32 raw = frame.state.axes[axis];
-                            const f32 value = axis < 4 ? apply_deadzone(raw, bridge.stick_deadzone) : raw;
-                            const auto previous = track.axes.find(axis);
-                            if (previous == track.axes.end() ? value != 0.0f : std::abs(previous->second - value) > 0.0005f) {
-                                track.axes[axis] = value;
-                                emit_axis(frame.id, InputDeviceKind::Gamepad, axis, raw, value);
-                            }
-                        }
-                    }
-                    // Joysticks with no gamepad mapping (flight sticks, wheels, pedals): read as the hardware gives them.
-                    for (auto &[id, track] : bridge.pads) {
-                        if (track.mapped) continue;
-                        const auto raw = WindowManager::Gamepads::raw_state(id);
-                        if (!raw) continue;
-                        track.raw_buttons.resize(raw->buttons.size(), 0);
-                        for (u32 button = 0; button < raw->buttons.size(); ++button) {
-                            const bool down = raw->buttons[button] != 0;
-                            const bool was = track.raw_buttons[button] != 0;
-                            if (down && !was) {
-                                emit_button(id, InputDeviceKind::Joystick, InputEventType::ControllerButtonDown, button, 1.0f);
-                                tick_held(track, id, InputDeviceKind::Joystick, button, true);
-                            } else if (!down && was) {
-                                emit_button(id, InputDeviceKind::Joystick, InputEventType::ControllerButtonUp, button, 0.0f);
-                                track.held_since_ns.erase(button);
-                                track.last_repeat_ns.erase(button);
-                            } else if (down) {
-                                tick_held(track, id, InputDeviceKind::Joystick, button, false);
-                            }
-                            track.raw_buttons[button] = down ? 1 : 0;
-                        }
-                        for (u32 axis = 0; axis < raw->axes.size(); ++axis) {
-                            const f32 value = apply_deadzone(raw->axes[axis], bridge.stick_deadzone);
-                            const auto previous = track.axes.find(axis);
-                            if (previous == track.axes.end() ? value != 0.0f : std::abs(previous->second - value) > 0.0005f) {
-                                track.axes[axis] = value;
-                                emit_axis(id, InputDeviceKind::Joystick, axis, raw->axes[axis], value);
-                            }
-                        }
-                    }
+                    PlatformBridge bridge(*bus, impl->bridge, *engine_ptr);
+                    for (const KeyboardEvent &event : keyboard.read()) bridge.keyboard(event);
+                    for (const TextEditingEvent &event : editing.read()) bridge.text_editing(event);
+                    for (const TextInputEvent &event : text.read()) bridge.text_input(event);
+                    for (const MouseMoveEvent &event : mouse_move.read()) bridge.mouse_move(event);
+                    for (const MouseButtonEvent &event : mouse_button.read()) bridge.mouse_button(event);
+                    for (const MouseWheelEvent &event : mouse_wheel.read()) bridge.mouse_wheel(event);
+                    for (const TouchEvent &event : touch.read()) bridge.touch(event);
+                    for (const PenEvent &event : pen.read()) bridge.pen(event);
+                    for (const WindowStateEvent &event : window_state.read()) bridge.window_state(event);
+                    bridge.drops();
+                    bridge.gestures();
+                    bridge.controllers();
                 } catch (const std::exception &error) {
                     Foundation::log_error("InputEvents: bridging platform input failed: {}", error.what());
                 }

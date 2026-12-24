@@ -2644,20 +2644,8 @@ namespace SFT::UI {
 
     void Context::discard_frame(std::source_location site) { (void)finish_frame_impl(site, false); }
 
-    FrameSnapshot Context::finish_frame_impl(std::source_location site, bool build_snapshot) {
-        note_call_site(site);
-        set_current();
-        FrameSnapshot snapshot;
-        snapshot.full_viewport_scissor_ = RHI::Rect2D{
-            .x = 0,
-            .y = 0,
-            .width = layout_extent_.x,
-            .height = layout_extent_.y,
-        };
-
-        Foundation::PerfPhases perf{"PERFMAIN"};
-        SEClay_RenderCommandArray commands = SEClay_EndLayout();
-        perf.mark("seclay_end_layout");
+    /// Puts the real totals of a frame that overflowed SEClay's capacities into the diagnostics reports.
+    void Context::report_layout_capacity() {
         if (diagnostics_) {
             // Capacity problems were noticed part-way through the frame, when only a lower bound of the need was known; now the
             // frame is complete, put the real totals in the reports.
@@ -2670,7 +2658,10 @@ namespace SFT::UI {
                 store.update_numbers(UiErrorCode::DrawCommandLimit, stats.frame, stats.usedRenderCommands, stats.capacityRenderCommands);
             }
         }
+    }
 
+    /// Records where every element of this frame ended up, the table the next frame's hit tests and animations read.
+    void Context::record_laid_out_bounds() {
         // Rebuilt in place from the previous table's storage: ids that were laid out last frame keep the press serial they were born
         // under; new ones are born under the current press, so the click that opened them is not "outside" of them.
         IdTable<LaidOutElement> completed_bounds = std::move(spare_bounds_);
@@ -2689,8 +2680,12 @@ namespace SFT::UI {
                 });
             }
         }
+        spare_bounds_ = std::move(last_frame_bounds_);
+        last_frame_bounds_ = std::move(completed_bounds);
+    }
 
-
+    /// Pins followed containers to their end when they were at it and their content has grown since.
+    void Context::pin_followed_containers() {
         // Pin followed containers to their end when they were at it and their content has grown since.
         follow_end_.for_each([&](u32 key, FollowEnd &follow) {
             if (!follow.active) {
@@ -2708,7 +2703,10 @@ namespace SFT::UI {
             }
             follow.last_min = end;
         });
+    }
 
+    /// Records the scroll offsets of the clip elements declared this frame.
+    void Context::record_scroll_offsets() {
         // The scroll offsets of the clip elements declared this frame, rebuilt in place.
         IdTable<glm::vec2> completed_scroll_offsets = std::move(spare_scroll_offsets_);
         completed_scroll_offsets.clear();
@@ -2721,8 +2719,10 @@ namespace SFT::UI {
         }
         spare_scroll_offsets_ = std::move(last_frame_scroll_offsets_);
         last_frame_scroll_offsets_ = std::move(completed_scroll_offsets);
-        spare_bounds_ = std::move(last_frame_bounds_);
-        last_frame_bounds_ = std::move(completed_bounds);
+    }
+
+    /// Makes the focusable targets collected this frame the ones navigation reads.
+    void Context::rotate_navigation_targets() {
         if (nav_targets_.collect) {
             std::swap(nav_targets_.last, nav_targets_.building);
             nav_targets_.building.clear();
@@ -2730,7 +2730,10 @@ namespace SFT::UI {
         } else if (!nav_targets_.last.empty()) {
             nav_targets_.last.clear();
         }
+    }
 
+    /// Drops tweens nobody asked for this frame and counts the ones still moving.
+    void Context::retire_stale_tweens() {
         // Tweens nobody asked for this frame are gone (their next ask starts at its target); the rest tell whether anything still moves.
         {
             bool stale = false;
@@ -2751,6 +2754,10 @@ namespace SFT::UI {
             }
             active_tweens_ = moving;
         }
+    }
+
+    /// Records the shaped (transformed, clipped, masked) hit-test geometry of this frame.
+    void Context::record_hit_shapes() {
         last_frame_hits_.clear();
         last_frame_hit_by_id_.clear();
         const bool any_shape = std::ranges::any_of(hit_records_, [this](const HitRecord &record) {
@@ -2786,36 +2793,386 @@ namespace SFT::UI {
             }
             last_frame_hit_by_id_ = hit_record_by_id_;
         }
+    }
+
+    /// Releases keyboard focus and pointer capture held by an element that was not laid out this frame.
+    void Context::drop_vanished_focus_and_capture() {
         if (!focused_id_.empty() && !last_frame_bounds_.contains(element_key(string_view{focused_id_}))) {
             focused_id_.clear();
         }
         if (!pointer_capture_id_.empty() && !last_frame_bounds_.contains(element_key(string_view{pointer_capture_id_}))) {
             pointer_capture_id_.clear();
         }
+    }
 
-        perf.mark("bounds_scroll_bookkeeping");
-        if (!build_snapshot) {
-            // A layout-only pass (`discard_frame`): sizes, bounds, scroll offsets, tweens and focus are all recorded; nothing is drawn.
-            return snapshot;
-        }
-
-        vector<RHI::Rect2D> scissor_stack{snapshot.full_viewport_scissor_};
-        // Records, per clip element id, the ambient scissor that was active when that element was
-        // opened during Clay's normal (non-floating) tree traversal -- i.e. already intersected with
-        // every real ancestor clip (a scroll area's viewport, a dock panel's bounds, ...). Floating
-        // roots (tick labels, legends, tooltips -- anything using FloatingConfig) are appended by Clay
-        // *after* the whole main tree finishes, so `scissor_stack` has already unwound back to the base
-        // viewport by the time their own SCISSOR_START command is processed; without this map they'd
-        // only clip to their own attached element's bounding box and freely overflow whatever scrollable
-        // or windowed container that element itself sits inside. Clay's floating SCISSOR_START commands
-        // carry the clip element's real id in `.id` (patched into clay.h — see the comment there) so
-        // they can look themselves up here.
+    /// The state of one walk over a frame's render commands: the snapshot being filled, the scissors and effect groups open at the current
+    /// command, and the command itself.
+    struct Context::CommandWalk {
+        FrameSnapshot &snapshot;
+        vector<RHI::Rect2D> scissor_stack;
+        // Records, per clip element id, the ambient scissor that was active when that element was opened during Clay's normal (non-floating)
+        // tree traversal, i.e. already intersected with every real ancestor clip. Floating roots (tick labels, legends, tooltips) are appended
+        // by Clay after the whole main tree finishes, so `scissor_stack` has already unwound to the base viewport when their own SCISSOR_START
+        // is processed; without this map they would only clip to their own attached element and overflow the scrollable or windowed container
+        // that element sits inside. Clay's floating SCISSOR_START commands carry the clip element's real id in `.id` (patched into clay.h).
         unordered_map<u32, RHI::Rect2D> ambient_scissor_by_clip_id;
-        // Indices into snapshot.effect_groups_ of the effect groups open at this point of the command stream, innermost last.
+        // Indices into snapshot.effect_groups_ / property_scopes_ of the groups open at this point of the command stream, innermost last.
         vector<i32> effect_stack;
         vector<i32> property_stack;
-
         OutlineMemo outline_memo;
+        const SEClay_RenderCommand *command = nullptr;
+        RHI::Rect2D active_scissor{};
+        PaintKey paint{};
+    };
+
+
+    void Context::emit_rectangle(CommandWalk &walk) {
+        const SEClay_RenderCommand &command = *walk.command;
+        FrameSnapshot &snapshot = walk.snapshot;
+        const RHI::Rect2D active_scissor = walk.active_scissor;
+        const PaintKey paint = walk.paint;
+        const SEClay_RectangleRenderData &data = command.renderData.rectangle;
+        snapshot.quads_.push_back(QuadDraw{
+            .instance = UiQuadInstance{
+                .position = {command.boundingBox.x, command.boundingBox.y},
+                .size = {command.boundingBox.width, command.boundingBox.height},
+                .corner_radius = {data.cornerRadius.topLeft, data.cornerRadius.topRight,
+                                data.cornerRadius.bottomLeft, data.cornerRadius.bottomRight},
+                .corner_shape_codes = data.cornerRadius.shapeCodes,
+                .fill_color = clay_color_to_linear(data.backgroundColor),
+                .uv_min = {0.0f, 0.0f},
+                .uv_max = {1.0f, 1.0f},
+                .kind = static_cast<f32>(UiQuadKind::Rect),
+            },
+            .image_ref = nullptr,
+            .scissor = active_scissor,
+            .paint = paint,
+        });
+    }
+
+    void Context::emit_border(CommandWalk &walk) {
+        const SEClay_RenderCommand &command = *walk.command;
+        FrameSnapshot &snapshot = walk.snapshot;
+        const RHI::Rect2D active_scissor = walk.active_scissor;
+        const PaintKey paint = walk.paint;
+        const SEClay_BorderRenderData &data = command.renderData.border;
+        if (data.edgeData != nullptr) {
+            append_edge_borders(snapshot.quads_, *static_cast<const BorderEdges *>(data.edgeData), {command.boundingBox.x, command.boundingBox.y},
+                                {command.boundingBox.width, command.boundingBox.height}, data, active_scissor, paint);
+            return;
+        }
+        snapshot.quads_.push_back(QuadDraw{
+            .instance = UiQuadInstance{
+                .position = {command.boundingBox.x, command.boundingBox.y},
+                .size = {command.boundingBox.width, command.boundingBox.height},
+                .corner_radius = {data.cornerRadius.topLeft, data.cornerRadius.topRight,
+                                data.cornerRadius.bottomLeft, data.cornerRadius.bottomRight},
+                .corner_shape_codes = data.cornerRadius.shapeCodes,
+                .border_width = {static_cast<f32>(data.width.left), static_cast<f32>(data.width.right),
+                                static_cast<f32>(data.width.top), static_cast<f32>(data.width.bottom)},
+                .fill_color = {0.0f, 0.0f, 0.0f, 0.0f},
+                .border_color = clay_color_to_linear(data.color),
+                .uv_min = {0.0f, 0.0f},
+                .uv_max = {1.0f, 1.0f},
+                .kind = static_cast<f32>(UiQuadKind::Rect),
+            },
+            .image_ref = nullptr,
+            .scissor = active_scissor,
+            .paint = paint,
+        });
+    }
+
+    void Context::emit_image(CommandWalk &walk) {
+        const SEClay_RenderCommand &command = *walk.command;
+        FrameSnapshot &snapshot = walk.snapshot;
+        const RHI::Rect2D active_scissor = walk.active_scissor;
+        const PaintKey paint = walk.paint;
+        const SEClay_ImageRenderData &data = command.renderData.image;
+        const auto *image_ref = static_cast<const ImageRef *>(data.imageData);
+        const ImagePlacement placement = place_image(image_ref != nullptr ? image_ref->fit : ImageFitOptions{},
+                                                     {command.boundingBox.width, command.boundingBox.height});
+        snapshot.quads_.push_back(QuadDraw{
+            .instance = UiQuadInstance{
+                .position = glm::vec2{command.boundingBox.x, command.boundingBox.y} + placement.offset,
+                .size = placement.size,
+                // The corners belong to the whole box: only an image that fills it takes them.
+                .corner_radius = placement.full_box ? glm::vec4{data.cornerRadius.topLeft, data.cornerRadius.topRight,
+                                                               data.cornerRadius.bottomLeft, data.cornerRadius.bottomRight}
+                                                    : glm::vec4{0.0f},
+                .corner_shape_codes = placement.full_box ? data.cornerRadius.shapeCodes : 0u,
+                .fill_color = clay_color_to_linear(data.backgroundColor),
+                .uv_min = placement.uv_min,
+                .uv_max = placement.uv_max,
+                .kind = static_cast<f32>(image_ref != nullptr && image_ref->sampling == ImageSampling::Nearest
+                                                      ? UiQuadKind::ImageNearest
+                                                      : UiQuadKind::Image),
+            },
+            .image_ref = image_ref,
+            .scissor = active_scissor,
+            .paint = paint,
+        });
+    }
+
+    void Context::emit_text(CommandWalk &walk) {
+        const SEClay_RenderCommand &command = *walk.command;
+        FrameSnapshot &snapshot = walk.snapshot;
+        const RHI::Rect2D active_scissor = walk.active_scissor;
+        const PaintKey paint = walk.paint;
+        OutlineMemo &outline_memo = walk.outline_memo;
+        const SEClay_TextRenderData &data = command.renderData.text;
+        const CachedShape *shape = text_bridge_.shape_and_cache(
+            TextStyle{.font_id = data.fontId, .font_size = data.fontSize, .letter_spacing = data.letterSpacing,
+                     .line_height = data.lineHeight},
+            string_view{data.stringContents.chars, static_cast<usize>(data.stringContents.length)});
+        if (shape != nullptr) {
+            const usize extras_index = unpack_text_extras(command.userData);
+            const TextExtras *extras = extras_index > 0 && extras_index <= text_extras_.size() ? &text_extras_[extras_index - 1] : nullptr;
+            const glm::vec2 text_origin{command.boundingBox.x, command.boundingBox.y};
+            const glm::vec4 text_color = clay_color_to_linear(data.textColor);
+            if (extras != nullptr && extras->shadow.enabled) {
+                // Under the text: drawn first, moved by the shadow's offset (layout units), in its own color.
+                const f32 to_pixels = pixel_scale_;
+                const Foundation::Color::Linear shadow = extras->shadow.color.to_linear();
+                append_glyph_placements(snapshot.glyphs_, snapshot.glyph_scissors_, snapshot.glyph_paint_, active_scissor, paint,
+                                        *shape, data.fontSize,
+                                        glm::vec4{static_cast<f32>(shadow.r), static_cast<f32>(shadow.g), static_cast<f32>(shadow.b),
+                                                  static_cast<f32>(shadow.a)},
+                                        text_origin + extras->shadow.offset * to_pixels, outline_cache_, outline_memo, text_raster_preference_);
+            }
+            append_glyph_placements(snapshot.glyphs_, snapshot.glyph_scissors_, snapshot.glyph_paint_,
+                                   active_scissor, paint, *shape, data.fontSize, text_color, text_origin, outline_cache_,
+                                   outline_memo, text_raster_preference_, extras != nullptr && extras->synthetic_bold,
+                                   extras != nullptr && extras->synthetic_italic);
+            if (extras != nullptr && extras->decoration.lines != TextDecorationLine::None && shape->fonts != nullptr &&
+                shape->fonts->primary != nullptr) {
+                const Text::Font &font = *shape->fonts->primary;
+                const f32 em = font.units_per_em() > 0 ? static_cast<f32>(data.fontSize) / static_cast<f32>(font.units_per_em()) : 0.0f;
+                const f32 baseline = text_origin.y + static_cast<f32>(font.ascender()) * em;
+                const f32 size = static_cast<f32>(data.fontSize);
+                const f32 thickness = extras->decoration.thickness > 0.0f ? extras->decoration.thickness * pixel_scale_
+                                                                           : std::max(1.0f, std::round(size / 14.0f));
+                glm::vec4 line_color = text_color;
+                if (extras->decoration.color) {
+                    const Foundation::Color::Linear linear = extras->decoration.color->to_linear();
+                    line_color = glm::vec4{static_cast<f32>(linear.r), static_cast<f32>(linear.g), static_cast<f32>(linear.b),
+                                           static_cast<f32>(linear.a)};
+                }
+                const f32 length = shape->width_px;
+                const auto line = [&](f32 center_y) {
+                    append_text_decoration_line(snapshot.quads_, text_origin.x, center_y - thickness * 0.5f, length, thickness,
+                                                extras->decoration.style, line_color, active_scissor, paint);
+                };
+                const u8 lines = static_cast<u8>(extras->decoration.lines);
+                if ((lines & static_cast<u8>(TextDecorationLine::Underline)) != 0) line(baseline + size * 0.12f);
+                if ((lines & static_cast<u8>(TextDecorationLine::Overline)) != 0) line(text_origin.y + thickness * 0.5f);
+                if ((lines & static_cast<u8>(TextDecorationLine::LineThrough)) != 0) line(baseline - size * 0.28f);
+            }
+        }
+    }
+
+    void Context::push_scissor(CommandWalk &walk) {
+        const SEClay_RenderCommand &command = *walk.command;
+        const RHI::Rect2D active_scissor = walk.active_scissor;
+        vector<RHI::Rect2D> &scissor_stack = walk.scissor_stack;
+        auto &ambient_scissor_by_clip_id = walk.ambient_scissor_by_clip_id;
+        // A floating root's clip element was possibly already opened earlier this frame with
+        // a real (already ancestor-intersected) ambient scissor recorded below; prefer that
+        // over `active_scissor`, which for a floating root is just the base viewport at this
+        // point in the command stream. Elements opened normally still record their own entry
+        // the same way, so a self-lookup here (before it exists) simply misses and falls back
+        // to `active_scissor`, unchanged from before.
+        const auto ambient = ambient_scissor_by_clip_id.find(command.id);
+        const RHI::Rect2D base_scissor = ambient != ambient_scissor_by_clip_id.end() ? ambient->second : active_scissor;
+        ambient_scissor_by_clip_id.emplace(command.id, active_scissor);
+        scissor_stack.push_back(intersect_rect(base_scissor, command.boundingBox, pixel_scale_));
+    }
+
+    void Context::pop_scissor(CommandWalk &walk) {
+        vector<RHI::Rect2D> &scissor_stack = walk.scissor_stack;
+        if (scissor_stack.size() > 1) {
+            scissor_stack.pop_back();
+        }
+    }
+
+    void Context::emit_custom(CommandWalk &walk) {
+        const SEClay_RenderCommand &command = *walk.command;
+        FrameSnapshot &snapshot = walk.snapshot;
+        const RHI::Rect2D active_scissor = walk.active_scissor;
+        const PaintKey paint = walk.paint;
+        const SEClay_CustomRenderData &data = command.renderData.custom;
+        if (data.customData != nullptr) {
+            // See UiCustomCommandKind's own doc comment: the tag is always the first
+            // member of whichever payload struct customData actually points to.
+            const auto command_kind = *static_cast<const UiCustomCommandKind *>(data.customData);
+            if (command_kind == UiCustomCommandKind::Stroke) {
+                const auto *stroke_data = static_cast<const StrokePolylineData *>(data.customData);
+                const glm::vec2 origin{command.boundingBox.x, command.boundingBox.y};
+                vector<StrokePath> resolved_paths;
+                resolved_paths.reserve(stroke_data->paths.size());
+                for (const StrokePath &local_path : stroke_data->paths) {
+                    vector<glm::vec2> resolved_points;
+                    resolved_points.reserve(local_path.points.size());
+                    for (const glm::vec2 &local_point : local_path.points) {
+                        resolved_points.push_back(origin + local_point);
+                    }
+                    resolved_paths.push_back(StrokePath{
+                        .points = std::move(resolved_points),
+                        .style = local_path.style,
+                    });
+                }
+                snapshot.strokes_.push_back(StrokeDraw{
+                    .paths = std::move(resolved_paths),
+                    .scissor = active_scissor,
+                    .paint = paint,
+                });
+            } else if (command_kind == UiCustomCommandKind::Fill) {
+                const auto *fill_data = static_cast<const FillQuadListData *>(data.customData);
+                const glm::vec2 origin{command.boundingBox.x, command.boundingBox.y};
+                vector<FillQuad> resolved_quads;
+                resolved_quads.reserve(fill_data->quads.size());
+                for (FillQuad quad : fill_data->quads) {
+                    quad.position += origin;
+                    resolved_quads.push_back(quad);
+                }
+                snapshot.fills_.push_back(FillQuadDraw{
+                    .quads = std::move(resolved_quads),
+                    .scissor = active_scissor,
+                    .paint = paint,
+                });
+            } else if (command_kind == UiCustomCommandKind::Sector) {
+                const auto *sector_data = static_cast<const SectorListData *>(data.customData);
+                const glm::vec2 origin{command.boundingBox.x, command.boundingBox.y};
+                vector<Sector> resolved_sectors;
+                resolved_sectors.reserve(sector_data->sectors.size());
+                for (Sector sector : sector_data->sectors) {
+                    sector.center += origin;
+                    resolved_sectors.push_back(sector);
+                }
+                snapshot.sectors_.push_back(SectorDraw{
+                    .sectors = std::move(resolved_sectors),
+                    .scissor = active_scissor,
+                    .paint = paint,
+                });
+            } else if (command_kind == UiCustomCommandKind::CustomStroke) {
+                const auto *custom_stroke_data = static_cast<const CustomStrokeElementData *>(data.customData);
+                const glm::vec2 origin{command.boundingBox.x, command.boundingBox.y};
+                vector<glm::vec2> resolved_points;
+                resolved_points.reserve(custom_stroke_data->points.size());
+                for (const glm::vec2 &local_point : custom_stroke_data->points) {
+                    resolved_points.push_back(origin + local_point);
+                }
+                // Copies into the same stable storage CustomDraw::shader points into, so
+                // the resolved pointer survives for the snapshot's lifetime (see
+                // custom_storage_'s move into the snapshot below).
+                custom_storage_.push_back(custom_stroke_data->shader);
+                snapshot.custom_strokes_.push_back(CustomStrokeDraw{
+                    .points = std::move(resolved_points),
+                    .half_width = custom_stroke_data->half_width,
+                    .feather_px = custom_stroke_data->feather_px,
+                    .shader = &custom_storage_.back(),
+                    .scissor = active_scissor,
+                    .paint = paint,
+                });
+            } else {
+                snapshot.custom_draws_.push_back(CustomDraw{
+                    .position = {command.boundingBox.x, command.boundingBox.y},
+                    .size = {command.boundingBox.width, command.boundingBox.height},
+                    .shader = static_cast<const CustomShaderRef *>(data.customData),
+                    .scissor = active_scissor,
+                    .paint = paint,
+                });
+            }
+        }
+    }
+
+    void Context::open_effect_group(CommandWalk &walk) {
+        const SEClay_RenderCommand &command = *walk.command;
+        FrameSnapshot &snapshot = walk.snapshot;
+        const RHI::Rect2D active_scissor = walk.active_scissor;
+        const PaintKey paint = walk.paint;
+        vector<i32> &effect_stack = walk.effect_stack;
+        const auto *effect = static_cast<const UiEffect *>(command.renderData.effect.effectData);
+        if (effect == nullptr) {
+            return; // cannot happen (SEClay only emits the pair for a non-null pointer); skipped rather than trusted
+        }
+        snapshot.effect_groups_.push_back(EffectGroupDraw{
+            .effect = effect,
+            .position = {command.boundingBox.x, command.boundingBox.y},
+            .size = {command.boundingBox.width, command.boundingBox.height},
+            .scissor = active_scissor,
+            .paint = paint,
+            .last_order = paint.order,
+            .parent = effect_stack.empty() ? -1 : effect_stack.back(),
+            .pixel_scale = pixel_scale_,
+        });
+        effect_stack.push_back(static_cast<i32>(snapshot.effect_groups_.size()) - 1);
+    }
+
+    void Context::open_property_scope(CommandWalk &walk) {
+        const SEClay_RenderCommand &command = *walk.command;
+        FrameSnapshot &snapshot = walk.snapshot;
+        const RHI::Rect2D active_scissor = walk.active_scissor;
+        const PaintKey paint = walk.paint;
+        vector<i32> &property_stack = walk.property_stack;
+        const auto *properties = static_cast<const UiProperties *>(command.renderData.property.propertyData);
+        if (properties == nullptr) {
+            return;
+        }
+        snapshot.property_scopes_.push_back(PropertyScopeDraw{
+            .properties = properties,
+            .position = {command.boundingBox.x, command.boundingBox.y},
+            .size = {command.boundingBox.width, command.boundingBox.height},
+            .scissor = active_scissor,
+            .paint = paint,
+            .last_order = paint.order,
+            .parent = property_stack.empty() ? -1 : property_stack.back(),
+            .pixel_scale = pixel_scale_,
+        });
+        property_stack.push_back(static_cast<i32>(snapshot.property_scopes_.size()) - 1);
+    }
+
+    void Context::close_property_scope(CommandWalk &walk) {
+        FrameSnapshot &snapshot = walk.snapshot;
+        const PaintKey paint = walk.paint;
+        vector<i32> &property_stack = walk.property_stack;
+        if (!property_stack.empty()) {
+            snapshot.property_scopes_[static_cast<usize>(property_stack.back())].last_order = paint.order;
+            property_stack.pop_back();
+        }
+    }
+
+    void Context::close_effect_group(CommandWalk &walk) {
+        FrameSnapshot &snapshot = walk.snapshot;
+        const PaintKey paint = walk.paint;
+        vector<i32> &effect_stack = walk.effect_stack;
+        if (!effect_stack.empty()) {
+            snapshot.effect_groups_[static_cast<usize>(effect_stack.back())].last_order = paint.order;
+            effect_stack.pop_back();
+        }
+    }
+
+    /// Turns one render command into snapshot content.
+    void Context::emit_command(CommandWalk &walk) {
+        switch (walk.command->commandType) {
+            case SEClay_RenderCommandType::Rectangle: emit_rectangle(walk); break;
+            case SEClay_RenderCommandType::Border: emit_border(walk); break;
+            case SEClay_RenderCommandType::Image: emit_image(walk); break;
+            case SEClay_RenderCommandType::Text: emit_text(walk); break;
+            case SEClay_RenderCommandType::ScissorStart: push_scissor(walk); break;
+            case SEClay_RenderCommandType::ScissorEnd: pop_scissor(walk); break;
+            case SEClay_RenderCommandType::Custom: emit_custom(walk); break;
+            case SEClay_RenderCommandType::EffectStart: open_effect_group(walk); break;
+            case SEClay_RenderCommandType::PropertyStart: open_property_scope(walk); break;
+            case SEClay_RenderCommandType::PropertyEnd: close_property_scope(walk); break;
+            case SEClay_RenderCommandType::EffectEnd: close_effect_group(walk); break;
+            case SEClay_RenderCommandType::None:
+            default: break;
+        }
+    }
+
+    /// Walks the frame's render commands in order, filling `snapshot`.
+    void Context::emit_commands(SEClay_RenderCommandArray &commands, FrameSnapshot &snapshot) {
+        CommandWalk walk{.snapshot = snapshot, .scissor_stack = {snapshot.full_viewport_scissor_}};
         // The snapshot's per-glyph vectors start at last frame's size (they rarely change much frame to frame) so a text-heavy frame does not
         // regrow them from empty every time. Per thread, since a Context is driven from one thread at a time.
         static thread_local usize glyph_reserve_hint = 0;
@@ -2826,303 +3183,67 @@ namespace SFT::UI {
         snapshot.quads_.reserve(quad_reserve_hint);
 
         for (i32 i = 0; i < commands.length; ++i) {
-            const SEClay_RenderCommand &command = *SEClay_RenderCommandArray_Get(&commands, i);
-            const RHI::Rect2D active_scissor = scissor_stack.back();
-
-
-            const PaintKey paint{unpack_z(command.userData), static_cast<u32>(i)};
-            switch (command.commandType) {
-                case SEClay_RenderCommandType::Rectangle: {
-                    const SEClay_RectangleRenderData &data = command.renderData.rectangle;
-                    snapshot.quads_.push_back(QuadDraw{
-                        .instance = UiQuadInstance{
-                            .position = {command.boundingBox.x, command.boundingBox.y},
-                            .size = {command.boundingBox.width, command.boundingBox.height},
-                            .corner_radius = {data.cornerRadius.topLeft, data.cornerRadius.topRight,
-                                            data.cornerRadius.bottomLeft, data.cornerRadius.bottomRight},
-                            .corner_shape_codes = data.cornerRadius.shapeCodes,
-                            .fill_color = clay_color_to_linear(data.backgroundColor),
-                            .uv_min = {0.0f, 0.0f},
-                            .uv_max = {1.0f, 1.0f},
-                            .kind = static_cast<f32>(UiQuadKind::Rect),
-                        },
-                        .image_ref = nullptr,
-                        .scissor = active_scissor,
-                        .paint = paint,
-                    });
-                    break;
-                }
-                case SEClay_RenderCommandType::Border: {
-                    const SEClay_BorderRenderData &data = command.renderData.border;
-                    if (data.edgeData != nullptr) {
-                        append_edge_borders(snapshot.quads_, *static_cast<const BorderEdges *>(data.edgeData), {command.boundingBox.x, command.boundingBox.y},
-                                            {command.boundingBox.width, command.boundingBox.height}, data, active_scissor, paint);
-                        break;
-                    }
-                    snapshot.quads_.push_back(QuadDraw{
-                        .instance = UiQuadInstance{
-                            .position = {command.boundingBox.x, command.boundingBox.y},
-                            .size = {command.boundingBox.width, command.boundingBox.height},
-                            .corner_radius = {data.cornerRadius.topLeft, data.cornerRadius.topRight,
-                                            data.cornerRadius.bottomLeft, data.cornerRadius.bottomRight},
-                            .corner_shape_codes = data.cornerRadius.shapeCodes,
-                            .border_width = {static_cast<f32>(data.width.left), static_cast<f32>(data.width.right),
-                                            static_cast<f32>(data.width.top), static_cast<f32>(data.width.bottom)},
-                            .fill_color = {0.0f, 0.0f, 0.0f, 0.0f},
-                            .border_color = clay_color_to_linear(data.color),
-                            .uv_min = {0.0f, 0.0f},
-                            .uv_max = {1.0f, 1.0f},
-                            .kind = static_cast<f32>(UiQuadKind::Rect),
-                        },
-                        .image_ref = nullptr,
-                        .scissor = active_scissor,
-                        .paint = paint,
-                    });
-                    break;
-                }
-                case SEClay_RenderCommandType::Image: {
-                    const SEClay_ImageRenderData &data = command.renderData.image;
-                    const auto *image_ref = static_cast<const ImageRef *>(data.imageData);
-                    const ImagePlacement placement = place_image(image_ref != nullptr ? image_ref->fit : ImageFitOptions{},
-                                                                 {command.boundingBox.width, command.boundingBox.height});
-                    snapshot.quads_.push_back(QuadDraw{
-                        .instance = UiQuadInstance{
-                            .position = glm::vec2{command.boundingBox.x, command.boundingBox.y} + placement.offset,
-                            .size = placement.size,
-                            // The corners belong to the whole box: only an image that fills it takes them.
-                            .corner_radius = placement.full_box ? glm::vec4{data.cornerRadius.topLeft, data.cornerRadius.topRight,
-                                                                           data.cornerRadius.bottomLeft, data.cornerRadius.bottomRight}
-                                                                : glm::vec4{0.0f},
-                            .corner_shape_codes = placement.full_box ? data.cornerRadius.shapeCodes : 0u,
-                            .fill_color = clay_color_to_linear(data.backgroundColor),
-                            .uv_min = placement.uv_min,
-                            .uv_max = placement.uv_max,
-                            .kind = static_cast<f32>(image_ref != nullptr && image_ref->sampling == ImageSampling::Nearest
-                                                                  ? UiQuadKind::ImageNearest
-                                                                  : UiQuadKind::Image),
-                        },
-                        .image_ref = image_ref,
-                        .scissor = active_scissor,
-                        .paint = paint,
-                    });
-                    break;
-                }
-                case SEClay_RenderCommandType::Text: {
-                    const SEClay_TextRenderData &data = command.renderData.text;
-                    const CachedShape *shape = text_bridge_.shape_and_cache(
-                        TextStyle{.font_id = data.fontId, .font_size = data.fontSize, .letter_spacing = data.letterSpacing,
-                                 .line_height = data.lineHeight},
-                        string_view{data.stringContents.chars, static_cast<usize>(data.stringContents.length)});
-                    if (shape != nullptr) {
-                        const usize extras_index = unpack_text_extras(command.userData);
-                        const TextExtras *extras = extras_index > 0 && extras_index <= text_extras_.size() ? &text_extras_[extras_index - 1] : nullptr;
-                        const glm::vec2 text_origin{command.boundingBox.x, command.boundingBox.y};
-                        const glm::vec4 text_color = clay_color_to_linear(data.textColor);
-                        if (extras != nullptr && extras->shadow.enabled) {
-                            // Under the text: drawn first, moved by the shadow's offset (layout units), in its own color.
-                            const f32 to_pixels = pixel_scale_;
-                            const Foundation::Color::Linear shadow = extras->shadow.color.to_linear();
-                            append_glyph_placements(snapshot.glyphs_, snapshot.glyph_scissors_, snapshot.glyph_paint_, active_scissor, paint,
-                                                    *shape, data.fontSize,
-                                                    glm::vec4{static_cast<f32>(shadow.r), static_cast<f32>(shadow.g), static_cast<f32>(shadow.b),
-                                                              static_cast<f32>(shadow.a)},
-                                                    text_origin + extras->shadow.offset * to_pixels, outline_cache_, outline_memo, text_raster_preference_);
-                        }
-                        append_glyph_placements(snapshot.glyphs_, snapshot.glyph_scissors_, snapshot.glyph_paint_,
-                                               active_scissor, paint, *shape, data.fontSize, text_color, text_origin, outline_cache_,
-                                               outline_memo, text_raster_preference_, extras != nullptr && extras->synthetic_bold,
-                                               extras != nullptr && extras->synthetic_italic);
-                        if (extras != nullptr && extras->decoration.lines != TextDecorationLine::None && shape->fonts != nullptr &&
-                            shape->fonts->primary != nullptr) {
-                            const Text::Font &font = *shape->fonts->primary;
-                            const f32 em = font.units_per_em() > 0 ? static_cast<f32>(data.fontSize) / static_cast<f32>(font.units_per_em()) : 0.0f;
-                            const f32 baseline = text_origin.y + static_cast<f32>(font.ascender()) * em;
-                            const f32 size = static_cast<f32>(data.fontSize);
-                            const f32 thickness = extras->decoration.thickness > 0.0f ? extras->decoration.thickness * pixel_scale_
-                                                                                       : std::max(1.0f, std::round(size / 14.0f));
-                            glm::vec4 line_color = text_color;
-                            if (extras->decoration.color) {
-                                const Foundation::Color::Linear linear = extras->decoration.color->to_linear();
-                                line_color = glm::vec4{static_cast<f32>(linear.r), static_cast<f32>(linear.g), static_cast<f32>(linear.b),
-                                                       static_cast<f32>(linear.a)};
-                            }
-                            const f32 length = shape->width_px;
-                            const auto line = [&](f32 center_y) {
-                                append_text_decoration_line(snapshot.quads_, text_origin.x, center_y - thickness * 0.5f, length, thickness,
-                                                            extras->decoration.style, line_color, active_scissor, paint);
-                            };
-                            const u8 lines = static_cast<u8>(extras->decoration.lines);
-                            if ((lines & static_cast<u8>(TextDecorationLine::Underline)) != 0) line(baseline + size * 0.12f);
-                            if ((lines & static_cast<u8>(TextDecorationLine::Overline)) != 0) line(text_origin.y + thickness * 0.5f);
-                            if ((lines & static_cast<u8>(TextDecorationLine::LineThrough)) != 0) line(baseline - size * 0.28f);
-                        }
-                    }
-                    break;
-                }
-                case SEClay_RenderCommandType::ScissorStart: {
-                    // A floating root's clip element was possibly already opened earlier this frame with
-                    // a real (already ancestor-intersected) ambient scissor recorded below; prefer that
-                    // over `active_scissor`, which for a floating root is just the base viewport at this
-                    // point in the command stream. Elements opened normally still record their own entry
-                    // the same way, so a self-lookup here (before it exists) simply misses and falls back
-                    // to `active_scissor`, unchanged from before.
-                    const auto ambient = ambient_scissor_by_clip_id.find(command.id);
-                    const RHI::Rect2D base_scissor = ambient != ambient_scissor_by_clip_id.end() ? ambient->second : active_scissor;
-                    ambient_scissor_by_clip_id.emplace(command.id, active_scissor);
-                    scissor_stack.push_back(intersect_rect(base_scissor, command.boundingBox, pixel_scale_));
-                    break;
-                }
-                case SEClay_RenderCommandType::ScissorEnd: {
-                    if (scissor_stack.size() > 1) {
-                        scissor_stack.pop_back();
-                    }
-                    break;
-                }
-                case SEClay_RenderCommandType::Custom: {
-                    const SEClay_CustomRenderData &data = command.renderData.custom;
-                    if (data.customData != nullptr) {
-                        // See UiCustomCommandKind's own doc comment: the tag is always the first
-                        // member of whichever payload struct customData actually points to.
-                        const auto command_kind = *static_cast<const UiCustomCommandKind *>(data.customData);
-                        if (command_kind == UiCustomCommandKind::Stroke) {
-                            const auto *stroke_data = static_cast<const StrokePolylineData *>(data.customData);
-                            const glm::vec2 origin{command.boundingBox.x, command.boundingBox.y};
-                            vector<StrokePath> resolved_paths;
-                            resolved_paths.reserve(stroke_data->paths.size());
-                            for (const StrokePath &local_path : stroke_data->paths) {
-                                vector<glm::vec2> resolved_points;
-                                resolved_points.reserve(local_path.points.size());
-                                for (const glm::vec2 &local_point : local_path.points) {
-                                    resolved_points.push_back(origin + local_point);
-                                }
-                                resolved_paths.push_back(StrokePath{
-                                    .points = std::move(resolved_points),
-                                    .style = local_path.style,
-                                });
-                            }
-                            snapshot.strokes_.push_back(StrokeDraw{
-                                .paths = std::move(resolved_paths),
-                                .scissor = active_scissor,
-                                .paint = paint,
-                            });
-                        } else if (command_kind == UiCustomCommandKind::Fill) {
-                            const auto *fill_data = static_cast<const FillQuadListData *>(data.customData);
-                            const glm::vec2 origin{command.boundingBox.x, command.boundingBox.y};
-                            vector<FillQuad> resolved_quads;
-                            resolved_quads.reserve(fill_data->quads.size());
-                            for (FillQuad quad : fill_data->quads) {
-                                quad.position += origin;
-                                resolved_quads.push_back(quad);
-                            }
-                            snapshot.fills_.push_back(FillQuadDraw{
-                                .quads = std::move(resolved_quads),
-                                .scissor = active_scissor,
-                                .paint = paint,
-                            });
-                        } else if (command_kind == UiCustomCommandKind::Sector) {
-                            const auto *sector_data = static_cast<const SectorListData *>(data.customData);
-                            const glm::vec2 origin{command.boundingBox.x, command.boundingBox.y};
-                            vector<Sector> resolved_sectors;
-                            resolved_sectors.reserve(sector_data->sectors.size());
-                            for (Sector sector : sector_data->sectors) {
-                                sector.center += origin;
-                                resolved_sectors.push_back(sector);
-                            }
-                            snapshot.sectors_.push_back(SectorDraw{
-                                .sectors = std::move(resolved_sectors),
-                                .scissor = active_scissor,
-                                .paint = paint,
-                            });
-                        } else if (command_kind == UiCustomCommandKind::CustomStroke) {
-                            const auto *custom_stroke_data = static_cast<const CustomStrokeElementData *>(data.customData);
-                            const glm::vec2 origin{command.boundingBox.x, command.boundingBox.y};
-                            vector<glm::vec2> resolved_points;
-                            resolved_points.reserve(custom_stroke_data->points.size());
-                            for (const glm::vec2 &local_point : custom_stroke_data->points) {
-                                resolved_points.push_back(origin + local_point);
-                            }
-                            // Copies into the same stable storage CustomDraw::shader points into, so
-                            // the resolved pointer survives for the snapshot's lifetime (see
-                            // custom_storage_'s move into the snapshot below).
-                            custom_storage_.push_back(custom_stroke_data->shader);
-                            snapshot.custom_strokes_.push_back(CustomStrokeDraw{
-                                .points = std::move(resolved_points),
-                                .half_width = custom_stroke_data->half_width,
-                                .feather_px = custom_stroke_data->feather_px,
-                                .shader = &custom_storage_.back(),
-                                .scissor = active_scissor,
-                                .paint = paint,
-                            });
-                        } else {
-                            snapshot.custom_draws_.push_back(CustomDraw{
-                                .position = {command.boundingBox.x, command.boundingBox.y},
-                                .size = {command.boundingBox.width, command.boundingBox.height},
-                                .shader = static_cast<const CustomShaderRef *>(data.customData),
-                                .scissor = active_scissor,
-                                .paint = paint,
-                            });
-                        }
-                    }
-                    break;
-                }
-                case SEClay_RenderCommandType::EffectStart: {
-                    const auto *effect = static_cast<const UiEffect *>(command.renderData.effect.effectData);
-                    if (effect == nullptr) {
-                        break; // cannot happen (SEClay only emits the pair for a non-null pointer); skipped rather than trusted
-                    }
-                    snapshot.effect_groups_.push_back(EffectGroupDraw{
-                        .effect = effect,
-                        .position = {command.boundingBox.x, command.boundingBox.y},
-                        .size = {command.boundingBox.width, command.boundingBox.height},
-                        .scissor = active_scissor,
-                        .paint = paint,
-                        .last_order = paint.order,
-                        .parent = effect_stack.empty() ? -1 : effect_stack.back(),
-                        .pixel_scale = pixel_scale_,
-                    });
-                    effect_stack.push_back(static_cast<i32>(snapshot.effect_groups_.size()) - 1);
-                    break;
-                }
-                case SEClay_RenderCommandType::PropertyStart: {
-                    const auto *properties = static_cast<const UiProperties *>(command.renderData.property.propertyData);
-                    if (properties == nullptr) {
-                        break;
-                    }
-                    snapshot.property_scopes_.push_back(PropertyScopeDraw{
-                        .properties = properties,
-                        .position = {command.boundingBox.x, command.boundingBox.y},
-                        .size = {command.boundingBox.width, command.boundingBox.height},
-                        .scissor = active_scissor,
-                        .paint = paint,
-                        .last_order = paint.order,
-                        .parent = property_stack.empty() ? -1 : property_stack.back(),
-                        .pixel_scale = pixel_scale_,
-                    });
-                    property_stack.push_back(static_cast<i32>(snapshot.property_scopes_.size()) - 1);
-                    break;
-                }
-                case SEClay_RenderCommandType::PropertyEnd: {
-                    if (!property_stack.empty()) {
-                        snapshot.property_scopes_[static_cast<usize>(property_stack.back())].last_order = paint.order;
-                        property_stack.pop_back();
-                    }
-                    break;
-                }
-                case SEClay_RenderCommandType::EffectEnd: {
-                    if (!effect_stack.empty()) {
-                        snapshot.effect_groups_[static_cast<usize>(effect_stack.back())].last_order = paint.order;
-                        effect_stack.pop_back();
-                    }
-                    break;
-                }
-                case SEClay_RenderCommandType::None:
-                default:
-                    break;
-            }
+            walk.command = SEClay_RenderCommandArray_Get(&commands, i);
+            walk.active_scissor = walk.scissor_stack.back();
+            walk.paint = PaintKey{unpack_z(walk.command->userData), static_cast<u32>(i)};
+            emit_command(walk);
         }
 
         glyph_reserve_hint = snapshot.glyphs_.size() + snapshot.glyphs_.size() / 16;
         quad_reserve_hint = snapshot.quads_.size() + snapshot.quads_.size() / 16;
+    }
+
+    /// Hands the storage the snapshot's draws point into over to the snapshot and clears what only the walk needed.
+    void Context::hand_storage_to_snapshot(FrameSnapshot &snapshot) {
+        snapshot.effect_storage_ = std::move(effect_storage_);
+        effect_storage_.clear();
+        snapshot.property_storage_ = std::move(property_storage_);
+        property_storage_.clear();
+        snapshot.image_storage_ = std::move(image_storage_);
+        image_storage_.clear();
+        snapshot.custom_storage_ = std::move(custom_storage_);
+        custom_storage_.clear();
+        // Unlike image_storage_/custom_storage_, StrokeDraw owns its resolved points outright (see its own doc comment), so nothing in the
+        // snapshot points back into stroke_storage_: it only needed to stay alive for the walk. Same for FillQuadDraw/SectorDraw/
+        // CustomStrokeDraw (CustomStrokeDraw's shader pointer is a separate copy kept alive in custom_storage_, moved just above).
+        stroke_storage_.clear();
+        fill_storage_.clear();
+        sector_storage_.clear();
+        custom_stroke_storage_.clear();
+        text_storage_.clear();
+    }
+
+
+    FrameSnapshot Context::finish_frame_impl(std::source_location site, bool build_snapshot) {
+        note_call_site(site);
+        set_current();
+        FrameSnapshot snapshot;
+        snapshot.full_viewport_scissor_ = RHI::Rect2D{
+            .x = 0,
+            .y = 0,
+            .width = layout_extent_.x,
+            .height = layout_extent_.y,
+        };
+
+        Foundation::PerfPhases perf{"PERFMAIN"};
+        SEClay_RenderCommandArray commands = SEClay_EndLayout();
+        perf.mark("seclay_end_layout");
+        report_layout_capacity();
+        record_laid_out_bounds();
+        pin_followed_containers();
+        record_scroll_offsets();
+        rotate_navigation_targets();
+        retire_stale_tweens();
+        record_hit_shapes();
+        drop_vanished_focus_and_capture();
+
+        perf.mark("bounds_scroll_bookkeeping");
+        if (!build_snapshot) {
+            // A layout-only pass (`discard_frame`): sizes, bounds, scroll offsets, tweens and focus are all recorded; nothing is drawn.
+            return snapshot;
+        }
+
+        emit_commands(commands, snapshot);
         perf.mark("render_commands_to_snapshot");
         if (pixel_scale_ != 1.0f) {
             scale_snapshot_to_pixels(snapshot);
@@ -3134,25 +3255,7 @@ namespace SFT::UI {
         }
 
         perf.mark("pixel_scale");
-        snapshot.effect_storage_ = std::move(effect_storage_);
-        effect_storage_.clear();
-        snapshot.property_storage_ = std::move(property_storage_);
-        property_storage_.clear();
-        snapshot.image_storage_ = std::move(image_storage_);
-        image_storage_.clear();
-        snapshot.custom_storage_ = std::move(custom_storage_);
-        custom_storage_.clear();
-        // Unlike image_storage_/custom_storage_, StrokeDraw owns its resolved points outright (see
-        // its own doc comment), so nothing in the snapshot points back into stroke_storage_ — it only
-        // needed to stay alive for the resolve loop above, not for the snapshot's own lifetime.
-        stroke_storage_.clear();
-        // Same rationale as stroke_storage_ above — FillQuadDraw/SectorDraw/CustomStrokeDraw own
-        // their resolved points outright (CustomStrokeDraw's shader pointer is a separate copy kept
-        // alive in custom_storage_, moved into the snapshot just above).
-        fill_storage_.clear();
-        sector_storage_.clear();
-        custom_stroke_storage_.clear();
-        text_storage_.clear();
+        hand_storage_to_snapshot(snapshot);
         if (!pointer_down_) {
             pointer_capture_id_.clear();
         }

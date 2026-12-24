@@ -12,7 +12,7 @@ namespace SFT::Foundation::Cpu {
 
 
     struct CoreCapabilities {
-        std::vector<bool> extensions;
+        IsaSet extensions;
         usize l1d_bytes = 0;
         usize l1i_bytes = 0;
         usize l2_bytes = 0;

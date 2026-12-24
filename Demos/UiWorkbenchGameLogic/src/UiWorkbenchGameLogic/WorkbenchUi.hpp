@@ -151,6 +151,19 @@ namespace SFT::UiWorkbench {
         ///
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
         void build_settings_panel(Engine::Engine &engine, Surface &surface, UI::Context &ctx, f32 delta_seconds);
+        // The sections of the settings panel, in the order they are drawn.
+        void build_graphics_section(Engine::Engine &engine, Surface &surface, UI::Context &ctx, f32 delta_seconds);
+        void build_window_type_section(Engine::Engine &engine, UI::Context &ctx, f32 delta_seconds);
+        void build_widget_toggles(UI::Context &ctx, f32 delta_seconds);
+        void build_hdr_section(Engine::Engine &engine, Surface &surface, UI::Context &ctx, f32 delta_seconds);
+        void build_transparency_section(Engine::Engine &engine, Surface &surface, UI::Context &ctx, f32 delta_seconds);
+        void build_window_composition_section(Engine::Engine &engine, Surface &surface, UI::Context &ctx, f32 delta_seconds);
+        void build_window_blur_section(Engine::Engine &engine, Surface &surface, UI::Context &ctx, f32 delta_seconds);
+        void build_composed_dropdown_section(UI::Context &ctx, f32 delta_seconds);
+        void build_scrolling_section(UI::Context &ctx, f32 delta_seconds);
+        void draw_toggle_row(UI::Context &ctx, f32 delta_seconds, usize index, const char *label, const char *description, bool &value,
+                             const std::function<void()> &on_change);
+        auto apply_presentation_config(Engine::Engine &engine, Surface &surface, const Engine::EngineConfig &config);
         /// Builds text panel.
         ///
         /// @param engine `engine` value used by the operation.

@@ -43,6 +43,7 @@ using std::vector;
 
 
 struct SEClay_Context;
+struct SEClay_RenderCommandArray;
 
 namespace SFT::UI {
 
@@ -1082,6 +1083,33 @@ namespace SFT::UI {
         /// @note This function does not throw exceptions.
         void set_current() const noexcept;
         [[nodiscard]] FrameSnapshot finish_frame_impl(std::source_location site, bool build_snapshot);
+
+        // The phases of finish_frame_impl, in the order they run.
+        void report_layout_capacity();
+        void record_laid_out_bounds();
+        void pin_followed_containers();
+        void record_scroll_offsets();
+        void rotate_navigation_targets();
+        void retire_stale_tweens();
+        void record_hit_shapes();
+        void drop_vanished_focus_and_capture();
+        void hand_storage_to_snapshot(FrameSnapshot &snapshot);
+
+        // Turning render commands into snapshot content: `emit_commands` walks them, `emit_command` dispatches one to the handler for its kind.
+        struct CommandWalk;
+        void emit_commands(SEClay_RenderCommandArray &commands, FrameSnapshot &snapshot);
+        void emit_command(CommandWalk &walk);
+        void emit_rectangle(CommandWalk &walk);
+        void emit_border(CommandWalk &walk);
+        void emit_image(CommandWalk &walk);
+        void emit_text(CommandWalk &walk);
+        void emit_custom(CommandWalk &walk);
+        void push_scissor(CommandWalk &walk);
+        void pop_scissor(CommandWalk &walk);
+        void open_effect_group(CommandWalk &walk);
+        void close_effect_group(CommandWalk &walk);
+        void open_property_scope(CommandWalk &walk);
+        void close_property_scope(CommandWalk &walk);
 
         /// Updates desired cursor from the supplied values.
         ///

@@ -1,5 +1,7 @@
 #include <Audio/Patch.hpp>
 
+#include <Foundation/EnumFlags.hpp>
+
 #include <array>
 
 #include <algorithm>
@@ -360,8 +362,10 @@ namespace SFT::Audio {
 
     // ---- runtime ---------------------------------------------------------------------------------------------------
 
-    struct PatchSource::Runtime {
-        struct Grain {
+    namespace {
+
+        /// One grain of a granular node: a windowed read through the node's table.
+        struct PatchGrain {
             bool active = false;
             f64 position = 0.0; // in table samples
             f32 step = 1.0f;    // table samples per output sample
@@ -369,7 +373,21 @@ namespace SFT::Audio {
             u32 length = 1;
             f32 level = 1.0f;
         };
-        struct State {
+
+        /// A node's yes/no state between samples (`PatchState::flags`).
+        enum class PatchFlag : u8 {
+            GateWasOn,
+            TriggerWasOn,
+            // segmented envelope
+            Holding,
+            Releasing,
+            Running,
+            PassSustain,
+            Count,
+        };
+
+        /// What one node remembers between samples; each kind uses the part it needs.
+        struct PatchState {
             Oscillator oscillator;
             Noise noise;
             Envelope envelope;
@@ -379,23 +397,17 @@ namespace SFT::Audio {
             f32 value = 0.0f;
             u32 control_counter = 0;
             f32 last_cutoff = -1.0f;
-            bool gate_was_on = false;
             // the later kinds
             Random random;
             f32 brown = 0.0f;
             f32 held = 0.0f;
             f32 target = 0.0f;
             f32 phase = 0.0f;
-            bool trigger_was_on = false;
             // segmented envelope
             u32 segment = 0;
             f32 segment_time = 0.0f;
             f32 segment_from = 0.0f;
             f32 level = 0.0f;
-            bool holding = false;
-            bool releasing = false;
-            bool running = false;
-            bool pass_sustain = false;
             // resonator bank / modal
             std::vector<StateVariableFilter> bank;
             f32 last_scale = -1.0f;
@@ -403,10 +415,15 @@ namespace SFT::Audio {
             // waveguide
             f32 loop_filter = 0.0f;
             // granular
-            std::array<Grain, 32> grains{};
+            std::array<PatchGrain, 32> grains{};
             f32 grain_phase = 1.0f;
+            Foundation::EnumFlags<PatchFlag> flags;
         };
-        std::vector<State> states;
+
+    } // namespace
+
+    struct PatchSource::Runtime {
+        std::vector<PatchState> states;
         std::vector<std::atomic<f32>> params;
         f32 smoothing = 0.01f;
 
@@ -451,6 +468,346 @@ namespace SFT::Audio {
 
     } // namespace
 
+    namespace {
+
+        /// A node's view of the patch while it runs one sample: its definition, the other nodes' latest outputs, and the shared parameters.
+        struct NodeIo {
+            const NodeDef &node;
+            const std::vector<PatchState> &states;
+            const std::vector<std::atomic<f32>> &params;
+            f32 smoothing;
+            f32 sr;
+
+            /// The latest output of the node wired to input `slot`, or `fallback` when nothing is.
+            [[nodiscard]] f32 in(usize slot, f32 fallback = 0.0f) const {
+                return node.input[slot] == no_patch_node ? fallback : states[node.input[slot]].value;
+            }
+        };
+
+        void param_node(const NodeIo &io, PatchState &s) {
+            const f32 target = io.params[io.node.param_index].load(std::memory_order_relaxed);
+            s.smoothed += (target - s.smoothed) * io.smoothing;
+            s.value = s.smoothed;
+        }
+
+        void colored_noise_node(const NodeIo &io, PatchState &s) {
+            const auto color = static_cast<PatchBuilder::NoiseColor>(io.node.selector);
+            if (color == PatchBuilder::NoiseColor::Brown) {
+                // A leaky integral of white noise: -6 dB/octave, scaled back toward unity peak.
+                s.brown = (s.brown + 0.02f * s.noise.white()) / 1.02f;
+                s.value = std::clamp(s.brown * 3.5f, -1.0f, 1.0f);
+            } else {
+                s.value = color == PatchBuilder::NoiseColor::Pink ? s.noise.pink() : s.noise.white();
+            }
+        }
+
+        void envelope_node(const NodeIo &io, PatchState &s) {
+            const bool gate = io.in(0, 0.0f) > 0.5f;
+            if (gate && !s.flags[PatchFlag::GateWasOn]) {
+                s.envelope.gate_on();
+            } else if (!gate && s.flags[PatchFlag::GateWasOn]) {
+                s.envelope.gate_off();
+            }
+            s.flags[PatchFlag::GateWasOn] = gate;
+            s.value = s.envelope.next();
+        }
+
+        void filter_node(const NodeIo &io, PatchState &s) {
+            // Coefficients are refreshed every 8 samples (control rate) or when the cutoff jumps.
+            const f32 cutoff = std::max(io.in(1, 1000.0f), 20.0f);
+            if (s.control_counter++ % 8u == 0u && std::fabs(cutoff - s.last_cutoff) > 0.5f) {
+                s.filter.set(io.sr, cutoff, io.node.a);
+                s.last_cutoff = cutoff;
+            }
+            const auto o = s.filter.process(io.in(0));
+            s.value = io.node.selector == 0u ? o.low : (io.node.selector == 1u ? o.band : o.high);
+        }
+
+        void delay_node(const NodeIo &io, PatchState &s) {
+            const f32 time = std::clamp(io.in(1, 0.1f), 1.0f / io.sr, io.node.a);
+            const f32 delayed = s.delay.read(std::max(1.0f, time * io.sr));
+            s.delay.write(io.in(0) + delayed * io.node.b);
+            s.value = delayed;
+        }
+
+        void random_node(const NodeIo &io, PatchState &s) {
+            const f32 rate = std::max(io.in(0, 1.0f), 0.0f);
+            s.phase += rate / io.sr;
+            if (s.phase >= 1.0f) {
+                s.phase -= std::floor(s.phase);
+                s.target = s.random.bipolar();
+            }
+            const f32 glide = io.in(1, 0.0f);
+            if (glide <= 0.0f) {
+                s.held = s.target;
+            } else {
+                s.held += (s.target - s.held) * (1.0f - std::exp(-1.0f / (glide * io.sr)));
+            }
+            s.value = s.held;
+        }
+
+        void sample_hold_node(const NodeIo &io, PatchState &s) {
+            const bool trigger = io.in(1, 0.0f) > 0.5f;
+            if (trigger && !s.flags[PatchFlag::TriggerWasOn]) s.held = io.in(0);
+            s.flags[PatchFlag::TriggerWasOn] = trigger;
+            s.value = s.held;
+        }
+
+        void slew_node(const NodeIo &io, PatchState &s) {
+            const f32 target = io.in(0);
+            const f32 seconds = target > s.held ? io.node.a : io.node.b;
+            s.held = seconds <= 0.0f ? target : s.held + (target - s.held) * (1.0f - std::exp(-1.0f / (seconds * io.sr)));
+            s.value = s.held;
+        }
+
+        // ---- segmented envelope ----
+
+        void restart_segment(PatchState &s, u32 segment) noexcept {
+            s.segment = segment;
+            s.segment_time = 0.0f;
+            s.segment_from = s.level;
+        }
+
+        /// The gate went up: start from the first point, from wherever the level is.
+        void segments_gate_on(PatchState &s, usize points) noexcept {
+            s.flags[PatchFlag::Running] = points > 0;
+            s.flags[PatchFlag::Holding] = false;
+            s.flags[PatchFlag::Releasing] = false;
+            restart_segment(s, 0);
+            s.flags[PatchFlag::PassSustain] = false;
+        }
+
+        /// The gate went down: leave the sustain point (or fall to zero when there is none).
+        void segments_gate_off(const NodeDef &node, PatchState &s, usize points) noexcept {
+            const i32 sustain = static_cast<i32>(node.a);
+            if (!s.flags[PatchFlag::Running]) {
+                // The points ran out while the gate was still held: the level has been waiting at the last one. Let it go.
+                if (s.level > 1e-6f) {
+                    s.flags[PatchFlag::Running] = true;
+                    s.flags[PatchFlag::Releasing] = true;
+                    s.segment_time = 0.0f;
+                    s.segment_from = s.level;
+                }
+            } else if (sustain < 0) {
+                // No sustain point: fall to zero over the release time, wherever it was.
+                s.flags[PatchFlag::Releasing] = true;
+                s.segment_time = 0.0f;
+                s.segment_from = s.level;
+            } else if (s.flags[PatchFlag::Holding]) {
+                // Waiting at the sustain point: carry on with the points after it.
+                s.flags[PatchFlag::Holding] = false;
+                restart_segment(s, static_cast<u32>(sustain) + 1);
+                if (s.segment >= points) s.flags[PatchFlag::Running] = false;
+            } else {
+                // Let go before the sustain point was reached: do not wait there.
+                s.flags[PatchFlag::PassSustain] = true;
+            }
+        }
+
+        /// Falls linearly from the level it was released at to zero over the release time (`node.b`).
+        void segments_release(const NodeDef &node, PatchState &s, f32 sr) noexcept {
+            s.segment_time += 1.0f / sr;
+            const f32 t = node.b <= 0.0f ? 1.0f : std::min(s.segment_time / node.b, 1.0f);
+            s.level = s.segment_from * (1.0f - t);
+            if (t >= 1.0f) {
+                s.flags[PatchFlag::Running] = false;
+                s.level = 0.0f;
+            }
+        }
+
+        /// Moves along the current segment; at its end holds at the sustain point, moves on, loops, or stops.
+        void segments_advance(const NodeDef &node, PatchState &s, bool gate, usize points, f32 sr) noexcept {
+            const f32 seconds = node.data[s.segment * 3], level = node.data[s.segment * 3 + 1], curve = node.data[s.segment * 3 + 2];
+            s.segment_time += 1.0f / sr;
+            const f32 t = seconds <= 0.0f ? 1.0f : std::min(s.segment_time / seconds, 1.0f);
+            s.level = curve_point(s.segment_from, level, t, curve);
+            if (t < 1.0f) return;
+            const i32 sustain = static_cast<i32>(node.a);
+            if (sustain >= 0 && static_cast<i32>(s.segment) == sustain && gate && !s.flags[PatchFlag::PassSustain]) {
+                s.flags[PatchFlag::Holding] = true;
+            } else if (s.segment + 1 < points) {
+                restart_segment(s, s.segment + 1);
+            } else if (node.selector == 1u && gate) {
+                restart_segment(s, 0); // loop
+            } else {
+                s.flags[PatchFlag::Running] = false;
+            }
+        }
+
+        void envelope_segments_node(const NodeIo &io, PatchState &s) {
+            const NodeDef &node = io.node;
+            const usize points = node.data.size() / 3;
+            const bool gate = io.in(0, 0.0f) > 0.5f;
+            if (gate && !s.flags[PatchFlag::GateWasOn]) segments_gate_on(s, points);
+            else if (!gate && s.flags[PatchFlag::GateWasOn]) segments_gate_off(node, s, points);
+            s.flags[PatchFlag::GateWasOn] = gate;
+            if (s.flags[PatchFlag::Running]) {
+                if (s.flags[PatchFlag::Releasing]) segments_release(node, s, io.sr);
+                else if (!s.flags[PatchFlag::Holding]) segments_advance(node, s, gate, points, io.sr);
+            }
+            s.value = s.level;
+        }
+
+        // ---- resonators, waveguide, modal ----
+
+        void resonator_bank_node(const NodeIo &io, PatchState &s) {
+            const NodeDef &node = io.node;
+            const f32 scale = std::max(io.in(1, 1.0f), 0.01f);
+            const f32 x = io.in(0);
+            if (s.control_counter++ % 16u == 0u && std::fabs(scale - s.last_scale) > 1e-4f) {
+                s.last_scale = scale;
+                for (usize k = 0; k < s.bank.size(); ++k) {
+                    const f32 frequency = std::clamp(node.data[k * 3] * scale, 20.0f, io.sr * 0.45f);
+                    s.bank[k].set(io.sr, frequency, node.data[k * 3 + 1]);
+                }
+            }
+            f32 sum = 0.0f;
+            for (usize k = 0; k < s.bank.size(); ++k) {
+                // Band-pass output; normalised so a resonance of any Q passes its centre at about the gain given.
+                sum += s.bank[k].process(x).band * node.data[k * 3 + 2] / std::max(node.data[k * 3 + 1], 1.0f) * 2.0f;
+            }
+            s.value = sum;
+        }
+
+        void waveguide_node(const NodeIo &io, PatchState &s) {
+            const NodeDef &node = io.node;
+            const f32 frequency = std::clamp(io.in(1, 220.0f), 20.0f, io.sr * 0.4f);
+            const bool tube = node.selector == static_cast<u32>(PatchBuilder::Waveguide::Tube);
+            const f32 length = std::max(2.0f, io.sr / (tube ? 2.0f * frequency : frequency));
+            const f32 returned = s.delay.read(length);
+            // The loop's tone: a one-pole low-pass whose strength is the (inverse) brightness, and the loss per trip.
+            s.loop_filter += (returned - s.loop_filter) * (0.15f + 0.85f * node.b);
+            const f32 loop = s.loop_filter * node.a * (tube ? -1.0f : 1.0f);
+            s.delay.write(io.in(0) + loop);
+            s.value = returned;
+        }
+
+        void modal_node(const NodeIo &io, PatchState &s) {
+            const bool strike = io.in(0, 0.0f) > 0.5f;
+            if (strike && !s.flags[PatchFlag::TriggerWasOn]) s.modal.excite(std::min(io.in(0), 1.0f));
+            s.flags[PatchFlag::TriggerWasOn] = strike;
+            s.value = s.modal.next();
+        }
+
+        // ---- granular ----
+
+        /// Starts a grain in the first free slot: a random spot near the position input, at a randomly detuned pitch.
+        void spawn_grain(const NodeIo &io, PatchState &s, f32 density, usize table_size) {
+            const NodeDef &node = io.node;
+            for (PatchGrain &g : s.grains) {
+                if (g.active) continue;
+                const f32 position = std::clamp(io.in(0, 0.0f) + node.b * s.random.bipolar(), 0.0f, 1.0f);
+                const f32 pitch = std::max(io.in(2, 1.0f) * (1.0f + node.c * s.random.bipolar()), 0.05f);
+                g.active = true;
+                g.position = static_cast<f64>(position) * static_cast<f64>(table_size - 1);
+                g.step = pitch * node.table_rate / io.sr;
+                g.age = 0;
+                g.length = std::max(static_cast<u32>(node.a * io.sr), 8u);
+                g.level = 1.0f / std::sqrt(std::max(1.0f, density * node.a));
+                return;
+            }
+        }
+
+        /// The sum of every active grain's next sample (Hann-windowed linear read); a grain that runs off the table ends.
+        f32 mix_grains(const NodeDef &node, PatchState &s) {
+            const usize size = node.table->size();
+            f32 sum = 0.0f;
+            for (PatchGrain &g : s.grains) {
+                if (!g.active) continue;
+                const usize i0 = static_cast<usize>(g.position);
+                if (i0 + 1 >= size) {
+                    g.active = false;
+                    continue;
+                }
+                const f32 frac = static_cast<f32>(g.position - static_cast<f64>(i0));
+                const f32 sample = (*node.table)[i0] + ((*node.table)[i0 + 1] - (*node.table)[i0]) * frac;
+                const f32 w = std::sin(3.14159265f * static_cast<f32>(g.age) / static_cast<f32>(g.length));
+                sum += sample * w * w * g.level;
+                g.position += g.step;
+                if (++g.age >= g.length) g.active = false;
+            }
+            return sum;
+        }
+
+        void granular_node(const NodeIo &io, PatchState &s) {
+            const NodeDef &node = io.node;
+            if (!node.table || node.table->empty()) {
+                s.value = 0.0f;
+                return;
+            }
+            const f32 density = std::max(io.in(1, 20.0f), 0.0f);
+            s.grain_phase += density / io.sr;
+            if (s.grain_phase >= 1.0f) {
+                s.grain_phase -= std::floor(s.grain_phase);
+                spawn_grain(io, s, density, node.table->size());
+            }
+            s.value = mix_grains(node, s);
+        }
+
+        // ---- math ----
+
+        void math_node(const NodeIo &io, PatchState &s) {
+            const f32 a = io.in(0), b = io.in(1);
+            switch (static_cast<PatchBuilder::MathOp>(io.node.selector)) {
+                case PatchBuilder::MathOp::Subtract: s.value = a - b; break;
+                case PatchBuilder::MathOp::Divide: s.value = std::fabs(b) < 1e-9f ? 0.0f : a / b; break;
+                case PatchBuilder::MathOp::Min: s.value = std::min(a, b); break;
+                case PatchBuilder::MathOp::Max: s.value = std::max(a, b); break;
+                case PatchBuilder::MathOp::Abs: s.value = std::fabs(a); break;
+                case PatchBuilder::MathOp::Power: s.value = a >= 0.0f ? std::pow(a, b) : -std::pow(-a, b); break;
+                case PatchBuilder::MathOp::Greater: s.value = a > b ? 1.0f : 0.0f; break;
+                case PatchBuilder::MathOp::Less: s.value = a < b ? 1.0f : 0.0f; break;
+                case PatchBuilder::MathOp::Sign: s.value = a > 0.0f ? 1.0f : (a < 0.0f ? -1.0f : 0.0f); break;
+                case PatchBuilder::MathOp::Floor: s.value = std::floor(a); break;
+                case PatchBuilder::MathOp::Modulo: s.value = std::fabs(b) < 1e-9f ? 0.0f : a - b * std::floor(a / b); break;
+            }
+        }
+
+        /// Runs one node for one sample, leaving its output in `s.value`.
+        void process_node(const NodeIo &io, PatchState &s) {
+            const NodeDef &node = io.node;
+            switch (node.kind) {
+                case Kind::Constant: s.value = node.a; break;
+                case Kind::Param: param_node(io, s); break;
+                case Kind::Oscillator:
+                    s.oscillator.set_frequency(std::max(io.in(0, 440.0f), 0.0f));
+                    s.value = s.oscillator.next();
+                    break;
+                case Kind::Noise: s.value = node.selector == 1u ? s.noise.pink() : s.noise.white(); break;
+                case Kind::NoiseColored: colored_noise_node(io, s); break;
+                case Kind::Envelope: envelope_node(io, s); break;
+                case Kind::Filter: filter_node(io, s); break;
+                case Kind::Add: s.value = io.in(0) + io.in(1); break;
+                case Kind::Multiply: s.value = io.in(0) * io.in(1, 1.0f); break;
+                case Kind::Mix: {
+                    const f32 a = io.in(0), b = io.in(1), t = std::clamp(io.in(2, 0.5f), 0.0f, 1.0f);
+                    s.value = a + (b - a) * t;
+                    break;
+                }
+                case Kind::Scale: s.value = io.in(0) * node.a + node.b; break;
+                case Kind::Saturate: s.value = std::tanh(io.in(0) * node.a); break;
+                case Kind::Delay: delay_node(io, s); break;
+                case Kind::MidiToHz: s.value = 440.0f * std::exp2((io.in(0) - 69.0f) / 12.0f); break;
+                case Kind::Lfo:
+                    s.oscillator.set_frequency(std::max(io.in(0, 1.0f), 0.0f));
+                    s.value = node.b + node.a * s.oscillator.next();
+                    break;
+                case Kind::Random: random_node(io, s); break;
+                case Kind::SampleHold: sample_hold_node(io, s); break;
+                case Kind::Slew: slew_node(io, s); break;
+                case Kind::EnvelopeSegments: envelope_segments_node(io, s); break;
+                case Kind::Waveshape: s.value = shape_sample(node.selector, io.in(0) * io.in(1, 1.0f), node.a); break;
+                case Kind::ResonatorBank: resonator_bank_node(io, s); break;
+                case Kind::Waveguide: waveguide_node(io, s); break;
+                case Kind::Modal: modal_node(io, s); break;
+                case Kind::Granular: granular_node(io, s); break;
+                case Kind::Math: math_node(io, s); break;
+                case Kind::Clamp: s.value = std::clamp(io.in(0), node.a, node.b); break;
+            }
+        }
+
+    } // namespace
+
     PatchSource::PatchSource(std::shared_ptr<const PatchDef> def, u32 sample_rate)
         : def_(std::move(def)), runtime_(std::make_unique<Runtime>(def_->nodes.size(), def_->param_names.size())), sample_rate_(sample_rate) {
         const f32 sr = static_cast<f32>(sample_rate);
@@ -460,7 +817,7 @@ namespace SFT::Audio {
         }
         for (usize i = 0; i < def_->nodes.size(); ++i) {
             const NodeDef &n = def_->nodes[i];
-            Runtime::State &s = runtime_->states[i];
+            PatchState &s = runtime_->states[i];
             switch (n.kind) {
                 case Kind::Oscillator: s.oscillator.set(static_cast<Waveform>(n.selector), sr, 440.0f); break;
                 case Kind::Noise: s.noise = Noise(n.seed); break;
@@ -539,287 +896,8 @@ namespace SFT::Audio {
 
         for (u32 n = 0; n < count; ++n) {
             for (usize i = 0; i < node_count; ++i) {
-                const NodeDef &node = def_->nodes[i];
-                Runtime::State &s = runtime_->states[i];
-                const auto in = [&](usize slot, f32 fallback = 0.0f) {
-                    return node.input[slot] == no_patch_node ? fallback : runtime_->states[node.input[slot]].value;
-                };
-                switch (node.kind) {
-                    case Kind::Constant: s.value = node.a; break;
-                    case Kind::Param: {
-                        const f32 target = runtime_->params[node.param_index].load(std::memory_order_relaxed);
-                        s.smoothed += (target - s.smoothed) * runtime_->smoothing;
-                        s.value = s.smoothed;
-                        break;
-                    }
-                    case Kind::Oscillator:
-                        s.oscillator.set_frequency(std::max(in(0, 440.0f), 0.0f));
-                        s.value = s.oscillator.next();
-                        break;
-                    case Kind::Noise: s.value = node.selector == 1u ? s.noise.pink() : s.noise.white(); break;
-                    case Kind::NoiseColored: {
-                        const auto color = static_cast<PatchBuilder::NoiseColor>(node.selector);
-                        if (color == PatchBuilder::NoiseColor::Brown) {
-                            // A leaky integral of white noise: -6 dB/octave, scaled back toward unity peak.
-                            s.brown = (s.brown + 0.02f * s.noise.white()) / 1.02f;
-                            s.value = std::clamp(s.brown * 3.5f, -1.0f, 1.0f);
-                        } else {
-                            s.value = color == PatchBuilder::NoiseColor::Pink ? s.noise.pink() : s.noise.white();
-                        }
-                        break;
-                    }
-                    case Kind::Envelope: {
-                        const bool gate = in(0, 0.0f) > 0.5f;
-                        if (gate && !s.gate_was_on) {
-                            s.envelope.gate_on();
-                        } else if (!gate && s.gate_was_on) {
-                            s.envelope.gate_off();
-                        }
-                        s.gate_was_on = gate;
-                        s.value = s.envelope.next();
-                        break;
-                    }
-                    case Kind::Filter: {
-                        // Coefficients are refreshed every 8 samples (control rate) or when the cutoff jumps.
-                        const f32 cutoff = std::max(in(1, 1000.0f), 20.0f);
-                        if (s.control_counter++ % 8u == 0u && std::fabs(cutoff - s.last_cutoff) > 0.5f) {
-                            s.filter.set(sr, cutoff, node.a);
-                            s.last_cutoff = cutoff;
-                        }
-                        const auto o = s.filter.process(in(0));
-                        s.value = node.selector == 0u ? o.low : (node.selector == 1u ? o.band : o.high);
-                        break;
-                    }
-                    case Kind::Add: s.value = in(0) + in(1); break;
-                    case Kind::Multiply: s.value = in(0) * in(1, 1.0f); break;
-                    case Kind::Mix: {
-                        const f32 a = in(0), b = in(1), t = std::clamp(in(2, 0.5f), 0.0f, 1.0f);
-                        s.value = a + (b - a) * t;
-                        break;
-                    }
-                    case Kind::Scale: s.value = in(0) * node.a + node.b; break;
-                    case Kind::Saturate: s.value = std::tanh(in(0) * node.a); break;
-                    case Kind::Delay: {
-                        const f32 time = std::clamp(in(1, 0.1f), 1.0f / sr, node.a);
-                        const f32 delayed = s.delay.read(std::max(1.0f, time * sr));
-                        s.delay.write(in(0) + delayed * node.b);
-                        s.value = delayed;
-                        break;
-                    }
-                    case Kind::MidiToHz: s.value = 440.0f * std::exp2((in(0) - 69.0f) / 12.0f); break;
-
-                    case Kind::Lfo:
-                        s.oscillator.set_frequency(std::max(in(0, 1.0f), 0.0f));
-                        s.value = node.b + node.a * s.oscillator.next();
-                        break;
-                    case Kind::Random: {
-                        const f32 rate = std::max(in(0, 1.0f), 0.0f);
-                        s.phase += rate / sr;
-                        if (s.phase >= 1.0f) {
-                            s.phase -= std::floor(s.phase);
-                            s.target = s.random.bipolar();
-                        }
-                        const f32 glide = in(1, 0.0f);
-                        if (glide <= 0.0f) {
-                            s.held = s.target;
-                        } else {
-                            s.held += (s.target - s.held) * (1.0f - std::exp(-1.0f / (glide * sr)));
-                        }
-                        s.value = s.held;
-                        break;
-                    }
-                    case Kind::SampleHold: {
-                        const bool trigger = in(1, 0.0f) > 0.5f;
-                        if (trigger && !s.trigger_was_on) s.held = in(0);
-                        s.trigger_was_on = trigger;
-                        s.value = s.held;
-                        break;
-                    }
-                    case Kind::Slew: {
-                        const f32 target = in(0);
-                        const f32 seconds = target > s.held ? node.a : node.b;
-                        s.held = seconds <= 0.0f ? target : s.held + (target - s.held) * (1.0f - std::exp(-1.0f / (seconds * sr)));
-                        s.value = s.held;
-                        break;
-                    }
-                    case Kind::EnvelopeSegments: {
-                        const usize points = node.data.size() / 3;
-                        const bool gate = in(0, 0.0f) > 0.5f;
-                        if (gate && !s.gate_was_on) {
-                            s.running = points > 0;
-                            s.holding = false;
-                            s.releasing = false;
-                            s.segment = 0;
-                            s.segment_time = 0.0f;
-                            s.segment_from = s.level;
-                            s.pass_sustain = false;
-                        } else if (!gate && s.gate_was_on) {
-                            const i32 sustain = static_cast<i32>(node.a);
-                            if (!s.running) {
-                                // The points ran out while the gate was still held: the level has been waiting at the last one. Let it go.
-                                if (s.level > 1e-6f) {
-                                    s.running = true;
-                                    s.releasing = true;
-                                    s.segment_time = 0.0f;
-                                    s.segment_from = s.level;
-                                }
-                            } else if (sustain < 0) {
-                                // No sustain point: fall to zero over the release time, wherever it was.
-                                s.releasing = true;
-                                s.segment_time = 0.0f;
-                                s.segment_from = s.level;
-                            } else if (s.holding) {
-                                // Waiting at the sustain point: carry on with the points after it.
-                                s.holding = false;
-                                s.segment = static_cast<u32>(sustain) + 1;
-                                s.segment_time = 0.0f;
-                                s.segment_from = s.level;
-                                if (s.segment >= points) s.running = false;
-                            } else {
-                                // Let go before the sustain point was reached: do not wait there.
-                                s.pass_sustain = true;
-                            }
-                        }
-                        s.gate_was_on = gate;
-                        if (s.running) {
-                            if (s.releasing) {
-                                s.segment_time += 1.0f / sr;
-                                const f32 t = node.b <= 0.0f ? 1.0f : std::min(s.segment_time / node.b, 1.0f);
-                                s.level = s.segment_from * (1.0f - t);
-                                if (t >= 1.0f) {
-                                    s.running = false;
-                                    s.level = 0.0f;
-                                }
-                            } else if (!s.holding) {
-                                const f32 seconds = node.data[s.segment * 3], level = node.data[s.segment * 3 + 1], curve = node.data[s.segment * 3 + 2];
-                                s.segment_time += 1.0f / sr;
-                                const f32 t = seconds <= 0.0f ? 1.0f : std::min(s.segment_time / seconds, 1.0f);
-                                s.level = curve_point(s.segment_from, level, t, curve);
-                                if (t >= 1.0f) {
-                                    const i32 sustain = static_cast<i32>(node.a);
-                                    if (sustain >= 0 && static_cast<i32>(s.segment) == sustain && gate && !s.pass_sustain) {
-                                        s.holding = true;
-                                    } else if (s.segment + 1 < points) {
-                                        ++s.segment;
-                                        s.segment_time = 0.0f;
-                                        s.segment_from = s.level;
-                                    } else if (node.selector == 1u && gate) {
-                                        s.segment = 0; // loop
-                                        s.segment_time = 0.0f;
-                                        s.segment_from = s.level;
-                                    } else {
-                                        s.running = false;
-                                    }
-                                }
-                            }
-                        }
-                        s.value = s.level;
-                        break;
-                    }
-                    case Kind::Waveshape: {
-                        const f32 drive = in(1, 1.0f);
-                        s.value = shape_sample(node.selector, in(0) * drive, node.a);
-                        break;
-                    }
-                    case Kind::ResonatorBank: {
-                        const f32 scale = std::max(in(1, 1.0f), 0.01f);
-                        const f32 x = in(0);
-                        if (s.control_counter++ % 16u == 0u && std::fabs(scale - s.last_scale) > 1e-4f) {
-                            s.last_scale = scale;
-                            for (usize k = 0; k < s.bank.size(); ++k) {
-                                const f32 frequency = std::clamp(node.data[k * 3] * scale, 20.0f, sr * 0.45f);
-                                s.bank[k].set(sr, frequency, node.data[k * 3 + 1]);
-                            }
-                        }
-                        f32 sum = 0.0f;
-                        for (usize k = 0; k < s.bank.size(); ++k) {
-                            // Band-pass output; normalised so a resonance of any Q passes its centre at about the gain given.
-                            sum += s.bank[k].process(x).band * node.data[k * 3 + 2] / std::max(node.data[k * 3 + 1], 1.0f) * 2.0f;
-                        }
-                        s.value = sum;
-                        break;
-                    }
-                    case Kind::Waveguide: {
-                        const f32 frequency = std::clamp(in(1, 220.0f), 20.0f, sr * 0.4f);
-                        const bool tube = node.selector == static_cast<u32>(PatchBuilder::Waveguide::Tube);
-                        const f32 length = std::max(2.0f, sr / (tube ? 2.0f * frequency : frequency));
-                        const f32 returned = s.delay.read(length);
-                        // The loop's tone: a one-pole low-pass whose strength is the (inverse) brightness, and the loss per trip.
-                        s.loop_filter += (returned - s.loop_filter) * (0.15f + 0.85f * node.b);
-                        const f32 loop = s.loop_filter * node.a * (tube ? -1.0f : 1.0f);
-                        s.delay.write(in(0) + loop);
-                        s.value = returned;
-                        break;
-                    }
-                    case Kind::Modal: {
-                        const bool strike = in(0, 0.0f) > 0.5f;
-                        if (strike && !s.trigger_was_on) s.modal.excite(std::min(in(0), 1.0f));
-                        s.trigger_was_on = strike;
-                        s.value = s.modal.next();
-                        break;
-                    }
-                    case Kind::Granular: {
-                        if (!node.table || node.table->empty()) {
-                            s.value = 0.0f;
-                            break;
-                        }
-                        const usize size = node.table->size();
-                        const f32 density = std::max(in(1, 20.0f), 0.0f);
-                        s.grain_phase += density / sr;
-                        if (s.grain_phase >= 1.0f) {
-                            s.grain_phase -= std::floor(s.grain_phase);
-                            for (Runtime::Grain &g : s.grains) {
-                                if (!g.active) {
-                                    const f32 position = std::clamp(in(0, 0.0f) + node.b * s.random.bipolar(), 0.0f, 1.0f);
-                                    const f32 pitch = std::max(in(2, 1.0f) * (1.0f + node.c * s.random.bipolar()), 0.05f);
-                                    g.active = true;
-                                    g.position = static_cast<f64>(position) * static_cast<f64>(size - 1);
-                                    g.step = pitch * node.table_rate / sr;
-                                    g.age = 0;
-                                    g.length = std::max(static_cast<u32>(node.a * sr), 8u);
-                                    g.level = 1.0f / std::sqrt(std::max(1.0f, density * node.a));
-                                    break;
-                                }
-                            }
-                        }
-                        f32 sum = 0.0f;
-                        for (Runtime::Grain &g : s.grains) {
-                            if (!g.active) continue;
-                            const f64 position = g.position;
-                            const usize i0 = static_cast<usize>(position);
-                            if (i0 + 1 >= size) {
-                                g.active = false;
-                                continue;
-                            }
-                            const f32 frac = static_cast<f32>(position - static_cast<f64>(i0));
-                            const f32 sample = (*node.table)[i0] + ((*node.table)[i0 + 1] - (*node.table)[i0]) * frac;
-                            const f32 w = std::sin(3.14159265f * static_cast<f32>(g.age) / static_cast<f32>(g.length));
-                            sum += sample * w * w * g.level;
-                            g.position += g.step;
-                            if (++g.age >= g.length) g.active = false;
-                        }
-                        s.value = sum;
-                        break;
-                    }
-                    case Kind::Math: {
-                        const f32 a = in(0), b = in(1);
-                        switch (static_cast<PatchBuilder::MathOp>(node.selector)) {
-                            case PatchBuilder::MathOp::Subtract: s.value = a - b; break;
-                            case PatchBuilder::MathOp::Divide: s.value = std::fabs(b) < 1e-9f ? 0.0f : a / b; break;
-                            case PatchBuilder::MathOp::Min: s.value = std::min(a, b); break;
-                            case PatchBuilder::MathOp::Max: s.value = std::max(a, b); break;
-                            case PatchBuilder::MathOp::Abs: s.value = std::fabs(a); break;
-                            case PatchBuilder::MathOp::Power: s.value = a >= 0.0f ? std::pow(a, b) : -std::pow(-a, b); break;
-                            case PatchBuilder::MathOp::Greater: s.value = a > b ? 1.0f : 0.0f; break;
-                            case PatchBuilder::MathOp::Less: s.value = a < b ? 1.0f : 0.0f; break;
-                            case PatchBuilder::MathOp::Sign: s.value = a > 0.0f ? 1.0f : (a < 0.0f ? -1.0f : 0.0f); break;
-                            case PatchBuilder::MathOp::Floor: s.value = std::floor(a); break;
-                            case PatchBuilder::MathOp::Modulo: s.value = std::fabs(b) < 1e-9f ? 0.0f : a - b * std::floor(a / b); break;
-                        }
-                        break;
-                    }
-                    case Kind::Clamp: s.value = std::clamp(in(0), node.a, node.b); break;
-                }
+                const NodeIo io{def_->nodes[i], runtime_->states, runtime_->params, runtime_->smoothing, sr};
+                process_node(io, runtime_->states[i]);
             }
             for (u32 c = 0; c < channels; ++c) {
                 out.data(c)[n] = runtime_->states[def_->outputs[c]].value;

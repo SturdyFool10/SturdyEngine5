@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <expected>
+#include <format>
 #include <map>
 #include <mutex>
 #include <unordered_map>
@@ -61,7 +62,7 @@ namespace SFT::Renderer {
                 .size = pooled ? size_class : std::max<u64>(bytes, kMinBytes), .usage = usage, .memory = RHI::MemoryLocation::HostUpload, .label = label});
             if (!buffer) {
                 return std::unexpected(Core::GraphicsBackendError{Core::GraphicsBackendErrorCode::OperationFailed,
-                                                                  std::string{"create "} + label + ": " + buffer.error().message});
+                                                                  std::format("{} {}: {}", "create", label, buffer.error().message)});
             }
             if (pooled) {
                 std::lock_guard lock{mutex_};
@@ -175,7 +176,7 @@ namespace SFT::Renderer {
                                                                            .memory = RHI::MemoryLocation::HostUpload, .label = label});
                       if (!created) {
                           return std::unexpected(Core::GraphicsBackendError{Core::GraphicsBackendErrorCode::OperationFailed,
-                                                                            std::string{"create "} + label + ": " + created.error().message});
+                                                                            std::format("{} {}: {}", "create", label, created.error().message)});
                       }
                       return *created;
                   }();
@@ -186,7 +187,7 @@ namespace SFT::Renderer {
         if (!bytes.empty()) {
             if (auto written = device.write_buffer(*buffer, 0, bytes); !written) {
                 return std::unexpected(Core::GraphicsBackendError{Core::GraphicsBackendErrorCode::OperationFailed,
-                                                                  std::string{"write "} + label + ": " + written.error().message});
+                                                                  std::format("{} {}: {}", "write", label, written.error().message)});
             }
         }
         return *buffer;

@@ -548,7 +548,20 @@ namespace SFT::WindowManager::SDL3 {
     bool SDLCALL SDL3Window::sdl_windows_message_hook(void *userdata, MSG *message) noexcept {
         ZoneScopedN("SDL3Window::sdl_windows_message_hook");
         (void)userdata;
-        if (message == nullptr || message->message != WM_SIZING) {
+        if (message == nullptr) {
+            return true;
+        }
+        // While a border or title-bar drag runs Windows' own modal loop, the event thread never returns to its poll loop, and everything other
+        // threads queued for it (window queries from a frame callback, say) would wait for the mouse button to come up. A timer keeps a
+        // message flowing while the loop runs; each message is a chance to run what is queued.
+        constexpr UINT_PTR modal_service_timer = 0x5354;
+        switch (message->message) {
+            case WM_ENTERSIZEMOVE: SetTimer(message->hwnd, modal_service_timer, 8, nullptr); break;
+            case WM_EXITSIZEMOVE: KillTimer(message->hwnd, modal_service_timer); break;
+            default: break;
+        }
+        service_event_thread_operations();
+        if (message->message != WM_SIZING) {
             return true;
         }
 

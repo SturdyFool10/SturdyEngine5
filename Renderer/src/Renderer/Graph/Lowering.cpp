@@ -18,7 +18,6 @@ namespace SFT::Renderer::Graph {
             return r.desc.kind == ResourceKind::Texture && r.desc.lifetime == Lifetime::Transient && r.desc.alias == AliasPolicy::Allowed && r.history_slots <= 1 && !r.exported;
         }
 
-        [[nodiscard]] std::string to_std(const UString &s) { return std::string(s.cpp_string_view()); }
 
     } // namespace
 
@@ -75,7 +74,7 @@ namespace SFT::Renderer::Graph {
         }
     }
 
-    std::expected<u64, std::string> RhiResourceAllocator::allocate(const ResourceDesc &desc) {
+    std::expected<u64, UString> RhiResourceAllocator::allocate(const ResourceDesc &desc) {
         Item item;
         if (desc.kind == ResourceKind::Texture) {
             static constexpr std::array<RHI::QueueClass, 2> shared_queues{RHI::QueueClass::Graphics, RHI::QueueClass::Compute};
@@ -114,7 +113,7 @@ namespace SFT::Renderer::Graph {
             item.buffer_size = bd.size;
             item.is_buffer = true;
         } else if (desc.kind == ResourceKind::AccelerationStructure) {
-            if (!device_->is_enabled(RHI::Feature::AccelerationStructures)) return std::unexpected(std::string("this device has no acceleration structure support"));
+            if (!device_->is_enabled(RHI::Feature::AccelerationStructures)) return std::unexpected(UString{"this device has no acceleration structure support"});
             auto structure = device_->create_acceleration_structure(RHI::AccelerationStructureDesc{
                 .type = desc.top_level ? RHI::AccelerationStructureType::TopLevel : RHI::AccelerationStructureType::BottomLevel,
                 .size = desc.custom_bytes,
@@ -130,7 +129,7 @@ namespace SFT::Renderer::Graph {
             item.buffer_size = 16;
             item.is_structure = true;
         } else {
-            return std::unexpected(std::string("the RHI lowering cannot allocate a '") + desc.type + "' resource");
+            return std::unexpected(UString{"the RHI lowering cannot allocate a '"} + desc.type + "' resource");
         }
         const u64 handle = next_.fetch_add(1);
         auto guard = items_.lock();
@@ -235,14 +234,14 @@ namespace SFT::Renderer::Graph {
         guard->clear();
     }
 
-    RenderGraphTextureHandle LoweringContext::texture(const ExecuteContext &context, std::string_view pin) const {
+    RenderGraphTextureHandle LoweringContext::texture(const ExecuteContext &context, const ustr &pin) const {
         const ResolvedPin *p = context.pin(pin);
         if (p == nullptr || p->resource == ~0u || p->resource >= textures_.size()) return {};
         const auto &ages = textures_[p->resource];
         return p->history_age < ages.size() ? ages[p->history_age] : RenderGraphTextureHandle{};
     }
 
-    RenderGraphBufferHandle LoweringContext::buffer(const ExecuteContext &context, std::string_view pin) const {
+    RenderGraphBufferHandle LoweringContext::buffer(const ExecuteContext &context, const ustr &pin) const {
         const ResolvedPin *p = context.pin(pin);
         if (p == nullptr || p->resource == ~0u || p->resource >= buffers_.size()) return {};
         const auto &ages = buffers_[p->resource];
@@ -258,14 +257,14 @@ namespace SFT::Renderer::Graph {
         buffers_[resource].assign(1, buffer);
     }
 
-    RHI::AccelerationStructureHandle LoweringContext::acceleration_structure(const ExecuteContext &context, std::string_view pin) const {
+    RHI::AccelerationStructureHandle LoweringContext::acceleration_structure(const ExecuteContext &context, const ustr &pin) const {
         const ResolvedPin *p = context.pin(pin);
         if (p == nullptr || p->resource == ~0u || p->resource >= structures_.size()) return {};
         return structures_[p->resource];
     }
 
-    UString LoweringContext::label(const ExecuteContext &context, std::string_view suffix) {
-        std::string text(context.node_path);
+    UString LoweringContext::label(const ExecuteContext &context, const ustr &suffix) {
+        UString text(context.node_path);
         if (!suffix.empty()) {
             text += '/';
             text += suffix;
@@ -273,7 +272,7 @@ namespace SFT::Renderer::Graph {
         return UString::from_c_str(text.c_str());
     }
 
-    std::expected<void, std::string> LoweringContext::declare(const GraphSnapshot &snapshot, std::span<const u32> nodes, const DeclareOptions &options) {
+    std::expected<void, UString> LoweringContext::declare(const GraphSnapshot &snapshot, std::span<const u32> nodes, const DeclareOptions &options) {
         const auto &resources = snapshot.resources();
         textures_.assign(resources.size(), {});
         buffers_.assign(resources.size(), {});
@@ -378,15 +377,15 @@ namespace SFT::Renderer::Graph {
         while (watchers_.load() != 0) std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
 
-    void RenderGraphBackend::import_texture(const std::string &name, const GpuTexture &texture) {
+    void RenderGraphBackend::import_texture(const ustr &name, const GpuTexture &texture) {
         persistent_.import_resource(name, allocator_->register_external_texture(texture));
     }
 
-    void RenderGraphBackend::import_buffer(const std::string &name, RHI::BufferHandle buffer, u64 size) {
+    void RenderGraphBackend::import_buffer(const ustr &name, RHI::BufferHandle buffer, u64 size) {
         persistent_.import_resource(name, allocator_->register_external_buffer(buffer, size));
     }
 
-    std::optional<GpuTexture> RenderGraphBackend::exported_texture(const std::string &name) const {
+    std::optional<GpuTexture> RenderGraphBackend::exported_texture(const ustr &name) const {
         u64 handle = 0;
         {
             auto guard = exports_.lock();
@@ -397,7 +396,7 @@ namespace SFT::Renderer::Graph {
         return allocator_->texture(handle);
     }
 
-    void RenderGraphBackend::release_export(const std::string &name) {
+    void RenderGraphBackend::release_export(const ustr &name) {
         std::vector<u64> handles;
         {
             auto guard = exports_.lock();
@@ -416,7 +415,7 @@ namespace SFT::Renderer::Graph {
 
     void RenderGraphBackend::device_lost() { (void)pool_.trim(); }
 
-    std::expected<ExecutionBackend::Submission, std::string> RenderGraphBackend::submit(SubmitContext &context) {
+    std::expected<ExecutionBackend::Submission, UString> RenderGraphBackend::submit(SubmitContext &context) {
         const GraphSnapshot &snapshot = context.snapshot;
         auto exec = std::make_shared<Execution>();
         using Segment = Execution::Segment;
@@ -509,7 +508,7 @@ namespace SFT::Renderer::Graph {
         // A pass the segment's queue cannot run (a blit on the transfer queue, say) does not fail on the GPU, it hangs or resets it: refuse the
         // whole execution before anything is recorded or submitted.
         for (const Segment &segment : exec->segments) {
-            if (const std::string unsupported = segment.graph->unsupported_on_queue(segment.queue); !unsupported.empty()) {
+            if (const UString unsupported = segment.graph->unsupported_on_queue(segment.queue); !unsupported.empty()) {
                 release_all(*exec);
                 return std::unexpected("a queue segment cannot run on its queue: " + unsupported);
             }
@@ -599,7 +598,7 @@ namespace SFT::Renderer::Graph {
                                          .label = "graph segment"};
             if (auto submitted = device_->submit(submit); !submitted) {
                 // Segments already submitted may still be running; their resources are freed when they finish.
-                const std::string message = submitted.error().message;
+                const UString message = submitted.error().message;
                 device_->wait_idle();
                 release_all(*exec);
                 return std::unexpected(message);
@@ -612,7 +611,7 @@ namespace SFT::Renderer::Graph {
         {
             std::vector<PassTiming> merged;
             for (const Segment &segment : exec->segments) {
-                for (const RenderGraph::CpuPassTiming &t : segment.timings) merged.push_back(PassTiming{to_std(t.label), t.duration_ms});
+                for (const RenderGraph::CpuPassTiming &t : segment.timings) merged.push_back(PassTiming{t.label, t.duration_ms});
             }
             auto guard = timings_.lock();
             *guard = std::move(merged);
@@ -620,7 +619,7 @@ namespace SFT::Renderer::Graph {
         return Submission{exec};
     }
 
-    void RenderGraphBackend::on_complete(const Submission &submission, std::function<void(std::expected<void, std::string>)> done) {
+    void RenderGraphBackend::on_complete(const Submission &submission, std::function<void(std::expected<void, UString>)> done) {
         auto exec = std::static_pointer_cast<Execution>(submission.token);
         ++watchers_;
         auto job = [this, exec, done = std::move(done)]() {
@@ -631,7 +630,7 @@ namespace SFT::Renderer::Graph {
             // GPU pass times, mapped back to the labels the nodes gave their passes.
             if (ok) {
                 const f64 period_ns = device_->limits().timestamp_period_ns;
-                std::map<std::string, f64> gpu_ms;
+                std::map<UString, f64> gpu_ms;
                 for (auto &segment : exec->segments) {
                     if (!segment.query_set || segment.gpu_timings.empty()) continue;
                     u32 used = 0;
@@ -640,7 +639,7 @@ namespace SFT::Renderer::Graph {
                     if (!device_->get_query_set_results(segment.query_set, 0, used, std::as_writable_bytes(std::span<u64>{ticks}), sizeof(u64), RHI::QueryResultFlags::Result64Bit | RHI::QueryResultFlags::Wait)) continue;
                     for (const auto &t : segment.gpu_timings) {
                         if (t.end_query_index >= ticks.size() || ticks[t.end_query_index] <= ticks[t.begin_query_index]) continue;
-                        gpu_ms[to_std(t.label)] += static_cast<f64>(ticks[t.end_query_index] - ticks[t.begin_query_index]) * period_ns / 1.0e6;
+                        gpu_ms[t.label] += static_cast<f64>(ticks[t.end_query_index] - ticks[t.begin_query_index]) * period_ns / 1.0e6;
                     }
                 }
                 if (!gpu_ms.empty()) {
@@ -671,7 +670,7 @@ namespace SFT::Renderer::Graph {
             pool_.begin_frame(frame_.fetch_add(1) + 1);
             --watchers_;
             if (ok) done({});
-            else done(std::unexpected(std::string("waiting for the GPU failed")));
+            else done(std::unexpected(UString{"waiting for the GPU failed"}));
         };
         if (Async::Scheduler::is_running()) (void)Async::Scheduler::spawn(std::move(job), Async::TaskWeight::Heavy);
         else std::thread(std::move(job)).detach();

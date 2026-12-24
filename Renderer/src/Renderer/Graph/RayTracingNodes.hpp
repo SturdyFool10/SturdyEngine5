@@ -24,9 +24,9 @@
 namespace SFT::Renderer::Graph {
 
     /// Storage size a bottom-level structure over `triangle_count` triangles of `vertex_count` float3 positions needs (put it in the node's `size`).
-    [[nodiscard]] std::expected<u64, std::string> blas_size(RHI::RhiDevice &device, u32 vertex_count, u32 triangle_count, u32 vertex_stride = 12, bool indexed = true);
+    [[nodiscard]] std::expected<u64, UString> blas_size(RHI::RhiDevice &device, u32 vertex_count, u32 triangle_count, u32 vertex_stride = 12, bool indexed = true);
     /// Storage size a top-level structure over `instance_count` instances needs.
-    [[nodiscard]] std::expected<u64, std::string> tlas_size(RHI::RhiDevice &device, u32 instance_count);
+    [[nodiscard]] std::expected<u64, UString> tlas_size(RHI::RhiDevice &device, u32 instance_count);
 
     /// Registers `rt.blas_build` and `rt.tlas_build`.
     void register_ray_tracing_nodes(NodeRegistry &registry);

@@ -154,7 +154,7 @@ namespace SFT::Renderer {
         /// @return Returns the value produced by the operation.
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
         [[nodiscard]] Core::GraphicsBackendError spectral_error(
-            Core::GraphicsBackendErrorCode code, string message) {
+            Core::GraphicsBackendErrorCode code, UString message) {
             return Core::GraphicsBackendError{code, std::move(message)};
         }
 
@@ -329,7 +329,7 @@ namespace SFT::Renderer {
             if (!code) {
                 const Core::GraphicsBackendError error = spectral_error(
                     Core::GraphicsBackendErrorCode::OperationFailed,
-                    "Generate spectral integrator bytecode failed for " + string(entry_point) + ": " +
+                    UString{"Generate spectral integrator bytecode failed for "} + UString{entry_point} + ": " +
                         code.error().message);
                 destroy_spectral_path_tracing_resources_locked(*resources);
                 return unexpected(error);
@@ -442,7 +442,7 @@ namespace SFT::Renderer {
             if (!code) {
                 const Core::GraphicsBackendError error = spectral_error(
                     Core::GraphicsBackendErrorCode::OperationFailed,
-                    "Generate spectral photon bytecode failed for " + string(entry_point) + ": " +
+                    UString{"Generate spectral photon bytecode failed for "} + UString{entry_point} + ": " +
                         code.error().message);
                 destroy_spectral_path_tracing_resources_locked(*resources);
                 return unexpected(error);

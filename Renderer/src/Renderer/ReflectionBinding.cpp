@@ -250,7 +250,7 @@ namespace {
                     continue;
                 }
                 descriptors.push_back(ReflectedDescriptorBinding{
-                    .name = parameter.name,
+                    .name = parameter.name.cpp_string(),
                     .set = parameter.binding_space,
                     .binding = parameter.binding + range.binding,
                     .shader_register = parameter.binding + range.binding,
@@ -550,7 +550,7 @@ void collect_uniform_leaves(const slang::ShaderTypeReflection &type,
                     if (!field.type) {
                         continue;
                     }
-                    const string child = name.empty() ? field.name : name + "." + field.name;
+                    const string child = name.empty() ? field.name.cpp_string() : name + "." + field.name.cpp_string();
                     collect_uniform_leaves(*field.type, child, base_offset + field.offset, out);
                 }
             }
@@ -574,7 +574,7 @@ vector<ReflectedUniform> collect_uniform_fields(const slang::ShaderReflection &r
             if (param.category != slang::ShaderParameterCategory::Uniform || !param.type) {
                 continue;
             }
-            detail::collect_uniform_leaves(*param.type, param.name, param.offset, uniforms);
+            detail::collect_uniform_leaves(*param.type, param.name.cpp_string(), param.offset, uniforms);
         }
         return uniforms;
     }

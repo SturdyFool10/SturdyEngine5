@@ -1451,7 +1451,7 @@ namespace SFT::Core::Slang {
             slang::IGlobalSession *global_session,
             const ShaderSource &source,
             const ShaderCompileOptions &options) {
-            string module_name = source.module_name;
+            string module_name = source.module_name.cpp_string();
             string path = source.path;
             string source_text = source.source;
             vector<string> effective_search_paths = options.search_paths;
@@ -1614,7 +1614,7 @@ namespace SFT::Core::Slang {
     ///
     /// @return Returns the newly constructed or converted value.
     /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
-    ShaderSource ShaderSource::from_source(string module_name, string source, string path) {
+    ShaderSource ShaderSource::from_source(UString module_name, string source, string path) {
         ShaderSource shader_source{};
         shader_source.kind = ShaderSourceKind::SourceString;
         shader_source.module_name = std::move(module_name);
@@ -1630,7 +1630,7 @@ namespace SFT::Core::Slang {
     ///
     /// @return Returns the newly constructed or converted value.
     /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
-    ShaderSource ShaderSource::from_file(string path, string module_name) {
+    ShaderSource ShaderSource::from_file(string path, UString module_name) {
         ShaderSource shader_source{};
         shader_source.kind = ShaderSourceKind::File;
         shader_source.module_name = std::move(module_name);
@@ -1836,7 +1836,7 @@ namespace SFT::Core::Slang {
     /// @return Returns the value alternative on success; the error alternative describes why the operation failed.
     /// @note Normal failures are returned through the type-specific error/status state; invalid input/state and underlying backend or resource failures are reported there when detected.
     /// @note Error/status alternatives explicitly produced by this implementation include `ShaderErrorCode::OperationFailed`, `ShaderErrorCode::EntryPointNotFound`.
-    ShaderExpected<ShaderBytecode> Shader::entry_point_code(string_view entry_point_name, usize target_index) const {
+    ShaderExpected<ShaderBytecode> Shader::entry_point_code(const ustr &entry_point_name, usize target_index) const {
         if (!state_) {
             return shader_error(ShaderErrorCode::OperationFailed, "Cannot get bytecode from an empty Slang shader.");
         }
@@ -1844,12 +1844,12 @@ namespace SFT::Core::Slang {
         const auto found = find_if(
             state_->reflection.entry_points.begin(),
             state_->reflection.entry_points.end(),
-            [entry_point_name](const ShaderEntryPointReflection &entry_point) {
+            [&entry_point_name](const ShaderEntryPointReflection &entry_point) {
                 return entry_point.name == entry_point_name || entry_point.name_override == entry_point_name;
             });
 
         if (found == state_->reflection.entry_points.end()) {
-            return shader_error(ShaderErrorCode::EntryPointNotFound, "Slang shader entry point was not reflected: " + string{entry_point_name});
+            return shader_error(ShaderErrorCode::EntryPointNotFound, UString{"Slang shader entry point was not reflected: "} + entry_point_name);
         }
 
         return entry_point_code(static_cast<usize>(found - state_->reflection.entry_points.begin()), target_index);
@@ -1863,7 +1863,7 @@ namespace SFT::Core::Slang {
     /// @return Returns the value alternative on success; the error alternative describes why the operation failed.
     /// @note Normal failures are returned through the type-specific error/status state; invalid input/state and underlying backend or resource failures are reported there when detected.
     /// @note Error/status alternatives explicitly produced by this implementation include `ShaderErrorCode::OperationFailed`, `ShaderErrorCode::EntryPointNotFound`.
-    ShaderExpected<ShaderBytecode> Shader::entry_point_code(string_view entry_point_name, ShaderTargetFormat target) const {
+    ShaderExpected<ShaderBytecode> Shader::entry_point_code(const ustr &entry_point_name, ShaderTargetFormat target) const {
         if (!state_) {
             return shader_error(ShaderErrorCode::OperationFailed, "Cannot get bytecode from an empty Slang shader.");
         }
@@ -1871,11 +1871,11 @@ namespace SFT::Core::Slang {
         const auto found = find_if(
             state_->reflection.entry_points.begin(),
             state_->reflection.entry_points.end(),
-            [entry_point_name](const ShaderEntryPointReflection &entry_point) {
+            [&entry_point_name](const ShaderEntryPointReflection &entry_point) {
                 return entry_point.name == entry_point_name || entry_point.name_override == entry_point_name;
             });
         if (found == state_->reflection.entry_points.end()) {
-            return shader_error(ShaderErrorCode::EntryPointNotFound, "Slang shader entry point was not reflected: " + string{entry_point_name});
+            return shader_error(ShaderErrorCode::EntryPointNotFound, UString{"Slang shader entry point was not reflected: "} + entry_point_name);
         }
 
         return entry_point_code(static_cast<usize>(found - state_->reflection.entry_points.begin()), target);
@@ -2023,12 +2023,12 @@ namespace SFT::Core::Slang {
     /// @return Returns the newly constructed or converted value.
     /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
     Shader ShaderCompiler::from_cached_bytecode(
-        string module_name,
+        UString module_name,
         vector<ShaderTarget> targets,
         ShaderReflection reflection,
         vector<ShaderBytecode> bytecode) const {
         auto shader_state = make_shared<ShaderState>();
-        shader_state->module_name = std::move(module_name);
+        shader_state->module_name = module_name.cpp_string();
         shader_state->targets = std::move(targets);
         shader_state->reflection = std::move(reflection);
         shader_state->baked_bytecode = std::move(bytecode);
@@ -2196,12 +2196,14 @@ namespace SFT::Core::Slang {
         [[nodiscard]] DxilAvailability probe_dxil() {
             DxilAvailability result;
             const DxcStatus dxc = bundled_dxc_status();
-            result.details = dxc.details;
+            for (const std::string &detail : dxc.details) {
+                result.details.emplace_back(detail);
+            }
 
             // Everything the user needs to act on, in one sentence: the compiler's own words first, then what the DXC setup knows.
-            const auto with_dxc = [&dxc](std::string message) {
+            const auto with_dxc = [&dxc](UString message) {
                 if (dxc.health != DxcHealth::NotApplicable && !dxc.summary.empty()) {
-                    message += " DXC: " + dxc.summary + ".";
+                    message += UString{" DXC: "} + UString{dxc.summary} + ".";
                 }
                 return message;
             };

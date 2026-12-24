@@ -4,6 +4,7 @@
 
 #pragma region Imports
 #include <concepts>
+#include <filesystem>
 #include <string>
 #include <string_view>
 #pragma endregion
@@ -23,9 +24,9 @@ namespace SFT::Core::Slang {
 
     struct ShaderSource {
         ShaderSourceKind kind = ShaderSourceKind::SourceString;
-        string module_name;
-        string path;
-        string source;
+        UString module_name;
+        std::string path; ///< UTF-8 file path (or an "<embedded>/..." label); converted with `shader_path_from_utf8`
+        std::string source;
 
 
         /// Creates or converts a value from source representation.
@@ -36,7 +37,7 @@ namespace SFT::Core::Slang {
         ///
         /// @return Returns the newly constructed or converted value.
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
-        [[nodiscard]] static ShaderSource from_source(string module_name, string source, string path = {});
+        [[nodiscard]] static ShaderSource from_source(UString module_name, std::string source, std::string path = {});
 
 
         /// Creates or converts a value from file representation.
@@ -46,7 +47,7 @@ namespace SFT::Core::Slang {
         ///
         /// @return Returns the newly constructed or converted value.
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
-        [[nodiscard]] static ShaderSource from_file(string path, string module_name = {});
+        [[nodiscard]] static ShaderSource from_file(std::string path, UString module_name = {});
     };
 
 

@@ -1,3 +1,4 @@
+#include <format>
 #include <Engine/Script.hpp>
 
 #include <Engine/EngineModule.hpp>
@@ -177,10 +178,10 @@ namespace SFT::Engine {
         std::vector<std::shared_ptr<Entry>> entries;
         std::mutex queue_mutex;
         std::deque<Queued> queue;
-        std::map<std::string, ScriptBytes> stash;
+        std::map<UString, ScriptBytes> stash;
         /// What a script was attached to when it was replaced, for the replacement to take over.
-        std::map<std::string, std::vector<Entry::Attachment>> attachment_stash;
-        std::map<std::string, std::uint64_t> generations;
+        std::map<UString, std::vector<Entry::Attachment>> attachment_stash;
+        std::map<UString, std::uint64_t> generations;
         Engine::UpdateHookId hook = 0;
         double elapsed = 0;
         std::uint64_t tick = 0;
@@ -230,7 +231,7 @@ namespace SFT::Engine {
 
     std::optional<ScriptInfo> ScriptHost::info(std::string_view script) const {
         for (ScriptInfo &item : scripts()) {
-            if (item.name == script) return std::move(item);
+            if (item.name == ustr{script}) return std::move(item);
         }
         return std::nullopt;
     }
@@ -379,11 +380,11 @@ namespace SFT::Engine {
     class ScriptModule final : public GameLogic {
       public:
         struct Meta {
-            std::string name;
-            std::string language;
-            std::string path;
+            UString name;
+            UString language;
+            std::filesystem::path path;
             /// Filled in by the factory when the language is only known once it resolves one (from the path's extension).
-            std::shared_ptr<std::string> resolved_language;
+            std::shared_ptr<UString> resolved_language;
         };
         using Factory = std::function<ScriptValue<std::unique_ptr<ScriptInstance>>()>;
 
@@ -396,7 +397,7 @@ namespace SFT::Engine {
             const std::lock_guard lock{state.gil};
 
             auto made = factory_();
-            if (!made) return failure("script '" + meta_.name + "': " + to_std(made.error().message));
+            if (!made) return failure(std::format("script '{}': {}", meta_.name, to_std(made.error().message)));
             auto entry = std::make_shared<ScriptHost::Entry>();
             entry->name = meta_.name;
             entry->language = meta_.resolved_language && !meta_.resolved_language->empty() ? *meta_.resolved_language : meta_.language;
@@ -419,12 +420,12 @@ namespace SFT::Engine {
             if (inherited) {
                 bool accepted = false;
                 if (!guarded(*entry, "restore_state", [&] { accepted = entry->instance->restore_state(*inherited); }) || !accepted) {
-                    return failure("script '" + meta_.name + "': the new version refused the previous version's state" + (entry->failure.empty() ? "" : " (" + entry->failure + ")"));
+                    return failure(std::format("script '{}': the new version refused the previous version's state{}", meta_.name, entry->failure.empty() ? std::string{} : " (" + entry->failure + ")"));
                 }
             }
             GameLogicResult started;
-            if (!guarded(*entry, "start", [&] { started = entry->instance->start(engine); })) return failure("script '" + meta_.name + "': " + entry->failure);
-            if (!started) return failure("script '" + meta_.name + "': " + to_std(started.error().message));
+            if (!guarded(*entry, "start", [&] { started = entry->instance->start(engine); })) return failure(std::format("script '{}': {}", meta_.name, entry->failure));
+            if (!started) return failure(std::format("script '{}': {}", meta_.name, to_std(started.error().message)));
 
             entry_ = entry;
             state.entries.push_back(entry);
@@ -561,11 +562,11 @@ namespace SFT::Engine {
         ScriptValue<std::pair<std::shared_ptr<ScriptLanguage>, ScriptSource>> resolve_language(ScriptSource source, std::shared_ptr<ScriptLanguage> language) {
             if (!language && !source.language.empty()) language = ScriptRegistry::global().language(source.language);
             if (!language && source.language.empty() && !source.path.empty()) {
-                language = ScriptRegistry::global().language_for_extension(std::filesystem::path(source.path).extension().string());
+                language = ScriptRegistry::global().language_for_extension(source.path.extension().string());
             }
             if (!language) {
-                return unexpected_error("script '" + source.name + "': no language adapter for " +
-                                        (source.language.empty() ? "path '" + source.path + "'" : "'" + source.language + "'") + " is registered");
+                return unexpected_error(std::format("script '{}': no language adapter for {} is registered", source.name,
+                                                    source.language.empty() ? std::format("path '{}'", source.path.string()) : std::format("'{}'", source.language)));
             }
             if (source.language.empty()) source.language = language->name();
             return std::make_pair(std::move(language), std::move(source));
@@ -573,7 +574,7 @@ namespace SFT::Engine {
     } // namespace
 
     std::unique_ptr<GameLogic> make_script_module(ScriptSource source, std::shared_ptr<ScriptLanguage> language, bool inherit_state) {
-        ScriptModule::Meta meta{source.name, source.language, source.path, std::make_shared<std::string>()};
+        ScriptModule::Meta meta{source.name, source.language, source.path, std::make_shared<UString>()};
         // The language is resolved when the game starts, so an adapter registered after the module was built (but before the runtime runs) works.
         auto factory = [source = std::move(source), language = std::move(language), resolved_language = meta.resolved_language]() mutable -> ScriptValue<std::unique_ptr<ScriptInstance>> {
             auto resolved = resolve_language(source, language);
@@ -621,7 +622,7 @@ namespace SFT::Engine {
             source = std::move(resolved->second);
             auto made = resolved->first->load(source);
             if (!made) {
-                if (done) done(failure("script '" + source.name + "': " + to_std(made.error().message)));
+                if (done) done(failure(std::format("script '{}': {}", source.name, made.error().message)));
                 return;
             }
             loaded = std::move(*made);
@@ -630,9 +631,9 @@ namespace SFT::Engine {
         ScriptModule::Meta meta{source.name, source.language, source.path, nullptr};
         auto module = std::make_unique<ScriptModule>(
             std::move(meta), [holder]() -> ScriptValue<std::unique_ptr<ScriptInstance>> { return std::move(*holder); }, true);
-        const std::string name = source.name;
+        const UString name = source.name;
         ScriptModule::reload_started(engine);
-        composite->request_reload(engine, name, std::move(module), [&engine, done = std::move(done)](GameLogicResult result) {
+        composite->request_reload(engine, name.cpp_string(), std::move(module), [&engine, done = std::move(done)](GameLogicResult result) {
             ScriptModule::reload_finished(engine);
             if (done) done(std::move(result));
         });

@@ -48,7 +48,7 @@ namespace SFT::Renderer {
         // Renderer::displacement_mesh_geometry_supported(); the constant only remains as a kill switch.)
         constexpr bool kMeshDisplacementDrawable = true;
 
-        [[nodiscard]] Core::GraphicsBackendError displacement_error(string message) {
+        [[nodiscard]] Core::GraphicsBackendError displacement_error(UString message) {
             return Core::GraphicsBackendError{Core::GraphicsBackendErrorCode::OperationFailed, std::move(message)};
         }
 

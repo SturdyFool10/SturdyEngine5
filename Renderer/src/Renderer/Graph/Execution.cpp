@@ -114,7 +114,7 @@ namespace SFT::Renderer::Graph {
         return n;
     }
 
-    void RunSet::mark_failed(const GraphSnapshot &snapshot, u32 node, std::string reason, bool strict) {
+    void RunSet::mark_failed(const GraphSnapshot &snapshot, u32 node, UString reason, bool strict) {
         NodeDecision &d = decisions_[node];
         d.kind = NodeDecision::Kind::Failed;
         d.reason = std::move(reason);
@@ -175,14 +175,14 @@ namespace SFT::Renderer::Graph {
                 result = node.node_type ? node.node_type->execute(context) : NodeResult{};
                 if (result && environment.after_node) environment.after_node(node, context);
             } catch (const std::exception &e) {
-                result = std::unexpected(NodeError{NodeError::Code::Failed, std::string("exception: ") + e.what()});
+                result = std::unexpected(NodeError{NodeError::Code::Failed, UString{"exception: "} + e.what()});
             }
             if (result) {
                 ++report.ran;
                 continue;
             }
             ++report.failed;
-            const std::string message = result.error().message;
+            const UString message = result.error().message;
             report.diagnostics.push_back(Diagnostic{Severity::Error, "node-failed", node.path, {}, message});
             switch (node.decl.failure) {
                 case FailurePolicy::FailExecution:

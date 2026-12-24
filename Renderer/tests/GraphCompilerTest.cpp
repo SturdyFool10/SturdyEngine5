@@ -124,7 +124,7 @@ namespace {
 
     bool has_diag(const GraphSnapshot &s, std::string_view code) {
         for (const Diagnostic &d : s.diagnostics()) {
-            if (d.code == code) return true;
+            if (d.code.cpp_string_view() == code) return true;
         }
         return false;
     }
@@ -318,7 +318,7 @@ namespace {
         link(h, k3, "out", z, "in");
         const auto forbid = GraphCompiler::compile(h);
         bool k_in_group = false;
-        for (const PlannedResource &r : forbid->resources()) k_in_group |= r.name.starts_with("k") && r.alias_group != ~0u;
+        for (const PlannedResource &r : forbid->resources()) k_in_group |= r.name.cpp_string_view().starts_with("k") && r.alias_group != ~0u;
         check(!k_in_group, "an alias-forbidden resource never shares memory");
 
         // Two resources whose lifetimes are ordered only by position (parallel branches) must not alias.
@@ -547,7 +547,7 @@ namespace {
         check(g.refresh_node_types().size() == 1 && g.edges().size() == 1, "an application can replace a built-in node and keep its connections");
         const auto after = GraphCompiler::compile(g, {}, before);
         check(after->plan_hash() != before->plan_hash() && after->find("a")->decl.kind == NodeKind::Compute, "the replacement shows up in the next plan");
-        check(after->to_dot().find("digraph") != std::string::npos && after->describe().find("level 0") != std::string::npos, "plans can be dumped for tools");
+        check(after->to_dot().cpp_string_view().find("digraph") != std::string::npos && after->describe().cpp_string_view().find("level 0") != std::string::npos, "plans can be dumped for tools");
         const auto changed = g.change_node_type(*g.find_node("a"), "pass");
         check(changed.has_value() && changed->dropped.empty() && g.find_node("a") && g.node(*g.find_node("a"))->type == "pass", "change_node_type swaps the implementation and keeps links that still fit");
     }

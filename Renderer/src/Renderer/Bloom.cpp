@@ -44,7 +44,7 @@ namespace SFT::Renderer {
             return effect;
         }
 
-        [[nodiscard]] Core::GraphicsBackendError bloom_error(std::string message) {
+        [[nodiscard]] Core::GraphicsBackendError bloom_error(UString message) {
             return Core::GraphicsBackendError{Core::GraphicsBackendErrorCode::OperationFailed, std::move(message)};
         }
 

@@ -1,5 +1,7 @@
 #include <Renderer/Graph/UiNodes.hpp>
 
+#include <format>
+
 #include <Renderer/FrameUpload.hpp>
 #include <Renderer/RendererModule.hpp>
 
@@ -21,7 +23,7 @@ namespace SFT::Renderer::Graph {
             glm::vec4 tint;
         };
 
-        [[nodiscard]] glm::vec3 vec3_of(const PropertyBag &config, const std::string &key, glm::vec3 fallback) {
+        [[nodiscard]] glm::vec3 vec3_of(const PropertyBag &config, const ustr &key, glm::vec3 fallback) {
             const PropertyValue *value = config.find(key);
             if (value == nullptr || !std::holds_alternative<std::vector<f64>>(*value)) return fallback;
             const auto &v = std::get<std::vector<f64>>(*value);
@@ -29,7 +31,7 @@ namespace SFT::Renderer::Graph {
             return glm::vec3{static_cast<f32>(v[0]), static_cast<f32>(v[1]), static_cast<f32>(v[2])};
         }
 
-        [[nodiscard]] NodeResult error(NodeError::Code code, std::string message) { return std::unexpected(NodeError{code, std::move(message)}); }
+        [[nodiscard]] NodeResult error(NodeError::Code code, UString message) { return std::unexpected(NodeError{code, std::move(message)}); }
 
         [[nodiscard]] PipelineRequest panel_request() {
             return make_compute_kernel_request("ui_world_panel", ComputeKernelPayload{.shader_path = "Shaders/ui_world_panel.slang", .module_name = "ui_world_panel", .entry_point = "panelMain",
@@ -46,17 +48,17 @@ namespace SFT::Renderer::Graph {
 
     } // namespace
 
-    void UiLayerSources::set(std::string name, UiOverlayProvider provider) {
+    void UiLayerSources::set(UString name, UiOverlayProvider provider) {
         auto guard = providers_.lock();
         (*guard)[std::move(name)] = std::move(provider);
     }
-    void UiLayerSources::remove(const std::string &name) {
+    void UiLayerSources::remove(const ustr &name) {
         auto guard = providers_.lock();
-        guard->erase(name);
+        guard->erase(UString{name});
     }
-    UiOverlayProvider UiLayerSources::find(const std::string &name) const {
+    UiOverlayProvider UiLayerSources::find(const ustr &name) const {
         auto guard = providers_.lock();
-        const auto it = guard->find(name);
+        const auto it = guard->find(UString{name});
         return it == guard->end() ? UiOverlayProvider{} : it->second;
     }
 
@@ -89,8 +91,9 @@ namespace SFT::Renderer::Graph {
             [sources](ExecuteContext &ctx) -> NodeResult {
                 auto &lc = *ctx.backend_as<LoweringContext>();
                 if (lc.frame == nullptr) return error(NodeError::Code::Unsupported, "ui.layer draws through the frame's UI machinery and needs a frame host");
-                const UiOverlayProvider provider = sources->find(ctx.config->get_string("source"));
-                if (!provider) return error(NodeError::Code::InvalidInput, "no UI layer source named '" + ctx.config->get_string("source") + "'");
+                const UString source = ctx.config->get_string("source");
+                const UiOverlayProvider provider = sources->find(source);
+                if (!provider) return error(NodeError::Code::InvalidInput, std::format("no UI layer source named '{}'", source));
                 const ResolvedPin *out = ctx.pin("out");
                 if (out == nullptr || !out->connected) return {};
                 const RHI::Extent3D size = out->desc.texture.extent;

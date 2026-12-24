@@ -65,7 +65,7 @@ namespace {
                 .code = "shader.discovery.reflect",
                 .summary = "shader reflection failed",
                 .context = job.context,
-                .cause_code = string{shader_error_code_name(error.code)},
+                .cause_code = UString{shader_error_code_name(error.code)},
                 .cause = error.message,
                 .details = error.diagnostics,
                 .help = "fix the reported Slang diagnostics before starting the renderer",
@@ -125,11 +125,11 @@ namespace {
 ///
 /// @return Returns the value produced by the operation.
 /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
-bool ShaderSelection::allows(string_view module_name) const noexcept {
+bool ShaderSelection::allows(const ustr &module_name) const noexcept {
         if (!enabled) {
             return false;
         }
-        const auto listed = [module_name](const vector<string> &names) {
+        const auto listed = [&module_name](const vector<UString> &names) {
             return std::find(names.begin(), names.end(), module_name) != names.end();
         };
         if (listed(deny)) {

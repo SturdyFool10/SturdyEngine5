@@ -1,5 +1,7 @@
 #include <Renderer/Graph/ResourcePool.hpp>
 
+#include <format>
+
 #include <algorithm>
 
 namespace SFT::Renderer::Graph {
@@ -22,7 +24,7 @@ namespace SFT::Renderer::Graph {
         apply(s.per_pool[e.pool]);
     }
 
-    usize RenderTargetPool::free_unused_locked(State &s, const std::string *pool, u64 bytes_wanted) {
+    usize RenderTargetPool::free_unused_locked(State &s, const UString *pool, u64 bytes_wanted) {
         // Oldest first.
         std::vector<u64> victims;
         for (const auto &[id, e] : s.entries) {
@@ -76,7 +78,7 @@ namespace SFT::Renderer::Graph {
                 (void)free_unused_locked(s, &options.pool, over);
                 const PoolStats &after = s.per_pool[options.pool];
                 if (after.in_use_bytes + after.free_bytes + bytes > it->second) {
-                    return std::unexpected(PoolError{PoolError::Code::OverBudget, "pool '" + options.pool + "' would exceed its budget of " + std::to_string(it->second) + " bytes"});
+                    return std::unexpected(PoolError{PoolError::Code::OverBudget, std::format("pool '{}' would exceed its budget of {} bytes", options.pool, it->second)});
                 }
             }
         }
@@ -190,7 +192,7 @@ namespace SFT::Renderer::Graph {
         return free_unused_locked(*guard, nullptr, 0);
     }
 
-    void RenderTargetPool::set_budget(const std::string &pool, u64 bytes) {
+    void RenderTargetPool::set_budget(const ustr &pool, u64 bytes) {
         auto guard = state_.lock();
         if (bytes == 0) guard->budgets.erase(pool);
         else guard->budgets[pool] = bytes;
@@ -201,7 +203,7 @@ namespace SFT::Renderer::Graph {
         return guard->totals;
     }
 
-    PoolStats RenderTargetPool::stats(const std::string &pool) const {
+    PoolStats RenderTargetPool::stats(const ustr &pool) const {
         auto guard = state_.lock();
         const auto it = guard->per_pool.find(pool);
         return it == guard->per_pool.end() ? PoolStats{} : it->second;
@@ -209,8 +211,8 @@ namespace SFT::Renderer::Graph {
 
     // ---- persistent resources --------------------------------------------------------------------------------------------------------
 
-    void PersistentResources::import_resource(std::string name, u64 handle) { imports_[std::move(name)] = handle; }
-    void PersistentResources::forget_import(const std::string &name) { imports_.erase(name); }
+    void PersistentResources::import_resource(UString name, u64 handle) { imports_[std::move(name)] = handle; }
+    void PersistentResources::forget_import(const ustr &name) { imports_.erase(name); }
 
     usize PersistentResources::release_unused(RenderTargetPool &pool) {
         usize released = 0;

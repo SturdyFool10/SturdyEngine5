@@ -316,7 +316,7 @@ namespace SFT::XR {
         if (const XrResult result = api_->xrGetActionStateFloat(session_, &info, &state); XR_FAILED(result)) {
             return std::unexpected(runtime_error(*api_, instance_, result, "xrGetActionStateFloat"));
         }
-        return FloatState{state.isActive == XR_TRUE, state.currentState, state.changedSinceLastSync == XR_TRUE};
+        return FloatState{.value = state.currentState, .active = state.isActive == XR_TRUE, .changed = state.changedSinceLastSync == XR_TRUE};
     }
 
     Expected<Vector2State> Input::get_vector2(ActionId action, std::string_view subaction) const {

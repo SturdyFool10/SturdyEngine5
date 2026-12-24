@@ -39,13 +39,13 @@ namespace SFT::Renderer::Graph {
         /// Makes a frame texture available to `frame.texture` nodes under `name`. The built-ins are "scene_color", "scene_depth" and "output";
         /// anything else can be added (a blackboard semantic, a texture a custom feature published).
         /// `publish` (optional) lets `frame.publish` nodes replace that frame texture for everything after the graph feature ("scene_color" is built in).
-        void expose(std::string name, std::function<RenderGraphTextureHandle(FrameBuildContext &)> resolve,
+        void expose(UString name, std::function<RenderGraphTextureHandle(FrameBuildContext &)> resolve,
                     std::function<void(FrameBuildContext &, RenderGraphTextureHandle)> publish = {});
 
         /// Makes a renderer texture (an off-screen target a UI tree draws into, an asset texture) available to `frame.texture` nodes under `name`.
         /// It is imported into each frame's graph in the shader-read state the renderer leaves such textures in; `texture` is asked every frame, so the
         /// handle can change (a resized target) or be empty (the node's users then do not run).
-        void expose_renderer_texture(std::string name, std::function<TextureHandle()> texture);
+        void expose_renderer_texture(UString name, std::function<TextureHandle()> texture);
 
         /// Declares the graph's passes for this frame. This is what the installed feature calls; it can also be called by hand from a feature.
         [[nodiscard]] Core::RendererResult build(FrameBuildContext &frame);
@@ -75,6 +75,6 @@ namespace SFT::Renderer::Graph {
 
     /// Adds the host to the renderer's frame pipeline as a feature named `name`, just before `before` (or at the end of the post stage when that
     /// feature does not exist). Returns false when the name is taken.
-    bool install_graph_feature(Renderer &renderer, std::shared_ptr<GraphFrameHost> host, const std::string &name = "node_graph", const std::string &before = "tone_mapping");
+    bool install_graph_feature(Renderer &renderer, std::shared_ptr<GraphFrameHost> host, const ustr &name = "node_graph", const ustr &before = "tone_mapping");
 
 } // namespace SFT::Renderer::Graph

@@ -116,10 +116,10 @@ namespace SFT::Engine {
         f32 color[4] = {1.0f, 1.0f, 1.0f, 1.0f};
         u32 space = 0;
         f32 position[2] = {0.5f, 0.5f};
-        bool has_tangent_u = false;
         f32 tangent_u[2] = {0.0f, 0.0f};
-        bool has_tangent_v = false;
         f32 tangent_v[2] = {0.0f, 0.0f};
+        bool has_tangent_u = false;
+        bool has_tangent_v = false;
     };
 
     /// The gradient maker (`UI::Effects::Gradient`) with every shape and option. `shape` is a `UI::Effects::GradientShape`.

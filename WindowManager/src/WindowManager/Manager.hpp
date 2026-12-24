@@ -233,6 +233,11 @@ namespace SFT::WindowManager {
         /// @note This function does not throw exceptions.
         [[nodiscard]] expected<void, WindowError> pump(vector<ManagedWindowEvents> &out_events) noexcept;
 
+        /// Runs the operations queued for the event thread so far. Only meaningful on that thread; see `service_event_thread_operations`.
+        ///
+        /// @return Whether any operation ran.
+        bool run_pending_operations() noexcept;
+
         /// Counts batches of window activity (input, resize, close, focus...) the background poller has delivered.
         /// Pass the last value you saw to `wait_for_activity`.
         [[nodiscard]] u64 activity_epoch() const noexcept { return activity_epoch_.load(std::memory_order_acquire); }

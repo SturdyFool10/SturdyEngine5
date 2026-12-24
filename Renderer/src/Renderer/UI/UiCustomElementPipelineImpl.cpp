@@ -29,7 +29,7 @@ namespace SFT::UI {
         ///
         /// @return Returns the value produced by the operation.
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
-        [[nodiscard]] Core::GraphicsBackendError custom_element_error(string message) {
+        [[nodiscard]] Core::GraphicsBackendError custom_element_error(UString message) {
             return Core::GraphicsBackendError{Core::GraphicsBackendErrorCode::OperationFailed, std::move(message)};
         }
 
@@ -108,35 +108,17 @@ namespace SFT::UI {
                 "compile UI custom element shader failed: " + compiled.error().message + "\n" + compiled.error().diagnostics));
         }
 
-        auto vertex_code = compiled->entry_point_code("vertexMain", shader_target->slang_target.format);
-        if (!vertex_code) {
-            return unexpected(custom_element_error(
-                "generate UI custom element vertex bytecode failed: " + vertex_code.error().message));
-        }
-        auto vertex_module = device.create_shader_module(RHI::ShaderModuleDesc{
-            .language = shader_target->module_language,
-            .code = span<const std::byte>{vertex_code->bytes.data(), vertex_code->bytes.size()},
-            .label = "ui custom element vertex module",
-        });
+        auto vertex_module = Renderer::create_entry_point_module(device, *compiled, *shader_target, "vertexMain", "ui custom element vertex module");
         if (!vertex_module) {
-            return unexpected(Renderer::graphics_error_from_rhi(vertex_module.error(), "create ui custom element vertex module"));
+            return unexpected(vertex_module.error());
         }
         resource.vertex_module = *vertex_module;
 
-        auto fragment_code = compiled->entry_point_code(shader.fragment_entry_point, shader_target->slang_target.format);
-        if (!fragment_code) {
-            cleanup();
-            return unexpected(custom_element_error(
-                "generate UI custom element fragment bytecode failed: " + fragment_code.error().message));
-        }
-        auto fragment_module = device.create_shader_module(RHI::ShaderModuleDesc{
-            .language = shader_target->module_language,
-            .code = span<const std::byte>{fragment_code->bytes.data(), fragment_code->bytes.size()},
-            .label = "ui custom element fragment module",
-        });
+        auto fragment_module = Renderer::create_entry_point_module(device, *compiled, *shader_target, shader.fragment_entry_point,
+                                                                   "ui custom element fragment module");
         if (!fragment_module) {
             cleanup();
-            return unexpected(Renderer::graphics_error_from_rhi(fragment_module.error(), "create ui custom element fragment module"));
+            return unexpected(fragment_module.error());
         }
         resource.fragment_module = *fragment_module;
 

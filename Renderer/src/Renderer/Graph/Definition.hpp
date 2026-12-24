@@ -22,13 +22,13 @@ namespace SFT::Renderer::Graph {
     struct NodeError {
         enum class Code : u8 { Failed, ShaderUnavailable, AllocationFailed, Unsupported, InvalidInput };
         Code code = Code::Failed;
-        std::string message;
+        UString message;
     };
     using NodeResult = std::expected<void, NodeError>;
 
     /// One pin as the node sees it when it runs.
     struct ResolvedPin {
-        std::string name;
+        UString name;
         PinDirection direction = PinDirection::Input;
         bool connected = false;
         /// Index into the snapshot's resource table; ~0u when not connected / not backed by a resource.
@@ -45,7 +45,7 @@ namespace SFT::Renderer::Graph {
     /// a RenderGraph, record commands, run CPU work) and reads its pins and configuration here.
     class ExecuteContext {
       public:
-        std::string_view node_path;
+        UString node_path;
         const PropertyBag *config = nullptr;
         std::span<const ResolvedPin> pins;
         /// Pipelines the node asked for, after the missing-shader policy was applied (the original, its fallback, or the previous variant).
@@ -59,13 +59,13 @@ namespace SFT::Renderer::Graph {
         /// Runs `fn` once the GPU work of this execution has completed (release a staging buffer, recycle a pooled target).
         std::function<void(std::function<void()>)> defer_until_complete;
 
-        [[nodiscard]] const ResolvedPin *pin(std::string_view name) const noexcept {
+        [[nodiscard]] const ResolvedPin *pin(const ustr &name) const noexcept {
             for (const ResolvedPin &p : pins) {
                 if (p.name == name) return &p;
             }
             return nullptr;
         }
-        [[nodiscard]] bool is_connected(std::string_view name) const noexcept {
+        [[nodiscard]] bool is_connected(const ustr &name) const noexcept {
             const ResolvedPin *p = pin(name);
             return p != nullptr && p->connected;
         }
@@ -77,7 +77,7 @@ namespace SFT::Renderer::Graph {
 
     /// What `NodeType::prepare` is handed: the place to request pipelines and precompute, off the render thread.
     struct PrepareContext {
-        std::string_view node_path;
+        UString node_path;
         const PropertyBag *config = nullptr;
         PipelineService *pipelines = nullptr;
     };
@@ -87,7 +87,7 @@ namespace SFT::Renderer::Graph {
     class NodeType {
       public:
         virtual ~NodeType() = default;
-        [[nodiscard]] virtual std::string_view name() const noexcept = 0;
+        [[nodiscard]] virtual const UString &name() const noexcept = 0;
         /// Declares pins and requirements for `config`. Called again whenever the configuration changes (dynamic resource requirements).
         virtual void describe(NodeDecl &decl, const PropertyBag &config) const = 0;
         /// Runs off the render thread before the node first executes: request pipelines, build CPU data. A failure invalidates the node.
@@ -103,10 +103,10 @@ namespace SFT::Renderer::Graph {
         using ExecuteFn = std::function<NodeResult(ExecuteContext &)>;
         using PrepareFn = std::function<NodeResult(PrepareContext &, const PropertyBag &)>;
 
-        FunctionNodeType(std::string name, DescribeFn describe, ExecuteFn execute = {}, PrepareFn prepare = {})
+        FunctionNodeType(UString name, DescribeFn describe, ExecuteFn execute = {}, PrepareFn prepare = {})
             : name_(std::move(name)), describe_(std::move(describe)), execute_(std::move(execute)), prepare_(std::move(prepare)) {}
 
-        [[nodiscard]] std::string_view name() const noexcept override { return name_; }
+        [[nodiscard]] const UString &name() const noexcept override { return name_; }
         void describe(NodeDecl &decl, const PropertyBag &config) const override {
             if (describe_) describe_(decl, config);
         }
@@ -114,7 +114,7 @@ namespace SFT::Renderer::Graph {
         NodeResult execute(ExecuteContext &context) const override { return execute_ ? execute_(context) : NodeResult{}; }
 
       private:
-        std::string name_;
+        UString name_;
         DescribeFn describe_;
         ExecuteFn execute_;
         PrepareFn prepare_;
@@ -125,33 +125,33 @@ namespace SFT::Renderer::Graph {
     class NodeRegistry {
       public:
         void register_type(std::shared_ptr<const NodeType> type);
-        bool unregister_type(std::string_view name);
-        [[nodiscard]] std::shared_ptr<const NodeType> find(std::string_view name) const;
-        [[nodiscard]] std::vector<std::string> names() const;
+        bool unregister_type(const ustr &name);
+        [[nodiscard]] std::shared_ptr<const NodeType> find(const ustr &name) const;
+        [[nodiscard]] std::vector<UString> names() const;
 
       private:
-        mutable Async::Mutex<std::unordered_map<std::string, std::shared_ptr<const NodeType>>> types_;
+        mutable Async::Mutex<std::unordered_map<UString, std::shared_ptr<const NodeType>>> types_;
     };
 
     // ---- inspection copies -----------------------------------------------------------------------------------------------------------
 
     /// A subgraph node exposes one pin of an inner node as one of its own.
     struct SubgraphExposure {
-        std::string outer_pin;
+        UString outer_pin;
         PinDirection direction = PinDirection::Input;
-        std::string inner_node;
-        std::string inner_pin;
+        UString inner_node;
+        UString inner_pin;
     };
 
     struct NodeInfo {
         NodeId id{};
-        std::string type;
-        std::string name;
+        UString type;
+        UString name;
         std::shared_ptr<const PropertyBag> config;
         std::shared_ptr<const NodeType> node_type;
         NodeDecl decl;
         u64 revision = 0;
-        std::map<std::string, std::string> metadata;
+        std::map<UString, UString> metadata;
         /// The node is removed from the definition once a submitted snapshot contained it (fire and forget).
         bool one_shot = false;
         /// A root keeps the node (and everything it needs) alive in the compiled plan.
@@ -163,9 +163,9 @@ namespace SFT::Renderer::Graph {
     struct EdgeInfo {
         EdgeId id{};
         NodeId from{};
-        std::string from_pin;
+        UString from_pin;
         NodeId to{};
-        std::string to_pin;
+        UString to_pin;
         /// 0: an ordinary dependency within the execution. N > 0: reads the output of N executions ago (an explicit feedback edge).
         u32 temporal_frames = 0;
     };
@@ -211,13 +211,13 @@ namespace SFT::Renderer::Graph {
     /// A batch of edits one system records on its own thread and then merges with a single short lock. Recording touches no shared state.
     class GraphRecorder {
       public:
-        NodeRef add_node(std::string type, std::string name, PropertyBag config = {});
+        NodeRef add_node(UString type, UString name, PropertyBag config = {});
         void remove_node(NodeRef node);
-        void connect(NodeRef from, std::string from_pin, NodeRef to, std::string to_pin, ConnectOptions options = {});
-        void set_property(NodeRef node, std::string key, PropertyValue value);
+        void connect(NodeRef from, UString from_pin, NodeRef to, UString to_pin, ConnectOptions options = {});
+        void set_property(NodeRef node, UString key, PropertyValue value);
         void set_root(NodeRef node, bool root = true);
         void set_one_shot(NodeRef node, bool one_shot = true);
-        void set_metadata(NodeRef node, std::string key, std::string value);
+        void set_metadata(NodeRef node, UString key, UString value);
         [[nodiscard]] usize size() const noexcept { return operations_.size(); }
         /// Applies everything to the definition (one lock). The recorder is empty afterwards and can be reused.
         CommitResult commit();
@@ -226,13 +226,13 @@ namespace SFT::Renderer::Graph {
         friend class GraphDefinition;
         explicit GraphRecorder(GraphDefinition &definition) : definition_(&definition) {}
 
-        struct AddNode { std::string type, name; PropertyBag config; };
+        struct AddNode { UString type, name; PropertyBag config; };
         struct RemoveNode { NodeRef node; };
-        struct Connect { NodeRef from; std::string from_pin; NodeRef to; std::string to_pin; ConnectOptions options; };
-        struct SetProperty { NodeRef node; std::string key; PropertyValue value; };
+        struct Connect { NodeRef from; UString from_pin; NodeRef to; UString to_pin; ConnectOptions options; };
+        struct SetProperty { NodeRef node; UString key; PropertyValue value; };
         struct SetRoot { NodeRef node; bool value; };
         struct SetOneShot { NodeRef node; bool value; };
-        struct SetMetadata { NodeRef node; std::string key, value; };
+        struct SetMetadata { NodeRef node; UString key, value; };
         using Operation = std::variant<AddNode, RemoveNode, Connect, SetProperty, SetRoot, SetOneShot, SetMetadata>;
 
         GraphDefinition *definition_ = nullptr;
@@ -253,35 +253,35 @@ namespace SFT::Renderer::Graph {
         [[nodiscard]] const std::shared_ptr<NodeRegistry> &registry() const noexcept { return registry_; }
 
         // -- nodes
-        [[nodiscard]] std::expected<NodeId, GraphError> add_node(std::string_view type, std::string name, PropertyBag config = {});
+        [[nodiscard]] std::expected<NodeId, GraphError> add_node(const ustr &type, UString name, PropertyBag config = {});
         /// A node that runs another definition: its exposed pins are the inner nodes' pins. Inlined when compiled.
-        [[nodiscard]] std::expected<NodeId, GraphError> add_subgraph(std::string name, std::shared_ptr<const GraphDefinition> inner,
+        [[nodiscard]] std::expected<NodeId, GraphError> add_subgraph(UString name, std::shared_ptr<const GraphDefinition> inner,
                                                                       std::vector<SubgraphExposure> exposures);
         std::expected<RedeclareResult, GraphError> remove_node(NodeId node);
         /// Replaces the configuration and re-declares the pins; connections to pins that still exist (with a compatible type) survive.
         std::expected<RedeclareResult, GraphError> set_config(NodeId node, PropertyBag config);
-        std::expected<RedeclareResult, GraphError> set_property(NodeId node, std::string key, PropertyValue value);
+        std::expected<RedeclareResult, GraphError> set_property(NodeId node, UString key, PropertyValue value);
         /// Swaps a node's implementation for another registered type (keeps name, config and every connection that still fits).
-        std::expected<RedeclareResult, GraphError> change_node_type(NodeId node, std::string_view type);
+        std::expected<RedeclareResult, GraphError> change_node_type(NodeId node, const ustr &type);
         /// Re-resolves every node's type from the registry (after `register_type` replaced one) and re-declares pins. Returns the nodes affected.
         std::vector<NodeId> refresh_node_types();
         void set_root(NodeId node, bool root = true);
         void set_one_shot(NodeId node, bool one_shot = true);
-        void set_metadata(NodeId node, std::string key, std::string value);
+        void set_metadata(NodeId node, UString key, UString value);
         /// Marks a node as changed without editing it (its type reads external state), so incremental compilation re-plans it.
         void touch(NodeId node);
 
         // -- connections
-        [[nodiscard]] std::expected<EdgeId, GraphError> connect(NodeId from, std::string_view from_pin, NodeId to, std::string_view to_pin, ConnectOptions options = {});
+        [[nodiscard]] std::expected<EdgeId, GraphError> connect(NodeId from, const ustr &from_pin, NodeId to, const ustr &to_pin, ConnectOptions options = {});
         std::expected<void, GraphError> disconnect(EdgeId edge);
         /// Disconnects whatever feeds `to.to_pin` (a single-driver input) and connects `from.from_pin` instead.
-        [[nodiscard]] std::expected<EdgeId, GraphError> reconnect(NodeId from, std::string_view from_pin, NodeId to, std::string_view to_pin, ConnectOptions options = {});
+        [[nodiscard]] std::expected<EdgeId, GraphError> reconnect(NodeId from, const ustr &from_pin, NodeId to, const ustr &to_pin, ConnectOptions options = {});
         /// Whether connecting `from` -> `to` (same-execution) would close a cycle. Editors use it to refuse such a link up front.
         [[nodiscard]] bool would_cycle(NodeId from, NodeId to) const;
 
         // -- inspection
         [[nodiscard]] std::optional<NodeInfo> node(NodeId id) const;
-        [[nodiscard]] std::optional<NodeId> find_node(std::string_view name) const;
+        [[nodiscard]] std::optional<NodeId> find_node(const ustr &name) const;
         [[nodiscard]] std::vector<NodeInfo> nodes() const;
         [[nodiscard]] std::vector<EdgeInfo> edges() const;
         [[nodiscard]] std::vector<EdgeInfo> edges_of(NodeId node) const;
@@ -303,13 +303,13 @@ namespace SFT::Renderer::Graph {
         struct NodeData {
             u32 generation = 0;
             bool alive = false;
-            std::string type_name;
-            std::string name;
+            UString type_name;
+            UString name;
             std::shared_ptr<const PropertyBag> config;
             std::shared_ptr<const NodeType> type;
             NodeDecl decl;
             u64 revision = 0;
-            std::map<std::string, std::string> metadata;
+            std::map<UString, UString> metadata;
             bool one_shot = false;
             bool root = false;
             std::shared_ptr<const GraphDefinition> subgraph;
@@ -319,9 +319,9 @@ namespace SFT::Renderer::Graph {
             u32 generation = 0;
             bool alive = false;
             NodeId from{};
-            std::string from_pin;
+            UString from_pin;
             NodeId to{};
-            std::string to_pin;
+            UString to_pin;
             u32 temporal_frames = 0;
         };
         struct State {
@@ -335,8 +335,8 @@ namespace SFT::Renderer::Graph {
         // Lock-held helpers (state is the locked value).
         static NodeData *live(State &state, NodeId id);
         static const NodeData *live(const State &state, NodeId id);
-        static std::expected<NodeId, GraphError> add_node_locked(State &state, const NodeRegistry &registry, std::string_view type, std::string name, PropertyBag config);
-        static std::expected<EdgeId, GraphError> connect_locked(State &state, NodeId from, std::string_view from_pin, NodeId to, std::string_view to_pin, ConnectOptions options);
+        static std::expected<NodeId, GraphError> add_node_locked(State &state, const NodeRegistry &registry, const ustr &type, UString name, PropertyBag config);
+        static std::expected<EdgeId, GraphError> connect_locked(State &state, NodeId from, const ustr &from_pin, NodeId to, const ustr &to_pin, ConnectOptions options);
         static void remove_edge_locked(State &state, u32 index);
         static RedeclareResult redeclare_locked(State &state, u32 node_index);
         static RedeclareResult remove_node_locked(State &state, NodeId id);

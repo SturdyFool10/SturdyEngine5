@@ -388,7 +388,7 @@ SturdyResult STURDY_ABI_CALL sturdy_plugin_load_manifest(const char *manifest_pa
         }
         const auto library = SFT::Engine::resolve_plugin_library(*manifest);
         if (!library) {
-            return set_error(STURDY_ERROR_INVALID_ARGUMENT, library.error().message);
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, library.error().message.cpp_string());
         }
         const std::string path = library->string();
         SturdyPluginLoadDesc desc{};
@@ -408,33 +408,33 @@ SturdyResult STURDY_ABI_CALL sturdy_plugin_manifest_field(const char *manifest_p
         }
         const auto manifest = SFT::Engine::read_plugin_manifest(std::filesystem::path{manifest_path});
         if (!manifest) {
-            return set_error(STURDY_ERROR_INVALID_ARGUMENT, manifest.error().message);
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, manifest.error().message.cpp_string());
         }
         std::string text;
         switch (field) {
         case STURDY_PLUGIN_MANIFEST_NAME:
-            text = manifest->name;
+            text = manifest->name.cpp_string();
             break;
         case STURDY_PLUGIN_MANIFEST_LANGUAGE:
-            text = manifest->language;
+            text = manifest->language.cpp_string();
             break;
         case STURDY_PLUGIN_MANIFEST_VERSION:
-            text = manifest->version;
+            text = manifest->version.cpp_string();
             break;
         case STURDY_PLUGIN_MANIFEST_DESCRIPTION:
-            text = manifest->description;
+            text = manifest->description.cpp_string();
             break;
         case STURDY_PLUGIN_MANIFEST_LIBRARY: {
             const auto library = SFT::Engine::resolve_plugin_library(*manifest);
             if (!library) {
-                return set_error(STURDY_ERROR_INVALID_ARGUMENT, library.error().message);
+                return set_error(STURDY_ERROR_INVALID_ARGUMENT, library.error().message.cpp_string());
             }
             text = library->string();
             break;
         }
         case STURDY_PLUGIN_MANIFEST_REQUIRES:
-            for (const std::string &name : manifest->requires_modules) {
-                text += (text.empty() ? "" : "\n") + name;
+            for (const UString &name : manifest->requires_modules) {
+                text += (text.empty() ? "" : "\n") + name.cpp_string();
             }
             break;
         default:

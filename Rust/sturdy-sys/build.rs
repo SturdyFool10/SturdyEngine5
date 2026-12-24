@@ -256,9 +256,13 @@ fn shim_sources(manifest: &Path, bridge_cc: &[PathBuf]) -> Vec<PathBuf> {
 /// in `sturdy-sys/Cargo.toml`'s `[features]` doc comments has a single source of truth to match.
 fn feature_cmake_args() -> Vec<&'static str> {
     let mut args = Vec::new();
-    if env::var_os("CARGO_FEATURE_WEBGPU").is_some() {
-        args.push("-DSTURDY_ENABLE_WEBGPU=ON");
-    }
+    // Passed both ways, like the prebuilt-deps feature below: the engine's own default is ON, and a build directory configured with the
+    // other setting has to be reconfigured when the feature is flipped.
+    args.push(if env::var_os("CARGO_FEATURE_WEBGPU").is_some() {
+        "-DSTURDY_ENABLE_WEBGPU=ON"
+    } else {
+        "-DSTURDY_ENABLE_WEBGPU=OFF"
+    });
     // Official upstream static binaries instead of source builds, where they exist (cmake/SturdyPrebuilt.cmake). Passed both ways so a
     // build directory configured with one setting is reconfigured when the feature is flipped.
     args.push(if env::var_os("CARGO_FEATURE_PREBUILT_DEPS").is_some() {

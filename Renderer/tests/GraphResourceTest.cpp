@@ -29,10 +29,10 @@ namespace {
         u64 fail_above_bytes = ~0ull;
         bool resize_ok = false;
 
-        [[nodiscard]] std::expected<u64, std::string> allocate(const ResourceDesc &desc) override {
+        [[nodiscard]] std::expected<u64, UString> allocate(const ResourceDesc &desc) override {
             if (fail_next || desc.estimated_bytes() > fail_above_bytes) {
                 fail_next = false;
-                return std::unexpected(std::string("out of memory"));
+                return std::unexpected(UString{"out of memory"});
             }
             ++allocations;
             live[next] = desc;
@@ -292,7 +292,7 @@ namespace {
         g.set_root(t);
         g.set_metadata(p, "editor.pos", "120,40");
         g.set_one_shot(p);
-        const std::string text = to_json(g);
+        const UString text = to_json(g);
         auto loaded = from_json(text, reg);
         check(loaded.has_value(), "a saved graph loads");
         if (!loaded) {
@@ -310,10 +310,10 @@ namespace {
         check(blur->metadata.at("editor.pos") == "120,40" && blur->one_shot, "metadata and flags round trip");
         check(GraphCompiler::compile(g)->plan_hash() == GraphCompiler::compile(**loaded)->plan_hash(), "a reloaded graph compiles to the same plan");
         check(to_json(**loaded) == text, "serialization is deterministic");
-        check(!to_json(g, false).empty() && to_json(g, false).find('\n') == std::string::npos, "compact output has no newlines");
+        check(!to_json(g, false).empty() && to_json(g, false).cpp_string_view().find('\n') == std::string::npos, "compact output has no newlines");
 
         // Versioning and bad input.
-        std::string newer = text;
+        std::string newer = text.cpp_string();
         newer.replace(newer.find("\"version\": 1"), 12, "\"version\": 99");
         check(!from_json(newer, reg).has_value(), "a newer format version is refused");
         check(!from_json("{not json", reg).has_value() && !from_json("[]", reg).has_value(), "malformed input is an error, not a crash");
@@ -328,8 +328,8 @@ namespace {
         (void)edited->connect(*edited->find_node("src"), "out", extra, "in");
         (void)edited->remove_node(*edited->find_node("out"));
         const GraphDiff diff = compare(g, *edited);
-        check(diff.changed_nodes == std::vector<std::string>({"src"}) && diff.added_nodes == std::vector<std::string>({"extra"}) && diff.removed_nodes == std::vector<std::string>({"out"}), "compare names added, removed and changed nodes");
-        check(diff.added_edges == std::vector<std::string>({"src.out->extra.in"}) && diff.removed_edges == std::vector<std::string>({"blur.out->out.in"}), "compare lists added and removed connections");
+        check(diff.changed_nodes == std::vector<UString>({"src"}) && diff.added_nodes == std::vector<UString>({"extra"}) && diff.removed_nodes == std::vector<UString>({"out"}), "compare names added, removed and changed nodes");
+        check(diff.added_edges == std::vector<UString>({"src.out->extra.in"}) && diff.removed_edges == std::vector<UString>({"blur.out->out.in"}), "compare lists added and removed connections");
 
         // Subgraphs round trip, and a library instantiates templates.
         auto inner = std::make_shared<GraphDefinition>(reg);
@@ -347,9 +347,11 @@ namespace {
         (void)use.connect(*inst, "result", usink, "in");
         const auto plan = GraphCompiler::compile(use);
         check(!plan->has_errors() && plan->stats().scheduled == 4, "an instantiated template compiles inline");
-        auto use_loaded = from_json(to_json(use), reg);
+        const UString use_json = to_json(use);
+        auto use_loaded = from_json(use_json, reg);
         check(use_loaded.has_value() && GraphCompiler::compile(**use_loaded)->plan_hash() == plan->plan_hash(), "subgraphs survive a round trip");
-        auto lib_loaded = SubgraphLibrary::from_json(library.to_json(), reg);
+        const UString library_json = library.to_json();
+        auto lib_loaded = SubgraphLibrary::from_json(library_json, reg);
         check(lib_loaded.has_value() && lib_loaded->contains("blur2") && lib_loaded->names().size() == 1, "a template library round trips");
         GraphDefinition use2(reg);
         const auto s2 = *use2.add_node("source", "src");

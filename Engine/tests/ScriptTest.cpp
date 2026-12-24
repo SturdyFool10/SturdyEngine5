@@ -69,7 +69,7 @@ namespace {
             return ScriptInstance::call(function, args);
         }
         void on_message(const ScriptMessage &message) override {
-            g_log.push_back(tag_ + " got " + message.topic + "=" + text(message.payload) + " from '" + message.from + "'");
+            g_log.push_back(std::format("{} got {}={} from '{}'", tag_, message.topic, text(message.payload), message.from));
         }
 
       private:

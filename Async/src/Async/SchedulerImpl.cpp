@@ -447,7 +447,7 @@ namespace SFT::Async {
             const vector<usize> &members = core_map.core_indices_of_type(type_index);
             const Foundation::Cpu::CoreCapabilities &rep = core_map.core(members.front());
 
-            const usize extension_count = Foundation::iter(rep.extensions).filter([](bool enabled) { return enabled; }).count();
+            const usize extension_count = rep.extensions.count();
 
             Foundation::log_info(
                 "  topology type[{}]: {} core(s), core_type={}, {} extension(s), "

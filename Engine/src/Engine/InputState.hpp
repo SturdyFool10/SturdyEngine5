@@ -1,5 +1,6 @@
 #pragma once
 
+#include <bitset>
 #include <Engine/EcsEvents.hpp>
 
 #include <Ecs/Resource.hpp>
@@ -384,6 +385,9 @@ namespace SFT::Engine {
         std::vector<GamepadFrame> gamepad_frames_;
         std::vector<Gamepads::Event> gamepad_events_;
 
+        static constexpr usize key_count = 0x407;
+        static constexpr usize mouse_button_count = 16;
+
         /// Returns the value or resource currently represented by `InputState`.
         ///
         /// @param bits `bits` value used by the operation.
@@ -391,7 +395,8 @@ namespace SFT::Engine {
         ///
         /// @return Returns the boolean result of the operation.
         /// @note This function does not throw exceptions.
-        [[nodiscard]] static bool get(const std::vector<bool> &bits, KeyboardKey key) noexcept;
+        template <usize N> [[nodiscard]] static bool get(const std::bitset<N> &bits, usize index) noexcept { return index < N && bits[index]; }
+        [[nodiscard]] static bool get(const std::bitset<key_count> &bits, KeyboardKey key) noexcept;
         /// Returns the value or resource currently represented by `InputState`.
         ///
         /// @param bits `bits` value used by the operation.
@@ -399,21 +404,19 @@ namespace SFT::Engine {
         ///
         /// @return Returns the boolean result of the operation.
         /// @note This function does not throw exceptions.
-        [[nodiscard]] static bool get(const std::vector<bool> &bits, WindowManager::MouseButton button) noexcept;
+        [[nodiscard]] static bool get(const std::bitset<mouse_button_count> &bits, WindowManager::MouseButton button) noexcept;
 
 
-        static constexpr usize key_count = 0x407;
-        std::vector<bool> key_pressed_ = std::vector<bool>(key_count, false);
-        std::vector<bool> key_just_pressed_ = std::vector<bool>(key_count, false);
-        std::vector<bool> key_just_released_ = std::vector<bool>(key_count, false);
+        std::bitset<key_count> key_pressed_;
+        std::bitset<key_count> key_just_pressed_;
+        std::bitset<key_count> key_just_released_;
         std::string text_this_tick_;
         std::string composition_text_;
         bool composing_ = false;
 
-        static constexpr usize mouse_button_count = 16;
-        std::vector<bool> mouse_pressed_ = std::vector<bool>(mouse_button_count, false);
-        std::vector<bool> mouse_just_pressed_ = std::vector<bool>(mouse_button_count, false);
-        std::vector<bool> mouse_just_released_ = std::vector<bool>(mouse_button_count, false);
+        std::bitset<mouse_button_count> mouse_pressed_;
+        std::bitset<mouse_button_count> mouse_just_pressed_;
+        std::bitset<mouse_button_count> mouse_just_released_;
 
         f32 mouse_x_ = 0.0f;
         f32 mouse_y_ = 0.0f;

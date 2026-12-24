@@ -34,12 +34,12 @@ namespace SFT::Renderer::Graph {
     /// Names UI layers so `ui.layer` nodes (which are configuration only, and serialize) can find their content.
     class UiLayerSources {
       public:
-        void set(std::string name, UiOverlayProvider provider);
-        void remove(const std::string &name);
-        [[nodiscard]] UiOverlayProvider find(const std::string &name) const;
+        void set(UString name, UiOverlayProvider provider);
+        void remove(const ustr &name);
+        [[nodiscard]] UiOverlayProvider find(const ustr &name) const;
 
       private:
-        mutable Async::Mutex<std::map<std::string, UiOverlayProvider>> providers_;
+        mutable Async::Mutex<std::map<UString, UiOverlayProvider>> providers_;
     };
 
     /// Registers `ui.layer` and `ui.world_panel`.

@@ -7,9 +7,9 @@ namespace SFT::Renderer::Graph {
 
     namespace {
 
-        [[nodiscard]] GraphError error(GraphError::Code code, std::string message) { return GraphError{code, std::move(message)}; }
+        [[nodiscard]] GraphError error(GraphError::Code code, UString message) { return GraphError{code, std::move(message)}; }
 
-        [[nodiscard]] ResourceKind kind_for_type(std::string_view type) noexcept {
+        [[nodiscard]] ResourceKind kind_for_type(const ustr &type) noexcept {
             if (type == "texture") return ResourceKind::Texture;
             if (type == "buffer") return ResourceKind::Buffer;
             if (type == "value") return ResourceKind::Value;
@@ -24,23 +24,23 @@ namespace SFT::Renderer::Graph {
     void NodeRegistry::register_type(std::shared_ptr<const NodeType> type) {
         if (!type) return;
         auto guard = types_.lock();
-        (*guard)[std::string(type->name())] = std::move(type);
+        (*guard)[type->name()] = std::move(type);
     }
 
-    bool NodeRegistry::unregister_type(std::string_view name) {
+    bool NodeRegistry::unregister_type(const ustr &name) {
         auto guard = types_.lock();
-        return guard->erase(std::string(name)) != 0;
+        return guard->erase(UString{name}) != 0;
     }
 
-    std::shared_ptr<const NodeType> NodeRegistry::find(std::string_view name) const {
+    std::shared_ptr<const NodeType> NodeRegistry::find(const ustr &name) const {
         auto guard = types_.lock();
-        const auto it = guard->find(std::string(name));
+        const auto it = guard->find(UString{name});
         return it == guard->end() ? nullptr : it->second;
     }
 
-    std::vector<std::string> NodeRegistry::names() const {
+    std::vector<UString> NodeRegistry::names() const {
         auto guard = types_.lock();
-        std::vector<std::string> out;
+        std::vector<UString> out;
         out.reserve(guard->size());
         for (const auto &[name, type] : *guard) out.push_back(name);
         std::ranges::sort(out);
@@ -162,10 +162,10 @@ namespace SFT::Renderer::Graph {
         return result;
     }
 
-    std::expected<NodeId, GraphError> GraphDefinition::add_node_locked(State &state, const NodeRegistry &registry, std::string_view type, std::string name, PropertyBag config) {
+    std::expected<NodeId, GraphError> GraphDefinition::add_node_locked(State &state, const NodeRegistry &registry, const ustr &type, UString name, PropertyBag config) {
         std::shared_ptr<const NodeType> node_type = registry.find(type);
-        if (!node_type) return std::unexpected(error(GraphError::Code::UnknownNodeType, "no node type named '" + std::string(type) + "' is registered"));
-        if (name.empty()) name = std::string(type);
+        if (!node_type) return std::unexpected(error(GraphError::Code::UnknownNodeType, "no node type named '" + UString{type} + "' is registered"));
+        if (name.empty()) name = UString{type};
         for (const NodeData &n : state.nodes) {
             if (n.alive && n.name == name) return std::unexpected(error(GraphError::Code::DuplicateName, "a node named '" + name + "' already exists"));
         }
@@ -182,7 +182,7 @@ namespace SFT::Renderer::Graph {
         n = NodeData{};
         n.generation = generation;
         n.alive = true;
-        n.type_name = std::string(type);
+        n.type_name = UString{type};
         n.name = std::move(name);
         n.config = std::make_shared<const PropertyBag>(std::move(config));
         n.type = std::move(node_type);
@@ -192,7 +192,7 @@ namespace SFT::Renderer::Graph {
         return NodeId{index, generation};
     }
 
-    std::expected<EdgeId, GraphError> GraphDefinition::connect_locked(State &state, NodeId from, std::string_view from_pin, NodeId to, std::string_view to_pin, ConnectOptions options) {
+    std::expected<EdgeId, GraphError> GraphDefinition::connect_locked(State &state, NodeId from, const ustr &from_pin, NodeId to, const ustr &to_pin, ConnectOptions options) {
         const NodeData *fn = live(state, from);
         const NodeData *tn = live(state, to);
         if (fn == nullptr || tn == nullptr) return std::unexpected(error(GraphError::Code::UnknownNode, "connect: a node does not exist (removed?)"));
@@ -201,22 +201,22 @@ namespace SFT::Renderer::Graph {
         if (out == nullptr) {
             const bool wrong_way = fn->decl.find_pin(from_pin, PinDirection::Input) != nullptr;
             return std::unexpected(error(wrong_way ? GraphError::Code::DirectionMismatch : GraphError::Code::UnknownPin,
-                                         "'" + fn->name + "' has no output pin '" + std::string(from_pin) + "'"));
+                                         "'" + fn->name + "' has no output pin '" + UString{from_pin} + "'"));
         }
         const PinDecl *in = tn->decl.find_pin(to_pin, PinDirection::Input);
         if (in == nullptr) {
             const bool wrong_way = tn->decl.find_pin(to_pin, PinDirection::Output) != nullptr;
             return std::unexpected(error(wrong_way ? GraphError::Code::DirectionMismatch : GraphError::Code::UnknownPin,
-                                         "'" + tn->name + "' has no input pin '" + std::string(to_pin) + "'"));
+                                         "'" + tn->name + "' has no input pin '" + UString{to_pin} + "'"));
         }
         if (!pin_types_compatible(*out, *in)) {
-            return std::unexpected(error(GraphError::Code::TypeMismatch, "cannot connect " + fn->name + "." + std::string(from_pin) + " (" + out->type + ") to " + tn->name + "." +
-                                                                             std::string(to_pin) + " (" + in->type + ")"));
+            return std::unexpected(error(GraphError::Code::TypeMismatch, "cannot connect " + fn->name + "." + UString{from_pin} + " (" + out->type + ") to " + tn->name + "." +
+                                                                             UString{to_pin} + " (" + in->type + ")"));
         }
         if (!in->multi) {
             for (const EdgeData &e : state.edges) {
                 if (e.alive && e.to == to && e.to_pin == to_pin) {
-                    return std::unexpected(error(GraphError::Code::InputAlreadyConnected, "input " + tn->name + "." + std::string(to_pin) + " is already connected"));
+                    return std::unexpected(error(GraphError::Code::InputAlreadyConnected, "input " + tn->name + "." + UString{to_pin} + " is already connected"));
                 }
             }
         }
@@ -231,9 +231,9 @@ namespace SFT::Renderer::Graph {
         EdgeData &e = state.edges[index];
         e.alive = true;
         e.from = from;
-        e.from_pin = std::string(from_pin);
+        e.from_pin = UString{from_pin};
         e.to = to;
-        e.to_pin = std::string(to_pin);
+        e.to_pin = UString{to_pin};
         e.temporal_frames = options.temporal_frames;
         ++state.revision;
         // A producer feeding a temporal edge must keep that many past copies; the compiler reads it from the edge, the revision tells it to look.
@@ -242,12 +242,12 @@ namespace SFT::Renderer::Graph {
 
     // ---- definition API --------------------------------------------------------------------------------------------------------------
 
-    std::expected<NodeId, GraphError> GraphDefinition::add_node(std::string_view type, std::string name, PropertyBag config) {
+    std::expected<NodeId, GraphError> GraphDefinition::add_node(const ustr &type, UString name, PropertyBag config) {
         auto guard = state_.lock();
         return add_node_locked(*guard, *registry_, type, std::move(name), std::move(config));
     }
 
-    std::expected<NodeId, GraphError> GraphDefinition::add_subgraph(std::string name, std::shared_ptr<const GraphDefinition> inner, std::vector<SubgraphExposure> exposures) {
+    std::expected<NodeId, GraphError> GraphDefinition::add_subgraph(UString name, std::shared_ptr<const GraphDefinition> inner, std::vector<SubgraphExposure> exposures) {
         if (!inner || inner.get() == this) return std::unexpected(error(GraphError::Code::InvalidArgument, "a subgraph needs a different, non-null inner graph"));
         for (const SubgraphExposure &exposure : exposures) {
             const std::optional<NodeId> id = inner->find_node(exposure.inner_node);
@@ -299,7 +299,7 @@ namespace SFT::Renderer::Graph {
         return set_config_locked(*guard, node.index, std::move(config));
     }
 
-    std::expected<RedeclareResult, GraphError> GraphDefinition::set_property(NodeId node, std::string key, PropertyValue value) {
+    std::expected<RedeclareResult, GraphError> GraphDefinition::set_property(NodeId node, UString key, PropertyValue value) {
         auto guard = state_.lock();
         NodeData *n = live(*guard, node);
         if (n == nullptr) return std::unexpected(error(GraphError::Code::UnknownNode, "set_property: no such node"));
@@ -308,14 +308,14 @@ namespace SFT::Renderer::Graph {
         return set_config_locked(*guard, node.index, std::move(config));
     }
 
-    std::expected<RedeclareResult, GraphError> GraphDefinition::change_node_type(NodeId node, std::string_view type) {
+    std::expected<RedeclareResult, GraphError> GraphDefinition::change_node_type(NodeId node, const ustr &type) {
         std::shared_ptr<const NodeType> replacement = registry_->find(type);
-        if (!replacement) return std::unexpected(error(GraphError::Code::UnknownNodeType, "no node type named '" + std::string(type) + "' is registered"));
+        if (!replacement) return std::unexpected(error(GraphError::Code::UnknownNodeType, "no node type named '" + UString{type} + "' is registered"));
         auto guard = state_.lock();
         NodeData *n = live(*guard, node);
         if (n == nullptr) return std::unexpected(error(GraphError::Code::UnknownNode, "change_node_type: no such node"));
         n->type = std::move(replacement);
-        n->type_name = std::string(type);
+        n->type_name = UString{type};
         n->subgraph.reset();
         n->exposures.clear();
         return redeclare_locked(*guard, node.index);
@@ -354,7 +354,7 @@ namespace SFT::Renderer::Graph {
         }
     }
 
-    void GraphDefinition::set_metadata(NodeId node, std::string key, std::string value) {
+    void GraphDefinition::set_metadata(NodeId node, UString key, UString value) {
         auto guard = state_.lock();
         if (NodeData *n = live(*guard, node); n != nullptr) {
             n->metadata[std::move(key)] = std::move(value);
@@ -370,7 +370,7 @@ namespace SFT::Renderer::Graph {
         }
     }
 
-    std::expected<EdgeId, GraphError> GraphDefinition::connect(NodeId from, std::string_view from_pin, NodeId to, std::string_view to_pin, ConnectOptions options) {
+    std::expected<EdgeId, GraphError> GraphDefinition::connect(NodeId from, const ustr &from_pin, NodeId to, const ustr &to_pin, ConnectOptions options) {
         auto guard = state_.lock();
         return connect_locked(*guard, from, from_pin, to, to_pin, options);
     }
@@ -386,7 +386,7 @@ namespace SFT::Renderer::Graph {
         return {};
     }
 
-    std::expected<EdgeId, GraphError> GraphDefinition::reconnect(NodeId from, std::string_view from_pin, NodeId to, std::string_view to_pin, ConnectOptions options) {
+    std::expected<EdgeId, GraphError> GraphDefinition::reconnect(NodeId from, const ustr &from_pin, NodeId to, const ustr &to_pin, ConnectOptions options) {
         auto guard = state_.lock();
         State &state = *guard;
         // Remember what fed the input so a rejected new link leaves the old one in place.
@@ -432,7 +432,7 @@ namespace SFT::Renderer::Graph {
         return make_info(*guard, id.index);
     }
 
-    std::optional<NodeId> GraphDefinition::find_node(std::string_view name) const {
+    std::optional<NodeId> GraphDefinition::find_node(const ustr &name) const {
         auto guard = state_.lock();
         for (u32 i = 0; i < guard->nodes.size(); ++i) {
             const NodeData &n = guard->nodes[i];
@@ -544,18 +544,18 @@ namespace SFT::Renderer::Graph {
 
     // ---- recorder --------------------------------------------------------------------------------------------------------------------
 
-    NodeRef GraphRecorder::add_node(std::string type, std::string name, PropertyBag config) {
+    NodeRef GraphRecorder::add_node(UString type, UString name, PropertyBag config) {
         operations_.emplace_back(AddNode{std::move(type), std::move(name), std::move(config)});
         return NodeRef::pending(added_++);
     }
     void GraphRecorder::remove_node(NodeRef node) { operations_.emplace_back(RemoveNode{node}); }
-    void GraphRecorder::connect(NodeRef from, std::string from_pin, NodeRef to, std::string to_pin, ConnectOptions options) {
+    void GraphRecorder::connect(NodeRef from, UString from_pin, NodeRef to, UString to_pin, ConnectOptions options) {
         operations_.emplace_back(Connect{from, std::move(from_pin), to, std::move(to_pin), options});
     }
-    void GraphRecorder::set_property(NodeRef node, std::string key, PropertyValue value) { operations_.emplace_back(SetProperty{node, std::move(key), std::move(value)}); }
+    void GraphRecorder::set_property(NodeRef node, UString key, PropertyValue value) { operations_.emplace_back(SetProperty{node, std::move(key), std::move(value)}); }
     void GraphRecorder::set_root(NodeRef node, bool root) { operations_.emplace_back(SetRoot{node, root}); }
     void GraphRecorder::set_one_shot(NodeRef node, bool one_shot) { operations_.emplace_back(SetOneShot{node, one_shot}); }
-    void GraphRecorder::set_metadata(NodeRef node, std::string key, std::string value) { operations_.emplace_back(SetMetadata{node, std::move(key), std::move(value)}); }
+    void GraphRecorder::set_metadata(NodeRef node, UString key, UString value) { operations_.emplace_back(SetMetadata{node, std::move(key), std::move(value)}); }
 
     CommitResult GraphRecorder::commit() {
         CommitResult result;
@@ -566,7 +566,7 @@ namespace SFT::Renderer::Graph {
             if (ref.local == ~0u) return ref.existing;
             return ref.local < mapped.size() ? mapped[ref.local] : NodeId{};
         };
-        const auto note = [&](GraphError::Code code, std::string message) { result.errors.push_back(GraphError{code, std::move(message)}); };
+        const auto note = [&](GraphError::Code code, UString message) { result.errors.push_back(GraphError{code, std::move(message)}); };
         for (Operation &operation : operations_) {
             std::visit(
                 [&](auto &op) {

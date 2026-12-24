@@ -104,7 +104,7 @@ namespace SFT::Renderer::Graph {
             h = hash_combine(h, hash_string(pin.name));
             h = hash_combine(h, static_cast<u64>(pin.direction));
             h = hash_combine(h, hash_string(pin.type));
-            for (const std::string &a : pin.accepts) h = hash_combine(h, hash_string(a));
+            for (const UString &a : pin.accepts) h = hash_combine(h, hash_string(a.cpp_string_view()));
             h = hash_combine(h, pin.optional ? 1u : 0u);
             h = hash_combine(h, pin.multi ? 1u : 0u);
             h = hash_combine(h, static_cast<u64>(pin.access));
@@ -120,7 +120,7 @@ namespace SFT::Renderer::Graph {
             h = hash_combine(h, p.fallback.hash);
             h = hash_combine(h, hash_string(p.logical_name));
         }
-        for (const std::string &f : required_features) h = hash_combine(h, hash_string(f));
+        for (const UString &f : required_features) h = hash_combine(h, hash_string(f.cpp_string_view()));
         return h;
     }
 

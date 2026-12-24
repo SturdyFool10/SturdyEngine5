@@ -798,6 +798,382 @@ namespace SFT::Engine {
         return *this;
     }
 
+    namespace {
+
+        /// A validation failure: `nullopt` everywhere below means the checked part is fine.
+        using Failure = std::optional<RenderGraphError>;
+
+        RenderGraphError graph_error(RenderGraphErrorCode code, ustr message) {
+            return RenderGraphError{.code = code, .message = UString{message}};
+        }
+
+        // ---- settings (one check per settings group) ----
+
+        Failure check_resolution_and_background(const RenderGraphDescription &d) {
+            if (!std::isfinite(d.resolution_scale) || d.resolution_scale < 0.1f || d.resolution_scale > 2.0f) {
+                return graph_error(RenderGraphErrorCode::InvalidResolutionScale, "Render graph resolution_scale must be finite and in [0.1, 2.0]."_ustr);
+            }
+            if (d.scene.use_background_color && !finite(glm::make_vec4(d.scene.background_color))) {
+                return graph_error(RenderGraphErrorCode::InvalidBackgroundColor, "Render graph background color must contain only finite values."_ustr);
+            }
+            if (!std::isfinite(d.scene.background_intensity) || d.scene.background_intensity < 0.0f) {
+                return graph_error(RenderGraphErrorCode::InvalidBackgroundColor, "Render graph background intensity must be finite and non-negative."_ustr);
+            }
+            return std::nullopt;
+        }
+
+        Failure check_spectral_path_tracing(const SceneRenderSettings &scene) {
+            if (scene.path_samples_per_pixel < 1 || scene.path_samples_per_pixel > 64 ||
+                scene.path_max_bounces < 1 || scene.path_max_bounces > 64 ||
+                scene.path_russian_roulette_start_bounce > scene.path_max_bounces ||
+                scene.caustic_photon_count > 4u * 1024u * 1024u ||
+                !std::isfinite(scene.caustic_gather_radius) || scene.caustic_gather_radius <= 0.0f ||
+                !std::isfinite(scene.wavelength_min_nm) || !std::isfinite(scene.wavelength_max_nm) ||
+                scene.wavelength_min_nm < 360.0f || scene.wavelength_max_nm > 830.0f ||
+                scene.wavelength_min_nm >= scene.wavelength_max_nm) {
+                return graph_error(RenderGraphErrorCode::InvalidSpectralPathTracingSettings,
+                                   "Spectral path tracing requires 1-64 samples/bounces, roulette no later than the final bounce, at most 4M photons, a positive gather radius, and an ordered wavelength interval inside [360, 830] nm."_ustr);
+            }
+            return std::nullopt;
+        }
+
+        Failure check_shadows(const ShadowSettings &shadows) {
+            if (shadows.atlas_size < 512 || shadows.atlas_size > 16384 || shadows.atlas_size % 8 != 0 ||
+                shadows.cascade_count < 1 || shadows.cascade_count > 4 ||
+                !std::isfinite(shadows.max_distance) || shadows.max_distance <= 0.0f ||
+                !std::isfinite(shadows.cascade_split_lambda) || shadows.cascade_split_lambda < 0.0f || shadows.cascade_split_lambda > 1.0f ||
+                !std::isfinite(shadows.cascade_blend) || shadows.cascade_blend < 0.0f || shadows.cascade_blend > 0.5f ||
+                !std::isfinite(shadows.depth_bias) || shadows.depth_bias < 0.0f ||
+                !std::isfinite(shadows.slope_bias) || shadows.slope_bias < 0.0f ||
+                !std::isfinite(shadows.normal_bias) || shadows.normal_bias < 0.0f || shadows.normal_bias > 4.0f ||
+                !std::isfinite(shadows.contact_shadow_distance) || shadows.contact_shadow_distance < 0.0f ||
+                !std::isfinite(shadows.contact_shadow_thickness) || shadows.contact_shadow_thickness < 0.0f ||
+                shadows.contact_shadow_steps < 2 || shadows.contact_shadow_steps > 12 ||
+                shadows.max_shadowed_spot_lights > 8 || shadows.max_shadowed_point_lights > 4) {
+                return graph_error(RenderGraphErrorCode::InvalidShadowSettings,
+                                   "Shadow settings are outside their supported atlas, cascade, bias, or local-light ranges."_ustr);
+            }
+            return std::nullopt;
+        }
+
+        Failure check_ambient_occlusion(const AmbientOcclusionSettings &ao) {
+            if (!std::isfinite(ao.radius) || ao.radius <= 0.0f ||
+                !std::isfinite(ao.intensity) || ao.intensity < 0.0f || ao.intensity > 1.0f ||
+                !std::isfinite(ao.falloff_range) || ao.falloff_range < 0.05f || ao.falloff_range > 1.0f ||
+                !std::isfinite(ao.thin_occluder_compensation) || ao.thin_occluder_compensation < 0.0f ||
+                ao.thin_occluder_compensation > 0.7f ||
+                !std::isfinite(ao.final_value_power) || ao.final_value_power < 0.5f || ao.final_value_power > 5.0f ||
+                !std::isfinite(ao.sample_distribution_power) || ao.sample_distribution_power < 1.0f ||
+                ao.sample_distribution_power > 3.0f) {
+                return graph_error(RenderGraphErrorCode::InvalidAmbientOcclusionSettings,
+                                   "Ambient occlusion requires a finite positive radius, intensity in [0, 1], falloff range in [0.05, 1], thin-occluder compensation in [0, 0.7], final value power in [0.5, 5], and sample distribution power in [1, 3]."_ustr);
+            }
+            return std::nullopt;
+        }
+
+        Failure check_anti_aliasing(const AntiAliasingSettings &aa) {
+            if ((aa.msaa_samples != 1 && aa.msaa_samples != 2 && aa.msaa_samples != 4 && aa.msaa_samples != 8) ||
+                !std::isfinite(aa.subpixel_quality) || aa.subpixel_quality < 0.0f || aa.subpixel_quality > 1.0f ||
+                !std::isfinite(aa.edge_threshold) || aa.edge_threshold < 0.0312f || aa.edge_threshold > 0.5f) {
+                return graph_error(RenderGraphErrorCode::InvalidAntiAliasingSettings,
+                                   "Anti-aliasing requires 1/2/4/8 MSAA samples, subpixel quality in [0, 1], and edge threshold in [0.0312, 0.5]."_ustr);
+            }
+            return std::nullopt;
+        }
+
+        Failure check_bloom(const BloomSettings &bloom) {
+            if (!std::isfinite(bloom.threshold) || bloom.threshold < 0.0f ||
+                !std::isfinite(bloom.soft_knee) || bloom.soft_knee < 0.0f || bloom.soft_knee > 1.0f ||
+                !std::isfinite(bloom.intensity) || bloom.intensity < 0.0f ||
+                !std::isfinite(bloom.scatter) || bloom.scatter < 0.0f || bloom.scatter > 1.0f ||
+                !std::isfinite(bloom.downsample_ratio) || bloom.downsample_ratio < 1.25f ||
+                bloom.downsample_ratio > 2.0f || bloom.max_levels < 1 || bloom.max_levels > 12) {
+                return graph_error(RenderGraphErrorCode::InvalidBloomSettings,
+                                   "Render graph bloom requires a non-negative threshold/intensity, soft_knee and scatter in [0, 1], downsample_ratio in [1.25, 2], and max_levels in [1, 12]."_ustr);
+            }
+            return std::nullopt;
+        }
+
+        Failure check_tone_mapping(const ToneMappingSettings &tone) {
+            if (!std::isfinite(tone.exposure) || tone.exposure < 0.0f ||
+                !std::isfinite(tone.white_point) || tone.white_point <= 0.0f ||
+                !std::isfinite(tone.saturation) || tone.saturation < 0.0f || tone.saturation > 4.0f) {
+                return graph_error(RenderGraphErrorCode::InvalidToneMappingSettings,
+                                   "Render graph tonemapping requires finite non-negative exposure, positive white point, and saturation in [0, 4]."_ustr);
+            }
+            if (!std::isfinite(tone.hdr_paper_white_nits) || tone.hdr_paper_white_nits <= 0.0f ||
+                !std::isfinite(tone.hdr_peak_nits) || tone.hdr_peak_nits < tone.hdr_paper_white_nits) {
+                return graph_error(RenderGraphErrorCode::InvalidToneMappingSettings,
+                                   "Render graph HDR output requires a positive paper-white and a peak nits value at or above it."_ustr);
+            }
+            const HermiteSplineSettings &hermite = tone.hermite_spline;
+            if (!std::isfinite(hermite.toe_strength) || hermite.toe_strength < 0.0f || hermite.toe_strength > 1.0f ||
+                !std::isfinite(hermite.toe_length) || hermite.toe_length < 0.0f || hermite.toe_length > 1.0f ||
+                !std::isfinite(hermite.shoulder_strength) || hermite.shoulder_strength < 0.0f ||
+                !std::isfinite(hermite.shoulder_length) || hermite.shoulder_length < 0.0f || hermite.shoulder_length > 1.0f ||
+                !std::isfinite(hermite.shoulder_angle) || hermite.shoulder_angle < 0.0f || hermite.shoulder_angle > 1.0f) {
+                return graph_error(RenderGraphErrorCode::InvalidToneMappingSettings,
+                                   "Render graph Hermite spline settings must be finite; toe/shoulder length and shoulder angle must lie in [0, 1], and shoulder strength must be non-negative."_ustr);
+            }
+            const PsychoVSettings &psycho_v = tone.psycho_v;
+            if (!std::isfinite(psycho_v.highlights) || psycho_v.highlights <= 0.0f ||
+                !std::isfinite(psycho_v.shadows) || psycho_v.shadows <= 0.0f ||
+                !std::isfinite(psycho_v.contrast) || psycho_v.contrast <= 0.0f ||
+                !std::isfinite(psycho_v.purity_scale) || psycho_v.purity_scale < 0.0f ||
+                !std::isfinite(psycho_v.gamut_compression) || psycho_v.gamut_compression < 0.0f || psycho_v.gamut_compression > 1.0f ||
+                !std::isfinite(psycho_v.compression) || psycho_v.compression < 0.0f ||
+                !finite(glm::vec4{glm::make_vec3(psycho_v.adapted_gray_bt709), 1.0f}) ||
+                !finite(glm::vec4{glm::make_vec3(psycho_v.background_gray_bt709), 1.0f}) ||
+                glm::any(glm::lessThanEqual(glm::make_vec3(psycho_v.adapted_gray_bt709), glm::vec3{0.0f})) ||
+                glm::any(glm::lessThanEqual(glm::make_vec3(psycho_v.background_gray_bt709), glm::vec3{0.0f}))) {
+                return graph_error(RenderGraphErrorCode::InvalidToneMappingSettings,
+                                   "Render graph PsychoV settings must be finite, with positive highlights/shadows/contrast, non-negative purity/compression, gamut_compression in [0, 1], and positive adapted/background gray points."_ustr);
+            }
+            return std::nullopt;
+        }
+
+    } // namespace
+
+    /// Checks the graph's structure: handles, producers before consumers, extents, effect declarations, HDR/display ordering, and the shape
+    /// of the presentation path. One method per rule, run in the order a malformed graph is most likely to trip them.
+    class RenderGraph::TopologyValidator {
+      public:
+        explicit TopologyValidator(const RenderGraph &graph)
+            : g_(graph), producer_(graph.textures_.size(), -1), scene_linear_hdr_(graph.textures_.size(), false),
+              display_encoded_(graph.textures_.size(), false) {}
+
+        [[nodiscard]] Failure run() {
+            if (g_.passes_.empty() || g_.textures_.empty()) {
+                return graph_error(RenderGraphErrorCode::InvalidPassGraph, "Render graph must contain at least one module and one texture."_ustr);
+            }
+            for (usize index = 0; index < g_.passes_.size(); ++index) {
+                if (Failure failure = check_pass(index)) return failure;
+            }
+            if (Failure failure = check_graph_outputs()) return failure;
+            if (Failure failure = check_presented_texture()) return failure;
+            const std::vector<RenderGraphPassHandle> path = g_.presentation_path();
+            if (path.empty()) {
+                return graph_error(RenderGraphErrorCode::InvalidPassGraph, "Present does not have a complete producer path back to the scene module."_ustr);
+            }
+            if (Failure failure = check_side_branches(path)) return failure;
+            return check_presentation_order(path);
+        }
+
+      private:
+        [[nodiscard]] bool valid_texture(RenderGraphTextureHandle handle) const noexcept {
+            return handle && handle.generation == g_.generation_ && handle.index < g_.textures_.size();
+        }
+
+        [[nodiscard]] bool produced(RenderGraphTextureHandle handle) const noexcept { return valid_texture(handle) && producer_[handle.index] >= 0; }
+
+        [[nodiscard]] Failure check_pass(usize index) {
+            const RenderGraphPassDescription &pass = g_.passes_[index];
+            if (!pass.handle || pass.handle.generation != g_.generation_ || pass.handle.index != index) {
+                return graph_error(RenderGraphErrorCode::InvalidPassGraph, "Render graph contains a stale or foreign pass handle."_ustr);
+            }
+            if (pass.kind == RenderGraphPassKind::DeferredScene) return check_scene_pass(index, pass);
+            if (pass.kind == RenderGraphPassKind::Present) return check_present_pass(pass);
+            return check_module_pass(index, pass);
+        }
+
+        [[nodiscard]] Failure check_scene_pass(usize index, const RenderGraphPassDescription &pass) {
+            if (++scene_count_ != 1 || index != 0 || pass.input || !valid_texture(pass.output) || producer_[pass.output.index] >= 0) {
+                return graph_error(RenderGraphErrorCode::UnsupportedPassOrder, "The deferred-scene module must be the graph's first and only scene producer."_ustr);
+            }
+            producer_[pass.output.index] = static_cast<i32>(index);
+            scene_linear_hdr_[pass.output.index] = true;
+            return std::nullopt;
+        }
+
+        [[nodiscard]] Failure check_present_pass(const RenderGraphPassDescription &pass) {
+            if (++present_count_ != 1 || !valid_texture(pass.input) || pass.output || producer_[pass.input.index] < 0) {
+                return graph_error(RenderGraphErrorCode::InvalidPassGraph,
+                                   "Present must consume a texture produced earlier by this graph and may not produce another texture."_ustr);
+            }
+            present_input_ = pass.input;
+            return std::nullopt;
+        }
+
+        [[nodiscard]] Failure check_output_declaration(const RenderGraphPassDescription &pass) const {
+            const RenderGraphTextureDescription &output = g_.textures_[pass.output.index];
+            if (output.mip_levels == 0 || !std::isfinite(output.extent.scale_x) || !std::isfinite(output.extent.scale_y) ||
+                output.extent.scale_x <= 0.0f || output.extent.scale_y <= 0.0f ||
+                (output.extent.mode == RenderGraphExtentMode::RelativeToInput && output.extent.input != pass.input) ||
+                (output.extent.mode == RenderGraphExtentMode::Absolute && (output.extent.width == 0 || output.extent.height == 0))) {
+                return graph_error(RenderGraphErrorCode::InvalidPassGraph, "Render graph texture extent or mip declaration is invalid."_ustr);
+            }
+            return std::nullopt;
+        }
+
+        [[nodiscard]] Failure check_effect_declaration(const RenderGraphPassDescription &pass) const {
+            if (pass.kind == RenderGraphPassKind::FullscreenEffect) {
+                for (RenderGraphTextureHandle extra : pass.fullscreen_effect.extra_inputs) {
+                    if (!produced(extra)) {
+                        return graph_error(RenderGraphErrorCode::InvalidFullscreenEffect,
+                                           "A fullscreen effect's extra input must be a texture produced earlier by this graph."_ustr);
+                    }
+                }
+                if (pass.fullscreen_effect.shader_path.empty() || pass.fullscreen_effect.module_name.empty() ||
+                    pass.fullscreen_effect.fragment_entry_point.empty()) {
+                    return graph_error(RenderGraphErrorCode::InvalidFullscreenEffect,
+                                       "Fullscreen effects require a shader path, module name, and fragment entry point."_ustr);
+                }
+            }
+            if (pass.kind == RenderGraphPassKind::ComputeEffect &&
+                (pass.compute_effect.shader_path.empty() || pass.compute_effect.module_name.empty() || pass.compute_effect.compute_entry_point.empty())) {
+                return graph_error(RenderGraphErrorCode::InvalidComputeEffect,
+                                   "Compute effects require a shader path, module name, and compute entry point."_ustr);
+            }
+            return std::nullopt;
+        }
+
+        /// A pass between the scene and Present: its input needs an earlier producer, its output exactly one, and HDR/display ordering must hold.
+        [[nodiscard]] Failure check_module_pass(usize index, const RenderGraphPassDescription &pass) {
+            if (!valid_texture(pass.input) || producer_[pass.input.index] < 0 || !valid_texture(pass.output) || producer_[pass.output.index] >= 0) {
+                return graph_error(RenderGraphErrorCode::InvalidPassGraph,
+                                   "Each module input must have an earlier producer and each output must have exactly one producer."_ustr);
+            }
+            if (Failure failure = check_output_declaration(pass)) return failure;
+            if (Failure failure = check_effect_declaration(pass)) return failure;
+            const bool custom_hdr_operation = pass.kind == RenderGraphPassKind::FullscreenEffect || pass.kind == RenderGraphPassKind::ComputeEffect ||
+                                              pass.kind == RenderGraphPassKind::Copy;
+            // A fullscreen effect may consume a display-encoded (post-tone-mapping) texture: display-space grading, grain, sharpening, LUTs.
+            const bool display_space_effect = pass.kind == RenderGraphPassKind::FullscreenEffect && display_encoded_[pass.input.index];
+            if (custom_hdr_operation && !scene_linear_hdr_[pass.input.index] && !display_space_effect) {
+                return graph_error(RenderGraphErrorCode::UnsupportedPassOrder,
+                                   "Custom compute and copy passes require a scene-linear HDR input before tone mapping; only fullscreen raster effects may run on the display-encoded image after it."_ustr);
+            }
+            producer_[pass.output.index] = static_cast<i32>(index);
+            display_encoded_[pass.output.index] = pass.kind == RenderGraphPassKind::ToneMapping || display_space_effect;
+            scene_linear_hdr_[pass.output.index] = pass.kind != RenderGraphPassKind::ToneMapping && scene_linear_hdr_[pass.input.index];
+            return std::nullopt;
+        }
+
+        [[nodiscard]] Failure check_graph_outputs() const {
+            for (RenderGraphTextureHandle output : g_.outputs_) {
+                if (!produced(output)) {
+                    return graph_error(RenderGraphErrorCode::InvalidGraphOutput, "Every explicit graph output must be produced by this graph."_ustr);
+                }
+            }
+            return std::nullopt;
+        }
+
+        [[nodiscard]] Failure check_presented_texture() const {
+            if (scene_count_ != 1 || present_count_ != 1 || !valid_texture(g_.presented_texture_) || g_.presented_texture_ != present_input_) {
+                return graph_error(RenderGraphErrorCode::InvalidPassGraph,
+                                   "The graph requires exactly one scene producer and one Present node with a matching output."_ustr);
+            }
+            return std::nullopt;
+        }
+
+        /// Passes that execute but are not on the presentation path must be custom raster/compute/copy branches in scene-linear space.
+        [[nodiscard]] Failure check_side_branches(const std::vector<RenderGraphPassHandle> &path) const {
+            std::vector<bool> on_presentation_path(g_.passes_.size(), false);
+            for (RenderGraphPassHandle handle : path) {
+                if (handle.index < on_presentation_path.size()) on_presentation_path[handle.index] = true;
+            }
+            for (RenderGraphPassHandle handle : g_.execution_passes()) {
+                if (handle.index >= g_.passes_.size() || on_presentation_path[handle.index]) continue;
+                const RenderGraphPassKind kind = g_.passes_[handle.index].kind;
+                const bool supported_branch = kind == RenderGraphPassKind::FullscreenEffect || kind == RenderGraphPassKind::ComputeEffect ||
+                                              kind == RenderGraphPassKind::Copy;
+                if (!supported_branch) {
+                    return graph_error(RenderGraphErrorCode::UnsupportedPassOrder,
+                                       "Explicit non-presentation outputs currently support custom raster, compute, and copy branches only."_ustr);
+                }
+                if (display_encoded_[g_.passes_[handle.index].output.index]) {
+                    return graph_error(RenderGraphErrorCode::UnsupportedPassOrder, "Display-space effects must be on the presentation path, not a side branch."_ustr);
+                }
+            }
+            return std::nullopt;
+        }
+
+        /// What the presentation path has passed so far, for the ordering rules.
+        struct PathProgress {
+            bool scene = false;
+            bool anti_aliasing = false;
+            bool bloom = false;
+            bool tone_mapping = false;
+            bool present = false;
+        };
+
+        /// The presentation path is scene, [anti-aliasing], [bloom], custom passes, tone mapping, more fullscreen effects, Present - in that order.
+        [[nodiscard]] Failure check_presentation_order(const std::vector<RenderGraphPassHandle> &path) const {
+            const bool path_has_anti_aliasing = std::ranges::any_of(path, [this](RenderGraphPassHandle handle) {
+                return handle.index < g_.passes_.size() && g_.passes_[handle.index].kind == RenderGraphPassKind::AntiAliasing;
+            });
+            PathProgress seen;
+            for (usize path_index = 0; path_index < path.size(); ++path_index) {
+                if (Failure failure = check_path_step(g_.passes_[path[path_index].index], path_index, path.size(), path_has_anti_aliasing, seen)) return failure;
+            }
+            if (!seen.scene || !seen.tone_mapping || !seen.present) {
+                return graph_error(RenderGraphErrorCode::InvalidPassGraph,
+                                   "The current renderer lowering requires scene, tone-mapping, and present modules on the presentation path."_ustr);
+            }
+            return std::nullopt;
+        }
+
+        [[nodiscard]] static Failure check_path_step(const RenderGraphPassDescription &pass, usize path_index, usize path_size, bool path_has_anti_aliasing,
+                                                    PathProgress &seen) {
+            switch (pass.kind) {
+                case RenderGraphPassKind::DeferredScene:
+                    if (seen.scene || path_index != 0) {
+                        return graph_error(RenderGraphErrorCode::UnsupportedPassOrder, "The presentation path must begin with the deferred scene module."_ustr);
+                    }
+                    seen.scene = true;
+                    break;
+                case RenderGraphPassKind::AntiAliasing:
+                    if (seen.anti_aliasing || seen.bloom || seen.tone_mapping) {
+                        return graph_error(RenderGraphErrorCode::UnsupportedPassOrder,
+                                           "Anti-aliasing may appear once before bloom and tone mapping on the presentation path."_ustr);
+                    }
+                    seen.anti_aliasing = true;
+                    break;
+                case RenderGraphPassKind::Bloom:
+                    if (seen.bloom || seen.tone_mapping) {
+                        return graph_error(RenderGraphErrorCode::UnsupportedPassOrder, "Bloom may appear once before tone mapping on the presentation path."_ustr);
+                    }
+                    seen.bloom = true;
+                    break;
+                case RenderGraphPassKind::FullscreenEffect:
+                case RenderGraphPassKind::ComputeEffect:
+                case RenderGraphPassKind::Copy:
+                    if (path_has_anti_aliasing && !seen.anti_aliasing) {
+                        return graph_error(RenderGraphErrorCode::UnsupportedPassOrder,
+                                           "Custom HDR passes on the presentation path must run after the anti-aliasing module."_ustr);
+                    }
+                    if (seen.tone_mapping && pass.kind != RenderGraphPassKind::FullscreenEffect) {
+                        return graph_error(RenderGraphErrorCode::UnsupportedPassOrder,
+                                           "Custom HDR compute and copy passes must run before tone mapping on the presentation path; only fullscreen effects may follow it."_ustr);
+                    }
+                    break;
+                case RenderGraphPassKind::ToneMapping:
+                    if (seen.tone_mapping) {
+                        return graph_error(RenderGraphErrorCode::UnsupportedPassOrder, "Tone mapping may appear only once on the presentation path."_ustr);
+                    }
+                    seen.tone_mapping = true;
+                    break;
+                case RenderGraphPassKind::Present:
+                    if (seen.present || path_index + 1 != path_size) {
+                        return graph_error(RenderGraphErrorCode::UnsupportedPassOrder, "Present must terminate the presentation path."_ustr);
+                    }
+                    seen.present = true;
+                    break;
+            }
+            return std::nullopt;
+        }
+
+        const RenderGraph &g_;
+        /// The pass that produces each texture, or -1.
+        std::vector<i32> producer_;
+        std::vector<bool> scene_linear_hdr_;
+        /// True for a texture holding display-encoded (post-tone-mapping) values.
+        std::vector<bool> display_encoded_;
+        usize scene_count_ = 0;
+        usize present_count_ = 0;
+        RenderGraphTextureHandle present_input_{};
+    };
+
     /// Validates topology.
     ///
     /// @return Returns the successful result/status when the operation completes; the type-specific error state describes a failure.
@@ -805,260 +1181,7 @@ namespace SFT::Engine {
     /// @note Error/status alternatives explicitly produced by this implementation include `RenderGraphErrorCode::InvalidPassGraph`, `RenderGraphErrorCode::UnsupportedPassOrder`, `RenderGraphErrorCode::InvalidFullscreenEffect`, `RenderGraphErrorCode::InvalidComputeEffect`, `RenderGraphErrorCode::InvalidGraphOutput`.
     /// @note This function does not throw exceptions.
     RenderGraphResult RenderGraph::validate_topology() const noexcept {
-        if (passes_.empty() || textures_.empty()) {
-            return std::unexpected(RenderGraphError{
-                .code = RenderGraphErrorCode::InvalidPassGraph,
-                .message = UString{"Render graph must contain at least one module and one texture."_ustr},
-            });
-        }
-
-        const auto valid_texture = [this](RenderGraphTextureHandle handle) noexcept {
-            return handle && handle.generation == generation_ && handle.index < textures_.size();
-        };
-        std::vector<i32> producer(textures_.size(), -1);
-        std::vector<bool> scene_linear_hdr(textures_.size(), false);
-        // True for a texture holding display-encoded (post-tone-mapping) values. A fullscreen effect may
-        // consume one: display-space grading, grain, sharpening, LUTs.
-        std::vector<bool> display_encoded(textures_.size(), false);
-        usize scene_count = 0;
-        usize present_count = 0;
-        RenderGraphTextureHandle present_input{};
-
-
-        for (usize index = 0; index < passes_.size(); ++index) {
-            const RenderGraphPassDescription &pass = passes_[index];
-            if (!pass.handle || pass.handle.generation != generation_ || pass.handle.index != index) {
-                return std::unexpected(RenderGraphError{
-                    .code = RenderGraphErrorCode::InvalidPassGraph,
-                    .message = UString{"Render graph contains a stale or foreign pass handle."_ustr},
-                });
-            }
-
-            if (pass.kind == RenderGraphPassKind::DeferredScene) {
-                if (++scene_count != 1 || index != 0 || pass.input || !valid_texture(pass.output) ||
-                    producer[pass.output.index] >= 0) {
-                    return std::unexpected(RenderGraphError{
-                        .code = RenderGraphErrorCode::UnsupportedPassOrder,
-                        .message = UString{"The deferred-scene module must be the graph's first and only scene producer."_ustr},
-                    });
-                }
-                producer[pass.output.index] = static_cast<i32>(index);
-                scene_linear_hdr[pass.output.index] = true;
-                continue;
-            }
-
-            if (pass.kind == RenderGraphPassKind::Present) {
-                if (++present_count != 1 || !valid_texture(pass.input) || pass.output ||
-                    producer[pass.input.index] < 0) {
-                    return std::unexpected(RenderGraphError{
-                        .code = RenderGraphErrorCode::InvalidPassGraph,
-                        .message = UString{"Present must consume a texture produced earlier by this graph and may not produce another texture."_ustr},
-                    });
-                }
-                present_input = pass.input;
-                continue;
-            }
-
-            if (!valid_texture(pass.input) || producer[pass.input.index] < 0 ||
-                !valid_texture(pass.output) || producer[pass.output.index] >= 0) {
-                return std::unexpected(RenderGraphError{
-                    .code = RenderGraphErrorCode::InvalidPassGraph,
-                    .message = UString{"Each module input must have an earlier producer and each output must have exactly one producer."_ustr},
-                });
-            }
-
-            const RenderGraphTextureDescription &output = textures_[pass.output.index];
-            if (output.mip_levels == 0 || !std::isfinite(output.extent.scale_x) ||
-                !std::isfinite(output.extent.scale_y) || output.extent.scale_x <= 0.0f ||
-                output.extent.scale_y <= 0.0f ||
-                (output.extent.mode == RenderGraphExtentMode::RelativeToInput &&
-                 output.extent.input != pass.input) ||
-                (output.extent.mode == RenderGraphExtentMode::Absolute &&
-                 (output.extent.width == 0 || output.extent.height == 0))) {
-                return std::unexpected(RenderGraphError{
-                    .code = RenderGraphErrorCode::InvalidPassGraph,
-                    .message = UString{"Render graph texture extent or mip declaration is invalid."_ustr},
-                });
-            }
-            if (pass.kind == RenderGraphPassKind::FullscreenEffect) {
-                for (RenderGraphTextureHandle extra : pass.fullscreen_effect.extra_inputs) {
-                    if (!valid_texture(extra) || producer[extra.index] < 0) {
-                        return std::unexpected(RenderGraphError{
-                            .code = RenderGraphErrorCode::InvalidFullscreenEffect,
-                            .message = UString{"A fullscreen effect's extra input must be a texture produced earlier by this graph."_ustr},
-                        });
-                    }
-                }
-            }
-            if (pass.kind == RenderGraphPassKind::FullscreenEffect &&
-                (pass.fullscreen_effect.shader_path.empty() ||
-                 pass.fullscreen_effect.module_name.empty() ||
-                 pass.fullscreen_effect.fragment_entry_point.empty())) {
-                return std::unexpected(RenderGraphError{
-                    .code = RenderGraphErrorCode::InvalidFullscreenEffect,
-                    .message = UString{"Fullscreen effects require a shader path, module name, and fragment entry point."_ustr},
-                });
-            }
-            if (pass.kind == RenderGraphPassKind::ComputeEffect &&
-                (pass.compute_effect.shader_path.empty() || pass.compute_effect.module_name.empty() ||
-                 pass.compute_effect.compute_entry_point.empty())) {
-                return std::unexpected(RenderGraphError{
-                    .code = RenderGraphErrorCode::InvalidComputeEffect,
-                    .message = UString{"Compute effects require a shader path, module name, and compute entry point."_ustr},
-                });
-            }
-            const bool custom_hdr_operation = pass.kind == RenderGraphPassKind::FullscreenEffect ||
-                                              pass.kind == RenderGraphPassKind::ComputeEffect ||
-                                              pass.kind == RenderGraphPassKind::Copy;
-            const bool display_space_effect = pass.kind == RenderGraphPassKind::FullscreenEffect &&
-                                              display_encoded[pass.input.index];
-            if (custom_hdr_operation && !scene_linear_hdr[pass.input.index] && !display_space_effect) {
-                return std::unexpected(RenderGraphError{
-                    .code = RenderGraphErrorCode::UnsupportedPassOrder,
-                    .message = UString{"Custom compute and copy passes require a scene-linear HDR input before tone mapping; only fullscreen raster effects may run on the display-encoded image after it."_ustr},
-                });
-            }
-            producer[pass.output.index] = static_cast<i32>(index);
-            display_encoded[pass.output.index] = pass.kind == RenderGraphPassKind::ToneMapping || display_space_effect;
-            scene_linear_hdr[pass.output.index] = pass.kind != RenderGraphPassKind::ToneMapping &&
-                                                  scene_linear_hdr[pass.input.index];
-        }
-
-        for (RenderGraphTextureHandle output : outputs_) {
-            if (!valid_texture(output) || producer[output.index] < 0) {
-                return std::unexpected(RenderGraphError{
-                    .code = RenderGraphErrorCode::InvalidGraphOutput,
-                    .message = UString{"Every explicit graph output must be produced by this graph."_ustr},
-                });
-            }
-        }
-
-        if (scene_count != 1 || present_count != 1 || !valid_texture(presented_texture_) ||
-            presented_texture_ != present_input) {
-            return std::unexpected(RenderGraphError{
-                .code = RenderGraphErrorCode::InvalidPassGraph,
-                .message = UString{"The graph requires exactly one scene producer and one Present node with a matching output."_ustr},
-            });
-        }
-
-
-        const std::vector<RenderGraphPassHandle> path = presentation_path();
-        if (path.empty()) {
-            return std::unexpected(RenderGraphError{
-                .code = RenderGraphErrorCode::InvalidPassGraph,
-                .message = UString{"Present does not have a complete producer path back to the scene module."_ustr},
-            });
-        }
-
-        std::vector<bool> on_presentation_path(passes_.size(), false);
-        for (RenderGraphPassHandle handle : path) {
-            if (handle.index < on_presentation_path.size()) {
-                on_presentation_path[handle.index] = true;
-            }
-        }
-        for (RenderGraphPassHandle handle : execution_passes()) {
-            if (handle.index >= passes_.size() || on_presentation_path[handle.index]) {
-                continue;
-            }
-            const RenderGraphPassKind kind = passes_[handle.index].kind;
-            const bool supported_branch = kind == RenderGraphPassKind::FullscreenEffect ||
-                                          kind == RenderGraphPassKind::ComputeEffect ||
-                                          kind == RenderGraphPassKind::Copy;
-            if (!supported_branch) {
-                return std::unexpected(RenderGraphError{
-                    .code = RenderGraphErrorCode::UnsupportedPassOrder,
-                    .message = UString{"Explicit non-presentation outputs currently support custom raster, compute, and copy branches only."_ustr},
-                });
-            }
-            if (display_encoded[passes_[handle.index].output.index]) {
-                return std::unexpected(RenderGraphError{
-                    .code = RenderGraphErrorCode::UnsupportedPassOrder,
-                    .message = UString{"Display-space effects must be on the presentation path, not a side branch."_ustr},
-                });
-            }
-        }
-
-        const bool path_has_anti_aliasing = std::ranges::any_of(path, [this](RenderGraphPassHandle handle) {
-            return handle.index < passes_.size() && passes_[handle.index].kind == RenderGraphPassKind::AntiAliasing;
-        });
-        bool saw_scene = false;
-        bool saw_anti_aliasing = false;
-        bool saw_bloom = false;
-        bool saw_tone_mapping = false;
-        bool saw_present = false;
-        for (usize path_index = 0; path_index < path.size(); ++path_index) {
-            const RenderGraphPassDescription &pass = passes_[path[path_index].index];
-            switch (pass.kind) {
-                case RenderGraphPassKind::DeferredScene:
-                    if (saw_scene || path_index != 0) {
-                        return std::unexpected(RenderGraphError{
-                            .code = RenderGraphErrorCode::UnsupportedPassOrder,
-                            .message = UString{"The presentation path must begin with the deferred scene module."_ustr},
-                        });
-                    }
-                    saw_scene = true;
-                    break;
-                case RenderGraphPassKind::AntiAliasing:
-                    if (saw_anti_aliasing || saw_bloom || saw_tone_mapping) {
-                        return std::unexpected(RenderGraphError{
-                            .code = RenderGraphErrorCode::UnsupportedPassOrder,
-                            .message = UString{"Anti-aliasing may appear once before bloom and tone mapping on the presentation path."_ustr},
-                        });
-                    }
-                    saw_anti_aliasing = true;
-                    break;
-                case RenderGraphPassKind::Bloom:
-                    if (saw_bloom || saw_tone_mapping) {
-                        return std::unexpected(RenderGraphError{
-                            .code = RenderGraphErrorCode::UnsupportedPassOrder,
-                            .message = UString{"Bloom may appear once before tone mapping on the presentation path."_ustr},
-                        });
-                    }
-                    saw_bloom = true;
-                    break;
-                case RenderGraphPassKind::FullscreenEffect:
-                case RenderGraphPassKind::ComputeEffect:
-                case RenderGraphPassKind::Copy:
-                    if (path_has_anti_aliasing && !saw_anti_aliasing) {
-                        return std::unexpected(RenderGraphError{
-                            .code = RenderGraphErrorCode::UnsupportedPassOrder,
-                            .message = UString{"Custom HDR passes on the presentation path must run after the anti-aliasing module."_ustr},
-                        });
-                    }
-                    if (saw_tone_mapping && pass.kind != RenderGraphPassKind::FullscreenEffect) {
-                        return std::unexpected(RenderGraphError{
-                            .code = RenderGraphErrorCode::UnsupportedPassOrder,
-                            .message = UString{"Custom HDR compute and copy passes must run before tone mapping on the presentation path; only fullscreen effects may follow it."_ustr},
-                        });
-                    }
-                    break;
-                case RenderGraphPassKind::ToneMapping:
-                    if (saw_tone_mapping) {
-                        return std::unexpected(RenderGraphError{
-                            .code = RenderGraphErrorCode::UnsupportedPassOrder,
-                            .message = UString{"Tone mapping may appear only once on the presentation path."_ustr},
-                        });
-                    }
-                    saw_tone_mapping = true;
-                    break;
-                case RenderGraphPassKind::Present:
-                    if (saw_present || path_index + 1 != path.size()) {
-                        return std::unexpected(RenderGraphError{
-                            .code = RenderGraphErrorCode::UnsupportedPassOrder,
-                            .message = UString{"Present must terminate the presentation path."_ustr},
-                        });
-                    }
-                    saw_present = true;
-                    break;
-            }
-        }
-
-        if (!saw_scene || !saw_tone_mapping || !saw_present) {
-            return std::unexpected(RenderGraphError{
-                .code = RenderGraphErrorCode::InvalidPassGraph,
-                .message = UString{"The current renderer lowering requires scene, tone-mapping, and present modules on the presentation path."_ustr},
-            });
-        }
+        if (Failure failure = TopologyValidator(*this).run()) return std::unexpected(*failure);
         return {};
     }
 
@@ -1069,136 +1192,12 @@ namespace SFT::Engine {
     /// @note Error/status alternatives explicitly produced by this implementation include `RenderGraphErrorCode::InvalidResolutionScale`, `RenderGraphErrorCode::InvalidBackgroundColor`, `RenderGraphErrorCode::InvalidSpectralPathTracingSettings`, `RenderGraphErrorCode::InvalidShadowSettings`, `RenderGraphErrorCode::InvalidAmbientOcclusionSettings`, `RenderGraphErrorCode::InvalidAntiAliasingSettings` among others.
     /// @note This function does not throw exceptions.
     RenderGraphResult RenderGraph::validate() const noexcept {
-        if (!std::isfinite(description_.resolution_scale) ||
-            description_.resolution_scale < 0.1f || description_.resolution_scale > 2.0f) {
-            return std::unexpected(RenderGraphError{
-                .code = RenderGraphErrorCode::InvalidResolutionScale,
-                .message = UString{"Render graph resolution_scale must be finite and in [0.1, 2.0]."_ustr},
-            });
+        const RenderGraphDescription &d = description_;
+        for (const Failure &failure : {check_resolution_and_background(d), check_spectral_path_tracing(d.scene), check_shadows(d.shadows),
+                                       check_ambient_occlusion(d.ambient_occlusion), check_anti_aliasing(d.anti_aliasing), check_bloom(d.bloom),
+                                       check_tone_mapping(d.tone_mapping)}) {
+            if (failure) return std::unexpected(*failure);
         }
-        if (description_.scene.use_background_color && !finite(glm::make_vec4(description_.scene.background_color))) {
-            return std::unexpected(RenderGraphError{
-                .code = RenderGraphErrorCode::InvalidBackgroundColor,
-                .message = UString{"Render graph background color must contain only finite values."_ustr},
-            });
-        }
-        if (!std::isfinite(description_.scene.background_intensity) ||
-            description_.scene.background_intensity < 0.0f) {
-            return std::unexpected(RenderGraphError{
-                .code = RenderGraphErrorCode::InvalidBackgroundColor,
-                .message = UString{"Render graph background intensity must be finite and non-negative."_ustr},
-            });
-        }
-        const SceneRenderSettings &scene = description_.scene;
-        if (scene.path_samples_per_pixel < 1 || scene.path_samples_per_pixel > 64 ||
-            scene.path_max_bounces < 1 || scene.path_max_bounces > 64 ||
-            scene.path_russian_roulette_start_bounce > scene.path_max_bounces ||
-            scene.caustic_photon_count > 4u * 1024u * 1024u ||
-            !std::isfinite(scene.caustic_gather_radius) || scene.caustic_gather_radius <= 0.0f ||
-            !std::isfinite(scene.wavelength_min_nm) || !std::isfinite(scene.wavelength_max_nm) ||
-            scene.wavelength_min_nm < 360.0f || scene.wavelength_max_nm > 830.0f ||
-            scene.wavelength_min_nm >= scene.wavelength_max_nm) {
-            return std::unexpected(RenderGraphError{
-                .code = RenderGraphErrorCode::InvalidSpectralPathTracingSettings,
-                .message = UString{"Spectral path tracing requires 1-64 samples/bounces, roulette no later than the final bounce, at most 4M photons, a positive gather radius, and an ordered wavelength interval inside [360, 830] nm."_ustr},
-            });
-        }
-        const ShadowSettings &shadows = description_.shadows;
-        if (shadows.atlas_size < 512 || shadows.atlas_size > 16384 || shadows.atlas_size % 8 != 0 ||
-            shadows.cascade_count < 1 || shadows.cascade_count > 4 ||
-            !std::isfinite(shadows.max_distance) || shadows.max_distance <= 0.0f ||
-            !std::isfinite(shadows.cascade_split_lambda) || shadows.cascade_split_lambda < 0.0f || shadows.cascade_split_lambda > 1.0f ||
-            !std::isfinite(shadows.cascade_blend) || shadows.cascade_blend < 0.0f || shadows.cascade_blend > 0.5f ||
-            !std::isfinite(shadows.depth_bias) || shadows.depth_bias < 0.0f ||
-            !std::isfinite(shadows.slope_bias) || shadows.slope_bias < 0.0f ||
-            !std::isfinite(shadows.normal_bias) || shadows.normal_bias < 0.0f || shadows.normal_bias > 4.0f ||
-            !std::isfinite(shadows.contact_shadow_distance) || shadows.contact_shadow_distance < 0.0f ||
-            !std::isfinite(shadows.contact_shadow_thickness) || shadows.contact_shadow_thickness < 0.0f ||
-            shadows.contact_shadow_steps < 2 || shadows.contact_shadow_steps > 12 ||
-            shadows.max_shadowed_spot_lights > 8 || shadows.max_shadowed_point_lights > 4) {
-            return std::unexpected(RenderGraphError{
-                .code = RenderGraphErrorCode::InvalidShadowSettings,
-                .message = UString{"Shadow settings are outside their supported atlas, cascade, bias, or local-light ranges."_ustr},
-            });
-        }
-        const AmbientOcclusionSettings &ao = description_.ambient_occlusion;
-        if (!std::isfinite(ao.radius) || ao.radius <= 0.0f ||
-            !std::isfinite(ao.intensity) || ao.intensity < 0.0f || ao.intensity > 1.0f ||
-            !std::isfinite(ao.falloff_range) || ao.falloff_range < 0.05f || ao.falloff_range > 1.0f ||
-            !std::isfinite(ao.thin_occluder_compensation) || ao.thin_occluder_compensation < 0.0f ||
-            ao.thin_occluder_compensation > 0.7f ||
-            !std::isfinite(ao.final_value_power) || ao.final_value_power < 0.5f || ao.final_value_power > 5.0f ||
-            !std::isfinite(ao.sample_distribution_power) || ao.sample_distribution_power < 1.0f ||
-            ao.sample_distribution_power > 3.0f) {
-            return std::unexpected(RenderGraphError{
-                .code = RenderGraphErrorCode::InvalidAmbientOcclusionSettings,
-                .message = UString{"Ambient occlusion requires a finite positive radius, intensity in [0, 1], falloff range in [0.05, 1], thin-occluder compensation in [0, 0.7], final value power in [0.5, 5], and sample distribution power in [1, 3]."_ustr},
-            });
-        }
-        const AntiAliasingSettings &aa = description_.anti_aliasing;
-        if ((aa.msaa_samples != 1 && aa.msaa_samples != 2 &&
-             aa.msaa_samples != 4 && aa.msaa_samples != 8) ||
-            !std::isfinite(aa.subpixel_quality) || aa.subpixel_quality < 0.0f || aa.subpixel_quality > 1.0f ||
-            !std::isfinite(aa.edge_threshold) || aa.edge_threshold < 0.0312f || aa.edge_threshold > 0.5f) {
-            return std::unexpected(RenderGraphError{
-                .code = RenderGraphErrorCode::InvalidAntiAliasingSettings,
-                .message = UString{"Anti-aliasing requires 1/2/4/8 MSAA samples, subpixel quality in [0, 1], and edge threshold in [0.0312, 0.5]."_ustr},
-            });
-        }
-        const BloomSettings &bloom = description_.bloom;
-        if (!std::isfinite(bloom.threshold) || bloom.threshold < 0.0f ||
-            !std::isfinite(bloom.soft_knee) || bloom.soft_knee < 0.0f || bloom.soft_knee > 1.0f ||
-            !std::isfinite(bloom.intensity) || bloom.intensity < 0.0f ||
-            !std::isfinite(bloom.scatter) || bloom.scatter < 0.0f || bloom.scatter > 1.0f ||
-            !std::isfinite(bloom.downsample_ratio) || bloom.downsample_ratio < 1.25f ||
-            bloom.downsample_ratio > 2.0f || bloom.max_levels < 1 || bloom.max_levels > 12) {
-            return std::unexpected(RenderGraphError{
-                .code = RenderGraphErrorCode::InvalidBloomSettings,
-                .message = UString{"Render graph bloom requires a non-negative threshold/intensity, soft_knee and scatter in [0, 1], downsample_ratio in [1.25, 2], and max_levels in [1, 12]."_ustr},
-            });
-        }
-        const ToneMappingSettings &tone = description_.tone_mapping;
-        if (!std::isfinite(tone.exposure) || tone.exposure < 0.0f ||
-            !std::isfinite(tone.white_point) || tone.white_point <= 0.0f ||
-            !std::isfinite(tone.saturation) || tone.saturation < 0.0f || tone.saturation > 4.0f) {
-            return std::unexpected(RenderGraphError{
-                .code = RenderGraphErrorCode::InvalidToneMappingSettings,
-                .message = UString{"Render graph tonemapping requires finite non-negative exposure, positive white point, and saturation in [0, 4]."_ustr},
-            });
-        }
-        if (!std::isfinite(tone.hdr_paper_white_nits) || tone.hdr_paper_white_nits <= 0.0f ||
-            !std::isfinite(tone.hdr_peak_nits) || tone.hdr_peak_nits < tone.hdr_paper_white_nits) {
-            return std::unexpected(RenderGraphError{
-                .code = RenderGraphErrorCode::InvalidToneMappingSettings,
-                .message = UString{"Render graph HDR output requires a positive paper-white and a peak nits value at or above it."_ustr},
-            });
-        }
-        if (!std::isfinite(tone.hermite_spline.toe_strength) || tone.hermite_spline.toe_strength < 0.0f || tone.hermite_spline.toe_strength > 1.0f ||
-            !std::isfinite(tone.hermite_spline.toe_length) || tone.hermite_spline.toe_length < 0.0f || tone.hermite_spline.toe_length > 1.0f ||
-            !std::isfinite(tone.hermite_spline.shoulder_strength) || tone.hermite_spline.shoulder_strength < 0.0f ||
-            !std::isfinite(tone.hermite_spline.shoulder_length) || tone.hermite_spline.shoulder_length < 0.0f || tone.hermite_spline.shoulder_length > 1.0f ||
-            !std::isfinite(tone.hermite_spline.shoulder_angle) || tone.hermite_spline.shoulder_angle < 0.0f || tone.hermite_spline.shoulder_angle > 1.0f) {
-            return std::unexpected(RenderGraphError{
-                .code = RenderGraphErrorCode::InvalidToneMappingSettings,
-                .message = UString{"Render graph Hermite spline settings must be finite; toe/shoulder length and shoulder angle must lie in [0, 1], and shoulder strength must be non-negative."_ustr},
-            });
-        }
-        if (!std::isfinite(tone.psycho_v.highlights) || tone.psycho_v.highlights <= 0.0f ||
-            !std::isfinite(tone.psycho_v.shadows) || tone.psycho_v.shadows <= 0.0f ||
-            !std::isfinite(tone.psycho_v.contrast) || tone.psycho_v.contrast <= 0.0f ||
-            !std::isfinite(tone.psycho_v.purity_scale) || tone.psycho_v.purity_scale < 0.0f ||
-            !std::isfinite(tone.psycho_v.gamut_compression) || tone.psycho_v.gamut_compression < 0.0f || tone.psycho_v.gamut_compression > 1.0f ||
-            !std::isfinite(tone.psycho_v.compression) || tone.psycho_v.compression < 0.0f ||
-            !finite(glm::vec4{glm::make_vec3(tone.psycho_v.adapted_gray_bt709), 1.0f}) ||
-            !finite(glm::vec4{glm::make_vec3(tone.psycho_v.background_gray_bt709), 1.0f}) ||
-            glm::any(glm::lessThanEqual(glm::make_vec3(tone.psycho_v.adapted_gray_bt709), glm::vec3{0.0f})) ||
-            glm::any(glm::lessThanEqual(glm::make_vec3(tone.psycho_v.background_gray_bt709), glm::vec3{0.0f}))) {
-            return std::unexpected(RenderGraphError{
-                .code = RenderGraphErrorCode::InvalidToneMappingSettings,
-                .message = UString{"Render graph PsychoV settings must be finite, with positive highlights/shadows/contrast, non-negative purity/compression, gamut_compression in [0, 1], and positive adapted/background gray points."_ustr},
-            });
-        }
-
         return validate_topology();
     }
 

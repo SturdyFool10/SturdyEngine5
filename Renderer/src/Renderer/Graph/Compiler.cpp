@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <functional>
 #include <queue>
 #include <sstream>
@@ -12,7 +13,7 @@ namespace SFT::Renderer::Graph {
 
     namespace {
 
-        [[nodiscard]] Diagnostic diag(Severity severity, std::string code, std::string node, std::string pin, std::string message) {
+        [[nodiscard]] Diagnostic diag(Severity severity, UString code, UString node, UString pin, UString message) {
             return Diagnostic{severity, std::move(code), std::move(node), std::move(pin), std::move(message)};
         }
 
@@ -20,21 +21,21 @@ namespace SFT::Renderer::Graph {
 
         struct FlatNode {
             NodeInfo info;
-            std::string path;
+            UString path;
             NodeId source{};
         };
 
         struct FlatEdge {
             u32 from = 0;
-            std::string from_pin;
+            UString from_pin;
             u32 to = 0;
-            std::string to_pin;
+            UString to_pin;
             u32 temporal = 0;
         };
 
         struct Endpoint {
             u32 flat = ~0u;
-            std::string pin;
+            UString pin;
         };
 
         struct Flat {
@@ -45,11 +46,11 @@ namespace SFT::Renderer::Graph {
 
         struct NodeMap {
             std::unordered_map<u32, u32> flat_of;
-            std::unordered_map<u32, std::unordered_map<std::string, Endpoint>> exposure_in;
-            std::unordered_map<u32, std::unordered_map<std::string, Endpoint>> exposure_out;
+            std::unordered_map<u32, std::unordered_map<UString, Endpoint>> exposure_in;
+            std::unordered_map<u32, std::unordered_map<UString, Endpoint>> exposure_out;
         };
 
-        [[nodiscard]] std::optional<Endpoint> resolve_endpoint(const NodeMap &map, u32 node_index, const std::string &pin, PinDirection direction) {
+        [[nodiscard]] std::optional<Endpoint> resolve_endpoint(const NodeMap &map, u32 node_index, const UString &pin, PinDirection direction) {
             if (const auto it = map.flat_of.find(node_index); it != map.flat_of.end()) return Endpoint{it->second, pin};
             const auto &exposures = direction == PinDirection::Input ? map.exposure_in : map.exposure_out;
             const auto outer = exposures.find(node_index);
@@ -59,7 +60,7 @@ namespace SFT::Renderer::Graph {
             return it->second;
         }
 
-        NodeMap flatten(const GraphView &view, const std::string &prefix, bool top, int depth, Flat &out) {
+        NodeMap flatten(const GraphView &view, const UString &prefix, bool top, int depth, Flat &out) {
             NodeMap map;
             if (depth > 16) {
                 out.diagnostics.push_back(diag(Severity::Error, "subgraph-depth", prefix, {}, "subgraphs are nested more than 16 levels deep"));
@@ -156,7 +157,7 @@ namespace SFT::Renderer::Graph {
         return std::ranges::any_of(diagnostics_, [](const Diagnostic &d) { return d.severity == Severity::Error; });
     }
 
-    const PlannedNode *GraphSnapshot::find(std::string_view path) const noexcept {
+    const PlannedNode *GraphSnapshot::find(const ustr &path) const noexcept {
         for (const PlannedNode &n : nodes_) {
             if (n.path == path) return &n;
         }
@@ -179,7 +180,7 @@ namespace SFT::Renderer::Graph {
         return out;
     }
 
-    std::string GraphSnapshot::describe() const {
+    UString GraphSnapshot::describe() const {
         std::ostringstream s;
         s << "graph revision " << definition_revision_ << ", plan " << std::hex << plan_hash_ << std::dec << ": " << stats_.scheduled << " scheduled, " << stats_.culled
           << " culled, " << stats_.invalid << " invalid, " << stats_.levels << " levels, " << stats_.reused_nodes << " reused / " << stats_.recompiled_nodes << " recompiled\n";
@@ -201,7 +202,7 @@ namespace SFT::Renderer::Graph {
             s << "sync " << nodes_[q.signal_node].path << '(' << queue_name(q.signal_queue) << ") -> " << nodes_[q.wait_node].path << '(' << queue_name(q.wait_queue) << ") value " << q.value << '\n';
         }
         for (const PlannedBarrier &b : barriers_) {
-            s << "barrier res " << b.resource << ' ' << (b.src_node == ~0u ? "<none>" : nodes_[b.src_node].path) << '(' << access_name(b.src_access) << ") -> " << nodes_[b.dst_node].path << '('
+            s << "barrier res " << b.resource << ' ' << (b.src_node == ~0u ? UString{"<none>"} : nodes_[b.src_node].path) << '(' << access_name(b.src_access) << ") -> " << nodes_[b.dst_node].path << '('
               << access_name(b.dst_access) << ')' << (b.cross_queue ? " cross-queue" : "") << '\n';
         }
         for (const Diagnostic &d : diagnostics_) {
@@ -210,7 +211,7 @@ namespace SFT::Renderer::Graph {
         return s.str();
     }
 
-    std::string GraphSnapshot::to_dot() const {
+    UString GraphSnapshot::to_dot() const {
         std::ostringstream s;
         s << "digraph render_graph {\n  rankdir=LR;\n";
         for (const PlannedNode &n : nodes_) {
@@ -224,322 +225,418 @@ namespace SFT::Renderer::Graph {
 
     // ---- compile ---------------------------------------------------------------------------------------------------------------------
 
-    std::shared_ptr<const GraphSnapshot> GraphCompiler::compile(const GraphDefinition &definition, const CompileOptions &options, const std::shared_ptr<const GraphSnapshot> &previous) {
-        const GraphView view = definition.view();
-        Flat flat;
-        (void)flatten(view, {}, true, 0, flat);
-        const u32 N = static_cast<u32>(flat.nodes.size());
-        const u64 caps_hash = options.capabilities.hash();
+    /// One compilation. Each phase of the pipeline is a method that reads what earlier phases produced and fills in its own part of the
+    /// snapshot, so a new pass can be added by writing one method and calling it from `run()`.
+    class GraphCompiler::Session {
+      public:
+        Session(const GraphDefinition &definition, const CompileOptions &options, const std::shared_ptr<const GraphSnapshot> &previous)
+            : view_(definition.view()), options_(options), previous_(previous) {}
 
-        // Adjacency (same-execution edges order things; temporal edges only carry data across executions).
-        std::vector<std::vector<u32>> incoming(N), outgoing(N);
-        for (u32 e = 0; e < flat.edges.size(); ++e) {
-            incoming[flat.edges[e].to].push_back(e);
-            outgoing[flat.edges[e].from].push_back(e);
+        [[nodiscard]] std::shared_ptr<const GraphSnapshot> run() {
+            (void)flatten(view_, {}, true, 0, flat_);
+            node_count_ = static_cast<u32>(flat_.nodes.size());
+            caps_hash_ = options_.capabilities.hash();
+
+            build_adjacency();
+            order_topologically();
+            compute_structural_keys();
+
+            const u64 input_hash = fingerprint_input();
+            if (previous_ && previous_->input_hash_ == input_hash) return reuse_previous();
+
+            begin_snapshot(input_hash);
+            analyze_nodes();
+            build_node_table();
+            invalidate_nodes_with_dead_inputs();
+            report_cycles();
+            compute_liveness();
+            bind_resources();
+            compute_dependencies();
+            schedule();
+            clear_unscheduled_nodes();
+            assign_queues();
+            compact_resources();
+            alias_resources();
+            plan_barriers();
+            plan_queue_syncs();
+            finish();
+            return snapshot_;
         }
 
-        // Topological order of the whole graph (cycle detection and key computation).
-        std::vector<u32> indegree(N, 0);
-        for (const FlatEdge &e : flat.edges) {
-            if (e.temporal == 0) ++indegree[e.to];
+      private:
+        /// Where a node's output pin lives: the resource and the version of it that the pin publishes.
+        struct OutRef {
+            u32 resource = ~0u;
+            u32 version = 0;
+        };
+        /// A temporal read whose producer may come later in the order; resolved once every output exists.
+        struct PendingTemporal {
+            u32 node, binding, edge;
+        };
+
+        [[nodiscard]] static UString join_names(const std::vector<UString> &names, usize limit) {
+            UString list;
+            for (usize i = 0; i < names.size() && i < limit; ++i) {
+                if (i != 0) list += ", ";
+                list += names[i];
+            }
+            return list;
         }
-        std::vector<u32> topo;
-        {
+
+        [[nodiscard]] bool node_is_planned(u32 n) const { return snap_->nodes_[n].state == NodeState::Planned; }
+        [[nodiscard]] bool node_is_scheduled_candidate(u32 n) const { return live_[n] && node_is_planned(n); }
+
+        // ---- graph shape ----------------------------------------------------------------------------------------------------------
+
+        /// Same-execution edges order things; temporal edges only carry data across executions.
+        void build_adjacency() {
+            incoming_.assign(node_count_, {});
+            outgoing_.assign(node_count_, {});
+            for (u32 e = 0; e < flat_.edges.size(); ++e) {
+                incoming_[flat_.edges[e].to].push_back(e);
+                outgoing_[flat_.edges[e].from].push_back(e);
+            }
+        }
+
+        /// Kahn's algorithm over the whole graph, smallest index first. Whatever it cannot order is in or downstream of a cycle.
+        void order_topologically() {
+            std::vector<u32> indegree(node_count_, 0);
+            for (const FlatEdge &e : flat_.edges) {
+                if (e.temporal == 0) ++indegree[e.to];
+            }
             std::priority_queue<u32, std::vector<u32>, std::greater<>> ready;
-            for (u32 n = 0; n < N; ++n) {
+            for (u32 n = 0; n < node_count_; ++n) {
                 if (indegree[n] == 0) ready.push(n);
             }
             while (!ready.empty()) {
                 const u32 n = ready.top();
                 ready.pop();
-                topo.push_back(n);
-                for (const u32 e : outgoing[n]) {
-                    if (flat.edges[e].temporal == 0 && --indegree[flat.edges[e].to] == 0) ready.push(flat.edges[e].to);
+                topo_.push_back(n);
+                for (const u32 e : outgoing_[n]) {
+                    if (flat_.edges[e].temporal == 0 && --indegree[flat_.edges[e].to] == 0) ready.push(flat_.edges[e].to);
                 }
             }
+            in_topo_.assign(node_count_, false);
+            for (const u32 n : topo_) in_topo_[n] = true;
         }
-        std::vector<bool> in_topo(N, false);
-        for (const u32 n : topo) in_topo[n] = true;
 
-        // Structural keys: the node's own declaration + everything upstream of it.
-        std::vector<u64> key(N, 0);
-        const auto compute_key = [&](u32 n) {
-            const FlatNode &fn = flat.nodes[n];
+        // ---- structural keys and the whole-input fingerprint ----------------------------------------------------------------------
+
+        /// A node's key covers its own declaration plus everything upstream of it, so equal keys mean equal analysis.
+        void compute_key(u32 n) {
+            const FlatNode &fn = flat_.nodes[n];
             u64 h = hash_combine(hash_string(fn.info.type), fn.info.config ? fn.info.config->hash() : 0);
             h = hash_combine(h, fn.info.decl.signature_hash());
             h = hash_combine(h, fn.info.revision);
             h = hash_combine(h, fn.info.root ? 1u : 0u);
-            h = hash_combine(h, caps_hash);
+            h = hash_combine(h, caps_hash_);
             std::vector<u64> ups;
-            for (const u32 e : incoming[n]) {
-                const FlatEdge &edge = flat.edges[e];
+            for (const u32 e : incoming_[n]) {
+                const FlatEdge &edge = flat_.edges[e];
                 u64 u = hash_combine(hash_string(edge.to_pin), hash_string(edge.from_pin));
-                u = hash_combine(u, key[edge.from]);
+                u = hash_combine(u, key_[edge.from]);
                 u = hash_combine(u, edge.temporal);
                 ups.push_back(u);
             }
             std::ranges::sort(ups);
             for (const u64 u : ups) h = hash_combine(h, u);
-            key[n] = h;
-        };
-        for (const u32 n : topo) compute_key(n);
-        for (u32 n = 0; n < N; ++n) {
-            if (!in_topo[n]) compute_key(n);
+            key_[n] = h;
         }
 
-        // Whole-input fingerprint: identical input returns the previous snapshot.
-        u64 input_hash = hash_combine(caps_hash, options.alias_resources ? 1u : 0u);
-        input_hash = hash_combine(input_hash, options.auto_async_compute ? 1u : 0u);
-        for (const auto &[name, extent] : options.sizes) {
-            input_hash = hash_combine(input_hash, hash_string(name));
-            input_hash = hash_combine(input_hash, hash_combine(extent.width, hash_combine(extent.height, extent.depth_or_layers)));
+        void compute_structural_keys() {
+            key_.assign(node_count_, 0);
+            for (const u32 n : topo_) compute_key(n);
+            for (u32 n = 0; n < node_count_; ++n) {
+                if (!in_topo_[n]) compute_key(n);
+            }
         }
-        for (const NodeId id : options.only_roots) input_hash = hash_combine(input_hash, hash_combine(id.index, id.generation));
-        for (u32 n = 0; n < N; ++n) input_hash = hash_combine(input_hash, hash_combine(hash_string(flat.nodes[n].path), key[n]));
-        input_hash = hash_combine(input_hash, flat.nodes.size());
-        input_hash = hash_combine(input_hash, flat.edges.size());
-        if (previous && previous->input_hash_ == input_hash) {
-            auto same = std::make_shared<GraphSnapshot>(*previous);
+
+        [[nodiscard]] u64 fingerprint_input() const {
+            u64 input_hash = hash_combine(caps_hash_, options_.alias_resources ? 1u : 0u);
+            input_hash = hash_combine(input_hash, options_.auto_async_compute ? 1u : 0u);
+            for (const auto &[name, extent] : options_.sizes) {
+                input_hash = hash_combine(input_hash, hash_string(name));
+                input_hash = hash_combine(input_hash, hash_combine(extent.width, hash_combine(extent.height, extent.depth_or_layers)));
+            }
+            for (const NodeId id : options_.only_roots) input_hash = hash_combine(input_hash, hash_combine(id.index, id.generation));
+            for (u32 n = 0; n < node_count_; ++n) input_hash = hash_combine(input_hash, hash_combine(hash_string(flat_.nodes[n].path), key_[n]));
+            input_hash = hash_combine(input_hash, flat_.nodes.size());
+            input_hash = hash_combine(input_hash, flat_.edges.size());
+            return input_hash;
+        }
+
+        /// Identical input: the previous snapshot, re-stamped with this definition's revision.
+        [[nodiscard]] std::shared_ptr<const GraphSnapshot> reuse_previous() const {
+            auto same = std::make_shared<GraphSnapshot>(*previous_);
             same->stats_.unchanged = true;
             same->stats_.reused_nodes = same->stats_.nodes;
             same->stats_.recompiled_nodes = 0;
-            same->definition_revision_ = view.revision;
+            same->definition_revision_ = view_.revision;
             return same;
         }
 
-        auto snapshot = std::make_shared<GraphSnapshot>();
-        GraphSnapshot &snap = *snapshot;
-        snap.definition_revision_ = view.revision;
-        snap.input_hash_ = input_hash;
-        snap.diagnostics_ = std::move(flat.diagnostics);
-        snap.nodes_.resize(N);
-        std::vector<std::vector<Diagnostic>> node_diags(N);
+        void begin_snapshot(u64 input_hash) {
+            snapshot_ = std::make_shared<GraphSnapshot>();
+            snap_ = snapshot_.get();
+            snap_->definition_revision_ = view_.revision;
+            snap_->input_hash_ = input_hash;
+            snap_->diagnostics_ = std::move(flat_.diagnostics);
+            snap_->nodes_.resize(node_count_);
+            node_diags_.assign(node_count_, {});
+        }
 
-        // ---- per-node analysis (cached by structural key) ----
-        const auto analyze = [&](u32 n) {
-            std::vector<Diagnostic> out;
-            const FlatNode &fn = flat.nodes[n];
+        // ---- per-node analysis (cached by structural key) -------------------------------------------------------------------------
+
+        void check_pin_declarations(const FlatNode &fn, std::vector<Diagnostic> &out) const {
             const NodeDecl &decl = fn.info.decl;
-            const std::string &path = fn.path;
-            std::unordered_set<std::string> seen;
+            std::unordered_set<UString> seen;
             for (const PinDecl &pin : decl.pins) {
-                if (!seen.insert((pin.direction == PinDirection::Input ? "i:" : "o:") + pin.name).second) {
-                    out.push_back(diag(Severity::Error, "duplicate-pin", path, pin.name, "the node declares pin '" + pin.name + "' twice"));
+                if (!seen.insert((pin.direction == PinDirection::Input ? UString{"i:"} : UString{"o:"}) + pin.name).second) {
+                    out.push_back(diag(Severity::Error, "duplicate-pin", fn.path, pin.name, std::format("the node declares pin '{}' twice", pin.name)));
                 }
                 if (pin.direction == PinDirection::Output && !pin.in_place_of.empty()) {
                     const PinDecl *src = decl.find_pin(pin.in_place_of, PinDirection::Input);
                     if (src == nullptr || src->type != pin.type) {
-                        out.push_back(diag(Severity::Error, "bad-in-place", path, pin.name, "'" + pin.name + "' updates input '" + pin.in_place_of + "' in place, which is missing or of another type"));
+                        out.push_back(diag(Severity::Error, "bad-in-place", fn.path, pin.name,
+                                           std::format("'{}' updates input '{}' in place, which is missing or of another type", pin.name, pin.in_place_of)));
                     }
                 }
             }
-            for (const std::string &feature : decl.required_features) {
-                if (!options.capabilities.supports(feature)) {
-                    out.push_back(diag(Severity::Error, "unsupported-feature", path, {}, "the backend does not support '" + feature + "'"));
+        }
+
+        void check_backend_support(const FlatNode &fn, std::vector<Diagnostic> &out) const {
+            const NodeDecl &decl = fn.info.decl;
+            for (const UString &feature : decl.required_features) {
+                if (!options_.capabilities.supports(feature)) {
+                    out.push_back(diag(Severity::Error, "unsupported-feature", fn.path, {}, std::format("the backend does not support '{}'", feature)));
                 }
             }
-            if (decl.queue_required) {
-                if (decl.queue == QueueHint::AsyncCompute && !options.capabilities.async_compute) {
-                    out.push_back(diag(Severity::Error, "queue-unavailable", path, {}, "the node requires the async compute queue, which this backend does not have"));
-                } else if (decl.queue == QueueHint::Transfer && !options.capabilities.transfer_queue) {
-                    out.push_back(diag(Severity::Error, "queue-unavailable", path, {}, "the node requires a transfer queue, which this backend does not have"));
-                }
+            if (!decl.queue_required) return;
+            if (decl.queue == QueueHint::AsyncCompute && !options_.capabilities.async_compute) {
+                out.push_back(diag(Severity::Error, "queue-unavailable", fn.path, {}, "the node requires the async compute queue, which this backend does not have"));
+            } else if (decl.queue == QueueHint::Transfer && !options_.capabilities.transfer_queue) {
+                out.push_back(diag(Severity::Error, "queue-unavailable", fn.path, {}, "the node requires a transfer queue, which this backend does not have"));
             }
-            for (const PinDecl &pin : decl.pins) {
+        }
+
+        /// Checks one connection into `pin` against what its producer declares.
+        void check_connection(const FlatNode &fn, const PinDecl &pin, const FlatEdge &edge, std::vector<Diagnostic> &out) const {
+            const FlatNode &producer = flat_.nodes[edge.from];
+            const PinDecl *prod = producer.info.decl.find_pin(edge.from_pin, PinDirection::Output);
+            if (prod == nullptr) {
+                out.push_back(diag(Severity::Error, "unknown-pin", fn.path, pin.name,
+                                   std::format("connected to '{}' on '{}', which has no such output", edge.from_pin, producer.path)));
+                return;
+            }
+            if (prod->type != pin.type && std::ranges::find(pin.accepts, prod->type) == pin.accepts.end()) {
+                out.push_back(diag(Severity::Error, "type-mismatch", fn.path, pin.name,
+                                   std::format("'{}' takes {} but is fed {} from '{}'", pin.name, pin.type, prod->type, producer.path)));
+            }
+            if (prod->resource.kind == ResourceKind::Texture && pin.required_texture_usage != RHI::TextureUsage::None &&
+                (static_cast<u32>(prod->resource.texture.usage) & static_cast<u32>(pin.required_texture_usage)) != static_cast<u32>(pin.required_texture_usage)) {
+                out.push_back(diag(Severity::Error, "usage-mismatch", fn.path, pin.name,
+                                   std::format("the producer '{}' does not declare the texture usage this input needs", producer.path)));
+            }
+            if (prod->resource.kind == ResourceKind::Buffer && pin.required_buffer_usage != RHI::BufferUsage::None &&
+                (static_cast<u32>(prod->resource.buffer.usage) & static_cast<u32>(pin.required_buffer_usage)) != static_cast<u32>(pin.required_buffer_usage)) {
+                out.push_back(diag(Severity::Error, "usage-mismatch", fn.path, pin.name,
+                                   std::format("the producer '{}' does not declare the buffer usage this input needs", producer.path)));
+            }
+        }
+
+        void check_input_connections(u32 n, std::vector<Diagnostic> &out) const {
+            const FlatNode &fn = flat_.nodes[n];
+            for (const PinDecl &pin : fn.info.decl.pins) {
                 if (pin.direction != PinDirection::Input) continue;
                 u32 drivers = 0;
-                for (const u32 e : incoming[n]) {
-                    const FlatEdge &edge = flat.edges[e];
+                for (const u32 e : incoming_[n]) {
+                    const FlatEdge &edge = flat_.edges[e];
                     if (edge.to_pin != pin.name) continue;
                     ++drivers;
-                    const PinDecl *prod = flat.nodes[edge.from].info.decl.find_pin(edge.from_pin, PinDirection::Output);
-                    if (prod == nullptr) {
-                        out.push_back(diag(Severity::Error, "unknown-pin", path, pin.name, "connected to '" + edge.from_pin + "' on '" + flat.nodes[edge.from].path + "', which has no such output"));
-                        continue;
-                    }
-                    if (prod->type != pin.type && std::ranges::find(pin.accepts, prod->type) == pin.accepts.end()) {
-                        out.push_back(diag(Severity::Error, "type-mismatch", path, pin.name, "'" + pin.name + "' takes " + pin.type + " but is fed " + prod->type + " from '" + flat.nodes[edge.from].path + "'"));
-                    }
-                    if (prod->resource.kind == ResourceKind::Texture && pin.required_texture_usage != RHI::TextureUsage::None &&
-                        (static_cast<u32>(prod->resource.texture.usage) & static_cast<u32>(pin.required_texture_usage)) != static_cast<u32>(pin.required_texture_usage)) {
-                        out.push_back(diag(Severity::Error, "usage-mismatch", path, pin.name, "the producer '" + flat.nodes[edge.from].path + "' does not declare the texture usage this input needs"));
-                    }
-                    if (prod->resource.kind == ResourceKind::Buffer && pin.required_buffer_usage != RHI::BufferUsage::None &&
-                        (static_cast<u32>(prod->resource.buffer.usage) & static_cast<u32>(pin.required_buffer_usage)) != static_cast<u32>(pin.required_buffer_usage)) {
-                        out.push_back(diag(Severity::Error, "usage-mismatch", path, pin.name, "the producer '" + flat.nodes[edge.from].path + "' does not declare the buffer usage this input needs"));
-                    }
+                    check_connection(fn, pin, edge, out);
                 }
-                if (drivers == 0 && !pin.optional) out.push_back(diag(Severity::Error, "missing-input", path, pin.name, "required input '" + pin.name + "' is not connected"));
-                if (drivers > 1 && !pin.multi) out.push_back(diag(Severity::Error, "multiple-drivers", path, pin.name, "input '" + pin.name + "' has more than one connection"));
+                if (drivers == 0 && !pin.optional) out.push_back(diag(Severity::Error, "missing-input", fn.path, pin.name, std::format("required input '{}' is not connected", pin.name)));
+                if (drivers > 1 && !pin.multi) out.push_back(diag(Severity::Error, "multiple-drivers", fn.path, pin.name, std::format("input '{}' has more than one connection", pin.name)));
             }
+        }
+
+        [[nodiscard]] std::vector<Diagnostic> analyze_node(u32 n) const {
+            std::vector<Diagnostic> out;
+            const FlatNode &fn = flat_.nodes[n];
+            check_pin_declarations(fn, out);
+            check_backend_support(fn, out);
+            check_input_connections(n, out);
             return out;
-        };
+        }
 
-        std::unordered_map<std::string, GraphSnapshot::CachedAnalysis> new_cache;
-        for (u32 n = 0; n < N; ++n) {
-            const std::string &path = flat.nodes[n].path;
-            const auto cached = previous ? previous->cache_.find(path) : std::unordered_map<std::string, GraphSnapshot::CachedAnalysis>::const_iterator{};
-            if (previous && cached != previous->cache_.end() && cached->second.key == key[n]) {
-                node_diags[n] = cached->second.diagnostics;
-                ++snap.stats_.reused_nodes;
-            } else {
-                node_diags[n] = analyze(n);
-                ++snap.stats_.recompiled_nodes;
+        /// Analyzes every node, reusing the previous snapshot's diagnostics wherever the node's structural key is unchanged.
+        void analyze_nodes() {
+            std::unordered_map<UString, GraphSnapshot::CachedAnalysis> new_cache;
+            for (u32 n = 0; n < node_count_; ++n) {
+                const UString &path = flat_.nodes[n].path;
+                const auto cached = previous_ ? previous_->cache_.find(path) : std::unordered_map<UString, GraphSnapshot::CachedAnalysis>::const_iterator{};
+                if (previous_ && cached != previous_->cache_.end() && cached->second.key == key_[n]) {
+                    node_diags_[n] = cached->second.diagnostics;
+                    ++snap_->stats_.reused_nodes;
+                } else {
+                    node_diags_[n] = analyze_node(n);
+                    ++snap_->stats_.recompiled_nodes;
+                }
+                new_cache[path] = GraphSnapshot::CachedAnalysis{key_[n], node_diags_[n]};
             }
-            new_cache[path] = GraphSnapshot::CachedAnalysis{key[n], node_diags[n]};
-        }
-        snap.cache_ = std::move(new_cache);
-
-        // ---- planned node table ----
-        for (u32 n = 0; n < N; ++n) {
-            PlannedNode &p = snap.nodes_[n];
-            const FlatNode &fn = flat.nodes[n];
-            p.index = n;
-            p.source = fn.source;
-            p.path = fn.path;
-            p.type = fn.info.type;
-            p.node_type = fn.info.node_type;
-            p.config = fn.info.config;
-            p.decl = fn.info.decl;
-            p.one_shot = fn.info.one_shot;
-            p.key = key[n];
-            const bool has_error = std::ranges::any_of(node_diags[n], [](const Diagnostic &d) { return d.severity == Severity::Error; });
-            p.state = has_error ? NodeState::Invalid : NodeState::Planned;
+            snap_->cache_ = std::move(new_cache);
         }
 
-        // Edges that still carry data (producer valid); `edge_active` shrinks as nodes turn invalid.
-        std::vector<bool> edge_active(flat.edges.size(), true);
-        std::vector<Diagnostic> propagation;
-        const auto drop_invalid_inputs = [&](u32 n) {
-            PlannedNode &p = snap.nodes_[n];
+        void build_node_table() {
+            for (u32 n = 0; n < node_count_; ++n) {
+                PlannedNode &p = snap_->nodes_[n];
+                const FlatNode &fn = flat_.nodes[n];
+                p.index = n;
+                p.source = fn.source;
+                p.path = fn.path;
+                p.type = fn.info.type;
+                p.node_type = fn.info.node_type;
+                p.config = fn.info.config;
+                p.decl = fn.info.decl;
+                p.one_shot = fn.info.one_shot;
+                p.key = key_[n];
+                const bool has_error = std::ranges::any_of(node_diags_[n], [](const Diagnostic &d) { return d.severity == Severity::Error; });
+                p.state = has_error ? NodeState::Invalid : NodeState::Planned;
+            }
+            edge_active_.assign(flat_.edges.size(), true);
+        }
+
+        // ---- invalid-node propagation and cycles ----------------------------------------------------------------------------------
+
+        /// Drops the edges fed by invalid producers; a node left with no live driver on a required input becomes invalid too.
+        void drop_invalid_inputs(u32 n) {
+            PlannedNode &p = snap_->nodes_[n];
             for (const PinDecl &pin : p.decl.pins) {
                 if (pin.direction != PinDirection::Input) continue;
                 u32 live_edges = 0, total = 0;
-                for (const u32 e : incoming[n]) {
-                    if (flat.edges[e].to_pin != pin.name || !edge_active[e]) continue;
+                for (const u32 e : incoming_[n]) {
+                    if (flat_.edges[e].to_pin != pin.name || !edge_active_[e]) continue;
                     ++total;
-                    if (snap.nodes_[flat.edges[e].from].state == NodeState::Invalid) edge_active[e] = false;
+                    if (snap_->nodes_[flat_.edges[e].from].state == NodeState::Invalid) edge_active_[e] = false;
                     else ++live_edges;
                 }
                 if (live_edges == 0 && total > 0 && !pin.optional && p.state != NodeState::Invalid) {
                     p.state = NodeState::Invalid;
-                    propagation.push_back(diag(Severity::Warning, "dependency-invalid", p.path, pin.name, "not scheduled: the node feeding '" + pin.name + "' is invalid"));
+                    propagation_.push_back(diag(Severity::Warning, "dependency-invalid", p.path, pin.name, std::format("not scheduled: the node feeding '{}' is invalid", pin.name)));
                 }
             }
-        };
-        for (const u32 n : topo) drop_invalid_inputs(n);
+        }
 
-        // Cycles: whatever Kahn could not order is in or downstream of a cycle.
-        if (topo.size() != N) {
-            std::vector<u32> rest;
-            for (u32 n = 0; n < N; ++n) {
-                if (!in_topo[n]) rest.push_back(n);
-            }
-            // Strip nodes that only sit downstream of a cycle (no outgoing edge inside the remainder) to name just the cycle members.
+        void invalidate_nodes_with_dead_inputs() {
+            for (const u32 n : topo_) drop_invalid_inputs(n);
+        }
+
+        /// The nodes Kahn's algorithm left over that sit on a cycle themselves, not merely downstream of one: strips nodes with no
+        /// outgoing edge inside the remainder until only cycle members are left.
+        [[nodiscard]] std::unordered_set<u32> cycle_members(const std::vector<u32> &rest) const {
             std::unordered_set<u32> remain(rest.begin(), rest.end());
             for (bool changed = true; changed;) {
                 changed = false;
                 for (auto it = remain.begin(); it != remain.end();) {
                     bool has_out = false;
-                    for (const u32 e : outgoing[*it]) {
-                        if (flat.edges[e].temporal == 0 && remain.contains(flat.edges[e].to)) has_out = true;
+                    for (const u32 e : outgoing_[*it]) {
+                        if (flat_.edges[e].temporal == 0 && remain.contains(flat_.edges[e].to)) has_out = true;
                     }
                     if (!has_out) { it = remain.erase(it); changed = true; } else ++it;
                 }
             }
-            std::vector<std::string> names;
-            for (const u32 n : remain) names.push_back(flat.nodes[n].path);
+            return remain;
+        }
+
+        void report_cycles() {
+            if (topo_.size() == node_count_) return;
+            std::vector<u32> rest;
+            for (u32 n = 0; n < node_count_; ++n) {
+                if (!in_topo_[n]) rest.push_back(n);
+            }
+            const std::unordered_set<u32> remain = cycle_members(rest);
+            std::vector<UString> names;
+            for (const u32 n : remain) names.push_back(flat_.nodes[n].path);
             std::ranges::sort(names);
-            std::string list;
-            for (usize i = 0; i < names.size() && i < 8; ++i) list += (i ? ", " : "") + names[i];
+            UString list = join_names(names, 8);
             if (names.size() > 8) list += ", ...";
-            snap.diagnostics_.push_back(diag(Severity::Error, "cycle", names.empty() ? std::string{} : names.front(), {},
-                                             "dependency cycle between " + list + " (use a temporal edge for feedback across executions)"));
+            snap_->diagnostics_.push_back(diag(Severity::Error, "cycle", names.empty() ? UString{} : names.front(), {},
+                                               std::format("dependency cycle between {} (use a temporal edge for feedback across executions)", list)));
             for (const u32 n : rest) {
-                snap.nodes_[n].state = NodeState::Invalid;
-                if (!remain.contains(n)) propagation.push_back(diag(Severity::Warning, "dependency-invalid", flat.nodes[n].path, {}, "not scheduled: it depends on a dependency cycle"));
+                snap_->nodes_[n].state = NodeState::Invalid;
+                if (!remain.contains(n)) propagation_.push_back(diag(Severity::Warning, "dependency-invalid", flat_.nodes[n].path, {}, "not scheduled: it depends on a dependency cycle"));
             }
         }
 
-        // ---- liveness ----
-        std::vector<bool> live(N, false);
-        {
+        // ---- liveness -------------------------------------------------------------------------------------------------------------
+
+        /// Whether node `n` is a root: explicitly chosen via `only_roots`, or a side effect / root / exporter.
+        [[nodiscard]] bool is_root(u32 n, const std::unordered_set<u32> &only) const {
+            if (!options_.only_roots.empty()) return only.contains(n);
+            const PlannedNode &p = snap_->nodes_[n];
+            return p.decl.side_effect || flat_.nodes[n].info.root ||
+                   std::ranges::any_of(p.decl.pins, [](const PinDecl &pin) { return pin.direction == PinDirection::Output && pin.exported; });
+        }
+
+        /// Marks everything a root depends on live (walking active edges) and culls the planned nodes nothing needs.
+        void compute_liveness() {
+            live_.assign(node_count_, false);
             std::unordered_set<u32> only;
-            for (const NodeId id : options.only_roots) {
-                for (u32 n = 0; n < N; ++n) {
-                    if (flat.nodes[n].source == id) only.insert(n);
+            for (const NodeId id : options_.only_roots) {
+                for (u32 n = 0; n < node_count_; ++n) {
+                    if (flat_.nodes[n].source == id) only.insert(n);
                 }
             }
             std::vector<u32> stack;
-            u32 root_count = 0;
-            for (u32 n = 0; n < N; ++n) {
-                const PlannedNode &p = snap.nodes_[n];
-                if (p.state != NodeState::Planned) continue;
-                bool is_root;
-                if (!options.only_roots.empty()) {
-                    is_root = only.contains(n);
-                } else {
-                    is_root = p.decl.side_effect || flat.nodes[n].info.root ||
-                              std::ranges::any_of(p.decl.pins, [](const PinDecl &pin) { return pin.direction == PinDirection::Output && pin.exported; });
-                }
-                if (is_root) {
-                    live[n] = true;
-                    stack.push_back(n);
-                    ++root_count;
-                }
+            for (u32 n = 0; n < node_count_; ++n) {
+                if (!node_is_planned(n) || !is_root(n, only)) continue;
+                live_[n] = true;
+                stack.push_back(n);
             }
-            if (root_count == 0 && N > 0) {
-                snap.diagnostics_.push_back(diag(Severity::Warning, "no-roots", {}, {}, "nothing is marked as a side effect, root or export, so no node is scheduled"));
+            if (stack.empty() && node_count_ > 0) {
+                snap_->diagnostics_.push_back(diag(Severity::Warning, "no-roots", {}, {}, "nothing is marked as a side effect, root or export, so no node is scheduled"));
             }
             while (!stack.empty()) {
                 const u32 n = stack.back();
                 stack.pop_back();
-                for (const u32 e : incoming[n]) {
-                    if (!edge_active[e]) continue;
-                    const u32 from = flat.edges[e].from;
-                    if (!live[from] && snap.nodes_[from].state == NodeState::Planned) {
-                        live[from] = true;
+                for (const u32 e : incoming_[n]) {
+                    if (!edge_active_[e]) continue;
+                    const u32 from = flat_.edges[e].from;
+                    if (!live_[from] && node_is_planned(from)) {
+                        live_[from] = true;
                         stack.push_back(from);
                     }
                 }
             }
-            for (u32 n = 0; n < N; ++n) {
-                if (snap.nodes_[n].state == NodeState::Planned && !live[n]) snap.nodes_[n].state = NodeState::Culled;
+            for (u32 n = 0; n < node_count_; ++n) {
+                if (node_is_planned(n) && !live_[n]) snap_->nodes_[n].state = NodeState::Culled;
             }
         }
 
-        // ---- resources and bindings (topological order over live nodes) ----
-        struct OutRef { u32 resource = ~0u; u32 version = 0; };
-        std::vector<std::unordered_map<std::string, OutRef>> out_map(N);
-        std::vector<PlannedResource> resources;
-        std::map<std::pair<u32, u32>, u32> modifiers; // (resource, version read) -> modifying node
-        struct PendingTemporal { u32 node, binding, edge; };
-        std::vector<PendingTemporal> pending_temporal;
-        const auto resolve_desc = [&](ResourceDesc desc, const std::string &path, const std::string &pin) {
-            if (desc.kind == ResourceKind::Texture && !desc.texture.size_source.empty()) {
-                const auto it = options.sizes.find(desc.texture.size_source);
-                if (it == options.sizes.end()) {
-                    snap.diagnostics_.push_back(diag(Severity::Warning, "unknown-size-source", path, pin, "size source '" + desc.texture.size_source + "' has no value; using the declared extent"));
-                } else {
-                    desc.texture.extent.width = std::max<u32>(1, static_cast<u32>(std::lround(it->second.width * desc.texture.size_scale)));
-                    desc.texture.extent.height = std::max<u32>(1, static_cast<u32>(std::lround(it->second.height * desc.texture.size_scale)));
-                    if (desc.texture.dimension == RHI::TextureDimension::Dim3D) desc.texture.extent.depth_or_layers = it->second.depth_or_layers;
-                }
+        // ---- resources and bindings (topological order over live nodes) -----------------------------------------------------------
+
+        /// The declared resource description with its extent taken from the named size source, if it has one.
+        [[nodiscard]] ResourceDesc resolve_desc(ResourceDesc desc, const UString &path, const UString &pin) {
+            if (desc.kind != ResourceKind::Texture || desc.texture.size_source.empty()) return desc;
+            const auto it = options_.sizes.find(desc.texture.size_source);
+            if (it == options_.sizes.end()) {
+                snap_->diagnostics_.push_back(diag(Severity::Warning, "unknown-size-source", path, pin,
+                                                   std::format("size source '{}' has no value; using the declared extent", desc.texture.size_source)));
+                return desc;
             }
+            desc.texture.extent.width = std::max<u32>(1, static_cast<u32>(std::lround(it->second.width * desc.texture.size_scale)));
+            desc.texture.extent.height = std::max<u32>(1, static_cast<u32>(std::lround(it->second.height * desc.texture.size_scale)));
+            if (desc.texture.dimension == RHI::TextureDimension::Dim3D) desc.texture.extent.depth_or_layers = it->second.depth_or_layers;
             return desc;
-        };
-        for (const u32 n : topo) {
-            PlannedNode &p = snap.nodes_[n];
-            if (!live[n] || p.state != NodeState::Planned) continue;
-            drop_invalid_inputs(n);
-            if (p.state == NodeState::Invalid) continue;
-            // Inputs.
+        }
+
+        void bind_inputs(u32 n, PlannedNode &p) {
             for (const PinDecl &pin : p.decl.pins) {
                 if (pin.direction != PinDirection::Input) continue;
                 bool any = false;
-                for (const u32 e : incoming[n]) {
-                    const FlatEdge &edge = flat.edges[e];
-                    if (edge.to_pin != pin.name || !edge_active[e]) continue;
+                for (const u32 e : incoming_[n]) {
+                    const FlatEdge &edge = flat_.edges[e];
+                    if (edge.to_pin != pin.name || !edge_active_[e]) continue;
                     PlannedBinding b;
                     b.pin = pin.name;
                     b.direction = PinDirection::Input;
@@ -547,9 +644,8 @@ namespace SFT::Renderer::Graph {
                     b.access = pin.access;
                     b.history_age = edge.temporal;
                     if (edge.temporal > 0) {
-                        // The producer may sit later in the order (feedback): resolved once every output exists.
-                        pending_temporal.push_back(PendingTemporal{n, static_cast<u32>(p.bindings.size()), e});
-                    } else if (const auto it = out_map[edge.from].find(edge.from_pin); it != out_map[edge.from].end()) {
+                        pending_temporal_.push_back(PendingTemporal{n, static_cast<u32>(p.bindings.size()), e});
+                    } else if (const auto it = out_map_[edge.from].find(edge.from_pin); it != out_map_[edge.from].end()) {
                         b.resource = it->second.resource;
                         b.version = it->second.version;
                     }
@@ -564,7 +660,30 @@ namespace SFT::Renderer::Graph {
                     p.bindings.push_back(std::move(b));
                 }
             }
-            // Outputs.
+        }
+
+        /// Tries to make output `pin` update its `in_place_of` input's resource as the next version; marks the node invalid if another
+        /// node already updates that version in place. Returns whether the output was placed on the input's resource.
+        [[nodiscard]] bool bind_output_in_place(u32 n, PlannedNode &p, const PinDecl &pin, PlannedBinding &b) {
+            for (const PlannedBinding &in : p.bindings) {
+                if (in.direction != PinDirection::Input || in.pin != pin.in_place_of || !in.connected || in.resource == ~0u) continue;
+                const auto key_pair = std::make_pair(in.resource, in.version);
+                if (modifiers_.contains(key_pair)) {
+                    p.state = NodeState::Invalid;
+                    snap_->diagnostics_.push_back(diag(Severity::Error, "in-place-conflict", p.path, pin.name,
+                                                       std::format("another node already updates '{}' in place from the same version", resources_[in.resource].name)));
+                    return false;
+                }
+                modifiers_[key_pair] = n;
+                b.resource = in.resource;
+                b.version = in.version + 1;
+                resources_[b.resource].versions = std::max(resources_[b.resource].versions, b.version + 1);
+                return true;
+            }
+            return false;
+        }
+
+        void bind_outputs(u32 n, PlannedNode &p) {
             for (const PinDecl &pin : p.decl.pins) {
                 if (pin.direction != PinDirection::Output) continue;
                 PlannedBinding b;
@@ -572,195 +691,214 @@ namespace SFT::Renderer::Graph {
                 b.direction = PinDirection::Output;
                 b.connected = true;
                 b.access = pin.access;
-                bool placed = false;
-                if (!pin.in_place_of.empty()) {
-                    for (const PlannedBinding &in : p.bindings) {
-                        if (in.direction == PinDirection::Input && in.pin == pin.in_place_of && in.connected && in.resource != ~0u) {
-                            const auto key_pair = std::make_pair(in.resource, in.version);
-                            if (modifiers.contains(key_pair)) {
-                                p.state = NodeState::Invalid;
-                                snap.diagnostics_.push_back(diag(Severity::Error, "in-place-conflict", p.path, pin.name,
-                                                                 "another node already updates '" + resources[in.resource].name + "' in place from the same version"));
-                            } else {
-                                modifiers[key_pair] = n;
-                                b.resource = in.resource;
-                                b.version = in.version + 1;
-                                resources[b.resource].versions = std::max(resources[b.resource].versions, b.version + 1);
-                                placed = true;
-                            }
-                            break;
-                        }
-                    }
-                }
+                const bool placed = !pin.in_place_of.empty() && bind_output_in_place(n, p, pin, b);
                 if (p.state == NodeState::Invalid) break;
                 if (!placed) {
                     PlannedResource r;
-                    r.index = static_cast<u32>(resources.size());
-                    r.name = p.path + "." + pin.name;
+                    r.index = static_cast<u32>(resources_.size());
+                    r.name = std::format("{}.{}", p.path, pin.name);
                     r.desc = resolve_desc(pin.resource, p.path, pin.name);
                     r.producer = n;
                     r.exported = pin.exported;
                     b.resource = r.index;
                     b.version = 0;
-                    resources.push_back(std::move(r));
+                    resources_.push_back(std::move(r));
                 }
-                if (pin.exported) resources[b.resource].exported = true;
-                out_map[n][pin.name] = OutRef{b.resource, b.version};
+                if (pin.exported) resources_[b.resource].exported = true;
+                out_map_[n][pin.name] = OutRef{b.resource, b.version};
                 p.bindings.push_back(std::move(b));
             }
-            if (p.state == NodeState::Invalid) p.bindings.clear();
         }
 
-        // Temporal reads: bind to the producer's output and make it keep `depth + 1` copies.
-        for (const PendingTemporal &t : pending_temporal) {
-            PlannedNode &consumer = snap.nodes_[t.node];
-            if (consumer.state != NodeState::Planned || t.binding >= consumer.bindings.size()) continue;
-            const FlatEdge &edge = flat.edges[t.edge];
-            const auto it = out_map[edge.from].find(edge.from_pin);
-            if (it == out_map[edge.from].end()) continue;
-            PlannedBinding &b = consumer.bindings[t.binding];
-            b.resource = it->second.resource;
-            b.version = it->second.version;
-            PlannedResource &r = resources[b.resource];
-            r.desc.history_depth = std::max(r.desc.history_depth, edge.temporal);
-            r.desc.lifetime = Lifetime::Persistent;
-            r.history_slots = r.desc.history_depth + 1;
-        }
-
-        // ---- dependencies (data + in-place anti-dependencies) ----
-        for (u32 n = 0; n < N; ++n) {
-            PlannedNode &p = snap.nodes_[n];
-            if (!live[n] || p.state != NodeState::Planned) continue;
-            for (const u32 e : incoming[n]) {
-                const FlatEdge &edge = flat.edges[e];
-                if (!edge_active[e] || edge.temporal != 0) continue;
-                const u32 from = edge.from;
-                if (live[from] && snap.nodes_[from].state == NodeState::Planned && std::ranges::find(p.dependencies, from) == p.dependencies.end()) p.dependencies.push_back(from);
+        /// Temporal reads bind to the producer's output and make it keep `depth + 1` copies.
+        void resolve_temporal_reads() {
+            for (const PendingTemporal &t : pending_temporal_) {
+                PlannedNode &consumer = snap_->nodes_[t.node];
+                if (consumer.state != NodeState::Planned || t.binding >= consumer.bindings.size()) continue;
+                const FlatEdge &edge = flat_.edges[t.edge];
+                const auto it = out_map_[edge.from].find(edge.from_pin);
+                if (it == out_map_[edge.from].end()) continue;
+                PlannedBinding &b = consumer.bindings[t.binding];
+                b.resource = it->second.resource;
+                b.version = it->second.version;
+                PlannedResource &r = resources_[b.resource];
+                r.desc.history_depth = std::max(r.desc.history_depth, edge.temporal);
+                r.desc.lifetime = Lifetime::Persistent;
+                r.history_slots = r.desc.history_depth + 1;
             }
         }
-        for (const auto &[ver_key, modifier] : modifiers) {
-            if (snap.nodes_[modifier].state != NodeState::Planned) continue;
-            for (u32 n = 0; n < N; ++n) {
-                const PlannedNode &reader = snap.nodes_[n];
-                if (n == modifier || !live[n] || reader.state != NodeState::Planned) continue;
-                for (const PlannedBinding &b : reader.bindings) {
-                    if (b.direction == PinDirection::Input && b.resource == ver_key.first && b.version == ver_key.second && b.history_age == 0) {
-                        PlannedNode &m = snap.nodes_[modifier];
-                        if (std::ranges::find(m.dependencies, n) == m.dependencies.end()) m.dependencies.push_back(n);
-                        break;
+
+        void bind_resources() {
+            out_map_.assign(node_count_, {});
+            for (const u32 n : topo_) {
+                PlannedNode &p = snap_->nodes_[n];
+                if (!node_is_scheduled_candidate(n)) continue;
+                drop_invalid_inputs(n);
+                if (p.state == NodeState::Invalid) continue;
+                bind_inputs(n, p);
+                bind_outputs(n, p);
+                if (p.state == NodeState::Invalid) p.bindings.clear();
+            }
+            resolve_temporal_reads();
+        }
+
+        // ---- dependencies (data + in-place anti-dependencies) ---------------------------------------------------------------------
+
+        void compute_data_dependencies() {
+            for (u32 n = 0; n < node_count_; ++n) {
+                PlannedNode &p = snap_->nodes_[n];
+                if (!node_is_scheduled_candidate(n)) continue;
+                for (const u32 e : incoming_[n]) {
+                    const FlatEdge &edge = flat_.edges[e];
+                    if (!edge_active_[e] || edge.temporal != 0) continue;
+                    const u32 from = edge.from;
+                    if (node_is_scheduled_candidate(from) && std::ranges::find(p.dependencies, from) == p.dependencies.end()) p.dependencies.push_back(from);
+                }
+            }
+        }
+
+        /// An in-place modifier must run after every reader of the version it overwrites.
+        void compute_in_place_dependencies() {
+            for (const auto &[ver_key, modifier] : modifiers_) {
+                if (!node_is_planned(modifier)) continue;
+                for (u32 n = 0; n < node_count_; ++n) {
+                    const PlannedNode &reader = snap_->nodes_[n];
+                    if (n == modifier || !live_[n] || reader.state != NodeState::Planned) continue;
+                    for (const PlannedBinding &b : reader.bindings) {
+                        if (b.direction == PinDirection::Input && b.resource == ver_key.first && b.version == ver_key.second && b.history_age == 0) {
+                            PlannedNode &m = snap_->nodes_[modifier];
+                            if (std::ranges::find(m.dependencies, n) == m.dependencies.end()) m.dependencies.push_back(n);
+                            break;
+                        }
                     }
                 }
             }
         }
 
-        // ---- order and levels ----
-        std::vector<u32> scheduled_candidates;
-        for (u32 n = 0; n < N; ++n) {
-            if (live[n] && snap.nodes_[n].state == NodeState::Planned) scheduled_candidates.push_back(n);
+        void compute_dependencies() {
+            compute_data_dependencies();
+            compute_in_place_dependencies();
         }
-        {
-            std::vector<u32> pending(N, 0);
-            std::vector<std::vector<u32>> successors(N);
-            for (const u32 n : scheduled_candidates) {
-                for (const u32 d : snap.nodes_[n].dependencies) {
+
+        // ---- order and levels -----------------------------------------------------------------------------------------------------
+
+        /// Kahn over the dependencies of the scheduled candidates, assigning each node its position and level. Candidates the order
+        /// cannot reach are an in-place cycle and become invalid.
+        void schedule() {
+            std::vector<u32> candidates;
+            for (u32 n = 0; n < node_count_; ++n) {
+                if (node_is_scheduled_candidate(n)) candidates.push_back(n);
+            }
+            std::vector<u32> pending(node_count_, 0);
+            std::vector<std::vector<u32>> successors(node_count_);
+            for (const u32 n : candidates) {
+                for (const u32 d : snap_->nodes_[n].dependencies) {
                     ++pending[n];
                     successors[d].push_back(n);
                 }
             }
             std::priority_queue<u32, std::vector<u32>, std::greater<>> ready;
-            for (const u32 n : scheduled_candidates) {
+            for (const u32 n : candidates) {
                 if (pending[n] == 0) ready.push(n);
             }
-            std::vector<u32> level(N, 0);
+            std::vector<u32> level(node_count_, 0);
             while (!ready.empty()) {
                 const u32 n = ready.top();
                 ready.pop();
-                snap.nodes_[n].order = static_cast<u32>(snap.order_.size());
-                snap.order_.push_back(n);
-                for (const u32 d : snap.nodes_[n].dependencies) level[n] = std::max(level[n], level[d] + 1);
-                snap.nodes_[n].level = level[n];
+                snap_->nodes_[n].order = static_cast<u32>(snap_->order_.size());
+                snap_->order_.push_back(n);
+                for (const u32 d : snap_->nodes_[n].dependencies) level[n] = std::max(level[n], level[d] + 1);
+                snap_->nodes_[n].level = level[n];
                 for (const u32 s : successors[n]) {
                     if (--pending[s] == 0) ready.push(s);
                 }
             }
-            if (snap.order_.size() != scheduled_candidates.size()) {
-                std::vector<std::string> names;
-                for (const u32 n : scheduled_candidates) {
-                    if (snap.nodes_[n].order == ~0u) {
-                        snap.nodes_[n].state = NodeState::Invalid;
-                        names.push_back(snap.nodes_[n].path);
-                    }
+            if (snap_->order_.size() != candidates.size()) report_in_place_cycle(candidates);
+            group_into_levels();
+        }
+
+        void report_in_place_cycle(const std::vector<u32> &candidates) {
+            std::vector<UString> names;
+            for (const u32 n : candidates) {
+                if (snap_->nodes_[n].order == ~0u) {
+                    snap_->nodes_[n].state = NodeState::Invalid;
+                    names.push_back(snap_->nodes_[n].path);
                 }
-                std::string list;
-                for (usize i = 0; i < names.size() && i < 8; ++i) list += (i ? ", " : "") + names[i];
-                snap.diagnostics_.push_back(diag(Severity::Error, "in-place-cycle", names.front(), {}, "an in-place update would have to run before a node that reads the older version it overwrites: " + list));
             }
-        }
-        const u32 M = static_cast<u32>(snap.order_.size());
-        u32 max_level = 0;
-        for (const u32 n : snap.order_) max_level = std::max(max_level, snap.nodes_[n].level);
-        if (M > 0) {
-            snap.levels_.assign(max_level + 1, {});
-            for (const u32 n : snap.order_) snap.levels_[snap.nodes_[n].level].push_back(n);
+            snap_->diagnostics_.push_back(diag(Severity::Error, "in-place-cycle", names.front(), {},
+                                               std::format("an in-place update would have to run before a node that reads the older version it overwrites: {}", join_names(names, 8))));
         }
 
-        // Nodes that did not make the schedule carry no bindings or dependencies.
-        for (PlannedNode &p : snap.nodes_) {
-            if (p.order == ~0u) {
-                p.bindings.clear();
-                p.dependencies.clear();
+        void group_into_levels() {
+            u32 max_level = 0;
+            for (const u32 n : snap_->order_) max_level = std::max(max_level, snap_->nodes_[n].level);
+            if (snap_->order_.empty()) return;
+            snap_->levels_.assign(max_level + 1, {});
+            for (const u32 n : snap_->order_) snap_->levels_[snap_->nodes_[n].level].push_back(n);
+        }
+
+        /// Nodes that did not make the schedule carry no bindings or dependencies.
+        void clear_unscheduled_nodes() {
+            for (PlannedNode &p : snap_->nodes_) {
+                if (p.order == ~0u) {
+                    p.bindings.clear();
+                    p.dependencies.clear();
+                }
             }
         }
 
-        // ---- queue assignment ----
-        {
-            std::vector<u32> graphics_in_level(snap.levels_.size(), 0);
-            for (const u32 n : snap.order_) {
-                const PlannedNode &p = snap.nodes_[n];
+        // ---- queue assignment -----------------------------------------------------------------------------------------------------
+
+        /// The queue a node runs on: its hint where the backend has that queue, async compute also being chosen automatically for
+        /// compute work that shares a level with graphics work.
+        [[nodiscard]] RHI::QueueClass choose_queue(const PlannedNode &p, const std::vector<u32> &graphics_in_level) const {
+            const Capabilities &caps = options_.capabilities;
+            switch (p.decl.kind) {
+                case NodeKind::Compute:
+                    if (p.decl.queue == QueueHint::AsyncCompute && caps.async_compute) return RHI::QueueClass::Compute;
+                    if (p.decl.queue == QueueHint::Any && options_.auto_async_compute && caps.async_compute && graphics_in_level[p.level] > 0) return RHI::QueueClass::Compute;
+                    if (p.decl.queue == QueueHint::Transfer && caps.transfer_queue) return RHI::QueueClass::Transfer;
+                    break;
+                case NodeKind::Transfer:
+                    if ((p.decl.queue == QueueHint::Transfer || p.decl.queue == QueueHint::Any) && caps.transfer_queue) return RHI::QueueClass::Transfer;
+                    break;
+                default: break;
+            }
+            return RHI::QueueClass::Graphics;
+        }
+
+        void assign_queues() {
+            std::vector<u32> graphics_in_level(snap_->levels_.size(), 0);
+            for (const u32 n : snap_->order_) {
+                const PlannedNode &p = snap_->nodes_[n];
                 if (is_gpu_graphics_kind(p.decl.kind)) ++graphics_in_level[p.level];
             }
-            const Capabilities &caps = options.capabilities;
-            for (const u32 n : snap.order_) {
-                PlannedNode &p = snap.nodes_[n];
+            for (const u32 n : snap_->order_) {
+                PlannedNode &p = snap_->nodes_[n];
                 p.uses_queue = p.decl.kind != NodeKind::Cpu;
-                p.queue = RHI::QueueClass::Graphics;
-                p.async_queue = false;
-                if (!p.uses_queue) continue;
-                switch (p.decl.kind) {
-                    case NodeKind::Compute:
-                        if (p.decl.queue == QueueHint::AsyncCompute && caps.async_compute) {
-                            p.queue = RHI::QueueClass::Compute;
-                        } else if (p.decl.queue == QueueHint::Any && options.auto_async_compute && caps.async_compute && graphics_in_level[p.level] > 0) {
-                            p.queue = RHI::QueueClass::Compute;
-                        } else if (p.decl.queue == QueueHint::Transfer && caps.transfer_queue) {
-                            p.queue = RHI::QueueClass::Transfer;
-                        }
-                        break;
-                    case NodeKind::Transfer:
-                        if ((p.decl.queue == QueueHint::Transfer || p.decl.queue == QueueHint::Any) && caps.transfer_queue) p.queue = RHI::QueueClass::Transfer;
-                        break;
-                    default: break;
-                }
+                p.queue = p.uses_queue ? choose_queue(p, graphics_in_level) : RHI::QueueClass::Graphics;
                 p.async_queue = p.queue != RHI::QueueClass::Graphics;
-                if (p.async_queue) ++snap.stats_.async_nodes;
+                if (p.async_queue) ++snap_->stats_.async_nodes;
             }
-            snap.batches_.assign(3, {});
-            for (const u32 n : snap.order_) {
-                const PlannedNode &p = snap.nodes_[n];
-                if (p.uses_queue) snap.batches_[static_cast<usize>(p.queue) < 3 ? static_cast<usize>(p.queue) : 0].push_back(n);
+            snap_->batches_.assign(3, {});
+            for (const u32 n : snap_->order_) {
+                const PlannedNode &p = snap_->nodes_[n];
+                if (p.uses_queue) snap_->batches_[static_cast<usize>(p.queue) < 3 ? static_cast<usize>(p.queue) : 0].push_back(n);
             }
         }
 
-        // ---- compact resources to those scheduled nodes touch; lifetimes ----
-        {
-            std::vector<u32> remap(resources.size(), ~0u);
+        // ---- resources actually used, and their lifetimes -------------------------------------------------------------------------
+
+        /// Keeps only the resources scheduled nodes touch, renumbering them in first-use order.
+        void compact_resources() {
+            std::vector<u32> remap(resources_.size(), ~0u);
             std::vector<PlannedResource> kept;
-            for (const u32 n : snap.order_) {
-                for (PlannedBinding &b : snap.nodes_[n].bindings) {
+            for (const u32 n : snap_->order_) {
+                for (PlannedBinding &b : snap_->nodes_[n].bindings) {
                     if (b.resource == ~0u) continue;
                     if (remap[b.resource] == ~0u) {
                         remap[b.resource] = static_cast<u32>(kept.size());
-                        PlannedResource r = std::move(resources[b.resource]);
+                        PlannedResource r = std::move(resources_[b.resource]);
                         r.index = remap[b.resource];
                         kept.push_back(std::move(r));
                     }
@@ -768,14 +906,18 @@ namespace SFT::Renderer::Graph {
                 }
             }
             for (PlannedResource &r : kept) {
-                if (r.producer != ~0u && snap.nodes_[r.producer].order == ~0u) r.producer = ~0u;
+                if (r.producer != ~0u && snap_->nodes_[r.producer].order == ~0u) r.producer = ~0u;
             }
-            snap.resources_ = std::move(kept);
-            for (const u32 n : snap.order_) {
-                const i32 pos = static_cast<i32>(snap.nodes_[n].order);
-                for (const PlannedBinding &b : snap.nodes_[n].bindings) {
+            snap_->resources_ = std::move(kept);
+            compute_lifetimes();
+        }
+
+        void compute_lifetimes() {
+            for (const u32 n : snap_->order_) {
+                const i32 pos = static_cast<i32>(snap_->nodes_[n].order);
+                for (const PlannedBinding &b : snap_->nodes_[n].bindings) {
                     if (b.resource == ~0u) continue;
-                    PlannedResource &r = snap.resources_[b.resource];
+                    PlannedResource &r = snap_->resources_[b.resource];
                     if (r.first_use < 0 || pos < r.first_use) r.first_use = pos;
                     r.last_use = std::max(r.last_use, pos);
                     if (std::ranges::find(r.users, n) == r.users.end()) r.users.push_back(n);
@@ -783,151 +925,189 @@ namespace SFT::Renderer::Graph {
             }
         }
 
-        // ---- aliasing ----
-        {
-            u64 without = 0, with = 0;
+        // ---- aliasing -------------------------------------------------------------------------------------------------------------
+
+        /// A set of transient resources that can share memory because their lifetimes are ordered.
+        struct AliasCandidateGroup {
+            ResourceDesc desc;
+            std::vector<u32> res;
+            i32 end = -1;
+            std::vector<u32> last_users;
+        };
+
+        /// Resources that may alias, ordered by first use.
+        [[nodiscard]] std::vector<u32> alias_candidates() const {
             std::vector<u32> candidates;
-            for (const PlannedResource &r : snap.resources_) {
-                if (r.desc.alias == AliasPolicy::Allowed && r.desc.lifetime == Lifetime::Transient && !r.exported && r.desc.history_depth == 0 && r.desc.kind != ResourceKind::Value &&
-                    r.producer != ~0u && r.first_use >= 0) {
+            for (const PlannedResource &r : snap_->resources_) {
+                if (r.desc.alias == AliasPolicy::Allowed && r.desc.lifetime == Lifetime::Transient && !r.exported && r.desc.history_depth == 0 &&
+                    r.desc.kind != ResourceKind::Value && r.producer != ~0u && r.first_use >= 0) {
                     candidates.push_back(r.index);
                 }
             }
             std::ranges::sort(candidates, [&](u32 a, u32 b) {
-                const PlannedResource &ra = snap.resources_[a], &rb = snap.resources_[b];
+                const PlannedResource &ra = snap_->resources_[a], &rb = snap_->resources_[b];
                 return ra.first_use != rb.first_use ? ra.first_use < rb.first_use : a < b;
             });
-            const bool can_alias = options.alias_resources && M <= 20000 && candidates.size() > 1;
+            return candidates;
+        }
+
+        /// `reach[pos]` has bit `s` set when the node at schedule position `s` transitively depends on the one at `pos`.
+        [[nodiscard]] std::vector<Bits> compute_reachability() const {
+            const u32 count = static_cast<u32>(snap_->order_.size());
+            std::vector<Bits> reach(count, Bits(count));
+            std::vector<std::vector<u32>> succ(count);
+            for (const u32 n : snap_->order_) {
+                for (const u32 d : snap_->nodes_[n].dependencies) {
+                    if (snap_->nodes_[d].order != ~0u) succ[snap_->nodes_[d].order].push_back(snap_->nodes_[n].order);
+                }
+            }
+            for (u32 pos = count; pos-- > 0;) {
+                for (const u32 s : succ[pos]) {
+                    reach[pos].set(s);
+                    reach[pos].merge(reach[s]);
+                }
+            }
+            return reach;
+        }
+
+        [[nodiscard]] std::vector<u32> user_positions(const PlannedResource &r) const {
+            std::vector<u32> positions;
+            for (const u32 user : r.users) positions.push_back(snap_->nodes_[user].order);
+            return positions;
+        }
+
+        /// Whether `r` can join `g`: `g` is done before `r` starts, they are compatible, and every last user of `g` runs before `r`'s producer.
+        [[nodiscard]] bool can_join(const AliasCandidateGroup &g, const PlannedResource &r, const std::vector<Bits> &reach) const {
+            if (g.end >= r.first_use || !g.desc.alias_compatible(r.desc)) return false;
+            const u32 producer_pos = snap_->nodes_[r.producer].order;
+            return std::ranges::all_of(g.last_users, [&](u32 pos) { return reach[pos].test(producer_pos); });
+        }
+
+        void alias_resources() {
+            const std::vector<u32> candidates = alias_candidates();
+            const bool can_alias = options_.alias_resources && snap_->order_.size() <= 20000 && candidates.size() > 1;
             std::vector<Bits> reach;
-            if (can_alias) {
-                reach.assign(M, Bits(M));
-                std::vector<std::vector<u32>> succ(M);
-                for (const u32 n : snap.order_) {
-                    for (const u32 d : snap.nodes_[n].dependencies) {
-                        if (snap.nodes_[d].order != ~0u) succ[snap.nodes_[d].order].push_back(snap.nodes_[n].order);
-                    }
-                }
-                for (u32 pos = M; pos-- > 0;) {
-                    for (const u32 s : succ[pos]) {
-                        reach[pos].set(s);
-                        reach[pos].merge(reach[s]);
-                    }
-                }
-            }
-            struct Group { ResourceDesc desc; std::vector<u32> res; i32 end = -1; std::vector<u32> last_users; };
-            std::vector<Group> groups;
+            if (can_alias) reach = compute_reachability();
+
+            u64 without = 0, with = 0;
+            std::vector<AliasCandidateGroup> groups;
             for (const u32 ri : candidates) {
-                PlannedResource &r = snap.resources_[ri];
-                const u64 bytes = r.desc.estimated_bytes();
-                without += bytes;
-                bool joined = false;
+                const PlannedResource &r = snap_->resources_[ri];
+                without += r.desc.estimated_bytes();
+                AliasCandidateGroup *target = nullptr;
                 if (can_alias) {
-                    const u32 producer_pos = snap.nodes_[r.producer].order;
-                    for (Group &g : groups) {
-                        if (g.end >= r.first_use || !g.desc.alias_compatible(r.desc)) continue;
-                        const bool ordered = std::ranges::all_of(g.last_users, [&](u32 pos) { return reach[pos].test(producer_pos); });
-                        if (!ordered) continue;
-                        g.res.push_back(ri);
-                        g.end = r.last_use;
-                        g.last_users.clear();
-                        for (const u32 user : r.users) g.last_users.push_back(snap.nodes_[user].order);
-                        joined = true;
-                        break;
+                    for (AliasCandidateGroup &g : groups) {
+                        if (can_join(g, r, reach)) {
+                            target = &g;
+                            break;
+                        }
                     }
                 }
-                if (!joined) {
-                    Group g;
-                    g.desc = r.desc;
-                    g.res.push_back(ri);
-                    g.end = r.last_use;
-                    for (const u32 user : r.users) g.last_users.push_back(snap.nodes_[user].order);
-                    groups.push_back(std::move(g));
+                if (target == nullptr) {
+                    groups.push_back(AliasCandidateGroup{.desc = r.desc});
+                    target = &groups.back();
                 }
+                target->res.push_back(ri);
+                target->end = r.last_use;
+                target->last_users = user_positions(r);
             }
-            for (const Group &g : groups) {
+            for (const AliasCandidateGroup &g : groups) {
                 with += g.desc.estimated_bytes();
                 if (g.res.size() < 2) continue;
                 AliasGroup out;
-                out.index = static_cast<u32>(snap.alias_groups_.size());
+                out.index = static_cast<u32>(snap_->alias_groups_.size());
                 out.desc = g.desc;
                 out.resources = g.res;
                 out.bytes = g.desc.estimated_bytes();
-                for (const u32 ri : g.res) snap.resources_[ri].alias_group = out.index;
-                snap.alias_groups_.push_back(std::move(out));
+                for (const u32 ri : g.res) snap_->resources_[ri].alias_group = out.index;
+                snap_->alias_groups_.push_back(std::move(out));
             }
-            snap.stats_.bytes_without_aliasing = without;
-            snap.stats_.bytes_with_aliasing = with;
+            snap_->stats_.bytes_without_aliasing = without;
+            snap_->stats_.bytes_with_aliasing = with;
         }
 
-        // ---- barriers ----
-        {
-            struct Hist {
-                u32 writer = ~0u;
-                AccessKind writer_access = AccessKind::Token;
-                std::vector<std::pair<u32, AccessKind>> readers;
-                u32 current_class = 0;
-                u32 current_node = ~0u;
-                AccessKind current_access = AccessKind::Token;
-            };
-            std::vector<Hist> hist(snap.resources_.size());
-            std::set<std::tuple<u32, u32, u32, u8, u8>> emitted;
-            const auto emit = [&](u32 resource, u32 src, u32 dst, AccessKind sa, AccessKind da, Hazard h) {
-                if (src == dst) return;
-                if (!emitted.emplace(resource, src, dst, static_cast<u8>(sa), static_cast<u8>(da)).second) return;
-                PlannedBarrier b;
-                b.resource = resource;
-                b.src_node = src;
-                b.dst_node = dst;
-                b.src_access = sa;
-                b.dst_access = da;
-                b.hazard = h;
-                const PlannedNode &s = snap.nodes_[src];
-                const PlannedNode &d = snap.nodes_[dst];
-                b.cross_queue = s.uses_queue && d.uses_queue && s.queue != d.queue;
-                snap.barriers_.push_back(b);
-            };
-            for (const u32 n : snap.order_) {
-                for (const PlannedBinding &b : snap.nodes_[n].bindings) {
+        // ---- barriers -------------------------------------------------------------------------------------------------------------
+
+        /// What has happened to one resource so far, in schedule order.
+        struct AccessHistory {
+            u32 writer = ~0u;
+            AccessKind writer_access = AccessKind::Token;
+            std::vector<std::pair<u32, AccessKind>> readers;
+            u32 current_class = 0;
+            u32 current_node = ~0u;
+            AccessKind current_access = AccessKind::Token;
+        };
+
+        void emit_barrier(u32 resource, u32 src, u32 dst, AccessKind sa, AccessKind da, Hazard h) {
+            if (src == dst) return;
+            if (!emitted_barriers_.emplace(resource, src, dst, static_cast<u8>(sa), static_cast<u8>(da)).second) return;
+            PlannedBarrier b;
+            b.resource = resource;
+            b.src_node = src;
+            b.dst_node = dst;
+            b.src_access = sa;
+            b.dst_access = da;
+            b.hazard = h;
+            const PlannedNode &s = snap_->nodes_[src];
+            const PlannedNode &d = snap_->nodes_[dst];
+            b.cross_queue = s.uses_queue && d.uses_queue && s.queue != d.queue;
+            snap_->barriers_.push_back(b);
+        }
+
+        void barriers_for_read(u32 n, const PlannedBinding &b, AccessHistory &h) {
+            if (h.writer != ~0u && h.writer != n) {
+                emit_barrier(b.resource, h.writer, n, h.writer_access, b.access, Hazard::ReadAfterWrite);
+            } else if (h.current_node != ~0u && h.current_node != n && h.current_class != 0 && access_layout_class(b.access) != 0 && access_layout_class(b.access) != h.current_class) {
+                emit_barrier(b.resource, h.current_node, n, h.current_access, b.access, Hazard::LayoutChange);
+            }
+            h.readers.emplace_back(n, b.access);
+        }
+
+        void barriers_for_write(u32 n, const PlannedBinding &b, AccessHistory &h) {
+            const bool reads_too = b.access == AccessKind::StorageReadWrite || b.direction == PinDirection::Input;
+            if (reads_too && h.writer != ~0u && h.writer != n && h.readers.empty()) emit_barrier(b.resource, h.writer, n, h.writer_access, b.access, Hazard::ReadAfterWrite);
+            for (const auto &[reader, access] : h.readers) emit_barrier(b.resource, reader, n, access, b.access, Hazard::WriteAfterRead);
+            if (h.readers.empty() && h.writer != ~0u && h.writer != n && !reads_too) emit_barrier(b.resource, h.writer, n, h.writer_access, b.access, Hazard::WriteAfterWrite);
+            h.writer = n;
+            h.writer_access = b.access;
+            h.readers.clear();
+        }
+
+        void plan_barriers() {
+            std::vector<AccessHistory> hist(snap_->resources_.size());
+            for (const u32 n : snap_->order_) {
+                for (const PlannedBinding &b : snap_->nodes_[n].bindings) {
                     if (b.resource == ~0u || b.access == AccessKind::Token || b.history_age != 0) continue;
-                    Hist &h = hist[b.resource];
-                    const bool writes = access_writes(b.access);
-                    const bool reads_too = b.access == AccessKind::StorageReadWrite || b.direction == PinDirection::Input;
-                    if (!writes) {
-                        if (h.writer != ~0u && h.writer != n) {
-                            emit(b.resource, h.writer, n, h.writer_access, b.access, Hazard::ReadAfterWrite);
-                        } else if (h.current_node != ~0u && h.current_node != n && h.current_class != 0 && access_layout_class(b.access) != 0 && access_layout_class(b.access) != h.current_class) {
-                            emit(b.resource, h.current_node, n, h.current_access, b.access, Hazard::LayoutChange);
-                        }
-                        h.readers.emplace_back(n, b.access);
-                    } else {
-                        if (reads_too && h.writer != ~0u && h.writer != n && h.readers.empty()) emit(b.resource, h.writer, n, h.writer_access, b.access, Hazard::ReadAfterWrite);
-                        for (const auto &[reader, access] : h.readers) emit(b.resource, reader, n, access, b.access, Hazard::WriteAfterRead);
-                        if (h.readers.empty() && h.writer != ~0u && h.writer != n && !reads_too) emit(b.resource, h.writer, n, h.writer_access, b.access, Hazard::WriteAfterWrite);
-                        h.writer = n;
-                        h.writer_access = b.access;
-                        h.readers.clear();
-                    }
+                    AccessHistory &h = hist[b.resource];
+                    if (access_writes(b.access)) barriers_for_write(n, b, h);
+                    else barriers_for_read(n, b, h);
                     h.current_class = access_layout_class(b.access);
                     h.current_node = n;
                     h.current_access = b.access;
                 }
             }
-            snap.stats_.barriers = static_cast<u32>(snap.barriers_.size());
+            snap_->stats_.barriers = static_cast<u32>(snap_->barriers_.size());
         }
 
-        // ---- cross-queue syncs (timeline semaphore points, reduced) ----
-        {
+        // ---- cross-queue syncs (timeline semaphore points, reduced) ---------------------------------------------------------------
+
+        struct SyncCandidate {
+            u32 signal, wait;
+        };
+
+        /// For each node, the latest signalling node per other queue it depends on, skipping signals an earlier node of the same queue
+        /// already waited on.
+        [[nodiscard]] std::vector<SyncCandidate> reduce_syncs() const {
             // covered[wait_queue][signal_queue] = highest signal position already waited on by an earlier node of the waiting queue.
             i64 covered[3][3] = {{-1, -1, -1}, {-1, -1, -1}, {-1, -1, -1}};
-            struct Candidate { u32 signal, wait; };
-            std::vector<Candidate> kept;
-            for (const u32 n : snap.order_) {
-                const PlannedNode &w = snap.nodes_[n];
+            std::vector<SyncCandidate> kept;
+            for (const u32 n : snap_->order_) {
+                const PlannedNode &w = snap_->nodes_[n];
                 if (!w.uses_queue) continue;
                 i64 best[3] = {-1, -1, -1};
                 u32 best_node[3] = {~0u, ~0u, ~0u};
                 for (const u32 d : w.dependencies) {
-                    const PlannedNode &s = snap.nodes_[d];
+                    const PlannedNode &s = snap_->nodes_[d];
                     if (!s.uses_queue || s.queue == w.queue) continue;
                     const usize sq = static_cast<usize>(s.queue);
                     if (static_cast<i64>(s.order) > best[sq]) {
@@ -940,53 +1120,101 @@ namespace SFT::Renderer::Graph {
                     i64 &c = covered[static_cast<usize>(w.queue)][sq];
                     if (best[sq] <= c) continue;
                     c = best[sq];
-                    kept.push_back(Candidate{best_node[sq], n});
+                    kept.push_back(SyncCandidate{best_node[sq], n});
                 }
             }
-            // Timeline values: rank of the signalling node among the signals of its queue, in queue order.
+            return kept;
+        }
+
+        /// Timeline values: the rank of the signalling node among the signals of its queue, in queue order.
+        [[nodiscard]] std::map<u32, u64> timeline_values(const std::vector<SyncCandidate> &kept) const {
             std::map<u32, u64> value_of;
             for (usize q = 0; q < 3; ++q) {
                 std::set<u32> signalers;
-                for (const Candidate &c : kept) {
-                    if (static_cast<usize>(snap.nodes_[c.signal].queue) == q) signalers.insert(snap.nodes_[c.signal].order);
+                for (const SyncCandidate &c : kept) {
+                    if (static_cast<usize>(snap_->nodes_[c.signal].queue) == q) signalers.insert(snap_->nodes_[c.signal].order);
                 }
                 u64 value = 0;
-                for (const u32 pos : signalers) value_of[snap.order_[pos]] = ++value;
+                for (const u32 pos : signalers) value_of[snap_->order_[pos]] = ++value;
             }
-            for (const Candidate &c : kept) {
-                const PlannedNode &s = snap.nodes_[c.signal];
-                const PlannedNode &w = snap.nodes_[c.wait];
-                snap.syncs_.push_back(QueueSync{c.signal, c.wait, s.queue, w.queue, value_of[c.signal]});
-            }
-            snap.stats_.queue_syncs = static_cast<u32>(snap.syncs_.size());
+            return value_of;
         }
 
-        // ---- finish ----
-        for (const Diagnostic &d : propagation) snap.diagnostics_.push_back(d);
-        for (u32 n = 0; n < N; ++n) {
-            for (const Diagnostic &d : node_diags[n]) snap.diagnostics_.push_back(d);
+        void plan_queue_syncs() {
+            const std::vector<SyncCandidate> kept = reduce_syncs();
+            std::map<u32, u64> value_of = timeline_values(kept);
+            for (const SyncCandidate &c : kept) {
+                const PlannedNode &s = snap_->nodes_[c.signal];
+                const PlannedNode &w = snap_->nodes_[c.wait];
+                snap_->syncs_.push_back(QueueSync{c.signal, c.wait, s.queue, w.queue, value_of[c.signal]});
+            }
+            snap_->stats_.queue_syncs = static_cast<u32>(snap_->syncs_.size());
         }
-        snap.stats_.nodes = N;
-        snap.stats_.scheduled = M;
-        for (const PlannedNode &p : snap.nodes_) {
-            snap.stats_.culled += p.state == NodeState::Culled ? 1 : 0;
-            snap.stats_.invalid += p.state == NodeState::Invalid ? 1 : 0;
+
+        // ---- finish ---------------------------------------------------------------------------------------------------------------
+
+        /// A hash of everything the executor will act on, so two plans can be compared cheaply.
+        [[nodiscard]] u64 hash_plan() const {
+            u64 plan = hash_combine(snap_->order_.size(), snap_->resources_.size());
+            for (const u32 n : snap_->order_) {
+                const PlannedNode &p = snap_->nodes_[n];
+                plan = hash_combine(plan, hash_string(p.path));
+                plan = hash_combine(plan, p.level);
+                plan = hash_combine(plan, static_cast<u64>(p.queue) + (p.uses_queue ? 10 : 0));
+                for (const PlannedBinding &b : p.bindings) plan = hash_combine(plan, hash_combine(b.resource, hash_combine(b.version, static_cast<u64>(b.access))));
+            }
+            for (const PlannedResource &r : snap_->resources_) plan = hash_combine(plan, hash_combine(r.desc.hash(), r.alias_group));
+            for (const PlannedBarrier &b : snap_->barriers_) plan = hash_combine(plan, hash_combine(b.resource, hash_combine(b.src_node, b.dst_node)));
+            for (const QueueSync &s : snap_->syncs_) plan = hash_combine(plan, hash_combine(s.signal_node, hash_combine(s.wait_node, s.value)));
+            return plan;
         }
-        snap.stats_.levels = static_cast<u32>(snap.levels_.size());
-        snap.stats_.alias_groups = static_cast<u32>(snap.alias_groups_.size());
-        u64 plan = hash_combine(M, snap.resources_.size());
-        for (const u32 n : snap.order_) {
-            const PlannedNode &p = snap.nodes_[n];
-            plan = hash_combine(plan, hash_string(p.path));
-            plan = hash_combine(plan, p.level);
-            plan = hash_combine(plan, static_cast<u64>(p.queue) + (p.uses_queue ? 10 : 0));
-            for (const PlannedBinding &b : p.bindings) plan = hash_combine(plan, hash_combine(b.resource, hash_combine(b.version, static_cast<u64>(b.access))));
+
+        void finish() {
+            for (const Diagnostic &d : propagation_) snap_->diagnostics_.push_back(d);
+            for (u32 n = 0; n < node_count_; ++n) {
+                for (const Diagnostic &d : node_diags_[n]) snap_->diagnostics_.push_back(d);
+            }
+            snap_->stats_.nodes = node_count_;
+            snap_->stats_.scheduled = static_cast<u32>(snap_->order_.size());
+            for (const PlannedNode &p : snap_->nodes_) {
+                snap_->stats_.culled += p.state == NodeState::Culled ? 1 : 0;
+                snap_->stats_.invalid += p.state == NodeState::Invalid ? 1 : 0;
+            }
+            snap_->stats_.levels = static_cast<u32>(snap_->levels_.size());
+            snap_->stats_.alias_groups = static_cast<u32>(snap_->alias_groups_.size());
+            snap_->plan_hash_ = hash_plan();
         }
-        for (const PlannedResource &r : snap.resources_) plan = hash_combine(plan, hash_combine(r.desc.hash(), r.alias_group));
-        for (const PlannedBarrier &b : snap.barriers_) plan = hash_combine(plan, hash_combine(b.resource, hash_combine(b.src_node, b.dst_node)));
-        for (const QueueSync &s : snap.syncs_) plan = hash_combine(plan, hash_combine(s.signal_node, hash_combine(s.wait_node, s.value)));
-        snap.plan_hash_ = plan;
-        return snapshot;
+
+        GraphView view_;
+        const CompileOptions &options_;
+        const std::shared_ptr<const GraphSnapshot> &previous_;
+
+        Flat flat_;
+        u32 node_count_ = 0;
+        u64 caps_hash_ = 0;
+        std::vector<std::vector<u32>> incoming_, outgoing_;
+        std::vector<u32> topo_;
+        std::vector<bool> in_topo_;
+        std::vector<u64> key_;
+
+        std::shared_ptr<GraphSnapshot> snapshot_;
+        GraphSnapshot *snap_ = nullptr;
+        std::vector<std::vector<Diagnostic>> node_diags_;
+        std::vector<Diagnostic> propagation_;
+        /// Edges that still carry data (producer valid); shrinks as nodes turn invalid.
+        std::vector<bool> edge_active_;
+        std::vector<bool> live_;
+
+        std::vector<std::unordered_map<UString, OutRef>> out_map_;
+        std::vector<PlannedResource> resources_;
+        std::map<std::pair<u32, u32>, u32> modifiers_; // (resource, version read) -> modifying node
+        std::vector<PendingTemporal> pending_temporal_;
+        std::set<std::tuple<u32, u32, u32, u8, u8>> emitted_barriers_;
+    };
+
+    std::shared_ptr<const GraphSnapshot> GraphCompiler::compile(const GraphDefinition &definition, const CompileOptions &options,
+                                                                const std::shared_ptr<const GraphSnapshot> &previous) {
+        return Session(definition, options, previous).run();
     }
 
 } // namespace SFT::Renderer::Graph

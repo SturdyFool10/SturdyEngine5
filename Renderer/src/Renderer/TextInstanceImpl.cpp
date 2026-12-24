@@ -63,33 +63,6 @@ namespace SFT::Renderer {
     namespace {
         namespace slang = Core::Slang;
 
-        /// Binds group layout index for set for subsequent operations.
-        ///
-        /// @param sets `sets` value used by the operation.
-        /// @param set `set` value used by the operation.
-        ///
-        /// @return Returns the value produced by the operation.
-        /// @note This function does not throw exceptions.
-        [[nodiscard]] usize bind_group_layout_index_for_set(span<const u32> sets, u32 set) noexcept {
-            for (usize i = 0; i < sets.size(); ++i) {
-                if (sets[i] == set) {
-                    return i;
-                }
-            }
-            return sets.size();
-        }
-
-        /// Performs the same rect operation for `Renderer` using the supplied arguments.
-        ///
-        /// @param lhs Left-hand operand.
-        /// @param rhs Right-hand operand.
-        ///
-        /// @return Returns the boolean result of the operation.
-        /// @note This function does not throw exceptions.
-        [[nodiscard]] bool same_rect(const RHI::Rect2D &lhs, const RHI::Rect2D &rhs) noexcept {
-            return lhs.x == rhs.x && lhs.y == rhs.y && lhs.width == rhs.width && lhs.height == rhs.height;
-        }
-
 
         struct TextViewConstantsGpu {
             glm::vec2 viewport_size{0.0f};
@@ -138,35 +111,16 @@ namespace SFT::Renderer {
 
         TextPipeline pipeline;
 
-        auto vertex_code = shader->entry_point_code("vertexMain", shader_target->slang_target.format);
-        if (!vertex_code) {
-            return unexpected(Core::GraphicsBackendError{Core::GraphicsBackendErrorCode::OperationFailed,
-                                                          "generate text_sdf vertex bytecode failed: " + vertex_code.error().message});
-        }
-        auto vertex_module = device.create_shader_module(RHI::ShaderModuleDesc{
-            .language = shader_target->module_language,
-            .code = span<const std::byte>{vertex_code->bytes.data(), vertex_code->bytes.size()},
-            .label = "text vertex module",
-        });
+        auto vertex_module = create_entry_point_module(device, *shader, *shader_target, "vertexMain", "text vertex module");
         if (!vertex_module) {
-            return unexpected(graphics_error_from_rhi(vertex_module.error(), "create text vertex module"));
+            return unexpected(vertex_module.error());
         }
         pipeline.vertex_module_ = *vertex_module;
 
-        auto fragment_code = shader->entry_point_code("fragmentMain", shader_target->slang_target.format);
-        if (!fragment_code) {
-            pipeline.destroy(device);
-            return unexpected(Core::GraphicsBackendError{Core::GraphicsBackendErrorCode::OperationFailed,
-                                                          "generate text_sdf fragment bytecode failed: " + fragment_code.error().message});
-        }
-        auto fragment_module = device.create_shader_module(RHI::ShaderModuleDesc{
-            .language = shader_target->module_language,
-            .code = span<const std::byte>{fragment_code->bytes.data(), fragment_code->bytes.size()},
-            .label = "text fragment module",
-        });
+        auto fragment_module = create_entry_point_module(device, *shader, *shader_target, "fragmentMain", "text fragment module");
         if (!fragment_module) {
             pipeline.destroy(device);
-            return unexpected(graphics_error_from_rhi(fragment_module.error(), "create text fragment module"));
+            return unexpected(fragment_module.error());
         }
         pipeline.fragment_module_ = *fragment_module;
 

@@ -50,7 +50,7 @@ namespace SFT::Core {
 
     struct GraphicsBackendError {
         GraphicsBackendErrorCode code = GraphicsBackendErrorCode::OperationFailed;
-        string message;
+        UString message;
     };
 
     using RendererResult = expected<void, GraphicsBackendError>;
@@ -65,7 +65,7 @@ namespace SFT::Core {
     ///
     /// @return Returns the value alternative on success; the error alternative describes why the operation failed.
     /// @note Normal failures are returned through the type-specific error/status state; invalid input/state and underlying backend or resource failures are reported there when detected.
-    [[nodiscard]] unexpected<GraphicsBackendError> graphics_backend_error(GraphicsBackendErrorCode code, string message);
+    [[nodiscard]] unexpected<GraphicsBackendError> graphics_backend_error(GraphicsBackendErrorCode code, UString message);
 
 
     enum class PresentOutcome {

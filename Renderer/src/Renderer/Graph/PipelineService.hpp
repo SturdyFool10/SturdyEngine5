@@ -31,7 +31,7 @@ namespace SFT::Renderer::Graph {
         virtual ~PipelineAvailability() = default;
         [[nodiscard]] virtual bool is_ready(const PipelineKey &key) const = 0;
         /// The most recent ready variant of the same logical shader (for `UsePrevious`).
-        [[nodiscard]] virtual std::optional<PipelineKey> previous(std::string_view logical_name) const = 0;
+        [[nodiscard]] virtual std::optional<PipelineKey> previous(const ustr &logical_name) const = 0;
     };
 
     enum class Priority : u8 { Background, Prefetch, Visible, Immediate };
@@ -50,9 +50,9 @@ namespace SFT::Renderer::Graph {
     /// Every input that decides whether two pipelines are interchangeable. Changing any of them makes a different key, so a pipeline is never
     /// reused for an incompatible configuration; the persistent cache is keyed (and namespaced by backend/device) the same way.
     struct PipelineIdentity {
-        std::string label;
+        UString label;
         /// The shader as the application names it ("lighting", "tonemap"); variants of one logical shader share it.
-        std::string logical_name;
+        UString logical_name;
         u64 source_hash = 0;
         u64 compiler_version = 0;
         u64 language_version = 0;
@@ -86,7 +86,7 @@ namespace SFT::Renderer::Graph {
         std::shared_ptr<const void> payload;
         Priority priority = Priority::Visible;
         /// Cancellation group: `cancel_owner` drops everything an obsolete scene/level/material requested.
-        std::string owner;
+        UString owner;
         /// Retry even when the same key failed before.
         bool retry_failed = false;
     };
@@ -96,9 +96,9 @@ namespace SFT::Renderer::Graph {
         std::shared_ptr<const void> reflection;
     };
 
-    using CompileFn = std::function<std::expected<CompiledShader, std::string>(const PipelineRequest &, const Async::CancellationToken &)>;
+    using CompileFn = std::function<std::expected<CompiledShader, UString>(const PipelineRequest &, const Async::CancellationToken &)>;
     /// Creates the pipeline object from compiled code; the result is whatever the backend uses (a handle wrapper), type erased.
-    using CreateFn = std::function<std::expected<std::shared_ptr<const void>, std::string>(const PipelineRequest &, const CompiledShader &, const Async::CancellationToken &)>;
+    using CreateFn = std::function<std::expected<std::shared_ptr<const void>, UString>(const PipelineRequest &, const CompiledShader &, const Async::CancellationToken &)>;
 
     /// Persistent compiled-shader cache, keyed by `PipelineIdentity::key_hash`.
     class PersistentCache {
@@ -185,18 +185,18 @@ namespace SFT::Renderer::Graph {
 
         [[nodiscard]] TicketState state(const PipelineKey &key) const;
         [[nodiscard]] bool is_ready(const PipelineKey &key) const override { return state(key) == TicketState::Ready; }
-        [[nodiscard]] std::optional<PipelineKey> previous(std::string_view logical_name) const override;
+        [[nodiscard]] std::optional<PipelineKey> previous(const ustr &logical_name) const override;
         /// The pipeline object once ready (null before).
         [[nodiscard]] std::shared_ptr<const void> get(const PipelineKey &key) const;
         /// Why a request failed ("" if it did not).
-        [[nodiscard]] std::string error(const PipelineKey &key) const;
+        [[nodiscard]] UString error(const PipelineKey &key) const;
 
         /// Drops a request that has not started (a running one finishes but its result is discarded). Returns whether something was cancelled.
         bool cancel(const PipelineKey &key);
         /// Cancels every unfinished request made by `owner`; returns how many.
-        usize cancel_owner(std::string_view owner);
+        usize cancel_owner(const ustr &owner);
         /// Forgets the previous-variant record of a logical shader (its source changed and the old variants should not be used as a fallback).
-        void forget_logical(std::string_view logical_name);
+        void forget_logical(const ustr &logical_name);
 
         /// Blocks until nothing is queued or running (shutdown, tests).
         void wait_idle() const;
@@ -207,7 +207,7 @@ namespace SFT::Renderer::Graph {
         struct State;
         void pump();
         void run_job(const std::shared_ptr<Entry> &entry);
-        void finish(const std::shared_ptr<Entry> &entry, TicketState result, std::string error, std::shared_ptr<const void> pipeline);
+        void finish(const std::shared_ptr<Entry> &entry, TicketState result, UString error, std::shared_ptr<const void> pipeline);
 
         PipelineServiceConfig config_;
         std::unique_ptr<State> state_;

@@ -93,12 +93,12 @@ namespace SFT::Core {
     struct DeviceChangeNotice {
         DeviceChangePhase phase = DeviceChangePhase::After;
         /// "runtime settings change", "GPU device loss", or "rollback after failed switch".
-        string reason;
+        UString reason;
         /// `Renderer::device_generation()` once the change completes (the old value for `Before`).
         u64 generation = 0;
         /// Set for `After`/`Failed` on the rollback path: the requested device could not be built.
         bool rolled_back = false;
-        string message;
+        UString message;
     };
 
 

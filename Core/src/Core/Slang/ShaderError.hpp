@@ -53,8 +53,8 @@ namespace SFT::Core::Slang {
 
     struct ShaderError {
         ShaderErrorCode code = ShaderErrorCode::OperationFailed;
-        string message;
-        string diagnostics;
+        UString message;
+        UString diagnostics;
     };
 
 
@@ -65,6 +65,6 @@ namespace SFT::Core::Slang {
     using ShaderExpected = expected<Value, ShaderError>;
 
 
-    [[nodiscard]] unexpected<ShaderError> shader_error(ShaderErrorCode code, string message, string diagnostics = {});
+    [[nodiscard]] unexpected<ShaderError> shader_error(ShaderErrorCode code, UString message, UString diagnostics = {});
 
 } // namespace SFT::Core::Slang

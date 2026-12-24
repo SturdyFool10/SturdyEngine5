@@ -36,6 +36,16 @@ using std::vector;
 
 namespace SFT::WindowManager {
 
+    /// Runs the operations other threads have queued for the window event thread (`WindowManager::with_window`, `dispatch`, `post`).
+    ///
+    /// The event thread runs them between event pumps. A platform modal loop (on Windows, dragging a window border or its title bar) keeps the
+    /// thread inside one pump for as long as the mouse button is held, so without this every caller waiting on such an operation, a frame
+    /// callback asking the window for its size included, would stall until the drag ended. A provider calls this from the places that run during
+    /// that loop (a message hook, a timer, a resize callback). It does nothing on any other thread, and when called from inside an operation.
+    ///
+    /// @note This function does not throw exceptions.
+    void service_event_thread_operations() noexcept;
+
 
     enum class WindowingSystem {
         Unknown,

@@ -13,8 +13,8 @@ namespace SFT::Renderer::Graph {
             return r.desc.kind == ResourceKind::Texture && r.desc.lifetime == Lifetime::Transient && r.desc.alias == AliasPolicy::Allowed && r.history_slots <= 1 && !r.exported;
         }
 
-        [[nodiscard]] Core::RendererResult failure(std::string message) {
-            return std::unexpected(Core::GraphicsBackendError{Core::GraphicsBackendErrorCode::OperationFailed, std::move(message)});
+        [[nodiscard]] Core::RendererResult failure(const UString &message) {
+            return std::unexpected(Core::GraphicsBackendError{Core::GraphicsBackendErrorCode::OperationFailed, message.cpp_string()});
         }
 
     } // namespace
@@ -47,7 +47,7 @@ namespace SFT::Renderer::Graph {
             },
             [](ExecuteContext &ctx) -> NodeResult {
                 auto &lc = *ctx.backend_as<LoweringContext>();
-                const std::string name = ctx.config->get_string("frame_texture");
+                const UString name = ctx.config->get_string("frame_texture");
                 if (!lc.publish || !lc.publish(name, lc.texture(ctx, "in"))) {
                     return std::unexpected(NodeError{NodeError::Code::Unsupported, "the frame cannot publish a texture named '" + name + "'"});
                 }
@@ -58,12 +58,12 @@ namespace SFT::Renderer::Graph {
     struct GraphFrameHost::State {
         Async::Mutex<u8> build_lock;
         std::shared_ptr<const GraphSnapshot> previous;
-        std::set<std::pair<std::string, u64>> prepared;
+        std::set<std::pair<UString, u64>> prepared;
         struct Exposure {
             std::function<RenderGraphTextureHandle(FrameBuildContext &)> resolve;
             std::function<void(FrameBuildContext &, RenderGraphTextureHandle)> publish;
         };
-        std::map<std::string, Exposure> exposures;
+        std::map<UString, Exposure> exposures;
         std::deque<FrameRecord> ring;
         RunReport report;
         std::shared_ptr<RhiResourceAllocator> allocator;
@@ -102,13 +102,13 @@ namespace SFT::Renderer::Graph {
         s.previous.reset();
     }
 
-    void GraphFrameHost::expose(std::string name, std::function<RenderGraphTextureHandle(FrameBuildContext &)> resolve,
+    void GraphFrameHost::expose(UString name, std::function<RenderGraphTextureHandle(FrameBuildContext &)> resolve,
                                 std::function<void(FrameBuildContext &, RenderGraphTextureHandle)> publish) {
         auto guard = state_->build_lock.lock();
         state_->exposures[std::move(name)] = State::Exposure{std::move(resolve), std::move(publish)};
     }
 
-    void GraphFrameHost::expose_renderer_texture(std::string name, std::function<TextureHandle()> texture) {
+    void GraphFrameHost::expose_renderer_texture(UString name, std::function<TextureHandle()> texture) {
         expose(std::move(name), [texture = std::move(texture)](FrameBuildContext &frame) -> RenderGraphTextureHandle {
             const SFT::Renderer::TextureResource *resource = frame.renderer.texture(texture());
             if (resource == nullptr || !resource->texture || !resource->view) return {};
@@ -190,7 +190,7 @@ namespace SFT::Renderer::Graph {
             if (r.desc.lifetime != Lifetime::External || r.producer == ~0u) continue;
             const PlannedNode &producer = snapshot->nodes()[r.producer];
             if (producer.type != "frame.texture") continue;
-            const std::string name = producer.config->get_string("frame_texture");
+            const UString name = producer.config->get_string("frame_texture");
             const auto it = s.exposures.find(name);
             const RenderGraphTextureHandle handle = it != s.exposures.end() && it->second.resolve ? it->second.resolve(frame) : RenderGraphTextureHandle{};
             if (handle) {
@@ -214,7 +214,7 @@ namespace SFT::Renderer::Graph {
         record.context = std::make_unique<LoweringContext>(frame.graph, frame.device);
         record.context->frame = &frame;
         record.context->renderer = &frame.renderer;
-        record.context->publish = [&s, &frame](const std::string &name, RenderGraphTextureHandle texture) {
+        record.context->publish = [&s, &frame](const ustr &name, RenderGraphTextureHandle texture) {
             const auto it = s.exposures.find(name);
             if (it == s.exposures.end() || !it->second.publish || !texture) return false;
             it->second.publish(frame, texture);
@@ -282,7 +282,7 @@ namespace SFT::Renderer::Graph {
             if (d.severity == Severity::Error) Foundation::log_warn("graph node '{}': {}", d.node, d.message);
         }
         const bool failed = report.execution_failed;
-        const std::string message = report.message;
+        const UString message = report.message;
         s.report = std::move(report);
         s.ring.push_back(std::move(record));
         while (s.ring.size() > kRetireAfterFrames) {
@@ -293,14 +293,14 @@ namespace SFT::Renderer::Graph {
         return {};
     }
 
-    bool install_graph_feature(Renderer &renderer, std::shared_ptr<GraphFrameHost> host, const std::string &name, const std::string &before) {
+    bool install_graph_feature(Renderer &renderer, std::shared_ptr<GraphFrameHost> host, const ustr &name, const ustr &before) {
         bool ok = true;
         FrameFeatureFn feature = [host](FrameBuildContext &frame) -> Core::RendererResult { return host->build(frame); };
         renderer.edit_frame_pipeline([&](FramePipeline &pipeline) {
-            if (pipeline.contains(before)) {
-                ok = pipeline.insert_before(before, name, feature).has_value();
+            if (pipeline.contains(before.cpp_string())) {
+                ok = pipeline.insert_before(before.cpp_string(), name.cpp_string(), feature).has_value();
             } else {
-                ok = pipeline.add(name, feature, FrameStage::Post).has_value();
+                ok = pipeline.add(name.cpp_string(), feature, FrameStage::Post).has_value();
             }
         });
         return ok;

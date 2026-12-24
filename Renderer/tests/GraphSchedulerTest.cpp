@@ -70,7 +70,7 @@ namespace {
     }
 
     /// The key a request for `label` gets from the pipeline service (what a node declares it needs).
-    PipelineKey key_for(const std::string &label, const std::string &logical = {}, u64 source = 1) {
+    PipelineKey key_for(const UString &label, const UString &logical = {}, u64 source = 1) {
         PipelineIdentity identity;
         identity.label = label;
         identity.logical_name = logical.empty() ? label : logical;
@@ -108,15 +108,15 @@ namespace {
         std::atomic<bool> auto_complete{false};
         std::atomic<bool> fail_submit{false};
         std::mutex m;
-        std::vector<std::function<void(std::expected<void, std::string>)>> waiting;
+        std::vector<std::function<void(std::expected<void, UString>)>> waiting;
         std::vector<usize> wait_on_counts;
         std::vector<RunReport> reports;
         std::atomic<bool> device_lost_called{false};
 
         [[nodiscard]] Capabilities capabilities() const override { return caps; }
 
-        [[nodiscard]] std::expected<Submission, std::string> submit(SubmitContext &context) override {
-            if (fail_submit.load()) return std::unexpected(std::string("device error"));
+        [[nodiscard]] std::expected<Submission, UString> submit(SubmitContext &context) override {
+            if (fail_submit.load()) return std::unexpected(UString{"device error"});
             RunEnvironment env;
             env.execution_index = context.execution_index;
             env.frame_index = context.frame_index;
@@ -135,7 +135,7 @@ namespace {
             return Submission{std::make_shared<int>(static_cast<int>(context.execution_index))};
         }
 
-        void on_complete(const Submission &, std::function<void(std::expected<void, std::string>)> done) override {
+        void on_complete(const Submission &, std::function<void(std::expected<void, UString>)> done) override {
             if (auto_complete.load()) {
                 done({});
                 return;
@@ -150,8 +150,8 @@ namespace {
             std::lock_guard lock(m);
             return waiting.size();
         }
-        void complete_next(std::expected<void, std::string> result = {}) {
-            std::function<void(std::expected<void, std::string>)> fn;
+        void complete_next(std::expected<void, UString> result = {}) {
+            std::function<void(std::expected<void, UString>)> fn;
             {
                 std::lock_guard lock(m);
                 if (waiting.empty()) return;
@@ -212,21 +212,21 @@ namespace {
                     d.side_effect = c.get_bool("effect");
                     d.failure = static_cast<FailurePolicy>(c.get_int("failure", 0));
                     d.missing_shader = static_cast<MissingShaderPolicy>(c.get_int("policy", 0));
-                    if (const std::string need = c.get_string("needs"); !need.empty()) {
+                    if (const UString need = c.get_string("needs"); !need.empty()) {
                         PipelineRequirement req;
                         req.key = key_for(need);
                         req.logical_name = need;
-                        if (const std::string fb = c.get_string("fallback"); !fb.empty()) req.fallback = key_for(fb);
+                        if (const UString fb = c.get_string("fallback"); !fb.empty()) req.fallback = key_for(fb);
                         d.pipelines.push_back(req);
                     }
                 },
                 [log_ptr](ExecuteContext &ctx) -> NodeResult {
-                    std::string entry(ctx.node_path);
+                    UString entry = ctx.node_path;
                     for (const PipelineKey &k : ctx.pipelines) entry += "[" + k.label + "]";
                     for (const ResolvedPin &p : ctx.pins) {
                         if (p.direction == PinDirection::Input && !p.connected) entry += "(no " + p.name + ")";
                     }
-                    log_ptr->add(entry);
+                    log_ptr->add(entry.cpp_string());
                     if (ctx.config->get_bool("fail")) return std::unexpected(NodeError{NodeError::Code::Failed, "boom"});
                     return {};
                 }));
@@ -352,7 +352,7 @@ namespace {
         (void)sched->definition()->set_property(flaky, "failure", i64{0});
         rig.log->clear();
         h = sched->flush();
-        check(h.wait(ExecutionStage::GpuComplete) && h.result().outcome == ExecutionOutcome::Failed && h.result().message.find("flaky") != std::string::npos, "FailExecution fails the execution and names the node");
+        check(h.wait(ExecutionStage::GpuComplete) && h.result().outcome == ExecutionOutcome::Failed && h.result().message.cpp_string_view().find("flaky") != std::string::npos, "FailExecution fails the execution and names the node");
 
         // OptionalEffect: a dependent with the output as an *optional* input still runs; a mandatory one does not.
         Rig rig2;
@@ -391,7 +391,7 @@ namespace {
         const ExecutionHandle h4 = sched4->flush();
         check(h4.wait(ExecutionStage::Submitted), "submitted before loss");
         sched4->notify_device_lost();
-        rig4.backend->complete_next(std::unexpected(std::string("device lost")));
+        rig4.backend->complete_next(std::unexpected(UString{"device lost"}));
         check(h4.wait(ExecutionStage::GpuComplete) && h4.result().outcome == ExecutionOutcome::Failed && rig4.backend->device_lost_called.load() && sched4->last_snapshot() == nullptr,
               "device loss completes outstanding handles with an error and clears cached plans");
     }
@@ -465,7 +465,7 @@ namespace {
     struct ServiceRig {
         std::atomic<int> compiles{0}, creates{0};
         std::mutex m;
-        std::vector<std::string> compile_order;
+        std::vector<UString> compile_order;
         std::shared_ptr<Gate> gate;
         std::function<bool(const PipelineRequest &)> fail_if;
         std::shared_ptr<PipelineService> service;
@@ -474,21 +474,21 @@ namespace {
             PipelineServiceConfig config;
             config.max_concurrent_jobs = concurrency;
             config.cache = std::move(cache);
-            config.compile = [this](const PipelineRequest &r, const Async::CancellationToken &) -> std::expected<CompiledShader, std::string> {
+            config.compile = [this](const PipelineRequest &r, const Async::CancellationToken &) -> std::expected<CompiledShader, UString> {
                 if (gate) gate->wait();
                 ++compiles;
                 {
                     std::lock_guard lock(m);
                     compile_order.push_back(r.identity.label);
                 }
-                if (fail_if && fail_if(r)) return std::unexpected(std::string("syntax error in " + r.identity.label));
+                if (fail_if && fail_if(r)) return std::unexpected(UString{"syntax error in " + r.identity.label});
                 CompiledShader out;
                 out.bytes = {std::byte{1}, std::byte{2}, std::byte{3}};
                 return out;
             };
-            config.create = [this](const PipelineRequest &r, const CompiledShader &, const Async::CancellationToken &) -> std::expected<std::shared_ptr<const void>, std::string> {
+            config.create = [this](const PipelineRequest &r, const CompiledShader &, const Async::CancellationToken &) -> std::expected<std::shared_ptr<const void>, UString> {
                 ++creates;
-                return std::shared_ptr<const void>(std::make_shared<std::string>(r.identity.label));
+                return std::shared_ptr<const void>(std::make_shared<UString>(r.identity.label));
             };
             service = std::make_shared<PipelineService>(std::move(config));
         }
@@ -512,7 +512,7 @@ namespace {
             t1.done.wait();
             check(rig.service->state(t1.key) == TicketState::Ready && rig.service->is_ready(t1.key) && rig.service->get(t1.key) != nullptr, "a request becomes ready");
             check(rig.compiles == 1 && rig.creates == 1 && rig.service->stats().deduplicated >= 1, "identical requests share one compile");
-            check(*static_cast<const std::string *>(rig.service->get(t1.key).get()) == "lighting", "the created pipeline is handed back");
+            check(*static_cast<const UString *>(rig.service->get(t1.key).get()) == "lighting", "the created pipeline is handed back");
 
             // Every identity input makes a different key.
             PipelineRequest base = ServiceRig::req("v");
@@ -543,7 +543,7 @@ namespace {
             rig.fail_if = [](const PipelineRequest &r) { return r.identity.label == "broken"; };
             const PipelineTicket t = rig.service->request(ServiceRig::req("broken"));
             t.done.wait();
-            check(rig.service->state(t.key) == TicketState::Failed && rig.service->error(t.key).find("syntax error") != std::string::npos, "a failed compile is retained with its message");
+            check(rig.service->state(t.key) == TicketState::Failed && rig.service->error(t.key).cpp_string_view().find("syntax error") != std::string::npos, "a failed compile is retained with its message");
             const int before = rig.compiles;
             (void)rig.service->request(ServiceRig::req("broken"));
             rig.service->wait_idle();
@@ -572,7 +572,7 @@ namespace {
             high.done.wait();
             first.done.wait();
             rig.service->wait_idle();
-            check(rig.compile_order == std::vector<std::string>({"first", "high"}), "cancelled requests never compile and the rest run by priority");
+            check(rig.compile_order == std::vector<UString>({"first", "high"}), "cancelled requests never compile and the rest run by priority");
             check(rig.service->stats().cancelled == 3, "cancellations are counted");
         }
         {

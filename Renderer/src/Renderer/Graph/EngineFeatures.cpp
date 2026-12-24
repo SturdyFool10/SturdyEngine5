@@ -11,7 +11,7 @@ namespace SFT::Renderer::Graph {
 
     namespace {
 
-        using V = std::vector<std::string>;
+        using V = std::vector<UString>;
 
         V cat(std::initializer_list<V> parts) {
             V out;
@@ -32,7 +32,7 @@ namespace SFT::Renderer::Graph {
         /// light indicators, scene background, overlays), filled in from what those features document.
         std::vector<EngineFeatureContract> build_contracts() {
             std::vector<EngineFeatureContract> c;
-            const auto add = [&](std::string name, V tr, V tw, V br = {}, V bw = {}) { c.push_back(EngineFeatureContract{std::move(name), std::move(tr), std::move(tw), std::move(br), std::move(bw)}); };
+            const auto add = [&](UString name, V tr, V tw, V br = {}, V bw = {}) { c.push_back(EngineFeatureContract{std::move(name), std::move(tr), std::move(tw), std::move(br), std::move(bw)}); };
             add("mesh_skinning", {}, {});
             add("atmosphere_luts", kFrame, kLuts, {}, {"atmosphere-constants"});
             add("instance_culling", cat({kShadows, kGBuffer, {"hiz-pyramid", "resolved-scene-depth"}}), {}, {}, {"instance-indirect-commands", "compacted-instance-indices"});
@@ -72,14 +72,14 @@ namespace SFT::Renderer::Graph {
             return c;
         }
 
-        [[nodiscard]] PinDecl semantic_pin(const std::string &short_name, PinDirection direction, bool buffer) {
+        [[nodiscard]] PinDecl semantic_pin(const ustr &short_name, PinDirection direction, bool buffer) {
             PinDecl pin;
             pin.name = short_name;
             pin.direction = direction;
             pin.type = buffer ? "buffer" : "texture";
             pin.optional = direction == PinDirection::Input;
             pin.access = AccessKind::Token;
-            pin.semantic = std::string(engine_semantic_prefix) + short_name;
+            pin.semantic = UString{engine_semantic_prefix} + short_name;
             if (direction == PinDirection::Output) {
                 pin.resource = buffer ? ResourceDesc::storage_buffer(1) : ResourceDesc::texture_2d(RHI::Format::Undefined, 1, 1, RHI::TextureUsage::None);
                 pin.resource.lifetime = Lifetime::External;
@@ -93,17 +93,17 @@ namespace SFT::Renderer::Graph {
             decl.kind = NodeKind::Cpu;
             decl.side_effect = true;
             add_sequence_pins(decl);
-            for (const std::string &name : contract.texture_reads) decl.pins.push_back(semantic_pin(name, PinDirection::Input, false));
-            for (const std::string &name : contract.buffer_reads) decl.pins.push_back(semantic_pin(name, PinDirection::Input, true));
-            for (const std::string &name : contract.texture_writes) decl.pins.push_back(semantic_pin(name, PinDirection::Output, false));
-            for (const std::string &name : contract.buffer_writes) decl.pins.push_back(semantic_pin(name, PinDirection::Output, true));
+            for (const ustr &name : contract.texture_reads) decl.pins.push_back(semantic_pin(name, PinDirection::Input, false));
+            for (const ustr &name : contract.buffer_reads) decl.pins.push_back(semantic_pin(name, PinDirection::Input, true));
+            for (const ustr &name : contract.texture_writes) decl.pins.push_back(semantic_pin(name, PinDirection::Output, false));
+            for (const ustr &name : contract.buffer_writes) decl.pins.push_back(semantic_pin(name, PinDirection::Output, true));
         }
 
         /// `engine.<feature>`: runs the renderer's current implementation of the feature.
         class EngineFeatureNode final : public NodeType {
           public:
-            EngineFeatureNode(std::string feature, EngineFeatureContract contract, Renderer *renderer) : feature_(std::move(feature)), type_("engine." + feature_), contract_(std::move(contract)), renderer_(renderer) {}
-            [[nodiscard]] std::string_view name() const noexcept override { return type_; }
+            EngineFeatureNode(UString feature, EngineFeatureContract contract, Renderer *renderer) : feature_(std::move(feature)), type_("engine." + feature_), contract_(std::move(contract)), renderer_(renderer) {}
+            [[nodiscard]] const UString &name() const noexcept override { return type_; }
             void describe(NodeDecl &decl, const PropertyBag &) const override { declare_pins(decl, contract_); }
             NodeResult execute(ExecuteContext &ctx) const override {
                 auto &lc = *ctx.backend_as<LoweringContext>();
@@ -118,7 +118,7 @@ namespace SFT::Renderer::Graph {
             }
 
           private:
-            std::string feature_, type_;
+            UString feature_, type_;
             EngineFeatureContract contract_;
             Renderer *renderer_;
         };
@@ -126,18 +126,18 @@ namespace SFT::Renderer::Graph {
         /// `engine.frame_inputs`: everything the core published before the stage, as outputs.
         class FrameInputsNode final : public NodeType {
           public:
-            [[nodiscard]] std::string_view name() const noexcept override { return "engine.frame_inputs"; }
+            [[nodiscard]] const UString &name() const noexcept override { static const UString n{"engine.frame_inputs"}; return n; }
             void describe(NodeDecl &decl, const PropertyBag &) const override {
                 decl.kind = NodeKind::Cpu;
                 decl.side_effect = true;
                 add_sequence_pins(decl);
-                std::set<std::string> textures, buffers;
+                std::set<UString> textures, buffers;
                 for (const EngineFeatureContract &c : engine_feature_contracts()) {
                     textures.insert(c.texture_reads.begin(), c.texture_reads.end());
                     buffers.insert(c.buffer_reads.begin(), c.buffer_reads.end());
                 }
-                for (const std::string &name : textures) decl.pins.push_back(semantic_pin(name, PinDirection::Output, false));
-                for (const std::string &name : buffers) decl.pins.push_back(semantic_pin(name, PinDirection::Output, true));
+                for (const ustr &name : textures) decl.pins.push_back(semantic_pin(name, PinDirection::Output, false));
+                for (const ustr &name : buffers) decl.pins.push_back(semantic_pin(name, PinDirection::Output, true));
             }
             NodeResult execute(ExecuteContext &) const override { return {}; }
         };
@@ -168,7 +168,7 @@ namespace SFT::Renderer::Graph {
         return contracts;
     }
 
-    const EngineFeatureContract &engine_feature_contract(std::string_view feature) {
+    const EngineFeatureContract &engine_feature_contract(const ustr &feature) {
         for (const EngineFeatureContract &c : engine_feature_contracts()) {
             if (c.name == feature) return c;
         }
@@ -178,20 +178,20 @@ namespace SFT::Renderer::Graph {
         return unknown;
     }
 
-    bool engine_feature_is_known(std::string_view feature) {
+    bool engine_feature_is_known(const ustr &feature) {
         return std::ranges::any_of(engine_feature_contracts(), [&](const EngineFeatureContract &c) { return c.name == feature; });
     }
 
     void register_engine_feature_nodes(NodeRegistry &registry, Renderer &renderer) {
         registry.register_type(std::make_shared<FrameInputsNode>());
-        std::set<std::string> done;
+        std::set<UString> done;
         for (const FramePipeline::FeatureInfo &info : renderer.frame_feature_info()) {
             if (!done.insert(info.name).second) continue;
             registry.register_type(std::make_shared<EngineFeatureNode>(info.name, engine_feature_contract(info.name), &renderer));
         }
     }
 
-    usize splice_after(GraphDefinition &definition, NodeId producer, std::string_view producer_pin, NodeId inserted, std::string_view in_pin, std::string_view out_pin) {
+    usize splice_after(GraphDefinition &definition, NodeId producer, const ustr &producer_pin, NodeId inserted, const ustr &in_pin, const ustr &out_pin) {
         std::vector<EdgeInfo> to_move;
         for (const EdgeInfo &e : definition.edges_of(producer)) {
             if (e.from == producer && e.from_pin == producer_pin && e.to != inserted) to_move.push_back(e);
@@ -225,28 +225,28 @@ namespace SFT::Renderer::Graph {
         // Every stage starts from what the core published.
         const auto inputs = definition.add_node("engine.frame_inputs", "engine.frame_inputs");
         if (!inputs) return;
-        std::map<std::string, std::pair<NodeId, bool>> last_writer; // short name -> (node, is a buffer)
+        std::map<UString, std::pair<NodeId, bool>> last_writer; // short name -> (node, is a buffer)
         for (const EngineFeatureContract &c : engine_feature_contracts()) {
-            for (const std::string &t : c.texture_reads) last_writer.try_emplace(t, *inputs, false);
-            for (const std::string &b : c.buffer_reads) last_writer.try_emplace(b, *inputs, true);
+            for (const ustr &t : c.texture_reads) last_writer.try_emplace(t, *inputs, false);
+            for (const ustr &b : c.buffer_reads) last_writer.try_emplace(b, *inputs, true);
         }
         NodeId previous = *inputs;
         for (const FramePipeline::FeatureInfo &info : features) {
             if (info.stage != stage) continue;
-            const std::string type = "engine." + info.name;
+            const UString type = "engine." + info.name;
             auto node = definition.add_node(type, type);
             if (!node) continue;
             (void)definition.connect(previous, "sequence_out", *node, "sequence_in");
             previous = *node;
             const EngineFeatureContract &contract = engine_feature_contract(info.name);
-            for (const std::string &name : contract.texture_reads) {
+            for (const ustr &name : contract.texture_reads) {
                 if (const auto it = last_writer.find(name); it != last_writer.end()) (void)definition.connect(it->second.first, name, *node, name);
             }
-            for (const std::string &name : contract.buffer_reads) {
+            for (const ustr &name : contract.buffer_reads) {
                 if (const auto it = last_writer.find(name); it != last_writer.end()) (void)definition.connect(it->second.first, name, *node, name);
             }
-            for (const std::string &name : contract.texture_writes) last_writer[name] = {*node, false};
-            for (const std::string &name : contract.buffer_writes) last_writer[name] = {*node, true};
+            for (const ustr &name : contract.texture_writes) last_writer[name] = {*node, false};
+            for (const ustr &name : contract.buffer_writes) last_writer[name] = {*node, true};
         }
     }
 
@@ -273,15 +273,15 @@ namespace SFT::Renderer::Graph {
             // Position of every node in the pipeline's order, and who last wrote each name before the node being placed.
             std::map<NodeId, usize> position;
             position[*previous] = 0;
-            std::map<std::string, NodeId> last_writer;
+            std::map<UString, NodeId> last_writer;
             for (const EngineFeatureContract &c : engine_feature_contracts()) {
-                for (const std::string &t : c.texture_reads) last_writer.try_emplace(t, *previous);
-                for (const std::string &b : c.buffer_reads) last_writer.try_emplace(b, *previous);
+                for (const ustr &t : c.texture_reads) last_writer.try_emplace(t, *previous);
+                for (const ustr &b : c.buffer_reads) last_writer.try_emplace(b, *previous);
             }
             usize index = 1;
             for (const FramePipeline::FeatureInfo &info : features) {
                 if (info.stage != stage) continue;
-                const std::string name = "engine." + info.name;
+                const UString name = "engine." + info.name;
                 const EngineFeatureContract &contract = engine_feature_contract(info.name);
                 std::optional<NodeId> id = definition.find_node(name);
                 if (!id && !removed_.contains(info.name)) {
@@ -290,18 +290,18 @@ namespace SFT::Renderer::Graph {
                         (void)splice_after(definition, *previous, "sequence_out", *made, "sequence_in", "sequence_out");
                         position[*made] = index;
                         // Reads come from the nearest earlier writer; what it writes takes over the consumers that come after this node.
-                        const auto has_pin = [&](const std::string &pin, PinDirection direction) {
+                        const auto has_pin = [&](const ustr &pin, PinDirection direction) {
                             const auto info_node = definition.node(*made);
                             return info_node && info_node->decl.find_pin(pin, direction) != nullptr;
                         };
-                        std::vector<std::string> names = contract.texture_reads;
+                        std::vector<UString> names = contract.texture_reads;
                         names.insert(names.end(), contract.buffer_reads.begin(), contract.buffer_reads.end());
-                        for (const std::string &read : names) {
+                        for (const ustr &read : names) {
                             if (const auto it = last_writer.find(read); it != last_writer.end() && has_pin(read, PinDirection::Input)) (void)definition.connect(it->second, read, *made, read);
                         }
-                        std::vector<std::string> writes = contract.texture_writes;
+                        std::vector<UString> writes = contract.texture_writes;
                         writes.insert(writes.end(), contract.buffer_writes.begin(), contract.buffer_writes.end());
-                        for (const std::string &written : writes) {
+                        for (const ustr &written : writes) {
                             const auto it = last_writer.find(written);
                             if (it == last_writer.end() || !has_pin(written, PinDirection::Output)) continue;
                             std::vector<EdgeInfo> later;
@@ -321,8 +321,8 @@ namespace SFT::Renderer::Graph {
                 }
                 if (id) {
                     previous = id;
-                    for (const std::string &t : contract.texture_writes) last_writer[t] = *id;
-                    for (const std::string &b : contract.buffer_writes) last_writer[b] = *id;
+                    for (const ustr &t : contract.texture_writes) last_writer[t] = *id;
+                    for (const ustr &b : contract.buffer_writes) last_writer[b] = *id;
                 }
                 ++index;
             }
@@ -348,20 +348,21 @@ namespace SFT::Renderer::Graph {
         post_host_->shutdown();
     }
 
-    std::optional<NodeId> EngineFrameGraph::node(std::string_view feature) const {
-        const std::string name = "engine." + std::string(feature);
+    std::optional<NodeId> EngineFrameGraph::node(const ustr &feature) const {
+        const UString name = "engine." + UString{feature};
         if (const auto id = scene_->find_node(name)) return id;
         return post_->find_node(name);
     }
 
-    const std::shared_ptr<GraphDefinition> &EngineFrameGraph::definition_of(std::string_view feature) const {
-        return scene_->find_node("engine." + std::string(feature)) ? scene_ : post_;
+    const std::shared_ptr<GraphDefinition> &EngineFrameGraph::definition_of(const ustr &feature) const {
+        const UString name = "engine." + UString{feature};
+        return scene_->find_node(name) ? scene_ : post_;
     }
 
     std::optional<NodeId> EngineFrameGraph::frame_inputs(FrameStage stage) const { return (stage == FrameStage::Scene ? scene_ : post_)->find_node("engine.frame_inputs"); }
 
-    bool EngineFrameGraph::replace_feature(std::string_view feature, std::shared_ptr<const NodeType> type) {
-        if (!type || type->name() != "engine." + std::string(feature)) return false;
+    bool EngineFrameGraph::replace_feature(const ustr &feature, std::shared_ptr<const NodeType> type) {
+        if (!type || type->name() != "engine." + UString{feature}) return false;
         registry_->register_type(std::move(type));
         const usize changed = scene_->refresh_node_types().size() + post_->refresh_node_types().size();
         return changed != 0;
@@ -372,11 +373,11 @@ namespace SFT::Renderer::Graph {
         const auto info = definition.node(id);
         if (!info) return false;
         // Rewire what read each of the node's outputs to what fed the node's input of the same semantic (the sequence chain: sequence_in).
-        std::map<std::string, std::pair<NodeId, std::string>> sources; // input pin -> (producer, producer pin)
+        std::map<UString, std::pair<NodeId, UString>> sources; // input pin -> (producer, producer pin)
         for (const EdgeInfo &e : definition.edges_of(id)) {
             if (e.to == id) sources[e.to_pin] = {e.from, e.from_pin};
         }
-        const auto input_for_output = [&](const std::string &output_pin) -> std::string {
+        const auto input_for_output = [&](const ustr &output_pin) -> UString {
             if (output_pin == "sequence_out") return "sequence_in";
             const PinDecl *out = info->decl.find_pin(output_pin, PinDirection::Output);
             if (out == nullptr || out->semantic.empty()) return {};
@@ -387,7 +388,7 @@ namespace SFT::Renderer::Graph {
         };
         for (const EdgeInfo &e : definition.edges_of(id)) {
             if (e.from != id) continue;
-            const std::string input_name = input_for_output(e.from_pin);
+            const UString input_name = input_for_output(e.from_pin);
             if (const auto it = sources.find(input_name); !input_name.empty() && it != sources.end()) {
                 (void)definition.connect(it->second.first, it->second.second, e.to, e.to_pin, ConnectOptions{e.temporal_frames});
             }
@@ -395,14 +396,15 @@ namespace SFT::Renderer::Graph {
         return definition.remove_node(id).has_value();
     }
 
-    bool EngineFrameGraph::remove_feature(std::string_view feature) {
+    bool EngineFrameGraph::remove_feature(const ustr &feature) {
         const auto id = node(feature);
         if (!id) return false;
-        removed_.insert(std::string(feature)); // a feature you took out stays out when new features are synced in
-        return remove(*id, scene_->find_node("engine." + std::string(feature)) ? FrameStage::Scene : FrameStage::Post);
+        removed_.insert(UString{feature}); // a feature you took out stays out when new features are synced in
+        const UString name = "engine." + UString{feature};
+        return remove(*id, scene_->find_node(name) ? FrameStage::Scene : FrameStage::Post);
     }
 
-    std::expected<NodeId, GraphError> EngineFrameGraph::insert_after(NodeId anchor, FrameStage stage, std::string_view type, std::string name, PropertyBag config) {
+    std::expected<NodeId, GraphError> EngineFrameGraph::insert_after(NodeId anchor, FrameStage stage, const ustr &type, UString name, PropertyBag config) {
         GraphDefinition &definition = *(stage == FrameStage::Scene ? scene_ : post_);
         auto inserted = definition.add_node(type, std::move(name), std::move(config));
         if (!inserted) return inserted;

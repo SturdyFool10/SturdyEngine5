@@ -500,6 +500,9 @@ namespace SFT::WindowManager::GLFW {
             // Same contract as SDL3's event watch: only Windows runs a modal resize loop that blocks the poll loop, so
             // only there is this callback the sole chance to redraw while the border is dragged. GLFW's size callback
             // does fire from inside that loop. Everywhere else the normal event path redraws. Pixels, not window units.
+            // The modal loop also keeps the event thread from running what other threads queued for it; this callback is the one thing that
+            // runs inside it, so it services that queue too.
+            service_event_thread_operations();
             if (target->live_resize_callback_) {
                 int framebuffer_width = 0;
                 int framebuffer_height = 0;

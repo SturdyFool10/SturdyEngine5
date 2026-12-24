@@ -3,6 +3,7 @@
 #include <Foundation/Foundation.hpp>
 
 #pragma region Imports
+#include <filesystem>
 #include <string>
 #include <vector>
 #pragma endregion
@@ -70,21 +71,21 @@ namespace SFT::Core::Slang {
 
                                                                                                  
     struct ShaderMacro {
-        string name;
-        string value;
+        UString name;
+        UString value;
     };
 
                                                                                                          
                                                                                                            
     struct ShaderTarget {
         ShaderTargetFormat format = ShaderTargetFormat::Spirv;
-        string profile = "spirv_1_5";
+        UString profile = "spirv_1_5";
     };
 
                                                                                                          
                                                                                          
     struct ShaderEntryPointRequest {
-        string name;
+        UString name;
         ShaderStage stage = ShaderStage::Unknown;
     };
 
@@ -109,7 +110,7 @@ namespace SFT::Core::Slang {
     struct ShaderCompileOptions {
         vector<ShaderTarget> targets = {ShaderTarget{}};
         vector<ShaderEntryPointRequest> entry_points;
-        vector<string> search_paths;
+        vector<std::string> search_paths; ///< UTF-8 directories (see `shader_path_from_utf8`)
         vector<ShaderMacro> macros;
         ShaderOptimizationLevel optimization = ShaderOptimizationLevel::Default;
         b8 allow_glsl_syntax = false;
@@ -122,8 +123,8 @@ namespace SFT::Core::Slang {
                                                                                                   
     struct ShaderBytecode {
         ShaderTargetFormat target = ShaderTargetFormat::Spirv;
-        string profile;
-        string entry_point;
+        UString profile;
+        UString entry_point;
         vector<byte> bytes;
     };
 

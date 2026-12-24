@@ -49,7 +49,7 @@ namespace SFT::Core::Slang {
         ///
         /// @return Returns `*this` so the operation can be chained.
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
-        ShaderVariantKey &set(string name, string value = "1");
+        ShaderVariantKey &set(UString name, UString value = "1");
 
 
         /// Performs the unset operation for `ShaderVariantKey` using the supplied arguments.
@@ -58,7 +58,7 @@ namespace SFT::Core::Slang {
         ///
         /// @return Returns `*this` so the operation can be chained.
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
-        ShaderVariantKey &unset(string_view name);
+        ShaderVariantKey &unset(const ustr &name);
 
         /// Performs the has operation for `ShaderVariantKey` using the supplied arguments.
         ///
@@ -66,7 +66,7 @@ namespace SFT::Core::Slang {
         ///
         /// @return Returns the boolean result of the operation.
         /// @note This function does not throw exceptions.
-        [[nodiscard]] bool has(string_view name) const noexcept;
+        [[nodiscard]] bool has(const ustr &name) const noexcept;
 
         /// Reports whether this `ShaderVariantKey` contains no elements or payload.
         ///
@@ -207,7 +207,7 @@ namespace SFT::Core::Slang {
         bool enable_disk_cache_ = false;
         std::filesystem::path disk_cache_directory_ = shader_cache_directory();
 
-        unordered_map<string, Shader> variants_;
+        unordered_map<UString, Shader> variants_;
     };
 
 } // namespace SFT::Core::Slang

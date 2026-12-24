@@ -87,7 +87,7 @@ namespace SFT::UI {
         }
         renderer.quad_pipeline_ = std::move(*quad_pipeline);
 
-        auto stroke_pipeline = UiStrokePipeline::create(device, color_format, enable_shader_disk_cache);
+        auto stroke_pipeline = create_ui_stroke_pipeline(device, color_format, enable_shader_disk_cache);
         if (!stroke_pipeline) {
             renderer.text_pipeline_.destroy(device);
             renderer.quad_pipeline_.destroy(device);
@@ -95,7 +95,7 @@ namespace SFT::UI {
         }
         renderer.stroke_pipeline_ = std::move(*stroke_pipeline);
 
-        auto sector_pipeline = UiSectorPipeline::create(device, color_format, enable_shader_disk_cache);
+        auto sector_pipeline = create_ui_sector_pipeline(device, color_format, enable_shader_disk_cache);
         if (!sector_pipeline) {
             renderer.text_pipeline_.destroy(device);
             renderer.quad_pipeline_.destroy(device);
@@ -585,7 +585,7 @@ namespace SFT::UI {
                                                 "the UI surface has no area, so there is nothing for an effect to render into");
         }
         const glm::vec2 viewport_f{viewport};
-        const auto error = [](string message) {
+        const auto error = [](UString message) {
             return Core::graphics_backend_error(Core::GraphicsBackendErrorCode::OperationFailed, std::move(message));
         };
 
@@ -2184,10 +2184,10 @@ namespace SFT::UI {
         for (SurfaceFrameResources &surface_resources : surface_frame_resources_) {
             for (FrameResources &resources : surface_resources.frames) {
                 destroy_ui_quad_frame_resources(device, resources.quads);
-                destroy_ui_stroke_frame_resources(device, resources.strokes);
-                destroy_ui_sector_frame_resources(device, resources.sectors);
+                resources.strokes.destroy(device);
+                resources.sectors.destroy(device);
                 destroy_text_frame_resources(device, resources.text);
-                destroy_ui_stroke_frame_resources(device, resources.glow_mask_stroke);
+                resources.glow_mask_stroke.destroy(device);
                 release_glow_targets(device, resources);
                 release_effect_targets(device, resources);
             }

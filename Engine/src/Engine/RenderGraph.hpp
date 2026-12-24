@@ -582,6 +582,8 @@ namespace SFT::Engine {
         /// @note Normal failures are returned through the type-specific error/status state; invalid input/state and underlying backend or resource failures are reported there when detected.
         /// @note This function does not throw exceptions.
         [[nodiscard]] RenderGraphResult validate_topology() const noexcept;
+        /// The structural checks `validate_topology` runs, one method per rule (defined in RenderGraph.cpp).
+        class TopologyValidator;
 
         RenderGraphDescription description_{};
         u32 generation_ = 0;

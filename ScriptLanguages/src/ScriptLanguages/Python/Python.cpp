@@ -570,7 +570,7 @@ namespace SFT::ScriptLanguages {
                 Ref module_name{api, api.PyUnicode_FromStringAndSize(source.name.data(), static_cast<std::ptrdiff_t>(source.name.size()))};
                 api.PyDict_SetItemString(globals.get(), "__name__", module_name.get());
 
-                auto script = std::make_unique<PythonScript>(source.name, std::move(globals));
+                auto script = std::make_unique<PythonScript>(source.name.cpp_string(), std::move(globals));
                 Ref capsule{api, api.PyCapsule_New(&script->context(), "sturdy.script.context", nullptr)};
                 Ref types{api, api.PyImport_ImportModule("types")};
                 Ref simple{api, types ? api.PyObject_GetAttrString(types.get(), "SimpleNamespace") : nullptr};
@@ -587,7 +587,7 @@ namespace SFT::ScriptLanguages {
                 api.PyObject_SetAttrString(host.get(), "name", module_name.get());
                 api.PyDict_SetItemString(script->globals(), "host", host.get());
 
-                const std::string filename = source.path.empty() ? source.name : source.path;
+                const std::string filename = source.path.empty() ? source.name.cpp_string() : source.path.string();
                 const std::string code(reinterpret_cast<const char *>(source.code.data()), source.code.size());
                 Ref compiled{api, api.Py_CompileString(code.c_str(), filename.c_str(), kFileInput)};
                 if (!compiled) return std::unexpected(Support::error(take_error()));

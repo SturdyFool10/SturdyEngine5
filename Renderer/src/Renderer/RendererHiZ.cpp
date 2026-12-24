@@ -36,7 +36,7 @@ namespace SFT::Renderer {
         ///
         /// @return Returns the value produced by the operation.
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
-        [[nodiscard]] Core::GraphicsBackendError hiz_error(string message) {
+        [[nodiscard]] Core::GraphicsBackendError hiz_error(UString message) {
             return Core::GraphicsBackendError{Core::GraphicsBackendErrorCode::OperationFailed, std::move(message)};
         }
 
@@ -93,15 +93,7 @@ namespace SFT::Renderer {
         guard->shader = *shader;
 
         auto create_module = [&](string_view entry, const char *label) -> Core::RendererExpected<RHI::ShaderModuleHandle> {
-            auto code = guard->shader.entry_point_code(entry, shader_target->slang_target.format);
-            if (!code) return unexpected(hiz_error("generate Hi-Z build bytecode failed: " + code.error().message));
-            auto module = device->create_shader_module(RHI::ShaderModuleDesc{
-                .language = shader_target->module_language,
-                .code = span<const std::byte>{code->bytes.data(), code->bytes.size()},
-                .label = label,
-            });
-            if (!module) return unexpected(graphics_error_from_rhi(module.error(), label));
-            return *module;
+            return create_entry_point_module(*device, guard->shader, *shader_target, entry, label);
         };
         auto vertex = create_module("vertexMain", "hiz build vertex module");
         if (!vertex) return unexpected(vertex.error());
@@ -137,15 +129,7 @@ namespace SFT::Renderer {
         guard->depth_shader = *depth_shader;
 
         auto create_depth_module = [&](string_view entry, const char *label) -> Core::RendererExpected<RHI::ShaderModuleHandle> {
-            auto code = guard->depth_shader.entry_point_code(entry, shader_target->slang_target.format);
-            if (!code) return unexpected(hiz_error("generate Hi-Z depth-source build bytecode failed: " + code.error().message));
-            auto module = device->create_shader_module(RHI::ShaderModuleDesc{
-                .language = shader_target->module_language,
-                .code = span<const std::byte>{code->bytes.data(), code->bytes.size()},
-                .label = label,
-            });
-            if (!module) return unexpected(graphics_error_from_rhi(module.error(), label));
-            return *module;
+            return create_entry_point_module(*device, guard->depth_shader, *shader_target, entry, label);
         };
         auto depth_reduce = create_depth_module("reduceFromDepthMain", "hiz build depth-source reduce module");
         if (!depth_reduce) { destroy_hiz_build_resources(); return unexpected(depth_reduce.error()); }

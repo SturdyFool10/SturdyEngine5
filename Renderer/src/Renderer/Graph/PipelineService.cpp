@@ -90,7 +90,7 @@ namespace SFT::Renderer::Graph {
         Async::CancellationSource cancel;
         Async::Promise<void> done;
         struct Result {
-            std::string error;
+            UString error;
             std::shared_ptr<const void> pipeline;
             std::vector<std::shared_ptr<PipelineBatch::State>> batches;
         };
@@ -110,7 +110,7 @@ namespace SFT::Renderer::Graph {
         struct Inner {
             std::unordered_map<u64, std::shared_ptr<Entry>> entries;
             std::priority_queue<QueueItem> queue;
-            std::unordered_map<std::string, PipelineKey> previous;
+            std::unordered_map<UString, PipelineKey> previous;
             PipelineServiceStats stats;
             u64 sequence = 0;
         };
@@ -239,9 +239,9 @@ namespace SFT::Renderer::Graph {
         return it == guard->entries.end() ? TicketState::Unknown : it->second->state.load();
     }
 
-    std::optional<PipelineKey> PipelineService::previous(std::string_view logical_name) const {
+    std::optional<PipelineKey> PipelineService::previous(const ustr &logical_name) const {
         auto guard = state_->inner.lock();
-        const auto it = guard->previous.find(std::string(logical_name));
+        const auto it = guard->previous.find(UString{logical_name});
         if (it == guard->previous.end()) return std::nullopt;
         return it->second;
     }
@@ -259,7 +259,7 @@ namespace SFT::Renderer::Graph {
         return result->pipeline;
     }
 
-    std::string PipelineService::error(const PipelineKey &key) const {
+    UString PipelineService::error(const PipelineKey &key) const {
         std::shared_ptr<Entry> entry;
         {
             auto guard = state_->inner.lock();
@@ -291,7 +291,7 @@ namespace SFT::Renderer::Graph {
         return false;
     }
 
-    usize PipelineService::cancel_owner(std::string_view owner) {
+    usize PipelineService::cancel_owner(const ustr &owner) {
         std::vector<PipelineKey> keys;
         {
             auto guard = state_->inner.lock();
@@ -304,9 +304,9 @@ namespace SFT::Renderer::Graph {
         return count;
     }
 
-    void PipelineService::forget_logical(std::string_view logical_name) {
+    void PipelineService::forget_logical(const ustr &logical_name) {
         auto guard = state_->inner.lock();
-        guard->previous.erase(std::string(logical_name));
+        guard->previous.erase(UString{logical_name});
     }
 
     PipelineServiceStats PipelineService::stats() const {
@@ -342,7 +342,7 @@ namespace SFT::Renderer::Graph {
 
     void PipelineService::run_job(const std::shared_ptr<Entry> &entry) {
         const Async::CancellationToken token = entry->cancel.token();
-        const auto fail = [&](std::string message) { finish(entry, TicketState::Failed, std::move(message), nullptr); };
+        const auto fail = [&](UString message) { finish(entry, TicketState::Failed, std::move(message), nullptr); };
         if (token.is_cancelled()) {
             finish(entry, TicketState::Cancelled, "cancelled", nullptr);
             return;
@@ -382,13 +382,13 @@ namespace SFT::Renderer::Graph {
             }
             finish(entry, TicketState::Ready, {}, std::move(*created));
         } catch (const std::exception &e) {
-            fail(std::string("exception: ") + e.what());
+            fail(UString{"exception: "} + e.what());
         } catch (...) {
             fail("unknown exception");
         }
     }
 
-    void PipelineService::finish(const std::shared_ptr<Entry> &entry, TicketState result, std::string error, std::shared_ptr<const void> pipeline) {
+    void PipelineService::finish(const std::shared_ptr<Entry> &entry, TicketState result, UString error, std::shared_ptr<const void> pipeline) {
         const bool was_running = entry->state.load() == TicketState::Compiling || entry->state.load() == TicketState::Creating;
         std::vector<std::shared_ptr<PipelineBatch::State>> batches;
         {

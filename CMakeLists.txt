@@ -126,11 +126,13 @@ option(STURDY_FETCH_UPDATES_DISCONNECTED "Skip FetchContent git update checks af
 # is used only for Windows Dist builds; Debug/RelWithDebInfo/Release keep the console main().
 option(SFT_USE_WINMAIN "Always use the Windows WinMain entry point, regardless of build type." OFF)
 
-# Builds the WebGPU (Dawn) RHI backend. Off by default purely because of what it costs to build:
-# Dawn brings its own copies of Abseil, SPIRV-Tools, and Tint, which roughly doubles a clean
-# configure-and-build. The backend itself is complete when enabled; turning this off only removes
-# it from the backend registry, leaving Vulkan/D3D12 exactly as they were.
-option(STURDY_ENABLE_WEBGPU "Build the WebGPU (Dawn) RHI backend." OFF)
+# Builds the WebGPU (Dawn) RHI backend, a native graphics backend over the platform's D3D12 / Vulkan / Metal. Dawn is configured with exactly
+# that matrix (see sturdy_fetch_dawn): D3D12 + Vulkan on Windows, Metal on macOS, Vulkan elsewhere, never D3D11, OpenGL or Null. At run time the
+# platform's own API is tried first (Metal on macOS, D3D12 on Windows), the rest of the platform's matrix after it; set the environment variable
+# STURDY_WEBGPU_BACKENDS (for example "vulkan" or "vulkan,d3d12") to restrict or reorder them. Turn this OFF to drop Dawn (Abseil, SPIRV-Tools
+# and Tint roughly double a clean build when Dawn is built from source rather than taken from the pinned prebuilt) from the build and from the
+# backend registry, leaving the other backends exactly as they were.
+option(STURDY_ENABLE_WEBGPU "Build the WebGPU (Dawn) RHI backend." ON)
 
 # Builds the Metal RHI backend (macOS only). Off by default because it was written without access to a Mac and has never been compiled
 # or run: opting in is how testers find out what is wrong with it, and an opt-out default keeps a compile error in it from breaking every

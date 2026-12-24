@@ -6,7 +6,9 @@
 #include <limits>
 #include <mutex>
 #include <shared_mutex>
+#include <numeric>
 #include <unordered_map>
+#include <unordered_set>
 
 #include <tracy/Tracy.hpp>
 
@@ -49,6 +51,40 @@ namespace SFT::Ecs {
     } // namespace
 
 
+    namespace {
+
+        /// What is still waiting to be placed in the stage being built, indexed so the ordering checks are lookups instead of scans of every
+        /// pending system: a system waits while a system it is ordered after, or one that writes an event it reads and was registered before
+        /// it, is itself still pending.
+        class PendingSystems {
+          public:
+            template <typename Entries>
+            PendingSystems(const Entries &systems, const std::vector<usize> &remaining) {
+                ids_.reserve(remaining.size());
+                for (usize index : remaining) { // ascending, so the first writer recorded per event is the earliest registered
+                    ids_.insert(systems[index].id);
+                    for (const ResourceKey &event : systems[index].access.event_writes) {
+                        first_event_writer_.try_emplace(event, index);
+                    }
+                }
+            }
+
+            template <typename Entry>
+            [[nodiscard]] bool blocks(usize index, const Entry &system) const {
+                const bool after_pending = std::any_of(system.after.begin(), system.after.end(), [&](u64 dependency) { return ids_.contains(dependency); });
+                return after_pending || std::any_of(system.access.event_reads.begin(), system.access.event_reads.end(), [&](const ResourceKey &event) {
+                           const auto writer = first_event_writer_.find(event);
+                           return writer != first_event_writer_.end() && writer->second < index;
+                       });
+            }
+
+          private:
+            std::unordered_set<u64> ids_;
+            std::unordered_map<ResourceKey, usize, ResourceKeyHash> first_event_writer_;
+        };
+
+    } // namespace
+
     /// Returns the current or globally available rebuild stages value.
     ///
     /// @return Returns the current rebuild stages value.
@@ -57,50 +93,19 @@ namespace SFT::Ecs {
         ZoneScopedN("Schedule::rebuild_stages");
         stages_.clear();
         std::vector<usize> remaining(systems_.size());
-        for (usize i = 0; i < systems_.size(); ++i) {
-            remaining[i] = i;
-        }
+        std::iota(remaining.begin(), remaining.end(), usize{0});
 
         while (!remaining.empty()) {
+            const PendingSystems pending{systems_, remaining};
             std::vector<usize> stage;
             std::vector<usize> next_remaining;
             for (usize index : remaining) {
-                bool conflicts = false;
-
-                // Explicit ordering: every dependency must already be in an earlier stage, i.e. no
-                // longer pending in this round.
-                for (u64 dependency_id : systems_[index].after) {
-                    for (usize pending_index : remaining) {
-                        if (systems_[pending_index].id == dependency_id) {
-                            conflicts = true;
-                            break;
-                        }
-                    }
-                    if (conflicts) break;
-                }
-
-                for (ResourceKey read_event : systems_[index].access.event_reads) {
-                    for (usize pending_index : remaining) {
-                        if (pending_index >= index) continue;
-                        const auto &writes = systems_[pending_index].access.event_writes;
-                        if (std::find(writes.begin(), writes.end(), read_event) != writes.end()) {
-                            conflicts = true;
-                            break;
-                        }
-                    }
-                    if (conflicts) break;
-                }
-                for (usize placed_index : stage) {
-                    if (system_access_conflicts(systems_[index].access, systems_[placed_index].access)) {
-                        conflicts = true;
-                        break;
-                    }
-                }
-                if (conflicts) {
-                    next_remaining.push_back(index);
-                } else {
-                    stage.push_back(index);
-                }
+                const auto &system = systems_[index];
+                const bool conflicts = pending.blocks(index, system) ||
+                                       std::any_of(stage.begin(), stage.end(), [&](usize placed_index) {
+                                           return system_access_conflicts(system.access, systems_[placed_index].access);
+                                       });
+                (conflicts ? next_remaining : stage).push_back(index);
             }
             if (stage.empty()) {
                 Detail::contract_violation("ECS Schedule: explicit system ordering (order_after) contains a cycle.");

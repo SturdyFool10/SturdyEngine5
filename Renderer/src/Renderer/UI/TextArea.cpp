@@ -27,7 +27,9 @@ namespace SFT::UI {
         const vector<std::pair<usize, usize>> click_paragraphs = Detail::split_paragraphs(state.text());
 
         const bool is_hovered = enabled && ctx.hovered(decl.id);
-        if (enabled && ctx.clicked(decl.id)) {
+        // A press on the area's own scrollbar scrolls; it must not place the caret, start a selection or take the pointer for one.
+        const bool on_scrollbar = scroll_area_scrollbar_engaged(ctx, decl.id, scroll_state);
+        if (enabled && !on_scrollbar && ctx.clicked(decl.id)) {
             state.set_focused(true);
             usize caret_scalar = state.text().size();
 

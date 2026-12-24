@@ -41,7 +41,7 @@ namespace SFT::WindowManager {
 
     struct WindowError {
         WindowErrorCode code;
-        string message;
+        UString message;
 
         /// Constructs a `WindowError` from the supplied initialization values.
         ///

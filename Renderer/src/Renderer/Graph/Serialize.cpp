@@ -3,6 +3,7 @@
 #include <charconv>
 #include <cmath>
 #include <cstdio>
+#include <format>
 #include <set>
 #include <sstream>
 
@@ -197,6 +198,8 @@ namespace SFT::Renderer::Graph {
                 newline();
                 first_ = false;
             }
+            template <std::same_as<UString> T>
+            void string(const T &s) { string(s.cpp_string_view()); }
             void string(std::string_view s) {
                 out_ += '"';
                 for (const char c : s) {
@@ -218,6 +221,8 @@ namespace SFT::Renderer::Graph {
                 }
                 out_ += '"';
             }
+            template <std::same_as<UString> T>
+            void key(const T &k) { key(k.cpp_string_view()); }
             void key(std::string_view k) {
                 item();
                 string(k);
@@ -247,7 +252,7 @@ namespace SFT::Renderer::Graph {
                     if constexpr (std::is_same_v<T, bool>) w.raw(v ? "true" : "false");
                     else if constexpr (std::is_same_v<T, i64>) w.raw(std::to_string(v));
                     else if constexpr (std::is_same_v<T, f64>) w.number(v);
-                    else if constexpr (std::is_same_v<T, std::string>) w.string(v);
+                    else if constexpr (std::is_same_v<T, UString>) w.string(v);
                     else {
                         w.raw("[");
                         for (usize i = 0; i < v.size(); ++i) {
@@ -423,14 +428,14 @@ namespace SFT::Renderer::Graph {
 
     } // namespace
 
-    std::string to_json(const GraphDefinition &definition, bool pretty) {
+    UString to_json(const GraphDefinition &definition, bool pretty) {
         Writer w(pretty);
         write_definition(w, definition);
         return w.take();
     }
 
-    std::expected<std::shared_ptr<GraphDefinition>, GraphError> from_json(std::string_view text, std::shared_ptr<NodeRegistry> registry) {
-        auto parsed = Parser(text).parse();
+    std::expected<std::shared_ptr<GraphDefinition>, GraphError> from_json(const ustr &text, std::shared_ptr<NodeRegistry> registry) {
+        auto parsed = Parser(text.cpp_string_view()).parse();
         if (!parsed) return std::unexpected(bad(parsed.error()));
         return read_definition(*parsed, registry);
     }
@@ -438,7 +443,7 @@ namespace SFT::Renderer::Graph {
     GraphDiff compare(const GraphDefinition &before, const GraphDefinition &after) {
         GraphDiff diff;
         const GraphView a = before.view(), b = after.view();
-        std::map<std::string, const NodeInfo *> an, bn;
+        std::map<UString, const NodeInfo *> an, bn;
         for (const NodeInfo &n : a.nodes) an[n.name] = &n;
         for (const NodeInfo &n : b.nodes) bn[n.name] = &n;
         for (const auto &[name, node] : bn) {
@@ -456,19 +461,19 @@ namespace SFT::Renderer::Graph {
             if (!bn.contains(name)) diff.removed_nodes.push_back(name);
         }
         const auto edge_set = [](const GraphView &v) {
-            std::map<u32, std::string> names;
+            std::map<u32, UString> names;
             for (const NodeInfo &n : v.nodes) names[n.id.index] = n.name;
-            std::set<std::string> out;
+            std::set<UString> out;
             for (const EdgeInfo &e : v.edges) {
-                out.insert(names[e.from.index] + "." + e.from_pin + "->" + names[e.to.index] + "." + e.to_pin + (e.temporal_frames != 0 ? "@" + std::to_string(e.temporal_frames) : ""));
+                out.insert(std::format("{}.{}->{}.{}{}", names[e.from.index], e.from_pin, names[e.to.index], e.to_pin, e.temporal_frames != 0 ? "@" + std::to_string(e.temporal_frames) : std::string{}));
             }
             return out;
         };
         const auto ea = edge_set(a), eb = edge_set(b);
-        for (const std::string &e : eb) {
+        for (const UString &e : eb) {
             if (!ea.contains(e)) diff.added_edges.push_back(e);
         }
-        for (const std::string &e : ea) {
+        for (const UString &e : ea) {
             if (!eb.contains(e)) diff.removed_edges.push_back(e);
         }
         return diff;
@@ -476,23 +481,23 @@ namespace SFT::Renderer::Graph {
 
     // ---- subgraph library ------------------------------------------------------------------------------------------------------------
 
-    void SubgraphLibrary::add(std::string name, std::shared_ptr<const GraphDefinition> graph, std::vector<SubgraphExposure> exposures) {
+    void SubgraphLibrary::add(UString name, std::shared_ptr<const GraphDefinition> graph, std::vector<SubgraphExposure> exposures) {
         templates_[std::move(name)] = Template{std::move(graph), std::move(exposures)};
     }
 
-    std::vector<std::string> SubgraphLibrary::names() const {
-        std::vector<std::string> out;
+    std::vector<UString> SubgraphLibrary::names() const {
+        std::vector<UString> out;
         for (const auto &[name, t] : templates_) out.push_back(name);
         return out;
     }
 
-    std::expected<NodeId, GraphError> SubgraphLibrary::instantiate(GraphDefinition &target, const std::string &template_name, std::string instance_name) const {
-        const auto it = templates_.find(template_name);
-        if (it == templates_.end()) return std::unexpected(GraphError{GraphError::Code::UnknownNode, "no subgraph template named '" + template_name + "'"});
+    std::expected<NodeId, GraphError> SubgraphLibrary::instantiate(GraphDefinition &target, const ustr &template_name, UString instance_name) const {
+        const auto it = templates_.find(UString{template_name});
+        if (it == templates_.end()) return std::unexpected(GraphError{GraphError::Code::UnknownNode, std::format("no subgraph template named '{}'", template_name)});
         return target.add_subgraph(std::move(instance_name), it->second.graph, it->second.exposures);
     }
 
-    std::string SubgraphLibrary::to_json() const {
+    UString SubgraphLibrary::to_json() const {
         Writer w(true);
         w.open('{');
         w.key("format"); w.string("sturdy.render-graph-library"); w.value_done();
@@ -513,8 +518,8 @@ namespace SFT::Renderer::Graph {
         return w.take();
     }
 
-    std::expected<SubgraphLibrary, GraphError> SubgraphLibrary::from_json(std::string_view text, const std::shared_ptr<NodeRegistry> &registry) {
-        auto parsed = Parser(text).parse();
+    std::expected<SubgraphLibrary, GraphError> SubgraphLibrary::from_json(const ustr &text, const std::shared_ptr<NodeRegistry> &registry) {
+        auto parsed = Parser(text.cpp_string_view()).parse();
         if (!parsed) return std::unexpected(bad(parsed.error()));
         const Json *format = parsed->find("format");
         if (format == nullptr || format->s != "sturdy.render-graph-library") return std::unexpected(bad("not a sturdy.render-graph-library document"));

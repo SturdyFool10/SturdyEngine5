@@ -25,7 +25,7 @@ using std::vector;
 
 namespace SFT::Renderer {
     namespace {
-        [[nodiscard]] Core::GraphicsBackendError ray_tracing_kernel_error(string message) {
+        [[nodiscard]] Core::GraphicsBackendError ray_tracing_kernel_error(UString message) {
             return Core::GraphicsBackendError{Core::GraphicsBackendErrorCode::OperationFailed, std::move(message)};
         }
 
@@ -81,14 +81,14 @@ namespace SFT::Renderer {
                                                recovery_create_info_.enable_shader_disk_cache};
         auto shader = shader_cache.get_or_compile_base();
         if (!shader) {
-            return unexpected(ray_tracing_kernel_error("compile " + context + " failed: " + shader.error().message + "\n" + shader.error().diagnostics));
+            return unexpected(ray_tracing_kernel_error(UString{"compile "} + context + " failed: " + shader.error().message + "\n" + shader.error().diagnostics));
         }
         resource.shader = *shader;
 
         // One module per entry point; the pipeline's groups point at them.
         const auto make_module = [&](const string &entry) -> Core::RendererExpected<RHI::ShaderModuleHandle> {
             auto code = resource.shader.entry_point_code(entry, shader_target->slang_target.format);
-            if (!code) return unexpected(ray_tracing_kernel_error("generate bytecode for " + context + " entry '" + entry + "' failed: " + code.error().message));
+            if (!code) return unexpected(ray_tracing_kernel_error(UString{"generate bytecode for "} + context + " entry '" + entry + "' failed: " + code.error().message));
             const string label = kernel.label.empty() ? context + " " + entry : kernel.label + " " + entry;
             auto module = device->create_shader_module(RHI::ShaderModuleDesc{
                 .language = shader_target->module_language, .code = span<const std::byte>{code->bytes.data(), code->bytes.size()}, .label = label.c_str()});

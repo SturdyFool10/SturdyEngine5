@@ -203,6 +203,259 @@ namespace SFT::Engine {
     } // namespace
 
 
+    namespace {
+
+        /// ECS -> renderer extraction is engine behavior, not something each game-logic layer has to remember to re-register (forgetting
+        /// rendered no models or lights, silently).
+        void register_render_extraction(Ecs::Schedule &schedule) {
+            schedule.add_system(
+                [](Ecs::Entity entity, const WorldTransform &transform, const ModelRenderer &model_renderer,
+                   Ecs::WriteResource<RenderFrameRequests> render) noexcept { render->submit(entity, transform, model_renderer); });
+            schedule.add_system(
+                [](Ecs::Entity entity, const WorldTransform &transform, const LightGizmoRenderer &gizmo_renderer,
+                   Ecs::WriteResource<RenderFrameRequests> render) noexcept { render->submit_gizmo(entity, transform, gizmo_renderer); });
+            schedule.add_system(
+                [](Ecs::Entity entity, const WorldTransform &transform, const DirectionalLightRenderer &light,
+                   Ecs::WriteResource<LightFrameRequests> lights) noexcept { lights->submit(entity, transform, light); });
+            schedule.add_system(
+                [](Ecs::Entity entity, const WorldTransform &transform, const SpotLightRenderer &light,
+                   Ecs::WriteResource<LightFrameRequests> lights) noexcept { lights->submit(entity, transform, light); });
+            schedule.add_system(
+                [](Ecs::Entity entity, const WorldTransform &transform, const PointLightRenderer &light,
+                   Ecs::WriteResource<LightFrameRequests> lights) noexcept { lights->submit(entity, transform, light); });
+        }
+
+        /// Audio: pick the listener, keep emitters anchored to their entities (or the listener), then push the listener, collect finished
+        /// voices and run acoustics. Registration order is the order they run in.
+        void register_audio_systems(Ecs::Schedule &schedule) {
+            schedule.add_system([](Ecs::WriteResource<AudioWorld> audio) noexcept { audio->begin_frame(); });
+            schedule.add_system([](Ecs::Entity, const AudioListener &listener, const WorldTransform &transform,
+                                   Ecs::WriteResource<AudioWorld> audio) noexcept {
+                if (listener.enabled) audio->offer_listener(listener.priority, transform.value);
+            });
+            schedule.add_system([](Ecs::Entity entity, AudioSource &source, const WorldTransform &transform, Ecs::WriteResource<AudioWorld> audio,
+                                   Ecs::ReadResource<FrameTime> time) noexcept {
+                update_audio_source(*audio, entity, source, transform.value, static_cast<f32>(time->delta_seconds()));
+            });
+            schedule.add_system([](Ecs::WriteResource<AudioWorld> audio, Ecs::ReadResource<FrameTime> time,
+                                   Ecs::EventWriter<AudioSourceEvent> events) noexcept {
+                audio->end_frame(static_cast<f32>(time->delta_seconds()));
+                for (AudioSourceEvent &event : audio->take_events()) events.send(std::move(event));
+            });
+        }
+
+        void register_skeleton_animator(Ecs::Schedule &schedule, AssetManager &assets) {
+            schedule.add_system([&assets](Ecs::Entity, SkeletonAnimator &animator, Ecs::ReadResource<FrameTime> time) noexcept {
+                tick_skeleton_animator(assets, animator, static_cast<f32>(time->delta_seconds()));
+            });
+        }
+
+        /// Animation-graph players (with their root motion and events) and hierarchy joints driven by a rig.
+        void register_graph_animation(Ecs::Schedule &schedule, AssetManager &assets) {
+            schedule.add_system([&assets](Ecs::Entity entity, AnimationGraphPlayer &player, WorldTransform &transform, Ecs::ReadResource<FrameTime> time,
+                                          Ecs::EventWriter<AnimationEvent> events) noexcept {
+                const Animation::RootMotionDelta root = tick_graph_player(assets, player, static_cast<f32>(time->delta_seconds()));
+                if (player.apply_root_motion) {
+                    transform.value = transform.value * glm::translate(glm::mat4{1.0f}, root.translation) * glm::mat4_cast(root.rotation);
+                }
+                for (const Animation::FiredEvent &fired : player.events) {
+                    events.send(AnimationEvent{.entity = entity, .name = fired.name.cpp_string(), .clip_time = fired.clip_time});
+                }
+            });
+            schedule.add_system([](Ecs::Entity, HierarchyJoint &joint, WorldTransform &transform, Ecs::ReadResource<FrameTime> time) noexcept {
+                if (!joint.rig) return;
+                joint.rig->evaluate(time->tick_index(), static_cast<f32>(time->delta_seconds()));
+                std::lock_guard lock{joint.rig->mutex};
+                if (joint.joint < joint.rig->model.size()) transform.value = joint.rig->base * joint.rig->model[joint.joint];
+            });
+        }
+
+        /// Every typed ECS event stream the platform events are fanned out to.
+        struct PlatformEventSinks {
+            Ecs::EventWriter<WindowEvent> &window;
+            Ecs::EventWriter<KeyboardEvent> &keyboard;
+            Ecs::EventWriter<TextInputEvent> &text;
+            Ecs::EventWriter<TextEditingEvent> &text_editing;
+            Ecs::EventWriter<MouseMoveEvent> &mouse_move;
+            Ecs::EventWriter<MouseButtonEvent> &mouse_button;
+            Ecs::EventWriter<MouseWheelEvent> &mouse_wheel;
+            Ecs::EventWriter<TouchEvent> &touch;
+            Ecs::EventWriter<PenEvent> &pen;
+            Ecs::EventWriter<WindowStateEvent> &window_state;
+        };
+
+        /// Turns the platform's queued window events into the typed ECS event streams. It remembers which mouse buttons each window has seen
+        /// go down: a press whose release can never arrive (focus lost, minimized, hidden, closed) is ended here, before any consumer reads
+        /// the events, so InputState, UI trees and listeners all see one consistent release.
+        class PlatformEventFanout {
+          public:
+            void route(const WindowEvent &queued, PlatformEventSinks &sinks) {
+                sinks.window.send(queued);
+                const WindowManager::WindowEvent &event = queued.event;
+                track_held_buttons(queued, sinks);
+                switch (event.kind) {
+                    case WindowManager::WindowEventKind::KeyPressed:
+                    case WindowManager::WindowEventKind::KeyReleased:
+                        sinks.keyboard.send(KeyboardEvent{
+                            .window = queued.window,
+                            .key = event.keyboard.key,
+                            .scancode = event.keyboard.scancode,
+                            .modifiers = event.keyboard.modifiers,
+                            .key_code = event.keyboard.key_code,
+                            .action = event.kind == WindowManager::WindowEventKind::KeyPressed ? ButtonAction::Pressed : ButtonAction::Released,
+                            .repeat = event.keyboard.repeat,
+                            .timestamp_ns = event.timestamp_ns,
+                            .source = event.source,
+                        });
+                        break;
+                    case WindowManager::WindowEventKind::TextInput:
+                        sinks.text.send(TextInputEvent{.window = queued.window, .text = event.text, .timestamp_ns = event.timestamp_ns, .source = event.source});
+                        break;
+                    case WindowManager::WindowEventKind::TextEditing:
+                        sinks.text_editing.send(TextEditingEvent{.window = queued.window, .text = event.editing, .timestamp_ns = event.timestamp_ns});
+                        break;
+                    case WindowManager::WindowEventKind::MouseMoved:
+                        sinks.mouse_move.send(MouseMoveEvent{.window = queued.window, .mouse = event.mouse_move, .timestamp_ns = event.timestamp_ns, .source = event.source});
+                        break;
+                    case WindowManager::WindowEventKind::MouseButtonPressed:
+                    case WindowManager::WindowEventKind::MouseButtonReleased:
+                        sinks.mouse_button.send(MouseButtonEvent{
+                            .window = queued.window,
+                            .timestamp_ns = event.timestamp_ns,
+                            .mouse = event.mouse_button,
+                            .source = event.source,
+                            .action = event.kind == WindowManager::WindowEventKind::MouseButtonPressed ? ButtonAction::Pressed : ButtonAction::Released,
+                        });
+                        break;
+                    case WindowManager::WindowEventKind::MouseWheel:
+                        sinks.mouse_wheel.send(MouseWheelEvent{.window = queued.window, .wheel = event.mouse_wheel, .timestamp_ns = event.timestamp_ns, .source = event.source});
+                        break;
+                    case WindowManager::WindowEventKind::TouchDown:
+                    case WindowManager::WindowEventKind::TouchUp:
+                    case WindowManager::WindowEventKind::TouchMotion:
+                    case WindowManager::WindowEventKind::TouchCanceled:
+                        sinks.touch.send(TouchEvent{.window = queued.window, .kind = event.kind, .touch = event.touch, .timestamp_ns = event.timestamp_ns});
+                        break;
+                    case WindowManager::WindowEventKind::PenProximityIn:
+                    case WindowManager::WindowEventKind::PenProximityOut:
+                    case WindowManager::WindowEventKind::PenDown:
+                    case WindowManager::WindowEventKind::PenUp:
+                    case WindowManager::WindowEventKind::PenMotion:
+                    case WindowManager::WindowEventKind::PenButtonDown:
+                    case WindowManager::WindowEventKind::PenButtonUp:
+                    case WindowManager::WindowEventKind::PenAxis:
+                        sinks.pen.send(PenEvent{.window = queued.window, .kind = event.kind, .pen = event.pen, .timestamp_ns = event.timestamp_ns});
+                        break;
+                    default:
+                        sinks.window_state.send(WindowStateEvent{
+                            .window = queued.window,
+                            .kind = event.kind,
+                            .position = event.position,
+                            .resize = event.resize,
+                            .timestamp_ns = event.timestamp_ns,
+                        });
+                        break;
+                }
+            }
+
+          private:
+            static u32 button_bit(WindowManager::MouseButton button) noexcept {
+                const u32 index = static_cast<u32>(button);
+                return index < 32 ? (1U << index) : 0U;
+            }
+
+            /// Whether the event ends everything the window was holding (focus gone, or the window itself going away).
+            static bool ends_window_holds(WindowManager::WindowEventKind kind) noexcept {
+                return kind == WindowManager::WindowEventKind::FocusLost || kind == WindowManager::WindowEventKind::Minimized ||
+                       kind == WindowManager::WindowEventKind::Hidden || kind == WindowManager::WindowEventKind::CloseRequested;
+            }
+
+            void track_held_buttons(const WindowEvent &queued, PlatformEventSinks &sinks) {
+                const WindowManager::WindowEvent &event = queued.event;
+                if (event.kind == WindowManager::WindowEventKind::MouseButtonPressed) {
+                    held_buttons_[queued.window] |= button_bit(event.mouse_button.button_code);
+                } else if (event.kind == WindowManager::WindowEventKind::MouseButtonReleased) {
+                    held_buttons_[queued.window] &= ~button_bit(event.mouse_button.button_code);
+                } else if (ends_window_holds(event.kind)) {
+                    release_held_buttons(queued, sinks);
+                }
+            }
+
+            /// Sends a cancelled, synthetic release for every button the window still has down.
+            void release_held_buttons(const WindowEvent &queued, PlatformEventSinks &sinks) {
+                const WindowManager::WindowEvent &event = queued.event;
+                const auto held = held_buttons_.find(queued.window);
+                if (held == held_buttons_.end() || held->second == 0) return;
+                for (u32 index = 1; index < 32; ++index) {
+                    if ((held->second & (1U << index)) == 0) continue;
+                    WindowManager::WindowMouseButtonEvent release{};
+                    release.button_code = static_cast<WindowManager::MouseButton>(index);
+                    release.x = event.mouse_button.x;
+                    release.y = event.mouse_button.y;
+                    sinks.mouse_button.send(MouseButtonEvent{.window = queued.window,
+                                                             .timestamp_ns = event.timestamp_ns,
+                                                             .mouse = release,
+                                                             .action = ButtonAction::Released,
+                                                             .synthetic = true,
+                                                             .cancelled = true});
+                }
+                held->second = 0;
+            }
+
+            std::unordered_map<WindowManager::WindowId, u32> held_buttons_;
+        };
+
+        /// Feeds one tick's events into the InputState resource, in the order its consumers rely on (touch before gestures, pad polling
+        /// before keys, keys before the mouse).
+        void apply_events_to_input_state(InputState &input, Ecs::EventReader<KeyboardEvent> &keyboard, Ecs::EventReader<TextInputEvent> &text,
+                                         Ecs::EventReader<TextEditingEvent> &text_editing, Ecs::EventReader<MouseMoveEvent> &mouse_move,
+                                         Ecs::EventReader<MouseButtonEvent> &mouse_button, Ecs::EventReader<MouseWheelEvent> &mouse_wheel,
+                                         Ecs::EventReader<TouchEvent> &touch, Ecs::EventReader<PenEvent> &pen,
+                                         Ecs::EventReader<WindowStateEvent> &window_state) {
+            input.begin_tick();
+            for (const WindowStateEvent &event : window_state.read()) {
+                // Keys held when the window loses focus never report their release; do not leave them down.
+                if (event.kind == WindowManager::WindowEventKind::FocusLost) input.release_held_keys();
+            }
+            for (const TouchEvent &event : touch.read()) input.apply(event);
+            input.update_gestures();
+            for (const PenEvent &event : pen.read()) input.apply(event);
+            input.poll_gamepads();
+            for (const KeyboardEvent &event : keyboard.read()) input.apply(event);
+            for (const TextInputEvent &event : text.read()) input.apply(event);
+            for (const TextEditingEvent &event : text_editing.read()) input.apply(event);
+            for (const MouseMoveEvent &event : mouse_move.read()) input.apply(event);
+            for (const MouseButtonEvent &event : mouse_button.read()) input.apply(event);
+            for (const MouseWheelEvent &event : mouse_wheel.read()) input.apply(event);
+        }
+
+        void register_platform_event_fanout(Ecs::Schedule &schedule) {
+            auto fanout = std::make_shared<PlatformEventFanout>();
+            schedule.add_system([fanout](Ecs::WriteResource<PlatformEventInbox> inbox, Ecs::EventWriter<WindowEvent> window_events,
+                                         Ecs::EventWriter<KeyboardEvent> keyboard_events, Ecs::EventWriter<TextInputEvent> text_events,
+                                         Ecs::EventWriter<TextEditingEvent> text_editing_events, Ecs::EventWriter<MouseMoveEvent> mouse_move_events,
+                                         Ecs::EventWriter<MouseButtonEvent> mouse_button_events, Ecs::EventWriter<MouseWheelEvent> mouse_wheel_events,
+                                         Ecs::EventWriter<TouchEvent> touch_events, Ecs::EventWriter<PenEvent> pen_events,
+                                         Ecs::EventWriter<WindowStateEvent> window_state_events) noexcept {
+                PlatformEventSinks sinks{window_events, keyboard_events, text_events, text_editing_events, mouse_move_events,
+                                         mouse_button_events, mouse_wheel_events, touch_events, pen_events, window_state_events};
+                const vector<WindowEvent> pending = inbox->drain();
+                for (const WindowEvent &queued : pending) fanout->route(queued, sinks);
+            });
+        }
+
+        void register_input_state_system(Ecs::Schedule &schedule) {
+            schedule.add_system([](Ecs::WriteResource<InputState> input, Ecs::EventReader<KeyboardEvent> keyboard, Ecs::EventReader<TextInputEvent> text,
+                                   Ecs::EventReader<TextEditingEvent> text_editing, Ecs::EventReader<MouseMoveEvent> mouse_move,
+                                   Ecs::EventReader<MouseButtonEvent> mouse_button, Ecs::EventReader<MouseWheelEvent> mouse_wheel,
+                                   Ecs::EventReader<TouchEvent> touch, Ecs::EventReader<PenEvent> pen,
+                                   Ecs::EventReader<WindowStateEvent> window_state) noexcept {
+                apply_events_to_input_state(*input, keyboard, text, text_editing, mouse_move, mouse_button, mouse_wheel, touch, pen, window_state);
+            });
+        }
+
+    } // namespace
+
     /// Constructs a `Engine` in its default state.
     ///
     /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
@@ -210,17 +463,7 @@ namespace SFT::Engine {
         Core::install_file_accelerator();
         describe_engine_component_layouts(ecs_component_registry_);
         ecs_world_.bind_resource(platform_event_inbox_);
-        ecs_world_.bind_resource(window_events_);
-        ecs_world_.bind_resource(keyboard_events_);
-        ecs_world_.bind_resource(text_input_events_);
-        ecs_world_.bind_resource(text_editing_events_);
-        ecs_world_.bind_resource(mouse_move_events_);
-        ecs_world_.bind_resource(mouse_button_events_);
-        ecs_world_.bind_resource(mouse_wheel_events_);
-        ecs_world_.bind_resource(touch_events_);
-        ecs_world_.bind_resource(pen_events_);
-        ecs_world_.bind_resource(window_state_events_);
-        ecs_world_.bind_resource(animation_events_);
+        events_.bind(ecs_world_);
         ecs_world_.bind_resource(window_state_);
         ecs_world_.bind_resource(input_state_);
         ecs_world_.bind_resource(window_requests_);
@@ -231,259 +474,18 @@ namespace SFT::Engine {
         ecs_world_.bind_resource(time_scale_);
         ecs_world_.bind_resource(ui_image_cache_);
         ecs_world_.bind_resource(ui_svg_cache_);
-
-        // ECS -> renderer extraction is engine behavior, not something each game-logic layer has to
-        // remember to re-register (forgetting rendered no models or lights, silently).
         ecs_world_.bind_resource(render_frame_requests_);
         ecs_world_.bind_resource(light_frame_requests_);
-        render_extraction_schedule_.add_system(
-            [](Ecs::Entity entity,
-               const WorldTransform &transform,
-               const ModelRenderer &model_renderer,
-               Ecs::WriteResource<RenderFrameRequests> render) noexcept { render->submit(entity, transform, model_renderer); });
-        render_extraction_schedule_.add_system(
-            [](Ecs::Entity entity,
-               const WorldTransform &transform,
-               const LightGizmoRenderer &gizmo_renderer,
-               Ecs::WriteResource<RenderFrameRequests> render) noexcept { render->submit_gizmo(entity, transform, gizmo_renderer); });
-        render_extraction_schedule_.add_system(
-            [](Ecs::Entity entity,
-               const WorldTransform &transform,
-               const DirectionalLightRenderer &light,
-               Ecs::WriteResource<LightFrameRequests> lights) noexcept { lights->submit(entity, transform, light); });
-        render_extraction_schedule_.add_system(
-            [](Ecs::Entity entity,
-               const WorldTransform &transform,
-               const SpotLightRenderer &light,
-               Ecs::WriteResource<LightFrameRequests> lights) noexcept { lights->submit(entity, transform, light); });
-        render_extraction_schedule_.add_system(
-            [](Ecs::Entity entity,
-               const WorldTransform &transform,
-               const PointLightRenderer &light,
-               Ecs::WriteResource<LightFrameRequests> lights) noexcept { lights->submit(entity, transform, light); });
 
-        update_schedule_.add_system(
-            [this](Ecs::Entity, SkeletonAnimator &animator, Ecs::ReadResource<FrameTime> time) noexcept {
-                tick_skeleton_animator(assets_, animator, static_cast<f32>(time->delta_seconds()));
-            });
-
-        // Audio: pick the listener, keep emitters anchored to their entities (or the listener), then push the listener,
-        // collect finished voices and run acoustics. Registration order is the order they run in.
-        update_schedule_.add_system([](Ecs::WriteResource<AudioWorld> audio) noexcept { audio->begin_frame(); });
-        update_schedule_.add_system(
-            [](Ecs::Entity, const AudioListener &listener, const WorldTransform &transform,
-               Ecs::WriteResource<AudioWorld> audio) noexcept {
-                if (listener.enabled) {
-                    audio->offer_listener(listener.priority, transform.value);
-                }
-            });
-        update_schedule_.add_system(
-            [](Ecs::Entity entity, AudioSource &source, const WorldTransform &transform, Ecs::WriteResource<AudioWorld> audio,
-               Ecs::ReadResource<FrameTime> time) noexcept {
-                update_audio_source(*audio, entity, source, transform.value, static_cast<f32>(time->delta_seconds()));
-            });
-        update_schedule_.add_system([](Ecs::WriteResource<AudioWorld> audio, Ecs::ReadResource<FrameTime> time,
-                                       Ecs::EventWriter<AudioSourceEvent> events) noexcept {
-            audio->end_frame(static_cast<f32>(time->delta_seconds()));
-            for (AudioSourceEvent &event : audio->take_events()) {
-                events.send(std::move(event));
-            }
-        });
-
-        update_schedule_.add_system(
-            [this](Ecs::Entity entity, AnimationGraphPlayer &player, WorldTransform &transform,
-                   Ecs::ReadResource<FrameTime> time, Ecs::EventWriter<AnimationEvent> events) noexcept {
-                const Animation::RootMotionDelta root =
-                    tick_graph_player(assets_, player, static_cast<f32>(time->delta_seconds()));
-                if (player.apply_root_motion) {
-                    transform.value = transform.value * glm::translate(glm::mat4{1.0f}, root.translation) *
-                                      glm::mat4_cast(root.rotation);
-                }
-                for (const Animation::FiredEvent &fired : player.events) {
-                    events.send(AnimationEvent{.entity = entity, .name = fired.name.cpp_string(), .clip_time = fired.clip_time});
-                }
-            });
-
-        update_schedule_.add_system(
-            [](Ecs::Entity, HierarchyJoint &joint, WorldTransform &transform, Ecs::ReadResource<FrameTime> time) noexcept {
-                if (!joint.rig) {
-                    return;
-                }
-                joint.rig->evaluate(time->tick_index(), static_cast<f32>(time->delta_seconds()));
-                std::lock_guard lock{joint.rig->mutex};
-                if (joint.joint < joint.rig->model.size()) {
-                    transform.value = joint.rig->base * joint.rig->model[joint.joint];
-                }
-            });
-
-        window_events_.reserve(256);
-        mouse_move_events_.reserve(256);
-
-        // Which mouse buttons each window has seen go down. A press whose release can never arrive (focus lost, minimized, hidden, closed)
-        // is ended here, before any consumer reads the events, so InputState, UI trees and listeners all see one consistent release.
-        auto held_buttons = std::make_shared<std::unordered_map<WindowManager::WindowId, u32>>();
-        update_schedule_.add_system(
-            [held_buttons](Ecs::WriteResource<PlatformEventInbox> inbox,
-               Ecs::EventWriter<WindowEvent> window_events,
-               Ecs::EventWriter<KeyboardEvent> keyboard_events,
-               Ecs::EventWriter<TextInputEvent> text_events,
-               Ecs::EventWriter<TextEditingEvent> text_editing_events,
-               Ecs::EventWriter<MouseMoveEvent> mouse_move_events,
-               Ecs::EventWriter<MouseButtonEvent> mouse_button_events,
-               Ecs::EventWriter<MouseWheelEvent> mouse_wheel_events,
-               Ecs::EventWriter<TouchEvent> touch_events,
-               Ecs::EventWriter<PenEvent> pen_events,
-               Ecs::EventWriter<WindowStateEvent> window_state_events) noexcept {
-                const vector<WindowEvent> pending = inbox->drain();
-                for (const WindowEvent &queued : pending) {
-                    window_events.send(queued);
-                    const WindowManager::WindowEvent &event = queued.event;
-                    const auto button_bit = [](WindowManager::MouseButton button) {
-                        const u32 index = static_cast<u32>(button);
-                        return index < 32 ? (1U << index) : 0U;
-                    };
-                    if (event.kind == WindowManager::WindowEventKind::MouseButtonPressed) {
-                        (*held_buttons)[queued.window] |= button_bit(event.mouse_button.button_code);
-                    } else if (event.kind == WindowManager::WindowEventKind::MouseButtonReleased) {
-                        (*held_buttons)[queued.window] &= ~button_bit(event.mouse_button.button_code);
-                    } else if (event.kind == WindowManager::WindowEventKind::FocusLost ||
-                               event.kind == WindowManager::WindowEventKind::Minimized ||
-                               event.kind == WindowManager::WindowEventKind::Hidden ||
-                               event.kind == WindowManager::WindowEventKind::CloseRequested) {
-                        const auto held = held_buttons->find(queued.window);
-                        if (held != held_buttons->end() && held->second != 0) {
-                            for (u32 index = 1; index < 32; ++index) {
-                                if ((held->second & (1U << index)) == 0) continue;
-                                WindowManager::WindowMouseButtonEvent release{};
-                                release.button_code = static_cast<WindowManager::MouseButton>(index);
-                                release.x = event.mouse_button.x;
-                                release.y = event.mouse_button.y;
-                                mouse_button_events.send(MouseButtonEvent{.window = queued.window,
-                                                                          .mouse = release,
-                                                                          .action = ButtonAction::Released,
-                                                                          .timestamp_ns = event.timestamp_ns,
-                                                                          .synthetic = true,
-                                                                          .cancelled = true});
-                            }
-                            held->second = 0;
-                        }
-                    }
-                    switch (event.kind) {
-                        case WindowManager::WindowEventKind::KeyPressed:
-                        case WindowManager::WindowEventKind::KeyReleased:
-                            keyboard_events.send(KeyboardEvent{
-                                .window = queued.window,
-                                .key = event.keyboard.key,
-                                .scancode = event.keyboard.scancode,
-                                .modifiers = event.keyboard.modifiers,
-                                .key_code = event.keyboard.key_code,
-                                .action = event.kind == WindowManager::WindowEventKind::KeyPressed
-                                              ? ButtonAction::Pressed
-                                              : ButtonAction::Released,
-                                .repeat = event.keyboard.repeat,
-                                .timestamp_ns = event.timestamp_ns,
-                                .source = event.source,
-                            });
-                            break;
-                        case WindowManager::WindowEventKind::TextInput:
-                            text_events.send(TextInputEvent{.window = queued.window, .text = event.text, .timestamp_ns = event.timestamp_ns, .source = event.source});
-                            break;
-                        case WindowManager::WindowEventKind::TextEditing:
-                            text_editing_events.send(TextEditingEvent{.window = queued.window, .text = event.editing, .timestamp_ns = event.timestamp_ns});
-                            break;
-                        case WindowManager::WindowEventKind::MouseMoved:
-                            mouse_move_events.send(MouseMoveEvent{.window = queued.window, .mouse = event.mouse_move, .timestamp_ns = event.timestamp_ns, .source = event.source});
-                            break;
-                        case WindowManager::WindowEventKind::MouseButtonPressed:
-                        case WindowManager::WindowEventKind::MouseButtonReleased:
-                            mouse_button_events.send(MouseButtonEvent{
-                                .window = queued.window,
-                                .mouse = event.mouse_button,
-                                .action = event.kind == WindowManager::WindowEventKind::MouseButtonPressed
-                                              ? ButtonAction::Pressed
-                                              : ButtonAction::Released,
-                                .timestamp_ns = event.timestamp_ns,
-                                .source = event.source,
-                            });
-                            break;
-                        case WindowManager::WindowEventKind::MouseWheel:
-                            mouse_wheel_events.send(MouseWheelEvent{.window = queued.window, .wheel = event.mouse_wheel, .timestamp_ns = event.timestamp_ns, .source = event.source});
-                            break;
-                        case WindowManager::WindowEventKind::TouchDown:
-                        case WindowManager::WindowEventKind::TouchUp:
-                        case WindowManager::WindowEventKind::TouchMotion:
-                        case WindowManager::WindowEventKind::TouchCanceled:
-                            touch_events.send(TouchEvent{.window = queued.window, .kind = event.kind, .touch = event.touch, .timestamp_ns = event.timestamp_ns});
-                            break;
-                        case WindowManager::WindowEventKind::PenProximityIn:
-                        case WindowManager::WindowEventKind::PenProximityOut:
-                        case WindowManager::WindowEventKind::PenDown:
-                        case WindowManager::WindowEventKind::PenUp:
-                        case WindowManager::WindowEventKind::PenMotion:
-                        case WindowManager::WindowEventKind::PenButtonDown:
-                        case WindowManager::WindowEventKind::PenButtonUp:
-                        case WindowManager::WindowEventKind::PenAxis:
-                            pen_events.send(PenEvent{.window = queued.window, .kind = event.kind, .pen = event.pen, .timestamp_ns = event.timestamp_ns});
-                            break;
-                        default:
-                            window_state_events.send(WindowStateEvent{
-                                .window = queued.window,
-                                .kind = event.kind,
-                                .position = event.position,
-                                .resize = event.resize,
-                                .timestamp_ns = event.timestamp_ns,
-                            });
-                            break;
-                    }
-                }
-            });
-
-
-        update_schedule_.add_system(
-            [](Ecs::WriteResource<InputState> input,
-               Ecs::EventReader<KeyboardEvent> keyboard,
-               Ecs::EventReader<TextInputEvent> text,
-               Ecs::EventReader<TextEditingEvent> text_editing,
-               Ecs::EventReader<MouseMoveEvent> mouse_move,
-               Ecs::EventReader<MouseButtonEvent> mouse_button,
-               Ecs::EventReader<MouseWheelEvent> mouse_wheel,
-               Ecs::EventReader<TouchEvent> touch,
-               Ecs::EventReader<PenEvent> pen,
-               Ecs::EventReader<WindowStateEvent> window_state) noexcept {
-                input->begin_tick();
-                for (const WindowStateEvent &event : window_state.read()) {
-                    // Keys held when the window loses focus never report their release; do not leave them down.
-                    if (event.kind == WindowManager::WindowEventKind::FocusLost) {
-                        input->release_held_keys();
-                    }
-                }
-                for (const TouchEvent &event : touch.read()) {
-                    input->apply(event);
-                }
-                input->update_gestures();
-                for (const PenEvent &event : pen.read()) {
-                    input->apply(event);
-                }
-                input->poll_gamepads();
-                for (const KeyboardEvent &event : keyboard.read()) {
-                    input->apply(event);
-                }
-                for (const TextInputEvent &event : text.read()) {
-                    input->apply(event);
-                }
-                for (const TextEditingEvent &event : text_editing.read()) {
-                    input->apply(event);
-                }
-                for (const MouseMoveEvent &event : mouse_move.read()) {
-                    input->apply(event);
-                }
-                for (const MouseButtonEvent &event : mouse_button.read()) {
-                    input->apply(event);
-                }
-                for (const MouseWheelEvent &event : mouse_wheel.read()) {
-                    input->apply(event);
-                }
-            });
+        register_render_extraction(render_extraction_schedule_);
+        // Registration order is the order the systems run in: skeletons, then audio, then graph players and joints.
+        register_skeleton_animator(update_schedule_, assets_);
+        register_audio_systems(update_schedule_);
+        register_graph_animation(update_schedule_, assets_);
+        events_.window.reserve(256);
+        events_.mouse_move.reserve(256);
+        register_platform_event_fanout(update_schedule_);
+        register_input_state_system(update_schedule_);
 
         // UI trees: window input is routed to them by a system (registered here, after the systems that write the window events it
         // reads); a device switch drops their GPU renderers while the old device is still alive (layout contexts survive, renderers
@@ -493,9 +495,7 @@ namespace SFT::Engine {
         input_events_.attach(*this);
         (void)add_device_observer([this](const DeviceChangeEvent &event) {
             if (event.kind == DeviceChangeKind::Switching) {
-                if (RHI::RhiDevice *device = rhi_device()) {
-                    ui_trees_.release_gpu(*device);
-                }
+                if (RHI::RhiDevice *device = rhi_device()) ui_trees_.release_gpu(*device);
             }
         });
     }
@@ -1139,104 +1139,44 @@ namespace SFT::Engine {
         return render_impl(*held, held);
     }
 
-    Core::RendererResult Engine::render_impl(const PreparedRenderFrame &frame, const std::shared_ptr<const PreparedRenderFrame> &queue_holder) {
-        optional<RenderGraph> normalized_graph;
-        if (RenderGraphResult validation = frame.render_graph.validate(); !validation) {
-            Foundation::log_error("Prepared frame contains an invalid high-level render graph: {} Using its normalized safe form.",
-                                  validation.error().message);
-            normalized_graph.emplace(frame.render_graph.normalized());
-        }
-        const RenderGraph &executable_graph = normalized_graph ? *normalized_graph : frame.render_graph;
-        const RenderGraphDescription &graph = executable_graph.description();
-        const vector<RenderGraphPassHandle> presentation_path = executable_graph.presentation_path();
-        const auto path_contains = [&executable_graph, &presentation_path](RenderGraphPassKind kind) {
-            return std::ranges::any_of(presentation_path, [&executable_graph, kind](RenderGraphPassHandle handle) {
-                return handle.index < executable_graph.passes().size() &&
-                       executable_graph.passes()[handle.index].kind == kind;
-            });
-        };
-        const bool has_scene = path_contains(RenderGraphPassKind::DeferredScene);
-        const bool has_anti_aliasing = path_contains(RenderGraphPassKind::AntiAliasing);
-        const bool has_bloom = path_contains(RenderGraphPassKind::Bloom);
-        const bool has_tone_mapping = path_contains(RenderGraphPassKind::ToneMapping);
-        // False while a shadow debug view is selected; see the bloom/tone-mapping fields below.
-        const bool shadow_debug_view_off = graph.shadows.debug_view == ShadowDebugView::None;
+    namespace {
 
-        const auto logical = [](RenderGraphTextureHandle handle) {
-            return handle ? RendererApi::LogicalRenderGraphTexture{.index = handle.index}
-                          : RendererApi::LogicalRenderGraphTexture{};
-        };
-        enum class TextureDomain : u8 { Unknown,
-                                        BeforeBloom,
-                                        AfterBloom,
-                                        Display };
-        vector<TextureDomain> domains(executable_graph.textures().size(), TextureDomain::Unknown);
-        vector<bool> live_pass(executable_graph.passes().size(), false);
-        vector<bool> presentation_pass(executable_graph.passes().size(), false);
-        for (RenderGraphPassHandle handle : presentation_path) {
-            if (handle.index < presentation_pass.size()) {
-                presentation_pass[handle.index] = true;
-            }
-        }
-        for (RenderGraphPassHandle handle : executable_graph.execution_passes()) {
-            if (handle.index < live_pass.size()) {
-                live_pass[handle.index] = true;
-            }
+        /// Which part of the post-process chain a texture belongs to, so a custom pass knows the stage it runs in.
+        enum class TextureDomain : u8 { Unknown, BeforeBloom, AfterBloom, Display };
+
+        RendererApi::LogicalRenderGraphTexture logical_texture(RenderGraphTextureHandle handle) {
+            return handle ? RendererApi::LogicalRenderGraphTexture{.index = handle.index} : RendererApi::LogicalRenderGraphTexture{};
         }
 
-        RendererApi::CustomGraphProgram custom_graph{
-            .texture_count = static_cast<u32>(executable_graph.textures().size()),
-        };
-        for (const RenderGraphPassDescription &pass : executable_graph.passes()) {
-            const TextureDomain input_domain = pass.input && pass.input.index < domains.size()
-                                                   ? domains[pass.input.index]
-                                                   : TextureDomain::Unknown;
-            TextureDomain output_domain = input_domain;
-            switch (pass.kind) {
+        /// The domain a built-in pass writes into; passes that only forward their input keep its domain.
+        TextureDomain output_domain_of(RenderGraphPassKind kind, TextureDomain input_domain) noexcept {
+            switch (kind) {
                 case RenderGraphPassKind::DeferredScene:
-                case RenderGraphPassKind::AntiAliasing:
-                    output_domain = TextureDomain::BeforeBloom;
-                    break;
-                case RenderGraphPassKind::Bloom:
-                    output_domain = TextureDomain::AfterBloom;
-                    break;
-                case RenderGraphPassKind::ToneMapping:
-                    output_domain = TextureDomain::Display;
-                    break;
+                case RenderGraphPassKind::AntiAliasing: return TextureDomain::BeforeBloom;
+                case RenderGraphPassKind::Bloom: return TextureDomain::AfterBloom;
+                case RenderGraphPassKind::ToneMapping: return TextureDomain::Display;
                 case RenderGraphPassKind::FullscreenEffect:
                 case RenderGraphPassKind::ComputeEffect:
                 case RenderGraphPassKind::Copy:
-                case RenderGraphPassKind::Present:
-                    break;
+                case RenderGraphPassKind::Present: break;
             }
-            if (pass.output && pass.output.index < domains.size()) {
-                domains[pass.output.index] = output_domain;
-            }
+            return input_domain;
+        }
 
-            if (pass.handle.index < presentation_pass.size() && presentation_pass[pass.handle.index]) {
-                if (pass.kind == RenderGraphPassKind::DeferredScene) {
-                    custom_graph.deferred_scene_output = logical(pass.output);
-                } else if (pass.kind == RenderGraphPassKind::AntiAliasing) {
-                    custom_graph.anti_aliasing_output = logical(pass.output);
-                } else if (pass.kind == RenderGraphPassKind::Bloom) {
-                    custom_graph.bloom_output = logical(pass.output);
-                }
-            }
+        RendererApi::PostProcessStage stage_for_domain(TextureDomain input_domain) noexcept {
+            return input_domain == TextureDomain::Display      ? RendererApi::PostProcessStage::AfterToneMap
+                   : input_domain == TextureDomain::AfterBloom ? RendererApi::PostProcessStage::AfterBloomBeforeToneMap
+                                                               : RendererApi::PostProcessStage::BeforeBloom;
+        }
 
-            if (pass.handle.index >= live_pass.size() || !live_pass[pass.handle.index]) {
-                continue;
-            }
-            const RendererApi::PostProcessStage stage = input_domain == TextureDomain::Display
-                                                            ? RendererApi::PostProcessStage::AfterToneMap
-                                                            : input_domain == TextureDomain::AfterBloom
-                                                                  ? RendererApi::PostProcessStage::AfterBloomBeforeToneMap
-                                                                  : RendererApi::PostProcessStage::BeforeBloom;
+        /// The renderer-side form of a user-authored pass (raster effect, compute effect, copy); nullopt for the built-in passes.
+        std::optional<RendererApi::CustomGraphPass> custom_pass_for(const RenderGraphPassDescription &pass, RendererApi::PostProcessStage stage) {
             if (pass.kind == RenderGraphPassKind::FullscreenEffect) {
-                custom_graph.passes.push_back(RendererApi::CustomGraphPass{
+                RendererApi::CustomGraphPass custom{
                     .kind = RendererApi::CustomGraphPassKind::RasterEffect,
                     .stage = stage,
-                    .input = logical(pass.input),
-                    .output = logical(pass.output),
+                    .input = logical_texture(pass.input),
+                    .output = logical_texture(pass.output),
                     .raster = RendererApi::CustomPostProcessEffect{
                         .shader_path = pass.fullscreen_effect.shader_path.string(),
                         .module_name = pass.fullscreen_effect.module_name,
@@ -1247,16 +1187,16 @@ namespace SFT::Engine {
                         .extra_input_count = static_cast<u32>(pass.fullscreen_effect.extra_inputs.size()),
                     },
                     .label = pass.label,
-                });
-                for (RenderGraphTextureHandle extra : pass.fullscreen_effect.extra_inputs) {
-                    custom_graph.passes.back().extra_inputs.push_back(logical(extra));
-                }
-            } else if (pass.kind == RenderGraphPassKind::ComputeEffect) {
-                custom_graph.passes.push_back(RendererApi::CustomGraphPass{
+                };
+                for (RenderGraphTextureHandle extra : pass.fullscreen_effect.extra_inputs) custom.extra_inputs.push_back(logical_texture(extra));
+                return custom;
+            }
+            if (pass.kind == RenderGraphPassKind::ComputeEffect) {
+                return RendererApi::CustomGraphPass{
                     .kind = RendererApi::CustomGraphPassKind::ComputeEffect,
                     .stage = stage,
-                    .input = logical(pass.input),
-                    .output = logical(pass.output),
+                    .input = logical_texture(pass.input),
+                    .output = logical_texture(pass.output),
                     .compute = RendererApi::CustomComputeEffect{
                         .shader_path = pass.compute_effect.shader_path.string(),
                         .module_name = pass.compute_effect.module_name,
@@ -1265,33 +1205,126 @@ namespace SFT::Engine {
                         .label = pass.compute_effect.label,
                     },
                     .label = pass.label,
-                });
-            } else if (pass.kind == RenderGraphPassKind::Copy) {
-                custom_graph.passes.push_back(RendererApi::CustomGraphPass{
+                };
+            }
+            if (pass.kind == RenderGraphPassKind::Copy) {
+                return RendererApi::CustomGraphPass{
                     .kind = RendererApi::CustomGraphPassKind::Copy,
                     .stage = stage,
-                    .input = logical(pass.input),
-                    .output = logical(pass.output),
+                    .input = logical_texture(pass.input),
+                    .output = logical_texture(pass.output),
                     .label = pass.copy.label,
-                });
+                };
             }
+            return std::nullopt;
         }
-        for (RenderGraphTextureHandle output : executable_graph.outputs()) {
-            custom_graph.outputs.push_back(logical(output));
+
+        /// Marks, for each handle, whether it appears in `handles` (handles past `count` are ignored).
+        vector<bool> mark_passes(std::span<const RenderGraphPassHandle> handles, usize count) {
+            vector<bool> marks(count, false);
+            for (RenderGraphPassHandle handle : handles) {
+                if (handle.index < marks.size()) marks[handle.index] = true;
+            }
+            return marks;
         }
-        for (RenderGraphPassHandle handle : presentation_path) {
-            const RenderGraphPassDescription &pass = executable_graph.passes()[handle.index];
-            if (pass.kind == RenderGraphPassKind::Bloom) {
-                custom_graph.before_bloom_presentation_output = logical(pass.input);
-            } else if (pass.kind == RenderGraphPassKind::ToneMapping) {
-                if (!custom_graph.before_bloom_presentation_output) {
-                    custom_graph.before_bloom_presentation_output = logical(pass.input);
+
+        /// Where the frame's presentation chain splits (before bloom, after bloom, after tone mapping), as the renderer reads it.
+        void record_presentation_outputs(RendererApi::CustomGraphProgram &program, const RenderGraph &graph, const vector<RenderGraphPassHandle> &presentation_path) {
+            for (RenderGraphPassHandle handle : presentation_path) {
+                const RenderGraphPassDescription &pass = graph.passes()[handle.index];
+                if (pass.kind == RenderGraphPassKind::Bloom) {
+                    program.before_bloom_presentation_output = logical_texture(pass.input);
+                } else if (pass.kind == RenderGraphPassKind::ToneMapping) {
+                    if (!program.before_bloom_presentation_output) program.before_bloom_presentation_output = logical_texture(pass.input);
+                    program.after_bloom_presentation_output = logical_texture(pass.input);
                 }
-                custom_graph.after_bloom_presentation_output = logical(pass.input);
             }
         }
 
-        vector<RendererApi::CustomPostProcessEffect> custom_effects;
+        /// Lowers the user-visible render graph to the program the renderer executes: which texture each built-in pass writes, and the
+        /// user-authored passes that are live, each tagged with the post-process stage its input sits in.
+        RendererApi::CustomGraphProgram build_custom_graph(const RenderGraph &graph, const vector<RenderGraphPassHandle> &presentation_path) {
+            RendererApi::CustomGraphProgram program{.texture_count = static_cast<u32>(graph.textures().size())};
+            vector<TextureDomain> domains(graph.textures().size(), TextureDomain::Unknown);
+            const vector<bool> presentation_pass = mark_passes(presentation_path, graph.passes().size());
+            const vector<bool> live_pass = mark_passes(graph.execution_passes(), graph.passes().size());
+            for (const RenderGraphPassDescription &pass : graph.passes()) {
+                const TextureDomain input_domain = pass.input && pass.input.index < domains.size() ? domains[pass.input.index] : TextureDomain::Unknown;
+                if (pass.output && pass.output.index < domains.size()) domains[pass.output.index] = output_domain_of(pass.kind, input_domain);
+
+                if (pass.handle.index < presentation_pass.size() && presentation_pass[pass.handle.index]) {
+                    if (pass.kind == RenderGraphPassKind::DeferredScene) program.deferred_scene_output = logical_texture(pass.output);
+                    else if (pass.kind == RenderGraphPassKind::AntiAliasing) program.anti_aliasing_output = logical_texture(pass.output);
+                    else if (pass.kind == RenderGraphPassKind::Bloom) program.bloom_output = logical_texture(pass.output);
+                }
+                if (pass.handle.index >= live_pass.size() || !live_pass[pass.handle.index]) continue;
+                if (auto custom = custom_pass_for(pass, stage_for_domain(input_domain))) program.passes.push_back(std::move(*custom));
+            }
+            for (RenderGraphTextureHandle output : graph.outputs()) program.outputs.push_back(logical_texture(output));
+            record_presentation_outputs(program, graph, presentation_path);
+            return program;
+        }
+
+        /// Which built-in stages sit on the presentation path of the graph being rendered.
+        struct PresentationFeatures {
+            bool scene = false;
+            bool anti_aliasing = false;
+            bool bloom = false;
+            bool tone_mapping = false;
+        };
+
+        PresentationFeatures presentation_features(const RenderGraph &graph, const vector<RenderGraphPassHandle> &presentation_path) {
+            const auto path_contains = [&graph, &presentation_path](RenderGraphPassKind kind) {
+                return std::ranges::any_of(presentation_path, [&graph, kind](RenderGraphPassHandle handle) {
+                    return handle.index < graph.passes().size() && graph.passes()[handle.index].kind == kind;
+                });
+            };
+            return {path_contains(RenderGraphPassKind::DeferredScene), path_contains(RenderGraphPassKind::AntiAliasing),
+                    path_contains(RenderGraphPassKind::Bloom), path_contains(RenderGraphPassKind::ToneMapping)};
+        }
+
+        /// The renderer takes the caller's settings as they are (one shared type), adjusted for this frame: features whose pass is not on the
+        /// presentation path are switched off, and a shadow debug view bypasses bloom and tone mapping so its raw diagnostic values stay
+        /// readable as numbers.
+        void adjust_frame_settings(RenderSettings::FrameSettings &adjusted, const RenderGraphDescription &graph, const PresentationFeatures &on_path,
+                                   bool raytracing_supported) {
+            // False while a shadow debug view is selected.
+            const bool shadow_debug_view_off = graph.shadows.debug_view == ShadowDebugView::None;
+            adjusted.restir_gi.enabled = on_path.scene && graph.restir_gi.enabled && raytracing_supported;
+            adjusted.motion_blur.enabled = on_path.scene && graph.motion_blur.enabled;
+            adjusted.temporal_upscaler.enabled = on_path.scene && graph.temporal_upscaler.enabled;
+            adjusted.screen_space_gi.enabled = on_path.scene && graph.screen_space_gi.enabled;
+            adjusted.volumetric_fog.enabled = on_path.scene && graph.volumetric_fog.enabled;
+            adjusted.depth_of_field.enabled = on_path.scene && graph.depth_of_field.enabled;
+            adjusted.color_grade.enabled = on_path.scene && graph.color_grade.enabled && shadow_debug_view_off;
+            adjusted.shadows.enabled = on_path.scene && graph.shadows.enabled;
+            adjusted.ambient_occlusion.enabled = on_path.scene && graph.ambient_occlusion.enabled;
+            adjusted.bloom.enabled = on_path.bloom && graph.bloom.enabled && shadow_debug_view_off;
+            adjusted.tone_mapping.enabled = on_path.tone_mapping && graph.tone_mapping.enabled && shadow_debug_view_off;
+            if (!graph.scene.use_background_color) {
+                adjusted.scene.background_color[0] = 0.0f;
+                adjusted.scene.background_color[1] = 0.0f;
+                adjusted.scene.background_color[2] = 0.0f;
+                adjusted.scene.background_color[3] = 1.0f;
+            }
+            if (!on_path.anti_aliasing) {
+                adjusted.anti_aliasing.msaa_samples = 1u;
+                adjusted.anti_aliasing.post_process = PostProcessAntiAliasing::None;
+            }
+        }
+    } // namespace
+
+    Core::RendererResult Engine::render_impl(const PreparedRenderFrame &frame, const std::shared_ptr<const PreparedRenderFrame> &queue_holder) {
+        optional<RenderGraph> normalized_graph;
+        if (RenderGraphResult validation = frame.render_graph.validate(); !validation) {
+            Foundation::log_error("Prepared frame contains an invalid high-level render graph: {} Using its normalized safe form.",
+                                  validation.error().message);
+            normalized_graph.emplace(frame.render_graph.normalized());
+        }
+        const RenderGraph &executable_graph = normalized_graph ? *normalized_graph : frame.render_graph;
+        const RenderGraphDescription &graph = executable_graph.description();
+        const vector<RenderGraphPassHandle> presentation_path = executable_graph.presentation_path();
+        const PresentationFeatures on_path = presentation_features(executable_graph, presentation_path);
 
         RendererApi::RenderFrameDesc desc{};
         desc.surface = frame.surface;
@@ -1302,13 +1335,9 @@ namespace SFT::Engine {
         desc.view.camera = frame.camera;
         desc.view.lighting = frame.lighting;
         desc.view.deferred_formats = frame.deferred_formats;
-        // The renderer takes the caller's settings as they are (one shared type), adjusted for this frame: features whose
-        // pass is not on the presentation path are switched off, and a shadow debug view bypasses bloom and tone mapping so
-        // its raw diagnostic values stay readable as numbers.
         RendererApi::RenderGraphSettings &render_graph = desc.view.render_graph;
         render_graph.frame = graph;
-        RenderSettings::FrameSettings &adjusted = render_graph.frame;
-        render_graph.render_scene = has_scene && graph.scene.enabled;
+        render_graph.render_scene = on_path.scene && graph.scene.enabled;
         render_graph.spectral_path_tracing = RendererApi::SpectralPathTracingSettings{
             .mode = lower_scene_integrator(graph.scene.integrator),
             .samples_per_pixel = graph.scene.path_samples_per_pixel,
@@ -1319,29 +1348,8 @@ namespace SFT::Engine {
             .wavelength_min_nm = graph.scene.wavelength_min_nm,
             .wavelength_max_nm = graph.scene.wavelength_max_nm,
         };
-        adjusted.restir_gi.enabled = has_scene && graph.restir_gi.enabled && capabilities().raytracing;
-        adjusted.motion_blur.enabled = has_scene && graph.motion_blur.enabled;
-        adjusted.temporal_upscaler.enabled = has_scene && graph.temporal_upscaler.enabled;
-        adjusted.screen_space_gi.enabled = has_scene && graph.screen_space_gi.enabled;
-        adjusted.volumetric_fog.enabled = has_scene && graph.volumetric_fog.enabled;
-        adjusted.depth_of_field.enabled = has_scene && graph.depth_of_field.enabled;
-        adjusted.color_grade.enabled = has_scene && graph.color_grade.enabled && shadow_debug_view_off;
-        adjusted.shadows.enabled = has_scene && graph.shadows.enabled;
-        adjusted.ambient_occlusion.enabled = has_scene && graph.ambient_occlusion.enabled;
-        adjusted.bloom.enabled = has_bloom && graph.bloom.enabled && shadow_debug_view_off;
-        adjusted.tone_mapping.enabled = has_tone_mapping && graph.tone_mapping.enabled && shadow_debug_view_off;
-        if (!graph.scene.use_background_color) {
-            adjusted.scene.background_color[0] = 0.0f;
-            adjusted.scene.background_color[1] = 0.0f;
-            adjusted.scene.background_color[2] = 0.0f;
-            adjusted.scene.background_color[3] = 1.0f;
-        }
-        if (!has_anti_aliasing) {
-            adjusted.anti_aliasing.msaa_samples = 1u;
-            adjusted.anti_aliasing.post_process = PostProcessAntiAliasing::None;
-        }
-        render_graph.custom_post_processes = std::move(custom_effects);
-        render_graph.custom_graph = std::move(custom_graph);
+        adjust_frame_settings(render_graph.frame, graph, on_path, static_cast<bool>(capabilities().raytracing));
+        render_graph.custom_graph = build_custom_graph(executable_graph, presentation_path);
         render_graph.overlay_passes = frame.overlay_passes;
         if (render_graph.render_scene) {
             // Last, so it neither decides the HDR reference white (the first overlay does) nor hides under an app's own UI.
@@ -1352,16 +1360,16 @@ namespace SFT::Engine {
         }
         desc.view.visibility_mask = frame.visibility_mask;
         if (frame.renderables) {
-            desc.view.renderables = span<const RendererApi::SceneRenderable>{
-                frame.renderables->data(),
-                frame.renderables->size()};
+            desc.view.renderables = span<const RendererApi::SceneRenderable>{frame.renderables->data(), frame.renderables->size()};
         }
         if (frame.gizmo_renderables) {
-            desc.view.gizmo_renderables = span<const RendererApi::SceneRenderable>{
-                frame.gizmo_renderables->data(),
-                frame.gizmo_renderables->size()};
+            desc.view.gizmo_renderables = span<const RendererApi::SceneRenderable>{frame.gizmo_renderables->data(), frame.gizmo_renderables->size()};
         }
         desc.view.debug_label = frame.debug_label;
+        return submit_frame(desc, queue_holder);
+    }
+
+    Core::RendererResult Engine::submit_frame(const RendererApi::RenderFrameDesc &desc, const std::shared_ptr<const PreparedRenderFrame> &queue_holder) {
         if (queue_holder) {
             if (!desc.offscreen_target.value) {
                 return Core::graphics_backend_error(Core::GraphicsBackendErrorCode::OperationFailed, "only a frame presenting into an offscreen target can be queued");
@@ -1396,7 +1404,7 @@ namespace SFT::Engine {
                 ++health->frames_rendered;
                 health->consecutive_failures = 0;
             } else {
-                const bool new_reason = health->last_error != result.error().message;
+                const bool new_reason = health->last_error != result.error().message.cpp_string();
                 ++health->frames_failed;
                 ++health->consecutive_failures;
                 health->last_error = result.error().message;

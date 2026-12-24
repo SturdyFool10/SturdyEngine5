@@ -43,7 +43,7 @@ namespace SFT::RHI {
 
     struct RhiError {
         RhiErrorCode code = RhiErrorCode::OperationFailed;
-        string message;
+        UString message;
     };
 
 
@@ -59,6 +59,6 @@ namespace SFT::RHI {
     ///
     /// @return Returns the value alternative on success; the error alternative describes why the operation failed.
     /// @note Normal failures are returned through the type-specific error/status state; invalid input/state and underlying backend or resource failures are reported there when detected.
-    [[nodiscard]] unexpected<RhiError> rhi_error(RhiErrorCode code, string message);
+    [[nodiscard]] unexpected<RhiError> rhi_error(RhiErrorCode code, UString message);
 
 } // namespace SFT::RHI

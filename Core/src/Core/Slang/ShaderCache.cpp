@@ -620,10 +620,10 @@ namespace SFT::Core::Slang {
             write_vector<ShaderEntryPointReflection>(w, reflection.entry_points, write_entry_point);
             write_vector<ShaderDescriptorSetReflection>(w, reflection.descriptor_sets, write_descriptor_set);
             w.write(static_cast<u32>(reflection.hashed_strings.size()));
-            for (const string &hashed_string : reflection.hashed_strings) {
-                w.write_string(hashed_string);
+            for (const UString &hashed_string : reflection.hashed_strings) {
+                w.write_string(hashed_string.cpp_string());
             }
-            w.write_string(reflection.json);
+            w.write_string(reflection.json.cpp_string());
             w.write(reflection.global_constant_buffer_binding);
             w.write(reflection.global_constant_buffer_size);
             w.write(reflection.bindless_space_index);
@@ -649,9 +649,9 @@ namespace SFT::Core::Slang {
             }
             reflection.hashed_strings.reserve(hashed_string_count);
             for (u32 i = 0; i < hashed_string_count && r.ok(); ++i) {
-                reflection.hashed_strings.push_back(r.read_string());
+                reflection.hashed_strings.emplace_back(r.read_string());
             }
-            reflection.json = r.read_string();
+            reflection.json = UString{r.read_string()};
             reflection.global_constant_buffer_binding = r.read<u32>();
             reflection.global_constant_buffer_size = r.read<u64>();
             reflection.bindless_space_index = r.read<i32>();

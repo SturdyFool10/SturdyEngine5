@@ -984,7 +984,7 @@ namespace SFT::Engine {
                 .summary = "game or application logic failed to initialize",
                 .context = "Engine::Application::initialize",
                 .cause_code = "engine.game_logic.failure",
-                .cause = consumer_initialized.error().message.cpp_string(),
+                .cause = consumer_initialized.error().message,
                 .details = {},
                 .help = "resolve the reported content, resource, or system setup failure and restart",
             });

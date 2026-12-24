@@ -33,7 +33,7 @@ namespace SFT::Renderer {
         ///
         /// @return Returns the value produced by the operation.
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
-        [[nodiscard]] Core::GraphicsBackendError custom_effect_error(string message) {
+        [[nodiscard]] Core::GraphicsBackendError custom_effect_error(UString message) {
             return Core::GraphicsBackendError{Core::GraphicsBackendErrorCode::OperationFailed, std::move(message)};
         }
     } // namespace
@@ -116,15 +116,7 @@ namespace SFT::Renderer {
         resource.shader = *shader;
 
         auto create_module = [&](string_view entry, const char *label) -> Core::RendererExpected<RHI::ShaderModuleHandle> {
-            auto code = resource.shader.entry_point_code(entry, shader_target->slang_target.format);
-            if (!code) return unexpected(custom_effect_error("generate custom post-process bytecode failed: " + code.error().message));
-            auto module = device->create_shader_module(RHI::ShaderModuleDesc{
-                .language = shader_target->module_language,
-                .code = span<const std::byte>{code->bytes.data(), code->bytes.size()},
-                .label = label,
-            });
-            if (!module) return unexpected(graphics_error_from_rhi(module.error(), label));
-            return *module;
+            return create_entry_point_module(*device, resource.shader, *shader_target, entry, label);
         };
         auto vertex = create_module("vertexMain", "custom post-process vertex module");
         if (!vertex) return unexpected(vertex.error());

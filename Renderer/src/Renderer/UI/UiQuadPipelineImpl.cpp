@@ -55,21 +55,8 @@ namespace SFT::UI {
     namespace {
         namespace slang = Core::Slang;
 
-        /// Binds group layout index for set for subsequent operations.
-        ///
-        /// @param sets `sets` value used by the operation.
-        /// @param set `set` value used by the operation.
-        ///
-        /// @return Returns the value produced by the operation.
-        /// @note This function does not throw exceptions.
-        [[nodiscard]] usize bind_group_layout_index_for_set(span<const u32> sets, u32 set) noexcept {
-            for (usize i = 0; i < sets.size(); ++i) {
-                if (sets[i] == set) {
-                    return i;
-                }
-            }
-            return sets.size();
-        }
+        using Renderer::bind_group_layout_index_for_set;
+        using Renderer::same_rect;
 
         /// Performs the same instance operation for `UI` using the supplied arguments.
         ///
@@ -80,17 +67,6 @@ namespace SFT::UI {
         /// @note This function does not throw exceptions.
         [[nodiscard]] bool same_instance(const UiQuadInstanceGpu &lhs, const UiQuadInstanceGpu &rhs) noexcept {
             return std::memcmp(&lhs, &rhs, sizeof(UiQuadInstanceGpu)) == 0;
-        }
-
-        /// Performs the same rect operation for `UI` using the supplied arguments.
-        ///
-        /// @param lhs Left-hand operand.
-        /// @param rhs Right-hand operand.
-        ///
-        /// @return Returns the boolean result of the operation.
-        /// @note This function does not throw exceptions.
-        [[nodiscard]] bool same_rect(const RHI::Rect2D &lhs, const RHI::Rect2D &rhs) noexcept {
-            return lhs.x == rhs.x && lhs.y == rhs.y && lhs.width == rhs.width && lhs.height == rhs.height;
         }
 
 
@@ -106,7 +82,7 @@ namespace SFT::UI {
         ///
         /// @return Returns the value produced by the operation.
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
-        [[nodiscard]] Core::GraphicsBackendError ui_quad_error(string message) {
+        [[nodiscard]] Core::GraphicsBackendError ui_quad_error(UString message) {
             return Core::GraphicsBackendError{Core::GraphicsBackendErrorCode::OperationFailed, std::move(message)};
         }
 
@@ -187,33 +163,16 @@ namespace SFT::UI {
         pipeline.bindless_ = bindless_capacity != 0;
         pipeline.bindless_capacity_ = bindless_capacity;
 
-        auto vertex_code = shader->entry_point_code("vertexMain", shader_target->slang_target.format);
-        if (!vertex_code) {
-            return unexpected(ui_quad_error("generate ui_quad vertex bytecode failed: " + vertex_code.error().message));
-        }
-        auto vertex_module = device.create_shader_module(RHI::ShaderModuleDesc{
-            .language = shader_target->module_language,
-            .code = span<const std::byte>{vertex_code->bytes.data(), vertex_code->bytes.size()},
-            .label = "ui quad vertex module",
-        });
+        auto vertex_module = Renderer::create_entry_point_module(device, *shader, *shader_target, "vertexMain", "ui quad vertex module");
         if (!vertex_module) {
-            return unexpected(Renderer::graphics_error_from_rhi(vertex_module.error(), "create ui quad vertex module"));
+            return unexpected(vertex_module.error());
         }
         pipeline.vertex_module_ = *vertex_module;
 
-        auto fragment_code = shader->entry_point_code("fragmentMain", shader_target->slang_target.format);
-        if (!fragment_code) {
-            pipeline.destroy(device);
-            return unexpected(ui_quad_error("generate ui_quad fragment bytecode failed: " + fragment_code.error().message));
-        }
-        auto fragment_module = device.create_shader_module(RHI::ShaderModuleDesc{
-            .language = shader_target->module_language,
-            .code = span<const std::byte>{fragment_code->bytes.data(), fragment_code->bytes.size()},
-            .label = "ui quad fragment module",
-        });
+        auto fragment_module = Renderer::create_entry_point_module(device, *shader, *shader_target, "fragmentMain", "ui quad fragment module");
         if (!fragment_module) {
             pipeline.destroy(device);
-            return unexpected(Renderer::graphics_error_from_rhi(fragment_module.error(), "create ui quad fragment module"));
+            return unexpected(fragment_module.error());
         }
         pipeline.fragment_module_ = *fragment_module;
 

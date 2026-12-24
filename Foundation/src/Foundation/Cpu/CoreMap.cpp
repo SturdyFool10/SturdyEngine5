@@ -82,8 +82,12 @@ namespace SFT::Foundation::Cpu {
         /// @param value Value consumed by the operation.
         ///
         /// @note This function does not throw exceptions.
-        void set_bit(std::vector<bool> &extensions, Extension extension, bool value) noexcept {
-            extensions[static_cast<usize>(extension)] = value;
+        void set_bit(IsaSet &extensions, Extension extension, bool value) noexcept {
+            if (value) {
+                extensions.add(extension);
+            } else {
+                extensions.remove(extension);
+            }
         }
 
         /// Reads x2apic ID from the associated source.
@@ -161,7 +165,7 @@ namespace SFT::Foundation::Cpu {
         /// @param ext `ext` value used by the operation.
         ///
         /// @note This function does not throw exceptions.
-        void decode_extensions(std::vector<bool> &ext) noexcept {
+        void decode_extensions(IsaSet &ext) noexcept {
             unsigned int eax = 0, ebx = 0, ecx = 0, edx = 0;
             read_leaf(0, 0, eax, ebx, ecx, edx);
             const unsigned int max_leaf = eax;
@@ -405,7 +409,6 @@ namespace SFT::Foundation::Cpu {
         /// @note This function does not throw exceptions.
         [[nodiscard]] CoreCapabilities detect_current_core() noexcept {
             CoreCapabilities caps{};
-            caps.extensions.assign(static_cast<usize>(Extension::Count), false);
             decode_extensions(caps.extensions);
             caps.x2apic_id = read_x2apic_id();
             caps.type = read_core_type();
@@ -647,15 +650,14 @@ namespace SFT::Foundation::Cpu {
         /// @note This function does not throw exceptions.
         [[nodiscard]] CoreCapabilities uniform_capabilities() noexcept {
             CoreCapabilities caps{};
-            caps.extensions.assign(static_cast<usize>(Extension::Count), false);
             const CpuFeatures &f = Cpu::features();
     #if defined(__aarch64__) || defined(_M_ARM64)
-            caps.extensions[static_cast<usize>(Extension::ARM_NEON)] = f.neon;
+            set_bit(caps.extensions, Extension::ARM_NEON, f.neon);
             caps.os_supports_avx = f.os_supports_avx;
             caps.os_supports_avx512 = f.os_supports_avx512;
-            caps.extensions[static_cast<usize>(Extension::ARM_SVE)] = f.sve;
+            set_bit(caps.extensions, Extension::ARM_SVE, f.sve);
     #elif defined(__riscv) && (__riscv_xlen == 64)
-            caps.extensions[static_cast<usize>(Extension::RISCV_V)] = f.rvv;
+            set_bit(caps.extensions, Extension::RISCV_V, f.rvv);
     #endif
             return caps;
         }
@@ -782,12 +784,11 @@ namespace SFT::Foundation::Cpu {
     /// @return Returns the value produced by the operation.
     /// @note This function does not throw exceptions.
     bool CoreCapabilities::has(Extension extension) const noexcept {
-        const auto index = static_cast<usize>(extension);
-        return index < extensions.size() && extensions[index];
+        return extensions.has(extension);
     }
 
     IsaSet CoreCapabilities::isa_set() const noexcept {
-        IsaSet result(extensions);
+        IsaSet result = extensions;
         if (!os_supports_avx) {
             result.remove(Extension::X86_AVX);
             result.remove(Extension::X86_AVX2);

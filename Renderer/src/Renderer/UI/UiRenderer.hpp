@@ -178,10 +178,11 @@ namespace SFT::UI {
         struct PaintEntry {
             PaintKey paint;
             enum class Kind : u8 { Quad, Text, Custom, Stroke, Fill, Sector, CustomStroke } kind = Kind::Quad;
+            /// The draw group the entry was assigned (see `assign_paint_groups`). Declared beside `kind` so the two share one
+            /// 8-byte slot instead of leaving padding after each.
+            u32 group = 0;
             usize index = 0;
             usize count = 1;
-            /// The draw group the entry was assigned (see `assign_paint_groups`).
-            u32 group = 0;
         };
 
         /// Gives each entry (already in paint order) the draw group it is drawn in. A group is one pipeline's batches, so

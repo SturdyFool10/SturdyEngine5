@@ -248,7 +248,7 @@ namespace SFT::Renderer {
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
         [[maybe_unused]] [[nodiscard]] Core::GraphicsBackendError graphics_error_from_shader(const Core::Slang::ShaderError &error,
                                                                                             const char *operation) {
-            string message = string(operation) + " failed: " + error.message;
+            UString message = UString{operation} + " failed: " + error.message;
             if (!error.diagnostics.empty()) {
                 message += "\n";
                 message += error.diagnostics;

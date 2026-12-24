@@ -18,7 +18,7 @@ namespace {
     }
 
     bool error_mentions(const std::expected<PluginManifest, PluginManifestError> &r, const char *text) {
-        return !r && r.error().message.find(text) != std::string::npos;
+        return !r && r.error().message.cpp_string_view().find(text) != std::string::npos;
     }
 
 } // namespace
@@ -50,7 +50,7 @@ int main() {
     check(absolute && *resolve_plugin_library(*absolute, "linux-x86_64") == "/opt/p/libp.so", "an absolute library path is kept");
     const auto only_windows = parse_plugin_manifest(R"({"name":"p","library":{"windows-x86_64":"p.dll"}})", dir);
     const auto missing = only_windows ? resolve_plugin_library(*only_windows, "linux-x86_64") : std::unexpected(PluginManifestError{});
-    check(!missing && missing.error().message.find("windows-x86_64") != std::string::npos && missing.error().message.find("linux-x86_64") != std::string::npos, "no library for the platform lists what the manifest has");
+    check(!missing && missing.error().message.cpp_string_view().find("windows-x86_64") != std::string::npos && missing.error().message.cpp_string_view().find("linux-x86_64") != std::string::npos, "no library for the platform lists what the manifest has");
 
     check(error_mentions(parse_plugin_manifest("{\"name\":", dir), "JSON"), "invalid JSON is reported as such");
     check(error_mentions(parse_plugin_manifest("[]", dir), "object"), "a non-object manifest is refused");
@@ -68,7 +68,7 @@ int main() {
     check(check_plugin_abi(abi, 0, 58).has_value(), "no ABI requirement accepts any engine");
     abi.abi_major = 0; abi.abi_minor = 57;
     check(check_plugin_abi(abi, 0, 57).has_value() && check_plugin_abi(abi, 0, 99).has_value(), "an engine with the same or a later minor accepts");
-    check(!check_plugin_abi(abi, 0, 56).has_value() && check_plugin_abi(abi, 0, 56).error().message.find("0.57") != std::string::npos, "an older minor refuses, saying what is needed");
+    check(!check_plugin_abi(abi, 0, 56).has_value() && check_plugin_abi(abi, 0, 56).error().message.cpp_string_view().find("0.57") != std::string::npos, "an older minor refuses, saying what is needed");
     check(!check_plugin_abi(abi, 1, 0).has_value(), "a different major refuses");
 
     if (failures == 0) std::printf("PluginManifestTest passed\n");

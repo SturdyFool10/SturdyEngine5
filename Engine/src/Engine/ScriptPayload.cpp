@@ -8,7 +8,7 @@ namespace SFT::Engine {
 
     namespace {
 
-        GameLogicError failure(const std::string &message) {
+        GameLogicError failure(const UString &message) {
             return GameLogicError{UString{message}};
         }
 
@@ -154,9 +154,9 @@ namespace SFT::Engine {
         }
         for (const ScriptParam &param : signature.params) {
             const Foundation::Value *given = args.find(param.name);
-            if (given == nullptr) return std::unexpected(failure("missing argument '" + param.name + "' (" + param.type + ")"));
+            if (given == nullptr) return std::unexpected(failure(std::format("missing argument '{}' ({})", param.name, param.type)));
             if (!value_has_type(*given, param.type)) {
-                return std::unexpected(failure("argument '" + param.name + "' must be " + param.type + ", not " + kind_name(*given)));
+                return std::unexpected(failure(std::format("argument '{}' must be {}, not {}", param.name, param.type, kind_name(*given))));
             }
         }
         return {};
@@ -201,10 +201,10 @@ namespace SFT::Engine {
                 const Value *name = item.is_object() ? item.find("name") : nullptr;
                 if (name == nullptr || !name->is_string() || name->as_string().cpp_string_view().empty()) return std::unexpected(failure("every parameter needs a non-empty \"name\""));
                 ScriptParam param;
-                param.name = std::string{name->as_string().cpp_string_view()};
+                param.name = name->as_string();
                 if (const Value *type = item.find("type")) {
-                    if (!type->is_string() || !types.contains(std::string{type->as_string().cpp_string_view()})) return std::unexpected(failure("parameter '" + param.name + "' has an unknown type"));
-                    param.type = std::string{type->as_string().cpp_string_view()};
+                    if (!type->is_string() || !types.contains(std::string{type->as_string().cpp_string_view()})) return std::unexpected(failure(std::format("parameter '{}' has an unknown type", param.name)));
+                    param.type = type->as_string();
                 }
                 if (const Value *doc = item.find("doc"); doc != nullptr && doc->is_string()) param.doc = std::string{doc->as_string().cpp_string_view()};
                 out.params.push_back(std::move(param));
@@ -222,7 +222,7 @@ namespace SFT::Engine {
             }
             auto reply = function(args);
             if (reply && !value_has_type(*reply, checked.returns)) {
-                return std::unexpected(failure("'" + key + "' was declared to return " + checked.returns + " but returned " + kind_name(*reply)));
+                return std::unexpected(failure(std::format("'{}' was declared to return {} but returned {}", key, checked.returns, kind_name(*reply))));
             }
             return reply;
         });
@@ -242,15 +242,15 @@ namespace SFT::Engine {
     Foundation::Value describe_registry(const ScriptRegistry &registry) {
         const auto describe = [](const ScriptSignature &signature) {
             Foundation::Value out = Foundation::Value::map();
-            out.set("doc", signature.doc);
+            out.set("doc", signature.doc.cpp_string());
             Foundation::Value params = Foundation::Value::array();
             for (const ScriptParam &param : signature.params) {
                 Foundation::Value item = Foundation::Value::map();
-                item.set("name", param.name).set("type", param.type);
-                if (!param.doc.empty()) item.set("doc", param.doc);
+                item.set("name", param.name.cpp_string()).set("type", param.type.cpp_string());
+                if (!param.doc.empty()) item.set("doc", param.doc.cpp_string());
                 params.push(std::move(item));
             }
-            out.set("params", std::move(params)).set("returns", signature.returns);
+            out.set("params", std::move(params)).set("returns", signature.returns.cpp_string());
             return out;
         };
         Foundation::Value functions = Foundation::Value::map();

@@ -52,7 +52,7 @@ namespace SFT::Renderer {
         ///
         /// @return Returns the value produced by the operation.
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
-        [[nodiscard]] Core::GraphicsBackendError deferred_msaa_error(string message) {
+        [[nodiscard]] Core::GraphicsBackendError deferred_msaa_error(UString message) {
             return Core::GraphicsBackendError{
                 Core::GraphicsBackendErrorCode::OperationFailed,
                 std::move(message),
@@ -102,20 +102,7 @@ namespace SFT::Renderer {
 
         auto create_module = [&](const string &entry_point, const char *label)
             -> Core::RendererExpected<RHI::ShaderModuleHandle> {
-            auto code = guard->shader.entry_point_code(entry_point, shader_target->slang_target.format);
-            if (!code) {
-                return unexpected(deferred_msaa_error(
-                    "generate deferred MSAA shader bytecode failed: " + code.error().message));
-            }
-            auto module = device->create_shader_module(RHI::ShaderModuleDesc{
-                .language = shader_target->module_language,
-                .code = span<const std::byte>{code->bytes.data(), code->bytes.size()},
-                .label = label,
-            });
-            if (!module) {
-                return unexpected(graphics_error_from_rhi(module.error(), label));
-            }
-            return *module;
+            return create_entry_point_module(*device, guard->shader, *shader_target, entry_point, label);
         };
 
         auto vertex_module = create_module(guard->vertex_entry_point, "deferred MSAA reconstruction vertex module");

@@ -8,22 +8,18 @@ namespace SFT::Engine {
     /// @return Returns the current begin tick value.
     /// @note This function does not throw exceptions.
     void InputState::release_held_keys() noexcept {
-        for (usize index = 0; index < key_pressed_.size(); ++index) {
-            if (key_pressed_[index]) {
-                key_pressed_[index] = false;
-                key_just_released_[index] = true;
-            }
-        }
+        key_just_released_ |= key_pressed_;
+        key_pressed_.reset();
         // Only the lock state (Caps, Num, Scroll) survives: it is a toggle, not a held key.
         modifier_bits_ &= static_cast<u32>(WindowManager::KeyModifiers::CapsLock) | static_cast<u32>(WindowManager::KeyModifiers::NumLock) |
                           static_cast<u32>(WindowManager::KeyModifiers::ScrollLock);
     }
 
     void InputState::begin_tick() noexcept {
-        std::fill(key_just_pressed_.begin(), key_just_pressed_.end(), false);
-        std::fill(key_just_released_.begin(), key_just_released_.end(), false);
-        std::fill(mouse_just_pressed_.begin(), mouse_just_pressed_.end(), false);
-        std::fill(mouse_just_released_.begin(), mouse_just_released_.end(), false);
+        key_just_pressed_.reset();
+        key_just_released_.reset();
+        mouse_just_pressed_.reset();
+        mouse_just_released_.reset();
         text_this_tick_.clear();
         // A finger that lifted last tick has been seen by now; the rest only lose their "just" flags and motion.
         std::erase_if(touches_, [](const TouchPoint &touch) { return !touch.down && touch.just_released; });
@@ -375,9 +371,8 @@ namespace SFT::Engine {
     ///
     /// @return Returns the value produced by the operation.
     /// @note This function does not throw exceptions.
-    bool InputState::get(const std::vector<bool> &bits, KeyboardKey key) noexcept {
-        const usize index = static_cast<usize>(key);
-        return index < bits.size() && bits[index];
+    bool InputState::get(const std::bitset<key_count> &bits, KeyboardKey key) noexcept {
+        return get<key_count>(bits, static_cast<usize>(key));
     }
 
     /// Returns the value or resource currently represented by `Engine`.
@@ -387,9 +382,8 @@ namespace SFT::Engine {
     ///
     /// @return Returns the value produced by the operation.
     /// @note This function does not throw exceptions.
-    bool InputState::get(const std::vector<bool> &bits, WindowManager::MouseButton button) noexcept {
-        const usize index = static_cast<usize>(button);
-        return index < bits.size() && bits[index];
+    bool InputState::get(const std::bitset<mouse_button_count> &bits, WindowManager::MouseButton button) noexcept {
+        return get<mouse_button_count>(bits, static_cast<usize>(button));
     }
 
     void InputState::apply(const TouchEvent &event) noexcept {

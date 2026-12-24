@@ -161,9 +161,9 @@ void cs_main(uint3 id : SV_DispatchThreadID) { float x = scale_value(1.0); }
     void test_error_messages_carry_the_cause() {
         const auto error = slang::shader_error(slang::ShaderErrorCode::CompilationFailed, "Failed to load Slang shader module: x",
                                                "x.slang(3): error 30015: undefined identifier 'nope'\nsecond line\n");
-        check(error.error().message.find("undefined identifier 'nope'") != std::string::npos,
+        check(error.error().message.cpp_string_view().find("undefined identifier 'nope'") != std::string::npos,
               "a compile error's message names what the compiler complained about, not only that it failed");
-        check(error.error().diagnostics.find("second line") != std::string::npos, "the full diagnostics are kept");
+        check(error.error().diagnostics.cpp_string_view().find("second line") != std::string::npos, "the full diagnostics are kept");
 
         slang::ShaderCompileOptions bad = options();
         bad.targets = {slang::ShaderTarget{.format = slang::ShaderTargetFormat::Spirv, .profile = "spirv_9_9_not_real"}};
@@ -171,13 +171,13 @@ void cs_main(uint3 id : SV_DispatchThreadID) { float x = scale_value(1.0); }
         const auto result = compiler.compile(slang::ShaderSource::from_source("p", kModuleGood), bad);
         check(!result.has_value(), "an unknown SPIR-V profile is an error, not a silent change of output");
         if (!result) {
-            check(result.error().message.find("spirv_9_9_not_real") != std::string::npos, "the error names the unknown profile");
+            check(result.error().message.cpp_string_view().find("spirv_9_9_not_real") != std::string::npos, "the error names the unknown profile");
         }
 
         const auto missing_file = compiler.compile(slang::ShaderSource::from_file("/definitely/not/here/nothing_like_this.slang"), options());
         check(!missing_file.has_value(), "a missing shader file is an error");
         if (!missing_file) {
-            check(missing_file.error().message.find("does not exist") != std::string::npos, "and says that it does not exist");
+            check(missing_file.error().message.cpp_string_view().find("does not exist") != std::string::npos, "and says that it does not exist");
         }
     }
 

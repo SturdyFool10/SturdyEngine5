@@ -157,7 +157,7 @@ int main() {
                   "the runtime's version range is read and converted");
             ext.requirements_result = XR_ERROR_RUNTIME_FAILURE;
             auto failed = query_requirements(*instance, 7);
-            check(!failed && failed.error().result == XR_ERROR_RUNTIME_FAILURE && failed.error().message.find("xrGetVulkanGraphicsRequirements2KHR") != std::string::npos,
+            check(!failed && failed.error().result == XR_ERROR_RUNTIME_FAILURE && failed.error().message.cpp_string_view().find("xrGetVulkanGraphicsRequirements2KHR") != std::string::npos,
                   "a failing query is the runtime's error naming the call");
             ext.requirements_result = XR_SUCCESS;
         }

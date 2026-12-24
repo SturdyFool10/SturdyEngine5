@@ -15,6 +15,7 @@
 #include <ranges>
 #include <span>
 #include <string>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 #pragma endregion
@@ -451,6 +452,9 @@ namespace SFT::Renderer {
                                                           "Text atlas glyph rectangle does not fit in a tile."});
         }
         FormatAtlas &atlas = format_atlas(format);
+        // Built on the first eviction only: most allocations find room without evicting, and eviction asks about many candidates.
+        std::unordered_set<GlyphKey, GlyphKeyHash> pinned;
+        bool pinned_built = false;
 
         for (;;) {
             usize best_tile = 0;
@@ -536,7 +540,11 @@ namespace SFT::Renderer {
             }
 
             std::optional<GlyphKey> evicted = format_lru(format).evict_one_if([&](const GlyphKey &candidate) {
-                return std::ranges::find(protected_keys, candidate) == protected_keys.end();
+                if (!pinned_built) {
+                    pinned.insert(protected_keys.begin(), protected_keys.end());
+                    pinned_built = true;
+                }
+                return !pinned.contains(candidate);
             });
             if (!evicted) {
                 return unexpected(Core::GraphicsBackendError{Core::GraphicsBackendErrorCode::OperationFailed,
@@ -761,13 +769,14 @@ namespace SFT::Renderer {
         // bound what one batch may ask for and name the glyphs eviction must leave alone), so a frame of pure hits never builds them.
         // Walks the distinct requests (first-seen order, which is the order of first occurrence), not every request.
         array<vector<GlyphKey>, 3> unique_batch_keys;
+        array<std::unordered_set<GlyphKey, GlyphKeyHash>, 3> unique_batch_key_set;
         array<u64, 3> unique_miss_area{};
         if (any_miss) {
             for (const u32 rep : distinct) {
                 const Resolved &r = resolved[rep];
                 const usize index = format_index(requests[rep].format);
                 vector<GlyphKey> &keys = unique_batch_keys[index];
-                if (std::ranges::find(keys, r.key) != keys.end()) {
+                if (!unique_batch_key_set[index].insert(r.key).second) {
                     continue;
                 }
                 keys.push_back(r.key);
@@ -824,13 +833,13 @@ namespace SFT::Renderer {
             out_slots[i] = rep == i ? slot_from_rect(requests[i].format, r.resident_rect) : out_slots[rep];
         }
         // The misses, one per distinct key, in the order their first requests appear.
+        std::unordered_set<GlyphKey, GlyphKeyHash> pending_keys;
         for (const u32 rep : distinct) {
             const Resolved &r = resolved[rep];
             if (r.hit) {
                 continue;
             }
-            const auto already_pending = std::ranges::find(misses, r.key, &PendingUpload::key);
-            if (already_pending == misses.end()) {
+            if (pending_keys.insert(r.key).second) {
                 misses.push_back(PendingUpload{
                     .request_index = rep,
                     .key = r.key,

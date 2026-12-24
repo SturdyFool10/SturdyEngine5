@@ -25,7 +25,7 @@ namespace SFT::Renderer {
         ///
         /// @return Returns the value produced by the operation.
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
-        [[nodiscard]] Core::GraphicsBackendError offscreen_target_error(string message) {
+        [[nodiscard]] Core::GraphicsBackendError offscreen_target_error(UString message) {
             return Core::GraphicsBackendError{
                 Core::GraphicsBackendErrorCode::OperationFailed,
                 std::move(message),

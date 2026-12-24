@@ -666,12 +666,12 @@ SturdyResult STURDY_ABI_CALL sturdy_ui_begin_element_ex(SturdyEngine engine,
             for (int i = 0; i < 4; ++i) {
                 foreign.corner_shape[i] = extras->corner_shape[i];
             }
-            foreign.inset_for_corners = extras->inset_for_corners != 0;
-            foreign.clip_horizontal = extras->clip_horizontal != 0;
-            foreign.clip_vertical = extras->clip_vertical != 0;
-            foreign.clip_follow_corners = extras->clip_follow_corners != 0;
+            foreign.flags[E::ForeignUiElementFlag::InsetForCorners] = extras->inset_for_corners != 0;
+            foreign.flags[E::ForeignUiElementFlag::ClipHorizontal] = extras->clip_horizontal != 0;
+            foreign.flags[E::ForeignUiElementFlag::ClipVertical] = extras->clip_vertical != 0;
+            foreign.flags[E::ForeignUiElementFlag::ClipFollowCorners] = extras->clip_follow_corners != 0;
             foreign.clip_path = extras->clip_path.id;
-            foreign.has_border_edges = extras->has_border_edges != 0;
+            foreign.flags[E::ForeignUiElementFlag::HasBorderEdges] = extras->has_border_edges != 0;
             for (int i = 0; i < 4; ++i) {
                 for (int c = 0; c < 4; ++c) {
                     foreign.border_edge_color[i][c] = extras->border_edge_color[i * 4 + c];

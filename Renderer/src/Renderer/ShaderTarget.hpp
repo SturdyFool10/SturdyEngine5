@@ -2,6 +2,7 @@
 
 #include <Foundation/Foundation.hpp>
 
+#include <string_view>
 #include <vector>
 
 #include <Core/Core.hpp>
@@ -60,5 +61,18 @@ namespace SFT::Renderer {
     /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
     [[nodiscard]] vector<Core::Slang::ShaderTarget> shader_compile_targets_for_device(
         const RHI::RhiDevice *device);
+
+    /// Turns one entry point of a compiled shader into a GPU shader module: fetches the bytecode for `target` and creates the module.
+    ///
+    /// @param device Device that creates the module.
+    /// @param shader Compiled shader that owns the entry point.
+    /// @param target What `shader_target_for_device` chose for `device`.
+    /// @param entry_point Entry point name inside `shader`.
+    /// @param label Names the module on the device and in errors; must outlive the call.
+    ///
+    /// @return The module, or an error naming `label` and whether bytecode generation or module creation failed.
+    [[nodiscard]] Core::RendererExpected<RHI::ShaderModuleHandle> create_entry_point_module(
+        RHI::RhiDevice &device, const Core::Slang::Shader &shader, const RendererShaderTarget &target,
+        std::string_view entry_point, const char *label);
 
 } // namespace SFT::Renderer

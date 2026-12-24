@@ -320,6 +320,716 @@ namespace SFT::UI {
     /// @return Returns a reference to the requested state; the reference is tied to the lifetime of its owning object.
     /// @note This function does not throw exceptions.
     ColorPickerColorSpace &DetailColorPickerAccess::component_cache_space(ColorPickerState &s) noexcept { return s.component_cache_space_; }
+    namespace {
+
+        constexpr f64 hsv_epsilon = 1.0e-8;
+
+        CursorIcon drag_cursor(bool enabled, bool active) noexcept {
+            return !enabled ? CursorIcon::NotAllowed : active ? CursorIcon::Grabbing : CursorIcon::Grab;
+        }
+
+        /// The picker's colour in HSV plus alpha, taken before an edit so the edit can tell whether it changed anything.
+        struct HsvaSnapshot {
+            f64 hue, saturation, brightness, alpha;
+        };
+
+        /// One colour picker call: first the interaction (pointer drags, focus, keyboard, the colour-space dropdown and component sliders)
+        /// that decides the new colour, then the elements that draw each part. One method per part and per input source.
+        class ColorPickerFrame {
+          public:
+            ColorPickerFrame(Context &ctx, const UString &id, const ElementDecl &decl, const ColorPickerConfig &config, const ColorPickerStyle &style,
+                             ColorPickerState &state, const Color &color, const ColorPickerInput &input, bool enabled,
+                             const ColorPickerComposition &composition)
+                : ctx_(ctx), id_(id), decl_(decl), config_(config), style_(style), state_(state), color_(color), input_(input), enabled_(enabled),
+                  composition_(composition), initialized_(DetailColorPickerAccess::initialized(state)), hue_(DetailColorPickerAccess::hue(state)),
+                  saturation_(DetailColorPickerAccess::saturation(state)), brightness_(DetailColorPickerAccess::value(state)),
+                  alpha_(DetailColorPickerAccess::alpha(state)), last_output_(DetailColorPickerAccess::last_output(state)),
+                  active_(DetailColorPickerAccess::active(state)), gesture_changed_(DetailColorPickerAccess::gesture_changed(state)),
+                  color_space_(DetailColorPickerAccess::color_space(state)),
+                  color_space_dropdown_(DetailColorPickerAccess::color_space_dropdown(state)),
+                  sv_id_(color_picker_part_id(id.as_ustr(), ColorPickerVisualPart::SaturationValue)),
+                  hue_id_(color_picker_part_id(id.as_ustr(), ColorPickerVisualPart::Hue)),
+                  alpha_id_(color_picker_part_id(id.as_ustr(), ColorPickerVisualPart::Alpha)),
+                  color_space_id_(color_picker_part_id(id.as_ustr(), ColorPickerVisualPart::Dropdown)) {}
+
+            [[nodiscard]] ColorPickerResult run() {
+                adopt_requested_color_space();
+                adopt_external_color();
+                compute_visibility();
+                result_.color_space = color_space_;
+                result_.hovered = (sv_enabled_ && ctx_.hovered(sv_id_)) || (hue_enabled_ && ctx_.hovered(hue_id_)) ||
+                                  (alpha_enabled_ && ctx_.hovered(alpha_id_)) || (dropdown_enabled_ && ctx_.hovered(color_space_id_));
+                interact();
+
+                result_.color = Detail::picker_hsv_to_srgb(hue_, saturation_, brightness_, alpha_);
+                last_output_ = result_.color;
+                result_.value = Detail::color_picker_value(result_.color, color_space_);
+                result_.color_space = color_space_;
+                result_.active_part = active_;
+                result_.focused_part = picker_enabled_ ? focused_part() : ColorPickerPart::None;
+                if (root_visible_) render();
+                result_.color_space = color_space_;
+                result_.value = Detail::color_picker_value(result_.color, color_space_);
+                return result_;
+            }
+
+          private:
+            // ---- state sync ----
+
+            void adopt_requested_color_space() {
+                if (input_.requested_color_space.has_value() && *input_.requested_color_space < ColorPickerColorSpace::Count) {
+                    color_space_ = *input_.requested_color_space;
+                }
+            }
+
+            /// Takes the colour the caller passed in as the picker's HSV, keeping the old hue where the colour has none (grey or black).
+            void adopt_external_color() {
+                if (initialized_ && color_ == last_output_) return;
+                const Detail::SrgbHsv external = Detail::srgb_to_picker_hsv(color_);
+                if (!initialized_ || (external.s > hsv_epsilon && external.v > hsv_epsilon)) hue_ = external.h;
+                saturation_ = external.s;
+                brightness_ = external.v;
+                alpha_ = std::isfinite(color_.a) ? std::clamp(color_.a, 0.0, 1.0) : 1.0;
+                initialized_ = true;
+                last_output_ = color_;
+            }
+
+            void compute_visibility() {
+                root_visible_ = composition_.root.visible;
+                picker_enabled_ = enabled_ && root_visible_ && composition_.root.enabled;
+                show_sv_ = composition_.saturation_value.visible;
+                show_dropdown_ = config_.show_color_space_dropdown && composition_.dropdown.visible;
+                show_hue_ = composition_.hue.visible && !show_dropdown_;
+                show_alpha_ = config_.show_alpha && composition_.alpha.visible;
+                show_preview_ = config_.show_preview && composition_.preview.visible;
+                sv_enabled_ = picker_enabled_ && show_sv_ && composition_.saturation_value.enabled;
+                hue_enabled_ = picker_enabled_ && show_hue_ && composition_.hue.enabled;
+                alpha_enabled_ = picker_enabled_ && show_alpha_ && composition_.alpha.enabled;
+                dropdown_enabled_ = picker_enabled_ && show_dropdown_ && composition_.dropdown.enabled;
+            }
+
+            [[nodiscard]] const UString &id_for_part(ColorPickerPart part) const {
+                if (part == ColorPickerPart::SaturationValue) return sv_id_;
+                if (part == ColorPickerPart::Hue) return hue_id_;
+                return alpha_id_;
+            }
+
+            [[nodiscard]] bool part_is_enabled(ColorPickerPart part) const noexcept {
+                return part == ColorPickerPart::SaturationValue ? sv_enabled_
+                       : part == ColorPickerPart::Hue           ? hue_enabled_
+                       : part == ColorPickerPart::Alpha         ? alpha_enabled_
+                                                                : false;
+            }
+
+            [[nodiscard]] ColorPickerPart focused_part() const {
+                return Detail::focused_picker_part(ctx_, id_.as_ustr(), sv_enabled_, hue_enabled_, alpha_enabled_);
+            }
+
+            [[nodiscard]] HsvaSnapshot snapshot() const noexcept { return {hue_, saturation_, brightness_, alpha_}; }
+
+            /// Whether the component `part` edits differs from `before`.
+            [[nodiscard]] bool component_changed(ColorPickerPart part, const HsvaSnapshot &before) const noexcept {
+                return part == ColorPickerPart::SaturationValue ? saturation_ != before.saturation || brightness_ != before.brightness
+                       : part == ColorPickerPart::Hue           ? hue_ != before.hue
+                                                                : alpha_ != before.alpha;
+            }
+
+            void end_gesture() noexcept {
+                active_ = ColorPickerPart::None;
+                gesture_changed_ = false;
+            }
+
+            void clear_part_focus() {
+                ctx_.clear_focus(sv_id_);
+                ctx_.clear_focus(hue_id_);
+                ctx_.clear_focus(alpha_id_);
+            }
+
+            // ---- interaction ----
+
+            /// A part that is not available gives up focus and any drag it held.
+            void cancel_unavailable_part(ColorPickerPart part, const UString &part_id, bool available) {
+                if (available) return;
+                ctx_.clear_focus(part_id);
+                if (active_ == part) {
+                    ctx_.release_pointer(part_id);
+                    end_gesture();
+                    result_.cancelled = enabled_;
+                }
+            }
+
+            void interact() {
+                cancel_unavailable_part(ColorPickerPart::SaturationValue, sv_id_, sv_enabled_);
+                cancel_unavailable_part(ColorPickerPart::Hue, hue_id_, hue_enabled_);
+                cancel_unavailable_part(ColorPickerPart::Alpha, alpha_id_, alpha_enabled_);
+
+                if (!picker_enabled_ || id_.empty()) {
+                    if (active_ != ColorPickerPart::None) ctx_.release_pointer(id_for_part(active_));
+                    clear_part_focus();
+                    end_gesture();
+                    return;
+                }
+                if (input_.request_blur) clear_part_focus();
+                if (input_.request_focus.has_value() && part_is_enabled(*input_.request_focus)) ctx_.focus(id_for_part(*input_.request_focus));
+
+                (void)(try_begin_gesture(ColorPickerPart::SaturationValue, sv_id_, sv_enabled_) ||
+                       try_begin_gesture(ColorPickerPart::Hue, hue_id_, hue_enabled_) ||
+                       try_begin_gesture(ColorPickerPart::Alpha, alpha_id_, alpha_enabled_));
+                if (active_ != ColorPickerPart::None) continue_gesture();
+                apply_keyboard();
+            }
+
+            [[nodiscard]] bool try_begin_gesture(ColorPickerPart part, const UString &part_id, bool part_enabled) {
+                if (!part_enabled || !ctx_.clicked(part_id) || !ctx_.element_bounds(part_id).has_value() || !ctx_.try_capture_pointer(part_id)) return false;
+                ctx_.focus(part_id);
+                active_ = part;
+                gesture_changed_ = false;
+                return true;
+            }
+
+            /// Moves the dragged component to where the pointer is inside `bounds`.
+            void drag_component(const ElementBounds &bounds) {
+                const f64 x = bounds.size.x > 0.0f ? std::clamp(static_cast<f64>((ctx_.pointer_position().x - bounds.position.x) / bounds.size.x), 0.0, 1.0) : 0.0;
+                const f64 y = bounds.size.y > 0.0f ? std::clamp(static_cast<f64>((ctx_.pointer_position().y - bounds.position.y) / bounds.size.y), 0.0, 1.0) : 0.0;
+                const HsvaSnapshot before = snapshot();
+                if (active_ == ColorPickerPart::SaturationValue) {
+                    saturation_ = x;
+                    brightness_ = 1.0 - y;
+                } else if (active_ == ColorPickerPart::Hue) {
+                    hue_ = std::min(x * 360.0, std::nextafter(360.0, 0.0));
+                } else {
+                    alpha_ = x;
+                }
+                if (component_changed(active_, before)) {
+                    result_.changed = true;
+                    gesture_changed_ = true;
+                }
+            }
+
+            void continue_gesture() {
+                const UString &active_id = id_for_part(active_);
+                if (!ctx_.has_pointer_capture(active_id)) {
+                    end_gesture();
+                } else if (ctx_.pointer_cancelled_this_frame()) {
+                    result_.cancelled = true;
+                    ctx_.release_pointer(active_id);
+                    end_gesture();
+                } else if (const optional<ElementBounds> bounds = ctx_.element_bounds(active_id); bounds.has_value()) {
+                    drag_component(*bounds);
+                }
+                if (active_ != ColorPickerPart::None &&
+                    (ctx_.pointer_released_this_frame() || (!ctx_.pointer_is_down() && !ctx_.pointer_pressed_this_frame()))) {
+                    result_.committed = gesture_changed_;
+                    ctx_.release_pointer(id_for_part(active_));
+                    end_gesture();
+                }
+            }
+
+            void nudge_saturation_value(ColorPickerKey key, f64 step, f64 page) {
+                switch (key) {
+                    case ColorPickerKey::Left: saturation_ -= step; break;
+                    case ColorPickerKey::Right: saturation_ += step; break;
+                    case ColorPickerKey::Up: brightness_ += step; break;
+                    case ColorPickerKey::Down: brightness_ -= step; break;
+                    case ColorPickerKey::PageDecrement: brightness_ -= page; break;
+                    case ColorPickerKey::PageIncrement: brightness_ += page; break;
+                    case ColorPickerKey::Minimum: saturation_ = 0.0; brightness_ = 0.0; break;
+                    case ColorPickerKey::Maximum: saturation_ = 1.0; brightness_ = 1.0; break;
+                }
+                saturation_ = std::clamp(saturation_, 0.0, 1.0);
+                brightness_ = std::clamp(brightness_, 0.0, 1.0);
+            }
+
+            void nudge_hue(ColorPickerKey key, f64 step, f64 page) {
+                const f64 degree_step = step * 360.0;
+                const f64 degree_page = page * 360.0;
+                switch (key) {
+                    case ColorPickerKey::Left:
+                    case ColorPickerKey::Down: hue_ -= degree_step; break;
+                    case ColorPickerKey::Right:
+                    case ColorPickerKey::Up: hue_ += degree_step; break;
+                    case ColorPickerKey::PageDecrement: hue_ -= degree_page; break;
+                    case ColorPickerKey::PageIncrement: hue_ += degree_page; break;
+                    case ColorPickerKey::Minimum: hue_ = 0.0; break;
+                    case ColorPickerKey::Maximum: hue_ = std::nextafter(360.0, 0.0); break;
+                }
+                hue_ = std::fmod(hue_, 360.0);
+                if (hue_ < 0.0) hue_ += 360.0;
+            }
+
+            void nudge_alpha(ColorPickerKey key, f64 step, f64 page) {
+                switch (key) {
+                    case ColorPickerKey::Left:
+                    case ColorPickerKey::Down: alpha_ -= step; break;
+                    case ColorPickerKey::Right:
+                    case ColorPickerKey::Up: alpha_ += step; break;
+                    case ColorPickerKey::PageDecrement: alpha_ -= page; break;
+                    case ColorPickerKey::PageIncrement: alpha_ += page; break;
+                    case ColorPickerKey::Minimum: alpha_ = 0.0; break;
+                    case ColorPickerKey::Maximum: alpha_ = 1.0; break;
+                }
+                alpha_ = std::clamp(alpha_, 0.0, 1.0);
+            }
+
+            /// Focus follows the pointer: a press outside the picker blurs it; arrow keys then edit the focused component.
+            void apply_keyboard() {
+                ColorPickerPart focused = focused_part();
+                if (ctx_.pointer_pressed_this_frame() && !result_.hovered && active_ == ColorPickerPart::None) {
+                    if (focused != ColorPickerPart::None) ctx_.clear_focus(id_for_part(focused));
+                    focused = ColorPickerPart::None;
+                }
+                if (focused == ColorPickerPart::None || active_ != ColorPickerPart::None) return;
+                const f64 step = std::isfinite(config_.keyboard_step) && config_.keyboard_step > 0.0 ? config_.keyboard_step : 0.01;
+                const f64 page = std::isfinite(config_.page_step) && config_.page_step > 0.0 ? config_.page_step : 0.1;
+                for (ColorPickerKey key : input_.keys) {
+                    const HsvaSnapshot before = snapshot();
+                    if (focused == ColorPickerPart::SaturationValue) nudge_saturation_value(key, step, page);
+                    else if (focused == ColorPickerPart::Hue) nudge_hue(key, step, page);
+                    else nudge_alpha(key, step, page);
+                    if (component_changed(focused, before)) {
+                        result_.changed = true;
+                        result_.committed = true;
+                    }
+                }
+            }
+
+            // ---- rendering helpers ----
+
+            [[nodiscard]] ColorPickerPartContext make_context(ColorPickerVisualPart part, const UString &part_id, const PartVisualState &visual,
+                                                              glm::vec2 normalized = glm::vec2{0.0f},
+                                                              ColorPickerVisualPart target = ColorPickerVisualPart::Root) const {
+                return ColorPickerPartContext{
+                    .part = part,
+                    .target = target == ColorPickerVisualPart::Root ? part : target,
+                    .visual = visual,
+                    .id = part_id,
+                    .color = result_.color,
+                    .color_space = color_space_,
+                    .hue = hue_,
+                    .saturation = saturation_,
+                    .value = brightness_,
+                    .alpha = alpha_,
+                    .normalized_position = normalized,
+                    .bounds = ctx_.element_bounds(part_id),
+                };
+            }
+
+            [[nodiscard]] f64 part_opacity(bool part_enabled) const noexcept { return part_enabled ? 1.0 : style_.disabled_opacity; }
+
+            /// The small floating marker over a plane or bar (the cursor), pinned to the part's top-left or left-centre.
+            [[nodiscard]] static FloatingConfig marker_floating(FloatingAttachPoint parent_point, glm::vec2 offset) {
+                return FloatingConfig{
+                    .attach_to = FloatingAttachTo::Parent,
+                    .element_attach_point = FloatingAttachPoint::CenterCenter,
+                    .parent_attach_point = parent_point,
+                    .offset = offset,
+                    .capture_pointer = false,
+                    .clip_to = FloatingClipTo::AttachedParent,
+                };
+            }
+
+            [[nodiscard]] ElementScope begin_root() {
+                ElementDecl root = decl_;
+                root.direction = LayoutDirection::TopToBottom;
+                root.child_gap = style_.gap;
+                style_part_decl(root, composition_.root, root_context_.visual, root_context_);
+                root.id = id_;
+                return ctx_.element(root);
+            }
+
+            void render_label(ColorPickerVisualPart target, bool target_enabled) {
+                if (!composition_.label.visible) return;
+                const UString label_id = color_picker_part_id(id_.as_ustr(), ColorPickerVisualPart::Label, target);
+                const PartVisualState visual{.enabled = picker_enabled_ && composition_.label.enabled && target_enabled};
+                render_part(ctx_, composition_.label, ElementDecl{.sizing = {SizingAxis::fit(), SizingAxis::fit()}},
+                            make_context(ColorPickerVisualPart::Label, label_id, visual, glm::vec2{0.0f}, target));
+            }
+
+            // ---- colour-space dropdown ----
+
+            void render_color_space_dropdown() {
+                render_label(ColorPickerVisualPart::Dropdown, dropdown_enabled_);
+                constexpr usize color_space_count = static_cast<usize>(ColorPickerColorSpace::Count);
+                array<DropdownOption, color_space_count> options;
+                for (usize i = 0; i < color_space_count; ++i) {
+                    const ColorPickerColorSpace option_space = static_cast<ColorPickerColorSpace>(i);
+                    options[i].build = [option_space, this](Context &option_ctx) {
+                        Detail::render_color_space_label(option_ctx, option_space, style_.color_space_text);
+                    };
+                }
+
+                // The dropdown's trigger carries the picker's dropdown slot, with the picker's context handed to its callbacks.
+                DropdownComposition dropdown_composition;
+                dropdown_composition.trigger.enabled = composition_.dropdown.enabled;
+                dropdown_composition.trigger.render_default = composition_.dropdown.render_default;
+                dropdown_composition.trigger.visual = composition_.dropdown.visual;
+                dropdown_composition.trigger.alter_decl = [this](ElementDecl &dropdown_decl, const DropdownPartContext &dropdown_context) {
+                    if (!composition_.dropdown.alter_decl) return;
+                    composition_.dropdown.alter_decl(dropdown_decl, make_context(ColorPickerVisualPart::Dropdown, color_space_id_, dropdown_context.visual));
+                };
+                dropdown_composition.trigger.build = [this](Context &dropdown_ctx, const DropdownPartContext &dropdown_context) {
+                    if (!composition_.dropdown.build) return;
+                    composition_.dropdown.build(dropdown_ctx, make_context(ColorPickerVisualPart::Dropdown, color_space_id_, dropdown_context.visual));
+                };
+
+                const DropdownResult dropdown_result = dropdown(
+                    ctx_, color_space_id_,
+                    ElementDecl{
+                        .sizing = {SizingAxis::fixed(style_.plane_size.x), SizingAxis::fixed(style_.color_space_dropdown_height)},
+                        .padding = Padding::symmetric(10, 4),
+                        .child_alignment = {AlignX::Left, AlignY::Center},
+                    },
+                    style_.color_space_dropdown, color_space_dropdown_, input_.delta_seconds, static_cast<usize>(color_space_), options,
+                    dropdown_enabled_, dropdown_composition);
+                if (dropdown_result.changed && dropdown_result.selected_index < color_space_count) {
+                    color_space_ = static_cast<ColorPickerColorSpace>(dropdown_result.selected_index);
+                    result_.color_space = color_space_;
+                    result_.value = Detail::color_picker_value(result_.color, color_space_);
+                    result_.color_space_changed = true;
+                    result_.changed = true;
+                    result_.committed = true;
+                }
+            }
+
+            // ---- saturation/value plane ----
+
+            void render_saturation_value() {
+                render_label(ColorPickerVisualPart::SaturationValue, sv_enabled_);
+                const PartVisualState visual{
+                    .enabled = sv_enabled_,
+                    .hovered = sv_enabled_ && ctx_.hovered(sv_id_),
+                    .pressed = sv_enabled_ && ctx_.pointer_down(sv_id_),
+                    .active = active_ == ColorPickerPart::SaturationValue,
+                    .focused = result_.focused_part == ColorPickerPart::SaturationValue,
+                };
+                const ColorPickerPartContext context = make_context(ColorPickerVisualPart::SaturationValue, sv_id_, visual,
+                                                                    glm::vec2{static_cast<f32>(saturation_), static_cast<f32>(1.0 - brightness_)});
+                ElementDecl plane{
+                    .sizing = {SizingAxis::fixed(style_.plane_size.x), SizingAxis::fixed(style_.plane_size.y)},
+                    .direction = LayoutDirection::TopToBottom,
+                    .border = visual.focused ? style_.focused_border : style_.border,
+                };
+                style_part_decl(plane, composition_.saturation_value, visual, context);
+                if (plane.cursor == CursorIcon::Auto) plane.cursor = drag_cursor(sv_enabled_, visual.active);
+                plane.id = sv_id_;
+                auto plane_scope = ctx_.element(plane);
+                (void)plane_scope;
+
+                if (composition_.saturation_value.render_default) {
+                    auto gradient = ctx_.custom_element(
+                        ElementDecl{.sizing = {SizingAxis::fixed(style_.plane_size.x), SizingAxis::fixed(style_.plane_size.y)}},
+                        Detail::sv_plane_shader(hue_, part_opacity(sv_enabled_), plane.corner_radius));
+                    (void)gradient;
+                }
+                if (composition_.saturation_value.build) composition_.saturation_value.build(ctx_, context);
+                render_saturation_value_marker(visual.active, context.normalized_position);
+            }
+
+            void render_saturation_value_marker(bool plane_active, glm::vec2 normalized) {
+                const auto &slot = composition_.saturation_value_marker;
+                if (!slot.visible) return;
+                const UString marker_id = color_picker_part_id(id_.as_ustr(), ColorPickerVisualPart::SaturationValueMarker);
+                const bool marker_enabled = picker_enabled_ && slot.enabled;
+                const PartVisualState visual{.enabled = marker_enabled, .active = plane_active};
+                const f32 cursor = std::max(style_.plane_cursor_size, 2.0f);
+                render_part(ctx_, slot,
+                            ElementDecl{
+                                .sizing = {SizingAxis::fixed(cursor), SizingAxis::fixed(cursor)},
+                                .background_color = Color{0.0, 0.0, 0.0, 0.0},
+                                .corner_radius = CornerRadius::all(cursor * 0.5f),
+                                .border = BorderStyle{.color = Detail::with_opacity(style_.cursor_color, part_opacity(marker_enabled)),
+                                                      .width = BorderWidth::all(2)},
+                                .floating = marker_floating(FloatingAttachPoint::LeftTop,
+                                                            {static_cast<f32>(saturation_) * style_.plane_size.x,
+                                                             static_cast<f32>(1.0 - brightness_) * style_.plane_size.y}),
+                            },
+                            make_context(ColorPickerVisualPart::SaturationValueMarker, marker_id, visual, normalized));
+            }
+
+            // ---- hue and alpha bars ----
+
+            void render_bar(ColorPickerVisualPart part, ColorPickerVisualPart marker_part, const UString &part_id,
+                            const PartSlot<ColorPickerPartContext> &part_slot, const PartSlot<ColorPickerPartContext> &marker_slot,
+                            bool part_visible, bool part_enabled, ColorPickerPart interaction_part, f64 normalized, bool alpha_bar) {
+                if (!part_visible) return;
+                render_label(part, part_enabled);
+                const PartVisualState visual{
+                    .enabled = part_enabled,
+                    .hovered = part_enabled && ctx_.hovered(part_id),
+                    .pressed = part_enabled && ctx_.pointer_down(part_id),
+                    .active = active_ == interaction_part,
+                    .focused = result_.focused_part == interaction_part,
+                };
+                const glm::vec2 marker_position{static_cast<f32>(normalized), 0.5f};
+                const ColorPickerPartContext context = make_context(part, part_id, visual, marker_position);
+                ElementDecl bar{
+                    .sizing = {SizingAxis::fixed(style_.plane_size.x), SizingAxis::fixed(style_.bar_height)},
+                    .direction = LayoutDirection::LeftToRight,
+                    .border = visual.focused ? style_.focused_border : style_.border,
+                };
+                style_part_decl(bar, part_slot, visual, context);
+                if (bar.cursor == CursorIcon::Auto) bar.cursor = drag_cursor(part_enabled, visual.active);
+                bar.id = part_id;
+                auto bar_scope = ctx_.element(bar);
+                (void)bar_scope;
+
+                if (part_slot.render_default) {
+                    const f64 opacity = part_opacity(part_enabled);
+                    const CustomShaderRef shader =
+                        alpha_bar ? Detail::alpha_bar_shader(Detail::picker_hsv_to_srgb(hue_, saturation_, brightness_), opacity, style_.checker_light,
+                                                             style_.checker_dark, style_.checker_cell_size, bar.corner_radius)
+                                  : Detail::hue_bar_shader(opacity, bar.corner_radius);
+                    auto gradient = ctx_.custom_element(
+                        ElementDecl{.sizing = {SizingAxis::fixed(style_.plane_size.x), SizingAxis::fixed(style_.bar_height)}}, shader);
+                    (void)gradient;
+                }
+                if (part_slot.build) part_slot.build(ctx_, context);
+
+                if (!marker_slot.visible) return;
+                const UString marker_id = color_picker_part_id(id_.as_ustr(), marker_part);
+                const bool marker_enabled = picker_enabled_ && marker_slot.enabled;
+                const PartVisualState marker_visual{.enabled = marker_enabled, .active = visual.active};
+                render_part(ctx_, marker_slot,
+                            ElementDecl{
+                                .sizing = {SizingAxis::fixed(style_.bar_cursor_width), SizingAxis::fixed(style_.bar_height + 4.0f)},
+                                .background_color = Color{0.0, 0.0, 0.0, 0.0},
+                                .border = BorderStyle{.color = Detail::with_opacity(style_.cursor_color, part_opacity(marker_enabled)),
+                                                      .width = BorderWidth::all(1)},
+                                .floating = marker_floating(FloatingAttachPoint::LeftCenter, {static_cast<f32>(normalized) * style_.plane_size.x, 0.0f}),
+                            },
+                            make_context(marker_part, marker_id, marker_visual, marker_position));
+            }
+
+            // ---- per-component sliders (shown with the dropdown) ----
+
+            /// Re-derives the component values the sliders show when the colour or colour space changed since they were last computed.
+            void refresh_component_cache(array<f64, 3> &component_values) {
+                Color &cache_source = DetailColorPickerAccess::component_cache_source(state_);
+                ColorPickerColorSpace &cache_space = DetailColorPickerAccess::component_cache_space(state_);
+                const bool cache_stale = cache_space != color_space_ || cache_source.r != result_.color.r || cache_source.g != result_.color.g ||
+                                         cache_source.b != result_.color.b;
+                if (!cache_stale) return;
+                const array<f64, 4> derived = color_picker_component_values(result_.value);
+                component_values = {derived[0], derived[1], derived[2]};
+                cache_space = color_space_;
+                cache_source = result_.color;
+            }
+
+            [[nodiscard]] SliderComposition component_slider_composition(usize i, const ColorPickerComponent &component, const array<f64, 3> &component_values) {
+                SliderComposition bar_composition{};
+                bar_composition.fill.visible = false;
+                bar_composition.track.render_default = false;
+                bar_composition.track.alter_decl = [this](ElementDecl &track_decl, const SliderPartContext &) {
+                    track_decl.sizing.height = SizingAxis::fixed(style_.bar_height);
+                    track_decl.border = style_.border;
+                };
+                bar_composition.track.build = [this, i, &component, &component_values](Context &bar_ctx, const SliderPartContext &) {
+                    auto gradient = bar_ctx.custom_element(
+                        ElementDecl{.sizing = {SizingAxis::grow(), SizingAxis::grow()}},
+                        Detail::component_bar_shader(color_space_, i, component, component_values, picker_enabled_ ? 1.0 : style_.disabled_opacity, CornerRadius{}));
+                    (void)gradient;
+                };
+                bar_composition.thumb.alter_decl = [this](ElementDecl &thumb_decl, const SliderPartContext &) {
+                    thumb_decl.sizing = {SizingAxis::fixed(style_.bar_cursor_width), SizingAxis::fixed(style_.bar_height + 4.0f)};
+                    thumb_decl.background_color = style_.cursor_color;
+                    thumb_decl.corner_radius = CornerRadius::all(1.0f);
+                    thumb_decl.border = BorderStyle{.color = style_.cursor_shadow, .width = BorderWidth::all(1)};
+                };
+                return bar_composition;
+            }
+
+            /// Applies an edited component value to the picker's HSV, keeping the hue when the edit leaves it undefined.
+            void apply_component_edit(const array<f64, 3> &component_values, bool slider_committed) {
+                const Color edited = Detail::color_from_components(color_space_, component_values[0], component_values[1], component_values[2], alpha_);
+                const Detail::SrgbHsv edited_hsv = Detail::srgb_to_picker_hsv(edited);
+                if (edited_hsv.s > hsv_epsilon && edited_hsv.v > hsv_epsilon) hue_ = edited_hsv.h;
+                saturation_ = edited_hsv.s;
+                brightness_ = edited_hsv.v;
+                result_.color = Detail::picker_hsv_to_srgb(hue_, saturation_, brightness_, alpha_);
+                last_output_ = result_.color;
+                result_.value = Detail::color_picker_value(result_.color, color_space_);
+                result_.changed = true;
+                result_.committed = result_.committed || slider_committed;
+                DetailColorPickerAccess::component_cache_source(state_) = result_.color;
+            }
+
+            void render_component_row(usize i, const ColorPickerComponent &component, array<SliderState, 3> &component_states, array<f64, 3> &component_values) {
+                const UString slider_id{id_.cpp_string() + "#component:" + std::to_string(i)};
+                auto row = ctx_.element(ElementDecl{
+                    .sizing = {SizingAxis::fixed(style_.plane_size.x), SizingAxis::fit()},
+                    .child_gap = 6,
+                    .child_alignment = {AlignX::Left, AlignY::Center},
+                });
+                (void)row;
+                {
+                    auto label_box = ctx_.element(ElementDecl{.sizing = {SizingAxis::fixed(style_.component_label_width), SizingAxis::fit()}});
+                    (void)label_box;
+                    const ustr label_text{string_view{component.label}};
+                    ctx_.text(label_text, style_.color_space_text);
+                }
+
+                const SliderComposition bar_composition = component_slider_composition(i, component, component_values);
+                const SliderResult slider_result = slider(
+                    ctx_, ElementDecl{.sizing = {SizingAxis::grow(), SizingAxis::fixed(style_.bar_height)}, .id = slider_id},
+                    SliderConfig{
+                        .min = component.minimum,
+                        .max = component.maximum,
+                        .step = std::nullopt,
+                        .keyboard_step = (component.maximum - component.minimum) * 0.01,
+                    },
+                    style_.component_slider, component_states[i], component_values[i], SliderInput{}, picker_enabled_, bar_composition);
+                if (slider_result.hovered || slider_result.dragging) result_.hovered = true;
+                if (slider_result.changed) {
+                    component_values[i] = slider_result.value;
+                    apply_component_edit(component_values, slider_result.committed);
+                }
+            }
+
+            void render_component_sliders() {
+                const span<const ColorPickerComponent> components = color_picker_components(color_space_);
+                array<SliderState, 3> &component_states = DetailColorPickerAccess::component_sliders(state_);
+                array<f64, 3> &component_values = DetailColorPickerAccess::component_cache(state_);
+                refresh_component_cache(component_values);
+                for (usize i = 0; i < components.size(); ++i) render_component_row(i, components[i], component_states, component_values);
+            }
+
+            // ---- preview and tooltip ----
+
+            void render_preview() {
+                render_label(ColorPickerVisualPart::Preview, picker_enabled_ && composition_.preview.enabled);
+                const UString preview_id = color_picker_part_id(id_.as_ustr(), ColorPickerVisualPart::Preview);
+                const bool preview_enabled = picker_enabled_ && composition_.preview.enabled;
+                const PartVisualState visual{.enabled = preview_enabled};
+                const ColorPickerPartContext context = make_context(ColorPickerVisualPart::Preview, preview_id, visual);
+                ElementDecl preview{
+                    .sizing = {SizingAxis::fixed(style_.plane_size.x), SizingAxis::fixed(style_.preview_height)},
+                    .border = style_.border,
+                };
+                style_part_decl(preview, composition_.preview, visual, context);
+                preview.id = preview_id;
+                auto scope = ctx_.element(preview);
+                (void)scope;
+                if (composition_.preview.render_default) {
+                    auto swatch = ctx_.custom_element(
+                        ElementDecl{.sizing = {SizingAxis::fixed(style_.plane_size.x), SizingAxis::fixed(style_.preview_height)}},
+                        Detail::preview_shader(result_.color, part_opacity(preview_enabled), style_.checker_light, style_.checker_dark,
+                                               style_.checker_cell_size, preview.corner_radius));
+                    (void)swatch;
+                }
+                if (composition_.preview.build) composition_.preview.build(ctx_, context);
+            }
+
+            /// The part the tooltip describes: the one being dragged, else the one under the pointer, else the focused one.
+            [[nodiscard]] ColorPickerVisualPart tooltip_target() const {
+                if (active_ == ColorPickerPart::SaturationValue) return ColorPickerVisualPart::SaturationValue;
+                if (active_ == ColorPickerPart::Hue) return ColorPickerVisualPart::Hue;
+                if (active_ == ColorPickerPart::Alpha) return ColorPickerVisualPart::Alpha;
+                if (sv_enabled_ && ctx_.hovered(sv_id_)) return ColorPickerVisualPart::SaturationValue;
+                if (hue_enabled_ && ctx_.hovered(hue_id_)) return ColorPickerVisualPart::Hue;
+                if (alpha_enabled_ && ctx_.hovered(alpha_id_)) return ColorPickerVisualPart::Alpha;
+                if (dropdown_enabled_ && ctx_.hovered(color_space_id_)) return ColorPickerVisualPart::Dropdown;
+                if (result_.focused_part == ColorPickerPart::SaturationValue) return ColorPickerVisualPart::SaturationValue;
+                if (result_.focused_part == ColorPickerPart::Hue) return ColorPickerVisualPart::Hue;
+                if (result_.focused_part == ColorPickerPart::Alpha) return ColorPickerVisualPart::Alpha;
+                return ColorPickerVisualPart::Root;
+            }
+
+            void render_tooltip() {
+                const ColorPickerVisualPart target = tooltip_target();
+                if (target == ColorPickerVisualPart::Root || !composition_.tooltip.visible || !composition_.tooltip.build) return;
+                const UString tooltip_id = color_picker_part_id(id_.as_ustr(), ColorPickerVisualPart::Tooltip);
+                const UString target_id = color_picker_part_id(id_.as_ustr(), target);
+                const PartVisualState visual{
+                    .enabled = picker_enabled_ && composition_.tooltip.enabled,
+                    .hovered = result_.hovered,
+                    .active = active_ != ColorPickerPart::None,
+                    .focused = result_.focused_part != ColorPickerPart::None,
+                };
+                render_part(ctx_, composition_.tooltip,
+                            ElementDecl{
+                                .sizing = {SizingAxis::fit(), SizingAxis::fit()},
+                                .floating = FloatingConfig{
+                                    .attach_to = FloatingAttachTo::ElementWithId,
+                                    .parent_id = target_id,
+                                    .element_attach_point = FloatingAttachPoint::LeftBottom,
+                                    .parent_attach_point = FloatingAttachPoint::LeftTop,
+                                    .offset = {0.0f, -4.0f},
+                                    .z_index = 100,
+                                    .capture_pointer = false,
+                                },
+                            },
+                            make_context(ColorPickerVisualPart::Tooltip, tooltip_id, visual, glm::vec2{0.0f}, target));
+            }
+
+            void render() {
+                root_context_ = make_context(ColorPickerVisualPart::Root, id_,
+                                             PartVisualState{
+                                                 .enabled = picker_enabled_,
+                                                 .hovered = result_.hovered,
+                                                 .active = active_ != ColorPickerPart::None,
+                                                 .focused = result_.focused_part != ColorPickerPart::None,
+                                             });
+                auto root_scope = begin_root();
+                (void)root_scope;
+
+                if (show_dropdown_) render_color_space_dropdown();
+                else color_space_dropdown_.open = false;
+                if (show_sv_) render_saturation_value();
+                if (show_dropdown_) render_component_sliders();
+                render_bar(ColorPickerVisualPart::Hue, ColorPickerVisualPart::HueMarker, hue_id_, composition_.hue, composition_.hue_marker, show_hue_,
+                           hue_enabled_, ColorPickerPart::Hue, hue_ / 360.0, false);
+                render_bar(ColorPickerVisualPart::Alpha, ColorPickerVisualPart::AlphaMarker, alpha_id_, composition_.alpha, composition_.alpha_marker,
+                           show_alpha_, alpha_enabled_, ColorPickerPart::Alpha, alpha_, true);
+                if (show_preview_) render_preview();
+                render_tooltip();
+                if (composition_.root.build) {
+                    root_context_.color_space = color_space_;
+                    composition_.root.build(ctx_, root_context_);
+                }
+            }
+
+            Context &ctx_;
+            const UString &id_;
+            const ElementDecl &decl_;
+            const ColorPickerConfig &config_;
+            const ColorPickerStyle &style_;
+            ColorPickerState &state_;
+            const Color &color_;
+            const ColorPickerInput &input_;
+            bool enabled_;
+            const ColorPickerComposition &composition_;
+
+            // The picker's persistent state, held by reference.
+            bool &initialized_;
+            f64 &hue_;
+            f64 &saturation_;
+            f64 &brightness_;
+            f64 &alpha_;
+            Color &last_output_;
+            ColorPickerPart &active_;
+            bool &gesture_changed_;
+            ColorPickerColorSpace &color_space_;
+            DropdownState &color_space_dropdown_;
+
+            UString sv_id_, hue_id_, alpha_id_, color_space_id_;
+
+            ColorPickerResult result_{};
+            bool root_visible_ = false;
+            bool picker_enabled_ = false;
+            bool show_sv_ = false;
+            bool show_dropdown_ = false;
+            bool show_hue_ = false;
+            bool show_alpha_ = false;
+            bool show_preview_ = false;
+            bool sv_enabled_ = false;
+            bool hue_enabled_ = false;
+            bool alpha_enabled_ = false;
+            bool dropdown_enabled_ = false;
+            ColorPickerPartContext root_context_{};
+        };
+
+    } // namespace
+
 
     /// Performs the color picker operation for `UI` using the supplied arguments.
     ///
@@ -337,818 +1047,7 @@ namespace SFT::UI {
     /// @return Returns the successful result/status when the operation completes; the type-specific error state describes a failure.
     /// @note Normal failures are returned through the type-specific error/status state; invalid input/state and underlying backend or resource failures are reported there when detected.
     ColorPickerResult color_picker(Context &ctx, const UString &id, const ElementDecl &decl, const ColorPickerConfig &config, const ColorPickerStyle &style, ColorPickerState &state, const Color &color, const ColorPickerInput &input, bool enabled, const ColorPickerComposition &composition) {
-        bool &initialized = DetailColorPickerAccess::initialized(state);
-        f64 &hue = DetailColorPickerAccess::hue(state);
-        f64 &saturation = DetailColorPickerAccess::saturation(state);
-        f64 &brightness = DetailColorPickerAccess::value(state);
-        f64 &alpha = DetailColorPickerAccess::alpha(state);
-        Color &last_output = DetailColorPickerAccess::last_output(state);
-        ColorPickerPart &active = DetailColorPickerAccess::active(state);
-        bool &gesture_changed = DetailColorPickerAccess::gesture_changed(state);
-        ColorPickerColorSpace &color_space = DetailColorPickerAccess::color_space(state);
-        DropdownState &color_space_dropdown = DetailColorPickerAccess::color_space_dropdown(state);
-
-        if (input.requested_color_space.has_value() && *input.requested_color_space < ColorPickerColorSpace::Count) {
-            color_space = *input.requested_color_space;
-        }
-
-        if (!initialized || !(color == last_output)) {
-            const Detail::SrgbHsv external = Detail::srgb_to_picker_hsv(color);
-
-
-            if (!initialized || (external.s > 1.0e-8 && external.v > 1.0e-8)) {
-                hue = external.h;
-            }
-            saturation = external.s;
-            brightness = external.v;
-            alpha = std::isfinite(color.a) ? std::clamp(color.a, 0.0, 1.0) : 1.0;
-            initialized = true;
-            last_output = color;
-        }
-
-        const UString sv_id = color_picker_part_id(id.as_ustr(), ColorPickerVisualPart::SaturationValue);
-        const UString hue_id = color_picker_part_id(id.as_ustr(), ColorPickerVisualPart::Hue);
-        const UString alpha_id = color_picker_part_id(id.as_ustr(), ColorPickerVisualPart::Alpha);
-        const UString color_space_id = color_picker_part_id(id.as_ustr(), ColorPickerVisualPart::Dropdown);
-
-        const bool root_visible = composition.root.visible;
-        const bool picker_enabled = enabled && root_visible && composition.root.enabled;
-        const bool show_sv = composition.saturation_value.visible;
-        const bool show_dropdown = config.show_color_space_dropdown && composition.dropdown.visible;
-
-
-        const bool show_hue = composition.hue.visible && !show_dropdown;
-        const bool show_alpha = config.show_alpha && composition.alpha.visible;
-        const bool show_preview = config.show_preview && composition.preview.visible;
-        const bool sv_enabled = picker_enabled && show_sv && composition.saturation_value.enabled;
-        const bool hue_enabled = picker_enabled && show_hue && composition.hue.enabled;
-        const bool alpha_enabled = picker_enabled && show_alpha && composition.alpha.enabled;
-        const bool dropdown_enabled = picker_enabled && show_dropdown && composition.dropdown.enabled;
-
-        ColorPickerResult result;
-        result.color_space = color_space;
-        result.hovered = (sv_enabled && ctx.hovered(sv_id)) ||
-                         (hue_enabled && ctx.hovered(hue_id)) ||
-                         (alpha_enabled && ctx.hovered(alpha_id)) ||
-                         (dropdown_enabled && ctx.hovered(color_space_id));
-
-        const auto id_for_part = [&](ColorPickerPart part) -> const UString & {
-            if (part == ColorPickerPart::SaturationValue)
-                return sv_id;
-            if (part == ColorPickerPart::Hue)
-                return hue_id;
-            return alpha_id;
-        };
-
-        const auto cancel_unavailable_part = [&](ColorPickerPart part, const UString &part_id, bool available) {
-            if (available)
-                return;
-            ctx.clear_focus(part_id);
-            if (active == part) {
-                ctx.release_pointer(part_id);
-                active = ColorPickerPart::None;
-                gesture_changed = false;
-
-
-                result.cancelled = enabled;
-            }
-        };
-        cancel_unavailable_part(ColorPickerPart::SaturationValue, sv_id, sv_enabled);
-        cancel_unavailable_part(ColorPickerPart::Hue, hue_id, hue_enabled);
-        cancel_unavailable_part(ColorPickerPart::Alpha, alpha_id, alpha_enabled);
-
-        if (!picker_enabled || id.empty()) {
-            if (active != ColorPickerPart::None) {
-                ctx.release_pointer(id_for_part(active));
-            }
-            ctx.clear_focus(sv_id);
-            ctx.clear_focus(hue_id);
-            ctx.clear_focus(alpha_id);
-            active = ColorPickerPart::None;
-            gesture_changed = false;
-        } else {
-            if (input.request_blur) {
-                ctx.clear_focus(sv_id);
-                ctx.clear_focus(hue_id);
-                ctx.clear_focus(alpha_id);
-            }
-            const auto part_is_enabled = [&](ColorPickerPart part) {
-                return part == ColorPickerPart::SaturationValue ? sv_enabled
-                       : part == ColorPickerPart::Hue           ? hue_enabled
-                       : part == ColorPickerPart::Alpha         ? alpha_enabled
-                                                                : false;
-            };
-            if (input.request_focus.has_value() && part_is_enabled(*input.request_focus)) {
-                ctx.focus(id_for_part(*input.request_focus));
-            }
-
-            const auto begin_part = [&](ColorPickerPart part, const UString &part_id, bool part_enabled) {
-                if (part_enabled && ctx.clicked(part_id) && ctx.element_bounds(part_id).has_value() && ctx.try_capture_pointer(part_id)) {
-                    ctx.focus(part_id);
-                    active = part;
-                    gesture_changed = false;
-                    return true;
-                }
-                return false;
-            };
-            (void)(begin_part(ColorPickerPart::SaturationValue, sv_id, sv_enabled) ||
-                   begin_part(ColorPickerPart::Hue, hue_id, hue_enabled) ||
-                   begin_part(ColorPickerPart::Alpha, alpha_id, alpha_enabled));
-
-            if (active != ColorPickerPart::None) {
-                const UString &active_id = id_for_part(active);
-                if (!ctx.has_pointer_capture(active_id)) {
-                    active = ColorPickerPart::None;
-                    gesture_changed = false;
-                } else if (ctx.pointer_cancelled_this_frame()) {
-                    result.cancelled = true;
-                    ctx.release_pointer(active_id);
-                    active = ColorPickerPart::None;
-                    gesture_changed = false;
-                } else if (const optional<ElementBounds> bounds = ctx.element_bounds(active_id); bounds.has_value()) {
-                    const f64 x = bounds->size.x > 0.0f
-                                      ? std::clamp(static_cast<f64>((ctx.pointer_position().x - bounds->position.x) / bounds->size.x), 0.0, 1.0)
-                                      : 0.0;
-                    const f64 y = bounds->size.y > 0.0f
-                                      ? std::clamp(static_cast<f64>((ctx.pointer_position().y - bounds->position.y) / bounds->size.y), 0.0, 1.0)
-                                      : 0.0;
-                    const f64 before_hue = hue;
-                    const f64 before_saturation = saturation;
-                    const f64 before_brightness = brightness;
-                    const f64 before_alpha = alpha;
-                    if (active == ColorPickerPart::SaturationValue) {
-                        saturation = x;
-                        brightness = 1.0 - y;
-                    } else if (active == ColorPickerPart::Hue) {
-                        hue = std::min(x * 360.0, std::nextafter(360.0, 0.0));
-                    } else {
-                        alpha = x;
-                    }
-                    const bool component_changed = active == ColorPickerPart::SaturationValue
-                                                       ? saturation != before_saturation || brightness != before_brightness
-                                                   : active == ColorPickerPart::Hue
-                                                       ? hue != before_hue
-                                                       : alpha != before_alpha;
-                    if (component_changed) {
-                        result.changed = true;
-                        gesture_changed = true;
-                    }
-                }
-
-                if (active != ColorPickerPart::None &&
-                    (ctx.pointer_released_this_frame() || (!ctx.pointer_is_down() && !ctx.pointer_pressed_this_frame()))) {
-                    result.committed = gesture_changed;
-                    ctx.release_pointer(id_for_part(active));
-                    active = ColorPickerPart::None;
-                    gesture_changed = false;
-                }
-            }
-
-            ColorPickerPart focused = Detail::focused_picker_part(ctx, id.as_ustr(), sv_enabled, hue_enabled, alpha_enabled);
-            if (ctx.pointer_pressed_this_frame() && !result.hovered && active == ColorPickerPart::None) {
-                if (focused != ColorPickerPart::None)
-                    ctx.clear_focus(id_for_part(focused));
-                focused = ColorPickerPart::None;
-            }
-            if (focused != ColorPickerPart::None && active == ColorPickerPart::None) {
-                const f64 keyboard_step = std::isfinite(config.keyboard_step) && config.keyboard_step > 0.0
-                                              ? config.keyboard_step
-                                              : 0.01;
-                const f64 page = std::isfinite(config.page_step) && config.page_step > 0.0
-                                     ? config.page_step
-                                     : 0.1;
-                for (ColorPickerKey key : input.keys) {
-                    const f64 before_hue = hue;
-                    const f64 before_saturation = saturation;
-                    const f64 before_brightness = brightness;
-                    const f64 before_alpha = alpha;
-                    if (focused == ColorPickerPart::SaturationValue) {
-                        switch (key) {
-                            case ColorPickerKey::Left:
-                                saturation -= keyboard_step;
-                                break;
-                            case ColorPickerKey::Right:
-                                saturation += keyboard_step;
-                                break;
-                            case ColorPickerKey::Up:
-                                brightness += keyboard_step;
-                                break;
-                            case ColorPickerKey::Down:
-                                brightness -= keyboard_step;
-                                break;
-                            case ColorPickerKey::PageDecrement:
-                                brightness -= page;
-                                break;
-                            case ColorPickerKey::PageIncrement:
-                                brightness += page;
-                                break;
-                            case ColorPickerKey::Minimum:
-                                saturation = 0.0;
-                                brightness = 0.0;
-                                break;
-                            case ColorPickerKey::Maximum:
-                                saturation = 1.0;
-                                brightness = 1.0;
-                                break;
-                        }
-                        saturation = std::clamp(saturation, 0.0, 1.0);
-                        brightness = std::clamp(brightness, 0.0, 1.0);
-                    } else if (focused == ColorPickerPart::Hue) {
-                        const f64 degree_step = keyboard_step * 360.0;
-                        const f64 degree_page = page * 360.0;
-                        switch (key) {
-                            case ColorPickerKey::Left:
-                            case ColorPickerKey::Down:
-                                hue -= degree_step;
-                                break;
-                            case ColorPickerKey::Right:
-                            case ColorPickerKey::Up:
-                                hue += degree_step;
-                                break;
-                            case ColorPickerKey::PageDecrement:
-                                hue -= degree_page;
-                                break;
-                            case ColorPickerKey::PageIncrement:
-                                hue += degree_page;
-                                break;
-                            case ColorPickerKey::Minimum:
-                                hue = 0.0;
-                                break;
-                            case ColorPickerKey::Maximum:
-                                hue = std::nextafter(360.0, 0.0);
-                                break;
-                        }
-                        hue = std::fmod(hue, 360.0);
-                        if (hue < 0.0)
-                            hue += 360.0;
-                    } else {
-                        switch (key) {
-                            case ColorPickerKey::Left:
-                            case ColorPickerKey::Down:
-                                alpha -= keyboard_step;
-                                break;
-                            case ColorPickerKey::Right:
-                            case ColorPickerKey::Up:
-                                alpha += keyboard_step;
-                                break;
-                            case ColorPickerKey::PageDecrement:
-                                alpha -= page;
-                                break;
-                            case ColorPickerKey::PageIncrement:
-                                alpha += page;
-                                break;
-                            case ColorPickerKey::Minimum:
-                                alpha = 0.0;
-                                break;
-                            case ColorPickerKey::Maximum:
-                                alpha = 1.0;
-                                break;
-                        }
-                        alpha = std::clamp(alpha, 0.0, 1.0);
-                    }
-                    const bool component_changed = focused == ColorPickerPart::SaturationValue
-                                                       ? saturation != before_saturation || brightness != before_brightness
-                                                   : focused == ColorPickerPart::Hue
-                                                       ? hue != before_hue
-                                                       : alpha != before_alpha;
-                    if (component_changed) {
-                        result.changed = true;
-                        result.committed = true;
-                    }
-                }
-            }
-        }
-
-        result.color = Detail::picker_hsv_to_srgb(hue, saturation, brightness, alpha);
-        last_output = result.color;
-        result.value = Detail::color_picker_value(result.color, color_space);
-        result.color_space = color_space;
-        result.active_part = active;
-        result.focused_part = picker_enabled
-                                  ? Detail::focused_picker_part(ctx, id.as_ustr(), sv_enabled, hue_enabled, alpha_enabled)
-                                  : ColorPickerPart::None;
-
-        if (!root_visible) {
-            result.color_space = color_space;
-            result.value = Detail::color_picker_value(result.color, color_space);
-            return result;
-        }
-
-        const auto make_context = [&](ColorPickerVisualPart part, const UString &part_id, const PartVisualState &visual, glm::vec2 normalized = glm::vec2{0.0f}, ColorPickerVisualPart target = ColorPickerVisualPart::Root) {
-            return ColorPickerPartContext{
-                .part = part,
-                .target = target == ColorPickerVisualPart::Root ? part : target,
-                .visual = visual,
-                .id = part_id,
-                .color = result.color,
-                .color_space = color_space,
-                .hue = hue,
-                .saturation = saturation,
-                .value = brightness,
-                .alpha = alpha,
-                .normalized_position = normalized,
-                .bounds = ctx.element_bounds(part_id),
-            };
-        };
-        const auto part_opacity = [&](bool part_enabled) {
-            return part_enabled ? 1.0 : style.disabled_opacity;
-        };
-
-        PartVisualState root_visual{
-            .enabled = picker_enabled,
-            .hovered = result.hovered,
-            .active = active != ColorPickerPart::None,
-            .focused = result.focused_part != ColorPickerPart::None,
-        };
-        ColorPickerPartContext root_context = make_context(
-            ColorPickerVisualPart::Root,
-            id,
-            root_visual);
-        ElementDecl root = decl;
-        root.direction = LayoutDirection::TopToBottom;
-        root.child_gap = style.gap;
-        if (!composition.root.render_default)
-            clear_element_visual(root);
-        apply_part_visual(root, composition.root.visual, root_visual);
-        if (composition.root.alter_decl)
-            composition.root.alter_decl(root, root_context);
-        root.id = id;
-        auto root_scope = ctx.element(root);
-        (void)root_scope;
-
-        const auto render_label = [&](ColorPickerVisualPart target, bool target_enabled) {
-            if (!composition.label.visible)
-                return;
-            const UString label_id = color_picker_part_id(id.as_ustr(), ColorPickerVisualPart::Label, target);
-            PartVisualState visual{.enabled = picker_enabled && composition.label.enabled && target_enabled};
-            ColorPickerPartContext label_context = make_context(
-                ColorPickerVisualPart::Label,
-                label_id,
-                visual,
-                glm::vec2{0.0f},
-                target);
-            ElementDecl label_decl{.sizing = {SizingAxis::fit(), SizingAxis::fit()}};
-            if (!composition.label.render_default)
-                clear_element_visual(label_decl);
-            apply_part_visual(label_decl, composition.label.visual, visual);
-            if (composition.label.alter_decl)
-                composition.label.alter_decl(label_decl, label_context);
-            label_decl.id = label_id;
-            auto label_scope = ctx.element(label_decl);
-            (void)label_scope;
-            if (composition.label.build)
-                composition.label.build(ctx, label_context);
-        };
-
-        if (show_dropdown) {
-            render_label(ColorPickerVisualPart::Dropdown, dropdown_enabled);
-            constexpr usize color_space_count = static_cast<usize>(ColorPickerColorSpace::Count);
-            array<DropdownOption, color_space_count> options;
-            for (usize i = 0; i < color_space_count; ++i) {
-                const ColorPickerColorSpace option_space = static_cast<ColorPickerColorSpace>(i);
-                options[i].build = [option_space, &style](Context &option_ctx) {
-                    Detail::render_color_space_label(option_ctx, option_space, style.color_space_text);
-                };
-            }
-
-            DropdownComposition dropdown_composition;
-            dropdown_composition.trigger.enabled = composition.dropdown.enabled;
-            dropdown_composition.trigger.render_default = composition.dropdown.render_default;
-            dropdown_composition.trigger.visual = composition.dropdown.visual;
-            dropdown_composition.trigger.alter_decl = [&](ElementDecl &dropdown_decl,
-                                                          const DropdownPartContext &dropdown_context) {
-                if (!composition.dropdown.alter_decl)
-                    return;
-                ColorPickerPartContext picker_context = make_context(
-                    ColorPickerVisualPart::Dropdown,
-                    color_space_id,
-                    dropdown_context.visual);
-                composition.dropdown.alter_decl(dropdown_decl, picker_context);
-            };
-            dropdown_composition.trigger.build = [&](Context &dropdown_ctx,
-                                                     const DropdownPartContext &dropdown_context) {
-                if (!composition.dropdown.build)
-                    return;
-                ColorPickerPartContext picker_context = make_context(
-                    ColorPickerVisualPart::Dropdown,
-                    color_space_id,
-                    dropdown_context.visual);
-                composition.dropdown.build(dropdown_ctx, picker_context);
-            };
-
-            const DropdownResult dropdown_result = dropdown(
-                ctx,
-                color_space_id,
-                ElementDecl{
-                    .sizing = {SizingAxis::fixed(style.plane_size.x),
-                               SizingAxis::fixed(style.color_space_dropdown_height)},
-                    .padding = Padding::symmetric(10, 4),
-                    .child_alignment = {AlignX::Left, AlignY::Center},
-                },
-                style.color_space_dropdown,
-                color_space_dropdown,
-                input.delta_seconds,
-                static_cast<usize>(color_space),
-                options,
-                dropdown_enabled,
-                dropdown_composition);
-            if (dropdown_result.changed && dropdown_result.selected_index < color_space_count) {
-                color_space = static_cast<ColorPickerColorSpace>(dropdown_result.selected_index);
-                result.color_space = color_space;
-                result.value = Detail::color_picker_value(result.color, color_space);
-                result.color_space_changed = true;
-                result.changed = true;
-                result.committed = true;
-            }
-        } else {
-            color_space_dropdown.open = false;
-        }
-
-        if (show_sv) {
-            render_label(ColorPickerVisualPart::SaturationValue, sv_enabled);
-            const PartVisualState plane_visual{
-                .enabled = sv_enabled,
-                .hovered = sv_enabled && ctx.hovered(sv_id),
-                .pressed = sv_enabled && ctx.pointer_down(sv_id),
-                .active = active == ColorPickerPart::SaturationValue,
-                .focused = result.focused_part == ColorPickerPart::SaturationValue,
-            };
-            ColorPickerPartContext plane_context = make_context(
-                ColorPickerVisualPart::SaturationValue,
-                sv_id,
-                plane_visual,
-                glm::vec2{static_cast<f32>(saturation), static_cast<f32>(1.0 - brightness)});
-            ElementDecl plane_decl{
-                .sizing = {SizingAxis::fixed(style.plane_size.x), SizingAxis::fixed(style.plane_size.y)},
-                .direction = LayoutDirection::TopToBottom,
-                .border = plane_visual.focused ? style.focused_border : style.border,
-            };
-            if (!composition.saturation_value.render_default)
-                clear_element_visual(plane_decl);
-            apply_part_visual(plane_decl, composition.saturation_value.visual, plane_visual);
-            if (composition.saturation_value.alter_decl)
-                composition.saturation_value.alter_decl(plane_decl, plane_context);
-            if (plane_decl.cursor == CursorIcon::Auto) {
-                plane_decl.cursor = !sv_enabled           ? CursorIcon::NotAllowed
-                                    : plane_visual.active ? CursorIcon::Grabbing
-                                                          : CursorIcon::Grab;
-            }
-            plane_decl.id = sv_id;
-            auto plane = ctx.element(plane_decl);
-            (void)plane;
-
-            if (composition.saturation_value.render_default) {
-
-
-                auto gradient = ctx.custom_element(
-                    ElementDecl{.sizing = {SizingAxis::fixed(style.plane_size.x), SizingAxis::fixed(style.plane_size.y)}},
-                    Detail::sv_plane_shader(hue, part_opacity(sv_enabled), plane_decl.corner_radius));
-                (void)gradient;
-            }
-            if (composition.saturation_value.build)
-                composition.saturation_value.build(ctx, plane_context);
-
-            if (composition.saturation_value_marker.visible) {
-                const UString marker_id = color_picker_part_id(id.as_ustr(), ColorPickerVisualPart::SaturationValueMarker);
-                const bool marker_enabled = picker_enabled && composition.saturation_value_marker.enabled;
-                PartVisualState marker_visual{.enabled = marker_enabled, .active = plane_visual.active};
-                ColorPickerPartContext marker_context = make_context(
-                    ColorPickerVisualPart::SaturationValueMarker,
-                    marker_id,
-                    marker_visual,
-                    plane_context.normalized_position);
-                const f32 cursor = std::max(style.plane_cursor_size, 2.0f);
-                ElementDecl marker_decl{
-                    .sizing = {SizingAxis::fixed(cursor), SizingAxis::fixed(cursor)},
-                    .background_color = Color{0.0, 0.0, 0.0, 0.0},
-                    .corner_radius = CornerRadius::all(cursor * 0.5f),
-                    .border = BorderStyle{
-                        .color = Detail::with_opacity(style.cursor_color, part_opacity(marker_enabled)),
-                        .width = BorderWidth::all(2)},
-                    .floating = FloatingConfig{
-                        .attach_to = FloatingAttachTo::Parent,
-                        .element_attach_point = FloatingAttachPoint::CenterCenter,
-                        .parent_attach_point = FloatingAttachPoint::LeftTop,
-                        .offset = {static_cast<f32>(saturation) * style.plane_size.x, static_cast<f32>(1.0 - brightness) * style.plane_size.y},
-                        .capture_pointer = false,
-
-
-                        .clip_to = FloatingClipTo::AttachedParent,
-                    },
-                };
-                if (!composition.saturation_value_marker.render_default)
-                    clear_element_visual(marker_decl);
-                apply_part_visual(marker_decl, composition.saturation_value_marker.visual, marker_visual);
-                if (composition.saturation_value_marker.alter_decl)
-                    composition.saturation_value_marker.alter_decl(marker_decl, marker_context);
-                marker_decl.id = marker_id;
-                auto marker = ctx.element(marker_decl);
-                (void)marker;
-                if (composition.saturation_value_marker.build)
-                    composition.saturation_value_marker.build(ctx, marker_context);
-            }
-        }
-
-        const auto render_bar = [&](ColorPickerVisualPart part, ColorPickerVisualPart marker_part, const UString &part_id, const PartSlot<ColorPickerPartContext> &part_slot, const PartSlot<ColorPickerPartContext> &marker_slot, bool part_visible, bool part_enabled, ColorPickerPart interaction_part, f64 normalized, bool alpha_bar) {
-            if (!part_visible)
-                return;
-            render_label(part, part_enabled);
-            PartVisualState visual{
-                .enabled = part_enabled,
-                .hovered = part_enabled && ctx.hovered(part_id),
-                .pressed = part_enabled && ctx.pointer_down(part_id),
-                .active = active == interaction_part,
-                .focused = result.focused_part == interaction_part,
-            };
-            ColorPickerPartContext part_context = make_context(
-                part,
-                part_id,
-                visual,
-                glm::vec2{static_cast<f32>(normalized), 0.5f});
-            ElementDecl bar_decl{
-                .sizing = {SizingAxis::fixed(style.plane_size.x), SizingAxis::fixed(style.bar_height)},
-                .direction = LayoutDirection::LeftToRight,
-                .border = visual.focused ? style.focused_border : style.border,
-            };
-            if (!part_slot.render_default)
-                clear_element_visual(bar_decl);
-            apply_part_visual(bar_decl, part_slot.visual, visual);
-            if (part_slot.alter_decl)
-                part_slot.alter_decl(bar_decl, part_context);
-            if (bar_decl.cursor == CursorIcon::Auto) {
-                bar_decl.cursor = !part_enabled   ? CursorIcon::NotAllowed
-                                  : visual.active ? CursorIcon::Grabbing
-                                                  : CursorIcon::Grab;
-            }
-            bar_decl.id = part_id;
-            auto bar = ctx.element(bar_decl);
-            (void)bar;
-
-            if (part_slot.render_default) {
-
-
-                const f64 opacity = part_opacity(part_enabled);
-                const CustomShaderRef shader =
-                    alpha_bar ? Detail::alpha_bar_shader(Detail::picker_hsv_to_srgb(hue, saturation, brightness), opacity, style.checker_light, style.checker_dark, style.checker_cell_size, bar_decl.corner_radius)
-                              : Detail::hue_bar_shader(opacity, bar_decl.corner_radius);
-                auto gradient = ctx.custom_element(
-                    ElementDecl{.sizing = {SizingAxis::fixed(style.plane_size.x), SizingAxis::fixed(style.bar_height)}},
-                    shader);
-                (void)gradient;
-            }
-            if (part_slot.build)
-                part_slot.build(ctx, part_context);
-
-            if (marker_slot.visible) {
-                const UString marker_id = color_picker_part_id(id.as_ustr(), marker_part);
-                const bool marker_enabled = picker_enabled && marker_slot.enabled;
-                PartVisualState marker_visual{.enabled = marker_enabled, .active = visual.active};
-                ColorPickerPartContext marker_context = make_context(
-                    marker_part,
-                    marker_id,
-                    marker_visual,
-                    glm::vec2{static_cast<f32>(normalized), 0.5f});
-                ElementDecl marker_decl{
-                    .sizing = {SizingAxis::fixed(style.bar_cursor_width), SizingAxis::fixed(style.bar_height + 4.0f)},
-                    .background_color = Color{0.0, 0.0, 0.0, 0.0},
-                    .border = BorderStyle{
-                        .color = Detail::with_opacity(style.cursor_color, part_opacity(marker_enabled)),
-                        .width = BorderWidth::all(1)},
-                    .floating = FloatingConfig{
-                        .attach_to = FloatingAttachTo::Parent,
-                        .element_attach_point = FloatingAttachPoint::CenterCenter,
-                        .parent_attach_point = FloatingAttachPoint::LeftCenter,
-                        .offset = {static_cast<f32>(normalized) * style.plane_size.x, 0.0f},
-                        .capture_pointer = false,
-
-                        .clip_to = FloatingClipTo::AttachedParent,
-                    },
-                };
-                if (!marker_slot.render_default)
-                    clear_element_visual(marker_decl);
-                apply_part_visual(marker_decl, marker_slot.visual, marker_visual);
-                if (marker_slot.alter_decl)
-                    marker_slot.alter_decl(marker_decl, marker_context);
-                marker_decl.id = marker_id;
-                auto marker = ctx.element(marker_decl);
-                (void)marker;
-                if (marker_slot.build)
-                    marker_slot.build(ctx, marker_context);
-            }
-        };
-
-
-        if (show_dropdown) {
-            const span<const ColorPickerComponent> components = color_picker_components(color_space);
-            array<SliderState, 3> &component_states = DetailColorPickerAccess::component_sliders(state);
-            array<f64, 3> &component_values = DetailColorPickerAccess::component_cache(state);
-            Color &cache_source = DetailColorPickerAccess::component_cache_source(state);
-            ColorPickerColorSpace &cache_space = DetailColorPickerAccess::component_cache_space(state);
-
-
-            const bool cache_stale = cache_space != color_space ||
-                                     cache_source.r != result.color.r ||
-                                     cache_source.g != result.color.g ||
-                                     cache_source.b != result.color.b;
-            if (cache_stale) {
-                const array<f64, 4> derived = color_picker_component_values(result.value);
-                component_values = {derived[0], derived[1], derived[2]};
-                cache_space = color_space;
-                cache_source = result.color;
-            }
-            for (usize i = 0; i < components.size(); ++i) {
-                const ColorPickerComponent &component = components[i];
-                const UString slider_id{id.cpp_string() + "#component:" + std::to_string(i)};
-                auto row = ctx.element(ElementDecl{
-                    .sizing = {SizingAxis::fixed(style.plane_size.x), SizingAxis::fit()},
-                    .child_gap = 6,
-                    .child_alignment = {AlignX::Left, AlignY::Center},
-                });
-                (void)row;
-                {
-
-
-                    auto label_box = ctx.element(ElementDecl{
-                        .sizing = {SizingAxis::fixed(style.component_label_width), SizingAxis::fit()},
-                    });
-                    (void)label_box;
-                    const ustr label_text{string_view{component.label}};
-                    ctx.text(label_text, style.color_space_text);
-                }
-
-
-                SliderComposition bar_composition{};
-                bar_composition.fill.visible = false;
-                bar_composition.track.render_default = false;
-                bar_composition.track.alter_decl = [&](ElementDecl &track_decl, const SliderPartContext &) {
-                    track_decl.sizing.height = SizingAxis::fixed(style.bar_height);
-                    track_decl.border = style.border;
-                };
-                bar_composition.track.build = [&, i](Context &bar_ctx, const SliderPartContext &) {
-                    auto gradient = bar_ctx.custom_element(
-                        ElementDecl{.sizing = {SizingAxis::grow(), SizingAxis::grow()}},
-                        Detail::component_bar_shader(color_space, i, component, component_values, picker_enabled ? 1.0 : style.disabled_opacity, CornerRadius{}));
-                    (void)gradient;
-                };
-                bar_composition.thumb.alter_decl = [&](ElementDecl &thumb_decl, const SliderPartContext &) {
-                    thumb_decl.sizing = {SizingAxis::fixed(style.bar_cursor_width),
-                                         SizingAxis::fixed(style.bar_height + 4.0f)};
-                    thumb_decl.background_color = style.cursor_color;
-                    thumb_decl.corner_radius = CornerRadius::all(1.0f);
-                    thumb_decl.border = BorderStyle{.color = style.cursor_shadow, .width = BorderWidth::all(1)};
-                };
-                const SliderResult slider_result = slider(
-                    ctx,
-                    ElementDecl{
-                        .sizing = {SizingAxis::grow(), SizingAxis::fixed(style.bar_height)},
-                        .id = slider_id,
-                    },
-                    SliderConfig{
-                        .min = component.minimum,
-                        .max = component.maximum,
-                        .step = std::nullopt,
-                        .keyboard_step = (component.maximum - component.minimum) * 0.01,
-                    },
-                    style.component_slider,
-                    component_states[i],
-                    component_values[i],
-                    SliderInput{},
-                    picker_enabled,
-                    bar_composition);
-                if (slider_result.hovered || slider_result.dragging) {
-                    result.hovered = true;
-                }
-                if (slider_result.changed) {
-                    component_values[i] = slider_result.value;
-                    const Color edited = Detail::color_from_components(color_space, component_values[0], component_values[1], component_values[2], alpha);
-                    const Detail::SrgbHsv edited_hsv = Detail::srgb_to_picker_hsv(edited);
-
-
-                    if (edited_hsv.s > 1.0e-8 && edited_hsv.v > 1.0e-8) {
-                        hue = edited_hsv.h;
-                    }
-                    saturation = edited_hsv.s;
-                    brightness = edited_hsv.v;
-                    result.color = Detail::picker_hsv_to_srgb(hue, saturation, brightness, alpha);
-                    last_output = result.color;
-                    result.value = Detail::color_picker_value(result.color, color_space);
-                    result.changed = true;
-                    result.committed = result.committed || slider_result.committed;
-
-
-                    cache_source = result.color;
-                }
-            }
-        }
-
-        render_bar(ColorPickerVisualPart::Hue, ColorPickerVisualPart::HueMarker, hue_id, composition.hue, composition.hue_marker, show_hue, hue_enabled, ColorPickerPart::Hue, hue / 360.0, false);
-        render_bar(ColorPickerVisualPart::Alpha, ColorPickerVisualPart::AlphaMarker, alpha_id, composition.alpha, composition.alpha_marker, show_alpha, alpha_enabled, ColorPickerPart::Alpha, alpha, true);
-
-        if (show_preview) {
-            render_label(ColorPickerVisualPart::Preview, picker_enabled && composition.preview.enabled);
-            const UString preview_id = color_picker_part_id(id.as_ustr(), ColorPickerVisualPart::Preview);
-            const bool preview_enabled = picker_enabled && composition.preview.enabled;
-            PartVisualState preview_visual{.enabled = preview_enabled};
-            ColorPickerPartContext preview_context = make_context(
-                ColorPickerVisualPart::Preview,
-                preview_id,
-                preview_visual);
-            ElementDecl preview_decl{
-                .sizing = {SizingAxis::fixed(style.plane_size.x), SizingAxis::fixed(style.preview_height)},
-                .border = style.border,
-            };
-            if (!composition.preview.render_default)
-                clear_element_visual(preview_decl);
-            apply_part_visual(preview_decl, composition.preview.visual, preview_visual);
-            if (composition.preview.alter_decl)
-                composition.preview.alter_decl(preview_decl, preview_context);
-            preview_decl.id = preview_id;
-            auto preview = ctx.element(preview_decl);
-            (void)preview;
-            if (composition.preview.render_default) {
-
-
-                auto swatch = ctx.custom_element(
-                    ElementDecl{.sizing = {SizingAxis::fixed(style.plane_size.x), SizingAxis::fixed(style.preview_height)}},
-                    Detail::preview_shader(result.color, part_opacity(preview_enabled), style.checker_light, style.checker_dark, style.checker_cell_size, preview_decl.corner_radius));
-                (void)swatch;
-            }
-            if (composition.preview.build)
-                composition.preview.build(ctx, preview_context);
-        }
-
-        ColorPickerVisualPart tooltip_target = ColorPickerVisualPart::Root;
-        if (active == ColorPickerPart::SaturationValue)
-            tooltip_target = ColorPickerVisualPart::SaturationValue;
-        else if (active == ColorPickerPart::Hue)
-            tooltip_target = ColorPickerVisualPart::Hue;
-        else if (active == ColorPickerPart::Alpha)
-            tooltip_target = ColorPickerVisualPart::Alpha;
-        else if (sv_enabled && ctx.hovered(sv_id))
-            tooltip_target = ColorPickerVisualPart::SaturationValue;
-        else if (hue_enabled && ctx.hovered(hue_id))
-            tooltip_target = ColorPickerVisualPart::Hue;
-        else if (alpha_enabled && ctx.hovered(alpha_id))
-            tooltip_target = ColorPickerVisualPart::Alpha;
-        else if (dropdown_enabled && ctx.hovered(color_space_id))
-            tooltip_target = ColorPickerVisualPart::Dropdown;
-        else if (result.focused_part == ColorPickerPart::SaturationValue)
-            tooltip_target = ColorPickerVisualPart::SaturationValue;
-        else if (result.focused_part == ColorPickerPart::Hue)
-            tooltip_target = ColorPickerVisualPart::Hue;
-        else if (result.focused_part == ColorPickerPart::Alpha)
-            tooltip_target = ColorPickerVisualPart::Alpha;
-
-        if (tooltip_target != ColorPickerVisualPart::Root && composition.tooltip.visible &&
-            composition.tooltip.build) {
-            const UString tooltip_id = color_picker_part_id(id.as_ustr(), ColorPickerVisualPart::Tooltip);
-            const UString target_id = color_picker_part_id(id.as_ustr(), tooltip_target);
-            PartVisualState tooltip_visual{
-                .enabled = picker_enabled && composition.tooltip.enabled,
-                .hovered = result.hovered,
-                .active = active != ColorPickerPart::None,
-                .focused = result.focused_part != ColorPickerPart::None,
-            };
-            ColorPickerPartContext tooltip_context = make_context(
-                ColorPickerVisualPart::Tooltip,
-                tooltip_id,
-                tooltip_visual,
-                glm::vec2{0.0f},
-                tooltip_target);
-            ElementDecl tooltip_decl{
-                .sizing = {SizingAxis::fit(), SizingAxis::fit()},
-                .floating = FloatingConfig{
-                    .attach_to = FloatingAttachTo::ElementWithId,
-                    .parent_id = target_id,
-                    .element_attach_point = FloatingAttachPoint::LeftBottom,
-                    .parent_attach_point = FloatingAttachPoint::LeftTop,
-                    .offset = {0.0f, -4.0f},
-                    .z_index = 100,
-                    .capture_pointer = false,
-
-
-                },
-            };
-            if (!composition.tooltip.render_default)
-                clear_element_visual(tooltip_decl);
-            apply_part_visual(tooltip_decl, composition.tooltip.visual, tooltip_visual);
-            if (composition.tooltip.alter_decl)
-                composition.tooltip.alter_decl(tooltip_decl, tooltip_context);
-            tooltip_decl.id = tooltip_id;
-            auto tooltip = ctx.element(tooltip_decl);
-            (void)tooltip;
-            composition.tooltip.build(ctx, tooltip_context);
-        }
-
-        if (composition.root.build) {
-            root_context.color_space = color_space;
-            composition.root.build(ctx, root_context);
-        }
-
-
-        result.color_space = color_space;
-        result.value = Detail::color_picker_value(result.color, color_space);
-        return result;
+        return ColorPickerFrame(ctx, id, decl, config, style, state, color, input, enabled, composition).run();
     }
 
     /// Performs the color picker operation for `UI` using the supplied arguments.

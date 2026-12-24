@@ -216,13 +216,13 @@ namespace SFT::Engine {
         decl.padding = UI::Padding{static_cast<u16>(element.padding[0]), static_cast<u16>(element.padding[1]),
                                    static_cast<u16>(element.padding[2]), static_cast<u16>(element.padding[3])};
         decl.child_gap = static_cast<u16>(element.child_gap);
-        decl.direction = element.top_to_bottom ? UI::LayoutDirection::TopToBottom : UI::LayoutDirection::LeftToRight;
+        decl.direction = element.flags[ForeignUiElementFlag::TopToBottom] ? UI::LayoutDirection::TopToBottom : UI::LayoutDirection::LeftToRight;
         decl.background_color = to_color(element.background);
         decl.corner_radius = UI::CornerRadius{element.corner_radius[0], element.corner_radius[1], element.corner_radius[2], element.corner_radius[3]};
-        decl.inset_for_corners = element.inset_for_corners;
-        decl.clip.horizontal = element.clip_horizontal;
-        decl.clip.vertical = element.clip_vertical;
-        decl.clip.follow_corners = element.clip_follow_corners;
+        decl.inset_for_corners = element.flags[ForeignUiElementFlag::InsetForCorners];
+        decl.clip.horizontal = element.flags[ForeignUiElementFlag::ClipHorizontal];
+        decl.clip.vertical = element.flags[ForeignUiElementFlag::ClipVertical];
+        decl.clip.follow_corners = element.flags[ForeignUiElementFlag::ClipFollowCorners];
         if (element.clip_path != 0) {
             decl.clip.path = find_foreign_ui_effect(element.clip_path);
             if (!decl.clip.path) {
@@ -237,7 +237,7 @@ namespace SFT::Engine {
                 return error(ForeignUiErrorKind::InvalidArgument, "unknown or released effect id on element");
             }
         }
-        if (element.has_border_edges) {
+        if (element.flags[ForeignUiElementFlag::HasBorderEdges]) {
             auto edges = std::make_shared<UI::BorderEdges>();
             UI::BorderEdge *targets[4] = {&edges->left, &edges->right, &edges->top, &edges->bottom};
             for (int i = 0; i < 4; ++i) {

@@ -128,10 +128,10 @@ namespace {
 
     class ForeignNodeType final : public G::NodeType {
       public:
-        ForeignNodeType(std::string name, const SturdyNodeTypeDesc &desc, bool frame_node)
+        ForeignNodeType(UString name, const SturdyNodeTypeDesc &desc, bool frame_node)
             : name_(std::move(name)), describe_(desc.describe), execute_(desc.execute), user_holder_(hold_user(desc.user, desc.release)), user_(desc.user), frame_node_(frame_node) {}
 
-        [[nodiscard]] std::string_view name() const noexcept override { return name_; }
+        [[nodiscard]] const UString &name() const noexcept override { return name_; }
 
         void describe(G::NodeDecl &decl, const G::PropertyBag &config) const override {
             if (describe_ != nullptr) {
@@ -154,13 +154,13 @@ namespace {
             const ScopedHandle context_handle{HandleKind::NodeContext, &box};
             const SturdyResult result = execute_(SturdyNodeContext{context_handle.token()}, user_);
             if (result != STURDY_OK) {
-                return std::unexpected(G::NodeError{G::NodeError::Code::Failed, "the foreign execute callback of '" + name_ + "' returned error " + std::to_string(static_cast<int>(result))});
+                return std::unexpected(G::NodeError{G::NodeError::Code::Failed, std::format("the foreign execute callback of '{}' returned error {}", name_, static_cast<int>(result))});
             }
             return {};
         }
 
       private:
-        std::string name_;
+        UString name_;
         SturdyNodeDescribeCallback describe_;
         SturdyNodeExecuteCallback execute_;
         std::shared_ptr<void> user_holder_; // releases the foreign user data when the last node/snapshot using this type is gone

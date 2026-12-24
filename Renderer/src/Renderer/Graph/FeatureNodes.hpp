@@ -22,12 +22,12 @@ namespace SFT::Renderer::Graph {
 
     class FeatureNodeSources {
       public:
-        void set(std::string name, FrameFeatureFn feature);
-        void remove(const std::string &name);
-        [[nodiscard]] FrameFeatureFn find(const std::string &name) const;
+        void set(UString name, FrameFeatureFn feature);
+        void remove(const ustr &name);
+        [[nodiscard]] FrameFeatureFn find(const ustr &name) const;
 
       private:
-        mutable Async::Mutex<std::map<std::string, FrameFeatureFn>> features_;
+        mutable Async::Mutex<std::map<UString, FrameFeatureFn>> features_;
     };
 
     /// Registers `feature.run` (config `feature`: the name in `sources`).

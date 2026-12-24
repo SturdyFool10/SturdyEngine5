@@ -298,7 +298,7 @@ function bad(args) { try { value.decode(new Uint8Array([1, 2, 3]).buffer); } cat
         check(started.has_value(), language + ": the game starts" + (started ? "" : " (" + message_of(started.error()) + ")"));
         if (!started) return;
         auto *host = ScriptHost::find(engine);
-        check(host != nullptr && host->info("subject") && host->info("subject")->language == language, language + ": the host reports the language");
+        check(host != nullptr && host->info("subject") && host->info("subject")->language == ustr{language}, language + ": the host reports the language");
         if (host == nullptr) return;
 
         // update, call, echo of arbitrary bytes

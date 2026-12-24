@@ -1,5 +1,7 @@
 #pragma once
 
+#include <Foundation/UString.hpp>
+
 #include <spdlog/common.h>
 
 #include <cstddef>
@@ -17,13 +19,13 @@ namespace SFT::Foundation {
 
     struct ConsoleDiagnostic {
         DiagnosticSeverity severity = DiagnosticSeverity::Error;
-        std::string code;
-        std::string summary;
-        std::string context;
-        std::string cause_code;
-        std::string cause;
-        std::string details;
-        std::string help;
+        UString code;
+        UString summary;
+        UString context;
+        UString cause_code;
+        UString cause;
+        UString details;
+        UString help;
     };
 
     /// Returns a human-readable name for the supplied diagnostic severity value.

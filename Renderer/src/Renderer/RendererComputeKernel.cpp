@@ -24,7 +24,7 @@ using std::vector;
 
 namespace SFT::Renderer {
     namespace {
-        [[nodiscard]] Core::GraphicsBackendError compute_kernel_error(string message) {
+        [[nodiscard]] Core::GraphicsBackendError compute_kernel_error(UString message) {
             return Core::GraphicsBackendError{Core::GraphicsBackendErrorCode::OperationFailed, std::move(message)};
         }
     } // namespace
@@ -74,23 +74,15 @@ namespace SFT::Renderer {
             recovery_create_info_.enable_shader_disk_cache};
         auto shader = shader_cache.get_or_compile_base();
         if (!shader) {
-            return unexpected(compute_kernel_error("compile " + context + " failed: " + shader.error().message + "\n" +
+            return unexpected(compute_kernel_error(UString{"compile "} + context + " failed: " + shader.error().message + "\n" +
                                                    shader.error().diagnostics));
         }
         resource.shader = *shader;
 
-        auto code = resource.shader.entry_point_code(kernel.entry_point, shader_target->slang_target.format);
-        if (!code) {
-            return unexpected(compute_kernel_error("generate bytecode for " + context + " failed: " + code.error().message));
-        }
         const string module_label = kernel.label.empty() ? context : kernel.label;
-        auto module = device->create_shader_module(RHI::ShaderModuleDesc{
-            .language = shader_target->module_language,
-            .code = span<const std::byte>{code->bytes.data(), code->bytes.size()},
-            .label = module_label.c_str(),
-        });
+        auto module = create_entry_point_module(*device, resource.shader, *shader_target, kernel.entry_point, module_label.c_str());
         if (!module) {
-            return unexpected(graphics_error_from_rhi(module.error(), ("create shader module for " + context).c_str()));
+            return unexpected(module.error());
         }
         resource.module = *module;
 

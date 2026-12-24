@@ -34,6 +34,8 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include <glm/geometric.hpp>
@@ -300,16 +302,21 @@ namespace SFT::Engine {
             for (const cgltf_node *node : nodes) {
                 clip->joint_names.emplace_back(node->name != nullptr ? node->name : "joint");
             }
+            std::unordered_map<const cgltf_node *, usize> node_index;
+            node_index.reserve(nodes.size());
+            for (usize i = 0; i < nodes.size(); ++i) {
+                node_index.emplace(nodes[i], i);
+            }
+            const std::unordered_set<const cgltf_node *> morph_set(morph_nodes.begin(), morph_nodes.end());
             bool any = false;
             for (cgltf_size c = 0; c < animation.channels_count; ++c) {
                 const cgltf_animation_channel &channel = animation.channels[c];
                 if (channel.target_node == nullptr || channel.sampler == nullptr) {
                     continue;
                 }
-                auto it = std::find(nodes.begin(), nodes.end(), channel.target_node);
-                const bool in_nodes = it != nodes.end();
-                if (!in_nodes && !(channel.target_path == cgltf_animation_path_type_weights &&
-                                   std::find(morph_nodes.begin(), morph_nodes.end(), channel.target_node) != morph_nodes.end())) {
+                const auto it = node_index.find(channel.target_node);
+                const bool in_nodes = it != node_index.end();
+                if (!in_nodes && !(channel.target_path == cgltf_animation_path_type_weights && morph_set.contains(channel.target_node))) {
                     continue;
                 }
                 const cgltf_animation_sampler &sampler = *channel.sampler;
@@ -336,7 +343,7 @@ namespace SFT::Engine {
                 if (!in_nodes) {
                     continue;
                 }
-                Animation::JointChannels &joint = clip->channels[static_cast<usize>(it - nodes.begin())];
+                Animation::JointChannels &joint = clip->channels[it->second];
                 Animation::Track *track = nullptr;
                 usize components = 3;
                 switch (channel.target_path) {
@@ -362,8 +369,9 @@ namespace SFT::Engine {
             BuiltSkin built;
             // Joints plus every ancestor, so the hierarchy is connected; ordered by depth so parents come first.
             std::vector<const cgltf_node *> included;
-            const auto add = [&included](const cgltf_node *node) {
-                if (std::find(included.begin(), included.end(), node) == included.end()) {
+            std::unordered_set<const cgltf_node *> seen;
+            const auto add = [&included, &seen](const cgltf_node *node) {
+                if (seen.insert(node).second) {
                     included.push_back(node);
                 }
             };
@@ -384,10 +392,12 @@ namespace SFT::Engine {
             built.nodes = included;
 
             auto skeleton = std::make_shared<Animation::Skeleton>();
-            const auto index_of = [&included](const cgltf_node *n) -> u32 {
-                const auto it = std::find(included.begin(), included.end(), n);
-                return static_cast<u32>(it - included.begin());
-            };
+            std::unordered_map<const cgltf_node *, u32> included_index;
+            included_index.reserve(included.size());
+            for (usize i = 0; i < included.size(); ++i) {
+                included_index.emplace(included[i], static_cast<u32>(i));
+            }
+            const auto index_of = [&included_index](const cgltf_node *n) -> u32 { return included_index.at(n); };
             for (const cgltf_node *node : included) {
                 skeleton->names.emplace_back(node->name != nullptr ? node->name : "joint");
                 skeleton->parents.push_back(node->parent != nullptr ? index_of(node->parent) : Animation::no_joint);

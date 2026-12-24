@@ -352,7 +352,37 @@ namespace SFT::WindowManager {
         wake_poll_loop();
     }
 
+    namespace {
+        /// The manager whose event thread this is, set for the life of `poll_loop`.
+        thread_local WindowManager *t_event_thread_manager = nullptr;
+        thread_local bool t_servicing_operations = false;
+    } // namespace
+
+    void service_event_thread_operations() noexcept {
+        if (t_event_thread_manager != nullptr && !t_servicing_operations) {
+            t_servicing_operations = true;
+            (void)t_event_thread_manager->run_pending_operations();
+            t_servicing_operations = false;
+        }
+    }
+
+    bool WindowManager::run_pending_operations() noexcept {
+        std::deque<unique_ptr<Async::Detail::TaskBase>> ready;
+        {
+            auto guard = pending_ops_.lock();
+            ready.swap(*guard);
+        }
+        for (unique_ptr<Async::Detail::TaskBase> &task : ready) {
+            task->execute();
+        }
+        return !ready.empty();
+    }
+
     void WindowManager::poll_loop() noexcept {
+        struct EventThreadScope {
+            explicit EventThreadScope(WindowManager *manager) noexcept { t_event_thread_manager = manager; }
+            ~EventThreadScope() { t_event_thread_manager = nullptr; }
+        } event_thread_scope{this};
 
 
         constexpr auto idle_interval = std::chrono::microseconds(500);
@@ -370,15 +400,7 @@ namespace SFT::WindowManager {
             ZoneScopedN("WindowManager::poll_loop iteration");
 
 
-            std::deque<unique_ptr<Async::Detail::TaskBase>> ready;
-            {
-                auto guard = pending_ops_.lock();
-                ready.swap(*guard);
-            }
-            const bool ran_ops = !ready.empty();
-            for (unique_ptr<Async::Detail::TaskBase> &task : ready) {
-                task->execute();
-            }
+            const bool ran_ops = run_pending_operations();
 
 
             usize drained_events = 0;

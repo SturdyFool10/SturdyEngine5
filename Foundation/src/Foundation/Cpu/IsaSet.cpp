@@ -5,15 +5,6 @@
 
 namespace SFT::Foundation::Cpu {
 
-    IsaSet::IsaSet(const std::vector<bool> &extensions) noexcept {
-        const usize count = extensions.size() < extension_count ? extensions.size() : extension_count;
-        for (usize i = 0; i < count; ++i) {
-            if (extensions[i]) {
-                bits_.set(i);
-            }
-        }
-    }
-
     IsaSet required_extensions(IsaTier tier) noexcept {
         IsaSet required;
         switch (tier) {

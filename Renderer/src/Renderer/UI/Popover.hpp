@@ -19,12 +19,12 @@ namespace SFT::UI {
     enum class PopoverAlign : u8 { Start, Center, End };
 
     struct PopoverOptions {
-        PopoverSide side = PopoverSide::Bottom;
-        PopoverAlign align = PopoverAlign::Start;
         /// Space between the anchor and the popover, along `side`.
         f32 gap = 4.0f;
         /// The popover keeps at least this far from every viewport edge.
         f32 margin = 8.0f;
+        PopoverSide side = PopoverSide::Bottom;
+        PopoverAlign align = PopoverAlign::Start;
         /// Open on the opposite side when the preferred one does not fit and the opposite one fits better.
         bool flip = true;
         /// Slide along the anchor's edge to stay inside the viewport when the popover is wider/taller than the anchor allows.

@@ -13,7 +13,8 @@ namespace SFT::Core::Slang {
 namespace {
 
     /// The first few lines of a compiler's diagnostics, capped: enough to say what went wrong when only `message` is shown.
-    [[nodiscard]] string diagnostics_headline(const string &diagnostics) {
+    [[nodiscard]] UString diagnostics_headline(const UString &diagnostics_text) {
+        const string &diagnostics = diagnostics_text.cpp_string();
         constexpr usize max_lines = 3;
         constexpr usize max_bytes = 480;
         string headline;
@@ -46,11 +47,11 @@ namespace {
 
 } // namespace
 
-unexpected<ShaderError> shader_error(ShaderErrorCode code, string message, string diagnostics) {
+unexpected<ShaderError> shader_error(ShaderErrorCode code, UString message, UString diagnostics) {
         // Callers differ in whether they print `diagnostics` next to `message`, and several print only `message`. Putting the compiler's own
         // first lines into the message means no layer can report "compilation failed" without saying what failed.
-        if (!diagnostics.empty() && message.find("Compiler said:") == string::npos) {
-            message += " Compiler said: " + diagnostics_headline(diagnostics);
+        if (!diagnostics.empty() && message.cpp_string().find("Compiler said:") == string::npos) {
+            message += UString{" Compiler said: "} + diagnostics_headline(diagnostics);
         }
         // Record where the failure was found: by the time the error value reaches whoever reports it, this stack is long gone.
         Foundation::note_trace_origin();

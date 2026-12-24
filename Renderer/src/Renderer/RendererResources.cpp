@@ -832,7 +832,7 @@ namespace SFT::Renderer {
 
         return Core::GraphicsBackendError{
             .code = code,
-            .message = string(operation) + " failed through RHI: " + error.message,
+            .message = UString{operation} + " failed through RHI: " + error.message,
         };
     }
 

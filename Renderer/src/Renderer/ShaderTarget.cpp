@@ -1,6 +1,10 @@
 #include <Renderer/ShaderTarget.hpp>
 
+#include <Renderer/TileGrid.hpp>
+
 #include <algorithm>
+#include <span>
+#include <string>
 
 
 namespace SFT::Renderer {
@@ -136,6 +140,26 @@ namespace SFT::Renderer {
         const RHI::RhiDevice *device) {
         return device != nullptr ? shader_compile_targets_for_device(*device)
                                  : vector<Core::Slang::ShaderTarget>{};
+    }
+
+    Core::RendererExpected<RHI::ShaderModuleHandle> create_entry_point_module(
+        RHI::RhiDevice &device, const Core::Slang::Shader &shader, const RendererShaderTarget &target,
+        std::string_view entry_point, const char *label) {
+        auto code = shader.entry_point_code(entry_point, target.slang_target.format);
+        if (!code) {
+            UString message = UString{"generate "} + label + " bytecode failed: " + code.error().message;
+            if (!code.error().diagnostics.empty()) message += "\n" + code.error().diagnostics;
+            return std::unexpected(Core::GraphicsBackendError{Core::GraphicsBackendErrorCode::OperationFailed, std::move(message)});
+        }
+        auto module = device.create_shader_module(RHI::ShaderModuleDesc{
+            .language = target.module_language,
+            .code = std::span<const std::byte>{code->bytes.data(), code->bytes.size()},
+            .label = label,
+        });
+        if (!module) {
+            return std::unexpected(graphics_error_from_rhi(module.error(), (std::string("create ") + label).c_str()));
+        }
+        return *module;
     }
 
 } // namespace SFT::Renderer

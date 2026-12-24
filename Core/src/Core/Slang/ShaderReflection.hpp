@@ -199,7 +199,7 @@ namespace SFT::Core::Slang {
                                                                                                          
                                                       
     struct ShaderFieldReflection {
-        string name;
+        UString name;
         shared_ptr<ShaderTypeReflection> type;
         u64 offset = 0;
         u64 size = 0;
@@ -259,8 +259,8 @@ namespace SFT::Core::Slang {
                                                                                                               
                                                                                                            
     struct ShaderTypeReflection {
-        string name;
-        string full_name;
+        UString name;
+        UString full_name;
         ShaderTypeKind kind = ShaderTypeKind::Unknown;
         ShaderScalarType scalar_type = ShaderScalarType::None;
         ShaderResourceShape resource_shape = ShaderResourceShape::Unknown;
@@ -285,7 +285,7 @@ namespace SFT::Core::Slang {
                                                                                                   
                         
     struct ShaderParameterReflection {
-        string name;
+        UString name;
         shared_ptr<ShaderTypeReflection> type;
         ShaderParameterCategory category = ShaderParameterCategory::None;
         ShaderStage stage = ShaderStage::Unknown;
@@ -294,7 +294,7 @@ namespace SFT::Core::Slang {
         u64 offset = 0;
         u64 size = 0;
         u64 stride = 0;
-        string semantic_name;
+        UString semantic_name;
         u32 semantic_index = 0;
         vector<ShaderParameterCategory> categories;
         vector<ShaderBindingRangeReflection> binding_ranges;
@@ -322,8 +322,8 @@ namespace SFT::Core::Slang {
                                                                                                           
                                                                                                       
     struct ShaderEntryPointReflection {
-        string name;
-        string name_override;
+        UString name;
+        UString name_override;
         ShaderStage stage = ShaderStage::Unknown;
         array<u32, 3> compute_thread_group_size = {0, 0, 0};
         u32 compute_wave_size = 0;
@@ -343,8 +343,8 @@ namespace SFT::Core::Slang {
         vector<ShaderParameterReflection> global_parameters;
         vector<ShaderEntryPointReflection> entry_points;
         vector<ShaderDescriptorSetReflection> descriptor_sets;
-        vector<string> hashed_strings;
-        string json;
+        vector<UString> hashed_strings;
+        UString json;
         u32 global_constant_buffer_binding = 0;
         u64 global_constant_buffer_size = 0;
         i32 bindless_space_index = -1;

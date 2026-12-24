@@ -12,8 +12,8 @@ namespace SFT::Core::Slang {
 
     namespace {
 
-        [[nodiscard]] std::string normalize_module_name(std::string_view name) {
-            std::string text{name};
+        [[nodiscard]] std::string normalize_module_name(const ustr &name) {
+            std::string text{name.cpp_string_view()};
             constexpr std::string_view extension = ".slang";
             if (text.size() > extension.size() && text.compare(text.size() - extension.size(), extension.size(), extension) == 0) {
                 text.resize(text.size() - extension.size());
@@ -28,12 +28,12 @@ namespace SFT::Core::Slang {
 
     } // namespace
 
-    void override_shader_module(std::string_view name, std::string source) {
+    void override_shader_module(const ustr &name, std::string source) {
         auto guard = overrides().lock();
         (*guard)[normalize_module_name(name)] = std::move(source);
     }
 
-    bool remove_shader_module_override(std::string_view name) {
+    bool remove_shader_module_override(const ustr &name) {
         auto guard = overrides().lock();
         return guard->erase(normalize_module_name(name)) > 0;
     }
@@ -43,7 +43,7 @@ namespace SFT::Core::Slang {
         guard->clear();
     }
 
-    std::optional<std::string> find_shader_module_override(std::string_view name) {
+    std::optional<std::string> find_shader_module_override(const ustr &name) {
         auto guard = overrides().lock();
         const auto found = guard->find(normalize_module_name(name));
         if (found == guard->end()) {
@@ -53,7 +53,8 @@ namespace SFT::Core::Slang {
     }
 
     std::optional<std::string> find_shader_module_override_for_path(std::string_view path) {
-        return find_shader_module_override(shader_path_to_utf8(shader_path_from_utf8(path).stem()));
+        const UString stem = shader_path_to_utf8(shader_path_from_utf8(path).stem());
+        return find_shader_module_override(stem);
     }
 
     u64 shader_override_fingerprint() {

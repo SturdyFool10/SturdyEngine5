@@ -715,6 +715,8 @@ namespace SFT::Engine {
 
       private:
         Core::RendererResult render_impl(const PreparedRenderFrame &frame, const std::shared_ptr<const PreparedRenderFrame> &queue_holder);
+        /// Hands a lowered frame to the renderer: queued into its offscreen target when `queue_holder` keeps the frame alive, else rendered now.
+        Core::RendererResult submit_frame(const SFT::Renderer::RenderFrameDesc &desc, const std::shared_ptr<const PreparedRenderFrame> &queue_holder);
         SFT::Renderer::Renderer renderer_;
         /// Declared after `renderer_` (which owns the device) so its pipelines are destroyed first.
         SFT::Renderer::DebugDrawRenderer debug_draw_renderer_;
@@ -726,17 +728,36 @@ namespace SFT::Engine {
         LightFrameRequests light_frame_requests_{};
         Ecs::World ecs_world_{ecs_component_registry_};
         PlatformEventInbox platform_event_inbox_{};
-        Ecs::Events<WindowEvent> window_events_{};
-        Ecs::Events<KeyboardEvent> keyboard_events_{};
-        Ecs::Events<TextInputEvent> text_input_events_{};
-        Ecs::Events<TextEditingEvent> text_editing_events_{};
-        Ecs::Events<MouseMoveEvent> mouse_move_events_{};
-        Ecs::Events<MouseButtonEvent> mouse_button_events_{};
-        Ecs::Events<MouseWheelEvent> mouse_wheel_events_{};
-        Ecs::Events<TouchEvent> touch_events_{};
-        Ecs::Events<PenEvent> pen_events_{};
-        Ecs::Events<WindowStateEvent> window_state_events_{};
-        Ecs::Events<AnimationEvent> animation_events_{};
+        /// The platform and animation event streams systems read as ECS resources.
+        struct EventStreams {
+            Ecs::Events<WindowEvent> window{};
+            Ecs::Events<KeyboardEvent> keyboard{};
+            Ecs::Events<TextInputEvent> text_input{};
+            Ecs::Events<TextEditingEvent> text_editing{};
+            Ecs::Events<MouseMoveEvent> mouse_move{};
+            Ecs::Events<MouseButtonEvent> mouse_button{};
+            Ecs::Events<MouseWheelEvent> mouse_wheel{};
+            Ecs::Events<TouchEvent> touch{};
+            Ecs::Events<PenEvent> pen{};
+            Ecs::Events<WindowStateEvent> window_state{};
+            Ecs::Events<AnimationEvent> animation{};
+
+            /// Binds every stream as a resource of `world`.
+            void bind(Ecs::World &world) {
+                world.bind_resource(window);
+                world.bind_resource(keyboard);
+                world.bind_resource(text_input);
+                world.bind_resource(text_editing);
+                world.bind_resource(mouse_move);
+                world.bind_resource(mouse_button);
+                world.bind_resource(mouse_wheel);
+                world.bind_resource(touch);
+                world.bind_resource(pen);
+                world.bind_resource(window_state);
+                world.bind_resource(animation);
+            }
+        };
+        EventStreams events_{};
         WindowState window_state_{};
         DockWindowCoordinator dock_coordinator_{};
         InputState input_state_{};

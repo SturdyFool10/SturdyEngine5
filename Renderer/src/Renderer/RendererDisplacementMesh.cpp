@@ -46,7 +46,7 @@ namespace SFT::Renderer {
 
         namespace slang = Core::Slang;
 
-        [[nodiscard]] Core::GraphicsBackendError mesh_path_error(string message) {
+        [[nodiscard]] Core::GraphicsBackendError mesh_path_error(UString message) {
             return Core::GraphicsBackendError{Core::GraphicsBackendErrorCode::OperationFailed, std::move(message)};
         }
 
@@ -303,18 +303,9 @@ namespace SFT::Renderer {
         // ---- Modules --------------------------------------------------------------------------------------
         const auto make_module = [&](const char *entry, const char *label,
                                      RHI::ShaderModuleHandle &out) -> Core::RendererResult {
-            auto code = shader.entry_point_code(entry, shader_target->slang_target.format);
-            if (!code) {
-                return unexpected(mesh_path_error(string{"generate displacement mesh bytecode failed ("} + entry +
-                                                  "): " + code.error().message));
-            }
-            auto module = device->create_shader_module(RHI::ShaderModuleDesc{
-                .language = shader_target->module_language,
-                .code = span<const std::byte>{code->bytes.data(), code->bytes.size()},
-                .label = label,
-            });
+            auto module = create_entry_point_module(*device, shader, *shader_target, entry, label);
             if (!module) {
-                return unexpected(graphics_error_from_rhi(module.error(), label));
+                return unexpected(module.error());
             }
             out = *module;
             return {};

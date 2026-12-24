@@ -1,6 +1,10 @@
 #include <Core/WebGPU/RHI/WebGpuAdapter.hpp>
 
 #include <mutex>
+#include <sstream>
+#include <cstdlib>
+#include <cctype>
+#include <array>
 #include <string>
 
 #include <Core/WebGPU/RHI/WebGpuCommon.hpp>
@@ -410,6 +414,51 @@ namespace SFT::Core::WebGpu {
             std::vector<rhi::QueueInfo> queue_infos_{};
         };
 
+#ifdef STURDY_PLATFORM_WEB
+        /// The browser picks the implementation; there is nothing to name.
+        [[nodiscard]] std::vector<WGPUBackendType> native_backend_order() {
+            return {WGPUBackendType_Undefined};
+        }
+#else
+        /// The native APIs WebGPU may run on here, in the order they are tried: the platform's own API first (Metal on macOS, D3D12 on
+        /// Windows), then the other members of the D3D12 / Vulkan / Metal matrix that exist on this platform (Vulkan on Windows; Linux has
+        /// only Vulkan; Dawn is built without Vulkan on Apple platforms, see sturdy_fetch_dawn).
+        ///
+        /// `STURDY_WEBGPU_BACKENDS` (a comma- or space-separated list such as "vulkan" or "vulkan,d3d12") overrides the order and restricts
+        /// the set; names outside the platform's matrix are ignored, and an override naming nothing valid falls back to the default.
+        [[nodiscard]] std::vector<WGPUBackendType> native_backend_order() {
+#if defined(_WIN32)
+            constexpr std::array<WGPUBackendType, 2> platform_matrix{WGPUBackendType_D3D12, WGPUBackendType_Vulkan};
+#elif defined(__APPLE__)
+            constexpr std::array<WGPUBackendType, 1> platform_matrix{WGPUBackendType_Metal};
+#else
+            constexpr std::array<WGPUBackendType, 1> platform_matrix{WGPUBackendType_Vulkan};
+#endif
+            std::vector<WGPUBackendType> order;
+            if (const char *requested = std::getenv("STURDY_WEBGPU_BACKENDS"); requested != nullptr) {
+                std::string text{requested};
+                for (char &c : text) {
+                    c = (c == ',' || c == ';') ? ' ' : static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                }
+                std::istringstream words{text};
+                for (std::string word; words >> word;) {
+                    const WGPUBackendType type = word == "d3d12"    ? WGPUBackendType_D3D12
+                                                 : word == "vulkan" ? WGPUBackendType_Vulkan
+                                                 : word == "metal"  ? WGPUBackendType_Metal
+                                                                    : WGPUBackendType_Undefined;
+                    const bool valid = std::find(platform_matrix.begin(), platform_matrix.end(), type) != platform_matrix.end();
+                    if (valid && std::find(order.begin(), order.end(), type) == order.end()) {
+                        order.push_back(type);
+                    }
+                }
+            }
+            if (order.empty()) {
+                order.assign(platform_matrix.begin(), platform_matrix.end());
+            }
+            return order;
+        }
+#endif
+
         /// A WebGPU instance.
         class WebGpuInstance final : public rhi::RhiInstance {
           public:
@@ -462,6 +511,10 @@ namespace SFT::Core::WebGpu {
                 std::vector<std::unique_ptr<rhi::RhiAdapter>> adapters;
                 std::vector<WGPUAdapter> seen;
 
+                // The backends are tried in `native_backend_order()` (the platform's own API first), and a GPU that an earlier backend
+                // already exposed is not listed again through a later one, so a later backend only ever adds GPUs the earlier ones could not
+                // reach. The de-duplication below is by vendor/device ID, which is the same across a GPU's backends.
+                for (const WGPUBackendType backend : native_backend_order()) {
                 for (WGPUPowerPreference preference :
                      {WGPUPowerPreference_HighPerformance, WGPUPowerPreference_LowPower}) {
                     struct AdapterResult {
@@ -472,16 +525,12 @@ namespace SFT::Core::WebGpu {
                     WGPURequestAdapterOptions options{};
                     options.powerPreference = preference;
 #ifndef STURDY_PLATFORM_WEB
-                    // Name the platform's native backend instead of leaving it to Dawn. A Dawn built from source here only has the explicit
-                    // APIs compiled in (see sturdy_fetch_dawn), but Google's prebuilt releases also carry the OpenGL and Null backends; without
-                    // this an unlucky machine could resolve to one of those weaker devices. On Windows this is what Dawn picks by default anyway.
-#if defined(_WIN32)
-                    options.backendType = WGPUBackendType_D3D12;
-#elif defined(__APPLE__)
-                    options.backendType = WGPUBackendType_Metal;
+                    // Name the backend explicitly: a Dawn built from source here only has the explicit APIs compiled in (see
+                    // sturdy_fetch_dawn), but Google's prebuilt releases also carry the OpenGL and Null backends, and without this an unlucky
+                    // machine could resolve to one of those weaker devices.
+                    options.backendType = backend;
 #else
-                    options.backendType = WGPUBackendType_Vulkan;
-#endif
+                    (void)backend;
 #endif
 
                     WGPURequestAdapterCallbackInfo callback{};
@@ -542,11 +591,12 @@ namespace SFT::Core::WebGpu {
                             ? "WebGPU Adapter (High Performance)"
                             : "WebGPU Adapter (Low Power)"));
                 }
+                }
 
                 if (adapters.empty()) {
                     return std::unexpected(webgpu_error(
                         "enumerate_adapters",
-                        "no adapter is reachable through Vulkan, Metal, or D3D12"));
+                        "no adapter is reachable through the WebGPU backend matrix (D3D12, Vulkan, Metal)"));
                 }
                 return adapters;
             }

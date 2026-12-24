@@ -27,7 +27,7 @@ Core::GraphicsBackendError graphics_error_from_rhi(const RHI::RhiError &error, c
         }
         return Core::GraphicsBackendError{
             .code = code,
-            .message = string(operation) + " failed through RHI: " + error.message,
+            .message = UString{operation} + " failed through RHI: " + error.message,
         };
     }
 

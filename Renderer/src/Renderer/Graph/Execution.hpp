@@ -31,11 +31,11 @@ namespace SFT::Renderer::Graph {
         Kind kind = Kind::Run;
         /// One entry per `decl.pipelines`, after policy.
         std::vector<PipelineKey> pipelines;
-        std::string reason;
+        UString reason;
         /// A failure policy that skips dependents even where the input is optional.
         bool strict = false;
         /// Optional input pins whose producer did not run: the node sees them as unconnected.
-        std::vector<std::string> disconnected_pins;
+        std::vector<UString> disconnected_pins;
 
         [[nodiscard]] bool runs() const noexcept { return kind == Kind::Run; }
         /// Dependents may run on this node's outputs (its own output, kept or cleared).
@@ -53,7 +53,7 @@ namespace SFT::Renderer::Graph {
         [[nodiscard]] u32 count(NodeDecision::Kind kind) const noexcept;
 
         /// Records that `node` failed (`strict`: dependents are skipped even through optional inputs) and re-evaluates the nodes after it.
-        void mark_failed(const GraphSnapshot &snapshot, u32 node, std::string reason, bool strict);
+        void mark_failed(const GraphSnapshot &snapshot, u32 node, UString reason, bool strict);
         /// Re-evaluates one node against its producers' decisions; returns whether it still runs.
         bool revalidate(const GraphSnapshot &snapshot, u32 node);
 
@@ -81,7 +81,7 @@ namespace SFT::Renderer::Graph {
         u32 failed = 0;
         /// The execution could not continue (a node with `FailExecution` failed).
         bool execution_failed = false;
-        std::string message;
+        UString message;
         std::vector<Diagnostic> diagnostics;
     };
 

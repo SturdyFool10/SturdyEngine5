@@ -220,7 +220,7 @@ int main() {
             check(now && *now > g.x.time_offset_ns, "now() is the current moment on the runtime's clock");
             g.x.time_result = XR_ERROR_TIME_INVALID;
             auto failed = converter->to_xr_time(1);
-            check(!failed && failed.error().result == XR_ERROR_TIME_INVALID && failed.error().message.find("xrConvert") != std::string::npos, "a conversion failure is the runtime's error naming the call");
+            check(!failed && failed.error().result == XR_ERROR_TIME_INVALID && failed.error().message.cpp_string_view().find("xrConvert") != std::string::npos, "a conversion failure is the runtime's error naming the call");
             g.x.time_result = XR_SUCCESS;
         }
         g.reset();
@@ -274,7 +274,7 @@ int main() {
         Rig without;
         check(without.build(off), "rig builds without the visibility mask");
         auto refused = VisibilityMasks::create(without.instance, without.session, without.views);
-        check(!refused && refused.error().kind == ErrorKind::Unsupported && refused.error().message.find("XR_KHR_visibility_mask") != std::string::npos, "without the extension it is Unsupported and names it");
+        check(!refused && refused.error().kind == ErrorKind::Unsupported && refused.error().message.cpp_string_view().find("XR_KHR_visibility_mask") != std::string::npos, "without the extension it is Unsupported and names it");
     }
 
     // ---- locating many spaces, local floor ----
@@ -305,7 +305,7 @@ int main() {
         auto fallback = without.session.locate_spaces(without.space, 1000, pair);
         check(fallback && fallback->size() == 2 && g.x.locate_spaces_calls == 0, "without the extension the same answer comes from one call per space");
         auto no_floor = without.session.create_reference_space(ReferenceSpace::LocalFloor);
-        check(!no_floor && no_floor.error().kind == ErrorKind::Unsupported && no_floor.error().message.find("XR_EXT_local_floor") != std::string::npos, "a local-floor space without the extension is Unsupported and names it");
+        check(!no_floor && no_floor.error().kind == ErrorKind::Unsupported && no_floor.error().message.cpp_string_view().find("XR_EXT_local_floor") != std::string::npos, "a local-floor space without the extension is Unsupported and names it");
     }
 
     // ---- composition layers ----
@@ -386,7 +386,7 @@ int main() {
         QuadLayer no_image;
         no_image.space = &rig.space;
         auto bad_image = submit_frame(rig.session, time, XR_ENVIRONMENT_BLEND_MODE_OPAQUE, std::vector<Layer>{no_image});
-        check(!bad_image && bad_image.error().kind == ErrorKind::Contract && bad_image.error().message.find("swapchain") != std::string::npos, "a layer with no swapchain says so");
+        check(!bad_image && bad_image.error().kind == ErrorKind::Contract && bad_image.error().message.cpp_string_view().find("swapchain") != std::string::npos, "a layer with no swapchain says so");
         (void)submit_frame(rig.session, time, XR_ENVIRONMENT_BLEND_MODE_OPAQUE, {});
     }
 
@@ -403,7 +403,7 @@ int main() {
         check(begin_frame(rig, time), "a frame is begun");
         const auto refused = [&](const Layer &layer, const char *extension) {
             auto result = submit_frame(rig.session, time, XR_ENVIRONMENT_BLEND_MODE_OPAQUE, std::vector<Layer>{layer});
-            return !result && result.error().kind == ErrorKind::Unsupported && result.error().message.find(extension) != std::string::npos;
+            return !result && result.error().kind == ErrorKind::Unsupported && result.error().message.cpp_string_view().find(extension) != std::string::npos;
         };
         CylinderLayer cylinder;
         cylinder.space = &rig.space;
@@ -490,7 +490,7 @@ int main() {
         g.x.hand_tracking_supported = false;
         check(no_hands.build(), "rig builds on a controller-only headset");
         auto refused = HandTracker::create(no_hands.instance, no_hands.session, no_hands.system, {});
-        check(!no_hands.system.hand_tracking && !refused && refused.error().kind == ErrorKind::Unsupported && refused.error().message.find("no hand tracking") != std::string::npos,
+        check(!no_hands.system.hand_tracking && !refused && refused.error().kind == ErrorKind::Unsupported && refused.error().message.cpp_string_view().find("no hand tracking") != std::string::npos,
               "the extension being on is not the headset having hands: a tracker is refused with the reason");
 
         g.reset();
@@ -500,7 +500,7 @@ int main() {
         Rig without;
         check(without.build(off), "rig builds without the extension");
         auto missing = HandTracker::create(without.instance, without.session, without.system, {});
-        check(!missing && missing.error().message.find("XR_EXT_hand_tracking") != std::string::npos, "and says which extension is missing");
+        check(!missing && missing.error().message.cpp_string_view().find("XR_EXT_hand_tracking") != std::string::npos, "and says which extension is missing");
     }
 
     // ---- performance and thermal ----
@@ -581,7 +581,7 @@ int main() {
         Rig plain;
         check(plain.build(), "rig builds without debug utils");
         auto refused = DebugMessenger::create(plain.instance, DebugSeverity::Info, [](const DebugMessage &) {});
-        check(!refused && refused.error().kind == ErrorKind::Unsupported && refused.error().message.find("opt-in") != std::string::npos, "debug utils are off unless asked, and the error says how to ask");
+        check(!refused && refused.error().kind == ErrorKind::Unsupported && refused.error().message.cpp_string_view().find("opt-in") != std::string::npos, "debug utils are off unless asked, and the error says how to ask");
         const DebugNames inactive = DebugNames::create(plain.instance, &plain.session);
         inactive.name_object(XR_OBJECT_TYPE_SESSION, 1, "ignored");
         {
@@ -661,7 +661,7 @@ int main() {
             check(g.x.assets_created == 1 && g.x.assets_destroyed == 1, "the asset handle is released as soon as the data is copied out");
             RenderModelCacheId wrong;
             auto missing = models->load_asset(wrong);
-            check(!missing && missing.error().message.find("xrCreateRenderModelAssetEXT") != std::string::npos && g.x.assets_destroyed == 1, "an unknown cache id is the runtime's error naming the call");
+            check(!missing && missing.error().message.cpp_string_view().find("xrCreateRenderModelAssetEXT") != std::string::npos && g.x.assets_destroyed == 1, "an unknown cache id is the runtime's error naming the call");
         }
         push_render_models_changed();
         auto update = rig.session.update();
@@ -674,7 +674,7 @@ int main() {
         Rig without;
         check(without.build(off), "rig builds without render models");
         auto refused = RenderModels::create(without.instance, without.session);
-        check(!refused && refused.error().kind == ErrorKind::Unsupported && refused.error().message.find("XR_EXT_render_model") != std::string::npos, "without the extension it is Unsupported and names it");
+        check(!refused && refused.error().kind == ErrorKind::Unsupported && refused.error().message.cpp_string_view().find("XR_EXT_render_model") != std::string::npos, "without the extension it is Unsupported and names it");
     }
 
     // ---- parametric haptics and dpad bindings ----
@@ -735,7 +735,7 @@ int main() {
         if (plain_input) {
             ParametricHaptic effect;
             auto refused = plain_input->vibrate_parametric(buzz_action, "", effect);
-            check(!refused && refused.error().kind == ErrorKind::Unsupported && refused.error().message.find("XR_EXT_haptic_parametric") != std::string::npos, "parametric haptics without the extension are Unsupported and name it");
+            check(!refused && refused.error().kind == ErrorKind::Unsupported && refused.error().message.cpp_string_view().find("XR_EXT_haptic_parametric") != std::string::npos, "parametric haptics without the extension are Unsupported and name it");
         }
     }
 

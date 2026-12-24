@@ -44,7 +44,7 @@ namespace SFT::Renderer {
 
         [[nodiscard]] f32 finite_or(f32 value, f32 fallback) noexcept { return std::isfinite(value) ? value : fallback; }
 
-        [[nodiscard]] Core::GraphicsBackendError fog_error(std::string message) {
+        [[nodiscard]] Core::GraphicsBackendError fog_error(UString message) {
             return Core::GraphicsBackendError{Core::GraphicsBackendErrorCode::OperationFailed, std::move(message)};
         }
 

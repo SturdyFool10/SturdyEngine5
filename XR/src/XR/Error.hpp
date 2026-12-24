@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Foundation/Types.hpp>
+#include <Foundation/UString.hpp>
 
 #include <expected>
 #include <string>
@@ -25,7 +26,7 @@ namespace SFT::XR {
         ErrorKind kind = ErrorKind::Runtime;
         /// The `XrResult` for `ErrorKind::Runtime`; 0 otherwise.
         i32 result = 0;
-        std::string message;
+        UString message;
     };
 
     /// A value or an `Error`.
@@ -39,7 +40,7 @@ namespace SFT::XR {
     /// @param result `XrResult` for runtime failures.
     ///
     /// @return Something convertible to any `Expected<T>`.
-    [[nodiscard]] inline std::unexpected<Error> fail(ErrorKind kind, std::string message, i32 result = 0) {
+    [[nodiscard]] inline std::unexpected<Error> fail(ErrorKind kind, UString message, i32 result = 0) {
         return std::unexpected<Error>(Error{kind, result, std::move(message)});
     }
 

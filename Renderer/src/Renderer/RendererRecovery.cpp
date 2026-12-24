@@ -62,7 +62,7 @@ namespace SFT::Renderer {
                                                                     const char *reason) {
         ZoneScopedN("Renderer::rebuild_backend_from_create_info");
         auto backend_operation = backend_operation_mutex_.lock();
-        const auto notify = [this](Core::DeviceChangePhase phase, const char *why, bool rolled_back, string message) {
+        const auto notify = [this](Core::DeviceChangePhase phase, const char *why, bool rolled_back, UString message) {
             if (device_change_callback_) {
                 device_change_callback_(Core::DeviceChangeNotice{.phase = phase,
                                                                  .reason = why,
@@ -162,7 +162,7 @@ namespace SFT::Renderer {
             initialized_ = false;
             return unexpected(Core::GraphicsBackendError{
                 .code = primary.error().code,
-                .message = string("Failed to reinitialize graphics backend for ") + reason + ": " + primary.error().message,
+                .message = UString{"Failed to reinitialize graphics backend for "} + reason + ": " + primary.error().message,
             });
         }
 
@@ -191,7 +191,7 @@ namespace SFT::Renderer {
                     initialized_ = false;
                     return unexpected(Core::GraphicsBackendError{
                         .code = recreated.error().code,
-                        .message = string("Failed to recreate renderer window surface for ") + reason + ": " + recreated.error().message,
+                        .message = UString{"Failed to recreate renderer window surface for "} + reason + ": " + recreated.error().message,
                     });
                 }
                 record.surface = *recreated;

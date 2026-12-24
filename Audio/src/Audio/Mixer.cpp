@@ -1,4 +1,5 @@
 #include <Audio/Mixer.hpp>
+#include <Foundation/EnumFlags.hpp>
 #include <Foundation/Trace.hpp>
 
 #include <Audio/Kernels.hpp>
@@ -258,6 +259,28 @@ namespace SFT::Audio {
             f32 score = 0.0f;
         };
 
+        /// The yes/no state of a voice (`Voice::flags`).
+        enum class VoiceFlag : u8 {
+            Spatial,
+            UseAcoustics,
+            /// Whether the acoustics provider has answered for this voice yet; the first answer is taken at once (a voice starting behind a
+            /// wall must not fade in from "unobstructed" over the next few blocks).
+            AcousticsKnown,
+            Paused,
+            Stopping,
+            Ending,
+            LowpassActive,
+            ShelfActive,
+            DelayActive,
+            AuxInitialized,
+            Physical,
+            Ambisonic,
+            StartedEventDue,
+            StartFadeApplied,
+            FinishReported,
+            Count,
+        };
+
         struct Voice {
             VoiceId id = 0;
             u32 slot = 0;
@@ -266,48 +289,33 @@ namespace SFT::Audio {
             std::vector<VoiceOutputState> states;
             f32 volume = 1.0f, pitch = 1.0f;
             SourceSpace space = SourceSpace::World;
-            bool spatial = true;
             glm::vec3 position{0.0f}, velocity{0.0f};
             DistanceModel distance{};
             f32 spread = 0.0f, priority = 1.0f, doppler_factor = 1.0f;
             Panner panner = Panner::Vbap;
             BusId aux_bus = no_bus;
             f32 aux_send = 0.0f;
-            bool use_acoustics = true;
 
             AcousticsResult acoustics_target;
             AcousticsResult acoustics;
-            /// Whether the provider has answered for this voice yet; the first answer is taken at once (a voice starting behind
-            /// a wall must not fade in from "unobstructed" over the next few blocks).
-            bool acoustics_known = false;
-
-            bool paused = false;
-            bool stopping = false;
-            bool ending = false;
             f32 fade = 1.0f, fade_step = 0.0f;
 
             Biquad lowpass;
             f32 applied_cutoff = 20000.0f;
-            bool lowpass_active = false;
             /// Walls pass lows better than mids: a shelf below ~250 Hz restores the low band's share once the occlusion has scaled
             /// everything by the mid band (see `low_band_boost`). Active only while the provider reports a difference.
             Biquad lowshelf;
             f32 applied_boost = 1.0f;
-            bool shelf_active = false;
             DelayLine delay;
-            bool delay_active = false;
             f32 aux_previous = 0.0f;
-            bool aux_initialized = false;
 
             AudioBuffer src;
             Frame frame;
-            bool physical = false;
             /// The source as a plain loaded sample, when it is one (the compute backend can mix those).
             BufferSource *plain_buffer = nullptr;
 
             /// What the source's channels mean, and (for ambisonic sources) the field rotated into the listener's frame.
             ChannelLayoutInfo layout;
-            bool ambisonic = false;
             /// Per-voice effects, run on `src` before mixing.
             std::vector<std::unique_ptr<AudioEffect>> effects;
 
@@ -333,15 +341,15 @@ namespace SFT::Audio {
             f32 start_delay_seconds = 0.0f;
             f64 start_at_seconds = -1.0;
             u64 delay_frames = 0;      // silence still to emit before the source starts
-            bool started_event_due = false;
             u32 declick_frames = 0;
             u32 fade_in_remaining = 0;
             f32 start_fade_seconds = 0.0f;
-            bool start_fade_applied = false;
             Ramp volume_ramp, pitch_ramp;
             std::shared_ptr<VoiceStatus> status;
             VoiceStatus::State last_state = VoiceStatus::State::Pending;
-            bool finish_reported = false;
+
+            /// One bit each, packed in a single `std::bitset` instead of each flag padding out its own slot among the wider members.
+            Foundation::EnumFlags<VoiceFlag> flags{VoiceFlag::Spatial, VoiceFlag::UseAcoustics};
         };
 
         /// Clears a retired voice for reuse while keeping the memory it grew (audio buffers, marker and effect lists), so
@@ -454,6 +462,20 @@ namespace SFT::Audio {
 
         // ---- audio thread
         void apply_commands();
+        // The game thread's commands, applied at the start of each block: global ones here, voice-addressed ones in apply_voice_command.
+        [[nodiscard]] Voice *find_voice(VoiceId id) const;
+        void apply_command(const Command &c, Worker &main_worker);
+        void apply_voice_command(Voice &voice, const Command &c, Worker &main_worker);
+        void start_voice(Voice *voice);
+        void add_duck_rule(const Command &c);
+        void add_bus(const Command &c);
+        void add_bus_effect(const Command &c);
+        void add_voice_effect(Voice &voice, const Command &c);
+        void add_marker(Voice &voice, const Command &c);
+        void reset_marker(Voice &voice, const Command &c);
+        void set_loop(Voice &voice, const Command &c);
+        void fade_voice(Voice &voice, const Command &c);
+        void set_voice_acoustics(Voice &voice, const Command &c);
         void prepare_voice(Voice &voice);
         void seek_voice(Voice &voice, f64 seconds, bool declick, bool emit_event, Worker &worker);
         u32 fill_source(Voice &voice, u32 frames, Worker &worker);
@@ -464,6 +486,19 @@ namespace SFT::Audio {
         /// cutoff) and reports whether it is in the signal path.
         [[nodiscard]] bool update_spatial_lowpass(Voice &voice);
         void render_voice(Voice &voice, Worker &worker);
+        // The steps of render_voice, in order.
+        void mix_to_mono(Voice &voice, Worker &worker);
+        [[nodiscard]] bool apply_acoustic_low_shelf(Voice &voice, f32 *mono);
+        [[nodiscard]] bool apply_acoustic_delay(Voice &voice, f32 *mono);
+        [[nodiscard]] bool shape_world_mono(Voice &voice, f32 *mono);
+        void route_unspatialized(Voice &voice, Worker &worker, Bus &bus, VoiceOutputState &state);
+        void route_spatial(Voice &voice, Worker &worker, Bus &bus, VoiceOutputState &state, const f32 *mono, bool shaped);
+        void route_binaural(Voice &voice, Worker &worker, Bus &bus, VoiceOutputState &state, const f32 *mono, f32 from, f32 gain);
+        [[nodiscard]] bool route_as_object(Voice &voice, OutputState &out, Bus &bus, VoiceOutputState &state, const f32 *mono, f32 gain);
+        void route_ambisonic_panner(Voice &voice, Worker &worker, OutputState &out, Bus &bus, VoiceOutputState &state, const f32 *mono, f32 gain);
+        void route_per_channel(Voice &voice, Worker &worker, OutputState &out, Bus &bus, VoiceOutputState &state, f32 gain);
+        void route_point_source(Voice &voice, Worker &worker, OutputState &out, Bus &bus, VoiceOutputState &state, const f32 *mono, f32 gain);
+        void send_to_aux(Voice &voice, Worker &worker, const f32 *mono, bool world_spatial);
         void render_ambisonic(Voice &voice, Worker &worker);
         void retire_finished();
         [[nodiscard]] f32 bus_chain_gain(const Bus &bus) const;
@@ -960,7 +995,7 @@ namespace SFT::Audio {
         if (voice->layout.kind == ChannelKind::Ambisonic && (voice->layout.channels != ambisonic_channels(voice->layout.ambisonic_order) || voice->layout.channels > 16)) {
             voice->layout = ChannelLayoutInfo::discrete(source_channels);
         }
-        voice->ambisonic = voice->layout.kind == ChannelKind::Ambisonic;
+        voice->flags[VoiceFlag::Ambisonic] = voice->layout.kind == ChannelKind::Ambisonic;
 
         voice->buses.push_back(params.bus);
         for (BusId mirror : params.mirror_buses) {
@@ -977,7 +1012,7 @@ namespace SFT::Audio {
             }
             // Ambisonic sources reach speaker outputs through the output's decoder; everything else (and ambisonics on
             // headphones) is folded onto the bed by channel role.
-            if (!voice->ambisonic || out.desc.kind == OutputDesc::Kind::Binaural) {
+            if (!voice->flags[VoiceFlag::Ambisonic] || out.desc.kind == OutputDesc::Kind::Binaural) {
                 voice->states[k].matrix = make_channel_matrix(voice->layout, out.desc.layout);
             }
             // A stereo or surround source in the world keeps its channels: each is panned from its own angle around the
@@ -991,7 +1026,7 @@ namespace SFT::Audio {
         voice->volume = params.volume;
         voice->pitch = params.pitch;
         voice->space = params.space;
-        voice->spatial = params.spatial;
+        voice->flags[VoiceFlag::Spatial] = params.spatial;
         voice->position = params.position;
         voice->velocity = params.velocity;
         voice->distance = params.distance;
@@ -1001,10 +1036,10 @@ namespace SFT::Audio {
         voice->panner = params.panner;
         voice->aux_bus = (params.aux_bus < m.bus_info.size()) ? params.aux_bus : no_bus;
         voice->aux_send = params.aux_send;
-        voice->use_acoustics = params.use_acoustics;
+        voice->flags[VoiceFlag::UseAcoustics] = params.use_acoustics;
         voice->src.resize(source_channels, m.cfg.block_frames);
         const f32 delay_seconds = std::max(m.cfg.acoustics_delay_seconds, m.acoustics_delay.load(std::memory_order_relaxed));
-        if (voice->use_acoustics && voice->spatial && voice->space == SourceSpace::World && delay_seconds > 0.0f &&
+        if (voice->flags[VoiceFlag::UseAcoustics] && voice->flags[VoiceFlag::Spatial] && voice->space == SourceSpace::World && delay_seconds > 0.0f &&
             voice->delay.capacity() < static_cast<u32>(static_cast<f32>(m.cfg.sample_rate) * delay_seconds)) {
             voice->delay.resize(static_cast<u32>(static_cast<f32>(m.cfg.sample_rate) * delay_seconds)); // propagation / detour delay
         }
@@ -1088,7 +1123,7 @@ namespace SFT::Audio {
         auto shadow = std::make_unique<VoiceShadow>();
         shadow->source = voice->source;
         shadow->buses = voice->buses;
-        shadow->spatial = voice->spatial;
+        shadow->spatial = voice->flags[VoiceFlag::Spatial];
         shadow->space = voice->space;
         shadow->panner = voice->panner;
         shadow->position = voice->position;
@@ -1099,7 +1134,7 @@ namespace SFT::Audio {
         shadow->doppler_factor = voice->doppler_factor;
         shadow->aux_bus = voice->aux_bus;
         shadow->aux_send = voice->aux_send;
-        shadow->use_acoustics = voice->use_acoustics;
+        shadow->use_acoustics = voice->flags[VoiceFlag::UseAcoustics];
         for (const auto &effect : voice->effects) {
             EffectShadow entry{effect.get(), {}};
             for (u32 i = 0; i < effect->parameter_count(); ++i) {
@@ -1384,214 +1419,233 @@ namespace SFT::Audio {
         command_scratch.clear();
         commands.drain_into(command_scratch);
         Worker &main_worker = *workers[0];
-        const auto find_voice = [this](VoiceId id) -> Voice * {
-            const u32 slot = id & kVoiceSlotMask;
-            Voice *v = slot < by_slot.size() ? by_slot[slot] : nullptr;
-            return v != nullptr && v->id == id ? v : nullptr;
-        };
-        for (const Command &c : command_scratch) {
-            switch (c.type) {
-                case CommandType::Play: {
-                    auto *voice = static_cast<Voice *>(c.ptr);
-                    if (voices.size() >= cfg.max_voices) {
-                        voice->status->publish(0.0, VoiceStatus::State::Finished, 0.0f, 1.0f);
-                        (void)retired.try_push(Retired{voice, RetiredKind::Voice});
-                        (void)finished.try_push(voice->id);
-                    } else {
-                        const f64 sr = static_cast<f64>(cfg.sample_rate);
-                        if (voice->start_at_seconds >= 0.0) {
-                            const f64 target = voice->start_at_seconds * sr;
-                            voice->delay_frames = target > static_cast<f64>(clock_local) ? static_cast<u64>(target - static_cast<f64>(clock_local)) : 0;
-                        } else {
-                            voice->delay_frames = static_cast<u64>(static_cast<f64>(voice->start_delay_seconds) * sr);
-                        }
-                        voice->started_event_due = voice->delay_frames > 0;
-                        by_slot[voice->slot] = voice;
-                        ambisonic_voices += voice->ambisonic ? 1 : 0;
-                        voices.emplace_back(voice);
+        for (const Command &c : command_scratch) apply_command(c, main_worker);
+    }
+
+    Voice *AudioEngine::Impl::find_voice(VoiceId id) const {
+        const u32 slot = id & kVoiceSlotMask;
+        Voice *v = slot < by_slot.size() ? by_slot[slot] : nullptr;
+        return v != nullptr && v->id == id ? v : nullptr;
+    }
+
+    void AudioEngine::Impl::apply_command(const Command &c, Worker &main_worker) {
+        switch (c.type) {
+            case CommandType::Play: start_voice(static_cast<Voice *>(c.ptr)); break;
+            case CommandType::AddDuck: add_duck_rule(c); break;
+            case CommandType::AddBus: add_bus(c); break;
+            case CommandType::AddEffect: add_bus_effect(c); break;
+            case CommandType::SetEffectParameter:
+                if (c.id < kMaxBuses && buses[c.id]) {
+                    auto &list = buses[c.id]->effects;
+                    const u32 index = c.aux >> 16;
+                    if (index < list.size()) list[index]->set_parameter(c.aux & 0xFFFFu, c.f[0]);
+                }
+                break;
+            case CommandType::SetBusVolume:
+                if (c.id < kMaxBuses && buses[c.id]) buses[c.id]->volume = std::max(c.f[0], 0.0f);
+                break;
+            case CommandType::SetBusMuted:
+                if (c.id < kMaxBuses && buses[c.id]) buses[c.id]->muted = c.f[0] > 0.5f;
+                break;
+            case CommandType::SetListener:
+                listener.position = {c.f[0], c.f[1], c.f[2]};
+                listener.rotation = glm::normalize(glm::quat(c.f[3], c.f[4], c.f[5], c.f[6]));
+                listener.velocity = {c.f[7], c.f[8], c.f[9]};
+                break;
+            default: {
+                Voice *voice = find_voice(c.id);
+                if (voice == nullptr) {
+                    if (c.type == CommandType::AddVoiceEffect) {
+                        (void)retired.try_push(Retired{c.ptr, RetiredKind::Effect}); // the voice is gone: just free it
                     }
                     break;
                 }
-                case CommandType::AddDuck:
-                    if (duck_rules.size() < duck_rules.capacity() && c.id < kMaxBuses && c.aux < kMaxBuses) {
-                        DuckRule rule;
-                        rule.target = c.id;
-                        rule.trigger = c.aux;
-                        rule.floor_gain = c.f[0];
-                        rule.threshold = c.f[1];
-                        rule.attack = c.f[2];
-                        rule.release = c.f[3];
-                        duck_rules.push_back(rule);
-                    }
-                    break;
-                case CommandType::AddBus: {
-                    auto *bus = static_cast<Bus *>(c.ptr);
-                    if (c.id < kMaxBuses && !buses[c.id]) {
-                        bus->index = c.id;
-                        buses[c.id].reset(bus);
-                        bus_order.push_back(bus);
-                        std::stable_sort(bus_order.begin(), bus_order.end(), [](const Bus *a, const Bus *b) { return a->depth > b->depth; });
-                    } else {
-                        delete bus;
-                    }
-                    break;
-                }
-                case CommandType::AddEffect: {
-                    auto *effect = static_cast<BusEffect *>(c.ptr);
-                    if (c.id < kMaxBuses && buses[c.id] && buses[c.id]->effects.size() < kMaxEffectsPerBus) {
-                        // The master's limiter must stay last: effects go in front of it.
-                        auto &list = buses[c.id]->effects;
-                        const bool master = buses[c.id]->parent == no_bus;
-                        list.insert(master && !list.empty() ? list.end() - 1 : list.end(), std::unique_ptr<BusEffect>(effect));
-                    } else {
-                        (void)retired.try_push(Retired{effect, RetiredKind::Effect});
-                    }
-                    break;
-                }
-                case CommandType::SetEffectParameter:
-                    if (c.id < kMaxBuses && buses[c.id]) {
-                        auto &list = buses[c.id]->effects;
-                        const u32 index = c.aux >> 16;
-                        if (index < list.size()) {
-                            list[index]->set_parameter(c.aux & 0xFFFFu, c.f[0]);
-                        }
-                    }
-                    break;
-                case CommandType::SetBusVolume:
-                    if (c.id < kMaxBuses && buses[c.id]) buses[c.id]->volume = std::max(c.f[0], 0.0f);
-                    break;
-                case CommandType::SetBusMuted:
-                    if (c.id < kMaxBuses && buses[c.id]) buses[c.id]->muted = c.f[0] > 0.5f;
-                    break;
-                case CommandType::SetListener:
-                    listener.position = {c.f[0], c.f[1], c.f[2]};
-                    listener.rotation = glm::normalize(glm::quat(c.f[3], c.f[4], c.f[5], c.f[6]));
-                    listener.velocity = {c.f[7], c.f[8], c.f[9]};
-                    break;
-                default: {
-                    Voice *voice = find_voice(c.id);
-                    if (voice == nullptr) {
-                        if (c.type == CommandType::AddVoiceEffect) {
-                            (void)retired.try_push(Retired{c.ptr, RetiredKind::Effect}); // the voice is gone: just free it
-                        }
-                        break;
-                    }
-                    switch (c.type) {
-                        case CommandType::Stop:
-                            voice->stopping = true;
-                            voice->fade_step = c.f[0] > 0.0f ? static_cast<f32>(cfg.block_frames) / (static_cast<f32>(cfg.sample_rate) * c.f[0]) : 1.0f;
-                            break;
-                        case CommandType::SetVolume: voice->volume = std::max(c.f[0], 0.0f); break;
-                        case CommandType::SetPitch: voice->pitch = std::max(c.f[0], 0.0f); break;
-                        case CommandType::SetPosition:
-                            voice->position = {c.f[0], c.f[1], c.f[2]};
-                            voice->velocity = {c.f[3], c.f[4], c.f[5]};
-                            break;
-                        case CommandType::SetPaused: voice->paused = c.f[0] > 0.5f; break;
-                        case CommandType::Seek: seek_voice(*voice, c.d[0], true, true, main_worker); break;
-                        case CommandType::AddVoiceEffect: {
-                            auto *effect = static_cast<AudioEffect *>(c.ptr);
-                            if (voice->effects.size() < kMaxEffectsPerVoice) {
-                                voice->effects.emplace_back(effect);
-                            } else {
-                                (void)retired.try_push(Retired{effect, RetiredKind::Effect});
-                            }
-                            break;
-                        }
-                        case CommandType::SetVoiceEffectParameter: {
-                            const u32 index = c.aux >> 16;
-                            if (index < voice->effects.size()) {
-                                voice->effects[index]->set_parameter(c.aux & 0xFFFFu, c.f[0]);
-                            }
-                            break;
-                        }
-                        case CommandType::AddMarker: {
-                            if (voice->markers.size() < voice->markers.capacity()) {
-                                const f64 native = static_cast<f64>(std::max(voice->source->native_rate(), 1u));
-                                const u64 position = voice->source->position_frames();
-                                Voice::Marker m;
-                                m.id = c.aux;
-                                m.frame = static_cast<u64>(std::max(0.0, std::round(c.d[0] * native)));
-                                m.action = static_cast<MarkerAction>(static_cast<u8>(c.f[0]));
-                                m.target = static_cast<u64>(std::max(0.0, std::round(c.d[1] * native)));
-                                m.seamless = c.f[1] > 0.5f;
-                                m.remaining = static_cast<i32>(c.f[2]);
-                                m.fire = c.f[3] > 0.5f;
-                                m.fade_seconds = static_cast<f32>(c.d[1]);
-                                m.armed = m.frame >= position && m.remaining != 0;
-                                voice->markers.push_back(m);
-                            }
-                            break;
-                        }
-                        case CommandType::RemoveMarker:
-                            voice->markers.erase(std::remove_if(voice->markers.begin(), voice->markers.end(), [&](const Voice::Marker &m) { return m.id == c.aux; }),
-                                                 voice->markers.end());
-                            break;
-                        case CommandType::ClearMarkers: voice->markers.clear(); break;
-                        case CommandType::ResetMarker: {
-                            const u64 position = voice->source->position_frames();
-                            for (Voice::Marker &m : voice->markers) {
-                                if (m.id == c.aux) {
-                                    m.remaining = static_cast<i32>(c.f[0]);
-                                    m.armed = m.remaining != 0 && m.frame >= position;
-                                }
-                            }
-                            break;
-                        }
-                        case CommandType::SetLoop: {
-                            voice->markers.erase(std::remove_if(voice->markers.begin(), voice->markers.end(), [](const Voice::Marker &m) { return m.id == kLoopMarkerId; }),
-                                                 voice->markers.end());
-                            if (c.f[0] > 0.5f && c.d[1] > c.d[0] && voice->markers.size() < voice->markers.capacity()) {
-                                const f64 native = static_cast<f64>(std::max(voice->source->native_rate(), 1u));
-                                Voice::Marker m;
-                                m.id = kLoopMarkerId;
-                                m.frame = static_cast<u64>(std::llround(c.d[1] * native));
-                                m.action = MarkerAction::Jump;
-                                m.target = static_cast<u64>(std::llround(c.d[0] * native));
-                                m.seamless = true;
-                                m.remaining = static_cast<i32>(c.f[1]);
-                                m.armed = m.remaining != 0 && m.frame >= voice->source->position_frames();
-                                voice->markers.push_back(m);
-                            }
-                            break;
-                        }
-                        case CommandType::FadeVolume:
-                        case CommandType::FadePitch: {
-                            Voice::Ramp &ramp = c.type == CommandType::FadeVolume ? voice->volume_ramp : voice->pitch_ramp;
-                            f32 &value = c.type == CommandType::FadeVolume ? voice->volume : voice->pitch;
-                            const f32 blocks = std::max(c.f[1] * static_cast<f32>(cfg.sample_rate) / static_cast<f32>(cfg.block_frames), 0.0f);
-                            if (blocks < 1.0f) {
-                                value = std::max(c.f[0], 0.0f);
-                                ramp.active = false;
-                            } else {
-                                ramp.active = true;
-                                ramp.target = std::max(c.f[0], 0.0f);
-                                ramp.step = (ramp.target - value) / blocks;
-                            }
-                            break;
-                        }
-                        case CommandType::SetAcoustics: {
-                            AcousticsResult &r = voice->acoustics_target;
-                            r.broadband_gain = c.f[0];
-                            r.band_gain = {c.f[1], c.f[2], c.f[3]};
-                            r.lowpass_cutoff = c.f[4];
-                            r.extra_delay_seconds = c.f[5];
-                            r.apparent_direction = {c.f[6], c.f[7], c.f[8]};
-                            r.has_apparent_direction = c.f[9] > 0.5f;
-                            r.reverb_send = c.f[10];
-                            r.reverb_rt60 = c.f[11];
-                            r.doppler = c.f[12];
-                            r.has_doppler = c.f[13] > 0.5f;
-                            if (!voice->acoustics_known) {
-                                voice->acoustics = r;
-                                voice->acoustics_known = true;
-                            }
-                            break;
-                        }
-                        default: break;
-                    }
-                }
+                apply_voice_command(*voice, c, main_worker);
+                break;
             }
+        }
+    }
+
+    /// Adds a voice to the mix, or retires it as finished when every voice slot is taken. The start time is `start_at_seconds` on the engine
+    /// clock when it is set, else `start_delay_seconds` from now.
+    void AudioEngine::Impl::start_voice(Voice *voice) {
+        if (voices.size() >= cfg.max_voices) {
+            voice->status->publish(0.0, VoiceStatus::State::Finished, 0.0f, 1.0f);
+            (void)retired.try_push(Retired{voice, RetiredKind::Voice});
+            (void)finished.try_push(voice->id);
+            return;
+        }
+        const f64 sr = static_cast<f64>(cfg.sample_rate);
+        if (voice->start_at_seconds >= 0.0) {
+            const f64 target = voice->start_at_seconds * sr;
+            voice->delay_frames = target > static_cast<f64>(clock_local) ? static_cast<u64>(target - static_cast<f64>(clock_local)) : 0;
+        } else {
+            voice->delay_frames = static_cast<u64>(static_cast<f64>(voice->start_delay_seconds) * sr);
+        }
+        voice->flags[VoiceFlag::StartedEventDue] = voice->delay_frames > 0;
+        by_slot[voice->slot] = voice;
+        ambisonic_voices += voice->flags[VoiceFlag::Ambisonic] ? 1 : 0;
+        voices.emplace_back(voice);
+    }
+
+    void AudioEngine::Impl::add_duck_rule(const Command &c) {
+        if (duck_rules.size() >= duck_rules.capacity() || c.id >= kMaxBuses || c.aux >= kMaxBuses) return;
+        DuckRule rule;
+        rule.target = c.id;
+        rule.trigger = c.aux;
+        rule.floor_gain = c.f[0];
+        rule.threshold = c.f[1];
+        rule.attack = c.f[2];
+        rule.release = c.f[3];
+        duck_rules.push_back(rule);
+    }
+
+    /// Takes ownership of a bus created on the game thread and re-sorts the mixing order (deepest first); frees it when the id is taken.
+    void AudioEngine::Impl::add_bus(const Command &c) {
+        auto *bus = static_cast<Bus *>(c.ptr);
+        if (c.id < kMaxBuses && !buses[c.id]) {
+            bus->index = c.id;
+            buses[c.id].reset(bus);
+            bus_order.push_back(bus);
+            std::stable_sort(bus_order.begin(), bus_order.end(), [](const Bus *a, const Bus *b) { return a->depth > b->depth; });
+        } else {
+            delete bus;
+        }
+    }
+
+    void AudioEngine::Impl::add_bus_effect(const Command &c) {
+        auto *effect = static_cast<BusEffect *>(c.ptr);
+        if (c.id < kMaxBuses && buses[c.id] && buses[c.id]->effects.size() < kMaxEffectsPerBus) {
+            // The master's limiter must stay last: effects go in front of it.
+            auto &list = buses[c.id]->effects;
+            const bool master = buses[c.id]->parent == no_bus;
+            list.insert(master && !list.empty() ? list.end() - 1 : list.end(), std::unique_ptr<BusEffect>(effect));
+        } else {
+            (void)retired.try_push(Retired{effect, RetiredKind::Effect});
+        }
+    }
+
+    // ---- commands addressed to one voice ----
+
+    void AudioEngine::Impl::add_voice_effect(Voice &voice, const Command &c) {
+        auto *effect = static_cast<AudioEffect *>(c.ptr);
+        if (voice.effects.size() < kMaxEffectsPerVoice) {
+            voice.effects.emplace_back(effect);
+        } else {
+            (void)retired.try_push(Retired{effect, RetiredKind::Effect});
+        }
+    }
+
+    void AudioEngine::Impl::add_marker(Voice &voice, const Command &c) {
+        if (voice.markers.size() >= voice.markers.capacity()) return;
+        const f64 native = static_cast<f64>(std::max(voice.source->native_rate(), 1u));
+        const u64 position = voice.source->position_frames();
+        Voice::Marker m;
+        m.id = c.aux;
+        m.frame = static_cast<u64>(std::max(0.0, std::round(c.d[0] * native)));
+        m.action = static_cast<MarkerAction>(static_cast<u8>(c.f[0]));
+        m.target = static_cast<u64>(std::max(0.0, std::round(c.d[1] * native)));
+        m.seamless = c.f[1] > 0.5f;
+        m.remaining = static_cast<i32>(c.f[2]);
+        m.fire = c.f[3] > 0.5f;
+        m.fade_seconds = static_cast<f32>(c.d[1]);
+        m.armed = m.frame >= position && m.remaining != 0;
+        voice.markers.push_back(m);
+    }
+
+    void AudioEngine::Impl::reset_marker(Voice &voice, const Command &c) {
+        const u64 position = voice.source->position_frames();
+        for (Voice::Marker &m : voice.markers) {
+            if (m.id == c.aux) {
+                m.remaining = static_cast<i32>(c.f[0]);
+                m.armed = m.remaining != 0 && m.frame >= position;
+            }
+        }
+    }
+
+    /// Replaces the voice's loop: a seamless jump from the loop end back to the loop start, repeated `c.f[1]` times (negative: forever).
+    void AudioEngine::Impl::set_loop(Voice &voice, const Command &c) {
+        voice.markers.erase(std::remove_if(voice.markers.begin(), voice.markers.end(), [](const Voice::Marker &m) { return m.id == kLoopMarkerId; }),
+                            voice.markers.end());
+        if (!(c.f[0] > 0.5f && c.d[1] > c.d[0] && voice.markers.size() < voice.markers.capacity())) return;
+        const f64 native = static_cast<f64>(std::max(voice.source->native_rate(), 1u));
+        Voice::Marker m;
+        m.id = kLoopMarkerId;
+        m.frame = static_cast<u64>(std::llround(c.d[1] * native));
+        m.action = MarkerAction::Jump;
+        m.target = static_cast<u64>(std::llround(c.d[0] * native));
+        m.seamless = true;
+        m.remaining = static_cast<i32>(c.f[1]);
+        m.armed = m.remaining != 0 && m.frame >= voice.source->position_frames();
+        voice.markers.push_back(m);
+    }
+
+    /// Starts a ramp of the voice's volume or pitch to `c.f[0]` over `c.f[1]` seconds (applied in whole blocks; under one block it jumps).
+    void AudioEngine::Impl::fade_voice(Voice &voice, const Command &c) {
+        const bool volume = c.type == CommandType::FadeVolume;
+        Voice::Ramp &ramp = volume ? voice.volume_ramp : voice.pitch_ramp;
+        f32 &value = volume ? voice.volume : voice.pitch;
+        const f32 blocks = std::max(c.f[1] * static_cast<f32>(cfg.sample_rate) / static_cast<f32>(cfg.block_frames), 0.0f);
+        if (blocks < 1.0f) {
+            value = std::max(c.f[0], 0.0f);
+            ramp.active = false;
+        } else {
+            ramp.active = true;
+            ramp.target = std::max(c.f[0], 0.0f);
+            ramp.step = (ramp.target - value) / blocks;
+        }
+    }
+
+    void AudioEngine::Impl::set_voice_acoustics(Voice &voice, const Command &c) {
+        AcousticsResult &r = voice.acoustics_target;
+        r.broadband_gain = c.f[0];
+        r.band_gain = {c.f[1], c.f[2], c.f[3]};
+        r.lowpass_cutoff = c.f[4];
+        r.extra_delay_seconds = c.f[5];
+        r.apparent_direction = {c.f[6], c.f[7], c.f[8]};
+        r.has_apparent_direction = c.f[9] > 0.5f;
+        r.reverb_send = c.f[10];
+        r.reverb_rt60 = c.f[11];
+        r.doppler = c.f[12];
+        r.has_doppler = c.f[13] > 0.5f;
+        if (!voice.flags[VoiceFlag::AcousticsKnown]) {
+            voice.acoustics = r;
+            voice.flags[VoiceFlag::AcousticsKnown] = true;
+        }
+    }
+
+    void AudioEngine::Impl::apply_voice_command(Voice &voice, const Command &c, Worker &main_worker) {
+        switch (c.type) {
+            case CommandType::Stop:
+                voice.flags[VoiceFlag::Stopping] = true;
+                voice.fade_step = c.f[0] > 0.0f ? static_cast<f32>(cfg.block_frames) / (static_cast<f32>(cfg.sample_rate) * c.f[0]) : 1.0f;
+                break;
+            case CommandType::SetVolume: voice.volume = std::max(c.f[0], 0.0f); break;
+            case CommandType::SetPitch: voice.pitch = std::max(c.f[0], 0.0f); break;
+            case CommandType::SetPosition:
+                voice.position = {c.f[0], c.f[1], c.f[2]};
+                voice.velocity = {c.f[3], c.f[4], c.f[5]};
+                break;
+            case CommandType::SetPaused: voice.flags[VoiceFlag::Paused] = c.f[0] > 0.5f; break;
+            case CommandType::Seek: seek_voice(voice, c.d[0], true, true, main_worker); break;
+            case CommandType::AddVoiceEffect: add_voice_effect(voice, c); break;
+            case CommandType::SetVoiceEffectParameter: {
+                const u32 index = c.aux >> 16;
+                if (index < voice.effects.size()) voice.effects[index]->set_parameter(c.aux & 0xFFFFu, c.f[0]);
+                break;
+            }
+            case CommandType::AddMarker: add_marker(voice, c); break;
+            case CommandType::RemoveMarker:
+                voice.markers.erase(std::remove_if(voice.markers.begin(), voice.markers.end(), [&](const Voice::Marker &m) { return m.id == c.aux; }),
+                                    voice.markers.end());
+                break;
+            case CommandType::ClearMarkers: voice.markers.clear(); break;
+            case CommandType::ResetMarker: reset_marker(voice, c); break;
+            case CommandType::SetLoop: set_loop(voice, c); break;
+            case CommandType::FadeVolume:
+            case CommandType::FadePitch: fade_voice(voice, c); break;
+            case CommandType::SetAcoustics: set_voice_acoustics(voice, c); break;
+            default: break;
         }
     }
 
@@ -1631,12 +1685,12 @@ namespace SFT::Audio {
             }
         }
         // Fades (stopping voices fade out over blocks).
-        if (v.stopping) {
+        if (v.flags[VoiceFlag::Stopping]) {
             v.fade = std::max(0.0f, v.fade - v.fade_step);
         }
         // A voice that was asked to fade in starts silent and ramps up from the block it begins sounding in.
-        if (!v.start_fade_applied && v.delay_frames < cfg.block_frames) {
-            v.start_fade_applied = true;
+        if (!v.flags[VoiceFlag::StartFadeApplied] && v.delay_frames < cfg.block_frames) {
+            v.flags[VoiceFlag::StartFadeApplied] = true;
             if (v.start_fade_seconds > 0.0f) {
                 const f32 blocks = std::max(v.start_fade_seconds * static_cast<f32>(cfg.sample_rate) / static_cast<f32>(cfg.block_frames), 1.0f);
                 v.volume_ramp = Voice::Ramp{true, v.volume, v.volume / blocks};
@@ -1688,7 +1742,7 @@ namespace SFT::Audio {
         f.doppler = 1.0f;
         f.spread = v.spread;
         f.distance = 0.0f;
-        if (v.spatial) {
+        if (v.flags[VoiceFlag::Spatial]) {
             const bool world = v.space == SourceSpace::World;
             glm::vec3 relative = v.position;
             if (world) {
@@ -1698,7 +1752,7 @@ namespace SFT::Audio {
             f.direction = f.distance > 1e-4f ? relative / f.distance : glm::vec3(0.0f, 0.0f, -1.0f);
             f.gain *= distance_gain(v.distance, f.distance);
             if (world) {
-                if (v.use_acoustics) {
+                if (v.flags[VoiceFlag::UseAcoustics]) {
                     f.gain *= v.acoustics.broadband_gain;
                     if (v.acoustics.has_apparent_direction) {
                         // A provider can hand back a zero or non-finite vector; that must not become NaN speaker gains.
@@ -1710,7 +1764,7 @@ namespace SFT::Audio {
                     }
                 }
                 // The acoustics provider's Doppler (measured along the path the sound really takes) replaces the straight-line one.
-                f.doppler = v.use_acoustics && v.acoustics.has_doppler
+                f.doppler = v.flags[VoiceFlag::UseAcoustics] && v.acoustics.has_doppler
                                 ? v.acoustics.doppler * 1.0f
                                 : doppler_ratio(v.position, v.velocity, listener.position, listener.velocity, cfg.speed_of_sound, v.doppler_factor);
             }
@@ -1782,14 +1836,14 @@ namespace SFT::Audio {
                 emit(worker, v.id, is_loop ? VoiceEvent::Kind::Looped : VoiceEvent::Kind::Jumped, m.id, static_cast<f64>(m.target) / native);
                 return true;
             }
-            case MarkerAction::Stop: v.ending = true; return false;
+            case MarkerAction::Stop: v.flags[VoiceFlag::Ending] = true; return false;
             case MarkerAction::FadeStop: {
-                v.stopping = true;
+                v.flags[VoiceFlag::Stopping] = true;
                 v.fade_step = m.fade_seconds > 0.0f ? static_cast<f32>(cfg.block_frames) / (static_cast<f32>(cfg.sample_rate) * m.fade_seconds) : 1.0f;
                 return true;
             }
             case MarkerAction::Pause:
-                v.paused = true;
+                v.flags[VoiceFlag::Paused] = true;
                 emit(worker, v.id, VoiceEvent::Kind::Paused, m.id, at_seconds);
                 return false;
         }
@@ -1810,8 +1864,8 @@ namespace SFT::Audio {
             written = static_cast<u32>(v.delay_frames);
             v.delay_frames = 0;
         }
-        if (v.started_event_due) {
-            v.started_event_due = false;
+        if (v.flags[VoiceFlag::StartedEventDue]) {
+            v.flags[VoiceFlag::StartedEventDue] = false;
             emit(worker, v.id, VoiceEvent::Kind::Started, 0, static_cast<f64>(v.source->position_frames()) / static_cast<f64>(std::max(v.source->native_rate(), 1u)));
         }
 
@@ -1878,7 +1932,7 @@ namespace SFT::Audio {
                 if (loop != nullptr && budget-- > 0 && trigger_marker(v, *loop, written, worker)) {
                     continue;
                 }
-                v.ending = true;
+                v.flags[VoiceFlag::Ending] = true;
                 break;
             }
             if (next == nullptr) {
@@ -1900,12 +1954,12 @@ namespace SFT::Audio {
     bool AudioEngine::Impl::plan_compute_voice(Voice &v) {
         ComputeState &cs = compute;
         BufferSource *source = v.plain_buffer;
-        if (source == nullptr || v.ambisonic || !v.markers.empty() || !v.effects.empty() || v.aux_bus != no_bus || v.delay_frames > 0 ||
-            v.started_event_due || v.fade_in_remaining > 0 || v.delay_active || v.buses.empty()) {
+        if (source == nullptr || v.flags[VoiceFlag::Ambisonic] || !v.markers.empty() || !v.effects.empty() || v.aux_bus != no_bus || v.delay_frames > 0 ||
+            v.flags[VoiceFlag::StartedEventDue] || v.fade_in_remaining > 0 || v.flags[VoiceFlag::DelayActive] || v.buses.empty()) {
             return false;
         }
         // The device runs one filter per voice; the low shelf of an occluded voice is only on the CPU path.
-        if (v.use_acoustics && (v.shelf_active || low_band_boost(v.acoustics) > 1.05f)) {
+        if (v.flags[VoiceFlag::UseAcoustics] && (v.flags[VoiceFlag::ShelfActive] || low_band_boost(v.acoustics) > 1.05f)) {
             return false;
         }
         const std::shared_ptr<const SampleBuffer> &buffer = source->buffer();
@@ -1914,7 +1968,7 @@ namespace SFT::Audio {
         }
         const u32 frames = cfg.block_frames;
         Frame &f = v.frame;
-        const bool world_spatial = v.spatial && v.space == SourceSpace::World;
+        const bool world_spatial = v.flags[VoiceFlag::Spatial] && v.space == SourceSpace::World;
         if (world_spatial && v.delay.capacity() > 0 && v.acoustics.extra_delay_seconds > 0.0005f) {
             return false;
         }
@@ -1925,7 +1979,7 @@ namespace SFT::Audio {
             }
             const OutputState &out = outputs[bus->output];
             if (out.desc.kind == OutputDesc::Kind::Binaural || (out.desc.kind == OutputDesc::Kind::Objects && out.desc.objects_consumed) ||
-                (v.spatial && v.panner == Panner::Ambisonic && out.ambi.channels() > 0)) {
+                (v.flags[VoiceFlag::Spatial] && v.panner == Panner::Ambisonic && out.ambi.channels() > 0)) {
                 return false;
             }
         }
@@ -1951,7 +2005,7 @@ namespace SFT::Audio {
         source->set_rate(v.pitch * f.doppler);
         const BufferSource::BlockPlan plan = source->plan_block(frames);
         if (plan.valid_frames < frames && !plan.loop) {
-            v.ending = true;
+            v.flags[VoiceFlag::Ending] = true;
         }
         if (plan.valid_frames == 0) {
             return true;
@@ -1959,8 +2013,8 @@ namespace SFT::Audio {
         const u32 channels = buffer->channels;
         ComputeVoice record{found->second.id, plan.loop ? 1u : 0u, 0, plan.valid_frames, plan.base, plan.frac, plan.step};
         record.first_signal = cs.signal_count;
-        record.mix_down = v.spatial ? 1u : 0u;
-        cs.signal_count += v.spatial ? 1u : channels;
+        record.mix_down = v.flags[VoiceFlag::Spatial] ? 1u : 0u;
+        cs.signal_count += v.flags[VoiceFlag::Spatial] ? 1u : channels;
         if (world_spatial) {
             // The device runs the filter itself, so hand it the CPU path's design and state.
             if (update_spatial_lowpass(v)) {
@@ -1992,7 +2046,7 @@ namespace SFT::Audio {
             OutputState &out = outputs[bus->output];
             VoiceOutputState &state = v.states[k];
             const f32 from = state.initialized ? state.previous_gain : gain;
-            if (!v.spatial) {
+            if (!v.flags[VoiceFlag::Spatial]) {
                 for (const MatrixTap &t : state.matrix.taps) {
                     if (t.destination < bus->buffer.channels() && t.source < channels) {
                         add_tap(record.first_signal + t.source, *bus, t.destination, from * t.gain, gain * t.gain);
@@ -2102,7 +2156,7 @@ namespace SFT::Audio {
     void AudioEngine::Impl::render_ambisonic(Voice &v, Worker &w) {
         const u32 frames = cfg.block_frames;
         const AudioBuffer *field = &v.src;
-        if (v.spatial && v.space == SourceSpace::World) {
+        if (v.flags[VoiceFlag::Spatial] && v.space == SourceSpace::World) {
             rotator.apply(v.src, w.rotated, frames);
             field = &w.rotated;
         }
@@ -2131,218 +2185,258 @@ namespace SFT::Audio {
 
     bool AudioEngine::Impl::update_spatial_lowpass(Voice &v) {
         f32 cutoff = air_absorption_cutoff(v.frame.distance);
-        if (v.use_acoustics) {
+        if (v.flags[VoiceFlag::UseAcoustics]) {
             cutoff = std::min(cutoff, v.acoustics.lowpass_cutoff);
         }
-        if (cutoff >= 19500.0f && !v.lowpass_active) {
+        if (cutoff >= 19500.0f && !v.flags[VoiceFlag::LowpassActive]) {
             return false;
         }
-        if (!v.lowpass_active || std::fabs(cutoff - v.applied_cutoff) > 0.05f * v.applied_cutoff) {
+        if (!v.flags[VoiceFlag::LowpassActive] || std::fabs(cutoff - v.applied_cutoff) > 0.05f * v.applied_cutoff) {
             v.lowpass.set(FilterType::LowPass, static_cast<f32>(cfg.sample_rate), std::min(cutoff, 20000.0f));
             v.applied_cutoff = cutoff;
-            v.lowpass_active = true;
+            v.flags[VoiceFlag::LowpassActive] = true;
         }
         return true;
     }
 
+    /// The voice's channels averaged to one, into `worker.mono` (only needed to spatialize the voice or feed an aux send).
+    void AudioEngine::Impl::mix_to_mono(Voice &v, Worker &w) {
+        const u32 frames = cfg.block_frames;
+        const u32 channels = v.src.channels();
+        f32 *mono = w.mono.data();
+        std::copy_n(v.src.data(0), frames, mono);
+        for (u32 c = 1; c < channels; ++c) {
+            Kernels::add(mono, v.src.data(c), frames);
+        }
+        if (channels > 1) {
+            Kernels::scale(mono, 1.0f / static_cast<f32>(channels), frames);
+        }
+    }
+
+    /// Boosts the low band the way a nearby wall does, retuning the shelf only on a real change (a retune costs a few transcendental
+    /// functions; the filter state carries over). Returns whether the shelf is in the signal path.
+    bool AudioEngine::Impl::apply_acoustic_low_shelf(Voice &v, f32 *mono) {
+        const u32 frames = cfg.block_frames;
+        const f32 boost = low_band_boost(v.acoustics);
+        if (!(boost > 1.05f || v.flags[VoiceFlag::ShelfActive])) return false;
+        if (!v.flags[VoiceFlag::ShelfActive] || std::fabs(boost - v.applied_boost) > 0.03f) {
+            v.lowshelf.set(FilterType::LowShelf, static_cast<f32>(cfg.sample_rate), 250.0f, 0.7071f, 20.0f * std::log10(std::max(boost, 1.0f)));
+            v.applied_boost = boost;
+            v.flags[VoiceFlag::ShelfActive] = true;
+        }
+        v.lowshelf.process(std::span<f32>(mono, frames));
+        if (boost <= 1.05f && v.applied_boost <= 1.05f) {
+            // Settled back to flat: leave the filter out (and the voice free to take the multichannel/compute paths).
+            v.flags[VoiceFlag::ShelfActive] = false;
+            v.lowshelf.reset();
+        }
+        return true;
+    }
+
+    /// Delays the mono signal by the acoustics provider's extra propagation time. Returns whether the delay is in the signal path.
+    bool AudioEngine::Impl::apply_acoustic_delay(Voice &v, f32 *mono) {
+        if (!(v.delay.capacity() > 0 && (v.acoustics.extra_delay_seconds > 0.0005f || v.flags[VoiceFlag::DelayActive]))) return false;
+        const u32 frames = cfg.block_frames;
+        const f32 delay = 1.0f + v.acoustics.extra_delay_seconds * static_cast<f32>(cfg.sample_rate);
+        for (u32 i = 0; i < frames; ++i) {
+            v.delay.write(mono[i]);
+            mono[i] = v.delay.read(delay);
+        }
+        v.flags[VoiceFlag::DelayActive] = true;
+        return true;
+    }
+
+    /// Muffling and the acoustic delay run on the single mixed signal, so a voice under them is panned as one point for as long as they apply
+    /// (its channels are not lost for good, only while occluded). Returns whether any of them shaped the signal.
+    bool AudioEngine::Impl::shape_world_mono(Voice &v, f32 *mono) {
+        bool shaped = false;
+        if (update_spatial_lowpass(v)) {
+            v.lowpass.process(std::span<f32>(mono, cfg.block_frames));
+            shaped = true;
+        }
+        if (v.flags[VoiceFlag::UseAcoustics] && apply_acoustic_low_shelf(v, mono)) shaped = true;
+        if (apply_acoustic_delay(v, mono)) shaped = true;
+        return shaped;
+    }
+
+    /// A voice that is not spatialized goes to each bus through its channel matrix, gain ramped across the block.
+    void AudioEngine::Impl::route_unspatialized(Voice &v, Worker &w, Bus &bus, VoiceOutputState &state) {
+        const f32 gain = v.frame.gain;
+        const f32 from = state.initialized ? state.previous_gain : gain;
+        state.matrix.apply_ramped(v.src, bus_target(bus, w), cfg.block_frames, from, gain);
+        state.previous_gain = gain;
+        state.initialized = true;
+    }
+
+    /// Gain-ramped mono through the per-voice binaural filter, added to the headphone bus.
+    void AudioEngine::Impl::route_binaural(Voice &v, Worker &w, Bus &bus, VoiceOutputState &state, const f32 *mono, f32 from, f32 gain) {
+        const u32 frames = cfg.block_frames;
+        std::copy_n(mono, frames, w.scaled.data());
+        Kernels::scale_ramp(w.scaled.data(), frames, from, gain);
+        std::fill(w.tmp_left.begin(), w.tmp_left.end(), 0.0f);
+        std::fill(w.tmp_right.begin(), w.tmp_right.end(), 0.0f);
+        if (state.binaural) {
+            state.binaural->process(w.scaled.data(), w.tmp_left.data(), w.tmp_right.data(), frames, v.frame.direction, v.frame.distance);
+        }
+        AudioBuffer &target = bus_target(bus, w);
+        Kernels::add(target.data(0), w.tmp_left.data(), frames);
+        Kernels::add(target.data(1), w.tmp_right.data(), frames);
+    }
+
+    /// On an output that hands audio objects to its consumer, claims an object slot for the voice (once) and mixes into it. Returns whether the
+    /// voice is an object on this output (then everything for this bus is done).
+    bool AudioEngine::Impl::route_as_object(Voice &v, OutputState &out, Bus &bus, VoiceOutputState &state, const f32 *mono, f32 gain) {
+        if (!(out.desc.kind == OutputDesc::Kind::Objects && out.desc.objects_consumed)) return false;
+        if (state.object_slot < 0) {
+            for (u32 slot = 0; slot < out.slot_count; ++slot) {
+                VoiceId expected = 0;
+                if (out.slot_owner[slot].compare_exchange_strong(expected, v.id, std::memory_order_acq_rel)) {
+                    state.object_slot = static_cast<i32>(slot);
+                    break;
+                }
+            }
+        }
+        if (state.object_slot < 0) return false;
+        // Objects carry the bus chain's volume themselves (they bypass the bed's bus mix).
+        const Frame &f = v.frame;
+        const f32 target = gain * bus_chain_gain(bus);
+        const f32 start = state.initialized ? state.previous_gain : target;
+        const u32 slot = static_cast<u32>(state.object_slot);
+        Kernels::add_ramp(out.objects.samples.data(slot), mono, cfg.block_frames, start, target);
+        out.objects.metadata[slot] = ObjectMetadata{v.id, f.direction * f.distance, f.spread, target};
+        state.previous_gain = target;
+        state.initialized = true;
+        return true;
+    }
+
+    /// Encodes the voice's direction into the output's ambisonic bed.
+    void AudioEngine::Impl::route_ambisonic_panner(Voice &v, Worker &w, OutputState &out, Bus &bus, VoiceOutputState &state, const f32 *mono, f32 gain) {
+        const u32 order = std::clamp(out.desc.ambisonic_order, 1u, max_ambisonic_order);
+        encode_ambisonic(v.frame.direction, order, w.ambi_scratch.data());
+        AudioBuffer &ambi = ambi_target(bus.output, w);
+        for (u32 acn = 0; acn < ambisonic_channels(order); ++acn) {
+            const f32 target = gain * w.ambi_scratch[acn];
+            const f32 start = state.initialized ? state.previous_gains[acn] : target;
+            Kernels::add_ramp(ambi.data(acn), mono, cfg.block_frames, start, target);
+            state.previous_gains[acn] = target;
+        }
+    }
+
+    /// Each non-LFE source channel is panned from its own angle around the emitter's direction, closing up to a point as the emitter gets
+    /// farther than its minimum distance (a far stereo source is narrow).
+    void AudioEngine::Impl::route_per_channel(Voice &v, Worker &w, OutputState &out, Bus &bus, VoiceOutputState &state, f32 gain) {
+        const Frame &f = v.frame;
+        const u32 channels = v.src.channels();
+        const f32 width = std::clamp(v.distance.min_distance / std::max(f.distance, 1e-3f), 0.0f, 1.0f);
+        u32 voiced = 0;
+        for (u32 sc = 0; sc < channels; ++sc) {
+            voiced += is_lfe(v.layout.speakers.speakers[sc].role) ? 0u : 1u;
+        }
+        const f32 norm = 1.0f / std::sqrt(static_cast<f32>(std::max(voiced, 1u)));
+        const u32 layout_channels = out.desc.layout.channel_count();
+        AudioBuffer &target_buffer = bus_target(bus, w);
+        for (u32 sc = 0; sc < channels; ++sc) {
+            const Speaker &from = v.layout.speakers.speakers[sc];
+            if (is_lfe(from.role)) {
+                continue;
+            }
+            const glm::vec3 direction = glm::angleAxis(glm::radians(from.azimuth_degrees * width), glm::vec3(0.0f, 1.0f, 0.0f)) * f.direction;
+            out.vbap.gains(direction, f.spread, w.gain_scratch);
+            for (u32 c = 0; c < layout_channels && c < target_buffer.channels(); ++c) {
+                const f32 target = gain * norm * w.gain_scratch[c];
+                f32 &previous = state.channel_gains[static_cast<usize>(sc) * max_channels + c];
+                const f32 start = state.initialized ? previous : target;
+                if (target != 0.0f || start != 0.0f) {
+                    Kernels::add_ramp(target_buffer.data(c), v.src.data(sc), cfg.block_frames, start, target);
+                }
+                previous = target;
+            }
+        }
+    }
+
+    /// The whole signal panned as one point source over the output's speakers.
+    void AudioEngine::Impl::route_point_source(Voice &v, Worker &w, OutputState &out, Bus &bus, VoiceOutputState &state, const f32 *mono, f32 gain) {
+        const Frame &f = v.frame;
+        out.vbap.gains(f.direction, f.spread, w.gain_scratch);
+        const u32 layout_channels = out.desc.layout.channel_count();
+        AudioBuffer &target_buffer = bus_target(bus, w);
+        for (u32 c = 0; c < layout_channels && c < target_buffer.channels(); ++c) {
+            const f32 target = gain * w.gain_scratch[c];
+            const f32 start = state.initialized ? state.previous_gains[c] : target;
+            if (target != 0.0f || start != 0.0f) {
+                Kernels::add_ramp(target_buffer.data(c), mono, cfg.block_frames, start, target);
+            }
+            state.previous_gains[c] = target;
+        }
+    }
+
+    /// Routes a spatialized voice into one of its buses, by whichever panner the output and voice call for.
+    void AudioEngine::Impl::route_spatial(Voice &v, Worker &w, Bus &bus, VoiceOutputState &state, const f32 *mono, bool shaped) {
+        OutputState &out = outputs[bus.output];
+        const f32 gain = v.frame.gain;
+        if (out.desc.kind == OutputDesc::Kind::Binaural) {
+            route_binaural(v, w, bus, state, mono, state.initialized ? state.previous_gain : gain, gain);
+        } else {
+            if (route_as_object(v, out, bus, state, mono, gain)) return;
+            if (v.panner == Panner::Ambisonic && out.ambi.channels() > 0) {
+                route_ambisonic_panner(v, w, out, bus, state, mono, gain);
+            } else if (!state.channel_gains.empty() && !shaped && v.panner != Panner::Ambisonic) {
+                route_per_channel(v, w, out, bus, state, gain);
+            } else {
+                route_point_source(v, w, out, bus, state, mono, gain);
+            }
+        }
+        state.previous_gain = gain;
+        state.initialized = true;
+    }
+
+    /// Aux send (reverb): pre-pan, into channel 0 of the aux bus (the reverb sums its channels).
+    void AudioEngine::Impl::send_to_aux(Voice &v, Worker &w, const f32 *mono, bool world_spatial) {
+        if (v.aux_bus == no_bus || !buses[v.aux_bus]) return;
+        const Frame &f = v.frame;
+        f32 send = v.aux_send;
+        if (world_spatial && v.flags[VoiceFlag::UseAcoustics]) {
+            // The room adds to the author's send (the old max() with a fraction of it could never exceed it).
+            send += v.acoustics.reverb_send;
+        }
+        // The wet signal follows the source's own level and falls off with distance more slowly than the dry one (square root), but is not cut
+        // by occlusion: a source behind a wall is mostly heard through the room, which is why the provider raises its send then. `f.gain`
+        // already carries the full distance and occlusion, so it is not reused.
+        const f32 level = v.volume * v.fade * send * std::sqrt(std::max(0.0f, f.distance > 0.0f ? distance_gain(v.distance, f.distance) : 1.0f));
+        const f32 start = v.flags[VoiceFlag::AuxInitialized] ? v.aux_previous : level;
+        Kernels::add_ramp(bus_target(*buses[v.aux_bus], w).data(0), mono, cfg.block_frames, start, level);
+        v.aux_previous = level;
+        v.flags[VoiceFlag::AuxInitialized] = true;
+    }
+
     void AudioEngine::Impl::render_voice(Voice &v, Worker &w) {
         const u32 frames = cfg.block_frames;
-        Frame &f = v.frame;
-
-        v.source->set_rate(v.pitch * f.doppler);
-        const u32 produced = fill_source(v, frames, w);
-        if (produced == 0) {
+        v.source->set_rate(v.pitch * v.frame.doppler);
+        if (fill_source(v, frames, w) == 0) {
             return;
         }
         for (auto &effect : v.effects) {
             effect->process(v.src);
         }
-        if (v.ambisonic) {
+        if (v.flags[VoiceFlag::Ambisonic]) {
             render_ambisonic(v, w);
             return;
         }
 
-        const u32 channels = v.src.channels();
         // The mono mix is only needed to spatialize a voice or to feed an aux send.
-        const bool needs_mono = v.spatial || v.aux_bus != no_bus;
-        if (needs_mono) {
-            f32 *mono = w.mono.data();
-            std::copy_n(v.src.data(0), frames, mono);
-            for (u32 c = 1; c < channels; ++c) {
-                Kernels::add(mono, v.src.data(c), frames);
-            }
-            if (channels > 1) {
-                Kernels::scale(mono, 1.0f / static_cast<f32>(channels), frames);
-            }
-        }
+        if (v.flags[VoiceFlag::Spatial] || v.aux_bus != no_bus) mix_to_mono(v, w);
         f32 *mono = w.mono.data();
-
-        const bool world_spatial = v.spatial && v.space == SourceSpace::World;
-        // Muffling and the acoustic delay run on the single mixed signal, so a voice under them is panned as one point
-        // for as long as they apply (its channels are not lost for good, only while occluded).
-        bool shaped = false;
-        if (world_spatial) {
-            if (update_spatial_lowpass(v)) {
-                v.lowpass.process(std::span<f32>(mono, frames));
-                shaped = true;
-            }
-            if (v.use_acoustics) {
-                const f32 boost = low_band_boost(v.acoustics);
-                if (boost > 1.05f || v.shelf_active) {
-                    // Retuned only on a real change (a retune costs a few transcendental functions); the state carries over.
-                    if (!v.shelf_active || std::fabs(boost - v.applied_boost) > 0.03f) {
-                        v.lowshelf.set(FilterType::LowShelf, static_cast<f32>(cfg.sample_rate), 250.0f, 0.7071f, 20.0f * std::log10(std::max(boost, 1.0f)));
-                        v.applied_boost = boost;
-                        v.shelf_active = true;
-                    }
-                    v.lowshelf.process(std::span<f32>(mono, frames));
-                    shaped = true;
-                    if (boost <= 1.05f && v.applied_boost <= 1.05f) {
-                        // Settled back to flat: leave the filter out (and the voice free to take the multichannel/compute paths).
-                        v.shelf_active = false;
-                        v.lowshelf.reset();
-                    }
-                }
-            }
-            if (v.delay.capacity() > 0 && (v.acoustics.extra_delay_seconds > 0.0005f || v.delay_active)) {
-                shaped = true;
-                const f32 delay = 1.0f + v.acoustics.extra_delay_seconds * static_cast<f32>(cfg.sample_rate);
-                for (u32 i = 0; i < frames; ++i) {
-                    v.delay.write(mono[i]);
-                    mono[i] = v.delay.read(delay);
-                }
-                v.delay_active = true;
-            }
-        }
+        const bool world_spatial = v.flags[VoiceFlag::Spatial] && v.space == SourceSpace::World;
+        const bool shaped = world_spatial && shape_world_mono(v, mono);
 
         for (usize k = 0; k < v.buses.size(); ++k) {
             Bus *bus = buses[v.buses[k]].get();
-            if (bus == nullptr) {
-                continue;
-            }
-            OutputState &out = outputs[bus->output];
+            if (bus == nullptr) continue;
             VoiceOutputState &state = v.states[k];
-            const f32 gain = f.gain;
-
-            if (!v.spatial) {
-                const f32 from = state.initialized ? state.previous_gain : gain;
-                state.matrix.apply_ramped(v.src, bus_target(*bus, w), frames, from, gain);
-                state.previous_gain = gain;
-                state.initialized = true;
-                continue;
-            }
-            const f32 from = state.initialized ? state.previous_gain : gain;
-
-            if (out.desc.kind == OutputDesc::Kind::Binaural) {
-                // Gain-ramped mono through the per-voice binaural filter, added to the headphone bus.
-                std::copy_n(mono, frames, w.scaled.data());
-                Kernels::scale_ramp(w.scaled.data(), frames, from, gain);
-                std::fill(w.tmp_left.begin(), w.tmp_left.end(), 0.0f);
-                std::fill(w.tmp_right.begin(), w.tmp_right.end(), 0.0f);
-                if (state.binaural) {
-                    state.binaural->process(w.scaled.data(), w.tmp_left.data(), w.tmp_right.data(), frames, f.direction, f.distance);
-                }
-                AudioBuffer &target = bus_target(*bus, w);
-                Kernels::add(target.data(0), w.tmp_left.data(), frames);
-                Kernels::add(target.data(1), w.tmp_right.data(), frames);
-            } else {
-                bool as_object = false;
-                if (out.desc.kind == OutputDesc::Kind::Objects && out.desc.objects_consumed) {
-                    if (state.object_slot < 0) {
-                        for (u32 slot = 0; slot < out.slot_count; ++slot) {
-                            VoiceId expected = 0;
-                            if (out.slot_owner[slot].compare_exchange_strong(expected, v.id, std::memory_order_acq_rel)) {
-                                state.object_slot = static_cast<i32>(slot);
-                                break;
-                            }
-                        }
-                    }
-                    as_object = state.object_slot >= 0;
-                }
-                if (as_object) {
-                    // Objects carry the bus chain's volume themselves (they bypass the bed's bus mix).
-                    const f32 chain = bus_chain_gain(*bus);
-                    const f32 target = gain * chain;
-                    const f32 start = state.initialized ? state.previous_gain : target;
-                    const u32 slot = static_cast<u32>(state.object_slot);
-                    Kernels::add_ramp(out.objects.samples.data(slot), mono, frames, start, target);
-                    out.objects.metadata[slot] = ObjectMetadata{v.id, f.direction * f.distance, f.spread, target};
-                    state.previous_gain = target;
-                    state.initialized = true;
-                    continue;
-                }
-                if (v.panner == Panner::Ambisonic && out.ambi.channels() > 0) {
-                    const u32 order = std::clamp(out.desc.ambisonic_order, 1u, max_ambisonic_order);
-                    encode_ambisonic(f.direction, order, w.ambi_scratch.data());
-                    AudioBuffer &ambi = ambi_target(bus->output, w);
-                    for (u32 acn = 0; acn < ambisonic_channels(order); ++acn) {
-                        const f32 target = gain * w.ambi_scratch[acn];
-                        const f32 start = state.initialized ? state.previous_gains[acn] : target;
-                        Kernels::add_ramp(ambi.data(acn), mono, frames, start, target);
-                        state.previous_gains[acn] = target;
-                    }
-                } else if (!state.channel_gains.empty() && !shaped && v.panner != Panner::Ambisonic) {
-                    // Each non-LFE source channel is panned from its own angle around the emitter's direction, closing up to
-                    // a point as the emitter gets farther than its minimum distance (a far stereo source is narrow).
-                    const f32 width = std::clamp(v.distance.min_distance / std::max(f.distance, 1e-3f), 0.0f, 1.0f);
-                    u32 voiced = 0;
-                    for (u32 sc = 0; sc < channels; ++sc) {
-                        voiced += is_lfe(v.layout.speakers.speakers[sc].role) ? 0u : 1u;
-                    }
-                    const f32 norm = 1.0f / std::sqrt(static_cast<f32>(std::max(voiced, 1u)));
-                    const u32 layout_channels = out.desc.layout.channel_count();
-                    AudioBuffer &target_buffer = bus_target(*bus, w);
-                    for (u32 sc = 0; sc < channels; ++sc) {
-                        const Speaker &from = v.layout.speakers.speakers[sc];
-                        if (is_lfe(from.role)) {
-                            continue;
-                        }
-                        const glm::vec3 direction = glm::angleAxis(glm::radians(from.azimuth_degrees * width), glm::vec3(0.0f, 1.0f, 0.0f)) * f.direction;
-                        out.vbap.gains(direction, f.spread, w.gain_scratch);
-                        for (u32 c = 0; c < layout_channels && c < target_buffer.channels(); ++c) {
-                            const f32 target = gain * norm * w.gain_scratch[c];
-                            f32 &previous = state.channel_gains[static_cast<usize>(sc) * max_channels + c];
-                            const f32 start = state.initialized ? previous : target;
-                            if (target != 0.0f || start != 0.0f) {
-                                Kernels::add_ramp(target_buffer.data(c), v.src.data(sc), frames, start, target);
-                            }
-                            previous = target;
-                        }
-                    }
-                } else {
-                    out.vbap.gains(f.direction, f.spread, w.gain_scratch);
-                    const u32 layout_channels = out.desc.layout.channel_count();
-                    AudioBuffer &target_buffer = bus_target(*bus, w);
-                    for (u32 c = 0; c < layout_channels && c < target_buffer.channels(); ++c) {
-                        const f32 target = gain * w.gain_scratch[c];
-                        const f32 start = state.initialized ? state.previous_gains[c] : target;
-                        if (target != 0.0f || start != 0.0f) {
-                            Kernels::add_ramp(target_buffer.data(c), mono, frames, start, target);
-                        }
-                        state.previous_gains[c] = target;
-                    }
-                }
-            }
-            state.previous_gain = gain;
-            state.initialized = true;
+            if (!v.flags[VoiceFlag::Spatial]) route_unspatialized(v, w, *bus, state);
+            else route_spatial(v, w, *bus, state, mono, shaped);
         }
-
-        // Aux send (reverb): pre-pan, into channel 0 of the aux bus (the reverb sums its channels).
-        if (v.aux_bus != no_bus && buses[v.aux_bus]) {
-            f32 send = v.aux_send;
-            if (world_spatial && v.use_acoustics) {
-                // The room adds to the author's send (the old max() with a fraction of it could never exceed it).
-                send += v.acoustics.reverb_send;
-            }
-            // The wet signal follows the source's own level and falls off with distance more slowly than the dry one (square
-            // root), but is not cut by occlusion: a source behind a wall is mostly heard through the room, which is why the
-            // provider raises its send then. `f.gain` already carries the full distance and occlusion, so it is not reused.
-            const f32 level = v.volume * v.fade * send * std::sqrt(std::max(0.0f, f.distance > 0.0f ? distance_gain(v.distance, f.distance) : 1.0f));
-            const f32 start = v.aux_initialized ? v.aux_previous : level;
-            Kernels::add_ramp(bus_target(*buses[v.aux_bus], w).data(0), mono, frames, start, level);
-            v.aux_previous = level;
-            v.aux_initialized = true;
-        }
+        send_to_aux(v, w, mono, world_spatial);
     }
 
     void AudioEngine::Impl::process_buses() {
@@ -2399,17 +2493,17 @@ namespace SFT::Audio {
     void AudioEngine::Impl::retire_finished() {
         for (usize i = 0; i < voices.size();) {
             Voice &v = *voices[i];
-            const bool done = v.ending || (v.stopping && v.fade <= 0.0f) || v.source->finished();
+            const bool done = v.flags[VoiceFlag::Ending] || (v.flags[VoiceFlag::Stopping] && v.fade <= 0.0f) || v.source->finished();
             if (!done) {
                 ++i;
                 continue;
             }
-            if (!v.finish_reported) {
+            if (!v.flags[VoiceFlag::FinishReported]) {
                 const f64 native = static_cast<f64>(std::max(v.source->native_rate(), 1u));
                 const f64 position = static_cast<f64>(v.source->position_frames()) / native;
                 v.status->publish(position, VoiceStatus::State::Finished, v.volume, v.pitch);
                 workers[0]->events.push_back(VoiceEvent{v.id, VoiceEvent::Kind::Finished, 0, position});
-                v.finish_reported = true;
+                v.flags[VoiceFlag::FinishReported] = true;
             }
             if (!retired.try_push(Retired{voices[i].get(), RetiredKind::Voice})) {
                 ++i; // the retire ring is full; try again next block
@@ -2420,7 +2514,7 @@ namespace SFT::Audio {
                     outputs[buses[v.buses[k]]->output].slot_owner[static_cast<usize>(v.states[k].object_slot)].store(0, std::memory_order_release);
                 }
             }
-            if (v.ambisonic && ambisonic_voices > 0) {
+            if (v.flags[VoiceFlag::Ambisonic] && ambisonic_voices > 0) {
                 --ambisonic_voices;
             }
             by_slot[v.slot] = nullptr;
@@ -2555,7 +2649,7 @@ namespace SFT::Audio {
         // Rank voices by audibility; the top N are physical, the rest advance silently.
         m.ranking.clear();
         for (u32 i = 0; i < m.voices.size(); ++i) {
-            m.voices[i]->physical = false;
+            m.voices[i]->flags[VoiceFlag::Physical] = false;
             m.ranking.emplace_back(m.voices[i]->frame.score, i);
         }
         const usize wanted = std::min<usize>(m.cfg.max_physical_voices, m.ranking.size());
@@ -2567,22 +2661,22 @@ namespace SFT::Audio {
         for (usize r = 0; r < wanted; ++r) {
             Voice &v = *m.voices[m.ranking[r].second];
             // Paused voices do not mix; voices too quiet to hear are not worth the work either.
-            if (!v.paused && (m.ranking[r].first >= kInaudible || v.fade_in_remaining > 0 || v.delay_frames > 0 || v.start_fade_seconds > 0.0f)) {
-                v.physical = true;
+            if (!v.flags[VoiceFlag::Paused] && (m.ranking[r].first >= kInaudible || v.fade_in_remaining > 0 || v.delay_frames > 0 || v.start_fade_seconds > 0.0f)) {
+                v.flags[VoiceFlag::Physical] = true;
                 m.physical_list.push_back(&v);
             }
         }
         u32 virtualized = 0;
         for (auto &voice : m.voices) {
             Voice &v = *voice;
-            if (!v.paused && !v.physical) {
+            if (!v.flags[VoiceFlag::Paused] && !v.flags[VoiceFlag::Physical]) {
                 ++virtualized;
                 if (v.delay_frames > 0) {
                     v.delay_frames -= std::min<u64>(v.delay_frames, frames);
                 } else {
                     (void)v.source->skip(frames);
                 }
-            } else if (v.paused && v.source->live()) {
+            } else if (v.flags[VoiceFlag::Paused] && v.source->live()) {
                 // A paused feed keeps arriving; discard it so resuming does not play stale audio.
                 (void)v.source->skip(frames);
             }
@@ -2594,9 +2688,9 @@ namespace SFT::Audio {
         m.merge_workers();
         for (auto &voice : m.voices) {
             Voice &v = *voice;
-            const VoiceStatus::State state = v.paused ? VoiceStatus::State::Paused
+            const VoiceStatus::State state = v.flags[VoiceFlag::Paused] ? VoiceStatus::State::Paused
                                              : v.delay_frames > 0 ? VoiceStatus::State::Pending
-                                             : (v.physical ? VoiceStatus::State::Playing : VoiceStatus::State::Virtual);
+                                             : (v.flags[VoiceFlag::Physical] ? VoiceStatus::State::Playing : VoiceStatus::State::Virtual);
             v.status->publish(static_cast<f64>(v.source->position_frames()) / static_cast<f64>(std::max(v.source->native_rate(), 1u)), state, v.volume, v.pitch);
             VoiceStatus::Runtime runtime;
             runtime.gain = v.frame.gain;

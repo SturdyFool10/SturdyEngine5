@@ -46,12 +46,7 @@ int main() {
         const auto &members = map.core_indices_of_type(type_index);
         const CoreCapabilities &representative = map.core(members.front());
 
-        SFT::Foundation::usize extension_count = 0;
-        for (SFT::Foundation::usize bit = 0; bit < representative.extensions.size(); ++bit) {
-            if (representative.extensions[bit]) {
-                ++extension_count;
-            }
-        }
+        const SFT::Foundation::usize extension_count = representative.extensions.count();
 
         std::cout << "  type[" << type_index << "] core_type=" << core_type_name(representative.type)
                    << " members=" << members.size() << " extensions_set=" << extension_count

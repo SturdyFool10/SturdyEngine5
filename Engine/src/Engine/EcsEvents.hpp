@@ -100,10 +100,10 @@ namespace SFT::Engine {
 
     struct MouseButtonEvent {
         WindowManager::WindowId window{};
-        WindowManager::WindowMouseButtonEvent mouse{};
-        ButtonAction action = ButtonAction::Pressed;
         u64 timestamp_ns = 0;
+        WindowManager::WindowMouseButtonEvent mouse{};
         WindowManager::WindowEventSource source{};
+        ButtonAction action = ButtonAction::Pressed;
         /// The engine made this release itself because the press can no longer end normally (the window lost focus, was minimized or
         /// hidden); `cancelled` tells a UI to drop the interaction instead of treating it as a click.
         bool synthetic = false;

@@ -89,7 +89,7 @@ int main() {
         check(partial.build(all), "rig builds with only XR_FB_foveation");
         check(!runtime_foveation_support(partial.instance, partial.system).profiles_usable(), "profiles need the configuration and swapchain-update extensions too");
         auto refused = RuntimeFoveation::create(partial.instance, partial.session, partial.system);
-        check(!refused && refused.error().kind == ErrorKind::Unsupported && refused.error().message.find("XR_FB_foveation_configuration") != std::string::npos,
+        check(!refused && refused.error().kind == ErrorKind::Unsupported && refused.error().message.cpp_string_view().find("XR_FB_foveation_configuration") != std::string::npos,
               "creating without the full set is Unsupported and names what is needed");
     }
 
@@ -202,7 +202,7 @@ int main() {
         auto foveation = RuntimeFoveation::create(rig.instance, rig.session, rig.system);
         g.create_foveation_profile_result = XR_ERROR_FEATURE_UNSUPPORTED;
         auto profile = foveation ? foveation->create_profile({}) : Expected<FoveationProfileId>(fail(ErrorKind::Contract, "no foveation"));
-        check(!profile && profile.error().result == XR_ERROR_FEATURE_UNSUPPORTED && profile.error().message.find("xrCreateFoveationProfileFB") != std::string::npos,
+        check(!profile && profile.error().result == XR_ERROR_FEATURE_UNSUPPORTED && profile.error().message.cpp_string_view().find("xrCreateFoveationProfileFB") != std::string::npos,
               "a refused profile is the runtime's error naming the call");
     }
 

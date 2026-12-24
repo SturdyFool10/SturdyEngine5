@@ -8,6 +8,7 @@
 
 #include <Engine/Engine.hpp>
 #include <Engine/ScreenUi.hpp>
+#include <Foundation/EnumFlags.hpp>
 #include <Foundation/Foundation.hpp>
 #include <Renderer/UI/UI.hpp>
 
@@ -51,6 +52,20 @@ namespace SFT::Engine {
         return axis;
     }
 
+    /// The yes/no options of a `ForeignUiElement`.
+    enum class ForeignUiElementFlag : u8 {
+        /// Children stack top to bottom (else left to right).
+        TopToBottom,
+        /// Edge-aware layout: pad the element so children stay inside its rounded/bevelled/scooped/notched corners.
+        InsetForCorners,
+        ClipHorizontal,
+        ClipVertical,
+        ClipFollowCorners,
+        /// `border_edge_color` / `border_edge_style` / `border_width` apply.
+        HasBorderEdges,
+        Count,
+    };
+
     /// One layout element. Padding and gap are in logical UI units.
     struct ForeignUiElement {
         ForeignUiSizing width_kind = ForeignUiSizing::Fit;
@@ -66,7 +81,6 @@ namespace SFT::Engine {
         /// Left, right, top, bottom.
         f32 padding[4] = {0.0f, 0.0f, 0.0f, 0.0f};
         f32 child_gap = 0.0f;
-        bool top_to_bottom = false;
         /// Straight-alpha non-linear sRGB.
         f32 background[4] = {0.0f, 0.0f, 0.0f, 0.0f};
         /// Top-left, top-right, bottom-right, bottom-left.
@@ -78,21 +92,18 @@ namespace SFT::Engine {
         f32 corner_shape[4] = {1.0f, 1.0f, 1.0f, 1.0f};
         /// A `ForeignUiEffectId` from `ForeignUiEffects.hpp`, or 0 for none. The element and everything inside it is drawn through it.
         u64 effect = 0;
-        /// Per-edge border colors and styles (left, right, top, bottom), when `has_border_edges`: straight-alpha sRGB color and a
-        /// style (0 solid, 1 dashed, 2 dotted, 3 double) for each. The widths still come from where the element's border is declared.
-        /// Edge-aware layout: pad the element so children stay inside its rounded/bevelled/scooped/notched corners.
-        bool inset_for_corners = false;
         /// Clipping: `clip_horizontal` / `clip_vertical` clip (and make scrollable) the overflow to the element's rectangle; `clip_follow_corners`
         /// cuts it to the element's own rounded/shaped corners; `clip_path` is a `ForeignUiEffectId` of a clip effect (circle, polygon, ...) to cut it to.
-        bool clip_horizontal = false;
-        bool clip_vertical = false;
-        bool clip_follow_corners = false;
         u64 clip_path = 0;
-        bool has_border_edges = false;
+        /// Per-edge border colors and styles (left, right, top, bottom), when `has_border_edges`: straight-alpha sRGB color and a
+        /// style (0 solid, 1 dashed, 2 dotted, 3 double) for each. The widths still come from where the element's border is declared.
         /// Left, right, top, bottom widths in pixels of the border the edges describe.
         f32 border_width[4] = {};
         f32 border_edge_color[4][4] = {};
         u32 border_edge_style[4] = {};
+
+        /// The element's yes/no options, one bit each (see `ForeignUiElementFlag`).
+        Foundation::EnumFlags<ForeignUiElementFlag> flags;
     };
 
     struct ForeignUiTextStyle {
@@ -105,11 +116,12 @@ namespace SFT::Engine {
         u32 decoration_style = 0;
         /// Pixels; 0 = from the font size.
         f32 decoration_thickness = 0.0f;
-        bool has_decoration_color = false;
         f32 decoration_color[4] = {0.0f, 0.0f, 0.0f, 1.0f};
-        bool shadow_enabled = false;
         f32 shadow_offset[2] = {1.0f, 1.0f};
         f32 shadow_color[4] = {0.0f, 0.0f, 0.0f, 0.5f};
+        // The flags come last so they share one word instead of each padding out to four bytes.
+        bool has_decoration_color = false;
+        bool shadow_enabled = false;
     };
 
     /// The engine text style for a foreign one. Fails for an unknown decoration style.

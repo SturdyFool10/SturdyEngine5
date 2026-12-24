@@ -10,7 +10,7 @@ namespace SFT::Renderer::Graph {
 
     namespace {
 
-        [[nodiscard]] NodeResult error(NodeError::Code code, std::string message) { return std::unexpected(NodeError{code, std::move(message)}); }
+        [[nodiscard]] NodeResult error(NodeError::Code code, UString message) { return std::unexpected(NodeError{code, std::move(message)}); }
 
         /// Geometry and ranges a build refers to, kept alive until the pass has recorded.
         struct BuildStorage {
@@ -58,8 +58,8 @@ namespace SFT::Renderer::Graph {
 
     } // namespace
 
-    std::expected<u64, std::string> blas_size(RHI::RhiDevice &device, u32 vertex_count, u32 triangle_count, u32 vertex_stride, bool indexed) {
-        if (!device.is_enabled(RHI::Feature::AccelerationStructures)) return std::unexpected(std::string("this device has no acceleration structure support"));
+    std::expected<u64, UString> blas_size(RHI::RhiDevice &device, u32 vertex_count, u32 triangle_count, u32 vertex_stride, bool indexed) {
+        if (!device.is_enabled(RHI::Feature::AccelerationStructures)) return std::unexpected(UString{"this device has no acceleration structure support"});
         (void)indexed;
         const RHI::AccelerationStructureGeometryDesc geometry{.type = RHI::AccelerationStructureGeometryType::Triangles,
                                                               .flags = RHI::AccelerationStructureGeometryFlags::Opaque,
@@ -74,8 +74,8 @@ namespace SFT::Renderer::Graph {
         return sizes->acceleration_structure_size;
     }
 
-    std::expected<u64, std::string> tlas_size(RHI::RhiDevice &device, u32 instance_count) {
-        if (!device.is_enabled(RHI::Feature::AccelerationStructures)) return std::unexpected(std::string("this device has no acceleration structure support"));
+    std::expected<u64, UString> tlas_size(RHI::RhiDevice &device, u32 instance_count) {
+        if (!device.is_enabled(RHI::Feature::AccelerationStructures)) return std::unexpected(UString{"this device has no acceleration structure support"});
         const RHI::AccelerationStructureGeometryDesc geometry{.type = RHI::AccelerationStructureGeometryType::Instances, .flags = RHI::AccelerationStructureGeometryFlags::Opaque};
         const RHI::AccelerationStructureBuildRangeInfo range{.primitive_count = instance_count};
         const RHI::AccelerationStructureBuildDesc build{.type = RHI::AccelerationStructureType::TopLevel, .flags = RHI::AccelerationStructureBuildFlags::PreferFastTrace,
@@ -93,9 +93,10 @@ namespace SFT::Renderer::Graph {
             payload.shader_path = c.get_string("shader_path");
             payload.module_name = c.get_string("module_name");
             payload.entry_point = c.get_string("entry_point", "computeMain");
-            if (const std::string source = c.get_string("source"); !source.empty()) payload.source = source;
+            if (const UString source = c.get_string("source"); !source.empty()) payload.source = source;
             payload.label = "ray query " + payload.module_name;
-            return make_compute_kernel_request("rt_ray_query:" + payload.module_name, std::move(payload));
+            const UString logical_name = "rt_ray_query:" + payload.module_name;
+            return make_compute_kernel_request(logical_name, std::move(payload));
         }
 
         PipelineRequest trace_rays_request(const PropertyBag &c) {
@@ -106,9 +107,10 @@ namespace SFT::Renderer::Graph {
             payload.miss = c.get_string("miss", "missMain");
             payload.closest_hit = c.get_string("closest_hit", "closestHitMain");
             payload.max_recursion_depth = static_cast<u32>(std::max<i64>(c.get_int("max_recursion_depth", 1), 1));
-            if (const std::string source = c.get_string("source"); !source.empty()) payload.source = source;
+            if (const UString source = c.get_string("source"); !source.empty()) payload.source = source;
             payload.label = "trace rays " + payload.module_name;
-            return make_ray_tracing_kernel_request("rt_trace_rays:" + payload.module_name, std::move(payload));
+            const UString logical_name = "rt_trace_rays:" + payload.module_name;
+            return make_ray_tracing_kernel_request(logical_name, std::move(payload));
         }
 
         /// Ray-tracing shaders run in their own pipeline stage, which the graph's compute-stage barriers do not cover; fence around the trace.
@@ -159,7 +161,7 @@ namespace SFT::Renderer::Graph {
                 const RenderGraphTextureHandle result = lc.texture(ctx, "result");
                 if (!structure || !token || !result) return error(NodeError::Code::InvalidInput, "rt.trace_rays needs a structure and its output");
                 const u32 width = static_cast<u32>(std::max<i64>(c.get_int("width", 1), 1)), height = static_cast<u32>(std::max<i64>(c.get_int("height", 1), 1));
-                const std::string structure_name = c.get_string("structure_binding", "scene"), output_name = c.get_string("output_binding", "result");
+                const UString structure_name = c.get_string("structure_binding", "scene"), output_name = c.get_string("output_binding", "result");
                 Renderer *renderer = lc.renderer;
                 const RayTracingKernelId kernel_id = *kernel;
                 const UString label = LoweringContext::label(ctx);
@@ -217,7 +219,7 @@ namespace SFT::Renderer::Graph {
                 if (!structure || !token || !result) return error(NodeError::Code::InvalidInput, "rt.ray_query needs a structure and its output");
                 const u32 width = static_cast<u32>(std::max<i64>(c.get_int("width", 1), 1)), height = static_cast<u32>(std::max<i64>(c.get_int("height", 1), 1));
                 const u32 group = static_cast<u32>(std::max<i64>(c.get_int("group_size", 8), 1));
-                const std::string structure_name = c.get_string("structure_binding", "scene"), output_name = c.get_string("output_binding", "result");
+                const UString structure_name = c.get_string("structure_binding", "scene"), output_name = c.get_string("output_binding", "result");
                 Renderer *renderer = lc.renderer;
                 const ComputeKernelId kernel_id = *kernel;
                 const UString label = LoweringContext::label(ctx);

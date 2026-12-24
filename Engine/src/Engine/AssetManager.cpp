@@ -169,7 +169,7 @@ namespace SFT::Engine {
 
         [[nodiscard]] AssetError backend_error(const Core::GraphicsBackendError &failure,
                                                const std::filesystem::path &source = {}) {
-            return error(AssetErrorCode::BackendFailure, failure.message, source);
+            return error(AssetErrorCode::BackendFailure, failure.message.cpp_string(), source);
         }
 
         /// Reads binary file from the associated source.

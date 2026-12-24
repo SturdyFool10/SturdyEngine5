@@ -187,7 +187,7 @@ namespace {
             }
             (*table)[key] = RememberedShaderFailure{.error = error, .failed_at = std::chrono::steady_clock::now(), .suppressed = 0};
         }
-        const string where = source.kind == ShaderSourceKind::File ? source.path : source.module_name;
+        const UString where = source.kind == ShaderSourceKind::File ? UString{source.path} : source.module_name;
         Foundation::log_error(
             "Shader '{}' failed to compile ({}): {}{}{}\n  It will not be recompiled for {}s unless its source changes{}.",
             where, shader_error_code_name(error.code), error.message, error.diagnostics.empty() ? "" : "\n", error.diagnostics,
@@ -215,9 +215,9 @@ ShaderVariantKey::ShaderVariantKey(std::initializer_list<ShaderMacro> defines) {
 ///
 /// @return Returns `*this` so the operation can be chained.
 /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
-ShaderVariantKey &ShaderVariantKey::set(string name, string value) {
+ShaderVariantKey &ShaderVariantKey::set(UString name, UString value) {
             const auto it = std::lower_bound(defines_.begin(), defines_.end(), name,
-                                             [](const ShaderMacro &macro, const string &key) { return macro.name < key; });
+                                             [](const ShaderMacro &macro, const UString &key) { return macro.name < key; });
             if (it != defines_.end() && it->name == name) {
                 it->value = std::move(value);
             } else {
@@ -232,9 +232,9 @@ ShaderVariantKey &ShaderVariantKey::set(string name, string value) {
 ///
 /// @return Returns `*this` so the operation can be chained.
 /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
-ShaderVariantKey &ShaderVariantKey::unset(string_view name) {
+ShaderVariantKey &ShaderVariantKey::unset(const ustr &name) {
             const auto it = std::lower_bound(defines_.begin(), defines_.end(), name,
-                                             [](const ShaderMacro &macro, string_view key) { return macro.name < key; });
+                                             [](const ShaderMacro &macro, const ustr &key) { return macro.name < key; });
             if (it != defines_.end() && it->name == name) {
                 defines_.erase(it);
             }
@@ -247,9 +247,9 @@ ShaderVariantKey &ShaderVariantKey::unset(string_view name) {
 ///
 /// @return Returns the value produced by the operation.
 /// @note This function does not throw exceptions.
-[[nodiscard]] bool ShaderVariantKey::has(string_view name) const noexcept {
+[[nodiscard]] bool ShaderVariantKey::has(const ustr &name) const noexcept {
             const auto it = std::lower_bound(defines_.begin(), defines_.end(), name,
-                                             [](const ShaderMacro &macro, string_view key) { return macro.name < key; });
+                                             [](const ShaderMacro &macro, const ustr &key) { return macro.name < key; });
             return it != defines_.end() && it->name == name;
         }
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <concepts>
 #include <Foundation/Trace.hpp>
 
 #include <stdexcept>
@@ -36,5 +37,6 @@ namespace SFT::CxxApi {
     ///
     /// @param message UTF-8 description of the failure.
     [[noreturn]] inline void fail(const std::string &message) { throw Error{message}; }
+    template <std::same_as<UString> T> [[noreturn]] inline void fail(const T &message) { throw Error{message.cpp_string()}; }
 
 } // namespace SFT::CxxApi

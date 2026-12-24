@@ -28,7 +28,7 @@ proc-macro2 = "1"
 # sturdy-sys/build.rs's `feature_cmake_args`) — cargo feature flags are how a downstream Rust
 # application reaches the engine's build-time configuration, since it never invokes CMake itself.
 [features]
-default = ["prebuilt-deps"]
+default = ["prebuilt-deps", "webgpu"]
 ## Downloads upstream's official static binaries (Dawn, GLFW, libwebp, OpenJPEG) for the platforms that have them instead of compiling those
 ## dependencies from source (STURDY_PREFER_PREBUILT_DEPENDENCIES; see cmake/SturdyPrebuilt.cmake and plans/prebuilt-dependencies.md). Every
 ## download is pinned by SHA-256; anything unavailable (platform, offline without a cache, hash mismatch) falls back to the source build. On by
@@ -37,8 +37,8 @@ prebuilt-deps = []
 ## Builds the engine with its executables exporting symbols (STURDY_EXPORT_SYMBOLS), and publishes `cargo:export_symbols=1` so a dependent's build
 ## script can apply the matching link flag. See `sturdy`'s feature of the same name.
 export-symbols = []
-## Builds the WebGPU (Dawn) RHI backend alongside Vulkan (STURDY_ENABLE_WEBGPU). Roughly doubles
-## engine build time (Dawn vendors Abseil/SPIRV-Tools/Tint).
+## Builds the WebGPU (Dawn) RHI backend over the platform's D3D12 / Vulkan / Metal (STURDY_ENABLE_WEBGPU). On by default; turn it off to drop
+## Dawn, which without `prebuilt-deps` roughly doubles engine build time (Dawn vendors Abseil/SPIRV-Tools/Tint).
 webgpu = []
 ## Builds OpenSSL from source and links it statically (STURDY_BUNDLE_OPENSSL) instead of linking the system's libssl/libcrypto, so the
 ## finished program does not need OpenSSL on the machine it runs on. Costs a few minutes of the first engine build; the TLS library then

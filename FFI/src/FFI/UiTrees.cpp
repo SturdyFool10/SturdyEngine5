@@ -223,12 +223,12 @@ namespace {
         for (int i = 0; i < 4; ++i) {
             node.element.corner_shape[i] = desc.extras.corner_shape[i];
         }
-        node.element.inset_for_corners = desc.extras.inset_for_corners != 0;
-        node.element.clip_horizontal = desc.extras.clip_horizontal != 0;
-        node.element.clip_vertical = desc.extras.clip_vertical != 0;
-        node.element.clip_follow_corners = desc.extras.clip_follow_corners != 0;
+        node.element.flags[E::ForeignUiElementFlag::InsetForCorners] = desc.extras.inset_for_corners != 0;
+        node.element.flags[E::ForeignUiElementFlag::ClipHorizontal] = desc.extras.clip_horizontal != 0;
+        node.element.flags[E::ForeignUiElementFlag::ClipVertical] = desc.extras.clip_vertical != 0;
+        node.element.flags[E::ForeignUiElementFlag::ClipFollowCorners] = desc.extras.clip_follow_corners != 0;
         node.element.clip_path = desc.extras.clip_path.id;
-        node.element.has_border_edges = desc.extras.has_border_edges != 0;
+        node.element.flags[E::ForeignUiElementFlag::HasBorderEdges] = desc.extras.has_border_edges != 0;
         for (int i = 0; i < 4; ++i) {
             for (int c = 0; c < 4; ++c) {
                 node.element.border_edge_color[i][c] = desc.extras.border_edge_color[i * 4 + c];

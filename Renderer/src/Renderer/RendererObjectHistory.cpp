@@ -36,7 +36,7 @@ namespace SFT::Renderer {
         ///
         /// @return Returns the value produced by the operation.
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
-        [[nodiscard]] Core::GraphicsBackendError object_history_error(string message) {
+        [[nodiscard]] Core::GraphicsBackendError object_history_error(UString message) {
             return Core::GraphicsBackendError{Core::GraphicsBackendErrorCode::OperationFailed, std::move(message)};
         }
 
@@ -92,17 +92,10 @@ namespace SFT::Renderer {
         }
         guard->vertex_shader = *shader;
 
-        auto code = guard->vertex_shader.entry_point_code("vertexMainWithHistory", shader_target->slang_target.format);
-        if (!code) {
-            return unexpected(object_history_error("generate object-history vertex bytecode failed: " + code.error().message));
-        }
-        auto module = device->create_shader_module(RHI::ShaderModuleDesc{
-            .language = shader_target->module_language,
-            .code = span<const std::byte>{code->bytes.data(), code->bytes.size()},
-            .label = "object history gbuffer vertex module",
-        });
+        auto module = create_entry_point_module(*device, guard->vertex_shader, *shader_target, "vertexMainWithHistory",
+                                                "object history gbuffer vertex module");
         if (!module) {
-            return unexpected(graphics_error_from_rhi(module.error(), "create object history gbuffer vertex module"));
+            return unexpected(module.error());
         }
         guard->vertex_module = *module;
 

@@ -50,12 +50,12 @@ namespace SFT::Core::Slang {
         /// False skips discovery altogether.
         bool enabled = true;
         /// Module names (file stems, e.g. `ui_quad`) to discover. Empty means every shader.
-        vector<string> allow;
+        vector<UString> allow;
         /// Module names never to discover, whatever `allow` says.
-        vector<string> deny;
+        vector<UString> deny;
 
         /// Whether the module called `module_name` is to be discovered.
-        [[nodiscard]] bool allows(string_view module_name) const noexcept;
+        [[nodiscard]] bool allows(const ustr &module_name) const noexcept;
     };
 
     /// What discovery learned about where shaders come from.

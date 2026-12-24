@@ -51,7 +51,7 @@ namespace SFT::Renderer::Graph {
         explicit RhiResourceAllocator(RHI::RhiDevice &device, bool concurrent_queues = false) : device_(&device), concurrent_(concurrent_queues) {}
         ~RhiResourceAllocator() override;
 
-        [[nodiscard]] std::expected<u64, std::string> allocate(const ResourceDesc &desc) override;
+        [[nodiscard]] std::expected<u64, UString> allocate(const ResourceDesc &desc) override;
         void release(u64 handle) override;
 
         /// Registers a texture the application owns; returns the pool-style handle value (never destroyed by the graph).
@@ -92,7 +92,7 @@ namespace SFT::Renderer::Graph {
         Renderer *renderer = nullptr;
         /// In a frame: makes a graph texture the frame's texture of that name for everything after the graph feature (`scene_color` replaces the
         /// scene color the tone mapper reads). Set by the frame host; empty elsewhere.
-        std::function<bool(const std::string &name, RenderGraphTextureHandle texture)> publish;
+        std::function<bool(const ustr &name, RenderGraphTextureHandle texture)> publish;
 
         LoweringContext(RenderGraph &g, RHI::RhiDevice &d) : graph(g), device(d) {}
 
@@ -105,8 +105,8 @@ namespace SFT::Renderer::Graph {
         void destroy_adopted() noexcept;
 
         /// The graph texture behind a pin (`history_age` 0 is this execution's; N reads the copy from N executions ago).
-        [[nodiscard]] RenderGraphTextureHandle texture(const ExecuteContext &context, std::string_view pin) const;
-        [[nodiscard]] RenderGraphBufferHandle buffer(const ExecuteContext &context, std::string_view pin) const;
+        [[nodiscard]] RenderGraphTextureHandle texture(const ExecuteContext &context, const ustr &pin) const;
+        [[nodiscard]] RenderGraphBufferHandle buffer(const ExecuteContext &context, const ustr &pin) const;
         /// Binds a graph texture/buffer to a resource whose producer creates it while running (`ResourceDesc::late_bound`); nodes after it see it
         /// through their pins like any other. `resource` is `ResolvedPin::resource`.
         void bind_texture(u32 resource, RenderGraphTextureHandle texture);
@@ -114,9 +114,9 @@ namespace SFT::Renderer::Graph {
         /// The acceleration structure behind a pin of type "acceleration_structure". Passes that build or read it declare access to
         /// `buffer(context, pin)` (an ordering token with the same lifetime) so the RenderGraph orders them; the data itself is synchronised with a
         /// global barrier recorded by the pass (see `rt.blas_build`).
-        [[nodiscard]] RHI::AccelerationStructureHandle acceleration_structure(const ExecuteContext &context, std::string_view pin) const;
+        [[nodiscard]] RHI::AccelerationStructureHandle acceleration_structure(const ExecuteContext &context, const ustr &pin) const;
         /// A label for a pass of this node: the node's path, plus `/suffix`. Pass timings are reported under these labels.
-        [[nodiscard]] static UString label(const ExecuteContext &context, std::string_view suffix = {});
+        [[nodiscard]] static UString label(const ExecuteContext &context, const ustr &suffix = {});
 
         struct DeclareOptions {
             RhiResourceAllocator *allocator = nullptr;
@@ -128,7 +128,7 @@ namespace SFT::Renderer::Graph {
             std::function<std::optional<RenderGraphTextureHandle>(const PlannedResource &)> external;
         };
         /// Declares the textures and buffers the given nodes touch into `graph` and records the pin -> handle tables.
-        [[nodiscard]] std::expected<void, std::string> declare(const GraphSnapshot &snapshot, std::span<const u32> nodes, const DeclareOptions &options);
+        [[nodiscard]] std::expected<void, UString> declare(const GraphSnapshot &snapshot, std::span<const u32> nodes, const DeclareOptions &options);
 
       private:
         friend class RenderGraphBackend;
@@ -141,7 +141,7 @@ namespace SFT::Renderer::Graph {
     };
 
     struct PassTiming {
-        std::string label;
+        UString label;
         f64 cpu_ms = 0.0;
         /// GPU time of the pass (timestamps); 0 until the execution finished on the GPU, or when timestamps are off/unsupported.
         f64 gpu_ms = 0.0;
@@ -167,17 +167,17 @@ namespace SFT::Renderer::Graph {
         ~RenderGraphBackend() override;
 
         [[nodiscard]] Capabilities capabilities() const override { return capabilities_; }
-        [[nodiscard]] std::expected<Submission, std::string> submit(SubmitContext &context) override;
-        void on_complete(const Submission &submission, std::function<void(std::expected<void, std::string>)> done) override;
+        [[nodiscard]] std::expected<Submission, UString> submit(SubmitContext &context) override;
+        void on_complete(const Submission &submission, std::function<void(std::expected<void, UString>)> done) override;
         void device_lost() override;
 
         /// Makes an application texture available to nodes whose output pin is declared with `Lifetime::External` under this name.
-        void import_texture(const std::string &name, const GpuTexture &texture);
+        void import_texture(const ustr &name, const GpuTexture &texture);
         /// The same for a buffer (vertex data, a simulation buffer): the graph never destroys it.
-        void import_buffer(const std::string &name, RHI::BufferHandle buffer, u64 size);
+        void import_buffer(const ustr &name, RHI::BufferHandle buffer, u64 size);
         /// The most recent export under `name` (an output pin with `exported = true`), valid until `release_export`.
-        [[nodiscard]] std::optional<GpuTexture> exported_texture(const std::string &name) const;
-        void release_export(const std::string &name);
+        [[nodiscard]] std::optional<GpuTexture> exported_texture(const ustr &name) const;
+        void release_export(const ustr &name);
 
         /// CPU recording time of every pass of the most recently submitted execution, labelled as the nodes labelled them.
         [[nodiscard]] std::vector<PassTiming> last_pass_timings() const;
@@ -199,7 +199,7 @@ namespace SFT::Renderer::Graph {
         RenderTargetPool pool_;
         PersistentResources persistent_;
         /// Exported allocations by name, oldest first; they leave the pool and live until `release_export`.
-        mutable Async::Mutex<std::map<std::string, std::vector<u64>>> exports_;
+        mutable Async::Mutex<std::map<UString, std::vector<u64>>> exports_;
         mutable Async::Mutex<std::vector<PassTiming>> timings_;
         std::atomic<u32> watchers_{0};
         std::atomic<u64> frame_{0};

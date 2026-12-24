@@ -757,6 +757,9 @@ namespace SFT::Foundation {
         /// @note This function does not throw exceptions.
         UString &operator=(UString other) noexcept;
 
+        /// Assigns the text of a `std::string` (exact match, so it is not ambiguous with the `string_view` and `UString` overloads).
+        UString &operator=(const string &text) { return *this = string_view{text}; }
+
         /// Assigns a new value to this `UString`.
         ///
         /// @param text Text consumed by the operation.
@@ -2967,6 +2970,32 @@ namespace SFT::Foundation {
     /// @return Returns the value produced by the operation.
     /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
     [[nodiscard]] UString operator+(const ustr &lhs, const UString &rhs);
+
+    // ---- mixed expressions with literals and std strings ----
+    //
+    // A `const char *` or `std::string` converts implicitly to `string_view`, `ustr` and `UString`, so `"text" + name`, `name == "text"` and
+    // `name + std::string{...}` would match several of the overloads above equally well and fail as ambiguous. These exact-match overloads
+    // pick one, so code can mix `UString` with literals and std strings the way it does with `std::string`.
+
+    // A template, so only an actual `UString` on the left matches; a plain overload would also take a `string_view` (which converts to
+    // `UString`) and clash with `std::string_view == "text"`.
+    template <std::same_as<UString> T>
+    [[nodiscard]] inline bool operator==(const T &lhs, const char *rhs) noexcept {
+        return lhs == ustr{rhs};
+    }
+
+    template <std::same_as<ustr> T>
+    [[nodiscard]] inline bool operator==(const T &lhs, const char *rhs) noexcept {
+        return lhs == ustr{rhs};
+    }
+
+    [[nodiscard]] inline UString operator+(const char *lhs, const ustr &rhs) { return UString{lhs} + rhs; }
+    [[nodiscard]] inline UString operator+(const ustr &lhs, const char *rhs) { return UString{lhs} + std::string_view{rhs}; }
+    [[nodiscard]] inline UString operator+(const char *lhs, const UString &rhs) { return UString{lhs} + rhs; }
+    [[nodiscard]] inline UString operator+(const std::string &lhs, const UString &rhs) { return UString{lhs} + rhs; }
+    [[nodiscard]] inline UString operator+(std::string &&lhs, const UString &rhs) { return UString{lhs} + rhs; }
+    [[nodiscard]] inline UString operator+(UString lhs, const char *rhs) { return std::move(lhs) + std::string_view{rhs}; }
+    [[nodiscard]] inline UString operator+(UString lhs, const std::string &rhs) { return std::move(lhs) + std::string_view{rhs}; }
 
     /// Writes or shifts the left-hand operand using the right-hand value.
     ///

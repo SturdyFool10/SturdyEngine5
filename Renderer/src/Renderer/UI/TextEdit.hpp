@@ -137,28 +137,26 @@ namespace SFT::UI {
     };
 
 
+    /// Members are ordered by alignment (8-byte, 4-byte, 2-byte, then 1-byte) so the struct has no interior padding: 104 bytes, not 120.
     struct RichTextSpan {
         usize scalar_start = 0;
         usize scalar_length = 0;
         Color color{1.0, 1.0, 1.0, 1.0};
-        FontId font_id = 0;
-
-
-        bool use_font_id = false;
-
-
+        /// The color of the underline and strikethrough, when `use_line_color` (else the run's text color).
+        Color line_color{1.0, 1.0, 1.0, 1.0};
         f32 font_size_scale = 1.0f;
-        bool underline = false;
-        bool strikethrough = false;
         /// Raises (positive) or lowers (negative) the run relative to the line's baseline, as a fraction of the widget's font size:
         /// superscript is about +0.35 with `font_size_scale` 0.7, subscript about -0.15.
         f32 baseline_shift = 0.0f;
-        /// How the underline and strikethrough are drawn: solid, dashed, dotted or double; thickness in pixels (0 picks one from the
-        /// font size); and a color, when `use_line_color` (else the run's text color).
-        BorderLineStyle line_style = BorderLineStyle::Solid;
+        /// Underline and strikethrough thickness in pixels (0 picks one from the font size).
         f32 line_thickness = 0.0f;
+        FontId font_id = 0;
+        bool use_font_id = false;
+        bool underline = false;
+        bool strikethrough = false;
+        /// How the underline and strikethrough are drawn: solid, dashed, dotted or double.
+        BorderLineStyle line_style = BorderLineStyle::Solid;
         bool use_line_color = false;
-        Color line_color{1.0, 1.0, 1.0, 1.0};
         /// Takes no room and draws nothing, but the characters stay in the text (and in the caret's reach): a live-preview editor
         /// hides the markup (`**`, `#`) of the blocks the caret is not in.
         bool hidden = false;

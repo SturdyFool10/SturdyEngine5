@@ -87,12 +87,12 @@ int main() {
     // An explicit API nothing supports is an error, not a silent downgrade to another API.
     {
         const DeviceResolution r = resolve_device_request(inv, {.backend = B::Metal}, B::Vulkan);
-        CHECK(!r.ok && r.error.find("Metal") != std::string::npos);
+        CHECK(!r.ok && r.error.cpp_string_view().find("Metal") != std::string::npos);
     }
 
     // A saved adapter is found by stable id or by physical id, and honored exactly.
     {
-        const std::string igpu = adapter_stable_id(inv.gpus[0]);
+        const UString igpu = adapter_stable_id(inv.gpus[0]);
         const DeviceResolution by_stable = resolve_device_request(inv, {.adapter_id = igpu}, B::Vulkan);
         CHECK(by_stable.ok && by_stable.gpu_index == 0 && by_stable.fallback_reason.empty());
         const DeviceResolution by_physical = resolve_device_request(inv, {.adapter_id = std::string{"igpu-uuid"}}, B::Vulkan);
@@ -108,7 +108,7 @@ int main() {
 
     // The saved adapter exists but lacks the requested API: another adapter that has it is a flagged fallback.
     {
-        const std::string igpu = adapter_stable_id(inv.gpus[0]);
+        const UString igpu = adapter_stable_id(inv.gpus[0]);
         const DeviceResolution r = resolve_device_request(inv, {.backend = B::D3D12, .adapter_id = igpu}, B::Vulkan);
         CHECK(r.ok && r.gpu_index == 1 && r.backend == B::D3D12 && !r.fallback_reason.empty());
     }

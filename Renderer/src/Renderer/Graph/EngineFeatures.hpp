@@ -29,14 +29,14 @@ namespace SFT::Renderer::Graph {
 
     /// What one feature reads and produces on the frame's blackboard, by short semantic name (the name without "sturdy.render.").
     struct EngineFeatureContract {
-        std::string name;
-        std::vector<std::string> texture_reads, texture_writes, buffer_reads, buffer_writes;
+        UString name;
+        std::vector<UString> texture_reads, texture_writes, buffer_reads, buffer_writes;
     };
 
     /// The contract of a built-in feature. A feature the table does not know gets a conservative one: it reads the scene colour, depth and the
     /// output and writes the scene colour and the output (so what runs after it sees what it drew).
-    [[nodiscard]] const EngineFeatureContract &engine_feature_contract(std::string_view feature);
-    [[nodiscard]] bool engine_feature_is_known(std::string_view feature);
+    [[nodiscard]] const EngineFeatureContract &engine_feature_contract(const ustr &feature);
+    [[nodiscard]] bool engine_feature_is_known(const ustr &feature);
     /// Every built-in feature the table knows, in default pipeline order.
     [[nodiscard]] const std::vector<EngineFeatureContract> &engine_feature_contracts();
     /// The prefix the blackboard's names carry.
@@ -51,7 +51,7 @@ namespace SFT::Renderer::Graph {
 
     /// Re-routes every consumer of `producer.producer_pin` to `inserted.out_pin` and feeds `inserted.in_pin` from the producer: puts `inserted` between
     /// the producer and everything that read it. Returns how many connections were moved.
-    usize splice_after(GraphDefinition &definition, NodeId producer, std::string_view producer_pin, NodeId inserted, std::string_view in_pin, std::string_view out_pin);
+    usize splice_after(GraphDefinition &definition, NodeId producer, const ustr &producer_pin, NodeId inserted, const ustr &in_pin, const ustr &out_pin);
 
     class EngineFrameGraph {
       public:
@@ -80,20 +80,20 @@ namespace SFT::Renderer::Graph {
         /// Names the UI layers `ui.layer` nodes draw (see UiNodes.hpp); `ui.layer` and `ui.world_panel` are registered here.
         [[nodiscard]] const std::shared_ptr<UiLayerSources> &ui_sources() const noexcept { return ui_sources_; }
         /// The node running a feature (`engine.<name>`) in whichever stage holds it.
-        [[nodiscard]] std::optional<NodeId> node(std::string_view feature) const;
-        [[nodiscard]] const std::shared_ptr<GraphDefinition> &definition_of(std::string_view feature) const;
+        [[nodiscard]] std::optional<NodeId> node(const ustr &feature) const;
+        [[nodiscard]] const std::shared_ptr<GraphDefinition> &definition_of(const ustr &feature) const;
         /// The `engine.frame_inputs` node of a stage.
         [[nodiscard]] std::optional<NodeId> frame_inputs(FrameStage stage) const;
 
         /// Replaces a feature's implementation with your node type: registers `type` as `engine.<feature>` (its `name()` must be that) and
         /// refreshes the node; connections to pins that still exist survive.
-        bool replace_feature(std::string_view feature, std::shared_ptr<const NodeType> type);
+        bool replace_feature(const ustr &feature, std::shared_ptr<const NodeType> type);
         /// Removes a feature's node; what read its outputs is fed by whatever fed it.
-        bool remove_feature(std::string_view feature);
+        bool remove_feature(const ustr &feature);
         /// The same for any node of a stage (yours included): consumers of each output are reconnected to what fed the input of the same semantic.
         bool remove(NodeId node, FrameStage stage);
         /// Adds a node to a stage right after `anchor` in the sequence the engine nodes run in (so it runs between `anchor` and what follows).
-        [[nodiscard]] std::expected<NodeId, GraphError> insert_after(NodeId anchor, FrameStage stage, std::string_view type, std::string name, PropertyBag config = {});
+        [[nodiscard]] std::expected<NodeId, GraphError> insert_after(NodeId anchor, FrameStage stage, const ustr &type, UString name, PropertyBag config = {});
 
         [[nodiscard]] const std::shared_ptr<GraphFrameHost> &host(FrameStage stage) const noexcept { return stage == FrameStage::Scene ? scene_host_ : post_host_; }
         [[nodiscard]] const std::shared_ptr<PipelineService> &pipelines() const noexcept { return kernels_; }
@@ -108,7 +108,7 @@ namespace SFT::Renderer::Graph {
         std::shared_ptr<PipelineService> kernels_;
         std::shared_ptr<GraphFrameHost> scene_host_, post_host_;
         bool installed_ = false;
-        std::set<std::string> removed_;
+        std::set<UString> removed_;
     };
 
 } // namespace SFT::Renderer::Graph

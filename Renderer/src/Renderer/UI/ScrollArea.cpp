@@ -20,6 +20,19 @@ namespace SFT::UI {
         return UString{id.cpp_string() + suffix};
     }
 
+    bool scroll_area_scrollbar_engaged(Context &ctx, const UString &id, const ScrollAreaState &state) {
+        if (state.dragging()) {
+            return true;
+        }
+        for (const ScrollAreaVisualPart part : {ScrollAreaVisualPart::VerticalTrack, ScrollAreaVisualPart::VerticalThumb,
+                                                ScrollAreaVisualPart::HorizontalTrack, ScrollAreaVisualPart::HorizontalThumb}) {
+            if (ctx.hovered(scroll_area_part_id(id, part))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /// Performs the vertical operation for `UI` using the supplied arguments.
     ///
     /// @param state `state` value used by the operation.

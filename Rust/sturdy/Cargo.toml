@@ -48,7 +48,7 @@ raw-window-handle = { version = "0.6", optional = true }
 # Passthrough: an application picks its engine build configuration here instead of ever touching
 # sturdy-sys or CMake directly. See sturdy-sys/Cargo.toml for what each one maps to.
 [features]
-default = ["export-symbols", "prebuilt-deps"]
+default = ["export-symbols", "prebuilt-deps", "webgpu"]
 ## Downloads upstream's official static binaries (Dawn, GLFW, libwebp, OpenJPEG) instead of compiling those dependencies from source, where they
 ## exist for the platform; each is SHA-256 pinned and falls back to source on any problem. See `sturdy-sys`'s feature of the same name. Turn off
 ## (`default-features = false`) for a fully from-source engine build.

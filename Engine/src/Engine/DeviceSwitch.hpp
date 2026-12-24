@@ -37,7 +37,7 @@ namespace SFT::Engine {
         /// A saved adapter: either `AdapterDescription::stable_id` (survives driver updates and backend changes)
         /// or the backend-specific `physical_device_id`. When it no longer exists the request falls back to
         /// `preference` and the result is `SwitchedWithFallback` rather than a failure.
-        optional<string> adapter_id = std::nullopt;
+        optional<UString> adapter_id = std::nullopt;
         DevicePreference preference = DevicePreference::Default;
         /// Rebuild the device even when the request resolves to the one already running (a manual "reset graphics",
         /// or after a driver update the app wants picked up).
@@ -70,8 +70,8 @@ namespace SFT::Engine {
     /// One graphics API an adapter can be driven through.
     struct BackendOffer {
         RHI::BackendType backend = RHI::BackendType::Vulkan;
-        string driver_version;
-        string api_version;
+        UString driver_version;
+        UString api_version;
         AdapterPresentability presentable = AdapterPresentability::Unknown;
         /// This offer is the device the engine is running on right now.
         bool active = false;
@@ -80,11 +80,11 @@ namespace SFT::Engine {
     /// One physical GPU, as a settings screen lists it. Built from the startup inventory; creates no device.
     struct AdapterDescription {
         /// Hash of vendor id, device id and name: stable across backends, driver updates and reboots. Persist this.
-        string stable_id;
+        UString stable_id;
         /// The engine's own per-GPU identifier (device UUID / LUID); not stable across every driver change.
-        string physical_device_id;
-        string name;
-        string vendor;
+        UString physical_device_id;
+        UString name;
+        UString vendor;
         u32 vendor_id = 0;
         u32 device_id = 0;
         RHI::DeviceType device_type = RHI::DeviceType::Other;
@@ -94,11 +94,11 @@ namespace SFT::Engine {
     struct DeviceSwitchResult {
         DeviceSwitchOutcome outcome = DeviceSwitchOutcome::Failed;
         /// Empty for an exact `Switched`; otherwise why the request was relaxed or refused.
-        string reason;
+        UString reason;
         /// The backend and adapter running after the call (the previous ones on `Failed`).
         RHI::BackendType backend = RHI::BackendType::Vulkan;
-        string adapter_name;
-        string adapter_stable_id;
+        UString adapter_name;
+        UString adapter_stable_id;
         /// `Engine::device_generation()` after the call. Changes exactly when GPU handles the caller created itself
         /// (raw RHI buffers, pipelines, ...) stopped being valid; engine-managed handles are re-created in place.
         u64 generation = 0;
@@ -122,8 +122,8 @@ namespace SFT::Engine {
         DeviceChangeKind kind = DeviceChangeKind::Switched;
         u64 generation = 0;
         RHI::BackendType backend = RHI::BackendType::Vulkan;
-        string adapter_name;
-        string message;
+        UString adapter_name;
+        UString message;
     };
 
     /// Result of picking a GPU and API from an inventory; pure, so it is testable without any GPU.
@@ -133,13 +133,13 @@ namespace SFT::Engine {
         usize gpu_index = 0;
         RHI::BackendType backend = RHI::BackendType::Vulkan;
         /// Non-empty when the exact request could not be honored and a fallback was chosen.
-        string fallback_reason;
+        UString fallback_reason;
         /// Non-empty when `!ok`.
-        string error;
+        UString error;
     };
 
     /// The stable identity of `gpu`: FNV-1a over vendor id, device id and name, as 16 hex digits.
-    [[nodiscard]] string adapter_stable_id(const RHI::PhysicalGpu &gpu);
+    [[nodiscard]] UString adapter_stable_id(const RHI::PhysicalGpu &gpu);
 
     /// Lists `inventory` for a settings screen. `active_backend`/`active_physical_device_id` mark the running
     /// device (`active_physical_device_id` empty = none), which is the one adapter known to present. WebGPU has no

@@ -106,7 +106,7 @@ int main() {
         g.reset();
         g.offered_extensions = {"XR_EXT_hand_tracking"};
         auto missing = Instance::create(&f_GetInstanceProcAddr, default_desc());
-        check(!missing && missing.error().kind == ErrorKind::Unsupported && missing.error().message.find("XR_FAKE_graphics") != std::string::npos,
+        check(!missing && missing.error().kind == ErrorKind::Unsupported && missing.error().message.cpp_string_view().find("XR_FAKE_graphics") != std::string::npos,
               "a missing required extension is Unsupported and names the extension");
         check(g.count("xrCreateInstance") == 0, "the runtime is not asked to create an instance it cannot satisfy");
     }
@@ -145,7 +145,7 @@ int main() {
         auto none = instance->get_head_mounted_system();
         check(!none && none.error().kind == ErrorKind::Unsupported && none.error().result == XR_ERROR_FORM_FACTOR_UNAVAILABLE,
               "no headset connected is Unsupported with the runtime's result");
-        check(none.error().message.find("FAKE_RESULT") != std::string::npos, "the failure message carries the runtime's own text (xrResultToString)");
+        check(none.error().message.cpp_string_view().find("FAKE_RESULT") != std::string::npos, "the failure message carries the runtime's own text (xrResultToString)");
     }
 
     // ---- session creation: the binding is chained through; runtime refusals are errors ----
@@ -165,7 +165,7 @@ int main() {
         auto session = Session::create(*instance, *hmd, *views, backend, nullptr);
         check(!session && session.error().kind == ErrorKind::Runtime && session.error().result == XR_ERROR_GRAPHICS_DEVICE_INVALID,
               "a refused device is a Runtime error carrying the XrResult");
-        check(session.error().message.find("xrCreateSession") != std::string::npos, "the error says which call failed");
+        check(session.error().message.cpp_string_view().find("xrCreateSession") != std::string::npos, "the error says which call failed");
     }
 
     // ---- the state machine: begin on READY, end on STOPPING ----
@@ -344,7 +344,7 @@ int main() {
         SwapchainDesc bad = desc;
         bad.width = 0;
         auto refused = rig.session.create_swapchain(bad);
-        check(!refused && refused.error().message.find("xrCreateSwapchain") != std::string::npos, "a refused swapchain reports the failing call");
+        check(!refused && refused.error().message.cpp_string_view().find("xrCreateSwapchain") != std::string::npos, "a refused swapchain reports the failing call");
 
         auto space = rig.session.create_reference_space(ReferenceSpace::Local);
         auto stage = rig.session.create_reference_space(ReferenceSpace::Stage);

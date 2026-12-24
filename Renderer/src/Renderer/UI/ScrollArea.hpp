@@ -65,6 +65,11 @@ namespace SFT::UI {
     /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
     [[nodiscard]] UString scroll_area_part_id(const UString &id, ScrollAreaVisualPart part);
 
+    /// Whether the pointer is on one of `id`'s scrollbars (a track or a thumb), or a thumb of it is being dragged. Content that reacts to
+    /// presses inside the area (a text box selecting text, say) uses this to leave presses that belong to the scrollbar alone.
+    class ScrollAreaState;
+    [[nodiscard]] bool scroll_area_scrollbar_engaged(Context &ctx, const UString &id, const ScrollAreaState &state);
+
     struct ScrollAreaPartContext {
         ScrollAreaVisualPart part = ScrollAreaVisualPart::Viewport;
         PartVisualState visual{};

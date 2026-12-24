@@ -114,7 +114,7 @@ namespace SFT::Core::Slang {
         ///
         /// @return Returns the value alternative on success; the error alternative describes why the operation failed.
         /// @note Normal failures are returned through the type-specific error/status state; invalid input/state and underlying backend or resource failures are reported there when detected.
-        [[nodiscard]] ShaderExpected<ShaderBytecode> entry_point_code(string_view entry_point_name, usize target_index = 0) const;
+        [[nodiscard]] ShaderExpected<ShaderBytecode> entry_point_code(const ustr &entry_point_name, usize target_index = 0) const;
 
 
         /// Retrieves or produces the entry point code selected by the supplied arguments.
@@ -124,7 +124,7 @@ namespace SFT::Core::Slang {
         ///
         /// @return Returns the value alternative on success; the error alternative describes why the operation failed.
         /// @note Normal failures are returned through the type-specific error/status state; invalid input/state and underlying backend or resource failures are reported there when detected.
-        [[nodiscard]] ShaderExpected<ShaderBytecode> entry_point_code(string_view entry_point_name, ShaderTargetFormat target) const;
+        [[nodiscard]] ShaderExpected<ShaderBytecode> entry_point_code(const ustr &entry_point_name, ShaderTargetFormat target) const;
 
 
         /// Releases compiler state using the supplied arguments and current state.
@@ -230,7 +230,7 @@ namespace SFT::Core::Slang {
         /// @return Returns the newly constructed or converted value.
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
         [[nodiscard]] Shader from_cached_bytecode(
-            string module_name,
+            UString module_name,
             vector<ShaderTarget> targets,
             ShaderReflection reflection,
             vector<ShaderBytecode> bytecode) const;
@@ -268,9 +268,9 @@ namespace SFT::Core::Slang {
         bool available = false;
         DxilIssue issue = DxilIssue::None;
         /// One accurate sentence: what is wrong (or degraded) and why, naming files and error codes where there are any.
-        std::string message;
+        UString message;
         /// Further specifics, one per entry: the compiler's own diagnostics, each DXC setup problem.
-        std::vector<std::string> details;
+        vector<UString> details;
         /// The highest Shader Model the DXC in use compiles to signed DXIL, encoded like `D3D_SHADER_MODEL` (0x6A is 6.10), found by compiling a
         /// trivial shader at 6.10, 6.9, 6.8 and 6.7 and falling back to 0x66 (6.6, which every DXC the engine has shipped does); 0 when no DXIL
         /// can be generated at all. The renderer compiles for the lower of this and what the driver reports.

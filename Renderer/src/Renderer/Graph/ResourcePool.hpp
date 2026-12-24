@@ -15,14 +15,14 @@ namespace SFT::Renderer::Graph {
     struct PoolError {
         enum class Code : u8 { OverBudget, AllocationFailed, UnknownLease, InvalidDescription };
         Code code = Code::AllocationFailed;
-        std::string message;
+        UString message;
     };
 
     /// Creates and destroys the actual GPU objects. `handle` is whatever the backend uses to name one (an RHI texture/buffer handle value).
     class ResourceAllocator {
       public:
         virtual ~ResourceAllocator() = default;
-        [[nodiscard]] virtual std::expected<u64, std::string> allocate(const ResourceDesc &desc) = 0;
+        [[nodiscard]] virtual std::expected<u64, UString> allocate(const ResourceDesc &desc) = 0;
         virtual void release(u64 handle) = 0;
         /// Resizes `handle` to `to` without reallocating when the backend can (e.g. the new extent fits). Returns whether it did.
         [[nodiscard]] virtual bool resize_in_place(u64 handle, const ResourceDesc &to) {
@@ -34,7 +34,7 @@ namespace SFT::Renderer::Graph {
 
     struct AcquireOptions {
         /// A named pool with its own budget and statistics; empty is the default pool.
-        std::string pool;
+        UString pool;
         /// The resource is destroyed when released instead of being kept for reuse.
         bool never_recycle = false;
         /// A released allocation stays available for reuse at least this many frames before it may be freed (smooths resolution jitter).
@@ -73,10 +73,10 @@ namespace SFT::Renderer::Graph {
         /// Frees every unused pooled allocation now (memory pressure, level change).
         usize trim();
         /// Limits the bytes (in use + pooled) of a pool; acquiring beyond it first frees pooled allocations, then fails with OverBudget. 0 removes the limit.
-        void set_budget(const std::string &pool, u64 bytes);
+        void set_budget(const ustr &pool, u64 bytes);
 
         [[nodiscard]] PoolStats stats() const;
-        [[nodiscard]] PoolStats stats(const std::string &pool) const;
+        [[nodiscard]] PoolStats stats(const ustr &pool) const;
 
       private:
         struct Entry {
@@ -84,7 +84,7 @@ namespace SFT::Renderer::Graph {
             u64 handle = 0;
             ResourceDesc desc;
             u64 bytes = 0;
-            std::string pool;
+            UString pool;
             bool never_recycle = false;
             u32 keep_frames = 0;
             u64 last_used = 0;
@@ -92,15 +92,15 @@ namespace SFT::Renderer::Graph {
         };
         struct State {
             std::unordered_map<u64, Entry> entries;
-            std::unordered_map<std::string, u64> budgets;
+            std::unordered_map<UString, u64> budgets;
             u64 next_id = 1;
             u64 frame = 0;
             PoolStats totals;
-            std::unordered_map<std::string, PoolStats> per_pool;
+            std::unordered_map<UString, PoolStats> per_pool;
         };
 
         static void account(State &s, const Entry &e, bool adding, bool in_use);
-        usize free_unused_locked(State &s, const std::string *pool, u64 bytes_wanted);
+        usize free_unused_locked(State &s, const UString *pool, u64 bytes_wanted);
         [[nodiscard]] std::expected<Lease, PoolError> acquire_locked(State &s, const ResourceDesc &desc, const AcquireOptions &options);
 
         std::shared_ptr<ResourceAllocator> allocator_;
@@ -119,7 +119,7 @@ namespace SFT::Renderer::Graph {
         /// The leases this execution took that must go back to the pool when its GPU work completes.
         std::vector<RenderTargetPool::Lease> transient_leases;
         /// Exported resources by name: ownership passes to the application (the pool no longer tracks them).
-        std::map<std::string, RenderTargetPool::Lease> exported;
+        std::map<UString, RenderTargetPool::Lease> exported;
 
         [[nodiscard]] u64 handle(u32 resource, u32 history_age = 0) const noexcept {
             if (resource >= bindings.size()) return 0;
@@ -133,8 +133,8 @@ namespace SFT::Renderer::Graph {
     class PersistentResources {
       public:
         /// Declares an application-owned resource under the name an `External`-lifetime output pin uses; the graph never frees it.
-        void import_resource(std::string name, u64 handle);
-        void forget_import(const std::string &name);
+        void import_resource(UString name, u64 handle);
+        void forget_import(const ustr &name);
         /// Frees persistent resources that no recent snapshot used (a node was removed).
         usize release_unused(RenderTargetPool &pool);
 
@@ -146,8 +146,8 @@ namespace SFT::Renderer::Graph {
             u32 head = 0;
             bool touched = false;
         };
-        std::map<std::string, Persistent> persistent_;
-        std::map<std::string, u64> imports_;
+        std::map<UString, Persistent> persistent_;
+        std::map<UString, u64> imports_;
     };
 
     class ResourceBinder {

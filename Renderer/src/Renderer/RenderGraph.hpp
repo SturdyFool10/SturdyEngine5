@@ -1050,6 +1050,23 @@ namespace SFT::Renderer {
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
         [[nodiscard]] vector<u32> compute_levels_from_usage(const vector<PassUsage> &usage_by_position) const;
 
+        // The steps `compile` runs, in order (defined in RenderGraph.cpp).
+        using CompileFailure = std::optional<RenderGraphCompileError>;
+        /// Every texture and buffer the outputs and passes name was created or imported by this graph.
+        [[nodiscard]] CompileFailure check_handles_exist(const vector<PassUsage> &usage) const;
+        /// One declared buffer access has a valid range, stages, and read/write flags.
+        [[nodiscard]] CompileFailure check_buffer_access(const RenderGraphBufferAccessDesc &access) const;
+        /// Every buffer access the render and compute passes declare is valid.
+        [[nodiscard]] CompileFailure check_buffer_accesses() const;
+        /// Every exact-copy pass is between compatible, distinct textures.
+        [[nodiscard]] CompileFailure check_copies() const;
+        /// For each pass, the earlier passes it must run after (last writers of what it reads or overwrites).
+        [[nodiscard]] expected<vector<vector<u32>>, RenderGraphCompileError> find_dependencies(const vector<PassUsage> &usage) const;
+        /// The passes that write a graph output or are always live, and everything they depend on.
+        [[nodiscard]] vector<bool> find_live_passes(const vector<PassUsage> &usage, const vector<vector<u32>> &depends_on) const;
+        /// The live passes in dependency order (lowest declared index first), with their levels.
+        [[nodiscard]] CompiledPlan order_live_passes(vector<PassUsage> usage, const vector<vector<u32>> &depends_on, const vector<bool> &live) const;
+
         vector<TextureRecord> textures_;
         u32 view_count_ = 1;
         vector<PhysicalSlot> physical_slots_;

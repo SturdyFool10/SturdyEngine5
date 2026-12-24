@@ -37,7 +37,7 @@ namespace SFT::Renderer {
         ///
         /// @return Returns the value produced by the operation.
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
-        [[nodiscard]] Core::GraphicsBackendError restir_gi_error(string message) {
+        [[nodiscard]] Core::GraphicsBackendError restir_gi_error(UString message) {
             return Core::GraphicsBackendError{Core::GraphicsBackendErrorCode::OperationFailed, std::move(message)};
         }
 
@@ -138,23 +138,14 @@ namespace SFT::Renderer {
                 if (!shader) {
                     cleanup();
                     return unexpected(restir_gi_error(
-                        string("compile ") + spec.label + " failed: " + shader.error().message + "\n" + shader.error().diagnostics));
+                        UString{"compile "} + spec.label + " failed: " + shader.error().message + "\n" + shader.error().diagnostics));
                 }
                 variant.shader = *shader;
 
-                auto code = variant.shader.entry_point_code(spec.entry_point, shader_target->slang_target.format);
-                if (!code) {
-                    cleanup();
-                    return unexpected(restir_gi_error(string("generate ") + spec.label + " bytecode failed: " + code.error().message));
-                }
-                auto module = device->create_shader_module(RHI::ShaderModuleDesc{
-                    .language = shader_target->module_language,
-                    .code = span<const std::byte>{code->bytes.data(), code->bytes.size()},
-                    .label = spec.label,
-                });
+                auto module = create_entry_point_module(*device, variant.shader, *shader_target, spec.entry_point, spec.label);
                 if (!module) {
                     cleanup();
-                    return unexpected(graphics_error_from_rhi(module.error(), (string("create ") + spec.label + " module").c_str()));
+                    return unexpected(module.error());
                 }
                 variant.module = *module;
 

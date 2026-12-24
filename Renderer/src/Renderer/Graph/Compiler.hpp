@@ -18,13 +18,13 @@ namespace SFT::Renderer::Graph {
         bool transfer_queue = false;
         bool timeline_semaphores = true;
         /// Named features ("ray_tracing", "mesh_shaders", "bindless", "variable_rate_shading", ...). Open set: new capabilities need no core change.
-        std::set<std::string, std::less<>> features;
+        std::set<UString> features;
 
-        [[nodiscard]] bool supports(std::string_view feature) const { return features.contains(feature); }
+        [[nodiscard]] bool supports(const ustr &feature) const { return features.contains(UString{feature}); }
         [[nodiscard]] u64 hash() const noexcept {
             u64 h = hash_combine(async_compute ? 1u : 0u, transfer_queue ? 2u : 0u);
             h = hash_combine(h, timeline_semaphores ? 3u : 0u);
-            for (const std::string &f : features) h = hash_combine(h, hash_string(f));
+            for (const UString &f : features) h = hash_combine(h, hash_string(f.cpp_string_view()));
             return h;
         }
     };
@@ -32,7 +32,7 @@ namespace SFT::Renderer::Graph {
     struct CompileOptions {
         Capabilities capabilities;
         /// Values for `TextureResource::size_source` (window size, render resolution, shadow resolution, ...).
-        std::map<std::string, RHI::Extent3D> sizes;
+        std::map<UString, RHI::Extent3D> sizes;
         /// When not empty, only these nodes (and what they need) are compiled as roots: execute one part of the graph.
         std::vector<NodeId> only_roots;
         bool alias_resources = true;
@@ -49,7 +49,7 @@ namespace SFT::Renderer::Graph {
     };
 
     struct PlannedBinding {
-        std::string pin;
+        UString pin;
         PinDirection direction = PinDirection::Input;
         bool connected = false;
         u32 resource = ~0u;
@@ -64,8 +64,8 @@ namespace SFT::Renderer::Graph {
         /// The node in the definition; empty for nodes inlined from a subgraph.
         NodeId source{};
         /// "name" or "subgraph/inner" for inlined nodes.
-        std::string path;
-        std::string type;
+        UString path;
+        UString type;
         std::shared_ptr<const NodeType> node_type;
         std::shared_ptr<const PropertyBag> config;
         NodeDecl decl;
@@ -86,7 +86,7 @@ namespace SFT::Renderer::Graph {
 
     struct PlannedResource {
         u32 index = 0;
-        std::string name;
+        UString name;
         ResourceDesc desc;
         /// The node that produces it (first version); ~0u for none.
         u32 producer = ~0u;
@@ -173,15 +173,15 @@ namespace SFT::Renderer::Graph {
         [[nodiscard]] const CompileStats &stats() const noexcept { return stats_; }
         [[nodiscard]] u64 plan_hash() const noexcept { return plan_hash_; }
         [[nodiscard]] u64 definition_revision() const noexcept { return definition_revision_; }
-        [[nodiscard]] const PlannedNode *find(std::string_view path) const noexcept;
+        [[nodiscard]] const PlannedNode *find(const ustr &path) const noexcept;
         /// Definition nodes that were one-shot and are part of this plan (the scheduler removes them after submitting).
         [[nodiscard]] std::vector<NodeId> one_shot_sources() const;
         /// The dependency edges as (producer, consumer) node-index pairs, for tools.
         [[nodiscard]] std::vector<std::pair<u32, u32>> dependency_edges() const;
         /// A readable multi-line dump of the plan (order, levels, queues, resources, aliases, syncs, diagnostics).
-        [[nodiscard]] std::string describe() const;
+        [[nodiscard]] UString describe() const;
         /// Graphviz of the scheduled graph.
-        [[nodiscard]] std::string to_dot() const;
+        [[nodiscard]] UString to_dot() const;
 
       private:
         friend class GraphCompiler;
@@ -203,7 +203,7 @@ namespace SFT::Renderer::Graph {
         u64 plan_hash_ = 0;
         u64 input_hash_ = 0;
         u64 definition_revision_ = 0;
-        std::unordered_map<std::string, CachedAnalysis> cache_;
+        std::unordered_map<UString, CachedAnalysis> cache_;
     };
 
     class GraphCompiler {
@@ -212,6 +212,10 @@ namespace SFT::Renderer::Graph {
         /// them) are left out of the plan. Pass the previous snapshot to compile incrementally.
         [[nodiscard]] static std::shared_ptr<const GraphSnapshot> compile(const GraphDefinition &definition, const CompileOptions &options = {},
                                                                           const std::shared_ptr<const GraphSnapshot> &previous = nullptr);
+
+      private:
+        /// One compilation; defined in Compiler.cpp, where each pipeline phase is a method.
+        class Session;
     };
 
 } // namespace SFT::Renderer::Graph

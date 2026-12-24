@@ -38,7 +38,7 @@ namespace SFT::Renderer {
         ///
         /// @return Returns the value produced by the operation.
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
-        [[nodiscard]] Core::GraphicsBackendError instance_cull_error(string message) {
+        [[nodiscard]] Core::GraphicsBackendError instance_cull_error(UString message) {
             return Core::GraphicsBackendError{Core::GraphicsBackendErrorCode::OperationFailed, std::move(message)};
         }
 
@@ -141,17 +141,9 @@ namespace SFT::Renderer {
             }
             guard->cull_shader = *shader;
 
-            auto code = guard->cull_shader.entry_point_code("cullMain", shader_target->slang_target.format);
-            if (!code) {
-                return unexpected(instance_cull_error("generate instance-cull bytecode failed: " + code.error().message));
-            }
-            auto module = device->create_shader_module(RHI::ShaderModuleDesc{
-                .language = shader_target->module_language,
-                .code = span<const std::byte>{code->bytes.data(), code->bytes.size()},
-                .label = "instance cull compute module",
-            });
+            auto module = create_entry_point_module(*device, guard->cull_shader, *shader_target, "cullMain", "instance cull compute module");
             if (!module) {
-                return unexpected(graphics_error_from_rhi(module.error(), "create instance cull compute module"));
+                return unexpected(module.error());
             }
             guard->cull_module = *module;
 
@@ -213,17 +205,10 @@ namespace SFT::Renderer {
             }
             guard->instanced_vertex_shader = *shader;
 
-            auto code = guard->instanced_vertex_shader.entry_point_code("vertexMainInstanced", shader_target->slang_target.format);
-            if (!code) {
-                return unexpected(instance_cull_error("generate instanced vertex bytecode failed: " + code.error().message));
-            }
-            auto module = device->create_shader_module(RHI::ShaderModuleDesc{
-                .language = shader_target->module_language,
-                .code = span<const std::byte>{code->bytes.data(), code->bytes.size()},
-                .label = "instanced gbuffer vertex module",
-            });
+            auto module = create_entry_point_module(*device, guard->instanced_vertex_shader, *shader_target, "vertexMainInstanced",
+                                                    "instanced gbuffer vertex module");
             if (!module) {
-                return unexpected(graphics_error_from_rhi(module.error(), "create instanced gbuffer vertex module"));
+                return unexpected(module.error());
             }
             guard->instanced_vertex_module = *module;
 

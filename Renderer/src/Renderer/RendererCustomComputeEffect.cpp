@@ -31,7 +31,7 @@ namespace SFT::Renderer {
         ///
         /// @return Returns the value produced by the operation.
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
-        [[nodiscard]] Core::GraphicsBackendError custom_compute_error(string message) {
+        [[nodiscard]] Core::GraphicsBackendError custom_compute_error(UString message) {
             return Core::GraphicsBackendError{Core::GraphicsBackendErrorCode::OperationFailed, std::move(message)};
         }
     } // namespace
@@ -100,26 +100,17 @@ namespace SFT::Renderer {
         }
         resource.shader = *shader;
 
-        auto code = resource.shader.entry_point_code(effect.compute_entry_point, shader_target->slang_target.format);
-        if (!code) {
-            return unexpected(custom_compute_error(
-                "generate custom compute effect bytecode failed: " + code.error().message));
-        }
-        auto module = device->create_shader_module(RHI::ShaderModuleDesc{
-            .language = shader_target->module_language,
-            .code = span<const std::byte>{code->bytes.data(), code->bytes.size()},
-            .label = "custom compute effect module",
-        });
+        auto module = create_entry_point_module(*device, resource.shader, *shader_target, effect.compute_entry_point, "custom compute effect module");
         if (!module) {
-            return unexpected(graphics_error_from_rhi(module.error(), "create custom compute effect shader module"));
+            return unexpected(module.error());
         }
         resource.module = *module;
 
         const slang::ShaderReflection &reflection = resource.shader.reflection();
         bool has_supported_entry_point = false;
         for (const slang::ShaderEntryPointReflection &entry : reflection.entry_points) {
-            const bool name_matches = entry.name == effect.compute_entry_point ||
-                                      entry.name_override == effect.compute_entry_point;
+            const bool name_matches = entry.name == ustr{effect.compute_entry_point} ||
+                                      entry.name_override == ustr{effect.compute_entry_point};
             if (name_matches && entry.stage == slang::ShaderStage::Compute) {
                 has_supported_entry_point = entry.compute_thread_group_size == array<u32, 3>{8u, 8u, 1u};
                 break;

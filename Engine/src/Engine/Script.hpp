@@ -23,6 +23,8 @@
 
 #include <Ecs/Entity.hpp>
 
+#include <filesystem>
+
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -47,15 +49,15 @@ namespace SFT::Engine {
     /// Where a script comes from.
     struct ScriptSource {
         /// Unique; the script is a module of this name, so `after` lists and the module requests use it.
-        std::string name;
+        UString name;
         /// The language adapter to use ("lua", "js", ...). Empty: chosen from `path`'s extension.
-        std::string language;
+        UString language;
         /// A file the adapter may read (and the extension used to pick a language).
-        std::string path;
+        std::filesystem::path path;
         /// The source text or bytecode. Empty: the adapter loads `path`.
         ScriptBytes code;
         /// Adapter-specific settings (a module root, strict mode, a sandbox profile ...).
-        std::vector<std::pair<std::string, std::string>> options;
+        std::vector<std::pair<UString, UString>> options;
     };
 
     /// One engine update as a script sees it.
@@ -68,8 +70,8 @@ namespace SFT::Engine {
     /// A message between scripts (or from the host application).
     struct ScriptMessage {
         /// The sending script; empty when the host application sent it.
-        std::string from;
-        std::string topic;
+        UString from;
+        UString topic;
         ScriptBytes payload;
     };
 
@@ -166,18 +168,18 @@ namespace SFT::Engine {
 
     /// One parameter of a described function or signal. `type` is one of: any, nil, bool, int, float, number (int or float), string, bytes, array, map.
     struct ScriptParam {
-        std::string name;
-        std::string type = "any";
-        std::string doc;
+        UString name;
+        UString type = "any";
+        UString doc;
     };
 
     /// What a host function takes and returns, or what a signal carries, as data: so an editor, a script or another language can list and check it. Arguments
     /// and payloads are `Foundation::Value` maps keyed by parameter name (see `Engine/ScriptPayload.hpp`, which validates against it).
     struct ScriptSignature {
-        std::string doc;
+        UString doc;
         std::vector<ScriptParam> params;
         /// What the function returns (same vocabulary as `ScriptParam::type`); unused for a signal.
-        std::string returns = "any";
+        UString returns = "any";
     };
 
     /// Process-wide registries: language adapters and host functions. Registered before the engine exists (the usual case: the application sets
@@ -223,9 +225,9 @@ namespace SFT::Engine {
 
     /// What `ScriptHost::scripts` reports.
     struct ScriptInfo {
-        std::string name;
-        std::string language;
-        std::string path;
+        UString name;
+        UString language;
+        std::filesystem::path path;
         /// 1 for the first version loaded under this name, +1 for each reload.
         std::uint64_t generation = 0;
         /// False once a callback threw: the script stays loaded but is no longer ticked; reload it.

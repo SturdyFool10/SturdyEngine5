@@ -153,7 +153,7 @@ touching `sturdy-sys` — via features that forward to the engine's own `STURDY_
 
 | feature | maps to | effect |
 |---|---|---|
-| `webgpu` | `STURDY_ENABLE_WEBGPU` | Builds the WebGPU (Dawn) RHI backend alongside Vulkan. Roughly doubles build time. |
+| `webgpu` (default) | `STURDY_ENABLE_WEBGPU` | Builds the WebGPU (Dawn) RHI backend over the platform's D3D12 / Vulkan / Metal. Disable to drop Dawn from the build. |
 | `glfw` | `STURDY_BUILD_GLFW_WINDOW_PROVIDER` | Builds the optional GLFW window provider alongside SDL3. |
 | `tracy` | `STURDY_ENABLE_TRACY` | Compiles Tracy profiler instrumentation in. **Currently broken** on this toolchain — see Known limits. |
 | `debug-sections` | `STURDY_ENABLE_STATIC_DEAD_STRIPPING=OFF` | Keeps debug-friendly sections instead of dead-strippable ones. |

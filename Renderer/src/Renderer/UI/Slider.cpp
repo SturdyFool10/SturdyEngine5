@@ -95,485 +95,425 @@ namespace SFT::UI {
     ///
     /// @return Returns the successful result/status when the operation completes; the type-specific error state describes a failure.
     /// @note Normal failures are returned through the type-specific error/status state; invalid input/state and underlying backend or resource failures are reported there when detected.
-    SliderResult slider(Context &ctx, const ElementDecl &decl, const SliderConfig &config, const SliderStyle &style, SliderState &state, f64 value, const SliderInput &input, bool enabled, const SliderComposition &composition) {
-        const Detail::SliderRange range = Detail::slider_range(config);
-        SliderResult result{.value = Detail::sanitize_slider_value(value, range)};
-        result.adjusted = !std::isfinite(value) || !Detail::slider_values_equal(result.value, value, range);
+    namespace {
 
-        const UString thumb_id = slider_part_id(decl.id.as_ustr(), SliderVisualPart::Thumb);
-        const bool root_visible = composition.root.visible;
-        const bool slider_enabled = enabled && root_visible && composition.root.enabled;
-        const bool track_enabled = slider_enabled && composition.track.visible && composition.track.enabled;
-        const bool thumb_enabled = slider_enabled && composition.thumb.visible && composition.thumb.enabled;
-        result.hovered = slider_enabled && (ctx.hovered(decl.id) ||
-                                            (composition.thumb.visible && ctx.hovered(thumb_id)));
+        /// One slider call: first the interaction (pointer, focus, keyboard) that decides the new value, then the elements that draw the
+        /// slider's parts. Each is a handful of small methods so a part or an input can be changed on its own.
+        class SliderFrame {
+          public:
+            SliderFrame(Context &ctx, const ElementDecl &decl, const SliderConfig &config, const SliderStyle &style, SliderState &state,
+                        f64 value, const SliderInput &input, bool enabled, const SliderComposition &composition)
+                : ctx_(ctx), decl_(decl), config_(config), style_(style), input_(input), composition_(composition), range_(Detail::slider_range(config)),
+                  dragging_(DetailSliderAccess::dragging(state)), gesture_changed_(DetailSliderAccess::gesture_changed(state)),
+                  drag_from_thumb_(DetailSliderAccess::drag_from_thumb(state)), grab_offset_(DetailSliderAccess::grab_offset(state)),
+                  thumb_id_(slider_part_id(decl.id.as_ustr(), SliderVisualPart::Thumb)),
+                  horizontal_(config.orientation == SliderOrientation::Horizontal), thumb_size_(std::max(style.thumb_size, 1.0f)) {
+                result_.value = Detail::sanitize_slider_value(value, range_);
+                result_.adjusted = !std::isfinite(value) || !Detail::slider_values_equal(result_.value, value, range_);
 
-        bool &dragging = DetailSliderAccess::dragging(state);
-        bool &gesture_changed = DetailSliderAccess::gesture_changed(state);
-        bool &drag_from_thumb = DetailSliderAccess::drag_from_thumb(state);
-        f32 &grab_offset = DetailSliderAccess::grab_offset(state);
-
-        if (dragging && ((drag_from_thumb && !thumb_enabled) || (!drag_from_thumb && !track_enabled))) {
-            if (ctx.has_pointer_capture(decl.id))
-                ctx.release_pointer(decl.id);
-            dragging = false;
-            gesture_changed = false;
-            result.cancelled = true;
-        }
-
-        if (!slider_enabled || decl.id.empty()) {
-            if (ctx.has_pointer_capture(decl.id)) {
-                ctx.release_pointer(decl.id);
-            }
-            ctx.clear_focus(decl.id);
-            dragging = false;
-            gesture_changed = false;
-        } else {
-            if (dragging && !ctx.has_pointer_capture(decl.id)) {
-
-
-                dragging = false;
-                gesture_changed = false;
-                result.cancelled = true;
-            }
-            if (input.request_blur) {
-                ctx.clear_focus(decl.id);
-            }
-            if (input.request_focus) {
-                ctx.focus(decl.id);
+                root_visible_ = composition.root.visible;
+                slider_enabled_ = enabled && root_visible_ && composition.root.enabled;
+                track_enabled_ = slider_enabled_ && composition.track.visible && composition.track.enabled;
+                thumb_enabled_ = slider_enabled_ && composition.thumb.visible && composition.thumb.enabled;
+                result_.hovered = slider_enabled_ && (ctx.hovered(decl.id) || (composition.thumb.visible && ctx.hovered(thumb_id_)));
             }
 
-            const bool thumb_pressed = thumb_enabled && ctx.clicked(thumb_id);
-            const bool track_pressed = track_enabled && ctx.clicked(decl.id);
-            const bool control_pressed = thumb_pressed || track_pressed;
-            const optional<ElementBounds> bounds = ctx.element_bounds(decl.id);
-            const f32 thumb_size = std::max(style.thumb_size, 1.0f);
-            if (control_pressed && bounds.has_value() && ctx.try_capture_pointer(decl.id)) {
-                ctx.focus(decl.id);
-                dragging = true;
-                gesture_changed = false;
-                drag_from_thumb = thumb_pressed;
-                grab_offset = 0.0f;
-                if (thumb_pressed) {
-                    const f64 value_fraction = Detail::slider_fraction(result.value, range);
-                    f64 screen_fraction = value_fraction;
-                    if (config.orientation == SliderOrientation::Horizontal) {
-                        if (config.reversed)
-                            screen_fraction = 1.0 - screen_fraction;
-                    } else if (!config.reversed) {
-                        screen_fraction = 1.0 - screen_fraction;
-                    }
-                    const bool horizontal = config.orientation == SliderOrientation::Horizontal;
-                    const f32 length = horizontal ? bounds->size.x : bounds->size.y;
-                    const f32 origin = horizontal ? bounds->position.x : bounds->position.y;
-                    const f32 pointer = horizontal ? ctx.pointer_position().x : ctx.pointer_position().y;
-                    const f32 thumb_center = origin + thumb_size * 0.5f + static_cast<f32>(screen_fraction) * std::max(length - thumb_size, 0.0f);
-                    grab_offset = pointer - thumb_center;
+            [[nodiscard]] SliderResult run() {
+                interact();
+                result_.dragging = dragging_ && ctx_.has_pointer_capture(decl_.id);
+                result_.focused = slider_enabled_ && ctx_.has_focus(decl_.id);
+                if (root_visible_) render();
+                return result_;
+            }
+
+          private:
+            // ---- value geometry ----
+
+            /// Where along the screen axis (0 = left/top) a value fraction (0 = min) lands, given orientation and reversal.
+            [[nodiscard]] f64 to_screen_fraction(f64 fraction) const noexcept {
+                return horizontal_ == config_.reversed ? 1.0 - fraction : fraction;
+            }
+
+            // ---- interaction ----
+
+            void end_gesture() noexcept {
+                dragging_ = false;
+                gesture_changed_ = false;
+            }
+
+            void interact() {
+                release_drag_if_part_disabled();
+                if (!slider_enabled_ || decl_.id.empty()) {
+                    if (ctx_.has_pointer_capture(decl_.id)) ctx_.release_pointer(decl_.id);
+                    ctx_.clear_focus(decl_.id);
+                    end_gesture();
+                    return;
                 }
+                if (dragging_ && !ctx_.has_pointer_capture(decl_.id)) {
+                    end_gesture();
+                    result_.cancelled = true;
+                }
+                if (input_.request_blur) ctx_.clear_focus(decl_.id);
+                if (input_.request_focus) ctx_.focus(decl_.id);
+
+                const optional<ElementBounds> bounds = ctx_.element_bounds(decl_.id);
+                begin_drag_if_pressed(bounds);
+                if (dragging_ && ctx_.has_pointer_capture(decl_.id)) continue_drag(bounds);
+                if (ctx_.pointer_pressed_this_frame() && !result_.hovered && !dragging_) ctx_.clear_focus(decl_.id);
+                if (ctx_.has_focus(decl_.id) && !dragging_) apply_keyboard();
             }
 
-            if (dragging && ctx.has_pointer_capture(decl.id)) {
-                if (ctx.pointer_cancelled_this_frame()) {
-                    result.cancelled = true;
-                    dragging = false;
-                    gesture_changed = false;
-                    ctx.release_pointer(decl.id);
+            /// A drag that started on a part that has since been disabled or hidden is cancelled.
+            void release_drag_if_part_disabled() {
+                if (!dragging_ || (drag_from_thumb_ ? thumb_enabled_ : track_enabled_)) return;
+                if (ctx_.has_pointer_capture(decl_.id)) ctx_.release_pointer(decl_.id);
+                end_gesture();
+                result_.cancelled = true;
+            }
+
+            /// The pointer's offset from the thumb's centre, so grabbing the thumb off-centre does not make it jump.
+            [[nodiscard]] f32 thumb_grab_offset(const ElementBounds &bounds) const {
+                const f64 screen_fraction = to_screen_fraction(Detail::slider_fraction(result_.value, range_));
+                const f32 length = horizontal_ ? bounds.size.x : bounds.size.y;
+                const f32 origin = horizontal_ ? bounds.position.x : bounds.position.y;
+                const f32 pointer = horizontal_ ? ctx_.pointer_position().x : ctx_.pointer_position().y;
+                const f32 thumb_center = origin + thumb_size_ * 0.5f + static_cast<f32>(screen_fraction) * std::max(length - thumb_size_, 0.0f);
+                return pointer - thumb_center;
+            }
+
+            void begin_drag_if_pressed(const optional<ElementBounds> &bounds) {
+                const bool thumb_pressed = thumb_enabled_ && ctx_.clicked(thumb_id_);
+                const bool track_pressed = track_enabled_ && ctx_.clicked(decl_.id);
+                if (!(thumb_pressed || track_pressed) || !bounds.has_value() || !ctx_.try_capture_pointer(decl_.id)) return;
+                ctx_.focus(decl_.id);
+                dragging_ = true;
+                gesture_changed_ = false;
+                drag_from_thumb_ = thumb_pressed;
+                grab_offset_ = thumb_pressed ? thumb_grab_offset(*bounds) : 0.0f;
+            }
+
+            void continue_drag(const optional<ElementBounds> &bounds) {
+                if (ctx_.pointer_cancelled_this_frame()) {
+                    result_.cancelled = true;
+                    end_gesture();
+                    ctx_.release_pointer(decl_.id);
                 } else if (bounds.has_value()) {
-                    const f64 next = Detail::pointer_slider_value(ctx, *bounds, config, range, thumb_size, grab_offset);
-                    if (!Detail::slider_values_equal(next, result.value, range)) {
-                        result.value = next;
-                        result.changed = true;
-                        gesture_changed = true;
+                    const f64 next = Detail::pointer_slider_value(ctx_, *bounds, config_, range_, thumb_size_, grab_offset_);
+                    if (!Detail::slider_values_equal(next, result_.value, range_)) {
+                        result_.value = next;
+                        result_.changed = true;
+                        gesture_changed_ = true;
                     }
                 }
-
-                if (dragging && (ctx.pointer_released_this_frame() || (!ctx.pointer_is_down() && !ctx.pointer_pressed_this_frame()))) {
-                    result.committed = gesture_changed;
-                    dragging = false;
-                    gesture_changed = false;
-                    ctx.release_pointer(decl.id);
+                if (dragging_ && (ctx_.pointer_released_this_frame() || (!ctx_.pointer_is_down() && !ctx_.pointer_pressed_this_frame()))) {
+                    result_.committed = gesture_changed_;
+                    end_gesture();
+                    ctx_.release_pointer(decl_.id);
                 }
             }
 
-            if (ctx.pointer_pressed_this_frame() && !result.hovered && !dragging) {
-                ctx.clear_focus(decl.id);
+            [[nodiscard]] f64 page_step(f64 small_step) const {
+                if (config_.page_step.has_value() && std::isfinite(*config_.page_step) && *config_.page_step > 0.0) return *config_.page_step;
+                return std::max(small_step * 10.0, (range_.max - range_.min) / 10.0);
             }
 
-            if (ctx.has_focus(decl.id) && !dragging) {
-                const f64 small_step = Detail::keyboard_step(config, range);
-                const f64 page_step = config.page_step.has_value() && std::isfinite(*config.page_step) && *config.page_step > 0.0
-                                          ? *config.page_step
-                                          : std::max(small_step * 10.0, (range.max - range.min) / 10.0);
-                for (SliderKey key : input.keys) {
-                    f64 next = result.value;
-                    switch (key) {
-                        case SliderKey::Decrement:
-                            next -= small_step;
-                            break;
-                        case SliderKey::Increment:
-                            next += small_step;
-                            break;
-                        case SliderKey::PageDecrement:
-                            next -= page_step;
-                            break;
-                        case SliderKey::PageIncrement:
-                            next += page_step;
-                            break;
-                        case SliderKey::Minimum:
-                            next = range.min;
-                            break;
-                        case SliderKey::Maximum:
-                            next = range.max;
-                            break;
-                    }
-                    next = Detail::sanitize_slider_value(next, range);
-                    if (!Detail::slider_values_equal(next, result.value, range)) {
-                        result.value = next;
-                        result.changed = true;
-                        result.committed = true;
+            [[nodiscard]] f64 value_after_key(SliderKey key, f64 small_step, f64 page) const {
+                switch (key) {
+                    case SliderKey::Decrement: return result_.value - small_step;
+                    case SliderKey::Increment: return result_.value + small_step;
+                    case SliderKey::PageDecrement: return result_.value - page;
+                    case SliderKey::PageIncrement: return result_.value + page;
+                    case SliderKey::Minimum: return range_.min;
+                    case SliderKey::Maximum: return range_.max;
+                }
+                return result_.value;
+            }
+
+            void apply_keyboard() {
+                const f64 small_step = Detail::keyboard_step(config_, range_);
+                const f64 page = page_step(small_step);
+                for (SliderKey key : input_.keys) {
+                    const f64 next = Detail::sanitize_slider_value(value_after_key(key, small_step, page), range_);
+                    if (!Detail::slider_values_equal(next, result_.value, range_)) {
+                        result_.value = next;
+                        result_.changed = true;
+                        result_.committed = true;
                     }
                 }
             }
-        }
 
-        result.dragging = dragging && ctx.has_pointer_capture(decl.id);
-        result.focused = slider_enabled && ctx.has_focus(decl.id);
+            // ---- rendering ----
 
-        const f64 value_fraction = Detail::slider_fraction(result.value, range);
-        f64 screen_fraction = value_fraction;
-        if (config.orientation == SliderOrientation::Horizontal) {
-            if (config.reversed)
-                screen_fraction = 1.0 - screen_fraction;
-        } else if (!config.reversed) {
-            screen_fraction = 1.0 - screen_fraction;
-        }
-
-        if (!root_visible)
-            return result;
-
-        const optional<ElementBounds> bounds = ctx.element_bounds(decl.id);
-        const f32 length = bounds.has_value()
-                               ? (config.orientation == SliderOrientation::Horizontal ? bounds->size.x : bounds->size.y)
-                               : Detail::declared_axis_size(decl, config.orientation);
-        const f32 thumb_size = std::max(style.thumb_size, 1.0f);
-        const f32 travel = std::max(length - thumb_size, 0.0f);
-        const bool horizontal = config.orientation == SliderOrientation::Horizontal;
-
-        const auto make_context = [&](SliderVisualPart part, const UString &part_id, const PartVisualState &visual, f64 part_screen_fraction = 0.0, optional<f64> marker_value = std::nullopt, usize marker_index = 0, bool generated_marker = false) {
-            return SliderPartContext{
-                .part = part,
-                .visual = visual,
-                .id = part_id,
-                .orientation = config.orientation,
-                .reversed = config.reversed,
-                .value = result.value,
-                .min = range.min,
-                .max = range.max,
-                .value_fraction = value_fraction,
-                .screen_fraction = part_screen_fraction,
-                .marker_value = marker_value,
-                .marker_index = marker_index,
-                .generated_marker = generated_marker,
-                .bounds = ctx.element_bounds(part_id),
-            };
-        };
-
-        PartVisualState root_visual{
-            .enabled = slider_enabled,
-            .hovered = result.hovered,
-            .active = result.dragging,
-            .focused = result.focused,
-        };
-        SliderPartContext root_context = make_context(
-            SliderVisualPart::Root,
-            decl.id,
-            root_visual,
-            screen_fraction);
-        ElementDecl root = decl;
-        root.child_alignment = {AlignX::Center, AlignY::Center};
-        if (result.focused)
-            root.border = style.focused_border;
-        if (!composition.root.render_default)
-            clear_element_visual(root);
-        apply_part_visual(root, composition.root.visual, root_visual);
-        if (composition.root.alter_decl)
-            composition.root.alter_decl(root, root_context);
-        if (root.cursor == CursorIcon::Auto) {
-            root.cursor = !slider_enabled ? CursorIcon::NotAllowed
-                                         : result.dragging ? CursorIcon::Grabbing
-                                                           : CursorIcon::Pointer;
-        }
-        root.id = decl.id;
-        auto root_scope = ctx.element(root);
-        (void)root_scope;
-
-        const auto render_slot = [&](const PartSlot<SliderPartContext> &slot, ElementDecl part_decl, SliderPartContext part_context) {
-            if (!slot.visible)
-                return;
-            if (!slot.render_default)
-                clear_element_visual(part_decl);
-            apply_part_visual(part_decl, slot.visual, part_context.visual);
-            if (slot.alter_decl)
-                slot.alter_decl(part_decl, part_context);
-            part_decl.id = part_context.id;
-            auto scope = ctx.element(part_decl);
-            (void)scope;
-            if (slot.build)
-                slot.build(ctx, part_context);
-        };
-
-        if (composition.label.visible) {
-            const UString label_id = slider_part_id(decl.id.as_ustr(), SliderVisualPart::Label);
-            PartVisualState label_visual{.enabled = slider_enabled && composition.label.enabled};
-            SliderPartContext label_context = make_context(
-                SliderVisualPart::Label,
-                label_id,
-                label_visual,
-                screen_fraction);
-            render_slot(composition.label,
-                        ElementDecl{
-                            .sizing = {SizingAxis::fit(), SizingAxis::fit()},
-                            .floating = FloatingConfig{
-                                .attach_to = FloatingAttachTo::Parent,
-                                .element_attach_point = FloatingAttachPoint::RightCenter,
-                                .parent_attach_point = FloatingAttachPoint::LeftCenter,
-                                .offset = {-8.0f, 0.0f},
-                                .capture_pointer = false,
-
-
-                                .clip_to = FloatingClipTo::AttachedParent,
-                            },
-                        },
-                        label_context);
-        }
-
-        const UString track_id = slider_part_id(decl.id.as_ustr(), SliderVisualPart::Track);
-        PartVisualState track_visual{
-            .enabled = track_enabled,
-            .hovered = track_enabled && ctx.hovered(decl.id),
-            .pressed = track_enabled && ctx.pointer_down(decl.id),
-            .active = result.dragging && !drag_from_thumb,
-            .focused = result.focused,
-        };
-        SliderPartContext track_context = make_context(
-            SliderVisualPart::Track,
-            track_id,
-            track_visual,
-            screen_fraction);
-        render_slot(composition.track,
-                    ElementDecl{
-                        .sizing = horizontal ? Sizing{SizingAxis::fixed(travel), SizingAxis::fixed(style.track_thickness)}
-                                             : Sizing{SizingAxis::fixed(style.track_thickness), SizingAxis::fixed(travel)},
-                        .background_color = track_enabled ? style.track : style.track_disabled,
-                        .corner_radius = CornerRadius::all(style.track_thickness * 0.5f),
-                    },
-                    track_context);
-
-        if (composition.fill.visible) {
-            const f32 fill_length = static_cast<f32>(value_fraction) * travel;
-            const UString fill_id = slider_part_id(decl.id.as_ustr(), SliderVisualPart::Fill);
-            PartVisualState fill_visual{
-                .enabled = slider_enabled && composition.fill.enabled,
-                .hovered = result.hovered,
-                .active = result.dragging,
-                .focused = result.focused,
-            };
-            SliderPartContext fill_context = make_context(
-                SliderVisualPart::Fill,
-                fill_id,
-                fill_visual,
-                screen_fraction);
-            render_slot(composition.fill,
-                        ElementDecl{
-                            .sizing = horizontal ? Sizing{SizingAxis::fixed(fill_length), SizingAxis::fixed(style.track_thickness)}
-                                                 : Sizing{SizingAxis::fixed(style.track_thickness), SizingAxis::fixed(fill_length)},
-                            .background_color = fill_visual.enabled ? style.fill : style.fill_disabled,
-                            .corner_radius = CornerRadius::all(style.track_thickness * 0.5f),
-                            .floating = FloatingConfig{
-                                .attach_to = FloatingAttachTo::Parent,
-                                .element_attach_point = horizontal
-                                                            ? (config.reversed ? FloatingAttachPoint::RightCenter : FloatingAttachPoint::LeftCenter)
-                                                            : (config.reversed ? FloatingAttachPoint::CenterTop : FloatingAttachPoint::CenterBottom),
-                                .parent_attach_point = horizontal
-                                                           ? (config.reversed ? FloatingAttachPoint::RightCenter : FloatingAttachPoint::LeftCenter)
-                                                           : (config.reversed ? FloatingAttachPoint::CenterTop : FloatingAttachPoint::CenterBottom),
-                                .offset = horizontal
-                                              ? glm::vec2{config.reversed ? -thumb_size * 0.5f : thumb_size * 0.5f, 0.0f}
-                                              : glm::vec2{0.0f, config.reversed ? thumb_size * 0.5f : -thumb_size * 0.5f},
-                                .capture_pointer = false,
-
-
-                                .clip_to = FloatingClipTo::AttachedParent,
-                            },
-                        },
-                        fill_context);
-        }
-
-        usize marker_index = 0;
-        const auto render_marker = [&](f64 tick_value, bool generated) {
-            if (!composition.marker.visible || !std::isfinite(tick_value) ||
-                tick_value < range.min || tick_value > range.max)
-                return;
-            f64 fraction = Detail::slider_fraction(tick_value, range);
-            if (horizontal) {
-                if (config.reversed)
-                    fraction = 1.0 - fraction;
-            } else if (!config.reversed) {
-                fraction = 1.0 - fraction;
-            }
-            const glm::vec2 offset = horizontal
-                                         ? glm::vec2{thumb_size * 0.5f + static_cast<f32>(fraction) * travel, 0.0f}
-                                         : glm::vec2{0.0f, thumb_size * 0.5f + static_cast<f32>(fraction) * travel};
-            const UString marker_id = slider_part_id(decl.id.as_ustr(), SliderVisualPart::Marker, marker_index);
-            PartVisualState marker_visual{.enabled = slider_enabled && composition.marker.enabled};
-            SliderPartContext marker_context = make_context(
-                SliderVisualPart::Marker,
-                marker_id,
-                marker_visual,
-                fraction,
-                tick_value,
-                marker_index,
-                generated);
-            render_slot(composition.marker,
-                        ElementDecl{
-                            .sizing = horizontal
-                                          ? Sizing{SizingAxis::fixed(style.tick_thickness), SizingAxis::fixed(style.tick_length)}
-                                          : Sizing{SizingAxis::fixed(style.tick_length), SizingAxis::fixed(style.tick_thickness)},
-                            .background_color = style.tick,
-                            .floating = FloatingConfig{
-                                .attach_to = FloatingAttachTo::Parent,
-                                .element_attach_point = FloatingAttachPoint::CenterCenter,
-                                .parent_attach_point = horizontal ? FloatingAttachPoint::LeftCenter : FloatingAttachPoint::CenterTop,
-                                .offset = offset,
-                                .capture_pointer = false,
-
-
-                                .clip_to = FloatingClipTo::AttachedParent,
-                            },
-                        },
-                        marker_context);
-
-            if (composition.marker_label.visible) {
-                const UString label_id = slider_part_id(decl.id.as_ustr(), SliderVisualPart::MarkerLabel, marker_index);
-                PartVisualState marker_label_visual{
-                    .enabled = slider_enabled && composition.marker_label.enabled,
+            /// A floating element attached to the slider's root that neither captures the pointer nor draws outside it.
+            [[nodiscard]] static FloatingConfig anchored_to_root(FloatingAttachPoint element_point, FloatingAttachPoint parent_point, glm::vec2 offset) {
+                return FloatingConfig{
+                    .attach_to = FloatingAttachTo::Parent,
+                    .element_attach_point = element_point,
+                    .parent_attach_point = parent_point,
+                    .offset = offset,
+                    .capture_pointer = false,
+                    .clip_to = FloatingClipTo::AttachedParent,
                 };
-                SliderPartContext label_context = make_context(
-                    SliderVisualPart::MarkerLabel,
-                    label_id,
-                    marker_label_visual,
-                    fraction,
-                    tick_value,
-                    marker_index,
-                    generated);
-                const glm::vec2 label_offset = horizontal
-                                                   ? offset + glm::vec2{0.0f, style.tick_length * 0.5f + 2.0f}
-                                                   : offset + glm::vec2{style.tick_length * 0.5f + 2.0f, 0.0f};
-                render_slot(composition.marker_label,
+            }
+
+            /// Offset along the slider's axis for something at `screen_fraction` of the thumb's travel.
+            [[nodiscard]] glm::vec2 axis_offset(f64 screen_fraction) const {
+                const f32 along = thumb_size_ * 0.5f + static_cast<f32>(screen_fraction) * travel_;
+                return horizontal_ ? glm::vec2{along, 0.0f} : glm::vec2{0.0f, along};
+            }
+
+            [[nodiscard]] SliderPartContext make_context(SliderVisualPart part, const UString &part_id, const PartVisualState &visual,
+                                                         f64 part_screen_fraction = 0.0, optional<f64> marker_value = std::nullopt,
+                                                         usize marker_index = 0, bool generated_marker = false) const {
+                return SliderPartContext{
+                    .part = part,
+                    .visual = visual,
+                    .id = part_id,
+                    .orientation = config_.orientation,
+                    .reversed = config_.reversed,
+                    .value = result_.value,
+                    .min = range_.min,
+                    .max = range_.max,
+                    .value_fraction = value_fraction_,
+                    .screen_fraction = part_screen_fraction,
+                    .marker_value = marker_value,
+                    .marker_index = marker_index,
+                    .generated_marker = generated_marker,
+                    .bounds = ctx_.element_bounds(part_id),
+                };
+            }
+
+            void render_slot(const PartSlot<SliderPartContext> &slot, ElementDecl part_decl, const SliderPartContext &part_context) {
+                if (slot.visible) render_part(ctx_, slot, std::move(part_decl), part_context);
+            }
+
+            /// Declares the root element; the returned scope keeps every other part inside it until it is destroyed.
+            [[nodiscard]] ElementScope begin_root() {
+                ElementDecl root = decl_;
+                root.child_alignment = {AlignX::Center, AlignY::Center};
+                if (result_.focused) root.border = style_.focused_border;
+                style_part_decl(root, composition_.root, root_context_.visual, root_context_);
+                if (root.cursor == CursorIcon::Auto) {
+                    root.cursor = !slider_enabled_ ? CursorIcon::NotAllowed : result_.dragging ? CursorIcon::Grabbing : CursorIcon::Pointer;
+                }
+                root.id = decl_.id;
+                return ctx_.element(root);
+            }
+
+            void render_label() {
+                if (!composition_.label.visible) return;
+                const UString label_id = slider_part_id(decl_.id.as_ustr(), SliderVisualPart::Label);
+                const PartVisualState visual{.enabled = slider_enabled_ && composition_.label.enabled};
+                render_slot(composition_.label,
+                            ElementDecl{
+                                .sizing = {SizingAxis::fit(), SizingAxis::fit()},
+                                .floating = anchored_to_root(FloatingAttachPoint::RightCenter, FloatingAttachPoint::LeftCenter, {-8.0f, 0.0f}),
+                            },
+                            make_context(SliderVisualPart::Label, label_id, visual, screen_fraction_));
+            }
+
+            [[nodiscard]] Sizing along_axis_sizing(f32 length) const {
+                return horizontal_ ? Sizing{SizingAxis::fixed(length), SizingAxis::fixed(style_.track_thickness)}
+                                   : Sizing{SizingAxis::fixed(style_.track_thickness), SizingAxis::fixed(length)};
+            }
+
+            void render_track() {
+                const UString track_id = slider_part_id(decl_.id.as_ustr(), SliderVisualPart::Track);
+                const PartVisualState visual{
+                    .enabled = track_enabled_,
+                    .hovered = track_enabled_ && ctx_.hovered(decl_.id),
+                    .pressed = track_enabled_ && ctx_.pointer_down(decl_.id),
+                    .active = result_.dragging && !drag_from_thumb_,
+                    .focused = result_.focused,
+                };
+                render_slot(composition_.track,
+                            ElementDecl{
+                                .sizing = along_axis_sizing(travel_),
+                                .background_color = track_enabled_ ? style_.track : style_.track_disabled,
+                                .corner_radius = CornerRadius::all(style_.track_thickness * 0.5f),
+                            },
+                            make_context(SliderVisualPart::Track, track_id, visual, screen_fraction_));
+            }
+
+            void render_fill() {
+                if (!composition_.fill.visible) return;
+                const f32 fill_length = static_cast<f32>(value_fraction_) * travel_;
+                const UString fill_id = slider_part_id(decl_.id.as_ustr(), SliderVisualPart::Fill);
+                const PartVisualState visual{
+                    .enabled = slider_enabled_ && composition_.fill.enabled,
+                    .hovered = result_.hovered,
+                    .active = result_.dragging,
+                    .focused = result_.focused,
+                };
+                // The fill grows from the min end, which is the far end when reversed.
+                const FloatingAttachPoint start = horizontal_ ? (config_.reversed ? FloatingAttachPoint::RightCenter : FloatingAttachPoint::LeftCenter)
+                                                              : (config_.reversed ? FloatingAttachPoint::CenterTop : FloatingAttachPoint::CenterBottom);
+                const glm::vec2 offset = horizontal_ ? glm::vec2{config_.reversed ? -thumb_size_ * 0.5f : thumb_size_ * 0.5f, 0.0f}
+                                                     : glm::vec2{0.0f, config_.reversed ? thumb_size_ * 0.5f : -thumb_size_ * 0.5f};
+                render_slot(composition_.fill,
+                            ElementDecl{
+                                .sizing = along_axis_sizing(fill_length),
+                                .background_color = visual.enabled ? style_.fill : style_.fill_disabled,
+                                .corner_radius = CornerRadius::all(style_.track_thickness * 0.5f),
+                                .floating = anchored_to_root(start, start, offset),
+                            },
+                            make_context(SliderVisualPart::Fill, fill_id, visual, screen_fraction_));
+            }
+
+            void render_marker(f64 tick_value, bool generated) {
+                if (!composition_.marker.visible || !std::isfinite(tick_value) || tick_value < range_.min || tick_value > range_.max) return;
+                const f64 fraction = to_screen_fraction(Detail::slider_fraction(tick_value, range_));
+                const glm::vec2 offset = axis_offset(fraction);
+                const FloatingAttachPoint root_point = horizontal_ ? FloatingAttachPoint::LeftCenter : FloatingAttachPoint::CenterTop;
+                const UString marker_id = slider_part_id(decl_.id.as_ustr(), SliderVisualPart::Marker, marker_index_);
+                const PartVisualState marker_visual{.enabled = slider_enabled_ && composition_.marker.enabled};
+                render_slot(composition_.marker,
+                            ElementDecl{
+                                .sizing = horizontal_ ? Sizing{SizingAxis::fixed(style_.tick_thickness), SizingAxis::fixed(style_.tick_length)}
+                                                      : Sizing{SizingAxis::fixed(style_.tick_length), SizingAxis::fixed(style_.tick_thickness)},
+                                .background_color = style_.tick,
+                                .floating = anchored_to_root(FloatingAttachPoint::CenterCenter, root_point, offset),
+                            },
+                            make_context(SliderVisualPart::Marker, marker_id, marker_visual, fraction, tick_value, marker_index_, generated));
+
+                if (composition_.marker_label.visible) {
+                    const UString label_id = slider_part_id(decl_.id.as_ustr(), SliderVisualPart::MarkerLabel, marker_index_);
+                    const PartVisualState label_visual{.enabled = slider_enabled_ && composition_.marker_label.enabled};
+                    const glm::vec2 label_offset = offset + (horizontal_ ? glm::vec2{0.0f, style_.tick_length * 0.5f + 2.0f}
+                                                                         : glm::vec2{style_.tick_length * 0.5f + 2.0f, 0.0f});
+                    render_slot(composition_.marker_label,
+                                ElementDecl{
+                                    .sizing = {SizingAxis::fit(), SizingAxis::fit()},
+                                    .floating = anchored_to_root(horizontal_ ? FloatingAttachPoint::CenterTop : FloatingAttachPoint::LeftCenter,
+                                                                 root_point, label_offset),
+                                },
+                                make_context(SliderVisualPart::MarkerLabel, label_id, label_visual, fraction, tick_value, marker_index_, generated));
+                }
+                ++marker_index_;
+            }
+
+            /// Explicit ticks first, then (when enabled) one per step up to the generated-tick cap.
+            void render_markers() {
+                for (const SliderTick &tick : config_.ticks) render_marker(tick.value, false);
+                if (!config_.show_step_ticks || !range_.step.has_value() || !(*range_.step > 0.0) || config_.max_generated_ticks == 0) return;
+                const f64 count_f = std::floor((range_.max - range_.min) / *range_.step) + 1.0;
+                const usize count = static_cast<usize>(std::min<f64>(count_f, static_cast<f64>(config_.max_generated_ticks)));
+                for (usize i = 0; i < count; ++i) render_marker(range_.min + static_cast<f64>(i) * *range_.step, true);
+            }
+
+            void render_thumb() {
+                if (!composition_.thumb.visible) return;
+                const bool thumb_hovered = thumb_enabled_ && result_.hovered;
+                const PartVisualState visual{
+                    .enabled = thumb_enabled_,
+                    .hovered = thumb_hovered,
+                    .pressed = thumb_enabled_ && ctx_.pointer_down(thumb_id_),
+                    .active = result_.dragging && drag_from_thumb_,
+                    .focused = result_.focused,
+                };
+                const Color thumb_color = !thumb_enabled_ ? style_.thumb_disabled
+                                          : result_.dragging ? style_.thumb_dragging
+                                          : thumb_hovered    ? style_.thumb_hovered
+                                                             : style_.thumb;
+                render_slot(composition_.thumb,
+                            ElementDecl{
+                                .sizing = {SizingAxis::fixed(thumb_size_), SizingAxis::fixed(thumb_size_)},
+                                .background_color = thumb_color,
+                                .corner_radius = CornerRadius::all(thumb_size_ * 0.5f),
+                                .floating = anchored_to_root(FloatingAttachPoint::CenterCenter,
+                                                             horizontal_ ? FloatingAttachPoint::LeftCenter : FloatingAttachPoint::CenterTop,
+                                                             axis_offset(screen_fraction_)),
+                                .cursor = !thumb_enabled_ ? CursorIcon::NotAllowed : visual.active ? CursorIcon::Grabbing : CursorIcon::Grab,
+                            },
+                            make_context(SliderVisualPart::Thumb, thumb_id_, visual, screen_fraction_));
+            }
+
+            void render_tooltip() {
+                if (!composition_.tooltip.visible || !composition_.tooltip.build || !(result_.hovered || result_.focused || result_.dragging)) return;
+                const UString tooltip_id = slider_part_id(decl_.id.as_ustr(), SliderVisualPart::Tooltip);
+                const PartVisualState visual{
+                    .enabled = slider_enabled_ && composition_.tooltip.enabled,
+                    .hovered = result_.hovered,
+                    .active = result_.dragging,
+                    .focused = result_.focused,
+                };
+                render_slot(composition_.tooltip,
                             ElementDecl{
                                 .sizing = {SizingAxis::fit(), SizingAxis::fit()},
                                 .floating = FloatingConfig{
-                                    .attach_to = FloatingAttachTo::Parent,
-                                    .element_attach_point = horizontal ? FloatingAttachPoint::CenterTop : FloatingAttachPoint::LeftCenter,
-                                    .parent_attach_point = horizontal ? FloatingAttachPoint::LeftCenter : FloatingAttachPoint::CenterTop,
-                                    .offset = label_offset,
+                                    .attach_to = FloatingAttachTo::ElementWithId,
+                                    .parent_id = composition_.thumb.visible ? thumb_id_ : decl_.id,
+                                    .element_attach_point = FloatingAttachPoint::LeftBottom,
+                                    .parent_attach_point = FloatingAttachPoint::LeftTop,
+                                    .offset = {0.0f, -4.0f},
+                                    .z_index = 100,
                                     .capture_pointer = false,
-
-
-                                    .clip_to = FloatingClipTo::AttachedParent,
                                 },
                             },
-                            label_context);
+                            make_context(SliderVisualPart::Tooltip, tooltip_id, visual, screen_fraction_));
             }
-            ++marker_index;
+
+            void render() {
+                value_fraction_ = Detail::slider_fraction(result_.value, range_);
+                screen_fraction_ = to_screen_fraction(value_fraction_);
+                const optional<ElementBounds> bounds = ctx_.element_bounds(decl_.id);
+                const f32 length = bounds.has_value() ? (horizontal_ ? bounds->size.x : bounds->size.y)
+                                                      : Detail::declared_axis_size(decl_, config_.orientation);
+                travel_ = std::max(length - thumb_size_, 0.0f);
+
+                root_context_ = make_context(SliderVisualPart::Root, decl_.id,
+                                             PartVisualState{
+                                                 .enabled = slider_enabled_,
+                                                 .hovered = result_.hovered,
+                                                 .active = result_.dragging,
+                                                 .focused = result_.focused,
+                                             },
+                                             screen_fraction_);
+                auto root_scope = begin_root();
+                (void)root_scope;
+
+                render_label();
+                render_track();
+                render_fill();
+                render_markers();
+                render_thumb();
+                render_tooltip();
+                if (composition_.root.build) composition_.root.build(ctx_, root_context_);
+            }
+
+            Context &ctx_;
+            const ElementDecl &decl_;
+            const SliderConfig &config_;
+            const SliderStyle &style_;
+            const SliderInput &input_;
+            const SliderComposition &composition_;
+            Detail::SliderRange range_;
+            bool &dragging_;
+            bool &gesture_changed_;
+            bool &drag_from_thumb_;
+            f32 &grab_offset_;
+            UString thumb_id_;
+            bool horizontal_;
+            f32 thumb_size_;
+
+            SliderResult result_{};
+            bool root_visible_ = false;
+            bool slider_enabled_ = false;
+            bool track_enabled_ = false;
+            bool thumb_enabled_ = false;
+
+            // Filled in by `render()`.
+            f64 value_fraction_ = 0.0;
+            f64 screen_fraction_ = 0.0;
+            f32 travel_ = 0.0f;
+            usize marker_index_ = 0;
+            SliderPartContext root_context_{};
         };
-        for (const SliderTick &tick : config.ticks)
-            render_marker(tick.value, false);
-        if (config.show_step_ticks && range.step.has_value() && *range.step > 0.0 && config.max_generated_ticks > 0) {
-            const f64 count_f = std::floor((range.max - range.min) / *range.step) + 1.0;
-            const usize count = static_cast<usize>(std::min<f64>(count_f, static_cast<f64>(config.max_generated_ticks)));
-            for (usize i = 0; i < count; ++i)
-                render_marker(range.min + static_cast<f64>(i) * *range.step, true);
-        }
 
-        if (composition.thumb.visible) {
-            const bool thumb_hovered = thumb_enabled && result.hovered;
-            PartVisualState thumb_visual{
-                .enabled = thumb_enabled,
-                .hovered = thumb_hovered,
-                .pressed = thumb_enabled && ctx.pointer_down(thumb_id),
-                .active = result.dragging && drag_from_thumb,
-                .focused = result.focused,
-            };
-            const Color thumb_color = !thumb_enabled    ? style.thumb_disabled
-                                      : result.dragging ? style.thumb_dragging
-                                      : thumb_hovered   ? style.thumb_hovered
-                                                        : style.thumb;
-            SliderPartContext thumb_context = make_context(
-                SliderVisualPart::Thumb,
-                thumb_id,
-                thumb_visual,
-                screen_fraction);
-            render_slot(composition.thumb,
-                        ElementDecl{
-                            .sizing = {SizingAxis::fixed(thumb_size), SizingAxis::fixed(thumb_size)},
-                            .background_color = thumb_color,
-                            .corner_radius = CornerRadius::all(thumb_size * 0.5f),
-                            .floating = FloatingConfig{
-                                .attach_to = FloatingAttachTo::Parent,
-                                .element_attach_point = FloatingAttachPoint::CenterCenter,
-                                .parent_attach_point = horizontal ? FloatingAttachPoint::LeftCenter : FloatingAttachPoint::CenterTop,
-                                .offset = horizontal
-                                              ? glm::vec2{thumb_size * 0.5f + static_cast<f32>(screen_fraction) * travel, 0.0f}
-                                              : glm::vec2{0.0f, thumb_size * 0.5f + static_cast<f32>(screen_fraction) * travel},
+    } // namespace
 
-
-                                .clip_to = FloatingClipTo::AttachedParent,
-                            },
-
-
-                            .cursor = !thumb_enabled ? CursorIcon::NotAllowed
-                                                     : thumb_visual.active ? CursorIcon::Grabbing
-                                                                           : CursorIcon::Grab,
-                        },
-                        thumb_context);
-        }
-
-        if (composition.tooltip.visible && composition.tooltip.build &&
-            (result.hovered || result.focused || result.dragging)) {
-            const UString tooltip_id = slider_part_id(decl.id.as_ustr(), SliderVisualPart::Tooltip);
-            PartVisualState tooltip_visual{
-                .enabled = slider_enabled && composition.tooltip.enabled,
-                .hovered = result.hovered,
-                .active = result.dragging,
-                .focused = result.focused,
-            };
-            SliderPartContext tooltip_context = make_context(
-                SliderVisualPart::Tooltip,
-                tooltip_id,
-                tooltip_visual,
-                screen_fraction);
-            render_slot(composition.tooltip,
-                        ElementDecl{
-                            .sizing = {SizingAxis::fit(), SizingAxis::fit()},
-                            .floating = FloatingConfig{
-                                .attach_to = FloatingAttachTo::ElementWithId,
-                                .parent_id = composition.thumb.visible ? thumb_id : decl.id,
-                                .element_attach_point = FloatingAttachPoint::LeftBottom,
-                                .parent_attach_point = FloatingAttachPoint::LeftTop,
-                                .offset = {0.0f, -4.0f},
-                                .z_index = 100,
-                                .capture_pointer = false,
-
-
-                            },
-                        },
-                        tooltip_context);
-        }
-
-        if (composition.root.build)
-            composition.root.build(ctx, root_context);
-        return result;
+    SliderResult slider(Context &ctx, const ElementDecl &decl, const SliderConfig &config, const SliderStyle &style, SliderState &state, f64 value, const SliderInput &input, bool enabled, const SliderComposition &composition) {
+        return SliderFrame(ctx, decl, config, style, state, value, input, enabled, composition).run();
     }
 
     /// Performs the slider operation for `UI` using the supplied arguments.

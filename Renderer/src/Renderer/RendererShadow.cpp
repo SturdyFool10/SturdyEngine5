@@ -94,7 +94,7 @@ namespace SFT::Renderer {
         ///
         /// @return Returns the value produced by the operation.
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
-        [[nodiscard]] Core::GraphicsBackendError shadow_error(string message) {
+        [[nodiscard]] Core::GraphicsBackendError shadow_error(UString message) {
             return Core::GraphicsBackendError{Core::GraphicsBackendErrorCode::OperationFailed, std::move(message)};
         }
 
@@ -580,22 +580,6 @@ namespace SFT::Renderer {
                 static_cast<f32>(tile.x) * inv_grid,
                 static_cast<f32>(tile.y) * inv_grid,
             };
-        }
-
-        /// Binds group layout index for set for subsequent operations.
-        ///
-        /// @param sets `sets` value used by the operation.
-        /// @param set `set` value used by the operation.
-        ///
-        /// @return Returns the value produced by the operation.
-        /// @note This function does not throw exceptions.
-        [[nodiscard]] usize bind_group_layout_index_for_set(span<const u32> sets, u32 set) noexcept {
-            for (usize i = 0; i < sets.size(); ++i) {
-                if (sets[i] == set) {
-                    return i;
-                }
-            }
-            return sets.size();
         }
     } // namespace
 
@@ -1534,23 +1518,7 @@ namespace SFT::Renderer {
         guard->fragment_entry_point = "fragmentMain";
 
         auto create_module = [&](string_view entry, const char *label) -> Core::RendererExpected<RHI::ShaderModuleHandle> {
-            auto code = guard->shader.entry_point_code(entry, shader_target->slang_target.format);
-            if (!code) {
-                string message = string{"generate shadow lighting bytecode failed: "} + code.error().message;
-                if (!code.error().diagnostics.empty()) {
-                    message += "\n" + code.error().diagnostics;
-                }
-                return unexpected(shadow_error(std::move(message)));
-            }
-            auto module = device->create_shader_module(RHI::ShaderModuleDesc{
-                .language = shader_target->module_language,
-                .code = span<const std::byte>{code->bytes.data(), code->bytes.size()},
-                .label = label,
-            });
-            if (!module) {
-                return unexpected(graphics_error_from_rhi(module.error(), label));
-            }
-            return *module;
+            return create_entry_point_module(*device, guard->shader, *shader_target, entry, label);
         };
         auto vertex_module = create_module(guard->vertex_entry_point, "shadow lighting vertex module");
         if (!vertex_module) {

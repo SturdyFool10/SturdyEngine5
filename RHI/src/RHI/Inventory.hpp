@@ -40,7 +40,7 @@ namespace SFT::RHI {
 
     struct BackendDiscoveryFailure {
         BackendType backend = BackendType::Vulkan;
-        string message;
+        UString message;
     };
 
     struct GpuInventory {

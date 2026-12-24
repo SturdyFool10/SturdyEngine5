@@ -68,52 +68,53 @@ namespace SFT::CxxApi {
     };
 
     /// Every field of `Core::PresentationSettings`.
+    /// Members are grouped by alignment (doubles, then 4-byte values, then flags) so the struct carries no interior padding.
     struct PresentationOptions {
-        VSync vsync = VSync::On;
-        VariableRefresh variable_refresh = VariableRefresh::Disabled;
-        LatencyMode latency = LatencyMode::Normal;
-        PresentationPreference preference = PresentationPreference::Automatic;
-        bool hdr_enabled = false;
-        HdrColorSpace hdr_color_space = HdrColorSpace::Hdr10St2084;
-        bool transparent_composition = false;
-        /// 0 lets the engine choose.
-        std::uint32_t swapchain_image_count = 0;
-        bool allow_present_from_compute = false;
-        FrameRateLimit frame_rate_limit = FrameRateLimit::Unlimited;
         double frame_rate_limit_fps = 0.0;
         double variable_refresh_margin_fps = 3.0;
         /// 0 disables the unfocused cap.
         double unfocused_frame_rate_limit_fps = 0.0;
+        VSync vsync = VSync::On;
+        VariableRefresh variable_refresh = VariableRefresh::Disabled;
+        LatencyMode latency = LatencyMode::Normal;
+        PresentationPreference preference = PresentationPreference::Automatic;
+        HdrColorSpace hdr_color_space = HdrColorSpace::Hdr10St2084;
+        /// 0 lets the engine choose.
+        std::uint32_t swapchain_image_count = 0;
+        FrameRateLimit frame_rate_limit = FrameRateLimit::Unlimited;
+        bool hdr_enabled = false;
+        bool transparent_composition = false;
+        bool allow_present_from_compute = false;
         bool snap_frame_rate_limit_to_refresh = true;
     };
 
     /// The numeric part of a runtime configuration. Strings (window title, app name, shader
     /// directory, device id) and RHI feature names are set on `RuntimeConfig` directly.
     struct RuntimeOptions {
+        /// Seconds between window-title refreshes (FPS readout); <= 0 disables.
+        double title_update_interval_seconds = 0.0;
+        PresentationOptions presentation{};
         /// Primary window client-area size in physical pixels.
         std::uint32_t width = 1280;
         std::uint32_t height = 720;
+        WindowMode window_mode = WindowMode::Windowed;
+        std::int32_t window_x = 0;
+        std::int32_t window_y = 0;
+        GraphicsBackend graphics_backend = GraphicsBackend::Vulkan;
+        /// 0 keeps the engine default.
+        std::uint32_t desired_frames_in_flight = 0;
         bool resizable = true;
         bool decorated = true;
         bool high_dpi = true;
-        WindowMode window_mode = WindowMode::Windowed;
         bool window_transparent = false;
         bool window_visible = true;
         bool has_window_position = false;
-        std::int32_t window_x = 0;
-        std::int32_t window_y = 0;
-        /// Seconds between window-title refreshes (FPS readout); <= 0 disables.
-        double title_update_interval_seconds = 0.0;
         bool runtime_window_management = false;
-        GraphicsBackend graphics_backend = GraphicsBackend::Vulkan;
         bool raytracing = false;
         bool prefer_async_compute = false;
-        /// 0 keeps the engine default.
-        std::uint32_t desired_frames_in_flight = 0;
         /// Enables the native-access RHI extension (raw Vulkan/D3D12 handles).
         bool enable_native_access = false;
         bool enable_shader_disk_cache = true;
-        PresentationOptions presentation{};
     };
 
     /// Per-frame input handed to `GameLogicCallbacks::request_render_frame`.

@@ -35,14 +35,14 @@ namespace SFT::Renderer {
         ///
         /// @return Returns the value produced by the operation.
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
-        [[nodiscard]] string render_graph_labeled_error(
-            const ustr &operation, const UString &label, const string &error) {
+        [[nodiscard]] UString render_graph_labeled_error(
+            const ustr &operation, const UString &label, const UString &error) {
             UString message{operation};
             message.append(" '"_ustr);
             message.append(label);
             message.append("' failed: "_ustr);
-            message.append(string_view{error});
-            return message.cpp_string();
+            message.append(error);
+            return message;
         }
     } // namespace
 
@@ -606,80 +606,112 @@ void RenderGraph::mark_output(RenderGraphTextureHandle texture) {
                 usage[i] = usage_of_ordered(ordered_passes_[i]);
             }
 
+            if (CompileFailure failure = check_handles_exist(usage)) return std::unexpected(std::move(*failure));
+            if (CompileFailure failure = check_copies()) return std::unexpected(std::move(*failure));
+            if (CompileFailure failure = check_buffer_accesses()) return std::unexpected(std::move(*failure));
+
+            auto depends_on = find_dependencies(usage);
+            if (!depends_on) return std::unexpected(std::move(depends_on.error()));
+            const vector<bool> live = find_live_passes(usage, *depends_on);
+            return order_live_passes(std::move(usage), *depends_on, live);
+        }
+
+/// Checks that every texture and buffer the graph's outputs and passes mention was created or imported by this graph.
+[[nodiscard]] RenderGraph::CompileFailure RenderGraph::check_handles_exist(const vector<PassUsage> &usage) const {
             for (RenderGraphTextureHandle output : outputs_) {
                 if (texture_record(output) == nullptr) {
-                    return std::unexpected(RenderGraphCompileError{
+                    return RenderGraphCompileError{
                         .code = RenderGraphCompileErrorCode::UnknownTextureHandle,
                         .message = "Render graph marks a texture handle this graph never created or imported as output.",
-                    });
-                }
-            }
-
-            for (usize i = 0; i < pass_count; ++i) {
-                for (RenderGraphTextureHandle handle : usage[i].reads) {
-                    if (texture_record(handle) == nullptr) {
-                        return std::unexpected(RenderGraphCompileError{
-                            .code = RenderGraphCompileErrorCode::UnknownTextureHandle,
-                            .message = "Render graph pass reads a texture handle this graph never created or imported.",
-                        });
-                    }
-                }
-                for (RenderGraphTextureHandle handle : usage[i].writes) {
-                    if (texture_record(handle) == nullptr) {
-                        return std::unexpected(RenderGraphCompileError{
-                            .code = RenderGraphCompileErrorCode::UnknownTextureHandle,
-                            .message = "Render graph pass writes a texture handle this graph never created or imported.",
-                        });
-                    }
-                }
-                for (RenderGraphBufferHandle handle : usage[i].buffer_reads) {
-                    if (buffer_record(handle) == nullptr) {
-                        return std::unexpected(RenderGraphCompileError{
-                            .code = RenderGraphCompileErrorCode::UnknownBufferHandle,
-                            .message = "Render graph pass reads a buffer handle this graph never imported.",
-                        });
-                    }
-                }
-                for (RenderGraphBufferHandle handle : usage[i].buffer_writes) {
-                    if (buffer_record(handle) == nullptr) {
-                        return std::unexpected(RenderGraphCompileError{
-                            .code = RenderGraphCompileErrorCode::UnknownBufferHandle,
-                            .message = "Render graph pass writes a buffer handle this graph never imported.",
-                        });
-                    }
-                }
-            }
-
-            const auto validate_buffer_access = [this](const RenderGraphBufferAccessDesc &access)
-                -> optional<RenderGraphCompileError> {
-                const BufferRecord *record = buffer_record(access.buffer);
-                const bool range_valid = record != nullptr && record->imported.size > 0 &&
-                    access.offset < record->imported.size &&
-                    (access.size == 0 || access.size <= record->imported.size - access.offset);
-                constexpr RHI::AccessFlags read_mask =
-                    RHI::AccessFlags::IndirectCommandRead | RHI::AccessFlags::IndexRead |
-                    RHI::AccessFlags::VertexAttributeRead | RHI::AccessFlags::UniformRead |
-                    RHI::AccessFlags::ShaderRead | RHI::AccessFlags::ColorAttachmentRead |
-                    RHI::AccessFlags::DepthStencilAttachmentRead | RHI::AccessFlags::TransferRead |
-                    RHI::AccessFlags::HostRead | RHI::AccessFlags::AccelerationStructureRead |
-                    RHI::AccessFlags::MemoryRead;
-                constexpr RHI::AccessFlags write_mask =
-                    RHI::AccessFlags::ShaderWrite | RHI::AccessFlags::ColorAttachmentWrite |
-                    RHI::AccessFlags::DepthStencilAttachmentWrite | RHI::AccessFlags::TransferWrite |
-                    RHI::AccessFlags::HostWrite | RHI::AccessFlags::AccelerationStructureWrite |
-                    RHI::AccessFlags::MemoryWrite;
-                const bool mask_reads = (access.access & read_mask) != RHI::AccessFlags::None;
-                const bool mask_writes = (access.access & write_mask) != RHI::AccessFlags::None;
-                if ((!access.read && !access.write) || access.stages == RHI::PipelineStage::None ||
-                    access.access == RHI::AccessFlags::None || access.read != mask_reads ||
-                    access.write != mask_writes || !range_valid) {
-                    return RenderGraphCompileError{
-                        .code = RenderGraphCompileErrorCode::InvalidBufferAccess,
-                        .message = "Render graph pass declares an invalid buffer access or range.",
                     };
                 }
-                return std::nullopt;
-            };
+            }
+            for (const PassUsage &pass : usage) {
+                for (RenderGraphTextureHandle handle : pass.reads) {
+                    if (texture_record(handle) == nullptr) {
+                        return RenderGraphCompileError{
+                            .code = RenderGraphCompileErrorCode::UnknownTextureHandle,
+                            .message = "Render graph pass reads a texture handle this graph never created or imported.",
+                        };
+                    }
+                }
+                for (RenderGraphTextureHandle handle : pass.writes) {
+                    if (texture_record(handle) == nullptr) {
+                        return RenderGraphCompileError{
+                            .code = RenderGraphCompileErrorCode::UnknownTextureHandle,
+                            .message = "Render graph pass writes a texture handle this graph never created or imported.",
+                        };
+                    }
+                }
+                for (RenderGraphBufferHandle handle : pass.buffer_reads) {
+                    if (buffer_record(handle) == nullptr) {
+                        return RenderGraphCompileError{
+                            .code = RenderGraphCompileErrorCode::UnknownBufferHandle,
+                            .message = "Render graph pass reads a buffer handle this graph never imported.",
+                        };
+                    }
+                }
+                for (RenderGraphBufferHandle handle : pass.buffer_writes) {
+                    if (buffer_record(handle) == nullptr) {
+                        return RenderGraphCompileError{
+                            .code = RenderGraphCompileErrorCode::UnknownBufferHandle,
+                            .message = "Render graph pass writes a buffer handle this graph never imported.",
+                        };
+                    }
+                }
+            }
+            return std::nullopt;
+        }
+
+/// Checks one declared buffer access: a non-empty range inside the imported buffer, stages and access flags present, and the read/write
+/// flags agreeing with what the access flags imply.
+[[nodiscard]] RenderGraph::CompileFailure RenderGraph::check_buffer_access(const RenderGraphBufferAccessDesc &access) const {
+            const BufferRecord *record = buffer_record(access.buffer);
+            const bool range_valid = record != nullptr && record->imported.size > 0 &&
+                access.offset < record->imported.size &&
+                (access.size == 0 || access.size <= record->imported.size - access.offset);
+            constexpr RHI::AccessFlags read_mask =
+                RHI::AccessFlags::IndirectCommandRead | RHI::AccessFlags::IndexRead |
+                RHI::AccessFlags::VertexAttributeRead | RHI::AccessFlags::UniformRead |
+                RHI::AccessFlags::ShaderRead | RHI::AccessFlags::ColorAttachmentRead |
+                RHI::AccessFlags::DepthStencilAttachmentRead | RHI::AccessFlags::TransferRead |
+                RHI::AccessFlags::HostRead | RHI::AccessFlags::AccelerationStructureRead |
+                RHI::AccessFlags::MemoryRead;
+            constexpr RHI::AccessFlags write_mask =
+                RHI::AccessFlags::ShaderWrite | RHI::AccessFlags::ColorAttachmentWrite |
+                RHI::AccessFlags::DepthStencilAttachmentWrite | RHI::AccessFlags::TransferWrite |
+                RHI::AccessFlags::HostWrite | RHI::AccessFlags::AccelerationStructureWrite |
+                RHI::AccessFlags::MemoryWrite;
+            const bool mask_reads = (access.access & read_mask) != RHI::AccessFlags::None;
+            const bool mask_writes = (access.access & write_mask) != RHI::AccessFlags::None;
+            if ((!access.read && !access.write) || access.stages == RHI::PipelineStage::None ||
+                access.access == RHI::AccessFlags::None || access.read != mask_reads ||
+                access.write != mask_writes || !range_valid) {
+                return RenderGraphCompileError{
+                    .code = RenderGraphCompileErrorCode::InvalidBufferAccess,
+                    .message = "Render graph pass declares an invalid buffer access or range.",
+                };
+            }
+            return std::nullopt;
+        }
+
+/// Checks every buffer access that render and compute passes declare.
+[[nodiscard]] RenderGraph::CompileFailure RenderGraph::check_buffer_accesses() const {
+            for (const RenderGraphRenderPassBuilder &pass : render_passes_) {
+                for (const RenderGraphBufferAccessDesc &access : pass.buffers_) {
+                    if (CompileFailure failure = check_buffer_access(access)) return failure;
+                }
+            }
+            for (const RenderGraphComputePassBuilder &pass : compute_passes_) {
+                for (const RenderGraphBufferAccessDesc &access : pass.buffers_) {
+                    if (CompileFailure failure = check_buffer_access(access)) return failure;
+                }
+            }
+            return std::nullopt;
+        }
+
+/// Checks that each exact-copy pass copies between distinct textures of identical format, extent and sample count, with transfer usage.
+[[nodiscard]] RenderGraph::CompileFailure RenderGraph::check_copies() const {
             for (const RenderGraphCopyDesc &copy : copy_passes_) {
                 const TextureRecord *source = texture_record(copy.source);
                 const TextureRecord *destination = texture_record(copy.destination);
@@ -694,28 +726,19 @@ void RenderGraph::mark_output(RenderGraphTextureHandle texture) {
                     (source->usage & RHI::TextureUsage::TransferSrc) != RHI::TextureUsage::None &&
                     (destination->usage & RHI::TextureUsage::TransferDst) != RHI::TextureUsage::None;
                 if (!compatible) {
-                    return std::unexpected(RenderGraphCompileError{
+                    return RenderGraphCompileError{
                         .code = RenderGraphCompileErrorCode::IncompatibleTextureCopy,
                         .message = "Render graph exact-copy pass requires distinct single-mip/single-layer textures with identical format, extent, and sample count plus TransferSrc/TransferDst usage.",
-                    });
+                    };
                 }
             }
+            return std::nullopt;
+        }
 
-            for (const RenderGraphRenderPassBuilder &pass : render_passes_) {
-                for (const RenderGraphBufferAccessDesc &access : pass.buffers_) {
-                    if (auto error = validate_buffer_access(access)) {
-                        return std::unexpected(std::move(*error));
-                    }
-                }
-            }
-            for (const RenderGraphComputePassBuilder &pass : compute_passes_) {
-                for (const RenderGraphBufferAccessDesc &access : pass.buffers_) {
-                    if (auto error = validate_buffer_access(access)) {
-                        return std::unexpected(std::move(*error));
-                    }
-                }
-            }
-
+/// For each pass (in declared order) the earlier passes it must run after: whoever last wrote a texture or buffer it reads, and whoever last
+/// wrote one it overwrites. Fails when a pass reads a transient texture before anything wrote it.
+[[nodiscard]] expected<vector<vector<u32>>, RenderGraphCompileError> RenderGraph::find_dependencies(const vector<PassUsage> &usage) const {
+            const usize pass_count = usage.size();
             vector<i64> last_writer(textures_.size(), -1);
             vector<i64> last_buffer_writer(buffers_.size(), -1);
             vector<vector<u32>> depends_on(pass_count);
@@ -762,7 +785,12 @@ void RenderGraph::mark_output(RenderGraphTextureHandle texture) {
                     }
                 }
             }
+            return depends_on;
+        }
 
+/// The passes that matter: those writing a graph output or marked always-live, and everything they depend on.
+[[nodiscard]] vector<bool> RenderGraph::find_live_passes(const vector<PassUsage> &usage, const vector<vector<u32>> &depends_on) const {
+            const usize pass_count = usage.size();
             vector<bool> live(pass_count, false);
             vector<u32> pending;
             for (usize i = 0; i < pass_count; ++i) {
@@ -785,7 +813,14 @@ void RenderGraph::mark_output(RenderGraphTextureHandle texture) {
                     }
                 }
             }
+            return live;
+        }
 
+/// Orders the live passes: Kahn's algorithm that takes the lowest declared index first, so passes keep their declared order wherever
+/// dependencies allow; anything left over (a cycle) is appended in declared order. Also computes each pass's level.
+[[nodiscard]] RenderGraph::CompiledPlan RenderGraph::order_live_passes(vector<PassUsage> usage, const vector<vector<u32>> &depends_on,
+                                                                       const vector<bool> &live) const {
+            const usize pass_count = usage.size();
             vector<u32> in_degree(pass_count, 0);
             vector<vector<u32>> dependents(pass_count);
             for (usize i = 0; i < pass_count; ++i) {
@@ -800,7 +835,6 @@ void RenderGraph::mark_output(RenderGraphTextureHandle texture) {
                 }
             }
 
-
             vector<u32> ready;
             const auto push_ready = [&ready](u32 index) {
                 ready.push_back(index);
@@ -814,8 +848,6 @@ void RenderGraph::mark_output(RenderGraphTextureHandle texture) {
 
             vector<bool> scheduled(pass_count, false);
             vector<OrderedPass> order;
-
-
             vector<u32> order_original_index;
             order.reserve(pass_count);
             order_original_index.reserve(pass_count);
@@ -832,8 +864,6 @@ void RenderGraph::mark_output(RenderGraphTextureHandle texture) {
                     }
                 }
             }
-
-
             for (usize i = 0; i < pass_count; ++i) {
                 if (live[i] && !scheduled[i]) {
                     order.push_back(ordered_passes_[i]);
@@ -848,6 +878,7 @@ void RenderGraph::mark_output(RenderGraphTextureHandle texture) {
             vector<u32> levels = compute_levels_from_usage(usage_by_order_position);
             return CompiledPlan{.order = std::move(order), .levels = std::move(levels)};
         }
+
 
 /// Executes the requested work.
 ///
@@ -1283,24 +1314,38 @@ vector<RenderGraph::PassExecutionInfo> RenderGraph::execution_plan() const {
                     struct SharedRead {
                         RenderGraphTextureHandle texture{};
                         usize passes = 0;
+                        usize last_pass = ~usize{0};
                         RHI::PipelineStage stages{};
                         RHI::AccessFlags access{};
                     };
                     vector<SharedRead> shared;
+                    // Texture handles are dense indices, so `shared_slot[texture.index]` finds a texture's entry in O(1).
+                    constexpr u32 no_slot = ~0u;
+                    vector<u32> shared_slot;
+                    const auto shared_entry = [&](RenderGraphTextureHandle texture) -> SharedRead * {
+                        if (texture.index >= shared_slot.size() || shared_slot[texture.index] == no_slot) {
+                            return nullptr;
+                        }
+                        return &shared[shared_slot[texture.index]];
+                    };
                     for (usize i : positions) {
                         if (execution_order[i].kind != PassKind::Render) {
                             continue;
                         }
                         const RenderGraphRenderPassBuilder &pass = render_passes_[execution_order[i].index];
-                        vector<RenderGraphTextureHandle> seen_in_pass;
                         for (const RenderGraphSampledTextureReadDesc &read : pass.sampled_texture_reads_) {
-                            auto entry = std::find_if(shared.begin(), shared.end(), [&](const SharedRead &s) { return s.texture == read.texture; });
-                            if (entry == shared.end()) {
+                            SharedRead *entry = shared_entry(read.texture);
+                            if (entry == nullptr) {
+                                if (read.texture.index >= shared_slot.size()) {
+                                    shared_slot.resize(read.texture.index + 1, no_slot);
+                                }
+                                shared_slot[read.texture.index] = static_cast<u32>(shared.size());
                                 shared.push_back(SharedRead{.texture = read.texture});
-                                entry = shared.end() - 1;
+                                entry = &shared.back();
                             }
-                            if (std::find(seen_in_pass.begin(), seen_in_pass.end(), read.texture) == seen_in_pass.end()) {
-                                seen_in_pass.push_back(read.texture);
+                            // A pass counts once per texture however many times it samples it; passes are visited one at a time.
+                            if (entry->last_pass != i) {
+                                entry->last_pass = i;
                                 ++entry->passes;
                             }
                             entry->stages = entry->stages | read.stages;
@@ -1319,8 +1364,8 @@ vector<RenderGraph::PassExecutionInfo> RenderGraph::execution_plan() const {
                                 continue;
                             }
                             for (const RenderGraphSampledTextureReadDesc &read : render_passes_[execution_order[i].index].sampled_texture_reads_) {
-                                const auto entry = std::find_if(shared.begin(), shared.end(), [&](const SharedRead &s) { return s.texture == read.texture; });
-                                if (entry == shared.end() || entry->passes < 2) {
+                                const SharedRead *entry = shared_entry(read.texture);
+                                if (entry == nullptr || entry->passes < 2) {
                                     continue;
                                 }
                                 if (Core::RendererResult moved = transition_texture(**prologue, read.texture, RHI::TextureLayout::ShaderReadOnly,

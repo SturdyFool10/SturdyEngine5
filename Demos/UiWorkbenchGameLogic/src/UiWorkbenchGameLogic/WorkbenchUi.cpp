@@ -1460,41 +1460,66 @@ namespace SFT::UiWorkbench {
     ///
     /// @return Returns the value produced by the operation.
     /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
-    void WorkbenchUi::build_settings_panel(Engine::Engine &engine, Surface &surface, UI::Context &ctx, f32 delta_seconds) {
-        auto body = ctx.element(UI::ElementDecl{
+    void WorkbenchUi::draw_toggle_row(UI::Context &ctx, f32 delta_seconds, usize index, const char *label, const char *description, bool &value,
+                                      const std::function<void()> &on_change) {
+        auto row = ctx.element(UI::ElementDecl{
             .sizing = {UI::SizingAxis::grow(), UI::SizingAxis::fit()},
-            .padding = UI::Padding::all(22),
-            .child_gap = 15,
-            .direction = UI::LayoutDirection::TopToBottom,
-            .id = UString{"workbench-settings-body"},
+            .padding = UI::Padding::all(12),
+            .child_gap = 12,
+            .child_alignment = {UI::AlignX::Left, UI::AlignY::Center},
+            .background_color = background_with_opacity(panel, effective_background_opacity()),
+            .corner_radius = UI::CornerRadius::all(11.0f),
+            .border = UI::BorderStyle{.color = outline, .width = UI::BorderWidth::all(1)},
         });
-        panel_heading(ctx, font_id_, "SETTINGS", "Settings", "Graphics, window, scrolling, and widget-composition controls for the workbench.");
+        {
+            auto copy = ctx.element(UI::ElementDecl{
+                .sizing = {UI::SizingAxis::grow(), UI::SizingAxis::fit()},
+                .child_gap = 3,
+                .direction = UI::LayoutDirection::TopToBottom,
+            });
+            draw_text(ctx, label, text_style(font_id_, text_primary, 13));
+            draw_text(ctx, description, text_style(font_id_, text_secondary, 10));
+        }
+        const UI::ToggleResult result = UI::switch_toggle(
+            ctx,
+            UI::ElementDecl{
+                .sizing = {UI::SizingAxis::fixed(42.0f), UI::SizingAxis::fixed(23.0f)},
+                .id = UString{"workbench-toggle-" + std::to_string(index)},
+            },
+            toggle_style(), toggle_states_[index], delta_seconds, value);
+        if (result.clicked) {
+            value = !value;
+            on_change();
+        }
+    }
 
-        const auto apply_presentation_config = [&](const Engine::EngineConfig &config) {
-            Surface *primary_surface = primary_window_ ? find_surface(*primary_window_) : nullptr;
-            const Core::RenderSurfaceHandle config_surface =
-                primary_surface != nullptr ? primary_surface->handle : surface.handle;
-            auto applied = engine.apply_runtime_settings(config_surface, config);
-            if (!applied) {
-                return applied;
-            }
-            for (const auto &[window, other_surface] : surfaces_) {
-                if (window == config_surface.window_id) {
-                    continue;
-                }
-                if (const Core::RendererResult mirrored = engine.set_presentation_settings(
-                        other_surface->handle,
-                        config.features.presentation);
-                    !mirrored) {
-                    Foundation::log_warn(
-                        "UiWorkbench: failed to mirror presentation settings to window {}: {}",
-                        static_cast<usize>(window),
-                        mirrored.error().message);
-                }
-            }
+    auto WorkbenchUi::apply_presentation_config(Engine::Engine &engine, Surface &surface, const Engine::EngineConfig &config) {
+        Surface *primary_surface = primary_window_ ? find_surface(*primary_window_) : nullptr;
+        const Core::RenderSurfaceHandle config_surface =
+            primary_surface != nullptr ? primary_surface->handle : surface.handle;
+        auto applied = engine.apply_runtime_settings(config_surface, config);
+        if (!applied) {
             return applied;
-        };
+        }
+        for (const auto &[window, other_surface] : surfaces_) {
+            if (window == config_surface.window_id) {
+                continue;
+            }
+            if (const Core::RendererResult mirrored = engine.set_presentation_settings(
+                    other_surface->handle,
+                    config.features.presentation);
+                !mirrored) {
+                Foundation::log_warn(
+                    "UiWorkbench: failed to mirror presentation settings to window {}: {}",
+                    static_cast<usize>(window),
+                    mirrored.error().message);
+            }
+        }
+        return applied;
+    }
 
+    void WorkbenchUi::build_graphics_section(Engine::Engine &engine, Surface &surface, UI::Context &ctx, f32 delta_seconds) {
+        const auto apply_presentation_config = [&](const Engine::EngineConfig &config) { return this->apply_presentation_config(engine, surface, config); };
         const std::span<const RHI::PhysicalGpu> adapters = engine.gpu_inventory().gpus;
         if (!adapters.empty()) {
             // Both dropdown indices default to 0, which silently claims "Vulkan on the first-listed
@@ -1630,7 +1655,7 @@ namespace SFT::UiWorkbench {
                 } else {
 
 
-                    const std::string reconstruction_error = rebuilt.error().message;
+                    const UString reconstruction_error = rebuilt.error().message;
                     if (RHI::RhiDevice *current_device = engine.rhi_device()) {
                         if (auto ui_restored = recreate_surface_renderers(*current_device); !ui_restored) {
                             status_message_ = "Graphics reconstruction failed: " + reconstruction_error +
@@ -1647,7 +1672,9 @@ namespace SFT::UiWorkbench {
         } else {
             draw_text(ctx, "No graphics devices were discovered.", text_style(font_id_, warning, 12));
         }
+    }
 
+    void WorkbenchUi::build_window_type_section(Engine::Engine &engine, UI::Context &ctx, f32 delta_seconds) {
         {
             UI::DropdownStyle window_type_dropdown_style{};
             window_type_dropdown_style.trigger = action_button_style();
@@ -1728,45 +1755,25 @@ namespace SFT::UiWorkbench {
                 }
             }
         }
+    }
 
+    void WorkbenchUi::build_widget_toggles(UI::Context &ctx, f32 delta_seconds) {
         const auto toggle_row = [&](usize index, const char *label, const char *description, bool &value, const std::function<void()> &on_change = [] {}) {
-            auto row = ctx.element(UI::ElementDecl{
-                .sizing = {UI::SizingAxis::grow(), UI::SizingAxis::fit()},
-                .padding = UI::Padding::all(12),
-                .child_gap = 12,
-                .child_alignment = {UI::AlignX::Left, UI::AlignY::Center},
-                .background_color = background_with_opacity(panel, effective_background_opacity()),
-                .corner_radius = UI::CornerRadius::all(11.0f),
-                .border = UI::BorderStyle{.color = outline, .width = UI::BorderWidth::all(1)},
-            });
-            {
-                auto copy = ctx.element(UI::ElementDecl{
-                    .sizing = {UI::SizingAxis::grow(), UI::SizingAxis::fit()},
-                    .child_gap = 3,
-                    .direction = UI::LayoutDirection::TopToBottom,
-                });
-                draw_text(ctx, label, text_style(font_id_, text_primary, 13));
-                draw_text(ctx, description, text_style(font_id_, text_secondary, 10));
-            }
-            const UI::ToggleResult result = UI::switch_toggle(
-                ctx,
-                UI::ElementDecl{
-                    .sizing = {UI::SizingAxis::fixed(42.0f), UI::SizingAxis::fixed(23.0f)},
-                    .id = UString{"workbench-toggle-" + std::to_string(index)},
-                },
-                toggle_style(), toggle_states_[index], delta_seconds, value);
-            if (result.clicked) {
-                value = !value;
-                on_change();
-            } };
-
+            draw_toggle_row(ctx, delta_seconds, index, label, description, value, on_change);
+        };
         toggle_row(0, "Slider enabled", "Whole-control interaction gate", slider_enabled_);
         toggle_row(1, "Marker parts", "Hide ticks and generated labels", show_slider_markers_);
         toggle_row(2, "Custom thumb", "Replace geometry while retaining drag behavior", use_custom_thumb_);
         toggle_row(3, "Color picker enabled", "Disabled visuals keep layout stable", picker_enabled_);
         toggle_row(4, "Alpha part", "Remove the alpha strip independently", show_alpha_);
         toggle_row(5, "Preview part", "Remove preview without changing color state", show_preview_);
+    }
 
+    void WorkbenchUi::build_hdr_section(Engine::Engine &engine, Surface &surface, UI::Context &ctx, f32 delta_seconds) {
+        const auto apply_presentation_config = [&](const Engine::EngineConfig &config) { return this->apply_presentation_config(engine, surface, config); };
+        const auto toggle_row = [&](usize index, const char *label, const char *description, bool &value, const std::function<void()> &on_change = [] {}) {
+            draw_toggle_row(ctx, delta_seconds, index, label, description, value, on_change);
+        };
         section_label(ctx, font_id_, "PRESENTATION");
         toggle_row(10, "HDR", "Use compositor-managed linear scRGB presentation", hdr_enabled_, [&] {
             Engine::EngineConfig config = engine.config();
@@ -1907,6 +1914,13 @@ namespace SFT::UiWorkbench {
                 }
             }
         }
+    }
+
+    void WorkbenchUi::build_transparency_section(Engine::Engine &engine, Surface &surface, UI::Context &ctx, f32 delta_seconds) {
+        const auto apply_presentation_config = [&](const Engine::EngineConfig &config) { return this->apply_presentation_config(engine, surface, config); };
+        const auto toggle_row = [&](usize index, const char *label, const char *description, bool &value, const std::function<void()> &on_change = [] {}) {
+            draw_toggle_row(ctx, delta_seconds, index, label, description, value, on_change);
+        };
         toggle_row(8, "Transparent swapchain", "Use premultiplied compositor alpha for this surface", swapchain_transparent_, [&] {
             Engine::EngineConfig config = engine.config();
             config.features.presentation.transparent_composition = swapchain_transparent_;
@@ -1977,7 +1991,12 @@ namespace SFT::UiWorkbench {
                 true);
             ui_background_opacity_ = opacity_result.value;
         }
+    }
 
+    void WorkbenchUi::build_window_composition_section(Engine::Engine &engine, Surface &surface, UI::Context &ctx, f32 delta_seconds) {
+        const auto toggle_row = [&](usize index, const char *label, const char *description, bool &value, const std::function<void()> &on_change = [] {}) {
+            draw_toggle_row(ctx, delta_seconds, index, label, description, value, on_change);
+        };
         section_label(ctx, font_id_, "OS WINDOW COMPOSITION");
         {
 
@@ -2024,7 +2043,12 @@ namespace SFT::UiWorkbench {
         toggle_row(7, "Window decorated", "Disable to remove the OS title bar/border", window_decorated_, [&] {
             engine.window_requests().set_decorated(surface.handle.window_id, window_decorated_);
         });
+    }
 
+    void WorkbenchUi::build_window_blur_section(Engine::Engine &engine, Surface &surface, UI::Context &ctx, f32 delta_seconds) {
+        const auto toggle_row = [&](usize index, const char *label, const char *description, bool &value, const std::function<void()> &on_change = [] {}) {
+            draw_toggle_row(ctx, delta_seconds, index, label, description, value, on_change);
+        };
         section_label(ctx, font_id_, "WINDOW BLUR");
         if (supported_blur_kinds_.empty()) {
             draw_text(ctx, "No blur-capable window effect is supported on this OS build.", text_style(font_id_, text_secondary, 11));
@@ -2081,7 +2105,9 @@ namespace SFT::UiWorkbench {
                                                   window_blur_enabled_);
             });
         }
+    }
 
+    void WorkbenchUi::build_composed_dropdown_section(UI::Context &ctx, f32 delta_seconds) {
         section_label(ctx, font_id_, "COMPOSED DROPDOWN");
         const std::array options{
             dropdown_option(font_id_, "Aurora Glass", accent),
@@ -2156,7 +2182,9 @@ namespace SFT::UiWorkbench {
             true,
             composition);
         selected_preset_ = dropdown_result.selected_index;
+    }
 
+    void WorkbenchUi::build_scrolling_section(UI::Context &ctx, f32 delta_seconds) {
         section_label(ctx, font_id_, "SCROLLING");
 
         const auto scroll_toggle_row = [&](usize index, const char *label, const char *description, bool &value) {
@@ -2253,6 +2281,27 @@ namespace SFT::UiWorkbench {
             show_alpha_ = true;
             show_preview_ = true;
         }
+    }
+
+    void WorkbenchUi::build_settings_panel(Engine::Engine &engine, Surface &surface, UI::Context &ctx, f32 delta_seconds) {
+        auto body = ctx.element(UI::ElementDecl{
+            .sizing = {UI::SizingAxis::grow(), UI::SizingAxis::fit()},
+            .padding = UI::Padding::all(22),
+            .child_gap = 15,
+            .direction = UI::LayoutDirection::TopToBottom,
+            .id = UString{"workbench-settings-body"},
+        });
+        panel_heading(ctx, font_id_, "SETTINGS", "Settings", "Graphics, window, scrolling, and widget-composition controls for the workbench.");
+
+        build_graphics_section(engine, surface, ctx, delta_seconds);
+        build_window_type_section(engine, ctx, delta_seconds);
+        build_widget_toggles(ctx, delta_seconds);
+        build_hdr_section(engine, surface, ctx, delta_seconds);
+        build_transparency_section(engine, surface, ctx, delta_seconds);
+        build_window_composition_section(engine, surface, ctx, delta_seconds);
+        build_window_blur_section(engine, surface, ctx, delta_seconds);
+        build_composed_dropdown_section(ctx, delta_seconds);
+        build_scrolling_section(ctx, delta_seconds);
     }
 
     /// Builds text panel.

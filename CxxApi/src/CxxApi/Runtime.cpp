@@ -193,19 +193,19 @@ namespace SFT::CxxApi {
         o.enable_native_access = static_cast<bool>(features.enable_native_access_extension);
         o.enable_shader_disk_cache = app.engine.enable_shader_disk_cache;
         o.presentation = PresentationOptions{
+            .frame_rate_limit_fps = p.frame_rate_limit_fps,
+            .variable_refresh_margin_fps = p.variable_refresh_margin_fps,
+            .unfocused_frame_rate_limit_fps = p.unfocused_frame_rate_limit_fps,
             .vsync = static_cast<VSync>(p.vsync),
             .variable_refresh = static_cast<VariableRefresh>(p.variable_refresh),
             .latency = static_cast<LatencyMode>(p.latency),
             .preference = static_cast<PresentationPreference>(p.preference),
-            .hdr_enabled = static_cast<bool>(p.hdr_enabled),
             .hdr_color_space = static_cast<HdrColorSpace>(p.hdr_color_space),
-            .transparent_composition = static_cast<bool>(p.transparent_composition),
             .swapchain_image_count = p.swapchain_image_count,
-            .allow_present_from_compute = static_cast<bool>(p.allow_present_from_compute),
             .frame_rate_limit = static_cast<FrameRateLimit>(p.frame_rate_limit_mode),
-            .frame_rate_limit_fps = p.frame_rate_limit_fps,
-            .variable_refresh_margin_fps = p.variable_refresh_margin_fps,
-            .unfocused_frame_rate_limit_fps = p.unfocused_frame_rate_limit_fps,
+            .hdr_enabled = static_cast<bool>(p.hdr_enabled),
+            .transparent_composition = static_cast<bool>(p.transparent_composition),
+            .allow_present_from_compute = static_cast<bool>(p.allow_present_from_compute),
             .snap_frame_rate_limit_to_refresh = static_cast<bool>(p.snap_frame_rate_limit_to_refresh),
         };
         return o;

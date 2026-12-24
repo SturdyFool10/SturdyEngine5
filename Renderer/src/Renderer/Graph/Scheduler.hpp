@@ -28,7 +28,7 @@ namespace SFT::Renderer::Graph {
 
     struct ExecutionResult {
         ExecutionOutcome outcome = ExecutionOutcome::Running;
-        std::string message;
+        UString message;
         std::vector<Diagnostic> diagnostics;
     };
 
@@ -56,9 +56,9 @@ namespace SFT::Renderer::Graph {
         virtual ~ExecutionBackend() = default;
         [[nodiscard]] virtual Capabilities capabilities() const = 0;
         /// Records and submits; returns once the work is handed to the queues (it must not wait for the GPU).
-        [[nodiscard]] virtual std::expected<Submission, std::string> submit(SubmitContext &context) = 0;
+        [[nodiscard]] virtual std::expected<Submission, UString> submit(SubmitContext &context) = 0;
         /// Calls `done` (from any thread) when the GPU finished the submission, or failed (device loss).
-        virtual void on_complete(const Submission &submission, std::function<void(std::expected<void, std::string>)> done) = 0;
+        virtual void on_complete(const Submission &submission, std::function<void(std::expected<void, UString>)> done) = 0;
         virtual void device_lost() {}
     };
 
@@ -98,7 +98,7 @@ namespace SFT::Renderer::Graph {
         /// Executions this one must follow: it starts when they have been submitted, and the GPU waits for their completion signals.
         std::vector<ExecutionHandle> after;
         u64 frame_index = 0;
-        std::string label;
+        UString label;
     };
 
     struct SchedulerConfig {
@@ -143,7 +143,7 @@ namespace SFT::Renderer::Graph {
 
         /// Values for `TextureResource::size_source` (window size, render scale, shadow resolution). Changing one resizes tied resources at the
         /// next execution without touching the definition.
-        void set_size(const std::string &name, RHI::Extent3D extent);
+        void set_size(const ustr &name, RHI::Extent3D extent);
         /// Tells the scheduler the device was lost: cached plans and prepared state are dropped and the backend is told.
         void notify_device_lost();
 
@@ -158,7 +158,7 @@ namespace SFT::Renderer::Graph {
         void make_ready(const std::shared_ptr<ExecutionState> &state);
         void drain();
         void process(const std::shared_ptr<ExecutionState> &state);
-        void finish(const std::shared_ptr<ExecutionState> &state, ExecutionOutcome outcome, std::string message, bool release_slot);
+        void finish(const std::shared_ptr<ExecutionState> &state, ExecutionOutcome outcome, UString message, bool release_slot);
 
         std::shared_ptr<GraphDefinition> definition_;
         SchedulerConfig config_;

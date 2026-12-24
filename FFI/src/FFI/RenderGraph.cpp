@@ -98,8 +98,8 @@ namespace {
             out += std::to_string(*integer);
         } else if (const auto *real = std::get_if<SFT::f64>(&value)) {
             json_number(out, *real);
-        } else if (const auto *text = std::get_if<std::string>(&value)) {
-            json_string(out, *text);
+        } else if (const auto *text = std::get_if<UString>(&value)) {
+            json_string(out, text->cpp_string_view());
         } else if (const auto *numbers = std::get_if<std::vector<SFT::f64>>(&value)) {
             out += '[';
             for (std::size_t i = 0; i < numbers->size(); ++i) {
@@ -128,7 +128,7 @@ namespace {
         const G::GraphView view = definition.view();
         const auto name_of = [&](G::NodeId id) -> std::string {
             for (const G::NodeInfo &node : view.nodes) {
-                if (node.id == id) return node.name;
+                if (node.id == id) return node.name.cpp_string();
             }
             return {};
         };
@@ -354,7 +354,7 @@ SturdyResult STURDY_ABI_CALL sturdy_render_graph_node_types_json(SturdyRenderGra
     return with_graph(graph, [&](GraphBox &box) -> SturdyResult {
         std::string text = "[";
         bool first = true;
-        for (const std::string &name : box.registry->names()) {
+        for (const UString &name : box.registry->names()) {
             if (!first) text += ',';
             first = false;
             json_string(text, name);
@@ -668,7 +668,7 @@ SturdyResult STURDY_ABI_CALL sturdy_frame_graph_node_types_json(SturdyEngine eng
     return with_engine(engine, [&](E::Engine &e) -> SturdyResult {
         std::string text = "[";
         bool first = true;
-        for (const std::string &name : e.frame_graph().registry()->names()) {
+        for (const UString &name : e.frame_graph().registry()->names()) {
             if (!first) text += ',';
             first = false;
             json_string(text, name);

@@ -53,54 +53,60 @@ namespace SFT::Renderer::Graph {
         return h;
     }
 
+    /// The same hash over a `UString`'s UTF-8 bytes (so it matches the `string_view` overload for the same text).
+    template <std::same_as<UString> T>
+    [[nodiscard]] inline u64 hash_string(const T &text) noexcept {
+        return hash_string(text.cpp_string_view());
+    }
+
     // ---- property bag ----------------------------------------------------------------------------------------------------------------
 
-    using PropertyValue = std::variant<bool, i64, f64, std::string, std::vector<f64>>;
+    using PropertyValue = std::variant<bool, i64, f64, UString, std::vector<f64>>;
 
     /// A node's configuration: named values of a few plain kinds. Ordered, so it hashes and serializes deterministically.
     class PropertyBag {
       public:
         PropertyBag() = default;
-        PropertyBag(std::initializer_list<std::pair<const std::string, PropertyValue>> values) : values_(values) {}
+        PropertyBag(std::initializer_list<std::pair<const UString, PropertyValue>> values) : values_(values) {}
 
-        PropertyBag &set(std::string key, PropertyValue value) {
+        PropertyBag &set(UString key, PropertyValue value) {
             values_[std::move(key)] = std::move(value);
             return *this;
         }
-        bool erase(const std::string &key) { return values_.erase(key) != 0; }
-        [[nodiscard]] bool contains(const std::string &key) const { return values_.contains(key); }
-        [[nodiscard]] const PropertyValue *find(const std::string &key) const {
-            const auto it = values_.find(key);
+        bool erase(const ustr &key) { return values_.erase(UString{key}) != 0; }
+        [[nodiscard]] bool contains(const ustr &key) const { return values_.contains(UString{key}); }
+        [[nodiscard]] const PropertyValue *find(const ustr &key) const {
+            const auto it = values_.find(UString{key});
             return it == values_.end() ? nullptr : &it->second;
         }
-        [[nodiscard]] bool get_bool(const std::string &key, bool fallback = false) const {
+        [[nodiscard]] bool get_bool(const ustr &key, bool fallback = false) const {
             const PropertyValue *v = find(key);
             return v != nullptr && std::holds_alternative<bool>(*v) ? std::get<bool>(*v) : fallback;
         }
-        [[nodiscard]] i64 get_int(const std::string &key, i64 fallback = 0) const {
+        [[nodiscard]] i64 get_int(const ustr &key, i64 fallback = 0) const {
             const PropertyValue *v = find(key);
             if (v == nullptr) return fallback;
             if (std::holds_alternative<i64>(*v)) return std::get<i64>(*v);
             if (std::holds_alternative<f64>(*v)) return static_cast<i64>(std::get<f64>(*v));
             return fallback;
         }
-        [[nodiscard]] f64 get_float(const std::string &key, f64 fallback = 0.0) const {
+        [[nodiscard]] f64 get_float(const ustr &key, f64 fallback = 0.0) const {
             const PropertyValue *v = find(key);
             if (v == nullptr) return fallback;
             if (std::holds_alternative<f64>(*v)) return std::get<f64>(*v);
             if (std::holds_alternative<i64>(*v)) return static_cast<f64>(std::get<i64>(*v));
             return fallback;
         }
-        [[nodiscard]] std::string get_string(const std::string &key, std::string fallback = {}) const {
+        [[nodiscard]] UString get_string(const ustr &key, UString fallback = {}) const {
             const PropertyValue *v = find(key);
-            return v != nullptr && std::holds_alternative<std::string>(*v) ? std::get<std::string>(*v) : std::move(fallback);
+            return v != nullptr && std::holds_alternative<UString>(*v) ? std::get<UString>(*v) : std::move(fallback);
         }
-        [[nodiscard]] const std::map<std::string, PropertyValue> &values() const noexcept { return values_; }
+        [[nodiscard]] const std::map<UString, PropertyValue> &values() const noexcept { return values_; }
         [[nodiscard]] bool empty() const noexcept { return values_.empty(); }
         [[nodiscard]] u64 hash() const noexcept {
             u64 h = 0x1234567;
             for (const auto &[key, value] : values_) {
-                h = hash_combine(h, hash_string(key));
+                h = hash_combine(h, hash_string(key.cpp_string_view()));
                 h = hash_combine(h, value.index());
                 std::visit(
                     [&](const auto &v) {
@@ -108,7 +114,7 @@ namespace SFT::Renderer::Graph {
                         if constexpr (std::is_same_v<T, bool>) h = hash_combine(h, v ? 1u : 0u);
                         else if constexpr (std::is_same_v<T, i64>) h = hash_combine(h, static_cast<u64>(v));
                         else if constexpr (std::is_same_v<T, f64>) h = hash_combine(h, std::bit_cast<u64>(v));
-                        else if constexpr (std::is_same_v<T, std::string>) h = hash_combine(h, hash_string(v));
+                        else if constexpr (std::is_same_v<T, UString>) h = hash_combine(h, hash_string(v.cpp_string_view()));
                         else for (const f64 x : v) h = hash_combine(h, std::bit_cast<u64>(x));
                     },
                     value);
@@ -118,7 +124,7 @@ namespace SFT::Renderer::Graph {
         [[nodiscard]] friend bool operator==(const PropertyBag &, const PropertyBag &) = default;
 
       private:
-        std::map<std::string, PropertyValue> values_;
+        std::map<UString, PropertyValue> values_;
     };
 
     // ---- resources -------------------------------------------------------------------------------------------------------------------
@@ -156,7 +162,7 @@ namespace SFT::Renderer::Graph {
         RHI::TextureUsage usage = RHI::TextureUsage::Sampled;
         /// When set, the extent is `scale` times the named size source's extent (see `GraphSizes`), so one change of resolution resizes every
         /// resource tied to it without touching the definition.
-        std::string size_source;
+        UString size_source;
         f32 size_scale = 1.0f;
         [[nodiscard]] friend bool operator==(const TextureResource &a, const TextureResource &b) noexcept {
             return a.dimension == b.dimension && a.format == b.format && a.extent.width == b.extent.width && a.extent.height == b.extent.height &&
@@ -176,7 +182,7 @@ namespace SFT::Renderer::Graph {
     /// "value", or anything an application registers).
     struct ResourceDesc {
         ResourceKind kind = ResourceKind::Texture;
-        std::string type = "texture";
+        UString type = "texture";
         TextureResource texture{};
         BufferResource buffer{};
         /// Size of a `Custom` resource, for the allocator and the alias planner. For an acceleration structure: its storage size.
@@ -189,10 +195,10 @@ namespace SFT::Renderer::Graph {
         Lifetime lifetime = Lifetime::Transient;
         AliasPolicy alias = AliasPolicy::Allowed;
         /// Names a pool (and its budget) in the render-target pool; empty means the default pool.
-        std::string pool;
+        UString pool;
         /// How many past executions of this resource's producer a temporal edge may read (the graph keeps `history_depth + 1` copies).
         u32 history_depth = 0;
-        std::string label;
+        UString label;
 
         [[nodiscard]] static ResourceDesc texture_2d(RHI::Format format, u32 width, u32 height, RHI::TextureUsage usage = RHI::TextureUsage::Sampled | RHI::TextureUsage::ColorAttachment) {
             ResourceDesc d;
@@ -296,11 +302,11 @@ namespace SFT::Renderer::Graph {
     }
 
     struct PinDecl {
-        std::string name;
+        UString name;
         PinDirection direction = PinDirection::Input;
         /// The connection type; an input also accepts the names in `accepts`.
-        std::string type = "texture";
-        std::vector<std::string> accepts;
+        UString type = "texture";
+        std::vector<UString> accepts;
         /// An optional input may stay unconnected (the node asks `is_connected`); a required one is a validation error when unconnected.
         bool optional = false;
         /// An input that takes any number of connections (a list of textures).
@@ -309,11 +315,11 @@ namespace SFT::Renderer::Graph {
         /// Output only: what is produced.
         ResourceDesc resource{};
         /// Output only: names an input pin of the same node whose resource this output updates in place (a new version of the same allocation).
-        std::string in_place_of;
+        UString in_place_of;
         /// In a frame host: the frame's blackboard name this pin stands for ("sturdy.render.gbuffer-albedo"). Before a node runs, its connected
         /// input pins publish their texture/buffer under their semantic; after it ran, its output pins do (or, for late-bound outputs, are bound
         /// to what the node published). That is how engine passes and your own nodes exchange the frame's textures through ordinary connections.
-        std::string semantic;
+        UString semantic;
         /// Output only: the application can take this resource out of the graph (export). It keeps the node alive.
         bool exported = false;
         /// Input only: requirements on the connected resource beyond its type (usage flags the producer must declare).
@@ -371,7 +377,7 @@ namespace SFT::Renderer::Graph {
     /// Identifies a pipeline the service builds (see PipelineService). `hash` covers every input that decides compatibility.
     struct PipelineKey {
         u64 hash = 0;
-        std::string label;
+        UString label;
         [[nodiscard]] friend bool operator==(const PipelineKey &a, const PipelineKey &b) noexcept { return a.hash == b.hash; }
     };
 
@@ -380,7 +386,7 @@ namespace SFT::Renderer::Graph {
         /// Used when the node's policy is `UseFallback`.
         PipelineKey fallback;
         /// Same logical shader across variants, for `UsePrevious`.
-        std::string logical_name;
+        UString logical_name;
     };
 
     struct NodeDecl {
@@ -396,9 +402,9 @@ namespace SFT::Renderer::Graph {
         std::array<f32, 4> clear_value{0, 0, 0, 0};
         std::vector<PipelineRequirement> pipelines;
         /// Backend capabilities the node needs ("ray_tracing", "mesh_shaders", ...); unsupported ones invalidate the node.
-        std::vector<std::string> required_features;
+        std::vector<UString> required_features;
 
-        [[nodiscard]] const PinDecl *find_pin(std::string_view name, PinDirection direction) const noexcept {
+        [[nodiscard]] const PinDecl *find_pin(const ustr &name, PinDirection direction) const noexcept {
             for (const PinDecl &pin : pins) {
                 if (pin.direction == direction && pin.name == name) return &pin;
             }
@@ -414,11 +420,11 @@ namespace SFT::Renderer::Graph {
     struct Diagnostic {
         Severity severity = Severity::Error;
         /// Stable machine-readable code ("cycle", "missing-input", "type-mismatch", ...).
-        std::string code;
+        UString code;
         /// The node path (flattened subgraph paths use '/'); empty for graph-wide diagnostics.
-        std::string node;
-        std::string pin;
-        std::string message;
+        UString node;
+        UString pin;
+        UString message;
     };
 
     struct GraphError {
@@ -435,7 +441,7 @@ namespace SFT::Renderer::Graph {
             Stale,
         };
         Code code = Code::InvalidArgument;
-        std::string message;
+        UString message;
     };
 
 } // namespace SFT::Renderer::Graph

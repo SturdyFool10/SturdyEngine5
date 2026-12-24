@@ -61,8 +61,8 @@ namespace SFT::Engine {
             return best;
         }
 
-        [[nodiscard]] bool id_matches(const RHI::PhysicalGpu &gpu, const string &id) {
-            return adapter_stable_id(gpu) == id || (!gpu.physical_device_id.empty() && gpu.physical_device_id == id);
+        [[nodiscard]] bool id_matches(const RHI::PhysicalGpu &gpu, const UString &id) {
+            return adapter_stable_id(gpu) == id || (!gpu.physical_device_id.empty() && id.cpp_string_view() == gpu.physical_device_id);
         }
 
         /// Backend for `gpu` when the caller did not insist on one: the current one if supported, else the first
@@ -79,7 +79,7 @@ namespace SFT::Engine {
             return std::nullopt;
         }
 
-        [[nodiscard]] DeviceResolution failure(string message) {
+        [[nodiscard]] DeviceResolution failure(UString message) {
             DeviceResolution out;
             out.error = std::move(message);
             return out;
@@ -87,7 +87,7 @@ namespace SFT::Engine {
 
     } // namespace
 
-    string adapter_stable_id(const RHI::PhysicalGpu &gpu) {
+    UString adapter_stable_id(const RHI::PhysicalGpu &gpu) {
         u64 hash = 0xcbf29ce484222325ull;
         const auto mix = [&hash](u8 byte) {
             hash ^= byte;

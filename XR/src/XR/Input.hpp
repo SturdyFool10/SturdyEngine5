@@ -131,8 +131,8 @@ namespace SFT::XR {
     };
 
     struct FloatState {
-        bool active = false;
         f32 value = 0.0f;
+        bool active = false;
         bool changed = false;
     };
 

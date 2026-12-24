@@ -630,285 +630,353 @@ namespace SFT::Audio {
         return field;
     }
 
-    void RaycastAcoustics::evaluate(std::span<const AcousticsQuery> queries, std::span<AcousticsResult> results) {
-        if (queries.empty() || !scene_) {
-            return;
-        }
-        const RaycastAcousticsSettings &cfg = settings_;
-        const glm::vec3 listener = queries.front().listener; // queries from one pass share a listener
+    // ---- RaycastAcoustics::evaluate and its steps -----------------------------------------------------------------------------------
 
-        // ---- the listener's side of every path, traced once for all sources (and kept while the listener stays put) -------------
-        const bool reuse = cfg.cache.enabled && cached_ && have_room_ && cache_age_ < cfg.cache.max_age &&
-                           glm::distance(listener, cached_listener_) <= cfg.cache.listener_distance;
-        RoomEstimate room;
-        if (reuse) {
-            ++cache_age_;
-            room = last_room_;
-        } else {
-            if (!baked_field_ || !baked_field_->lookup(listener, room)) {
-                room = estimate_room(listener);
+    namespace {
+        /// Which effects apply to one query: the global setting, the source's own opt-in, and a non-zero strength.
+        struct QueryEffects {
+            bool muffling = false;
+            bool bounces = false;
+            bool directional = false;
+            bool delay = false;
+            bool reverb = false;
+            bool doppler = false;
+
+            QueryEffects(const RaycastAcousticsSettings &cfg, const AcousticsQuery &q) {
+                const auto on = [&](AcousticEffect e) { return (q.enabled_effects & static_cast<u32>(e)) != 0; };
+                muffling = cfg.muffling.enabled && on(AcousticEffect::Muffling) && q.muffling_scale > 0.0f;
+                bounces = cfg.bounces.enabled && on(AcousticEffect::MaterialBounces);
+                directional = cfg.directionality.enabled && on(AcousticEffect::Directionality);
+                delay = cfg.propagation.enabled && on(AcousticEffect::PropagationDelay);
+                reverb = cfg.reverb.enabled && on(AcousticEffect::Reverb);
+                doppler = cfg.doppler.mode != DopplerMode::Off && on(AcousticEffect::Doppler);
             }
-            last_room_ = room;
-            have_room_ = true;
-            cached_listener_ = listener;
-            cache_age_ = 0;
-            ++listener_traces_;
-            cached_ = std::make_shared<std::vector<CachedVertex>>();
-        }
-        std::vector<CachedVertex> &vertices = *cached_;
-        const bool need_paths = cfg.bounces.enabled || cfg.directionality.enabled;
-        const u32 ray_count = std::max(cfg.bounces.rays, 1u);
-        if (need_paths && !reuse) {
-            ++jitter_counter_;
-            const f32 phase = cfg.bounces.jitter ? static_cast<f32>(jitter_counter_) * 0.61803f : 0.0f;
-            vertices.reserve(static_cast<usize>(ray_count) * cfg.bounces.max_bounces);
-            for (u32 i = 0; i < ray_count; ++i) {
-                const glm::vec3 first = fibonacci_direction(i, ray_count, phase);
-                glm::vec3 origin = listener, direction = first;
-                std::array<f32, acoustic_bands> energy{1.0f, 1.0f, 1.0f};
-                f32 length = 0.0f;
-                for (u32 bounce = 1; bounce <= std::max(cfg.bounces.max_bounces, 1u); ++bounce) {
-                    AudioRayHit hit;
-                    if (!scene_->closest_hit(origin, direction, cfg.max_distance - length, hit)) {
-                        break; // the ray escaped into open air
-                    }
-                    length += hit.distance;
-                    const glm::vec3 point = origin + direction * hit.distance + hit.normal * 2e-3f;
-                    const AcousticMaterial *material = materials_ ? materials_->get(hit.material) : nullptr;
-                    f32 scatter = 0.3f;
-                    for (u32 b = 0; b < acoustic_bands; ++b) {
-                        energy[b] *= material != nullptr ? material->reflectivity(b) : 0.6f;
-                    }
-                    if (material != nullptr) scatter = material->scattering;
-                    vertices.push_back(CachedVertex{point, hit.normal, first, energy, length, scatter, bounce, hit.material});
-                    if (*std::max_element(energy.begin(), energy.end()) < cfg.bounces.min_energy) {
-                        break;
-                    }
-                    // Continue: a mirror bounce, or (with probability `scattering`) a diffuse one.
-                    const bool diffuse = hash01(i, bounce, jitter_counter_) < scatter;
-                    direction = diffuse ? cosine_hemisphere(hit.normal, hash01(i, bounce, 7u), hash01(i, bounce, 13u))
-                                        : glm::normalize(direction - 2.0f * glm::dot(direction, hit.normal) * hit.normal);
-                    origin = point;
-                }
-            }
+        };
+
+        using BandPower = std::array<f32, acoustic_bands>;
+
+        /// The listener's room sets the reverb the source is sent into.
+        void apply_reverb(AcousticsResult &result, const RaycastAcousticsSettings &cfg, const RoomEstimate &room, const AcousticsQuery &q) {
+            result.reverb_rt60 = std::clamp(room.rt60 * cfg.reverb.rt60_scale, 0.0f, cfg.reverb.max_rt60);
+            if (result.reverb_rt60 > 0.0f) result.reverb_rt60 = std::max(result.reverb_rt60, cfg.reverb.min_rt60);
+            for (u32 b = 0; b < acoustic_bands; ++b) result.reverb_band_rt60[b] = std::clamp(room.rt60_bands[b] * cfg.reverb.rt60_scale, 0.0f, cfg.reverb.max_rt60);
+            result.reverb_send = std::clamp((1.0f - room.openness) * 0.5f * cfg.reverb.send_scale * q.reverb_scale, 0.0f, 1.0f);
         }
 
-        for (usize qi = 0; qi < queries.size() && qi < results.size(); ++qi) {
-            const AcousticsQuery &q = queries[qi];
-            const auto on = [&](AcousticEffect e) { return (q.enabled_effects & static_cast<u32>(e)) != 0; };
-            const bool muffling_on = cfg.muffling.enabled && on(AcousticEffect::Muffling) && q.muffling_scale > 0.0f;
-            const bool bounces_on = cfg.bounces.enabled && on(AcousticEffect::MaterialBounces);
-            const bool directional_on = cfg.directionality.enabled && on(AcousticEffect::Directionality);
-            const bool delay_on = cfg.propagation.enabled && on(AcousticEffect::PropagationDelay);
-            const bool reverb_on = cfg.reverb.enabled && on(AcousticEffect::Reverb);
-            const bool doppler_on = cfg.doppler.mode != DopplerMode::Off && on(AcousticEffect::Doppler);
-
-            AcousticsResult result;
-            const f32 c = std::max(cfg.propagation.speed_of_sound, 1.0f);
-            if (reverb_on) {
-                result.reverb_rt60 = std::clamp(room.rt60 * cfg.reverb.rt60_scale, 0.0f, cfg.reverb.max_rt60);
-                if (result.reverb_rt60 > 0.0f) result.reverb_rt60 = std::max(result.reverb_rt60, cfg.reverb.min_rt60);
-                for (u32 b = 0; b < acoustic_bands; ++b) result.reverb_band_rt60[b] = std::clamp(room.rt60_bands[b] * cfg.reverb.rt60_scale, 0.0f, cfg.reverb.max_rt60);
-                result.reverb_send = std::clamp((1.0f - room.openness) * 0.5f * cfg.reverb.send_scale * q.reverb_scale, 0.0f, 1.0f);
-            }
-            // Doppler is always spoken for once a provider exists, even when it is off: "off" must not fall back to the mixer's own.
-            result.has_doppler = true;
-
-            const glm::vec3 to_source = q.source - q.listener;
-            const f32 distance = glm::length(to_source);
-            if (distance < 1e-3f) {
-                results[qi] = result;
-                continue;
-            }
-            const glm::vec3 forward = to_source / distance;
-            result.path_length = distance;
-            const glm::vec3 helper = std::fabs(forward.y) < 0.9f ? glm::vec3(0, 1, 0) : glm::vec3(1, 0, 0);
-            const glm::vec3 u = glm::normalize(glm::cross(forward, helper));
-            const glm::vec3 v = glm::cross(forward, u);
-
-            // ---- occlusion: how much of the source can the listener "see", and what leaks through the walls ----------------------
-            const u32 rays = std::max(cfg.muffling.occlusion_rays, 1u);
-            std::array<f32, acoustic_bands> transmitted{0, 0, 0};
-            u32 blocked = 0;
-            for (u32 i = 0; i < rays; ++i) {
-                glm::vec3 target = q.source;
-                if (i > 0) {
-                    const f32 radius = std::sqrt(static_cast<f32>(i) / static_cast<f32>(std::max(rays - 1, 1u))) * q.source_radius;
-                    const f32 angle = static_cast<f32>(i) * kGolden;
-                    target += (u * std::cos(angle) + v * std::sin(angle)) * radius;
-                }
-                u32 crossings = 0;
-                const auto t = transmission_along(q.listener, target, crossings);
-                for (u32 b = 0; b < acoustic_bands; ++b) transmitted[b] += t[b];
-                blocked += crossings > 0 ? 1 : 0;
-            }
-            for (u32 b = 0; b < acoustic_bands; ++b) transmitted[b] /= static_cast<f32>(rays);
-            const bool fully_hidden = blocked == rays;
-            result.line_of_sight = blocked == 0;
-
-            // ---- reflected sound: the listener's rays meet the source -----------------------------------------------------------
-            std::array<f32, acoustic_bands> indirect{0, 0, 0};
-            glm::vec3 arrival_sum(0.0f);
-            f32 arrival_weight = 0.0f, shortest_indirect = std::numeric_limits<f32>::max();
-            const auto add_path = [&](const std::array<f32, acoustic_bands> &power, f32 length, const glm::vec3 &arrival) {
-                f32 mean = 0.0f;
-                for (u32 b = 0; b < acoustic_bands; ++b) { indirect[b] += power[b]; mean += power[b]; }
-                mean /= static_cast<f32>(acoustic_bands);
-                if (mean >= cfg.directionality.min_path_power) {
-                    arrival_sum += arrival * mean;
-                    arrival_weight += mean;
-                    shortest_indirect = std::min(shortest_indirect, length);
-                }
-            };
-            if ((bounces_on || directional_on || delay_on) && !vertices.empty()) {
-                const f32 normalize = 2.0f / static_cast<f32>(ray_count);
-                std::vector<std::array<i32, 4>> seen_planes;
-                for (const CachedVertex &p : vertices) {
-                    const glm::vec3 to = q.source - p.position;
-                    const f32 d = glm::length(to);
-                    if (d < 1e-3f) continue;
-                    const glm::vec3 dir = to / d;
-                    const f32 facing = glm::dot(p.normal, dir);
-                    const f32 total = p.length + d;
-                    if (facing > 0.0f && total <= cfg.max_distance && clear_between(p.position, q.source)) {
-                        // Diffuse hand-off from the surface to the source: Lambert, spread over the rays that share the room.
-                        const f32 spread = (distance * distance) / (total * total) * facing * p.scattering * normalize;
-                        std::array<f32, acoustic_bands> power{};
-                        for (u32 b = 0; b < acoustic_bands; ++b) power[b] = p.energy[b] * spread;
-                        add_path(power, total, p.first_direction);
-                    }
-                    // Mirror echoes: the image of the source in this wall, seen straight from the listener.
-                    if (cfg.bounces.specular_paths && p.bounce == 1 && glm::dot(q.listener - p.position, p.normal) > 0.0f && facing > 0.0f) {
-                        const f32 plane = glm::dot(p.position, p.normal);
-                        const std::array<i32, 4> key{static_cast<i32>(std::lround(p.normal.x * 20.0f)), static_cast<i32>(std::lround(p.normal.y * 20.0f)),
-                                                     static_cast<i32>(std::lround(p.normal.z * 20.0f)), static_cast<i32>(std::lround(plane * 10.0f))};
-                        if (std::find(seen_planes.begin(), seen_planes.end(), key) == seen_planes.end()) {
-                            seen_planes.push_back(key);
-                            const glm::vec3 image = q.source - 2.0f * (glm::dot(q.source, p.normal) - plane) * p.normal;
-                            const glm::vec3 image_to = image - q.listener;
-                            const f32 image_length = glm::length(image_to);
-                            const glm::vec3 image_dir = image_to / std::max(image_length, 1e-6f);
-                            AudioRayHit wall;
-                            if (image_length < cfg.max_distance && scene_->closest_hit(q.listener, image_dir, image_length, wall)) {
-                                const glm::vec3 point = q.listener + image_dir * wall.distance;
-                                if (std::fabs(glm::dot(point - p.position, p.normal)) < 0.05f && clear_between(point + wall.normal * 2e-3f, q.source)) {
-                                    const AcousticMaterial *m = materials_ ? materials_->get(wall.material) : nullptr;
-                                    const f32 mirror = m != nullptr ? 1.0f - m->scattering : 0.7f;
-                                    std::array<f32, acoustic_bands> power{};
-                                    for (u32 b = 0; b < acoustic_bands; ++b) {
-                                        power[b] = (m != nullptr ? m->reflectivity(b) : 0.6f) * mirror * (distance * distance) / (image_length * image_length);
-                                    }
-                                    add_path(power, image_length, image_dir);
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            for (u32 b = 0; b < acoustic_bands; ++b) indirect[b] = std::clamp(indirect[b] * cfg.bounces.gain, 0.0f, 1.0f);
-            if (!bounces_on) indirect = {0, 0, 0};
-
-            // ---- a way round the obstacle ------------------------------------------------------------------------------------------
-            f32 detour_path = std::numeric_limits<f32>::max();
-            glm::vec3 detour_point(0.0f);
-            if (fully_hidden && cfg.muffling.diffraction_probes > 0 && muffling_on) {
-                for (u32 k = 0; k < cfg.muffling.diffraction_probes; ++k) {
-                    const f32 angle = glm::two_pi<f32>() * static_cast<f32>(k) / static_cast<f32>(cfg.muffling.diffraction_probes);
-                    for (f32 radius : {1.0f, 2.5f, 5.0f}) {
-                        const glm::vec3 point = q.source + (u * std::cos(angle) + v * std::sin(angle)) * radius;
-                        u32 c1 = 0, c2 = 0;
-                        (void)transmission_along(q.source, point, c1);
-                        if (c1 != 0) continue;
-                        (void)transmission_along(q.listener, point, c2);
-                        if (c2 != 0) continue;
-                        const f32 path = glm::length(point - q.listener) + radius;
-                        if (path < detour_path) {
-                            detour_path = path;
-                            detour_point = point;
-                        }
-                    }
-                }
-            }
-            const bool have_detour = detour_path < std::numeric_limits<f32>::max();
-
-            // ---- muffling: what the listener hears of a sound that is not in plain view -------------------------------------------
-            std::array<f32, acoustic_bands> power{};
+        /// Power per band that reaches the listener: what leaks through the walls, what arrives by reflection, and what bends round a corner.
+        /// Diffraction bends low frequencies far better than high ones.
+        BandPower band_power(const std::array<f32, acoustic_bands> &transmitted, const BandPower &indirect, bool have_detour, f32 distance, f32 detour_path) {
+            BandPower power{};
             for (u32 b = 0; b < acoustic_bands; ++b) power[b] = transmitted[b] * transmitted[b] + indirect[b];
             if (have_detour) {
-                // Diffraction bends low frequencies far better than high ones.
                 const f32 ratio = std::clamp(distance / detour_path, 0.0f, 1.0f);
-                const std::array<f32, acoustic_bands> bent{ratio, ratio * 0.7f, ratio * 0.35f};
+                const BandPower bent{ratio, ratio * 0.7f, ratio * 0.35f};
                 for (u32 b = 0; b < acoustic_bands; ++b) power[b] = std::max(power[b], bent[b] * bent[b]);
             }
-            if (muffling_on) {
-                const f32 strength = cfg.muffling.strength * q.muffling_scale;
-                for (u32 b = 0; b < acoustic_bands; ++b) {
-                    result.band_gain[b] = std::pow(std::sqrt(std::clamp(power[b], 0.0f, 1.0f)), strength);
-                }
-                const bool any_route = result.line_of_sight || have_detour || (indirect[1] + indirect[2]) * 0.5f > 1e-3f || blocked < rays;
-                f32 gain = std::max(result.band_gain[1], cfg.muffling.min_gain);
-                const f32 ratio = std::clamp(result.band_gain[2] / std::max(result.band_gain[1], 1e-3f), 0.0f, 1.0f);
-                f32 cutoff = std::exp(lerp(std::log(cfg.muffling.min_cutoff_hz), std::log(cfg.muffling.max_cutoff_hz), ratio));
-                if (!any_route) {
-                    // Nothing connects the two: only what leaks through the structure, and very dull.
-                    cutoff = std::min(cutoff, cfg.muffling.no_path_cutoff_hz);
-                    gain *= cfg.muffling.no_path_gain;
-                }
-                result.broadband_gain = gain;
-                result.lowpass_cutoff = std::clamp(cutoff, 20.0f, 20000.0f);
-                if (reverb_on) {
-                    result.reverb_send = std::clamp(result.reverb_send + (1.0f - gain) * cfg.reverb.occluded_boost * q.reverb_scale, 0.0f, 1.0f);
-                }
-            }
-
-            // ---- directionality: the line of sight averaged with where the sound last bounced --------------------------------------
-            glm::vec3 arrival = forward;
-            if (directional_on && cfg.directionality.bounce_blend > 0.0f) {
-                glm::vec3 mixed = result.line_of_sight ? forward * std::max(power[1], 0.05f) : glm::vec3(0.0f);
-                if (have_detour) mixed += glm::normalize(detour_point - q.listener) * std::max(power[1], 0.05f);
-                mixed += arrival_sum;
-                if (glm::dot(mixed, mixed) > 1e-12f) {
-                    const glm::vec3 bounce_heard = glm::normalize(mixed);
-                    arrival = glm::normalize(forward * (1.0f - cfg.directionality.bounce_blend) + bounce_heard * cfg.directionality.bounce_blend);
-                    if (glm::dot(arrival - forward, arrival - forward) > 1e-6f) {
-                        result.apparent_direction = arrival;
-                        result.has_apparent_direction = true;
-                    } else {
-                        arrival = forward;
-                    }
-                }
-            }
-
-            // ---- how long the sound takes: along the shortest route there is ----------------------------------------------------------
-            f32 path = distance;
-            if (!result.line_of_sight) {
-                if (shortest_indirect < std::numeric_limits<f32>::max()) path = std::max(distance, shortest_indirect);
-                if (have_detour) path = std::min(path > distance ? path : std::numeric_limits<f32>::max(), detour_path);
-                if (path == std::numeric_limits<f32>::max()) path = distance;
-            }
-            result.path_length = path;
-            if (delay_on) {
-                const f32 scale = cfg.propagation.delay_scale * q.delay_scale;
-                // With pitch Doppler the voice is resampled for motion, so the delay carries only the detour's excess:
-                // a continuously changing full delay would bend the pitch a second time.
-                const f32 delay = cfg.doppler.mode == DopplerMode::Pitch && doppler_on ? (path - distance) / c : path / c;
-                result.extra_delay_seconds = std::clamp(delay * scale, 0.0f, cfg.propagation.max_delay_seconds);
-            }
-
-            // ---- Doppler along the path the sound really takes ---------------------------------------------------------------------------
-            result.doppler = 1.0f;
-            if (doppler_on && cfg.doppler.mode == DopplerMode::Pitch) {
-                const glm::vec3 dir = cfg.doppler.along_arrival_path ? arrival : forward;
-                const f32 factor = cfg.doppler.factor * q.doppler_scale;
-                // Listener moving toward the source and source moving toward the listener both raise pitch.
-                const f32 listener_along = glm::dot(q.listener_velocity, dir) * factor;
-                const f32 source_along = glm::dot(q.source_velocity, dir) * factor;
-                const f32 limit = c * 0.9f;
-                const f32 ratio = (c + std::clamp(listener_along, -limit, limit)) / (c + std::clamp(source_along, -limit, limit));
-                result.doppler = std::clamp(ratio, cfg.doppler.min_ratio, cfg.doppler.max_ratio);
-            }
-            results[qi] = result;
+            return power;
         }
+
+        /// What the listener hears of a sound that is not in plain view: per-band gain, a broadband gain and a low-pass cutoff.
+        void apply_muffling(AcousticsResult &result, const RaycastAcousticsSettings &cfg, const AcousticsQuery &q, const BandPower &power,
+                            const BandPower &indirect, bool have_detour, u32 blocked, u32 rays, bool reverb_on) {
+            const f32 strength = cfg.muffling.strength * q.muffling_scale;
+            for (u32 b = 0; b < acoustic_bands; ++b) result.band_gain[b] = std::pow(std::sqrt(std::clamp(power[b], 0.0f, 1.0f)), strength);
+            const bool any_route = result.line_of_sight || have_detour || (indirect[1] + indirect[2]) * 0.5f > 1e-3f || blocked < rays;
+            f32 gain = std::max(result.band_gain[1], cfg.muffling.min_gain);
+            const f32 ratio = std::clamp(result.band_gain[2] / std::max(result.band_gain[1], 1e-3f), 0.0f, 1.0f);
+            f32 cutoff = std::exp(lerp(std::log(cfg.muffling.min_cutoff_hz), std::log(cfg.muffling.max_cutoff_hz), ratio));
+            if (!any_route) {
+                // Nothing connects the two: only what leaks through the structure, and very dull.
+                cutoff = std::min(cutoff, cfg.muffling.no_path_cutoff_hz);
+                gain *= cfg.muffling.no_path_gain;
+            }
+            result.broadband_gain = gain;
+            result.lowpass_cutoff = std::clamp(cutoff, 20.0f, 20000.0f);
+            if (reverb_on) {
+                result.reverb_send = std::clamp(result.reverb_send + (1.0f - gain) * cfg.reverb.occluded_boost * q.reverb_scale, 0.0f, 1.0f);
+            }
+        }
+
+        /// The direction the sound seems to come from: the line of sight averaged with where it last bounced (and the detour, if any).
+        /// Returns the arrival direction (the true one unless the average moved it), and records it in `result` when it did.
+        glm::vec3 apply_directionality(AcousticsResult &result, const RaycastAcousticsSettings &cfg, const glm::vec3 &forward, const AcousticsQuery &q,
+                                       const BandPower &power, bool have_detour, const glm::vec3 &detour_point, const glm::vec3 &arrival_sum) {
+            glm::vec3 mixed = result.line_of_sight ? forward * std::max(power[1], 0.05f) : glm::vec3(0.0f);
+            if (have_detour) mixed += glm::normalize(detour_point - q.listener) * std::max(power[1], 0.05f);
+            mixed += arrival_sum;
+            if (!(glm::dot(mixed, mixed) > 1e-12f)) return forward;
+            const glm::vec3 bounce_heard = glm::normalize(mixed);
+            const glm::vec3 arrival = glm::normalize(forward * (1.0f - cfg.directionality.bounce_blend) + bounce_heard * cfg.directionality.bounce_blend);
+            if (glm::dot(arrival - forward, arrival - forward) <= 1e-6f) return forward;
+            result.apparent_direction = arrival;
+            result.has_apparent_direction = true;
+            return arrival;
+        }
+
+        /// The length of the shortest route sound takes: the straight line when it is clear, else the shorter of the reflected and detour
+        /// routes (but never shorter than the straight line).
+        f32 propagation_path(bool line_of_sight, f32 distance, f32 shortest_indirect, bool have_detour, f32 detour_path) {
+            if (line_of_sight) return distance;
+            f32 path = distance;
+            if (shortest_indirect < std::numeric_limits<f32>::max()) path = std::max(distance, shortest_indirect);
+            if (have_detour) path = std::min(path > distance ? path : std::numeric_limits<f32>::max(), detour_path);
+            if (path == std::numeric_limits<f32>::max()) path = distance;
+            return path;
+        }
+
+        /// Pitch ratio along the path the sound really takes.
+        f32 doppler_ratio(const RaycastAcousticsSettings &cfg, const AcousticsQuery &q, const glm::vec3 &direction, f32 c) {
+            const f32 factor = cfg.doppler.factor * q.doppler_scale;
+            // Listener moving toward the source and source moving toward the listener both raise pitch.
+            const f32 listener_along = glm::dot(q.listener_velocity, direction) * factor;
+            const f32 source_along = glm::dot(q.source_velocity, direction) * factor;
+            const f32 limit = c * 0.9f;
+            const f32 ratio = (c + std::clamp(listener_along, -limit, limit)) / (c + std::clamp(source_along, -limit, limit));
+            return std::clamp(ratio, cfg.doppler.min_ratio, cfg.doppler.max_ratio);
+        }
+    } // namespace
+
+    void RaycastAcoustics::IndirectSound::add_path(const std::array<f32, acoustic_bands> &path_power, f32 length, const glm::vec3 &arrival,
+                                                   f32 min_path_power) {
+        f32 mean = 0.0f;
+        for (u32 b = 0; b < acoustic_bands; ++b) {
+            power[b] += path_power[b];
+            mean += path_power[b];
+        }
+        mean /= static_cast<f32>(acoustic_bands);
+        if (mean >= min_path_power) {
+            arrival_sum += arrival * mean;
+            arrival_weight += mean;
+            shortest_path = std::min(shortest_path, length);
+        }
+    }
+
+    // ---- the listener's side ----
+
+    bool RaycastAcoustics::listener_cache_valid(const glm::vec3 &listener) const {
+        return settings_.cache.enabled && cached_ && have_room_ && cache_age_ < settings_.cache.max_age &&
+               glm::distance(listener, cached_listener_) <= settings_.cache.listener_distance;
+    }
+
+    RoomEstimate RaycastAcoustics::update_listener_room(const glm::vec3 &listener, bool reuse) {
+        if (reuse) {
+            ++cache_age_;
+            return last_room_;
+        }
+        RoomEstimate room;
+        if (!baked_field_ || !baked_field_->lookup(listener, room)) room = estimate_room(listener);
+        last_room_ = room;
+        have_room_ = true;
+        cached_listener_ = listener;
+        cache_age_ = 0;
+        ++listener_traces_;
+        cached_ = std::make_shared<std::vector<CachedVertex>>();
+        return room;
+    }
+
+    void RaycastAcoustics::trace_listener_paths(const glm::vec3 &listener, std::vector<CachedVertex> &vertices, u32 ray_count) {
+        const RaycastAcousticsSettings &cfg = settings_;
+        ++jitter_counter_;
+        const f32 phase = cfg.bounces.jitter ? static_cast<f32>(jitter_counter_) * 0.61803f : 0.0f;
+        vertices.reserve(static_cast<usize>(ray_count) * cfg.bounces.max_bounces);
+        for (u32 i = 0; i < ray_count; ++i) {
+            const glm::vec3 first = fibonacci_direction(i, ray_count, phase);
+            glm::vec3 origin = listener, direction = first;
+            std::array<f32, acoustic_bands> energy{1.0f, 1.0f, 1.0f};
+            f32 length = 0.0f;
+            for (u32 bounce = 1; bounce <= std::max(cfg.bounces.max_bounces, 1u); ++bounce) {
+                AudioRayHit hit;
+                if (!scene_->closest_hit(origin, direction, cfg.max_distance - length, hit)) break; // the ray escaped into open air
+                length += hit.distance;
+                const glm::vec3 point = origin + direction * hit.distance + hit.normal * 2e-3f;
+                const AcousticMaterial *material = materials_ ? materials_->get(hit.material) : nullptr;
+                f32 scatter = 0.3f;
+                for (u32 b = 0; b < acoustic_bands; ++b) energy[b] *= material != nullptr ? material->reflectivity(b) : 0.6f;
+                if (material != nullptr) scatter = material->scattering;
+                vertices.push_back(CachedVertex{point, hit.normal, first, energy, length, scatter, bounce, hit.material});
+                if (*std::max_element(energy.begin(), energy.end()) < cfg.bounces.min_energy) break;
+                // Continue: a mirror bounce, or (with probability `scattering`) a diffuse one.
+                const bool diffuse = hash01(i, bounce, jitter_counter_) < scatter;
+                direction = diffuse ? cosine_hemisphere(hit.normal, hash01(i, bounce, 7u), hash01(i, bounce, 13u))
+                                    : glm::normalize(direction - 2.0f * glm::dot(direction, hit.normal) * hit.normal);
+                origin = point;
+            }
+        }
+    }
+
+    // ---- one source ----
+
+    /// Occlusion: how much of the source the listener can "see", and what leaks through the walls.
+    RaycastAcoustics::Occlusion RaycastAcoustics::measure_occlusion(const AcousticsQuery &q, const QueryBasis &basis) const {
+        Occlusion occlusion;
+        occlusion.rays = std::max(settings_.muffling.occlusion_rays, 1u);
+        for (u32 i = 0; i < occlusion.rays; ++i) {
+            glm::vec3 target = q.source;
+            if (i > 0) {
+                const f32 radius = std::sqrt(static_cast<f32>(i) / static_cast<f32>(std::max(occlusion.rays - 1, 1u))) * q.source_radius;
+                const f32 angle = static_cast<f32>(i) * kGolden;
+                target += (basis.side * std::cos(angle) + basis.up * std::sin(angle)) * radius;
+            }
+            u32 crossings = 0;
+            const auto t = transmission_along(q.listener, target, crossings);
+            for (u32 b = 0; b < acoustic_bands; ++b) occlusion.transmitted[b] += t[b];
+            occlusion.blocked += crossings > 0 ? 1 : 0;
+        }
+        for (u32 b = 0; b < acoustic_bands; ++b) occlusion.transmitted[b] /= static_cast<f32>(occlusion.rays);
+        return occlusion;
+    }
+
+    /// Diffuse hand-off from a surface to the source: Lambert, spread over the rays that share the room.
+    void RaycastAcoustics::add_diffuse_path(IndirectSound &sound, const AcousticsQuery &q, const CachedVertex &p, f32 distance, f32 normalize) const {
+        const glm::vec3 to = q.source - p.position;
+        const f32 d = glm::length(to);
+        if (d < 1e-3f) return;
+        const f32 facing = glm::dot(p.normal, to / d);
+        const f32 total = p.length + d;
+        if (!(facing > 0.0f && total <= settings_.max_distance && clear_between(p.position, q.source))) return;
+        const f32 spread = (distance * distance) / (total * total) * facing * p.scattering * normalize;
+        std::array<f32, acoustic_bands> power{};
+        for (u32 b = 0; b < acoustic_bands; ++b) power[b] = p.energy[b] * spread;
+        sound.add_path(power, total, p.first_direction, settings_.directionality.min_path_power);
+    }
+
+    /// Mirror echo: the image of the source in this wall, seen straight from the listener. Each distinct wall plane counts once.
+    void RaycastAcoustics::add_mirror_echo(IndirectSound &sound, const AcousticsQuery &q, const CachedVertex &p, f32 distance,
+                                           std::vector<std::array<i32, 4>> &seen_planes) const {
+        const RaycastAcousticsSettings &cfg = settings_;
+        const glm::vec3 to = q.source - p.position;
+        const f32 d = glm::length(to);
+        if (d < 1e-3f) return;
+        const f32 facing = glm::dot(p.normal, to / d);
+        if (!(cfg.bounces.specular_paths && p.bounce == 1 && glm::dot(q.listener - p.position, p.normal) > 0.0f && facing > 0.0f)) return;
+        const f32 plane = glm::dot(p.position, p.normal);
+        const std::array<i32, 4> key{static_cast<i32>(std::lround(p.normal.x * 20.0f)), static_cast<i32>(std::lround(p.normal.y * 20.0f)),
+                                     static_cast<i32>(std::lround(p.normal.z * 20.0f)), static_cast<i32>(std::lround(plane * 10.0f))};
+        if (std::find(seen_planes.begin(), seen_planes.end(), key) != seen_planes.end()) return;
+        seen_planes.push_back(key);
+        const glm::vec3 image = q.source - 2.0f * (glm::dot(q.source, p.normal) - plane) * p.normal;
+        const glm::vec3 image_to = image - q.listener;
+        const f32 image_length = glm::length(image_to);
+        const glm::vec3 image_dir = image_to / std::max(image_length, 1e-6f);
+        AudioRayHit wall;
+        if (!(image_length < cfg.max_distance && scene_->closest_hit(q.listener, image_dir, image_length, wall))) return;
+        const glm::vec3 point = q.listener + image_dir * wall.distance;
+        if (!(std::fabs(glm::dot(point - p.position, p.normal)) < 0.05f && clear_between(point + wall.normal * 2e-3f, q.source))) return;
+        const AcousticMaterial *m = materials_ ? materials_->get(wall.material) : nullptr;
+        const f32 mirror = m != nullptr ? 1.0f - m->scattering : 0.7f;
+        std::array<f32, acoustic_bands> power{};
+        for (u32 b = 0; b < acoustic_bands; ++b) {
+            power[b] = (m != nullptr ? m->reflectivity(b) : 0.6f) * mirror * (distance * distance) / (image_length * image_length);
+        }
+        sound.add_path(power, image_length, image_dir, cfg.directionality.min_path_power);
+    }
+
+    /// Reflected sound: the listener's rays meet the source.
+    RaycastAcoustics::IndirectSound RaycastAcoustics::gather_indirect(const AcousticsQuery &q, f32 distance, const std::vector<CachedVertex> &vertices,
+                                                                     u32 ray_count) const {
+        IndirectSound sound;
+        const f32 normalize = 2.0f / static_cast<f32>(ray_count);
+        std::vector<std::array<i32, 4>> seen_planes;
+        for (const CachedVertex &p : vertices) {
+            add_diffuse_path(sound, q, p, distance, normalize);
+            add_mirror_echo(sound, q, p, distance, seen_planes);
+        }
+        return sound;
+    }
+
+    /// A way round the obstacle: candidate points on rings around the source that both the source and the listener can see.
+    RaycastAcoustics::Detour RaycastAcoustics::find_detour(const AcousticsQuery &q, const QueryBasis &basis) const {
+        Detour detour;
+        const u32 probes = settings_.muffling.diffraction_probes;
+        for (u32 k = 0; k < probes; ++k) {
+            const f32 angle = glm::two_pi<f32>() * static_cast<f32>(k) / static_cast<f32>(probes);
+            for (f32 radius : {1.0f, 2.5f, 5.0f}) {
+                const glm::vec3 point = q.source + (basis.side * std::cos(angle) + basis.up * std::sin(angle)) * radius;
+                u32 from_source = 0, from_listener = 0;
+                (void)transmission_along(q.source, point, from_source);
+                if (from_source != 0) continue;
+                (void)transmission_along(q.listener, point, from_listener);
+                if (from_listener != 0) continue;
+                const f32 path = glm::length(point - q.listener) + radius;
+                if (path < detour.path) {
+                    detour.path = path;
+                    detour.point = point;
+                }
+            }
+        }
+        return detour;
+    }
+
+    AcousticsResult RaycastAcoustics::evaluate_query(const AcousticsQuery &q, const RoomEstimate &room, const std::vector<CachedVertex> &vertices,
+                                                     u32 ray_count) const {
+        const RaycastAcousticsSettings &cfg = settings_;
+        const QueryEffects effects(cfg, q);
+        AcousticsResult result;
+        const f32 c = std::max(cfg.propagation.speed_of_sound, 1.0f);
+        if (effects.reverb) apply_reverb(result, cfg, room, q);
+        // Doppler is always spoken for once a provider exists, even when it is off: "off" must not fall back to the mixer's own.
+        result.has_doppler = true;
+
+        const glm::vec3 to_source = q.source - q.listener;
+        const f32 distance = glm::length(to_source);
+        if (distance < 1e-3f) return result;
+        QueryBasis basis;
+        basis.distance = distance;
+        basis.forward = to_source / distance;
+        result.path_length = distance;
+        const glm::vec3 helper = std::fabs(basis.forward.y) < 0.9f ? glm::vec3(0, 1, 0) : glm::vec3(1, 0, 0);
+        basis.side = glm::normalize(glm::cross(basis.forward, helper));
+        basis.up = glm::cross(basis.forward, basis.side);
+
+        const Occlusion occlusion = measure_occlusion(q, basis);
+        result.line_of_sight = occlusion.blocked == 0;
+
+        IndirectSound indirect_sound;
+        if ((effects.bounces || effects.directional || effects.delay) && !vertices.empty()) indirect_sound = gather_indirect(q, distance, vertices, ray_count);
+        BandPower indirect = indirect_sound.power;
+        for (u32 b = 0; b < acoustic_bands; ++b) indirect[b] = std::clamp(indirect[b] * cfg.bounces.gain, 0.0f, 1.0f);
+        if (!effects.bounces) indirect = {0, 0, 0};
+
+        Detour detour;
+        if (occlusion.fully_hidden() && cfg.muffling.diffraction_probes > 0 && effects.muffling) detour = find_detour(q, basis);
+
+        const BandPower power = band_power(occlusion.transmitted, indirect, detour.found(), distance, detour.path);
+        if (effects.muffling) apply_muffling(result, cfg, q, power, indirect, detour.found(), occlusion.blocked, occlusion.rays, effects.reverb);
+
+        glm::vec3 arrival = basis.forward;
+        if (effects.directional && cfg.directionality.bounce_blend > 0.0f) {
+            arrival = apply_directionality(result, cfg, basis.forward, q, power, detour.found(), detour.point, indirect_sound.arrival_sum);
+        }
+
+        const f32 path = propagation_path(result.line_of_sight, distance, indirect_sound.shortest_path, detour.found(), detour.path);
+        result.path_length = path;
+        if (effects.delay) {
+            const f32 scale = cfg.propagation.delay_scale * q.delay_scale;
+            // With pitch Doppler the voice is resampled for motion, so the delay carries only the detour's excess:
+            // a continuously changing full delay would bend the pitch a second time.
+            const f32 delay = cfg.doppler.mode == DopplerMode::Pitch && effects.doppler ? (path - distance) / c : path / c;
+            result.extra_delay_seconds = std::clamp(delay * scale, 0.0f, cfg.propagation.max_delay_seconds);
+        }
+
+        result.doppler = 1.0f;
+        if (effects.doppler && cfg.doppler.mode == DopplerMode::Pitch) {
+            result.doppler = doppler_ratio(cfg, q, cfg.doppler.along_arrival_path ? arrival : basis.forward, c);
+        }
+        return result;
+    }
+
+    void RaycastAcoustics::evaluate(std::span<const AcousticsQuery> queries, std::span<AcousticsResult> results) {
+        if (queries.empty() || !scene_) return;
+        const glm::vec3 listener = queries.front().listener; // queries from one pass share a listener
+
+        // The listener's side of every path is traced once for all sources, and kept while the listener stays put.
+        const bool reuse = listener_cache_valid(listener);
+        const RoomEstimate room = update_listener_room(listener, reuse);
+        std::vector<CachedVertex> &vertices = *cached_;
+        const u32 ray_count = std::max(settings_.bounces.rays, 1u);
+        if ((settings_.bounces.enabled || settings_.directionality.enabled) && !reuse) trace_listener_paths(listener, vertices, ray_count);
+
+        for (usize qi = 0; qi < queries.size() && qi < results.size(); ++qi) results[qi] = evaluate_query(queries[qi], room, vertices, ray_count);
     }
 
 } // namespace SFT::Audio

@@ -842,6 +842,14 @@ namespace SFT::Core::Vulkan {
             [[nodiscard]] bool is_composition_present() const noexcept;
         };
 
+        // The steps of create_swapchain: decide everything first, then build either through the composition presenter or vkQueuePresentKHR.
+        struct SwapchainPlan;
+        [[nodiscard]] rhi::RhiExpected<SwapchainPlan> plan_swapchain(const rhi::SwapchainDesc &desc);
+        /// Empty when composition present is not in use or could not be set up, in which case the caller builds a native swapchain.
+        [[nodiscard]] std::optional<rhi::RhiExpected<rhi::SwapchainHandle>> try_create_composition_swapchain(const rhi::SwapchainDesc &desc,
+                                                                                                           const SwapchainPlan &plan);
+        [[nodiscard]] rhi::RhiExpected<rhi::SwapchainHandle> create_presented_swapchain(const rhi::SwapchainDesc &desc, const SwapchainPlan &plan);
+
         /// Negotiates presentation-engine timing for a swapchain about to be created on `surface`: queries the
         /// surface's present-id2/present-wait2/present-timing capabilities and adds the matching create flags.
         [[nodiscard]] SwapchainRecord::PresentTiming negotiate_present_timing(VkSurfaceKHR surface,

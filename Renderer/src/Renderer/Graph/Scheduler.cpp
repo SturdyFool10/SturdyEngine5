@@ -90,8 +90,8 @@ namespace SFT::Renderer::Graph {
             u32 in_flight = 0;
             std::shared_ptr<const GraphSnapshot> last_main;
             std::unordered_map<const GraphDefinition *, std::shared_ptr<const GraphSnapshot>> last_other;
-            std::set<std::pair<std::string, u64>> prepared;
-            std::map<std::string, RHI::Extent3D> sizes;
+            std::set<std::pair<UString, u64>> prepared;
+            std::map<UString, RHI::Extent3D> sizes;
         };
         Async::Mutex<Queue> queue;
         Async::Mutex<u8> compile_lock;
@@ -132,7 +132,7 @@ namespace SFT::Renderer::Graph {
         }
     }
 
-    void GraphScheduler::set_size(const std::string &name, RHI::Extent3D extent) {
+    void GraphScheduler::set_size(const ustr &name, RHI::Extent3D extent) {
         auto guard = impl_->queue.lock();
         guard->sizes[name] = extent;
     }
@@ -235,7 +235,7 @@ namespace SFT::Renderer::Graph {
         }
     }
 
-    void GraphScheduler::finish(const std::shared_ptr<ExecutionState> &state, ExecutionOutcome outcome, std::string message, bool release_slot) {
+    void GraphScheduler::finish(const std::shared_ptr<ExecutionState> &state, ExecutionOutcome outcome, UString message, bool release_slot) {
         std::vector<std::function<void()>> deferred;
         std::vector<std::function<void(const ExecutionResult &)>> callbacks;
         ExecutionResult result;
@@ -275,11 +275,11 @@ namespace SFT::Renderer::Graph {
         // one-shot node can never be part of two plans. The lock is released before anything that can call back into the scheduler.
         std::optional<Async::MutexGuard<u8>> serial;
         serial.emplace(impl_->compile_lock.lock());
-        const auto end = [&](ExecutionOutcome outcome, std::string message) {
+        const auto end = [&](ExecutionOutcome outcome, UString message) {
             serial.reset();
             finish(state, outcome, std::move(message), true);
         };
-        const auto fail = [&](std::string message) { end(ExecutionOutcome::Failed, std::move(message)); };
+        const auto fail = [&](UString message) { end(ExecutionOutcome::Failed, std::move(message)); };
         const auto cancelled = [&]() { return state->phase.load() == 2; };
         if (cancelled()) return end(ExecutionOutcome::Cancelled, "cancelled before it started");
 
@@ -317,11 +317,11 @@ namespace SFT::Renderer::Graph {
         if (cancelled()) return end(ExecutionOutcome::Cancelled, "cancelled after compilation");
 
         // ---- prepare: node types request pipelines and build CPU data off the render thread ----
-        std::vector<std::pair<u32, std::string>> prepare_failures;
+        std::vector<std::pair<u32, UString>> prepare_failures;
         for (const u32 n : snapshot->order()) {
             const PlannedNode &node = snapshot->nodes()[n];
             if (!node.node_type) continue;
-            const std::pair<std::string, u64> id{node.path, node.key};
+            const std::pair<UString, u64> id{node.path, node.key};
             {
                 auto guard = impl_->queue.lock();
                 if (guard->prepared.contains(id)) continue;
@@ -331,7 +331,7 @@ namespace SFT::Renderer::Graph {
             try {
                 result = node.node_type->prepare(context, *node.config);
             } catch (const std::exception &e) {
-                result = std::unexpected(NodeError{NodeError::Code::Failed, std::string("exception: ") + e.what()});
+                result = std::unexpected(NodeError{NodeError::Code::Failed, UString{"exception: "} + e.what()});
             }
             if (!result) {
                 prepare_failures.emplace_back(n, result.error().message);
@@ -379,7 +379,7 @@ namespace SFT::Renderer::Graph {
             }
             fn(); // the execution already finished: nothing left to wait for
         };
-        std::expected<ExecutionBackend::Submission, std::string> submission = config_.backend->submit(submit);
+        std::expected<ExecutionBackend::Submission, UString> submission = config_.backend->submit(submit);
         {
             auto guard = state->data.lock();
             guard->result.diagnostics = progress.diagnostics;
@@ -394,7 +394,7 @@ namespace SFT::Renderer::Graph {
         (void)state->submitted.set_value();
         (void)state->definition->remove_one_shot(snapshot->one_shot_sources());
         serial.reset();
-        config_.backend->on_complete(*submission, [this, state](std::expected<void, std::string> done) {
+        config_.backend->on_complete(*submission, [this, state](std::expected<void, UString> done) {
             if (done) finish(state, ExecutionOutcome::Complete, {}, true);
             else finish(state, ExecutionOutcome::Failed, done.error(), true);
         });

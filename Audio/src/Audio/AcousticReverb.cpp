@@ -10,6 +10,7 @@
 #include <cmath>
 #include <mutex>
 #include <numeric>
+#include <optional>
 
 namespace SFT::Audio {
 
@@ -141,103 +142,217 @@ namespace SFT::Audio {
     ReverbSolver::ReverbSolver(std::shared_ptr<const AudioRayScene> scene, std::shared_ptr<const AcousticMaterialTable> materials)
         : scene_(std::move(scene)), materials_(std::move(materials)) {}
 
-    RoomImpulseResponse ReverbSolver::solve(const glm::vec3 &source, const glm::vec3 &listener, const ReverbSolverSettings &settings) const {
-        const auto started = std::chrono::steady_clock::now();
-        RoomImpulseResponse result;
-        if (!scene_ || !materials_ || settings.rays == 0 || settings.sample_rate == 0) return result;
+    namespace {
 
-        const f32 c = settings.speed_of_sound;
-        const f32 max_length = c * settings.max_seconds;
-        const u32 bins = static_cast<u32>(std::ceil(settings.max_seconds / kBinSeconds)) + 2;
-        const f32 radius = std::max(settings.receiver_radius, 0.05f);
-        std::array<f32, acoustic_bands> air{};
-        for (u32 b = 0; b < acoustic_bands; ++b) air[b] = settings.air_absorption_db_per_meter[b] * 0.1151293f; // dB/m to nepers of energy per meter
+        using BandEnergy = std::array<f32, acoustic_bands>;
 
-        const auto bin_of = [&](f32 seconds) { return std::min(bins - 1, static_cast<u32>(seconds / kBinSeconds)); };
-        const auto record = [&](Accumulator &acc, f32 seconds, const std::array<f32, acoustic_bands> &energy, const glm::vec3 &direction) {
-            if (seconds >= settings.max_seconds) return;
-            const u32 bin = bin_of(seconds);
-            f32 total = 0.0f;
-            for (u32 b = 0; b < acoustic_bands; ++b) {
-                acc.energy[b][bin] += energy[b];
-                total += energy[b];
+        /// The slope of the line through the points (x, y) by least squares; nullopt when the points do not define one.
+        struct LineFit {
+            double sx = 0, sy = 0, sxx = 0, sxy = 0;
+            usize count = 0;
+            void add(double x, double y) {
+                sx += x;
+                sy += y;
+                sxx += x * x;
+                sxy += x * y;
+                ++count;
             }
-            acc.intensity[bin] += direction * total;
-            ++acc.arrivals;
-            if (seconds < settings.early_seconds) acc.early.push_back({seconds, energy, direction});
+            [[nodiscard]] std::optional<double> slope(usize minimum_points, double minimum_denominator) const {
+                const double denominator = static_cast<double>(count) * sxx - sx * sx;
+                if (count < minimum_points || std::fabs(denominator) < minimum_denominator) return std::nullopt;
+                return (static_cast<double>(count) * sxy - sx * sy) / denominator;
+            }
         };
 
-        // The direct sound (an analytic arrival: 1 / d in pressure) when the listener can see the source.
-        const glm::vec3 to_listener = listener - source;
-        const f32 direct_distance = glm::length(to_listener);
-        result.direct_distance = direct_distance;
-        if (direct_distance > 1e-3f) {
-            const glm::vec3 direction = to_listener / direct_distance;
-            result.direct_visible = !scene_->any_hit(source, direction, direct_distance);
-        } else {
-            result.direct_visible = true;
-        }
+        /// White-ish noise from summed uniforms (unit variance), advancing `rng` four draws per sample.
+        struct GaussianNoise {
+            Rng rng;
+            f32 operator()() {
+                f32 sum = 0.0f;
+                for (int i = 0; i < 4; ++i) sum += rng.uniform() - 0.5f;
+                return sum * 1.7320508f;
+            }
+        };
 
-        const u32 chunk_rays = 128;
-        const u32 chunks = (settings.rays + chunk_rays - 1) / chunk_rays;
-        std::vector<Accumulator> accumulators(chunks);
-        const f32 start_energy = 1.0f / static_cast<f32>(settings.rays);
+        /// The response being built: one stream per output channel per band, filtered into their bands and summed at the end.
+        struct ImpulseBuilder {
+            u32 channels;
+            u32 frames;
+            f32 rate;
+            std::array<std::vector<std::vector<f32>>, acoustic_bands> band_planar;
 
-        const auto trace_chunk = [&](u32 chunk) {
-            Accumulator &acc = accumulators[chunk];
-            acc.init(bins);
-            Rng rng(static_cast<u64>(settings.seed) * 1000003ull + chunk);
-            const u32 first = chunk * chunk_rays, last = std::min(settings.rays, first + chunk_rays);
-            for (u32 ray = first; ray < last; ++ray) {
-                glm::vec3 position = source;
+            ImpulseBuilder(u32 channel_count, u32 frame_count, f32 sample_rate) : channels(channel_count), frames(frame_count), rate(sample_rate) {
+                for (auto &band : band_planar) band.assign(channels, std::vector<f32>(frames, 0.0f));
+            }
+
+            /// Adds a unit-spaced impulse at `seconds` (split between the two nearest samples). Ambisonic ACN order W, Y, Z, X (SN3D): a
+            /// plane wave from unit direction u has coefficients (1, u.y, u.z, u.x).
+            void add_impulse(u32 band, f32 seconds, f32 amplitude, const glm::vec3 &direction) {
+                const f32 position = seconds * rate;
+                const u32 index = static_cast<u32>(position);
+                if (index + 1 >= frames) return;
+                const f32 fraction = position - static_cast<f32>(index);
+                const std::array<f32, 4> w{1.0f, direction.y, direction.z, direction.x};
+                for (u32 ch = 0; ch < channels; ++ch) {
+                    const f32 a = amplitude * (channels == 1 ? 1.0f : w[ch]);
+                    band_planar[band][ch][index] += a * (1.0f - fraction);
+                    band_planar[band][ch][index + 1] += a * fraction;
+                }
+            }
+
+            /// Filters each band's streams into their band, sums them, and scales by `gain` into an interleaved buffer.
+            [[nodiscard]] std::shared_ptr<SampleBuffer> mix(f32 gain, u32 sample_rate) {
+                std::vector<std::vector<f32>> planar(channels, std::vector<f32>(frames, 0.0f));
+                for (u32 b = 0; b < acoustic_bands; ++b) {
+                    for (u32 ch = 0; ch < channels; ++ch) {
+                        std::vector<f32> &data = band_planar[b][ch];
+                        switch (b) {
+                            case 0: BandSplit::apply(data, FilterType::LowPass, 250.0f, rate); break;
+                            case 1:
+                                BandSplit::apply(data, FilterType::HighPass, 250.0f, rate);
+                                BandSplit::apply(data, FilterType::LowPass, 4000.0f, rate);
+                                break;
+                            default: BandSplit::apply(data, FilterType::HighPass, 4000.0f, rate); break;
+                        }
+                        for (u32 i = 0; i < frames; ++i) planar[ch][i] += data[i];
+                    }
+                }
+                auto interleaved = std::make_shared<std::vector<f32>>(static_cast<usize>(frames) * channels);
+                for (u32 i = 0; i < frames; ++i) {
+                    for (u32 ch = 0; ch < channels; ++ch) (*interleaved)[static_cast<usize>(i) * channels + ch] = planar[ch][i] * gain;
+                }
+                auto buffer = std::make_shared<SampleBuffer>();
+                buffer->channels = channels;
+                buffer->sample_rate = sample_rate;
+                buffer->samples = std::move(interleaved);
+                buffer->layout = channels == 4 ? ChannelLayoutInfo::ambisonic(1) : ChannelLayoutInfo::discrete(1);
+                return buffer;
+            }
+        };
+
+        /// One `ReverbSolver::solve` call. Each stage of the solve (trace, merge, room parameters, impulse synthesis) is its own method, and
+        /// the tracer is split down to one path segment's three contributions.
+        class ReverbSolveRun {
+          public:
+            ReverbSolveRun(const AudioRayScene &scene, const AcousticMaterialTable &materials, const glm::vec3 &source, const glm::vec3 &listener,
+                           const ReverbSolverSettings &settings)
+                : scene_(scene), materials_(materials), source_(source), listener_(listener), settings_(settings), c_(settings.speed_of_sound),
+                  max_length_(c_ * settings.max_seconds), bins_(static_cast<u32>(std::ceil(settings.max_seconds / kBinSeconds)) + 2),
+                  radius_(std::max(settings.receiver_radius, 0.05f)), start_energy_(1.0f / static_cast<f32>(settings.rays)) {
+                for (u32 b = 0; b < acoustic_bands; ++b) air_[b] = settings.air_absorption_db_per_meter[b] * 0.1151293f; // dB/m to nepers of energy per meter
+            }
+
+            [[nodiscard]] RoomImpulseResponse run() {
+                RoomImpulseResponse result;
+                find_direct_sound(result);
+                const Accumulator total = merge(trace_all());
+                direct_pressure_squared_ = result.direct_visible && direct_distance_ > 1e-3f ? 1.0f / std::max(direct_distance_ * direct_distance_, 1e-4f) : 0.0f;
+
+                broadband_.assign(bins_, 0.0f);
+                for (u32 i = 0; i < bins_; ++i) {
+                    for (u32 b = 0; b < acoustic_bands; ++b) broadband_[i] += total.energy[b][i];
+                }
+                RoomAcousticParameters &p = result.parameters;
+                fill_decay_times(total, p);
+                fill_clarity(p);
+                p.mean_bounce_interval = mean_bounce_interval().value_or(p.mean_bounce_interval);
+                for (u32 b = 0; b < acoustic_bands; ++b) result.energy_time[b] = total.energy[b];
+                result.early = total.early;
+                result.rays_traced = settings_.rays;
+                result.paths_to_listener = total.arrivals;
+
+                if (total.arrivals == 0 && direct_pressure_squared_ == 0.0f) return result;
+                result.impulse = synthesize(total, p.total_energy);
+                return result;
+            }
+
+          private:
+            // ---- direct sound ----
+
+            /// The direct sound (an analytic arrival: 1 / d in pressure) when the listener can see the source.
+            void find_direct_sound(RoomImpulseResponse &result) {
+                to_listener_ = listener_ - source_;
+                direct_distance_ = glm::length(to_listener_);
+                result.direct_distance = direct_distance_;
+                if (direct_distance_ > 1e-3f) {
+                    result.direct_visible = !scene_.any_hit(source_, to_listener_ / direct_distance_, direct_distance_);
+                } else {
+                    result.direct_visible = true;
+                }
+            }
+
+            // ---- tracing ----
+
+            [[nodiscard]] u32 bin_of(f32 seconds) const { return std::min(bins_ - 1, static_cast<u32>(seconds / kBinSeconds)); }
+
+            void record(Accumulator &acc, f32 seconds, const BandEnergy &energy, const glm::vec3 &direction) const {
+                if (seconds >= settings_.max_seconds) return;
+                const u32 bin = bin_of(seconds);
+                f32 total = 0.0f;
+                for (u32 b = 0; b < acoustic_bands; ++b) {
+                    acc.energy[b][bin] += energy[b];
+                    total += energy[b];
+                }
+                acc.intensity[bin] += direction * total;
+                ++acc.arrivals;
+                if (seconds < settings_.early_seconds) acc.early.push_back({seconds, energy, direction});
+            }
+
+            /// A ray segment that passes through the listener sphere: its energy crosses the sphere's cross-section, the same quantity as the
+            /// direct sound's energy flux, so the units agree.
+            void collect_through_sphere(Accumulator &acc, const glm::vec3 &position, const glm::vec3 &direction, f32 segment, f32 length,
+                                        const BandEnergy &energy) const {
+                f32 t;
+                if (!ray_sphere(position, direction, listener_, radius_, t) || t > segment) return;
+                BandEnergy arrival{};
+                for (u32 b = 0; b < acoustic_bands; ++b) arrival[b] = 4.0f * energy[b] / (radius_ * radius_) * std::exp(-air_[b] * t);
+                record(acc, (length + t) / c_, arrival, -direction);
+            }
+
+            /// Next-event estimation: the diffuse share of what was reflected, sent toward the listener if it can see this point.
+            void connect_to_listener(Accumulator &acc, const glm::vec3 &position, const glm::vec3 &normal, f32 scatter, f32 length,
+                                     const BandEnergy &energy) const {
+                const glm::vec3 toward = listener_ - position;
+                const f32 distance = glm::length(toward);
+                if (distance <= 1e-4f || scatter <= 0.0f) return;
+                const glm::vec3 unit = toward / distance;
+                const f32 cosine = glm::dot(normal, unit);
+                if (cosine <= 0.0f || scene_.any_hit(position, unit, std::max(distance - 1e-3f, 0.0f))) return;
+                const f32 d2 = std::max(distance * distance, radius_ * radius_);
+                BandEnergy arrival{};
+                for (u32 b = 0; b < acoustic_bands; ++b) arrival[b] = 4.0f * energy[b] * scatter * cosine / d2 * std::exp(-air_[b] * distance);
+                record(acc, (length + distance) / c_, arrival, -unit);
+            }
+
+            /// Follows one ray from the source until it escapes, runs out of energy or length, or has bounced `max_bounces` times.
+            void trace_ray(Rng &rng, Accumulator &acc) const {
+                glm::vec3 position = source_;
                 glm::vec3 direction = uniform_sphere(rng);
-                std::array<f32, acoustic_bands> energy{start_energy, start_energy, start_energy};
+                BandEnergy energy{start_energy_, start_energy_, start_energy_};
                 f32 length = 0.0f;
                 bool eligible = false; // may this segment be found by the listener sphere? (not the first, not after a diffuse bounce)
-                for (u32 bounce = 0; bounce <= settings.max_bounces; ++bounce) {
-                    const f32 remaining = max_length - length;
+                for (u32 bounce = 0; bounce <= settings_.max_bounces; ++bounce) {
+                    const f32 remaining = max_length_ - length;
                     if (remaining <= 0.0f) break;
                     AudioRayHit hit;
-                    const bool hit_something = scene_->closest_hit(position, direction, remaining, hit);
+                    const bool hit_something = scene_.closest_hit(position, direction, remaining, hit);
                     const f32 segment = hit_something ? hit.distance : remaining;
-                    if (eligible) {
-                        f32 t;
-                        if (ray_sphere(position, direction, listener, radius, t) && t <= segment) {
-                            // A ray through the listener sphere carries its energy through the sphere's cross-section: the same
-                            // quantity as the direct sound's energy flux, so the units agree.
-                            std::array<f32, acoustic_bands> arrival{};
-                            for (u32 b = 0; b < acoustic_bands; ++b) arrival[b] = 4.0f * energy[b] / (radius * radius) * std::exp(-air[b] * t);
-                            record(acc, (length + t) / c, arrival, -direction);
-                        }
-                    }
+                    if (eligible) collect_through_sphere(acc, position, direction, segment, length, energy);
                     if (!hit_something) break;
                     length += hit.distance;
                     glm::vec3 normal = hit.normal;
                     if (glm::dot(normal, direction) > 0.0f) normal = -normal;
                     position += direction * hit.distance + normal * kSurfaceOffset;
-                    const AcousticMaterial *material = materials_->get(hit.material);
+                    const AcousticMaterial *material = materials_.get(hit.material);
                     if (material == nullptr) break;
                     f32 strongest = 0.0f;
                     for (u32 b = 0; b < acoustic_bands; ++b) {
-                        energy[b] *= std::exp(-air[b] * hit.distance) * material->reflectivity(b);
+                        energy[b] *= std::exp(-air_[b] * hit.distance) * material->reflectivity(b);
                         strongest = std::max(strongest, energy[b]);
                     }
-                    if (strongest < settings.min_energy * start_energy) break;
+                    if (strongest < settings_.min_energy * start_energy_) break;
                     const f32 scatter = std::clamp(material->scattering, 0.0f, 1.0f);
-
-                    // Next-event estimation: the diffuse share of what was reflected, sent toward the listener if it can see this point.
-                    const glm::vec3 toward = listener - position;
-                    const f32 distance = glm::length(toward);
-                    if (distance > 1e-4f && scatter > 0.0f) {
-                        const glm::vec3 unit = toward / distance;
-                        const f32 cosine = glm::dot(normal, unit);
-                        if (cosine > 0.0f && !scene_->any_hit(position, unit, std::max(distance - 1e-3f, 0.0f))) {
-                            const f32 d2 = std::max(distance * distance, radius * radius);
-                            std::array<f32, acoustic_bands> arrival{};
-                            for (u32 b = 0; b < acoustic_bands; ++b) arrival[b] = 4.0f * energy[b] * scatter * cosine / d2 * std::exp(-air[b] * distance);
-                            record(acc, (length + distance) / c, arrival, -unit);
-                        }
-                    }
+                    connect_to_listener(acc, position, normal, scatter, length, energy);
                     // The path goes on diffusely (Lambert) with probability `scatter`, otherwise like a mirror.
                     if (rng.uniform() < scatter) {
                         direction = cosine_hemisphere(normal, rng);
@@ -248,212 +363,206 @@ namespace SFT::Audio {
                     }
                 }
             }
-        };
 
-        const u32 hardware = std::max(1u, std::thread::hardware_concurrency());
-        const u32 workers = std::min(chunks, settings.threads != 0 ? settings.threads : (hardware > 3 ? hardware - 2 : 1u));
-        if (workers <= 1) {
-            for (u32 chunk = 0; chunk < chunks; ++chunk) trace_chunk(chunk);
-        } else {
-            std::atomic<u32> next{0};
-            std::vector<std::jthread> threads;
-            threads.reserve(workers);
-            for (u32 w = 0; w < workers; ++w) {
-                threads.emplace_back([&] {
-                    for (u32 chunk = next.fetch_add(1); chunk < chunks; chunk = next.fetch_add(1)) trace_chunk(chunk);
-                });
-            }
-        }
+            static constexpr u32 chunk_rays = 128;
 
-        // Merge in chunk order, so the same seed always gives the same response whatever the thread count.
-        Accumulator total;
-        total.init(bins);
-        for (const Accumulator &acc : accumulators) {
-            for (u32 b = 0; b < acoustic_bands; ++b) {
-                for (u32 i = 0; i < bins; ++i) total.energy[b][i] += acc.energy[b][i];
+            void trace_chunk(Accumulator &acc, u32 chunk) const {
+                acc.init(bins_);
+                Rng rng(static_cast<u64>(settings_.seed) * 1000003ull + chunk);
+                const u32 first = chunk * chunk_rays, last = std::min(settings_.rays, first + chunk_rays);
+                for (u32 ray = first; ray < last; ++ray) trace_ray(rng, acc);
             }
-            for (u32 i = 0; i < bins; ++i) total.intensity[i] += acc.intensity[i];
-            total.early.insert(total.early.end(), acc.early.begin(), acc.early.end());
-            total.arrivals += acc.arrivals;
-        }
-        const f32 direct_pressure_squared = result.direct_visible && direct_distance > 1e-3f ? 1.0f / std::max(direct_distance * direct_distance, 1e-4f) : 0.0f;
 
-        // ---- room parameters from the energy-time curve ---------------------------------------------------------------------------
-        std::vector<f32> broadband(bins, 0.0f);
-        for (u32 i = 0; i < bins; ++i) {
-            for (u32 b = 0; b < acoustic_bands; ++b) broadband[i] += total.energy[b][i];
-        }
-        RoomAcousticParameters &p = result.parameters;
-        for (u32 b = 0; b < acoustic_bands; ++b) p.rt60[b] = reverberation_time(total.energy[b]);
-        p.rt60_broadband = reverberation_time(broadband);
-        {
-            // Early decay time: the line through the first 10 dB of the decay, extrapolated to 60.
-            std::vector<double> edc(bins);
-            double sum = 0.0;
-            for (u32 i = bins; i-- > 0;) {
-                sum += broadband[i];
-                edc[i] = sum;
+            /// Traces every ray in fixed-size chunks, spread over worker threads; each chunk seeds its own generator so the result does not
+            /// depend on the thread count.
+            [[nodiscard]] std::vector<Accumulator> trace_all() const {
+                const u32 chunks = (settings_.rays + chunk_rays - 1) / chunk_rays;
+                std::vector<Accumulator> accumulators(chunks);
+                const u32 hardware = std::max(1u, std::thread::hardware_concurrency());
+                const u32 workers = std::min(chunks, settings_.threads != 0 ? settings_.threads : (hardware > 3 ? hardware - 2 : 1u));
+                if (workers <= 1) {
+                    for (u32 chunk = 0; chunk < chunks; ++chunk) trace_chunk(accumulators[chunk], chunk);
+                } else {
+                    std::atomic<u32> next{0};
+                    std::vector<std::jthread> threads;
+                    threads.reserve(workers);
+                    for (u32 w = 0; w < workers; ++w) {
+                        threads.emplace_back([&] {
+                            for (u32 chunk = next.fetch_add(1); chunk < chunks; chunk = next.fetch_add(1)) trace_chunk(accumulators[chunk], chunk);
+                        });
+                    }
+                }
+                return accumulators;
             }
-            p.total_energy = static_cast<f32>(sum);
-            if (edc[0] > 0.0) {
-                double sx = 0, sy = 0, sxx = 0, sxy = 0;
-                usize count = 0;
-                for (u32 i = 0; i < bins && edc[i] > 0.0; ++i) {
+
+            /// Merge in chunk order, so the same seed always gives the same response whatever the thread count.
+            [[nodiscard]] Accumulator merge(const std::vector<Accumulator> &accumulators) const {
+                Accumulator total;
+                total.init(bins_);
+                for (const Accumulator &acc : accumulators) {
+                    for (u32 b = 0; b < acoustic_bands; ++b) {
+                        for (u32 i = 0; i < bins_; ++i) total.energy[b][i] += acc.energy[b][i];
+                    }
+                    for (u32 i = 0; i < bins_; ++i) total.intensity[i] += acc.intensity[i];
+                    total.early.insert(total.early.end(), acc.early.begin(), acc.early.end());
+                    total.arrivals += acc.arrivals;
+                }
+                return total;
+            }
+
+            // ---- room parameters from the energy-time curve ----
+
+            /// Reverberation times per band and broadband, early decay time, and the total energy.
+            void fill_decay_times(const Accumulator &total, RoomAcousticParameters &p) const {
+                for (u32 b = 0; b < acoustic_bands; ++b) p.rt60[b] = reverberation_time(total.energy[b]);
+                p.rt60_broadband = reverberation_time(broadband_);
+                // Early decay time: the line through the first 10 dB of the decay, extrapolated to 60.
+                std::vector<double> edc(bins_);
+                double sum = 0.0;
+                for (u32 i = bins_; i-- > 0;) {
+                    sum += broadband_[i];
+                    edc[i] = sum;
+                }
+                p.total_energy = static_cast<f32>(sum);
+                if (edc[0] <= 0.0) return;
+                LineFit fit;
+                for (u32 i = 0; i < bins_ && edc[i] > 0.0; ++i) {
                     const double db = 10.0 * std::log10(edc[i] / edc[0]);
                     if (db < -10.0) break;
-                    const double t = i * kBinSeconds;
-                    sx += t; sy += db; sxx += t * t; sxy += t * db;
-                    ++count;
+                    fit.add(i * kBinSeconds, db);
                 }
-                const double denominator = static_cast<double>(count) * sxx - sx * sx;
-                if (count >= 3 && std::fabs(denominator) > 1e-12) {
-                    const double slope = (static_cast<double>(count) * sxy - sx * sy) / denominator;
-                    if (slope < -1e-3) p.early_decay_time = static_cast<f32>(-60.0 / slope);
-                }
+                const std::optional<double> slope = fit.slope(3, 1e-12);
+                if (slope.has_value() && *slope < -1e-3) p.early_decay_time = static_cast<f32>(-60.0 / *slope);
             }
-            // Clarity and definition measured from the first arrival (direct sound when visible, else the first reflection).
-            u32 onset = 0;
-            while (onset < bins && broadband[onset] <= 0.0f) ++onset;
-            double early80 = 0, late80 = 0, early50 = 0, all = 0;
-            for (u32 i = onset; i < bins; ++i) {
-                const f32 since = static_cast<f32>(i - onset) * kBinSeconds;
-                all += broadband[i];
-                (since < 0.08f ? early80 : late80) += broadband[i];
-                if (since < 0.05f) early50 += broadband[i];
-            }
-            if (late80 > 0.0 && early80 > 0.0) p.clarity_c80 = static_cast<f32>(10.0 * std::log10(early80 / late80));
-            if (all > 0.0) p.definition_d50 = static_cast<f32>(early50 / all);
-        }
-        {
-            // The mean free path of the room as the rays saw it: 4 V / S, estimated from the mean distance to a surface.
-            Rng rng(5);
-            double total_distance = 0.0;
-            u32 hits = 0;
-            for (u32 i = 0; i < 256; ++i) {
-                AudioRayHit hit;
-                if (scene_->closest_hit(listener, uniform_sphere(rng), 200.0f, hit)) {
-                    total_distance += hit.distance;
-                    ++hits;
-                }
-            }
-            if (hits > 0) p.mean_bounce_interval = static_cast<f32>(total_distance / hits * 2.0 / c);
-        }
-        for (u32 b = 0; b < acoustic_bands; ++b) result.energy_time[b] = total.energy[b];
-        result.early = total.early;
-        result.rays_traced = settings.rays;
-        result.paths_to_listener = total.arrivals;
 
-        // ---- the impulse response ---------------------------------------------------------------------------------------------------
-        // Last bin that still carries anything: trims the silent end of the response.
-        u32 last_bin = 0;
-        const f32 floor = p.total_energy * 1e-9f;
-        for (u32 i = 0; i < bins; ++i) {
-            if (broadband[i] > floor) last_bin = i;
-        }
-        if (total.arrivals == 0 && direct_pressure_squared == 0.0f) {
-            result.solve_seconds = std::chrono::duration<f64>(std::chrono::steady_clock::now() - started).count();
-            return result;
-        }
-        const f32 rate = static_cast<f32>(settings.sample_rate);
-        const u32 channels = settings.output == ReverbOutput::Mono ? 1u : 4u;
-        const u32 frames = std::max<u32>(64, static_cast<u32>((static_cast<f32>(last_bin + 2) * kBinSeconds + 0.01f) * rate));
-        // Per band and channel, an impulse train (early arrivals) plus band-limited noise (the late field), filtered into its band afterwards.
-        std::vector<std::vector<f32>> planar(channels, std::vector<f32>(frames, 0.0f));
-        // Ambisonic ACN order W, Y, Z, X (SN3D): a plane wave from unit direction u has coefficients (1, u.y, u.z, u.x).
-        const auto encode = [&](const glm::vec3 &u, std::array<f32, 4> &w) {
-            w = {1.0f, u.y, u.z, u.x};
-        };
-        std::array<std::vector<std::vector<f32>>, acoustic_bands> band_planar;
-        for (u32 b = 0; b < acoustic_bands; ++b) band_planar[b].assign(channels, std::vector<f32>(frames, 0.0f));
+            /// Clarity and definition measured from the first arrival (direct sound when visible, else the first reflection).
+            void fill_clarity(RoomAcousticParameters &p) const {
+                u32 onset = 0;
+                while (onset < bins_ && broadband_[onset] <= 0.0f) ++onset;
+                double early80 = 0, late80 = 0, early50 = 0, all = 0;
+                for (u32 i = onset; i < bins_; ++i) {
+                    const f32 since = static_cast<f32>(i - onset) * kBinSeconds;
+                    all += broadband_[i];
+                    (since < 0.08f ? early80 : late80) += broadband_[i];
+                    if (since < 0.05f) early50 += broadband_[i];
+                }
+                if (late80 > 0.0 && early80 > 0.0) p.clarity_c80 = static_cast<f32>(10.0 * std::log10(early80 / late80));
+                if (all > 0.0) p.definition_d50 = static_cast<f32>(early50 / all);
+            }
 
-        const auto add_impulse = [&](u32 band, f32 seconds, f32 amplitude, const glm::vec3 &direction) {
-            const f32 position = seconds * rate;
-            const u32 index = static_cast<u32>(position);
-            if (index + 1 >= frames) return;
-            const f32 fraction = position - static_cast<f32>(index);
-            std::array<f32, 4> w;
-            encode(direction, w);
-            for (u32 ch = 0; ch < channels; ++ch) {
-                const f32 a = amplitude * (channels == 1 ? 1.0f : w[ch]);
-                band_planar[band][ch][index] += a * (1.0f - fraction);
-                band_planar[band][ch][index + 1] += a * fraction;
+            /// The mean free path of the room as the rays saw it: 4 V / S, estimated from the mean distance to a surface. Nullopt when no ray
+            /// from the listener hit anything.
+            [[nodiscard]] std::optional<f32> mean_bounce_interval() const {
+                Rng rng(5);
+                double total_distance = 0.0;
+                u32 hits = 0;
+                for (u32 i = 0; i < 256; ++i) {
+                    AudioRayHit hit;
+                    if (scene_.closest_hit(listener_, uniform_sphere(rng), 200.0f, hit)) {
+                        total_distance += hit.distance;
+                        ++hits;
+                    }
+                }
+                if (hits == 0) return std::nullopt;
+                return static_cast<f32>(total_distance / hits * 2.0 / c_);
             }
-        };
-        if (settings.include_direct && direct_pressure_squared > 0.0f) {
-            const glm::vec3 direction = direct_distance > 1e-3f ? -(to_listener / direct_distance) : glm::vec3(0.0f, 0.0f, 1.0f);
-            const f32 seconds = direct_distance / c;
-            for (u32 b = 0; b < acoustic_bands; ++b) add_impulse(b, seconds, std::sqrt(direct_pressure_squared * std::exp(-air[b] * direct_distance)), direction);
-        }
-        // The traced arrivals are samples of an energy distribution (a single reflection shows up as hundreds of rays through the listener
-        // sphere), so they are added with random polarity: their powers add, where same-signed pressures would pile up coherently.
-        Rng sign_rng(static_cast<u64>(settings.seed) * 7919ull + 13);
-        for (const ReverbArrival &arrival : total.early) {
-            const f32 sign = sign_rng.uniform() < 0.5f ? -1.0f : 1.0f;
-            for (u32 b = 0; b < acoustic_bands; ++b) {
-                if (arrival.energy[b] > 0.0f) add_impulse(b, arrival.seconds, sign * std::sqrt(arrival.energy[b]), arrival.direction);
+
+            // ---- the impulse response ----
+
+            void add_direct_sound(ImpulseBuilder &builder) const {
+                if (!settings_.include_direct || direct_pressure_squared_ <= 0.0f) return;
+                const glm::vec3 direction = direct_distance_ > 1e-3f ? -(to_listener_ / direct_distance_) : glm::vec3(0.0f, 0.0f, 1.0f);
+                const f32 seconds = direct_distance_ / c_;
+                for (u32 b = 0; b < acoustic_bands; ++b) {
+                    builder.add_impulse(b, seconds, std::sqrt(direct_pressure_squared_ * std::exp(-air_[b] * direct_distance_)), direction);
+                }
             }
-        }
-        // The late field: each millisecond's energy as noise, band by band. The directional channels follow the field's mean arrival direction
-        // in that millisecond (with the rest diffuse, a third of the energy per axis).
-        Rng noise_rng(settings.seed * 2654435761ull + 99);
-        const auto gaussian = [&]() {
-            f32 sum = 0.0f;
-            for (int i = 0; i < 4; ++i) sum += noise_rng.uniform() - 0.5f;
-            return sum * 1.7320508f;
-        };
-        const u32 early_bin = static_cast<u32>(settings.early_seconds / kBinSeconds);
-        const u32 bin_frames = std::max<u32>(1, static_cast<u32>(kBinSeconds * rate));
-        for (u32 i = early_bin; i <= last_bin; ++i) {
-            const f32 e_total = broadband[i];
-            if (e_total <= 0.0f) continue;
-            glm::vec3 mean = total.intensity[i] / e_total;
-            const f32 coherence = std::min(glm::length(mean), 1.0f);
-            const f32 diffuse = std::sqrt(std::max(0.0f, 1.0f - coherence * coherence) / 3.0f);
-            const u32 start = static_cast<u32>(static_cast<f32>(i) * kBinSeconds * rate);
-            for (u32 b = 0; b < acoustic_bands; ++b) {
-                const f32 e = total.energy[b][i];
-                if (e <= 0.0f) continue;
-                // `e` is energy relative to a flat spectrum (the direct sound has the same energy in every band): white noise of that energy,
-                // which the band's filter then cuts down to the band's share, so every band keeps the level the rays measured for it.
-                const f32 sigma = std::sqrt(e / static_cast<f32>(bin_frames));
-                for (u32 k = 0; k < bin_frames && start + k < frames; ++k) {
-                    const f32 w = gaussian() * sigma;
-                    band_planar[b][0][start + k] += w;
-                    if (channels == 4) {
-                        band_planar[b][1][start + k] += mean.y * w + diffuse * sigma * gaussian();
-                        band_planar[b][2][start + k] += mean.z * w + diffuse * sigma * gaussian();
-                        band_planar[b][3][start + k] += mean.x * w + diffuse * sigma * gaussian();
+
+            /// The traced arrivals are samples of an energy distribution (a single reflection shows up as hundreds of rays through the listener
+            /// sphere), so they are added with random polarity: their powers add, where same-signed pressures would pile up coherently.
+            void add_early_arrivals(ImpulseBuilder &builder, const Accumulator &total) const {
+                Rng sign_rng(static_cast<u64>(settings_.seed) * 7919ull + 13);
+                for (const ReverbArrival &arrival : total.early) {
+                    const f32 sign = sign_rng.uniform() < 0.5f ? -1.0f : 1.0f;
+                    for (u32 b = 0; b < acoustic_bands; ++b) {
+                        if (arrival.energy[b] > 0.0f) builder.add_impulse(b, arrival.seconds, sign * std::sqrt(arrival.energy[b]), arrival.direction);
                     }
                 }
             }
-        }
-        // Filter each band's streams into their band and sum.
-        const BandSplit crossover;
-        for (u32 b = 0; b < acoustic_bands; ++b) {
-            for (u32 ch = 0; ch < channels; ++ch) {
-                std::vector<f32> &data = band_planar[b][ch];
-                switch (b) {
-                    case 0: BandSplit::apply(data, FilterType::LowPass, 250.0f, rate); break;
-                    case 1:
-                        BandSplit::apply(data, FilterType::HighPass, 250.0f, rate);
-                        BandSplit::apply(data, FilterType::LowPass, 4000.0f, rate);
-                        break;
-                    default: BandSplit::apply(data, FilterType::HighPass, 4000.0f, rate); break;
+
+            /// The late field: each millisecond's energy as noise, band by band. The directional channels follow the field's mean arrival
+            /// direction in that millisecond (with the rest diffuse, a third of the energy per axis).
+            void add_late_field(ImpulseBuilder &builder, const Accumulator &total, u32 last_bin) const {
+                GaussianNoise gaussian{Rng(settings_.seed * 2654435761ull + 99)};
+                const u32 early_bin = static_cast<u32>(settings_.early_seconds / kBinSeconds);
+                const u32 bin_frames = std::max<u32>(1, static_cast<u32>(kBinSeconds * builder.rate));
+                for (u32 i = early_bin; i <= last_bin; ++i) {
+                    const f32 e_total = broadband_[i];
+                    if (e_total <= 0.0f) continue;
+                    const glm::vec3 mean = total.intensity[i] / e_total;
+                    const f32 coherence = std::min(glm::length(mean), 1.0f);
+                    const f32 diffuse = std::sqrt(std::max(0.0f, 1.0f - coherence * coherence) / 3.0f);
+                    const u32 start = static_cast<u32>(static_cast<f32>(i) * kBinSeconds * builder.rate);
+                    for (u32 b = 0; b < acoustic_bands; ++b) {
+                        const f32 e = total.energy[b][i];
+                        if (e <= 0.0f) continue;
+                        // `e` is energy relative to a flat spectrum (the direct sound has the same energy in every band): white noise of that
+                        // energy, which the band's filter then cuts down to the band's share, so every band keeps the level the rays measured.
+                        const f32 sigma = std::sqrt(e / static_cast<f32>(bin_frames));
+                        for (u32 k = 0; k < bin_frames && start + k < builder.frames; ++k) {
+                            const f32 w = gaussian() * sigma;
+                            builder.band_planar[b][0][start + k] += w;
+                            if (builder.channels == 4) {
+                                builder.band_planar[b][1][start + k] += mean.y * w + diffuse * sigma * gaussian();
+                                builder.band_planar[b][2][start + k] += mean.z * w + diffuse * sigma * gaussian();
+                                builder.band_planar[b][3][start + k] += mean.x * w + diffuse * sigma * gaussian();
+                            }
+                        }
+                    }
                 }
-                for (u32 i = 0; i < frames; ++i) planar[ch][i] += data[i];
             }
-        }
-        (void)crossover;
-        auto interleaved = std::make_shared<std::vector<f32>>(static_cast<usize>(frames) * channels);
-        for (u32 i = 0; i < frames; ++i) {
-            for (u32 ch = 0; ch < channels; ++ch) (*interleaved)[static_cast<usize>(i) * channels + ch] = planar[ch][i] * settings.gain;
-        }
-        auto buffer = std::make_shared<SampleBuffer>();
-        buffer->channels = channels;
-        buffer->sample_rate = settings.sample_rate;
-        buffer->samples = std::move(interleaved);
-        buffer->layout = channels == 4 ? ChannelLayoutInfo::ambisonic(1) : ChannelLayoutInfo::discrete(1);
-        result.impulse = std::move(buffer);
+
+            [[nodiscard]] std::shared_ptr<SampleBuffer> synthesize(const Accumulator &total, f32 total_energy) const {
+                // Last bin that still carries anything: trims the silent end of the response.
+                u32 last_bin = 0;
+                const f32 floor = total_energy * 1e-9f;
+                for (u32 i = 0; i < bins_; ++i) {
+                    if (broadband_[i] > floor) last_bin = i;
+                }
+                const f32 rate = static_cast<f32>(settings_.sample_rate);
+                const u32 channels = settings_.output == ReverbOutput::Mono ? 1u : 4u;
+                const u32 frames = std::max<u32>(64, static_cast<u32>((static_cast<f32>(last_bin + 2) * kBinSeconds + 0.01f) * rate));
+                ImpulseBuilder builder(channels, frames, rate);
+                add_direct_sound(builder);
+                add_early_arrivals(builder, total);
+                add_late_field(builder, total, last_bin);
+                return builder.mix(settings_.gain, settings_.sample_rate);
+            }
+
+            const AudioRayScene &scene_;
+            const AcousticMaterialTable &materials_;
+            glm::vec3 source_;
+            glm::vec3 listener_;
+            const ReverbSolverSettings &settings_;
+            f32 c_;
+            f32 max_length_;
+            u32 bins_;
+            f32 radius_;
+            f32 start_energy_;
+            BandEnergy air_{};
+
+            glm::vec3 to_listener_{0.0f};
+            f32 direct_distance_ = 0.0f;
+            f32 direct_pressure_squared_ = 0.0f;
+            std::vector<f32> broadband_;
+        };
+
+    } // namespace
+
+    RoomImpulseResponse ReverbSolver::solve(const glm::vec3 &source, const glm::vec3 &listener, const ReverbSolverSettings &settings) const {
+        if (!scene_ || !materials_ || settings.rays == 0 || settings.sample_rate == 0) return {};
+        const auto started = std::chrono::steady_clock::now();
+        RoomImpulseResponse result = ReverbSolveRun(*scene_, *materials_, source, listener, settings).run();
         result.solve_seconds = std::chrono::duration<f64>(std::chrono::steady_clock::now() - started).count();
         return result;
     }

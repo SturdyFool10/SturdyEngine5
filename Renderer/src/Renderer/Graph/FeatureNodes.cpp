@@ -1,18 +1,20 @@
 #include <Renderer/Graph/FeatureNodes.hpp>
 
+#include <format>
+
 namespace SFT::Renderer::Graph {
 
-    void FeatureNodeSources::set(std::string name, FrameFeatureFn feature) {
+    void FeatureNodeSources::set(UString name, FrameFeatureFn feature) {
         auto guard = features_.lock();
         (*guard)[std::move(name)] = std::move(feature);
     }
-    void FeatureNodeSources::remove(const std::string &name) {
+    void FeatureNodeSources::remove(const ustr &name) {
         auto guard = features_.lock();
-        guard->erase(name);
+        guard->erase(UString{name});
     }
-    FrameFeatureFn FeatureNodeSources::find(const std::string &name) const {
+    FrameFeatureFn FeatureNodeSources::find(const ustr &name) const {
         auto guard = features_.lock();
-        const auto it = guard->find(name);
+        const auto it = guard->find(UString{name});
         return it == guard->end() ? FrameFeatureFn{} : it->second;
     }
 
@@ -40,11 +42,11 @@ namespace SFT::Renderer::Graph {
             [sources](ExecuteContext &ctx) -> NodeResult {
                 auto &lc = *ctx.backend_as<LoweringContext>();
                 if (lc.frame == nullptr) return std::unexpected(NodeError{NodeError::Code::Unsupported, "feature.run runs inside a frame host"});
-                const std::string name = ctx.config->get_string("feature");
+                const UString name = ctx.config->get_string("feature");
                 const FrameFeatureFn feature = sources->find(name);
-                if (!feature) return std::unexpected(NodeError{NodeError::Code::InvalidInput, "no frame feature named '" + name + "'"});
+                if (!feature) return std::unexpected(NodeError{NodeError::Code::InvalidInput, std::format("no frame feature named '{}'", name)});
                 const Core::RendererResult result = feature(*lc.frame);
-                if (!result) return std::unexpected(NodeError{NodeError::Code::Failed, "feature '" + name + "': " + result.error().message});
+                if (!result) return std::unexpected(NodeError{NodeError::Code::Failed, std::format("feature '{}': {}", name, result.error().message)});
                 return {};
             }));
     }

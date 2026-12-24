@@ -6,6 +6,7 @@
 #include <glm/vec3.hpp>
 
 #include <array>
+#include <limits>
 #include <memory>
 #include <span>
 #include <string>
@@ -411,6 +412,57 @@ namespace SFT::Audio {
         [[nodiscard]] RoomEstimate estimate_room(const glm::vec3 &position) const;
 
       private:
+        struct CachedVertex;
+
+        /// The frame of reference of one query: the unit direction from listener to source, two directions perpendicular to it, and the
+        /// distance between them.
+        struct QueryBasis {
+            glm::vec3 forward{0.0f};
+            glm::vec3 side{0.0f};
+            glm::vec3 up{0.0f};
+            f32 distance = 0.0f;
+        };
+
+        /// How much of a source the listener can see: rays across the source's disc, how many were blocked, and what leaks through.
+        struct Occlusion {
+            std::array<f32, acoustic_bands> transmitted{0.0f, 0.0f, 0.0f};
+            u32 blocked = 0;
+            u32 rays = 1;
+            [[nodiscard]] bool fully_hidden() const noexcept { return blocked == rays; }
+        };
+
+        /// Reflected sound reaching the listener from a source: power per band, and the power-weighted arrival direction and shortest path.
+        struct IndirectSound {
+            std::array<f32, acoustic_bands> power{0.0f, 0.0f, 0.0f};
+            glm::vec3 arrival_sum{0.0f};
+            f32 arrival_weight = 0.0f;
+            f32 shortest_path = std::numeric_limits<f32>::max();
+            /// Adds one path; paths weaker than `min_path_power` count toward the power but not the direction or length.
+            void add_path(const std::array<f32, acoustic_bands> &path_power, f32 length, const glm::vec3 &arrival, f32 min_path_power);
+        };
+
+        /// A way round an obstacle: the point the sound bends through and the length of the route via it (max when there is none).
+        struct Detour {
+            f32 path = std::numeric_limits<f32>::max();
+            glm::vec3 point{0.0f};
+            [[nodiscard]] bool found() const noexcept { return path < std::numeric_limits<f32>::max(); }
+        };
+
+        /// Whether the listener's cached paths are still good for `listener`.
+        [[nodiscard]] bool listener_cache_valid(const glm::vec3 &listener) const;
+        /// The listener's room (baked or surveyed), refreshed unless `reuse`; starts a fresh path cache when it is refreshed.
+        [[nodiscard]] RoomEstimate update_listener_room(const glm::vec3 &listener, bool reuse);
+        /// Traces rays from the listener, recording every bounce into `vertices` with the energy that survived to it.
+        void trace_listener_paths(const glm::vec3 &listener, std::vector<CachedVertex> &vertices, u32 ray_count);
+        [[nodiscard]] AcousticsResult evaluate_query(const AcousticsQuery &q, const RoomEstimate &room, const std::vector<CachedVertex> &vertices,
+                                                     u32 ray_count) const;
+        [[nodiscard]] Occlusion measure_occlusion(const AcousticsQuery &q, const QueryBasis &basis) const;
+        [[nodiscard]] IndirectSound gather_indirect(const AcousticsQuery &q, f32 distance, const std::vector<CachedVertex> &vertices, u32 ray_count) const;
+        void add_diffuse_path(IndirectSound &sound, const AcousticsQuery &q, const CachedVertex &vertex, f32 distance, f32 normalize) const;
+        void add_mirror_echo(IndirectSound &sound, const AcousticsQuery &q, const CachedVertex &vertex, f32 distance,
+                             std::vector<std::array<i32, 4>> &seen_planes) const;
+        [[nodiscard]] Detour find_detour(const AcousticsQuery &q, const QueryBasis &basis) const;
+
         /// Product of the transmission of every surface crossed between two points, per band, plus how many were crossed.
         [[nodiscard]] std::array<f32, acoustic_bands> transmission_along(const glm::vec3 &from, const glm::vec3 &to, u32 &crossings) const;
         [[nodiscard]] bool clear_between(const glm::vec3 &from, const glm::vec3 &to) const;

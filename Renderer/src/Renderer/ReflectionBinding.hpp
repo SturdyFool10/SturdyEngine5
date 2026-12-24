@@ -4,6 +4,7 @@
 
 #pragma region Imports
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 #pragma endregion
@@ -153,5 +154,22 @@ namespace SFT::Renderer {
     /// @return Returns the value produced by the operation.
     /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
     [[nodiscard]] vector<ReflectedResource> collect_resource_bindings(const slang::ShaderReflection &reflection);
+
+    /// Finds the position of `set` within `sets` (the per-layout set numbers `generate_bind_group_layouts` produced).
+    ///
+    /// @return The index of `set`, or `sets.size()` when it is absent.
+    [[nodiscard]] inline usize bind_group_layout_index_for_set(std::span<const u32> sets, u32 set) noexcept {
+        for (usize i = 0; i < sets.size(); ++i) {
+            if (sets[i] == set) {
+                return i;
+            }
+        }
+        return sets.size();
+    }
+
+    /// Whether two rects cover the same pixels.
+    [[nodiscard]] inline bool same_rect(const RHI::Rect2D &lhs, const RHI::Rect2D &rhs) noexcept {
+        return lhs.x == rhs.x && lhs.y == rhs.y && lhs.width == rhs.width && lhs.height == rhs.height;
+    }
 
 } // namespace SFT::Renderer

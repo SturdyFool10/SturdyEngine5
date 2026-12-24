@@ -12,19 +12,19 @@ namespace SFT::Renderer::Graph {
     inline constexpr u32 graph_format_version = 1;
 
     /// Serializes the definition (nodes by name, so names must be unique, which `add_node` guarantees).
-    [[nodiscard]] std::string to_json(const GraphDefinition &definition, bool pretty = true);
+    [[nodiscard]] UString to_json(const GraphDefinition &definition, bool pretty = true);
 
     /// Rebuilds a definition from `to_json` output against `registry` (every node type must be registered there). Newer format versions are refused.
-    [[nodiscard]] std::expected<std::shared_ptr<GraphDefinition>, GraphError> from_json(std::string_view text, std::shared_ptr<NodeRegistry> registry);
+    [[nodiscard]] std::expected<std::shared_ptr<GraphDefinition>, GraphError> from_json(const ustr &text, std::shared_ptr<NodeRegistry> registry);
 
     struct GraphDiff {
-        std::vector<std::string> added_nodes;
-        std::vector<std::string> removed_nodes;
+        std::vector<UString> added_nodes;
+        std::vector<UString> removed_nodes;
         /// Present in both but different type, configuration, flags or metadata.
-        std::vector<std::string> changed_nodes;
+        std::vector<UString> changed_nodes;
         /// Connections written "node.pin->node.pin".
-        std::vector<std::string> added_edges;
-        std::vector<std::string> removed_edges;
+        std::vector<UString> added_edges;
+        std::vector<UString> removed_edges;
         [[nodiscard]] bool empty() const noexcept {
             return added_nodes.empty() && removed_nodes.empty() && changed_nodes.empty() && added_edges.empty() && removed_edges.empty();
         }
@@ -36,20 +36,20 @@ namespace SFT::Renderer::Graph {
     /// Reusable subgraph templates: register a graph once with its exposed pins and instantiate it wherever it is needed.
     class SubgraphLibrary {
       public:
-        void add(std::string name, std::shared_ptr<const GraphDefinition> graph, std::vector<SubgraphExposure> exposures);
-        [[nodiscard]] bool contains(const std::string &name) const { return templates_.contains(name); }
-        [[nodiscard]] std::vector<std::string> names() const;
+        void add(UString name, std::shared_ptr<const GraphDefinition> graph, std::vector<SubgraphExposure> exposures);
+        [[nodiscard]] bool contains(const ustr &name) const { return templates_.contains(UString{name}); }
+        [[nodiscard]] std::vector<UString> names() const;
         /// Adds a subgraph node named `instance_name` using the template.
-        [[nodiscard]] std::expected<NodeId, GraphError> instantiate(GraphDefinition &target, const std::string &template_name, std::string instance_name) const;
-        [[nodiscard]] std::string to_json() const;
-        [[nodiscard]] static std::expected<SubgraphLibrary, GraphError> from_json(std::string_view text, const std::shared_ptr<NodeRegistry> &registry);
+        [[nodiscard]] std::expected<NodeId, GraphError> instantiate(GraphDefinition &target, const ustr &template_name, UString instance_name) const;
+        [[nodiscard]] UString to_json() const;
+        [[nodiscard]] static std::expected<SubgraphLibrary, GraphError> from_json(const ustr &text, const std::shared_ptr<NodeRegistry> &registry);
 
       private:
         struct Template {
             std::shared_ptr<const GraphDefinition> graph;
             std::vector<SubgraphExposure> exposures;
         };
-        std::map<std::string, Template> templates_;
+        std::map<UString, Template> templates_;
     };
 
 } // namespace SFT::Renderer::Graph

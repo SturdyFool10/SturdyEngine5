@@ -4,7 +4,6 @@
 #include <Foundation/Types.hpp>
 
 #include <bitset>
-#include <vector>
 
 namespace SFT::Foundation::Cpu {
 
@@ -13,7 +12,6 @@ namespace SFT::Foundation::Cpu {
         static constexpr usize extension_count = static_cast<usize>(Extension::Count);
 
         constexpr IsaSet() noexcept = default;
-        explicit IsaSet(const std::vector<bool> &extensions) noexcept;
 
         [[nodiscard]] constexpr bool has(Extension extension) const noexcept {
             const usize index = static_cast<usize>(extension);
@@ -39,6 +37,7 @@ namespace SFT::Foundation::Cpu {
         }
 
         [[nodiscard]] constexpr bool empty() const noexcept { return bits_.none(); }
+        [[nodiscard]] constexpr usize count() const noexcept { return bits_.count(); }
         [[nodiscard]] constexpr IsaSet intersection(const IsaSet &other) const noexcept {
             IsaSet result;
             result.bits_ = bits_ & other.bits_;

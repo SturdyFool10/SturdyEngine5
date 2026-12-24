@@ -191,6 +191,20 @@ namespace SFT::Core::Vulkan {
             return color_space != rhi::ColorSpace::SrgbNonlinear;
         }
 
+        /// Creates `count` binary semaphores, or reports the first that fails.
+        [[nodiscard]] RendererExpected<vector<VulkanSemaphore>> create_binary_semaphores(VkDevice device, u32 count) {
+            vector<VulkanSemaphore> semaphores;
+            semaphores.reserve(count);
+            for (u32 i = 0; i < count; ++i) {
+                auto semaphore = VulkanSemaphore::create_binary(device);
+                if (!semaphore) {
+                    return std::unexpected(semaphore.error());
+                }
+                semaphores.push_back(std::move(*semaphore));
+            }
+            return semaphores;
+        }
+
         struct SurfaceFormatSelection {
             VkSurfaceFormatKHR vk{};
             rhi::Format format = rhi::Format::Undefined;
@@ -579,17 +593,23 @@ namespace SFT::Core::Vulkan {
         surfaces_.erase(handle);
     }
 
-    /// Creates a swapchain from the supplied parameters.
-    ///
-    /// @param desc Description of the resource or operation to perform.
-    ///
-    /// @return Returns the value alternative on success; the error alternative describes why the operation failed.
-    /// @note Normal failures are returned through the type-specific error/status state; invalid input/state and underlying backend or resource failures are reported there when detected.
-    /// @note Error/status alternatives explicitly produced by this implementation include `RhiErrorCode::InvalidArgument`, `RhiErrorCode::Unsupported`, `GraphicsBackendErrorCode::DeviceLost`, `GraphicsBackendErrorCode::OperationFailed`.
-    rhi::RhiExpected<rhi::SwapchainHandle> VulkanRhiDeviceBridge::create_swapchain(const rhi::SwapchainDesc &desc) {
-        ZoneScopedN("VulkanRhiDeviceBridge::create_swapchain");
+    /// What `create_swapchain` decided about a surface before building anything: the validated records, the format, extent and usage chosen,
+    /// and how presentation will resolve. Both ways of building the swapchain start from it.
+    struct VulkanRhiDeviceBridge::SwapchainPlan {
+        SurfaceRecord *surface = nullptr;
+        SwapchainRecord *old_record = nullptr;
+        VkSurfaceCapabilitiesKHR caps{};
+        SurfaceFormatSelection selected_format{};
+        VkExtent2D extent{};
+        VkImageUsageFlags usage = 0;
+        rhi::PresentationResolution resolution{};
+        bool present_via_compute = false;
+        bool transparency_requested = false;
+    };
+
+    rhi::RhiExpected<VulkanRhiDeviceBridge::SwapchainPlan> VulkanRhiDeviceBridge::plan_swapchain(const rhi::SwapchainDesc &desc) {
         if (logical_device_ == nullptr || physical_device_ == nullptr) {
-            return device_not_ready<rhi::SwapchainHandle>("create_swapchain");
+            return device_not_ready<SwapchainPlan>("create_swapchain");
         }
         SurfaceRecord *surface = surfaces_.find(desc.surface);
         if (surface == nullptr) {
@@ -700,142 +720,179 @@ namespace SFT::Core::Vulkan {
         resolution.supports_completion_fence = enabled_features_.has(rhi::Feature::SwapchainMaintenance);
 
 
-        if (GraphicsPlatform::composition_present_compiled() && !desc.request_full_screen_exclusive) {
+        return SwapchainPlan{
+            .surface = surface,
+            .old_record = old_record,
+            .caps = *caps,
+            .selected_format = *selected_format,
+            .extent = extent,
+            .usage = usage,
+            .resolution = resolution,
+            .present_via_compute = present_via_compute,
+            .transparency_requested = transparency_requested,
+        };
+    }
+
+    std::optional<rhi::RhiExpected<rhi::SwapchainHandle>> VulkanRhiDeviceBridge::try_create_composition_swapchain(const rhi::SwapchainDesc &desc, const SwapchainPlan &plan) {
+        if (!GraphicsPlatform::composition_present_compiled() || desc.request_full_screen_exclusive) {
+            return std::nullopt;
+        }
+        SurfaceRecord *surface = plan.surface;
+        SwapchainRecord *old_record = plan.old_record;
+        const VkSurfaceCapabilitiesKHR *caps = &plan.caps;
+        const SurfaceFormatSelection *selected_format = &plan.selected_format;
+        const VkSurfaceFormatKHR format = plan.selected_format.vk;
+        const VkExtent2D extent = plan.extent;
+        const VkImageUsageFlags usage = plan.usage;
+        rhi::PresentationResolution resolution = plan.resolution;
+        const bool present_via_compute = plan.present_via_compute;
+        const bool transparency_requested = plan.transparency_requested;
+        const rhi::CompositeAlphaMode effective_composite_alpha = plan.resolution.effective_composite_alpha;
 
 
-            const VkImageUsageFlags composition_usage =
-                (usage & ~static_cast<VkImageUsageFlags>(VK_IMAGE_USAGE_STORAGE_BIT)) | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
-            const u32 composition_image_count = choose_image_count(*caps, desc.image_count);
-            const GraphicsPlatform::NativeSurfaceHandle platform_surface{
-                .system = ::SFT::Core::to_graphics_platform(surface->desc.system),
-                .display = surface->desc.display,
-                .window = surface->desc.window,
-                .label = surface->desc.label != nullptr ? std::string_view{surface->desc.label} : std::string_view{},
-            };
+        const VkImageUsageFlags composition_usage =
+            (usage & ~static_cast<VkImageUsageFlags>(VK_IMAGE_USAGE_STORAGE_BIT)) | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+        const u32 composition_image_count = choose_image_count(*caps, desc.image_count);
+        const GraphicsPlatform::NativeSurfaceHandle platform_surface{
+            .system = ::SFT::Core::to_graphics_platform(surface->desc.system),
+            .display = surface->desc.display,
+            .window = surface->desc.window,
+            .label = surface->desc.label != nullptr ? std::string_view{surface->desc.label} : std::string_view{},
+        };
 
 
-            const GraphicsPlatform::CompositionAlphaMode composition_alpha_mode =
-                transparency_requested ? GraphicsPlatform::CompositionAlphaMode::Premultiplied
-                                       : GraphicsPlatform::CompositionAlphaMode::Ignore;
+        const GraphicsPlatform::CompositionAlphaMode composition_alpha_mode =
+            transparency_requested ? GraphicsPlatform::CompositionAlphaMode::Premultiplied
+                                   : GraphicsPlatform::CompositionAlphaMode::Ignore;
 
 
-            const bool can_resize_in_place = old_record != nullptr && old_record->owns_composition_resources &&
-                old_record->composition.presenter != nullptr &&
-                old_record->composition_vk_format == format.format &&
-                old_record->composition_alpha_mode == composition_alpha_mode &&
-                static_cast<u32>(old_record->composition.images.size()) == composition_image_count &&
-                (old_record->composition.presenter->width() != extent.width ||
-                 old_record->composition.presenter->height() != extent.height);
+        const bool can_resize_in_place = old_record != nullptr && old_record->owns_composition_resources &&
+            old_record->composition.presenter != nullptr &&
+            old_record->composition_vk_format == format.format &&
+            old_record->composition_alpha_mode == composition_alpha_mode &&
+            static_cast<u32>(old_record->composition.images.size()) == composition_image_count &&
+            (old_record->composition.presenter->width() != extent.width ||
+             old_record->composition.presenter->height() != extent.height);
 
-            RendererExpected<CompositionSwapchainResources> composition = [&]() -> RendererExpected<CompositionSwapchainResources> {
-                if (can_resize_in_place) {
-
-
-                    auto resized = resize_composition_swapchain_resources(
-                        logical_device_->vk_handle(), physical_device_->vk_handle(),
-                        std::move(old_record->composition), format.format, composition_usage, extent.width,
-                        extent.height);
-                    if (resized) {
-                        return resized;
-                    }
+        RendererExpected<CompositionSwapchainResources> composition = [&]() -> RendererExpected<CompositionSwapchainResources> {
+            if (can_resize_in_place) {
 
 
-                    Foundation::log_warn(
-                        "Composition presenter resize-in-place failed ({}); rebuilding from scratch.",
-                        resized.error().message);
+                auto resized = resize_composition_swapchain_resources(
+                    logical_device_->vk_handle(), physical_device_->vk_handle(),
+                    std::move(old_record->composition), format.format, composition_usage, extent.width,
+                    extent.height);
+                if (resized) {
+                    return resized;
                 }
 
 
-                if (old_record != nullptr && old_record->owns_composition_resources &&
-                    old_record->composition.presenter != nullptr) {
-                    const VkResult idle_result = vkDeviceWaitIdle(logical_device_->vk_handle());
-                    if (idle_result != VK_SUCCESS) {
-                        return graphics_backend_error(
-                            idle_result == VK_ERROR_DEVICE_LOST ? GraphicsBackendErrorCode::DeviceLost
-                                                                : GraphicsBackendErrorCode::OperationFailed,
-                            "Composition presenter replacement could not wait for the Vulkan device to become idle.");
-                    }
-                    old_record->composition.presenter.reset();
-                }
-                return create_composition_swapchain_resources(
-                    logical_device_->vk_handle(), physical_device_->vk_handle(), platform_surface, format.format,
-                    composition_usage, extent.width, extent.height, composition_image_count, composition_alpha_mode);
-            }();
-            if (composition) {
-                SwapchainRecord record{};
-                record.surface = desc.surface;
-                record.composition = std::move(*composition);
-                record.owns_composition_resources = true;
-                record.composition_vk_format = format.format;
-                record.composition_alpha_mode = composition_alpha_mode;
-
-
-                resolution.effective_composite_alpha =
-                    transparency_requested ? rhi::CompositeAlphaMode::Premultiplied : rhi::CompositeAlphaMode::Opaque;
-                resolution.composite_alpha_degraded = false;
-
-
-                resolution.via_composition_present = true;
-
-
-                resolution.supports_completion_fence = false;
-                record.presentation_resolution = resolution;
-                record.present_via_compute = false;
-
-                const u32 image_count = static_cast<u32>(record.composition.images.size());
-                record.textures.reserve(image_count);
-                record.views.reserve(image_count);
-                record.render_finished_semaphores.reserve(image_count);
-                record.image_available_signal_indices.resize(image_count, 0);
-                const auto discard_record = [&]() noexcept {
-                    for (rhi::TextureViewHandle view : record.views) {
-                        texture_views_.erase(view);
-                    }
-                    for (rhi::TextureHandle texture : record.textures) {
-                        textures_.erase(texture);
-                    }
-                    destroy_composition_swapchain_resources(logical_device_->vk_handle(), record.composition);
-                };
-                for (u32 i = 0; i < image_count; ++i) {
-                    rhi::TextureHandle texture =
-                        textures_.insert(TextureRecord{std::move(record.composition.images[i].image), selected_format->format});
-                    record.textures.push_back(texture);
-                    record.views.push_back(texture_views_.insert(std::move(record.composition.views[i])));
-
-                    auto render_finished = VulkanSemaphore::create_binary(logical_device_->vk_handle());
-                    if (!render_finished) {
-                        discard_record();
-                        return rhi_error_from_graphics(render_finished.error());
-                    }
-                    record.render_finished_semaphores.push_back(std::move(*render_finished));
-                }
-
-                const u32 frames_in_flight_count =
-                    desc.frames_in_flight != 0 ? desc.frames_in_flight : std::max<u32>(1, image_count);
-                record.image_available_semaphores.reserve(frames_in_flight_count);
-                for (u32 i = 0; i < frames_in_flight_count; ++i) {
-                    auto image_available = VulkanSemaphore::create_binary(logical_device_->vk_handle());
-                    if (!image_available) {
-                        discard_record();
-                        return rhi_error_from_graphics(image_available.error());
-                    }
-                    record.image_available_semaphores.push_back(std::move(*image_available));
-                }
-
-
-                record.composition_sync_interval = (resolution.effective_mode == rhi::PresentMode::Immediate ||
-                                                    resolution.effective_mode == rhi::PresentMode::Mailbox)
-                                                       ? 0u
-                                                       : 1u;
-
-                return swapchains_.insert(std::move(record));
+                Foundation::log_warn(
+                    "Composition presenter resize-in-place failed ({}); rebuilding from scratch.",
+                    resized.error().message);
             }
 
 
-            Foundation::log_info(
-                "Composition present unavailable ({}); falling back to vkQueuePresentKHR.",
-                composition.error().message);
+            if (old_record != nullptr && old_record->owns_composition_resources &&
+                old_record->composition.presenter != nullptr) {
+                const VkResult idle_result = vkDeviceWaitIdle(logical_device_->vk_handle());
+                if (idle_result != VK_SUCCESS) {
+                    return graphics_backend_error(
+                        idle_result == VK_ERROR_DEVICE_LOST ? GraphicsBackendErrorCode::DeviceLost
+                                                            : GraphicsBackendErrorCode::OperationFailed,
+                        "Composition presenter replacement could not wait for the Vulkan device to become idle.");
+                }
+                old_record->composition.presenter.reset();
+            }
+            return create_composition_swapchain_resources(
+                logical_device_->vk_handle(), physical_device_->vk_handle(), platform_surface, format.format,
+                composition_usage, extent.width, extent.height, composition_image_count, composition_alpha_mode);
+        }();
+        if (composition) {
+            SwapchainRecord record{};
+            record.surface = desc.surface;
+            record.composition = std::move(*composition);
+            record.owns_composition_resources = true;
+            record.composition_vk_format = format.format;
+            record.composition_alpha_mode = composition_alpha_mode;
+
+
+            resolution.effective_composite_alpha =
+                transparency_requested ? rhi::CompositeAlphaMode::Premultiplied : rhi::CompositeAlphaMode::Opaque;
+            resolution.composite_alpha_degraded = false;
+
+
+            resolution.via_composition_present = true;
+
+
+            resolution.supports_completion_fence = false;
+            record.presentation_resolution = resolution;
+            record.present_via_compute = false;
+
+            const u32 image_count = static_cast<u32>(record.composition.images.size());
+            record.textures.reserve(image_count);
+            record.views.reserve(image_count);
+            record.render_finished_semaphores.reserve(image_count);
+            record.image_available_signal_indices.resize(image_count, 0);
+            const auto discard_record = [&]() noexcept {
+                for (rhi::TextureViewHandle view : record.views) {
+                    texture_views_.erase(view);
+                }
+                for (rhi::TextureHandle texture : record.textures) {
+                    textures_.erase(texture);
+                }
+                destroy_composition_swapchain_resources(logical_device_->vk_handle(), record.composition);
+            };
+            for (u32 i = 0; i < image_count; ++i) {
+                rhi::TextureHandle texture =
+                    textures_.insert(TextureRecord{std::move(record.composition.images[i].image), selected_format->format});
+                record.textures.push_back(texture);
+                record.views.push_back(texture_views_.insert(std::move(record.composition.views[i])));
+
+                auto render_finished = VulkanSemaphore::create_binary(logical_device_->vk_handle());
+                if (!render_finished) {
+                    discard_record();
+                    return rhi_error_from_graphics(render_finished.error());
+                }
+                record.render_finished_semaphores.push_back(std::move(*render_finished));
+            }
+
+            const u32 frames_in_flight_count =
+                desc.frames_in_flight != 0 ? desc.frames_in_flight : std::max<u32>(1, image_count);
+            auto image_available = create_binary_semaphores(logical_device_->vk_handle(), frames_in_flight_count);
+            if (!image_available) {
+                discard_record();
+                return rhi_error_from_graphics(image_available.error());
+            }
+            record.image_available_semaphores = std::move(*image_available);
+
+
+            record.composition_sync_interval = (resolution.effective_mode == rhi::PresentMode::Immediate ||
+                                                resolution.effective_mode == rhi::PresentMode::Mailbox)
+                                                   ? 0u
+                                                   : 1u;
+
+            return swapchains_.insert(std::move(record));
         }
+
+
+        Foundation::log_info(
+            "Composition present unavailable ({}); falling back to vkQueuePresentKHR.",
+            composition.error().message);
+        return std::nullopt;
+    }
+
+    rhi::RhiExpected<rhi::SwapchainHandle> VulkanRhiDeviceBridge::create_presented_swapchain(const rhi::SwapchainDesc &desc, const SwapchainPlan &plan) {
+        SurfaceRecord *surface = plan.surface;
+        SwapchainRecord *old_record = plan.old_record;
+        const VkSurfaceCapabilitiesKHR *caps = &plan.caps;
+        const SurfaceFormatSelection *selected_format = &plan.selected_format;
+        const VkSurfaceFormatKHR format = plan.selected_format.vk;
+        const VkExtent2D extent = plan.extent;
+        const VkImageUsageFlags usage = plan.usage;
+        rhi::PresentationResolution resolution = plan.resolution;
+        const bool present_via_compute = plan.present_via_compute;
+        const rhi::CompositeAlphaMode effective_composite_alpha = plan.resolution.effective_composite_alpha;
 
 
         const std::array<u32, 2> concurrent_queue_families{
@@ -954,14 +1011,11 @@ namespace SFT::Core::Vulkan {
         const u32 frames_in_flight_count = desc.frames_in_flight != 0
             ? desc.frames_in_flight
             : std::max<u32>(1, record.swapchain.image_count());
-        record.image_available_semaphores.reserve(frames_in_flight_count);
-        for (u32 i = 0; i < frames_in_flight_count; ++i) {
-            auto image_available = VulkanSemaphore::create_binary(logical_device_->vk_handle());
-            if (!image_available) {
-                return rhi_error_from_graphics(image_available.error());
-            }
-            record.image_available_semaphores.push_back(std::move(*image_available));
+        auto image_available = create_binary_semaphores(logical_device_->vk_handle(), frames_in_flight_count);
+        if (!image_available) {
+            return rhi_error_from_graphics(image_available.error());
         }
+        record.image_available_semaphores = std::move(*image_available);
 
         for (VkImage image : record.swapchain.images()) {
             VulkanImage borrowed = VulkanImage::borrow(logical_device_->vk_handle(), image, record.swapchain.format(),
@@ -1002,6 +1056,25 @@ namespace SFT::Core::Vulkan {
         }
 
         return swapchains_.insert(std::move(record));
+    }
+
+    /// Creates a swapchain from the supplied parameters.
+    ///
+    /// @param desc Description of the resource or operation to perform.
+    ///
+    /// @return Returns the value alternative on success; the error alternative describes why the operation failed.
+    /// @note Normal failures are returned through the type-specific error/status state; invalid input/state and underlying backend or resource failures are reported there when detected.
+    /// @note Error/status alternatives explicitly produced by this implementation include `RhiErrorCode::InvalidArgument`, `RhiErrorCode::Unsupported`, `GraphicsBackendErrorCode::DeviceLost`, `GraphicsBackendErrorCode::OperationFailed`.
+    rhi::RhiExpected<rhi::SwapchainHandle> VulkanRhiDeviceBridge::create_swapchain(const rhi::SwapchainDesc &desc) {
+        ZoneScopedN("VulkanRhiDeviceBridge::create_swapchain");
+        auto plan = plan_swapchain(desc);
+        if (!plan) {
+            return std::unexpected(plan.error());
+        }
+        if (auto composition = try_create_composition_swapchain(desc, *plan)) {
+            return std::move(*composition);
+        }
+        return create_presented_swapchain(desc, *plan);
     }
 
     /// Queries HDR capabilities from the active backend or runtime state.

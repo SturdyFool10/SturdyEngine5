@@ -41,7 +41,7 @@ namespace SFT::CxxApi {
                 out.corner_radius[i] = element.corner_radius[i];
             }
             out.child_gap = element.child_gap;
-            out.top_to_bottom = element.direction == UiDirection::TopToBottom;
+            out.flags[E::ForeignUiElementFlag::TopToBottom] = element.direction == UiDirection::TopToBottom;
             out.id = id;
             return out;
         }

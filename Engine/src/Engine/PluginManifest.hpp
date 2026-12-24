@@ -23,6 +23,7 @@
 // start before this plugin's; the loader reports them so the game can order its `after` lists.
 
 #include <Foundation/Types.hpp>
+#include <Foundation/UString.hpp>
 
 #include <expected>
 #include <filesystem>
@@ -35,22 +36,22 @@ namespace SFT::Engine {
 
     /// Why a manifest could not be read or used.
     struct PluginManifestError {
-        std::string message;
+        UString message;
     };
 
     /// What a manifest file says.
     struct PluginManifest {
-        std::string name;
-        std::string language;
-        std::string version;
-        std::string description;
+        UString name;
+        UString language;
+        UString version;
+        UString description;
         /// Lowest C ABI `major.minor` the plugin needs; major 0 / minor 0 when the manifest does not say.
         Foundation::u32 abi_major = 0;
         Foundation::u32 abi_minor = 0;
         /// Platform key (`linux-x86_64`, `linux`, `default`, ...) to a library path relative to `directory`.
-        std::map<std::string, std::string> libraries;
+        std::map<UString, std::filesystem::path> libraries;
         bool shadow_copy = false;
-        std::vector<std::string> requires_modules;
+        std::vector<UString> requires_modules;
         /// The folder the manifest is in; relative library paths resolve against it.
         std::filesystem::path directory;
     };

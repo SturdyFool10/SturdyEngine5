@@ -45,7 +45,7 @@ int main() {
                             slang::ShaderEntryPointRequest{.name = "cs", .stage = slang::ShaderStage::Compute}};
     options.search_paths = {shaders.string()};
     auto shader = compiler.compile(slang::ShaderSource::from_source("view_shader_test", kSource), options);
-    check(shader.has_value(), "the multiview shaders compile: " + (shader ? std::string{} : shader.error().message + "\n" + shader.error().diagnostics));
+    check(shader.has_value(), std::format("the multiview shaders compile: {}", shader ? UString{} : shader.error().message + "\n" + shader.error().diagnostics));
     if (shader) {
         for (const char *entry : {"vs", "fs", "cs"}) {
             auto code = shader->entry_point_code(std::string_view{entry}, slang::ShaderTargetFormat::Spirv);

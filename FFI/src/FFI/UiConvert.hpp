@@ -21,7 +21,7 @@ namespace SFT::Ffi {
         out.padding[2] = element.padding_top;
         out.padding[3] = element.padding_bottom;
         out.child_gap = element.child_gap;
-        out.top_to_bottom = element.direction == STURDY_UI_DIRECTION_TOP_TO_BOTTOM;
+        out.flags[SFT::Engine::ForeignUiElementFlag::TopToBottom] = element.direction == STURDY_UI_DIRECTION_TOP_TO_BOTTOM;
         for (int i = 0; i < 4; ++i) {
             out.background[i] = element.background[i];
             out.corner_radius[i] = element.corner_radius[i];

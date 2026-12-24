@@ -713,7 +713,7 @@ SturdyResult STURDY_ABI_CALL sturdy_script_info(SturdyEngine engine, const char 
         const auto *host = E::ScriptHost::find(*resolved);
         const auto info = host != nullptr ? host->info(name) : std::nullopt;
         if (!info) return set_error(STURDY_ERROR_NOT_AVAILABLE, "no such script");
-        return publish_fields({{"language", info->language}, {"path", info->path}, {"generation", std::to_string(info->generation)}, {"healthy", info->healthy ? "1" : "0"}, {"failure", info->failure}}, out_op);
+        return publish_fields({{"language", info->language.cpp_string()}, {"path", info->path.string()}, {"generation", std::to_string(info->generation)}, {"healthy", info->healthy ? "1" : "0"}, {"failure", info->failure}}, out_op);
     });
 }
 

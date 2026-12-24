@@ -39,7 +39,7 @@ namespace SFT::Renderer {
             v = glm::cross(n, u);
         }
 
-        [[nodiscard]] Core::GraphicsBackendError debug_draw_error(std::string message) {
+        [[nodiscard]] Core::GraphicsBackendError debug_draw_error(UString message) {
             return Core::GraphicsBackendError{Core::GraphicsBackendErrorCode::OperationFailed, std::move(message)};
         }
     } // namespace
@@ -281,31 +281,15 @@ namespace SFT::Renderer {
             return std::unexpected(std::move(error));
         };
 
-        auto vertex_code = shader->entry_point_code("vertexMain", shader_target->slang_target.format);
-        if (!vertex_code) {
-            return fail(debug_draw_error("generate debug_lines vertex bytecode failed: " + vertex_code.error().message));
-        }
-        auto vertex_module = device.create_shader_module(RHI::ShaderModuleDesc{
-            .language = shader_target->module_language,
-            .code = std::span<const std::byte>{vertex_code->bytes.data(), vertex_code->bytes.size()},
-            .label = "debug lines vertex module",
-        });
+        auto vertex_module = create_entry_point_module(device, *shader, *shader_target, "vertexMain", "debug lines vertex module");
         if (!vertex_module) {
-            return fail(graphics_error_from_rhi(vertex_module.error(), "create debug lines vertex module"));
+            return fail(vertex_module.error());
         }
         pipeline.vertex_module = *vertex_module;
 
-        auto fragment_code = shader->entry_point_code("fragmentMain", shader_target->slang_target.format);
-        if (!fragment_code) {
-            return fail(debug_draw_error("generate debug_lines fragment bytecode failed: " + fragment_code.error().message));
-        }
-        auto fragment_module = device.create_shader_module(RHI::ShaderModuleDesc{
-            .language = shader_target->module_language,
-            .code = std::span<const std::byte>{fragment_code->bytes.data(), fragment_code->bytes.size()},
-            .label = "debug lines fragment module",
-        });
+        auto fragment_module = create_entry_point_module(device, *shader, *shader_target, "fragmentMain", "debug lines fragment module");
         if (!fragment_module) {
-            return fail(graphics_error_from_rhi(fragment_module.error(), "create debug lines fragment module"));
+            return fail(fragment_module.error());
         }
         pipeline.fragment_module = *fragment_module;
 

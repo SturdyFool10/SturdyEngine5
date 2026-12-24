@@ -50,7 +50,7 @@ namespace SFT::Renderer {
         ///
         /// @return Returns the value produced by the operation.
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
-        [[nodiscard]] Core::GraphicsBackendError material_error(string message) {
+        [[nodiscard]] Core::GraphicsBackendError material_error(UString message) {
             return Core::GraphicsBackendError{Core::GraphicsBackendErrorCode::OperationFailed, std::move(message)};
         }
 
@@ -63,7 +63,7 @@ namespace SFT::Renderer {
         /// @return Returns the value produced by the operation.
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
         [[nodiscard]] Core::GraphicsBackendError material_shader_error(const slang::ShaderError &error, const char *operation) {
-            string message = string(operation) + " failed: " + error.message;
+            UString message = UString{operation} + " failed: " + error.message;
             if (!error.diagnostics.empty()) {
                 message += "\n";
                 message += error.diagnostics;
@@ -130,7 +130,7 @@ namespace SFT::Renderer {
             vector<string> names;
             for (const slang::ShaderEntryPointReflection &entry : reflection.entry_points) {
                 if (entry.stage == stage) {
-                    names.push_back(entry.name);
+                    names.push_back(entry.name.cpp_string());
                 }
             }
             return names;
@@ -229,35 +229,18 @@ namespace SFT::Renderer {
             return unexpected(material_error("Material shader has no vertex entry point."));
         }
         resource.vertex_entry_point = *vertex_name;
-        auto vertex_code = shader.entry_point_code(resource.vertex_entry_point, shader_target->slang_target.format);
-        if (!vertex_code) {
-            return unexpected(material_error("Failed to generate material vertex bytecode: " + vertex_code.error().message));
-        }
-        auto vertex_module = device->create_shader_module(RHI::ShaderModuleDesc{
-            .language = shader_target->module_language,
-            .code = span<const std::byte>{vertex_code->bytes.data(), vertex_code->bytes.size()},
-            .label = "material vertex module",
-        });
+        auto vertex_module = create_entry_point_module(*device, shader, *shader_target, resource.vertex_entry_point, "material vertex module");
         if (!vertex_module) {
-            return unexpected(graphics_error_from_rhi(vertex_module.error(), "create material vertex module"));
+            return unexpected(vertex_module.error());
         }
         resource.vertex_module = *vertex_module;
 
         if (const optional<string> fragment_name = entry_point_name(reflection, slang::ShaderStage::Fragment)) {
             resource.fragment_entry_point = *fragment_name;
-            auto fragment_code = shader.entry_point_code(resource.fragment_entry_point, shader_target->slang_target.format);
-            if (!fragment_code) {
-                destroy_material_template_gpu(resource);
-                return unexpected(material_error("Failed to generate material fragment bytecode: " + fragment_code.error().message));
-            }
-            auto fragment_module = device->create_shader_module(RHI::ShaderModuleDesc{
-                .language = shader_target->module_language,
-                .code = span<const std::byte>{fragment_code->bytes.data(), fragment_code->bytes.size()},
-                .label = "material fragment module",
-            });
+            auto fragment_module = create_entry_point_module(*device, shader, *shader_target, resource.fragment_entry_point, "material fragment module");
             if (!fragment_module) {
                 destroy_material_template_gpu(resource);
-                return unexpected(graphics_error_from_rhi(fragment_module.error(), "create material fragment module"));
+                return unexpected(fragment_module.error());
             }
             resource.fragment_module = *fragment_module;
             resource.has_fragment = true;
@@ -265,20 +248,11 @@ namespace SFT::Renderer {
             const vector<string> fragment_names = entry_point_names(reflection, slang::ShaderStage::Fragment);
             if (fragment_names.size() > 1) {
                 resource.depth_only_fragment_entry_point = fragment_names[1];
-                auto depth_only_code = shader.entry_point_code(resource.depth_only_fragment_entry_point, shader_target->slang_target.format);
-                if (!depth_only_code) {
-                    destroy_material_template_gpu(resource);
-                    return unexpected(material_error(
-                        "Failed to generate material depth-only fragment bytecode: " + depth_only_code.error().message));
-                }
-                auto depth_only_module = device->create_shader_module(RHI::ShaderModuleDesc{
-                    .language = shader_target->module_language,
-                    .code = span<const std::byte>{depth_only_code->bytes.data(), depth_only_code->bytes.size()},
-                    .label = "material depth-only fragment module",
-                });
+                auto depth_only_module = create_entry_point_module(*device, shader, *shader_target, resource.depth_only_fragment_entry_point,
+                                                                   "material depth-only fragment module");
                 if (!depth_only_module) {
                     destroy_material_template_gpu(resource);
-                    return unexpected(graphics_error_from_rhi(depth_only_module.error(), "create material depth-only fragment module"));
+                    return unexpected(depth_only_module.error());
                 }
                 resource.depth_only_fragment_module = *depth_only_module;
                 resource.has_depth_only_fragment = true;

@@ -3,6 +3,9 @@
 
 #include <algorithm>
 #include <format>
+#include <functional>
+#include <unordered_map>
+#include <queue>
 #include <map>
 #include <mutex>
 #include <string_view>
@@ -67,38 +70,44 @@ namespace SFT::Engine {
         }
 
         // Work on indices so nothing is moved until the whole order is known; a cycle then leaves the modules untouched.
-        std::vector<std::size_t> order;
-        order.reserve(modules_.size());
-        std::vector<bool> placed(modules_.size(), false);
-        const auto is_placed = [&](const std::string &name) {
-            for (std::size_t i = 0; i < modules_.size(); ++i) {
-                if (modules_[i].name == name) {
-                    return static_cast<bool>(placed[i]);
-                }
+        const std::size_t count = modules_.size();
+        std::unordered_map<std::string_view, std::size_t> index_of;
+        index_of.reserve(count);
+        for (std::size_t i = 0; i < count; ++i) {
+            index_of.try_emplace(modules_[i].name, i);
+        }
+        std::vector<std::vector<std::size_t>> dependents(count);
+        std::vector<std::size_t> waiting(count, 0);
+        for (std::size_t i = 0; i < count; ++i) {
+            for (const std::string &dependency : modules_[i].options.after) {
+                dependents[index_of.at(dependency)].push_back(i);
+                ++waiting[i];
             }
-            return false;
-        };
+        }
 
-        while (order.size() < modules_.size()) {
-            const auto next = [&]() -> std::optional<std::size_t> {
-                for (std::size_t i = 0; i < modules_.size(); ++i) {
-                    if (!placed[i] && std::ranges::all_of(modules_[i].options.after, is_placed)) {
-                        return i;
-                    }
-                }
-                return std::nullopt;
-            }();
-            if (!next) {
-                std::string stuck;
-                for (std::size_t i = 0; i < modules_.size(); ++i) {
-                    if (!placed[i]) {
-                        stuck += (stuck.empty() ? "'" : ", '") + modules_[i].name + "'";
-                    }
-                }
-                return fail(std::format("modules {} depend on each other in a cycle", stuck));
+        // Lowest registration index first among the modules whose dependencies are all placed.
+        std::priority_queue<std::size_t, std::vector<std::size_t>, std::greater<>> ready;
+        for (std::size_t i = 0; i < count; ++i) {
+            if (waiting[i] == 0) ready.push(i);
+        }
+        std::vector<std::size_t> order;
+        order.reserve(count);
+        while (!ready.empty()) {
+            const std::size_t next = ready.top();
+            ready.pop();
+            order.push_back(next);
+            for (const std::size_t dependent : dependents[next]) {
+                if (--waiting[dependent] == 0) ready.push(dependent);
             }
-            placed[*next] = true;
-            order.push_back(*next);
+        }
+        if (order.size() < count) {
+            std::string stuck;
+            for (std::size_t i = 0; i < count; ++i) {
+                if (waiting[i] != 0) {
+                    stuck += (stuck.empty() ? "'" : ", '") + modules_[i].name + "'";
+                }
+            }
+            return fail(std::format("modules {} depend on each other in a cycle", stuck));
         }
 
         std::vector<Module> ordered;

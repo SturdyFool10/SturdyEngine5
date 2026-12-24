@@ -40,7 +40,7 @@ namespace SFT::Renderer {
         ///
         /// @return Returns the value produced by the operation.
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
-        [[nodiscard]] Core::GraphicsBackendError atmosphere_error(string message) {
+        [[nodiscard]] Core::GraphicsBackendError atmosphere_error(UString message) {
             return Core::GraphicsBackendError{Core::GraphicsBackendErrorCode::OperationFailed, std::move(message)};
         }
 
@@ -212,21 +212,13 @@ namespace SFT::Renderer {
                 recovery_create_info_.enable_shader_disk_cache};
             auto shader = shader_cache.get_or_compile_base();
             if (!shader) {
-                return unexpected(atmosphere_error(string{"compile "} + label + " failed: " + shader.error().message + "\n" + shader.error().diagnostics));
+                return unexpected(atmosphere_error(UString{"compile "} + label + " failed: " + shader.error().message + "\n" + shader.error().diagnostics));
             }
             out.shader = *shader;
 
-            auto code = out.shader.entry_point_code("mainCS", shader_target->slang_target.format);
-            if (!code) {
-                return unexpected(atmosphere_error(string{"generate "} + label + " bytecode failed: " + code.error().message));
-            }
-            auto module = device->create_shader_module(RHI::ShaderModuleDesc{
-                .language = shader_target->module_language,
-                .code = span<const std::byte>{code->bytes.data(), code->bytes.size()},
-                .label = label,
-            });
+            auto module = create_entry_point_module(*device, out.shader, *shader_target, "mainCS", label);
             if (!module) {
-                return unexpected(graphics_error_from_rhi(module.error(), label));
+                return unexpected(module.error());
             }
             out.module = *module;
 

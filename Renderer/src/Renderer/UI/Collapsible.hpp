@@ -13,11 +13,11 @@ namespace SFT::UI {
     struct CollapseFrame {
         /// 0 closed .. 1 open, eased.
         f32 progress = 0.0f;
-        /// Draw the body at all: false once it is fully closed (it takes no room and need not be built).
-        bool visible = false;
         /// The body element's height: `Fit` when fully open (so it can still resize with its content), a fixed fraction of the content's
         /// height while it animates, zero when closed.
         SizingAxis height = SizingAxis::fixed(0.0f);
+        /// Draw the body at all: false once it is fully closed (it takes no room and need not be built).
+        bool visible = false;
         /// The body element must clip its children (vertically) while it animates.
         bool clip = false;
     };
