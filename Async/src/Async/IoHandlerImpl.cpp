@@ -1,4 +1,5 @@
 #include <Async/IoHandler.hpp>
+#include <Foundation/RamUsage.hpp>
 
 #if defined(STURDY_PLATFORM_WEB)
 namespace SFT::Async {

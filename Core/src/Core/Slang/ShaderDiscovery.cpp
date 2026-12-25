@@ -1,3 +1,4 @@
+#include <Foundation/RamUsage.hpp>
 #include <Core/Slang/ShaderPath.hpp>
 #include <algorithm>
 #include <Core/Slang/ShaderDiscovery.hpp>

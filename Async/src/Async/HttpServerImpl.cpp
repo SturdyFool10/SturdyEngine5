@@ -1,4 +1,5 @@
 #include <Async/HttpServer.hpp>
+#include <Foundation/RamUsage.hpp>
 #include <Async/Size.hpp>
 
 #if !defined(STURDY_PLATFORM_WEB)

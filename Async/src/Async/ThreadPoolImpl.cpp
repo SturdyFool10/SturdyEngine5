@@ -1,3 +1,4 @@
+#include <Foundation/RamUsage.hpp>
 #include <Async/ThreadPool.hpp>
 
 #include <condition_variable>

@@ -1,3 +1,4 @@
+#include <Foundation/RamUsage.hpp>
 #include <Async/Uring.hpp>
 
 #include <cerrno>

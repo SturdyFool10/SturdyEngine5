@@ -1,4 +1,5 @@
 // @pre
+#include <Foundation/RamUsage.hpp>
 #include <Foundation/Watchdog.hpp>
 
 #if !defined(__EMSCRIPTEN__)

@@ -1,3 +1,4 @@
+#include <Foundation/RamUsage.hpp>
 #include <Async/Mutex.hpp>
 #include <Async/Timer.hpp>
 

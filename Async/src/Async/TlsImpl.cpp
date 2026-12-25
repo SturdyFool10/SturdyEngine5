@@ -1,3 +1,4 @@
+#include <Foundation/RamUsage.hpp>
 #include <Async/Tls.hpp>
 
 #if !defined(STURDY_PLATFORM_WEB)
