@@ -398,6 +398,34 @@ pub mod ffi {
     }
 }
 
+impl ffi::RamUsage {
+    /// RAM held by heaps: mimalloc plus the system allocator.
+    pub fn heap_bytes(&self) -> u64 {
+        self.mimalloc_bytes + self.system_heap_committed_bytes
+    }
+
+    /// RAM backing the registered thread stacks.
+    pub fn stack_bytes(&self) -> u64 {
+        self.stacks.iter().map(|stack| stack.committed_bytes).sum()
+    }
+
+    /// Stack plus heap: the figure the engine accounts for.
+    pub fn tracked_bytes(&self) -> u64 {
+        self.heap_bytes() + self.stack_bytes()
+    }
+
+    /// Resident memory that is neither heap nor a registered stack: code and library images, mapped files, driver memory, and the stacks of
+    /// threads that never registered.
+    pub fn other_bytes(&self) -> u64 {
+        self.resident_bytes.saturating_sub(self.tracked_bytes())
+    }
+
+    /// Threads the OS reports that have no registered stack (their stacks are missing from [`stack_bytes`](Self::stack_bytes)).
+    pub fn unregistered_threads(&self) -> u64 {
+        self.os_thread_count.saturating_sub(self.stacks.len() as u64)
+    }
+}
+
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 /// Reports an error through the engine's log (console, log file and every registered sink) rather than printing to stderr. Errors are
