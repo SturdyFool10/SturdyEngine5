@@ -773,6 +773,7 @@ namespace SFT::D3D12 {
         }
         set_debug_name(record.resource.Get(), desc.label);
         record.gpu_address = record.resource->GetGPUVirtualAddress();
+        record.lease = track_resource(record.resource.Get(), RHI::AllocationKind::AccelerationStructure, true, desc.label);
         return acceleration_structures_.insert(std::move(record));
     }
 

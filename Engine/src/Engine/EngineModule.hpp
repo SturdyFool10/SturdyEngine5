@@ -636,6 +636,12 @@ namespace SFT::Engine {
         /// @note This function does not throw exceptions.
         [[nodiscard]] const RHI::GpuInventory &gpu_inventory() const noexcept;
 
+        /// Whether the active GPU's memory can be mapped by the CPU, which is what Resizable BAR provides on a discrete card (`kind` is
+        /// `ResizableBar`; `Unified` on an integrated GPU or Apple silicon). When `usable()` the engine writes device-local buffers directly and keeps
+        /// per-frame data the GPU reads in fast memory. Reports `None` before a device exists. `STURDY_RHI_REBAR=0` turns the use off, and this then
+        /// reports `None` too, so it always says what the engine is actually doing.
+        [[nodiscard]] RHI::HostVisibleDeviceMemory host_visible_device_memory() const noexcept;
+
         /// The graphics APIs at least one discovered adapter can be driven through. Reads the startup inventory;
         /// creates no device.
         [[nodiscard]] vector<RHI::BackendType> available_backends() const;

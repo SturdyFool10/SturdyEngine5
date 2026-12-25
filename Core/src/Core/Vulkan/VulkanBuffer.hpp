@@ -24,6 +24,7 @@
 #pragma endregion
 
 #include <Core/GraphicsBackendError.hpp>
+#include <RHI/AllocationTracker.hpp>
 
 using SFT::Core::graphics_backend_error;
 using SFT::Core::GraphicsBackendErrorCode;
@@ -32,6 +33,7 @@ using SFT::Core::RendererResult;
 
 namespace SFT::Core::Vulkan {
 
+    class VulkanAllocator;
 
     class VulkanBuffer {
       public:
@@ -86,6 +88,10 @@ namespace SFT::Core::Vulkan {
             VkBufferCreateFlags flags = 0,
             VkSharingMode sharing = VK_SHARING_MODE_EXCLUSIVE) noexcept;
 
+      private:
+        /// Only `VulkanAllocator` allocates device memory for a buffer, so every allocation enters its tracker.
+        friend class VulkanAllocator;
+
         /// Creates a `VulkanBuffer` resource or value from the supplied parameters.
         ///
         /// @param device Device used or affected by the operation.
@@ -102,6 +108,7 @@ namespace SFT::Core::Vulkan {
             const VkBufferCreateInfo &buffer_info,
             const VmaAllocationCreateInfo &allocation_info) noexcept;
 
+      public:
         /// Returns the Vulkan handle associated with this `VulkanBuffer`.
         ///
         /// @return Returns the current Vulkan handle value.
@@ -250,6 +257,8 @@ namespace SFT::Core::Vulkan {
         VmaAllocation allocation_ = VK_NULL_HANDLE;
         VkDeviceSize size_ = 0;
         VkBufferUsageFlags usage_ = 0;
+        /// Registers the allocation with its allocator's tracker for as long as the buffer owns it.
+        RHI::AllocationTracker::Lease lease_;
     };
 
 

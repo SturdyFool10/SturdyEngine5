@@ -9,7 +9,7 @@ using System.Runtime.InteropServices;
 
 namespace Sturdy
 {
-    public static class AbiVersion { public const uint Major = 0; public const uint Minor = 60; }
+    public static class AbiVersion { public const uint Major = 0; public const uint Minor = 62; }
 
     /// Matches `RHI::AccelerationStructureCopyMode`.
     public enum SturdyAccelerationStructureCopyMode : int
@@ -365,6 +365,13 @@ namespace Sturdy
         STURDY_CONTROLLER_BRAND_GAMESIR = 15,
         STURDY_CONTROLLER_BRAND_HYPERKIN = 16,
         STURDY_CONTROLLER_BRAND_OTHER = 17,
+    }
+
+    public enum SturdyCpuCoreType : int
+    {
+        STURDY_CPU_CORE_UNKNOWN = 0,
+        STURDY_CPU_CORE_EFFICIENCY = 1,
+        STURDY_CPU_CORE_PERFORMANCE = 2,
     }
 
     public enum SturdyCullMode : int
@@ -894,6 +901,14 @@ namespace Sturdy
         STURDY_HDR_TRANSFER_FUNCTION_PQ_ST2084 = 2,
         STURDY_HDR_TRANSFER_FUNCTION_HLG = 3,
         STURDY_HDR_TRANSFER_FUNCTION_LINEAR_EXTENDED = 4,
+    }
+
+    public enum SturdyHostVisibleMemoryKind : int
+    {
+        STURDY_HOST_VISIBLE_MEMORY_NONE = 0,
+        STURDY_HOST_VISIBLE_MEMORY_SMALL_APERTURE = 1,
+        STURDY_HOST_VISIBLE_MEMORY_RESIZABLE_BAR = 2,
+        STURDY_HOST_VISIBLE_MEMORY_UNIFIED = 3,
     }
 
     public enum SturdyHttpResponseKind : int
@@ -1542,6 +1557,14 @@ namespace Sturdy
         STURDY_REDUCE_MAX = 3,
     }
 
+    public enum SturdyReflectionAttributeKind : int
+    {
+        STURDY_REFLECTION_ATTRIBUTE_BOOL = 0,
+        STURDY_REFLECTION_ATTRIBUTE_INT = 1,
+        STURDY_REFLECTION_ATTRIBUTE_FLOAT = 2,
+        STURDY_REFLECTION_ATTRIBUTE_STRING = 3,
+    }
+
     /// Render-graph stages that can be toggled per frame.
     public enum SturdyRenderFeature : int
     {
@@ -1730,6 +1753,16 @@ namespace Sturdy
         STURDY_SHAPE_CONE = 6,
         STURDY_SHAPE_TORUS = 7,
         STURDY_SHAPE_TETRAHEDRON = 8,
+    }
+
+    public enum SturdySimdLevel : int
+    {
+        STURDY_SIMD_SCALAR = 0,
+        STURDY_SIMD_AVX = 1,
+        STURDY_SIMD_AVX2 = 2,
+        STURDY_SIMD_AVX512 = 3,
+        STURDY_SIMD_NEON = 4,
+        STURDY_SIMD_RVV = 5,
     }
 
     public enum SturdyStdioMode : int
@@ -3124,6 +3157,16 @@ namespace Sturdy
         public uint extent_depth_or_layers;
     }
 
+    /// One range of a batched buffer write.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyBufferWrite
+    {
+        public SturdyBuffer buffer;
+        public ulong offset;
+        public void* data;
+        public ulong data_size;
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     public unsafe struct SturdyByteRange
     {
@@ -3376,6 +3419,58 @@ namespace Sturdy
         public ulong chunk_bytes;
         public ulong limit;
         public byte shutdown_writer;
+    }
+
+    /// One logical core.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyCpuCore
+    {
+        public ulong l1d_bytes;
+        public ulong l1i_bytes;
+        public ulong l2_bytes;
+        public ulong l3_bytes;
+        public uint x2apic_id;
+        public uint logical_cpu;
+        public uint processor_group;
+        public uint physical_core;
+        public SturdyCpuCoreType type;
+        public uint extension_count;
+        public byte os_supports_avx;
+        public byte os_supports_avx512;
+        public byte per_thread_isa_detected;
+    }
+
+    /// The instruction-set features of the CPU the process runs on (the flags a SIMD dispatcher would test). An x86 flag is false on ARM and the reverse.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyCpuFeatures
+    {
+        public byte sse;
+        public byte sse2;
+        public byte sse3;
+        public byte ssse3;
+        public byte sse4_1;
+        public byte sse4_2;
+        public byte popcnt;
+        public byte avx;
+        public byte avx2;
+        public byte fma3;
+        public byte f16c;
+        public byte bmi1;
+        public byte bmi2;
+        public byte avx512f;
+        public byte avx512bw;
+        public byte avx512cd;
+        public byte avx512dq;
+        public byte avx512vl;
+        public byte hybrid;
+        public byte os_supports_avx;
+        public byte os_supports_avx512;
+        public byte neon;
+        public byte sve;
+        public byte rvv;
+        public SturdySimdLevel best_simd_level;
+        public fixed byte vendor[16];
+        public fixed byte brand[64];
     }
 
     /// One frame of an animated cursor: tightly packed RGBA8 (`width * height * 4` bytes, the size given to the call).
@@ -3695,6 +3790,45 @@ namespace Sturdy
         public uint generation;
     }
 
+    /// The numeric properties behind the features (ray tracing limits are also in `sturdy_rhi_ray_tracing_properties`). A property of a feature the device does not have is zero.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyFeatureProperties
+    {
+        public uint struct_size;
+        public uint mesh_max_task_work_group_invocations;
+        public uint mesh_max_mesh_work_group_invocations;
+        public uint mesh_max_output_vertices;
+        public uint mesh_max_output_primitives;
+        public uint mesh_max_multiview_view_count;
+        public uint mesh_max_payload_size;
+        public uint shading_rate_min_tile_width;
+        public uint shading_rate_min_tile_height;
+        public uint shading_rate_max_tile_width;
+        public uint shading_rate_max_tile_height;
+        public uint subgroup_min_size;
+        public uint subgroup_max_size;
+        public uint subgroup_supported_stage_mask;
+        public uint subgroup_supported_operation_mask;
+        public uint descriptor_max_update_after_bind;
+        public uint descriptor_max_variable_count;
+        public byte sparse_standard_2d_block_shape;
+        public byte sparse_standard_3d_block_shape;
+        public byte sparse_aligned_mip_size;
+        public byte sparse_non_resident_strict;
+    }
+
+    /// What device creation did with one feature: asked for, got, or missing.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyFeatureStatus
+    {
+        public byte supported;
+        public byte requested_required;
+        public byte requested_optional;
+        public byte enabled;
+        public byte missing_required;
+        public byte unavailable_optional;
+    }
+
     /// Whether a feature is available, with the reason when it is not (or only partly). `note` is a static string owned by the engine: it stays valid for the life of the process; it is empty when the feature is fully supported.
     [StructLayout(LayoutKind.Sequential)]
     public unsafe struct SturdyFeatureSupport
@@ -3739,6 +3873,18 @@ namespace Sturdy
     {
         public byte* name;
         public byte* pattern;
+    }
+
+    /// What a device can do with a texture format.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyFormatCapabilities
+    {
+        public byte sampled;
+        public byte filterable;
+        public byte color_attachment;
+        public byte blendable;
+        public byte storage;
+        public uint sample_counts;
     }
 
     /// One ring of a foveation profile: out to `radius_deg` from the gaze, fragments are `1 < < log2_width` by `1 < < log2_height` pixels.
@@ -4232,6 +4378,14 @@ namespace Sturdy
         public uint no_drag_count;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyHostVisibleDeviceMemory
+    {
+        public SturdyHostVisibleMemoryKind kind;
+        public ulong bytes;
+        public byte usable;
+    }
+
     /// How to verify a server (client side of TLS/QUIC/HTTPS/WSS). Chain and host name are always checked unless `pinned_sha256` names the exact certificate(s) accepted.
     [StructLayout(LayoutKind.Sequential)]
     public unsafe struct SturdyTlsClientOptions
@@ -4685,6 +4839,41 @@ namespace Sturdy
     public unsafe struct SturdyMemoryHeap
     {
         public ulong id;
+    }
+
+    /// One memory heap of the device as the operating system sees this process's use of it.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyMemoryHeapBudget
+    {
+        public ulong size_bytes;
+        public ulong budget_bytes;
+        public ulong usage_bytes;
+        public byte device_local;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyMemoryKindTotals
+    {
+        public ulong live_count;
+        public ulong live_bytes;
+        public ulong peak_bytes;
+        public ulong allocated_count;
+        public ulong freed_count;
+    }
+
+    /// The device's tracked GPU allocations, summed. `STURDY_ERROR_NOT_AVAILABLE` on a backend that does not track.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyMemoryReportSummary
+    {
+        public ulong live_bytes;
+        public ulong live_count;
+        public ulong peak_bytes;
+        public ulong allocator_bytes;
+        public ulong tracked_allocator_bytes;
+        public ulong swept_count;
+        public long untracked_bytes;
+        public byte allocator_measured;
+        public uint kind_count;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -5583,6 +5772,53 @@ namespace Sturdy
         public float torso_radius_ratio;
     }
 
+    /// A registered RAM account (see `sturdy_ram_register_account`).
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyRamAccount
+    {
+        public ulong id;
+    }
+
+    /// One snapshot of the process's RAM, taken by `sturdy_ram_snapshot` and read through the calls below until `sturdy_ram_snapshot_release`.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyRamSnapshot
+    {
+        public ulong id;
+    }
+
+    /// One thread's stack.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyRamStack
+    {
+        public ulong thread_id;
+        public ulong reserved_bytes;
+        public ulong committed_bytes;
+        public ulong depth_bytes;
+        public byte depth_valid;
+        public byte measured;
+    }
+
+    /// The totals of a snapshot. Every figure is in bytes.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyRamSummary
+    {
+        public ulong mimalloc_bytes;
+        public ulong system_heap_in_use_bytes;
+        public ulong system_heap_committed_bytes;
+        public ulong heap_bytes;
+        public ulong stack_committed_bytes;
+        public ulong stack_reserved_bytes;
+        public ulong tracked_bytes;
+        public ulong resident_bytes;
+        public ulong other_bytes;
+        public ulong accounted_bytes;
+        public ulong unaccounted_heap_bytes;
+        public ulong os_thread_count;
+        public uint stack_count;
+        public uint account_count;
+        public byte system_heap_measured;
+    }
+
     /// Rasterizer fixed-function state.
     [StructLayout(LayoutKind.Sequential)]
     public unsafe struct SturdyRasterizationState
@@ -5672,12 +5908,39 @@ namespace Sturdy
         public uint height;
     }
 
+    /// An attribute's value. Only the member named by `kind` is meaningful; a string value travels beside this struct as text.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyReflectionAttribute
+    {
+        public SturdyReflectionAttributeKind kind;
+        public byte bool_value;
+        public long int_value;
+        public double float_value;
+    }
+
     /// Identifies a reflected type, field, method, event, or enum. Derived from its canonical name and stable for the process lifetime (or until unregistered) — the same shape as `SturdyResourceId`, since both wrap the engine's underlying 128-bit name hash identically.
     [StructLayout(LayoutKind.Sequential)]
     public unsafe struct SturdyReflectionId
     {
         public ulong high;
         public ulong low;
+    }
+
+    /// What a reflected enum is made of.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyReflectionEnumInfo
+    {
+        public uint size;
+        public uint align;
+        public uint enumerator_count;
+        public SturdyReflectionId underlying_type;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyReflectionEnumerator
+    {
+        public byte* name;
+        public long value;
     }
 
     /// What the engine knows about a reflected field.
@@ -5693,6 +5956,15 @@ namespace Sturdy
         public byte is_read_only;
         public byte is_container;
         public byte reserved;
+    }
+
+    /// How much RAM one object of a reflected type occupies.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyReflectionFootprint
+    {
+        public ulong inline_bytes;
+        public ulong heap_bytes;
+        public ulong opaque_values;
     }
 
     /// What the engine knows about a reflected method.
@@ -6287,6 +6559,13 @@ namespace Sturdy
         public int gamepad_index;
     }
 
+    /// A monotonic stopwatch started when it is created.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyStopwatch
+    {
+        public ulong id;
+    }
+
     /// Handle to a system registered through `sturdy_ecs_add_system_ex`.
     [StructLayout(LayoutKind.Sequential)]
     public unsafe struct SturdySystem
@@ -6550,6 +6829,16 @@ namespace Sturdy
         public uint width;
         public uint height;
         public uint depth;
+    }
+
+    /// One live GPU allocation.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyTrackedAllocation
+    {
+        public ulong id;
+        public ulong size_bytes;
+        public uint kind;
+        public byte device_local;
     }
 
     /// A notification-area / menu-bar icon. Owned: lives until `sturdy_tray_destroy`.
@@ -7169,6 +7458,28 @@ namespace Sturdy
         public byte force_polling;
         public long poll_interval_ms;
         public ulong max_pending_events;
+    }
+
+    /// A watchdog: a thread that notices when the code that should be calling `sturdy_watchdog_beat` stops doing so.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyWatchdog
+    {
+        public ulong id;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyWatchdogSettings
+    {
+        public uint struct_size;
+        public double stall_seconds;
+        public double poll_seconds;
+        public double abort_after_seconds;
+        public byte* name;
+        public byte log;
+        public delegate* unmanaged[Cdecl]<byte*, double, ulong, void*, void> on_stall;
+        public delegate* unmanaged[Cdecl]<double, void*, void> on_recover;
+        public delegate* unmanaged[Cdecl]<byte*, double, ulong, void*, void> on_abort;
+        public void* user_data;
     }
 
     /// The engine's raw WebGPU objects.
@@ -8321,6 +8632,18 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_bytes_sink_set(SturdyBytesSink* sink, byte* data, ulong size);
 
+        /// The root set by `sturdy_cache_set_root`; `STURDY_ERROR_NOT_AVAILABLE` when none is set (each cache then uses its own default).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_cache_root(byte* buffer, ulong capacity, ulong* out_length);
+
+        /// Where the engine keeps its caches (compiled shaders, pipelines, reflection, baked textures). Setting it moves every cache under `root`.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_cache_set_root(byte* root);
+
+        /// The directory a named cache lives in: ` <root >/ <name >` when a root is set, else `legacy_default` (may be null for an empty path).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_cache_subdirectory(byte* name, byte* legacy_default, byte* buffer, ulong capacity, ulong* out_length);
+
         /// Fills `settings` with `struct_size` and engine defaults (disabled — the body-camera look is opt-in).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_camera_emulation_settings_init(SturdyCameraEmulationSettings* settings);
@@ -8398,6 +8721,37 @@ namespace Sturdy
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_cookie_jar_store_from_response(SturdyAsyncObject jar, byte* host, byte* path, byte https, SturdyKeyValue* response_headers, uint header_count);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_cpu_core(uint logical_index, SturdyCpuCore* out_core);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_cpu_core_count(uint* out_count);
+
+        /// Whether a logical core has an extension.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_cpu_core_has_extension(uint logical_index, uint extension, byte* out_has);
+
+        /// The core the calling thread is on right now (it may move); `type` and `x2apic_id` are what the CPU reports.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_cpu_current_core(SturdyCpuCoreType* out_type, uint* out_x2apic_id);
+
+        /// The names of every ISA extension the engine knows (x86, Arm and RISC-V), by index below `sturdy_cpu_extension_count`.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_cpu_extension_count(uint* out_count);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_cpu_extension_name(uint extension, byte* buffer, ulong capacity, ulong* out_length);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_cpu_features(SturdyCpuFeatures* out_features);
+
+        /// Whether the cores differ in type or in the extensions they support.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_cpu_is_hybrid(byte* out_hybrid);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_cpu_physical_core_count(uint* out_count);
 
         /// `head_size` 0 picks a size from the arrow's length.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -11015,6 +11369,43 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_ragdoll_total_mass(SturdyRagdoll ragdoll, float* out_mass);
 
+        /// The calling thread's own stack, including its current depth, whether or not it is registered. `name` receives its registered name (string-output convention; null buffer to query the length), and may be null.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_ram_current_stack(SturdyRamStack* out_stack, byte* name, ulong capacity, ulong* out_name_length);
+
+        /// Claims a share of the heap: every snapshot calls `measure(user_data)` and lists the result under `name`. `measure` runs on whichever thread takes the snapshot and must not register or unregister accounts. `sturdy_ram_unregister_account` waits for a measurement in flight, so `user_data` is safe to free after it returns.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_ram_register_account(byte* name, delegate* unmanaged[Cdecl]<void*, ulong> measure, void* user_data, SturdyRamAccount* out_account);
+
+        /// A multi-line text report of a fresh snapshot, one line per stack and account (string-output convention).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_ram_report(byte* buffer, ulong capacity, ulong* out_length);
+
+        /// Takes a snapshot of the process's RAM. Release it with `sturdy_ram_snapshot_release`.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_ram_snapshot(SturdyRamSnapshot* out_snapshot);
+
+        /// The account at `index` (below `account_count`): its name and the bytes it reported.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_ram_snapshot_account(SturdyRamSnapshot snapshot, uint index, ulong* out_bytes, byte* name, ulong capacity, ulong* out_name_length);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_ram_snapshot_release(SturdyRamSnapshot snapshot);
+
+        /// The stack at `index` (below `stack_count`) and its thread's name.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_ram_snapshot_stack(SturdyRamSnapshot snapshot, uint index, SturdyRamStack* out_stack, byte* name, ulong capacity, ulong* out_name_length);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_ram_snapshot_summary(SturdyRamSnapshot snapshot, SturdyRamSummary* out_summary);
+
+        /// Registers the calling thread's stack under `name` so snapshots include it. Idempotent per thread (a second call renames); the entry goes away when the thread exits.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_ram_track_current_thread(byte* name);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_ram_unregister_account(SturdyRamAccount account);
+
         /// A keyed token bucket: each key may use `rate_per_second` operations per second on average, with bursts up to `burst`. Thread-safe; memory is bounded by `max_keys` (0: 10000). Object "rate_limiter".
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_rate_limiter_create(double rate_per_second, double burst, ulong max_keys, SturdyAsyncObject* out_limiter);
@@ -11038,9 +11429,32 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_reflection_add_before_hook(SturdyReflectionId type, SturdyReflectionId method, delegate* unmanaged[Cdecl]<void*, void**, void*, void> hook, void* user_data, SturdyReflectionSubscription* out_subscription);
 
+        /// Adds an attribute to a type without touching the type's own metadata (a mod's overlay). For a string value pass `text`.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_reflection_add_type_attribute(SturdyReflectionId type, byte* name, SturdyReflectionAttribute value, byte* text);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_reflection_clear_field_overlay(SturdyReflectionId type, SturdyReflectionId field);
+
         /// Removes a previously installed override, restoring the real implementation.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_reflection_clear_override(SturdyReflectionId type, SturdyReflectionId method);
+
+        /// Drops every override on the type.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_reflection_clear_type_overlay(SturdyReflectionId type);
+
+        /// Builds an instance of `type` in `destination` with the constructor whose parameter types are exactly `param_types`, from `args` (one pointer per parameter). The caller owns the new object and destroys it as the type's destroy callback says.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_reflection_construct(SturdyReflectionId type, void* destination, SturdyReflectionId* param_types, uint param_count, void** args);
+
+        /// How many parameterized constructors a type has (those declared with `SFT_REFLECT_CONSTRUCTOR` or `add_constructor`; the default, copy and move constructors are not among them).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_reflection_constructor_count(SturdyReflectionId type, uint* out_count);
+
+        /// The parameter types of the constructor at `index`. `buffer` receives up to `capacity`; `out_count` how many there are.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_reflection_constructor_params(SturdyReflectionId type, uint index, SturdyReflectionId* buffer, uint capacity, uint* out_count);
 
         /// Reads the element at `index` out of a container field.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -11058,9 +11472,43 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_reflection_container_size(SturdyReflectionId type, void* @object, SturdyReflectionId field, uint* out_count);
 
+        /// The inverse of `sturdy_reflection_serialize`: fills `object` from `length` bytes and reports how many were used.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_reflection_deserialize(SturdyReflectionId type, void* @object, byte* bytes, ulong length, ulong* out_consumed);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_reflection_effective_field_name(SturdyReflectionId type, SturdyReflectionId field, byte* buffer, ulong capacity, ulong* out_length);
+
+        /// The type's display name: the override when set, else the canonical name.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_reflection_effective_type_name(SturdyReflectionId type, byte* buffer, ulong capacity, ulong* out_length);
+
+        /// The enumerator at `index` (below `enumerator_count`): its value and its name.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_reflection_enum_enumerator(SturdyReflectionId enum_type, uint index, long* out_value, byte* name, ulong capacity, ulong* out_name_length);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_reflection_enum_info(SturdyReflectionId enum_type, SturdyReflectionEnumInfo* out_info);
+
+        /// The enum's canonical name (string-output convention).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_reflection_enum_name(SturdyReflectionId enum_type, byte* buffer, ulong capacity, ulong* out_length);
+
+        /// The name of the (first) enumerator with `value`. `STURDY_ERROR_NOT_AVAILABLE` when there is none.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_reflection_enum_name_of(SturdyReflectionId enum_type, long value, byte* name, ulong capacity, ulong* out_name_length);
+
+        /// The value of the enumerator called `name`. `STURDY_ERROR_NOT_AVAILABLE` when there is none.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_reflection_enum_value_of(SturdyReflectionId enum_type, byte* name, long* out_value);
+
         /// Reads what the engine knows about a field.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_reflection_field_info(SturdyReflectionId type, SturdyReflectionId field, SturdyReflectionFieldInfo* out_info);
+
+        /// Looks up a reflected enum by canonical name. `STURDY_ERROR_NOT_AVAILABLE` when none is registered.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_reflection_find_enum(byte* name, SturdyReflectionId* out_enum);
 
         /// Looks up a declared hook point by name, walking `type`'s reflected base chain. See `sturdy_reflection_find_field`.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -11078,9 +11526,21 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_reflection_find_type(byte* name, SturdyReflectionId* out_type);
 
+        /// Lists the registered types that carry an attribute called `attribute_name` (a tag, `SFT_ATTR_*`).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_reflection_find_types_with_attribute(byte* attribute_name, SturdyReflectionId* buffer, ulong capacity, ulong* out_count);
+
         /// Fires an event, calling every subscribed listener in registration order. A no-op — cheap, no error — when nobody has subscribed.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_reflection_fire_event(SturdyReflectionId type, void* @object, SturdyReflectionId @event, void** args, uint arg_count);
+
+        /// Measures `object` (which must point at an instance of `type`, see `sturdy_reflection_type_size`) by walking its reflected fields. A type registered through the builder has no native walker: it reports its size and `opaque_values` of 1.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_reflection_footprint(SturdyReflectionId type, void* @object, SturdyReflectionFootprint* out_footprint);
+
+        /// The inverse of `sturdy_reflection_to_json`: fills `object` from JSON text. A field missing from the text is left as it is.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_reflection_from_json(SturdyReflectionId type, void* @object, byte* json, ulong length);
 
         /// Copies a field's current value out of `object` into `out_data`.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -11098,9 +11558,17 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_reflection_invoke_static_method(SturdyReflectionId type, SturdyReflectionId method, void** args, uint arg_count, void* out_return, uint out_return_size);
 
+        /// Whether a `derived` object may be used where `base` is expected (same type, or `base` is among its bases, through any depth).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_reflection_is_assignable_from(SturdyReflectionId @base, SturdyReflectionId derived, byte* out_assignable);
+
         /// Reads what the engine knows about a method.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_reflection_method_info(SturdyReflectionId type, SturdyReflectionId method, SturdyReflectionMethodInfo* out_info);
+
+        /// Registers an enum described by a foreign caller (a Rust or Python enum a mod wants the engine's tools and serializers to know). `size`/`align` are the storage's, `enumerators` is copied. The enum is found afterwards with `sturdy_reflection_find_enum`.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_reflection_register_enum(byte* canonical_name, uint size, uint align, SturdyReflectionEnumerator* enumerators, uint enumerator_count, SturdyReflectionId* out_enum);
 
         /// Installs a full replacement for a method — `sturdy_reflection_invoke_method`/ `_invoke_static_method` call `override_fn` instead of the real implementation from this point on. Only one override may be active per method; installing a second silently replaces the first (there is no chain — a mod that wants "wrap, not replace" should call through the before/after hooks instead, or capture and call the previous override itself before installing its own).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -11114,13 +11582,25 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_reflection_remove_before_hook(SturdyReflectionId type, SturdyReflectionId method, SturdyReflectionSubscription subscription);
 
+        /// Writes an object's fields in declaration order as bytes (the engine's reflected binary format). Null `buffer` queries the size.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_reflection_serialize(SturdyReflectionId type, void* @object, byte* buffer, ulong capacity, ulong* out_length);
+
         /// Overwrites a field's value in place on `object`. See `sturdy_reflection_get_field`.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_reflection_set_field(SturdyReflectionId type, void* @object, SturdyReflectionId field, void* data, uint size);
 
+        /// The same three for a field of `type`.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_reflection_set_field_name_override(SturdyReflectionId type, SturdyReflectionId field, byte* name);
+
         /// Overwrites a static field's value. See `sturdy_reflection_get_static_field`.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_reflection_set_static_field(SturdyReflectionId type, SturdyReflectionId field, void* data, uint size);
+
+        /// Renames a type for display; the canonical name is unchanged.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_reflection_set_type_name_override(SturdyReflectionId type, byte* name);
 
         /// Fills `settings` with `struct_size` and engine defaults.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -11129,6 +11609,26 @@ namespace Sturdy
         /// Subscribes a listener to a declared hook point (`SFT_REFLECT_EVENT`). Any number of mods may subscribe to the same event independently.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_reflection_subscribe_event(SturdyReflectionId type, SturdyReflectionId @event, delegate* unmanaged[Cdecl]<void*, void**, void*, void> listener, void* user_data, SturdyReflectionSubscription* out_subscription);
+
+        /// Writes an object as JSON text (string-output convention); `pretty` indents it.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_reflection_to_json(SturdyReflectionId type, void* @object, byte pretty, byte* buffer, ulong capacity, ulong* out_length);
+
+        /// The attribute at `index`: its value, its name and (for a string) its text, each by the string-output convention. Either buffer may be null.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_reflection_type_attribute(SturdyReflectionId type, uint index, SturdyReflectionAttribute* out_attribute, byte* name, ulong name_capacity, ulong* out_name_length, byte* text, ulong text_capacity, ulong* out_text_length);
+
+        /// How many attributes a type carries, overlays included (see `sturdy_reflection_add_type_attribute`).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_reflection_type_attribute_count(SturdyReflectionId type, uint* out_count);
+
+        /// Adds an attribute (a tag for tools and mods) to the type. For a string value pass `text`.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_reflection_type_builder_add_attribute(SturdyReflectionTypeBuilder builder, byte* name, SturdyReflectionAttribute value, byte* text);
+
+        /// Declares a constructor taking `param_types`. Constructors are told apart by their parameter types, so two with the same list are the same.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_reflection_type_builder_add_constructor(SturdyReflectionTypeBuilder builder, SturdyReflectionId* param_types, uint param_count, delegate* unmanaged[Cdecl]<void*, void**, void*, void> invoke);
 
         /// Declares one hook point on the type being built. See `SFT_REFLECT_EVENT`.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -11142,6 +11642,14 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_reflection_type_builder_add_method(SturdyReflectionTypeBuilder builder, byte* name, SturdyReflectionId return_type, SturdyReflectionId* param_types, uint param_count, delegate* unmanaged[Cdecl]<void*, void**, void*, void*, void> invoke);
 
+        /// Declares a static data member: `address` is where it lives for the life of the process, and is never owned by the type. A trivial field is copied bytewise; otherwise `copy_get`/`copy_set` are called with a null object. Read and write it with `sturdy_reflection_get_static_field` and `sturdy_reflection_set_static_field`.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_reflection_type_builder_add_static_field(SturdyReflectionTypeBuilder builder, byte* name, void* address, uint size, uint align, SturdyReflectionId field_type, byte is_trivial, delegate* unmanaged[Cdecl]<void*, void*, void> copy_get, delegate* unmanaged[Cdecl]<void*, void*, void> copy_set);
+
+        /// Declares a static method: `invoke` is called with a null `object`. Call it with `sturdy_reflection_invoke_static_method`.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_reflection_type_builder_add_static_method(SturdyReflectionTypeBuilder builder, byte* name, SturdyReflectionId return_type, SturdyReflectionId* param_types, uint param_count, delegate* unmanaged[Cdecl]<void*, void**, void*, void*, void> invoke);
+
         /// Starts building a type descriptor.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_reflection_type_builder_create(byte* canonical_name, uint size, uint align, SturdyReflectionTypeBuilder* out_builder);
@@ -11154,8 +11662,20 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_reflection_type_builder_finish(SturdyReflectionTypeBuilder builder, SturdyReflectionId* out_type);
 
+        /// Sets the type's reflected base, for assignability and inherited field lookup.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_reflection_type_builder_set_base(SturdyReflectionTypeBuilder builder, SturdyReflectionId base_type);
+
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_reflection_type_builder_set_constructors(SturdyReflectionTypeBuilder builder, delegate* unmanaged[Cdecl]<void*, void*, void*, void> move_construct, delegate* unmanaged[Cdecl]<void*, void*, void> destroy, delegate* unmanaged[Cdecl]<void*, void*, void> default_construct, delegate* unmanaged[Cdecl]<void*, void*, void*, void> copy_construct, void* user_data);
+
+        /// Sets the schema version the type reports (default 1); a change in version is how saved data tells its layout moved.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_reflection_type_builder_set_schema_version(SturdyReflectionTypeBuilder builder, uint version);
+
+        /// How many reflected types are registered.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_reflection_type_count(ulong* out_count);
 
         /// Reads a type's canonical name. See the string-output convention above.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -11164,6 +11684,10 @@ namespace Sturdy
         /// Reads a type's instance size/alignment — what `object` must point at `size` bytes of, aligned to `align`, for every instance-field/method call below.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_reflection_type_size(SturdyReflectionId type, uint* out_size, uint* out_align);
+
+        /// Removes an enum registered by `sturdy_reflection_register_enum` (or any other); lookups no longer find it.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_reflection_unregister_enum(SturdyReflectionId enum_type);
 
         /// Unregisters a type, so no future `find_type`/field/method/event lookup can reach it — the mod-unload primitive. See `TypeRegistry::unregister_type`'s C++ doc comment for the full quiescence requirement: stop dispatching to this type (no calls in flight against it on any thread) *before* calling this, and only unload any shared library it came from after.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -11767,6 +12291,10 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_rhi_device_limits(SturdyEngine engine, SturdyDeviceLimits* out_limits);
 
+        /// After a device loss: what the backend knows about why (string-output convention). Empty when the device is healthy.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_rhi_device_lost_report(SturdyEngine engine, byte* buffer, ulong capacity, ulong* out_length);
+
         /// Returns how many RHI extensions are enabled on the active device.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_rhi_extension_count(SturdyEngine engine, uint* out_count);
@@ -11793,13 +12321,49 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_rhi_feature_name(uint index, byte* buffer, ulong capacity, ulong* out_length);
 
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_rhi_feature_properties(SturdyEngine engine, SturdyFeatureProperties* out_properties);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_rhi_feature_status(SturdyEngine engine, uint index, SturdyFeatureStatus* out_status);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_rhi_format_capabilities(SturdyEngine engine, SturdyFormat format, SturdyFormatCapabilities* out_capabilities);
+
         /// Reads back `count` results starting at `first`, into `dst` (which must be at least `count * stride` bytes). Blocks the host if `STURDY_QUERY_RESULT_FLAGS_WAIT` is set; otherwise a query whose result is not yet available reads as undefined unless `STURDY_QUERY_RESULT_FLAGS_PARTIAL` is also set.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_rhi_get_query_set_results(SturdyEngine engine, SturdyQuerySet query_set, uint first, uint count, void* dst, ulong dst_size, ulong stride, uint flags);
 
+        /// How the active device lets the CPU reach its fast memory (Resizable BAR and friends).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_rhi_host_visible_device_memory(SturdyEngine engine, SturdyHostVisibleDeviceMemory* out_memory);
+
         /// Maps `buffer` for host access. Only valid for a buffer created with a host-visible `SturdyMemoryLocation`.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_rhi_map_buffer(SturdyEngine engine, SturdyBuffer buffer, void** out_ptr, ulong* out_size);
+
+        /// The label the creator gave the allocation with `id` (empty when it gave none). `STURDY_ERROR_NOT_AVAILABLE` when it is no longer live.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_rhi_memory_allocation_label(SturdyEngine engine, ulong id, byte* buffer, ulong capacity, ulong* out_length);
+
+        /// The budget of the heap at `index` (below `sturdy_rhi_memory_heap_count`), taken now.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_rhi_memory_heap_budget(SturdyEngine engine, uint index, SturdyMemoryHeapBudget* out_budget);
+
+        /// The number of memory heaps the device reports, and whether budget and usage come from the operating system (`measured`) or only count what this device allocated.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_rhi_memory_heap_count(SturdyEngine engine, uint* out_count, byte* out_measured);
+
+        /// The live allocations. `buffer` receives up to `capacity` of them; `out_count` how many are live (it may exceed `capacity`).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_rhi_memory_report_allocations(SturdyEngine engine, SturdyTrackedAllocation* buffer, ulong capacity, ulong* out_count);
+
+        /// The totals of one kind (buffer, texture, render target, ...) and its name (string-output convention; may be null).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_rhi_memory_report_kind(SturdyEngine engine, uint kind, SturdyMemoryKindTotals* out_totals, byte* name, ulong capacity, ulong* out_name_length);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_rhi_memory_report_summary(SturdyEngine engine, SturdyMemoryReportSummary* out_summary);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_rhi_opacity_micromap_build_sizes(SturdyEngine engine, SturdyOpacityMicromapDesc* desc, SturdyOpacityMicromapBuildSizes* out_sizes);
@@ -12051,6 +12615,10 @@ namespace Sturdy
         /// Uploads `data` into `buffer` at `offset`, outside any command encoder. Suitable for infrequent, host-visible writes; for per-frame or GPU-timed writes use `sturdy_rhi_command_encoder_update_buffer` instead.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_rhi_write_buffer(SturdyEngine engine, SturdyBuffer buffer, ulong offset, void* data, ulong data_size);
+
+        /// Uploads several ranges in one call (cheaper than `sturdy_rhi_write_buffer` in a loop: the backend may batch them into one submission).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_rhi_write_buffers(SturdyEngine engine, SturdyBufferWrite* writes, ulong count);
 
         /// Reads `group_count` shader group handles starting at `first_group`, into `dst` (which must be at least `group_count * sturdy_rhi_ray_tracing_properties`'s `shader_group_handle_size` bytes). Write these into a shader binding table buffer at `shader_group_base_alignment`-aligned offsets to build `SturdyShaderBindingTableRegion`s for `sturdy_rhi_command_encoder_trace_rays`.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -12431,6 +12999,23 @@ namespace Sturdy
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_steam_input_show_binding_panel(ulong controller);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_stopwatch_create(SturdyStopwatch* out_stopwatch);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_stopwatch_destroy(SturdyStopwatch stopwatch);
+
+        /// The elapsed time as the engine writes it in logs ("1s 234ms 56us"); string-output convention.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_stopwatch_elapsed_human(SturdyStopwatch stopwatch, byte* buffer, ulong capacity, ulong* out_length);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_stopwatch_elapsed_seconds(SturdyStopwatch stopwatch, double* out_seconds);
+
+        /// Starts the stopwatch over.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_stopwatch_restart(SturdyStopwatch stopwatch);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_stream_chain(SturdyAsyncObject first, SturdyAsyncObject second, SturdyAsyncObject* out_stream);
@@ -13178,6 +13763,29 @@ namespace Sturdy
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_watch_value_subscribe(SturdyAsyncObject sender, SturdyAsyncObject* out_receiver);
+
+        /// Reports progress. `stage` names where the loop is; it must stay valid until the next beat (a string literal is right).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_watchdog_beat(SturdyWatchdog watchdog, byte* stage);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_watchdog_create(SturdyWatchdogSettings* settings, SturdyWatchdog* out_watchdog);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_watchdog_destroy(SturdyWatchdog watchdog);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_watchdog_settings_init(SturdyWatchdogSettings* settings);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_watchdog_stalled(SturdyWatchdog watchdog, byte* out_stalled);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_watchdog_stalls(SturdyWatchdog watchdog, ulong* out_stalls);
+
+        /// While suspended (a loading screen, a modal wait) silence is not a stall; resuming counts as a beat.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_watchdog_suspend(SturdyWatchdog watchdog, byte suspended);
 
         /// Drops the connection without a closing handshake.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]

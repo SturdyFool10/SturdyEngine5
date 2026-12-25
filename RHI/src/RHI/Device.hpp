@@ -10,6 +10,7 @@
 #include <vector>
 #pragma endregion
 
+#include <RHI/AllocationTracker.hpp>
 #include <RHI/Binding.hpp>
 #include <RHI/Command.hpp>
 #include <RHI/Error.hpp>
@@ -206,6 +207,49 @@ namespace SFT::RHI {
         /// when they are the device's own accounting or an estimate: usage then counts only what this device allocated.
         bool measured = false;
     };
+
+    /// How the CPU can reach the device's fast memory.
+    enum class HostVisibleDeviceMemoryKind : u8 {
+        /// Fast memory is behind the bus and the CPU cannot map it: every upload to a device-local buffer goes through a staging copy.
+        None,
+        /// A small window of fast memory (typically 256 MiB) is mappable without Resizable BAR. Too small to place buffers in freely, and the
+        /// driver uses it for its own work, so the engine keeps to staging.
+        SmallAperture,
+        /// Resizable BAR (or the D3D12 GPU upload heap): the CPU maps and writes the discrete GPU's memory directly, so uploads skip staging and
+        /// per-frame data the GPU reads can live in VRAM instead of crossing the bus on every read.
+        ResizableBar,
+        /// One memory serves both (an integrated GPU, Apple silicon): host-visible and device-local are the same thing.
+        Unified,
+    };
+
+    /// What `RhiDevice::host_visible_device_memory` reports.
+    struct HostVisibleDeviceMemory {
+        HostVisibleDeviceMemoryKind kind = HostVisibleDeviceMemoryKind::None;
+        /// Size of the CPU-mappable fast memory; zero when the backend cannot say.
+        u64 bytes = 0;
+
+        /// Whether the engine places data in fast memory the CPU maps directly (Resizable BAR or unified), as opposed to staging it.
+        [[nodiscard]] constexpr bool usable() const noexcept {
+            return kind == HostVisibleDeviceMemoryKind::ResizableBar || kind == HostVisibleDeviceMemoryKind::Unified;
+        }
+    };
+
+    /// The name of a kind, for logs and tools.
+    [[nodiscard]] constexpr const char *host_visible_device_memory_kind_name(HostVisibleDeviceMemoryKind kind) noexcept {
+        switch (kind) {
+            case HostVisibleDeviceMemoryKind::None: return "none";
+            case HostVisibleDeviceMemoryKind::SmallAperture: return "small aperture";
+            case HostVisibleDeviceMemoryKind::ResizableBar: return "resizable BAR";
+            case HostVisibleDeviceMemoryKind::Unified: return "unified";
+        }
+        return "unknown";
+    }
+
+    /// Whether a buffer the GPU reads while shaders run (as opposed to one only copied from) wants fast memory when the CPU can reach it.
+    /// A `HostUpload` buffer used this way sits in system memory on a plain GPU and is read across the bus every frame.
+    [[nodiscard]] constexpr bool gpu_reads_directly(BufferUsage usage) noexcept {
+        return has_any(usage, BufferUsage::Uniform | BufferUsage::Vertex | BufferUsage::Index | BufferUsage::Indirect | BufferUsage::ShaderBindingTable);
+    }
 
     class RhiDevice {
       public:
@@ -928,6 +972,20 @@ namespace SFT::RHI {
         /// @note This function does not throw exceptions.
         virtual void wait_idle() noexcept = 0;
 
+        /// Every live GPU allocation of this device, by kind, with the allocator's own total to compare against: a nonzero
+        /// `untracked_bytes()` means memory was allocated without being registered. The same registry frees anything still alive
+        /// when the device shuts down.
+        ///
+        /// @return The report, or `RhiErrorCode::Unsupported` when the backend does not track its allocations.
+        [[nodiscard]] virtual RhiExpected<MemoryReport> memory_report() const {
+            return rhi_error(RhiErrorCode::Unsupported, "memory_report: this backend does not track its allocations.");
+        }
+
+        /// The registry behind `memory_report`, or null when the backend does not track. An application that allocates GPU memory itself (through
+        /// the device's native handles, or another API) registers it with `track_external` so it shows beside the engine's; nothing limits what
+        /// it may allocate.
+        [[nodiscard]] virtual AllocationTracker *allocation_tracker() noexcept { return nullptr; }
+
         /// How much memory this process is using on the device and how much it may use before the operating system starts evicting, per heap.
         /// Use it to shrink caches or lower texture quality before an allocation fails or the OS pages the working set out from under a frame.
         /// Cheap enough to call once per frame.
@@ -936,6 +994,11 @@ namespace SFT::RHI {
         [[nodiscard]] virtual RhiExpected<MemoryBudget> memory_budget() const {
             return rhi_error(RhiErrorCode::Unsupported, "memory_budget: this backend does not report memory usage.");
         }
+
+        /// How the CPU can reach this device's fast memory (see `HostVisibleDeviceMemoryKind`). When `usable()`, the backend writes device-local
+        /// buffers directly instead of staging them, and places host-written buffers the GPU reads every frame (uniforms, vertex data) in fast
+        /// memory. `STURDY_RHI_REBAR=0` turns that off, `=1` is the default; the answer here still describes the hardware.
+        [[nodiscard]] virtual HostVisibleDeviceMemory host_visible_device_memory() const noexcept { return {}; }
 
         /// What the driver can say about why the device was just lost: the fault description and faulting addresses (VK_EXT_device_fault),
         /// or the removal reason and the last GPU work that ran (D3D12 device-removed reason and DRED). Call it after an operation reported

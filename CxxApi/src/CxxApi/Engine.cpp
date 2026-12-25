@@ -63,6 +63,11 @@ namespace SFT::CxxApi {
         };
     }
 
+    HostVisibleMemory engine_host_visible_memory(const E::Engine &e) noexcept {
+        const SFT::RHI::HostVisibleDeviceMemory memory = e.host_visible_device_memory();
+        return HostVisibleMemory{.kind = static_cast<HostVisibleMemoryKind>(memory.kind), .bytes = memory.bytes, .usable = memory.usable()};
+    }
+
     void engine_wait_idle(E::Engine &e) noexcept { e.wait_idle(); }
 
     bool input_key_down(const E::Engine &e, std::int32_t k) noexcept { return e.input_state().key_down(key(k)); }

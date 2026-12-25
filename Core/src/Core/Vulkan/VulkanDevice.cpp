@@ -339,37 +339,6 @@ void VulkanDevice::destroy() noexcept {
             video_encode_queue_lanes_.clear();
         }
 
-/// Allocates memory.
-///
-/// @param info Description of the resource or operation to perform.
-///
-/// @return Returns the value alternative on success; the error alternative describes why the operation failed.
-/// @note Normal failures are returned through the type-specific error/status state; invalid input/state and underlying backend or resource failures are reported there when detected.
-/// @note Error/status alternatives explicitly produced by this implementation include `GraphicsBackendErrorCode::OutOfMemory`.
-/// @note This function does not throw exceptions.
-[[nodiscard]] RendererExpected<VkDeviceMemory> VulkanDevice::allocate_memory(const VkMemoryAllocateInfo &info) noexcept {
-            ZoneScopedN("VulkanDevice::allocate_memory");
-            VkDeviceMemory mem = VK_NULL_HANDLE;
-            if (const VkResult result = vkAllocateMemory(device_, &info, nullptr, &mem); result != VK_SUCCESS)
-                return graphics_backend_error(
-                    result == VK_ERROR_OUT_OF_HOST_MEMORY || result == VK_ERROR_OUT_OF_DEVICE_MEMORY ? GraphicsBackendErrorCode::OutOfMemory
-                                                                                                     : GraphicsBackendErrorCode::OperationFailed,
-                    vulkan_failure_message("vkAllocateMemory", result,
-                                           std::format("requested {} bytes from memory type {}", info.allocationSize, info.memoryTypeIndex)));
-            return mem;
-        }
-
-/// Releases previously allocated storage or resources.
-///
-/// @param memory `memory` value used by the operation.
-///
-/// @return Returns the value produced by the operation.
-/// @note This function does not throw exceptions.
-void VulkanDevice::free_memory(VkDeviceMemory memory) noexcept {
-            ZoneScopedN("VulkanDevice::free_memory");
-            vkFreeMemory(device_, memory, nullptr);
-        }
-
 /// Maps memory for access.
 ///
 /// @param memory `memory` value used by the operation.

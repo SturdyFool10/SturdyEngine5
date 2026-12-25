@@ -258,6 +258,7 @@ namespace SFT::Audio {
                 for (auto &w : workers_) w.join();
             }
             void run() {
+                ::SFT::Foundation::Memory::track_current_thread_stack("Audio Stream");
                 while (!stop_.load()) {
                     std::vector<StreamingSource::Impl *> snapshot;
                     {

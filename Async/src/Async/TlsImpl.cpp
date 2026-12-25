@@ -42,6 +42,7 @@ namespace SFT::Async::Detail {
                 threads_.reserve(threads_count_);
                 for (unsigned i = 0; i < threads_count_; ++i) {
                     threads_.emplace_back([this] {
+                        ::SFT::Foundation::Memory::track_current_thread_stack("Async Reactor");
                         t_on_reactor = true;
                         Async::Detail::t_callback_thread = true;
                         context_.run();

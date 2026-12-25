@@ -160,4 +160,19 @@ namespace SFT::CxxApi {
         std::uint32_t max_frames_in_flight = 2;
     };
 
+    /// How the CPU can reach the GPU's memory (`RHI::HostVisibleDeviceMemoryKind`).
+    enum class HostVisibleMemoryKind : std::uint8_t { None, SmallAperture, ResizableBar, Unified };
+
+    /// `RHI::HostVisibleDeviceMemory`: whether Resizable BAR (or unified memory) is in use on the active GPU.
+    struct HostVisibleMemory {
+        HostVisibleMemoryKind kind = HostVisibleMemoryKind::None;
+        /// Size of the CPU-mappable fast memory; zero when the backend cannot say.
+        std::uint64_t bytes = 0;
+        /// The engine uses it: device-local buffers are written directly and per-frame GPU-read data lives in fast memory.
+        bool usable = false;
+
+        /// Resizable BAR (or the D3D12 GPU upload heap) is enabled on a discrete GPU.
+        [[nodiscard]] bool resizable_bar() const noexcept { return kind == HostVisibleMemoryKind::ResizableBar; }
+    };
+
 } // namespace SFT::CxxApi

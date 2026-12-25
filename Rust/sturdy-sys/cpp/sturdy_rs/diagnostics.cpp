@@ -5,7 +5,9 @@
 #endif
 
 #include <cstdint>
+#include <map>
 #include <memory>
+#include <mutex>
 #include <string_view>
 #include <utility>
 
@@ -202,6 +204,15 @@ namespace sturdy_rs::diagnostics {
         out.timeline_semaphores = static_cast<bool>(caps.timeline_semaphores);
         out.max_frames_in_flight = caps.max_frames_in_flight;
         return true;
+    }
+
+    HostVisibleMemory host_visible_memory(const EngineView &engine) noexcept {
+        const SFT::RHI::HostVisibleDeviceMemory memory = engine.host_visible_device_memory();
+        HostVisibleMemory out;
+        out.kind = static_cast<HostVisibleMemoryKind>(memory.kind);
+        out.bytes = memory.bytes;
+        out.usable = memory.usable();
+        return out;
     }
 
     std::uint32_t gpu_inventory_count(const EngineView &engine) noexcept {
@@ -443,6 +454,98 @@ namespace sturdy_rs::diagnostics {
         } catch (...) {
         }
         return SFT::Foundation::install_crash_trace_handler(options);
+    }
+
+    // -- RAM accounting -----------------------------------------------------------------------------
+
+    namespace {
+
+        [[nodiscard]] RamStack convert_stack(const SFT::Foundation::Memory::StackUsage &stack) {
+            RamStack out;
+            out.name = rust::String{stack.thread_name.cpp_string()};
+            out.thread_id = stack.thread_id;
+            out.reserved_bytes = stack.reserved_bytes;
+            out.committed_bytes = stack.committed_bytes;
+            out.depth_bytes = stack.depth_bytes;
+            out.depth_valid = stack.depth_valid;
+            out.measured = stack.measured;
+            return out;
+        }
+
+        /// Accounts registered through this shim, so `ram_unregister_account` can find the handle that keeps each alive.
+        struct AccountTable {
+            std::mutex mutex;
+            std::map<std::uint64_t, SFT::Foundation::Memory::RamAccountHandle> accounts;
+            std::uint64_t next = 1;
+        };
+
+        [[nodiscard]] AccountTable &account_table() {
+            static AccountTable *table = new AccountTable();
+            return *table;
+        }
+
+    } // namespace
+
+    void ram_track_current_thread(rust::Str name) noexcept {
+        try {
+            SFT::Foundation::Memory::track_current_thread_stack(SFT::Foundation::ustr{std::string_view{name.data(), name.size()}});
+        } catch (...) {
+        }
+    }
+
+    RamStack ram_current_stack() {
+        RamStack out = convert_stack(SFT::Foundation::Memory::current_thread_stack());
+        return out;
+    }
+
+    RamUsage ram_usage() {
+        const SFT::Foundation::Memory::RamUsage usage = SFT::Foundation::Memory::ram_usage();
+        RamUsage out;
+        out.mimalloc_bytes = usage.mimalloc_bytes;
+        out.system_heap_in_use_bytes = usage.system_heap.in_use_bytes;
+        out.system_heap_committed_bytes = usage.system_heap.committed_bytes;
+        out.system_heap_measured = usage.system_heap.measured;
+        out.resident_bytes = usage.resident_bytes;
+        out.os_thread_count = usage.os_thread_count;
+        for (const auto &stack : usage.stacks) {
+            out.stacks.push_back(convert_stack(stack));
+        }
+        for (const auto &account : usage.accounts) {
+            out.accounts.push_back(RamAccount{rust::String{account.name.cpp_string()}, account.bytes});
+        }
+        return out;
+    }
+
+    rust::String ram_report() {
+        return rust::String{SFT::Foundation::Memory::format_ram_usage(SFT::Foundation::Memory::ram_usage()).cpp_string()};
+    }
+
+    std::uint64_t ram_register_account(rust::Str name, rust::Box<RamMeasure> measure) {
+        // `RamMeasureFn` is a `std::function`, which must be copyable; the move-only box lives behind a `shared_ptr`.
+        auto boxed = std::make_shared<rust::Box<RamMeasure>>(std::move(measure));
+        auto handle = SFT::Foundation::Memory::register_ram_account(
+            SFT::Foundation::UString{std::string_view{name.data(), name.size()}},
+            [boxed]() -> SFT::Foundation::usize { return static_cast<SFT::Foundation::usize>(ram_measure_call(**boxed)); });
+        AccountTable &table = account_table();
+        const std::scoped_lock lock{table.mutex};
+        const std::uint64_t id = table.next++;
+        table.accounts.emplace(id, std::move(handle));
+        return id;
+    }
+
+    void ram_unregister_account(std::uint64_t id) noexcept {
+        SFT::Foundation::Memory::RamAccountHandle handle;
+        {
+            AccountTable &table = account_table();
+            const std::scoped_lock lock{table.mutex};
+            const auto found = table.accounts.find(id);
+            if (found == table.accounts.end()) {
+                return;
+            }
+            handle = std::move(found->second);
+            table.accounts.erase(found);
+        }
+        handle.release();
     }
 
     // -- Process-wide task scheduler --------------------------------------------------------------

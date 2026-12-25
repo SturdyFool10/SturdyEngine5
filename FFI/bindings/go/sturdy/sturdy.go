@@ -21,7 +21,7 @@ import "C"
 import "unsafe"
 
 const ABIVersionMajor uint32 = 0
-const ABIVersionMinor uint32 = 60
+const ABIVersionMinor uint32 = 62
 
 // Matches `RHI::AccelerationStructureCopyMode`.
 type AccelerationStructureCopyMode int32
@@ -377,6 +377,13 @@ const (
 	STURDY_CONTROLLER_BRAND_GAMESIR ControllerBrand = 15
 	STURDY_CONTROLLER_BRAND_HYPERKIN ControllerBrand = 16
 	STURDY_CONTROLLER_BRAND_OTHER ControllerBrand = 17
+)
+
+type CpuCoreType int32
+const (
+	STURDY_CPU_CORE_UNKNOWN CpuCoreType = 0
+	STURDY_CPU_CORE_EFFICIENCY CpuCoreType = 1
+	STURDY_CPU_CORE_PERFORMANCE CpuCoreType = 2
 )
 
 type CullMode int32
@@ -906,6 +913,14 @@ const (
 	STURDY_HDR_TRANSFER_FUNCTION_PQ_ST2084 HdrTransferFunction = 2
 	STURDY_HDR_TRANSFER_FUNCTION_HLG HdrTransferFunction = 3
 	STURDY_HDR_TRANSFER_FUNCTION_LINEAR_EXTENDED HdrTransferFunction = 4
+)
+
+type HostVisibleMemoryKind int32
+const (
+	STURDY_HOST_VISIBLE_MEMORY_NONE HostVisibleMemoryKind = 0
+	STURDY_HOST_VISIBLE_MEMORY_SMALL_APERTURE HostVisibleMemoryKind = 1
+	STURDY_HOST_VISIBLE_MEMORY_RESIZABLE_BAR HostVisibleMemoryKind = 2
+	STURDY_HOST_VISIBLE_MEMORY_UNIFIED HostVisibleMemoryKind = 3
 )
 
 type HttpResponseKind int32
@@ -1554,6 +1569,14 @@ const (
 	STURDY_REDUCE_MAX Reduction = 3
 )
 
+type ReflectionAttributeKind int32
+const (
+	STURDY_REFLECTION_ATTRIBUTE_BOOL ReflectionAttributeKind = 0
+	STURDY_REFLECTION_ATTRIBUTE_INT ReflectionAttributeKind = 1
+	STURDY_REFLECTION_ATTRIBUTE_FLOAT ReflectionAttributeKind = 2
+	STURDY_REFLECTION_ATTRIBUTE_STRING ReflectionAttributeKind = 3
+)
+
 // Render-graph stages that can be toggled per frame.
 type RenderFeature int32
 const (
@@ -1742,6 +1765,16 @@ const (
 	STURDY_SHAPE_CONE Shape = 6
 	STURDY_SHAPE_TORUS Shape = 7
 	STURDY_SHAPE_TETRAHEDRON Shape = 8
+)
+
+type SimdLevel int32
+const (
+	STURDY_SIMD_SCALAR SimdLevel = 0
+	STURDY_SIMD_AVX SimdLevel = 1
+	STURDY_SIMD_AVX2 SimdLevel = 2
+	STURDY_SIMD_AVX512 SimdLevel = 3
+	STURDY_SIMD_NEON SimdLevel = 4
+	STURDY_SIMD_RVV SimdLevel = 5
 )
 
 type StdioMode int32
@@ -2454,6 +2487,14 @@ type PhysicsRayQuery = unsafe.Pointer
 // C signature: SturdyResult (*SturdyPluginEntryFn)(host const SturdyPluginHost *, reason SturdyPluginReason, state void *)
 type PluginEntryFn = unsafe.Pointer
 
+// Called when a snapshot is taken, from any thread. Returns the bytes the account owns right now.
+// C signature: uint64_t (*SturdyRamMeasureCallback)(user_data void *)
+type RamMeasureCallback = unsafe.Pointer
+
+// A parameterized constructor body: builds an instance in the uninitialized storage `destination` (which is `sturdy_reflection_type_size` bytes, suitably aligned) from `args`, one already-typed pointer per parameter. `user_data` is always null (constructors have no override or hook mechanism); it exists so the callback has the shape of the other reflection callbacks.
+// C signature: void (*SturdyReflectionConstructorFn)(destination void *, args const const void * *, user_data void *)
+type ReflectionConstructorFn = unsafe.Pointer
+
 // C signature: void (*SturdyReflectionCopyConstructFn)(destination void *, source const void *, user_data void *)
 type ReflectionCopyConstructFn = unsafe.Pointer
 
@@ -2558,6 +2599,14 @@ type UpdateHook = unsafe.Pointer
 // Called inside `sturdy_render_target_render_view` to describe the view: fill the camera, lighting and render-graph settings of `frame` with the usual `sturdy_frame_*` setters. The frame starts as the standard pipeline with the camera viewport set to the target's size. Return false to skip rendering.
 // C signature: uint8_t (*SturdyViewCallback)(engine SturdyEngine, input const SturdyFrameInput *, frame SturdyFrame, user void *)
 type ViewCallback = unsafe.Pointer
+
+// Called when beats resume after a stall; `seconds` is how long the stall lasted.
+// C signature: void (*SturdyWatchdogRecoverCallback)(seconds double, user_data void *)
+type WatchdogRecoverCallback = unsafe.Pointer
+
+// Called from the watchdog's own thread. `stage` is the text of the last beat (valid for the call only); `seconds` how long it has been silent; `count` how many stalls so far.
+// C signature: void (*SturdyWatchdogStallCallback)(stage const char *, seconds double, count uint64_t, user_data void *)
+type WatchdogStallCallback = unsafe.Pointer
 
 // Called for each WebSocket upgraded on a path registered with `sturdy_http_server_on_websocket`, on a handler thread. `socket` is a new "websocket" object **you own** (release it when done; releasing closes the connection). `request` is valid only during the call.
 // C signature: void (*SturdyWebSocketFn)(user_data void *, socket SturdyAsyncObject, request const SturdyHttpRequest *)
@@ -4301,6 +4350,24 @@ var _ [unsafe.Offsetof(C.SturdyBufferTextureCopy{}.extent_height) - unsafe.Offse
 var _ [unsafe.Offsetof(BufferTextureCopy{}.ExtentDepthOrLayers) - unsafe.Offsetof(C.SturdyBufferTextureCopy{}.extent_depth_or_layers)]byte
 var _ [unsafe.Offsetof(C.SturdyBufferTextureCopy{}.extent_depth_or_layers) - unsafe.Offsetof(BufferTextureCopy{}.ExtentDepthOrLayers)]byte
 
+// One range of a batched buffer write.
+type BufferWrite struct {
+	Buffer Buffer
+	Offset uint64
+	Data unsafe.Pointer
+	DataSize uint64
+}
+var _ [unsafe.Sizeof(BufferWrite{}) - uintptr(C.sizeof_SturdyBufferWrite)]byte
+var _ [uintptr(C.sizeof_SturdyBufferWrite) - unsafe.Sizeof(BufferWrite{})]byte
+var _ [unsafe.Offsetof(BufferWrite{}.Buffer) - unsafe.Offsetof(C.SturdyBufferWrite{}.buffer)]byte
+var _ [unsafe.Offsetof(C.SturdyBufferWrite{}.buffer) - unsafe.Offsetof(BufferWrite{}.Buffer)]byte
+var _ [unsafe.Offsetof(BufferWrite{}.Offset) - unsafe.Offsetof(C.SturdyBufferWrite{}.offset)]byte
+var _ [unsafe.Offsetof(C.SturdyBufferWrite{}.offset) - unsafe.Offsetof(BufferWrite{}.Offset)]byte
+var _ [unsafe.Offsetof(BufferWrite{}.Data) - unsafe.Offsetof(C.SturdyBufferWrite{}.data)]byte
+var _ [unsafe.Offsetof(C.SturdyBufferWrite{}.data) - unsafe.Offsetof(BufferWrite{}.Data)]byte
+var _ [unsafe.Offsetof(BufferWrite{}.DataSize) - unsafe.Offsetof(C.SturdyBufferWrite{}.data_size)]byte
+var _ [unsafe.Offsetof(C.SturdyBufferWrite{}.data_size) - unsafe.Offsetof(BufferWrite{}.DataSize)]byte
+
 type ByteRange struct {
 	Start uint64
 	End uint64
@@ -4807,6 +4874,145 @@ var _ [unsafe.Offsetof(CopyOptions{}.Limit) - unsafe.Offsetof(C.SturdyCopyOption
 var _ [unsafe.Offsetof(C.SturdyCopyOptions{}.limit) - unsafe.Offsetof(CopyOptions{}.Limit)]byte
 var _ [unsafe.Offsetof(CopyOptions{}.ShutdownWriter) - unsafe.Offsetof(C.SturdyCopyOptions{}.shutdown_writer)]byte
 var _ [unsafe.Offsetof(C.SturdyCopyOptions{}.shutdown_writer) - unsafe.Offsetof(CopyOptions{}.ShutdownWriter)]byte
+
+// One logical core.
+type CpuCore struct {
+	L1dBytes uint64
+	L1iBytes uint64
+	L2Bytes uint64
+	L3Bytes uint64
+	X2apicId uint32
+	LogicalCpu uint32
+	// Windows processor group; zero elsewhere.
+	ProcessorGroup uint32
+	// The physical core this logical core belongs to (SMT siblings share it).
+	PhysicalCore uint32
+	Type CpuCoreType
+	// How many entries of the extension list (`sturdy_cpu_extension_name`) this core has.
+	ExtensionCount uint32
+	OsSupportsAvx uint8
+	OsSupportsAvx512 uint8
+	// True when the extensions were read on this core, false when they were inferred from another.
+	PerThreadIsaDetected uint8
+}
+var _ [unsafe.Sizeof(CpuCore{}) - uintptr(C.sizeof_SturdyCpuCore)]byte
+var _ [uintptr(C.sizeof_SturdyCpuCore) - unsafe.Sizeof(CpuCore{})]byte
+var _ [unsafe.Offsetof(CpuCore{}.L1dBytes) - unsafe.Offsetof(C.SturdyCpuCore{}.l1d_bytes)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuCore{}.l1d_bytes) - unsafe.Offsetof(CpuCore{}.L1dBytes)]byte
+var _ [unsafe.Offsetof(CpuCore{}.L1iBytes) - unsafe.Offsetof(C.SturdyCpuCore{}.l1i_bytes)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuCore{}.l1i_bytes) - unsafe.Offsetof(CpuCore{}.L1iBytes)]byte
+var _ [unsafe.Offsetof(CpuCore{}.L2Bytes) - unsafe.Offsetof(C.SturdyCpuCore{}.l2_bytes)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuCore{}.l2_bytes) - unsafe.Offsetof(CpuCore{}.L2Bytes)]byte
+var _ [unsafe.Offsetof(CpuCore{}.L3Bytes) - unsafe.Offsetof(C.SturdyCpuCore{}.l3_bytes)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuCore{}.l3_bytes) - unsafe.Offsetof(CpuCore{}.L3Bytes)]byte
+var _ [unsafe.Offsetof(CpuCore{}.X2apicId) - unsafe.Offsetof(C.SturdyCpuCore{}.x2apic_id)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuCore{}.x2apic_id) - unsafe.Offsetof(CpuCore{}.X2apicId)]byte
+var _ [unsafe.Offsetof(CpuCore{}.LogicalCpu) - unsafe.Offsetof(C.SturdyCpuCore{}.logical_cpu)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuCore{}.logical_cpu) - unsafe.Offsetof(CpuCore{}.LogicalCpu)]byte
+var _ [unsafe.Offsetof(CpuCore{}.ProcessorGroup) - unsafe.Offsetof(C.SturdyCpuCore{}.processor_group)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuCore{}.processor_group) - unsafe.Offsetof(CpuCore{}.ProcessorGroup)]byte
+var _ [unsafe.Offsetof(CpuCore{}.PhysicalCore) - unsafe.Offsetof(C.SturdyCpuCore{}.physical_core)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuCore{}.physical_core) - unsafe.Offsetof(CpuCore{}.PhysicalCore)]byte
+var _ [unsafe.Offsetof(CpuCore{}.Type) - unsafe.Offsetof(C.SturdyCpuCore{}._type)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuCore{}._type) - unsafe.Offsetof(CpuCore{}.Type)]byte
+var _ [unsafe.Offsetof(CpuCore{}.ExtensionCount) - unsafe.Offsetof(C.SturdyCpuCore{}.extension_count)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuCore{}.extension_count) - unsafe.Offsetof(CpuCore{}.ExtensionCount)]byte
+var _ [unsafe.Offsetof(CpuCore{}.OsSupportsAvx) - unsafe.Offsetof(C.SturdyCpuCore{}.os_supports_avx)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuCore{}.os_supports_avx) - unsafe.Offsetof(CpuCore{}.OsSupportsAvx)]byte
+var _ [unsafe.Offsetof(CpuCore{}.OsSupportsAvx512) - unsafe.Offsetof(C.SturdyCpuCore{}.os_supports_avx512)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuCore{}.os_supports_avx512) - unsafe.Offsetof(CpuCore{}.OsSupportsAvx512)]byte
+var _ [unsafe.Offsetof(CpuCore{}.PerThreadIsaDetected) - unsafe.Offsetof(C.SturdyCpuCore{}.per_thread_isa_detected)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuCore{}.per_thread_isa_detected) - unsafe.Offsetof(CpuCore{}.PerThreadIsaDetected)]byte
+
+// The instruction-set features of the CPU the process runs on (the flags a SIMD dispatcher would test). An x86 flag is false on ARM and the reverse.
+type CpuFeatures struct {
+	Sse uint8
+	Sse2 uint8
+	Sse3 uint8
+	Ssse3 uint8
+	Sse41 uint8
+	Sse42 uint8
+	Popcnt uint8
+	Avx uint8
+	Avx2 uint8
+	Fma3 uint8
+	F16c uint8
+	Bmi1 uint8
+	Bmi2 uint8
+	Avx512f uint8
+	Avx512bw uint8
+	Avx512cd uint8
+	Avx512dq uint8
+	Avx512vl uint8
+	// The CPU mixes performance and efficiency cores.
+	Hybrid uint8
+	// The OS saves the wide registers, so the instructions are usable and not only present.
+	OsSupportsAvx uint8
+	// The OS saves the wide registers, so the instructions are usable and not only present.
+	OsSupportsAvx512 uint8
+	Neon uint8
+	Sve uint8
+	Rvv uint8
+	BestSimdLevel SimdLevel
+	Vendor [16]byte
+	Brand [64]byte
+}
+var _ [unsafe.Sizeof(CpuFeatures{}) - uintptr(C.sizeof_SturdyCpuFeatures)]byte
+var _ [uintptr(C.sizeof_SturdyCpuFeatures) - unsafe.Sizeof(CpuFeatures{})]byte
+var _ [unsafe.Offsetof(CpuFeatures{}.Sse) - unsafe.Offsetof(C.SturdyCpuFeatures{}.sse)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuFeatures{}.sse) - unsafe.Offsetof(CpuFeatures{}.Sse)]byte
+var _ [unsafe.Offsetof(CpuFeatures{}.Sse2) - unsafe.Offsetof(C.SturdyCpuFeatures{}.sse2)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuFeatures{}.sse2) - unsafe.Offsetof(CpuFeatures{}.Sse2)]byte
+var _ [unsafe.Offsetof(CpuFeatures{}.Sse3) - unsafe.Offsetof(C.SturdyCpuFeatures{}.sse3)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuFeatures{}.sse3) - unsafe.Offsetof(CpuFeatures{}.Sse3)]byte
+var _ [unsafe.Offsetof(CpuFeatures{}.Ssse3) - unsafe.Offsetof(C.SturdyCpuFeatures{}.ssse3)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuFeatures{}.ssse3) - unsafe.Offsetof(CpuFeatures{}.Ssse3)]byte
+var _ [unsafe.Offsetof(CpuFeatures{}.Sse41) - unsafe.Offsetof(C.SturdyCpuFeatures{}.sse4_1)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuFeatures{}.sse4_1) - unsafe.Offsetof(CpuFeatures{}.Sse41)]byte
+var _ [unsafe.Offsetof(CpuFeatures{}.Sse42) - unsafe.Offsetof(C.SturdyCpuFeatures{}.sse4_2)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuFeatures{}.sse4_2) - unsafe.Offsetof(CpuFeatures{}.Sse42)]byte
+var _ [unsafe.Offsetof(CpuFeatures{}.Popcnt) - unsafe.Offsetof(C.SturdyCpuFeatures{}.popcnt)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuFeatures{}.popcnt) - unsafe.Offsetof(CpuFeatures{}.Popcnt)]byte
+var _ [unsafe.Offsetof(CpuFeatures{}.Avx) - unsafe.Offsetof(C.SturdyCpuFeatures{}.avx)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuFeatures{}.avx) - unsafe.Offsetof(CpuFeatures{}.Avx)]byte
+var _ [unsafe.Offsetof(CpuFeatures{}.Avx2) - unsafe.Offsetof(C.SturdyCpuFeatures{}.avx2)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuFeatures{}.avx2) - unsafe.Offsetof(CpuFeatures{}.Avx2)]byte
+var _ [unsafe.Offsetof(CpuFeatures{}.Fma3) - unsafe.Offsetof(C.SturdyCpuFeatures{}.fma3)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuFeatures{}.fma3) - unsafe.Offsetof(CpuFeatures{}.Fma3)]byte
+var _ [unsafe.Offsetof(CpuFeatures{}.F16c) - unsafe.Offsetof(C.SturdyCpuFeatures{}.f16c)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuFeatures{}.f16c) - unsafe.Offsetof(CpuFeatures{}.F16c)]byte
+var _ [unsafe.Offsetof(CpuFeatures{}.Bmi1) - unsafe.Offsetof(C.SturdyCpuFeatures{}.bmi1)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuFeatures{}.bmi1) - unsafe.Offsetof(CpuFeatures{}.Bmi1)]byte
+var _ [unsafe.Offsetof(CpuFeatures{}.Bmi2) - unsafe.Offsetof(C.SturdyCpuFeatures{}.bmi2)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuFeatures{}.bmi2) - unsafe.Offsetof(CpuFeatures{}.Bmi2)]byte
+var _ [unsafe.Offsetof(CpuFeatures{}.Avx512f) - unsafe.Offsetof(C.SturdyCpuFeatures{}.avx512f)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuFeatures{}.avx512f) - unsafe.Offsetof(CpuFeatures{}.Avx512f)]byte
+var _ [unsafe.Offsetof(CpuFeatures{}.Avx512bw) - unsafe.Offsetof(C.SturdyCpuFeatures{}.avx512bw)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuFeatures{}.avx512bw) - unsafe.Offsetof(CpuFeatures{}.Avx512bw)]byte
+var _ [unsafe.Offsetof(CpuFeatures{}.Avx512cd) - unsafe.Offsetof(C.SturdyCpuFeatures{}.avx512cd)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuFeatures{}.avx512cd) - unsafe.Offsetof(CpuFeatures{}.Avx512cd)]byte
+var _ [unsafe.Offsetof(CpuFeatures{}.Avx512dq) - unsafe.Offsetof(C.SturdyCpuFeatures{}.avx512dq)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuFeatures{}.avx512dq) - unsafe.Offsetof(CpuFeatures{}.Avx512dq)]byte
+var _ [unsafe.Offsetof(CpuFeatures{}.Avx512vl) - unsafe.Offsetof(C.SturdyCpuFeatures{}.avx512vl)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuFeatures{}.avx512vl) - unsafe.Offsetof(CpuFeatures{}.Avx512vl)]byte
+var _ [unsafe.Offsetof(CpuFeatures{}.Hybrid) - unsafe.Offsetof(C.SturdyCpuFeatures{}.hybrid)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuFeatures{}.hybrid) - unsafe.Offsetof(CpuFeatures{}.Hybrid)]byte
+var _ [unsafe.Offsetof(CpuFeatures{}.OsSupportsAvx) - unsafe.Offsetof(C.SturdyCpuFeatures{}.os_supports_avx)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuFeatures{}.os_supports_avx) - unsafe.Offsetof(CpuFeatures{}.OsSupportsAvx)]byte
+var _ [unsafe.Offsetof(CpuFeatures{}.OsSupportsAvx512) - unsafe.Offsetof(C.SturdyCpuFeatures{}.os_supports_avx512)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuFeatures{}.os_supports_avx512) - unsafe.Offsetof(CpuFeatures{}.OsSupportsAvx512)]byte
+var _ [unsafe.Offsetof(CpuFeatures{}.Neon) - unsafe.Offsetof(C.SturdyCpuFeatures{}.neon)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuFeatures{}.neon) - unsafe.Offsetof(CpuFeatures{}.Neon)]byte
+var _ [unsafe.Offsetof(CpuFeatures{}.Sve) - unsafe.Offsetof(C.SturdyCpuFeatures{}.sve)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuFeatures{}.sve) - unsafe.Offsetof(CpuFeatures{}.Sve)]byte
+var _ [unsafe.Offsetof(CpuFeatures{}.Rvv) - unsafe.Offsetof(C.SturdyCpuFeatures{}.rvv)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuFeatures{}.rvv) - unsafe.Offsetof(CpuFeatures{}.Rvv)]byte
+var _ [unsafe.Offsetof(CpuFeatures{}.BestSimdLevel) - unsafe.Offsetof(C.SturdyCpuFeatures{}.best_simd_level)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuFeatures{}.best_simd_level) - unsafe.Offsetof(CpuFeatures{}.BestSimdLevel)]byte
+var _ [unsafe.Offsetof(CpuFeatures{}.Vendor) - unsafe.Offsetof(C.SturdyCpuFeatures{}.vendor)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuFeatures{}.vendor) - unsafe.Offsetof(CpuFeatures{}.Vendor)]byte
+var _ [unsafe.Offsetof(CpuFeatures{}.Brand) - unsafe.Offsetof(C.SturdyCpuFeatures{}.brand)]byte
+var _ [unsafe.Offsetof(C.SturdyCpuFeatures{}.brand) - unsafe.Offsetof(CpuFeatures{}.Brand)]byte
 
 // One frame of an animated cursor: tightly packed RGBA8 (`width * height * 4` bytes, the size given to the call).
 type CursorFrame struct {
@@ -5467,6 +5673,102 @@ var _ [unsafe.Offsetof(C.SturdyEntity{}.index) - unsafe.Offsetof(Entity{}.Index)
 var _ [unsafe.Offsetof(Entity{}.Generation) - unsafe.Offsetof(C.SturdyEntity{}.generation)]byte
 var _ [unsafe.Offsetof(C.SturdyEntity{}.generation) - unsafe.Offsetof(Entity{}.Generation)]byte
 
+// The numeric properties behind the features (ray tracing limits are also in `sturdy_rhi_ray_tracing_properties`). A property of a feature the device does not have is zero.
+type FeatureProperties struct {
+	StructSize uint32
+	MeshMaxTaskWorkGroupInvocations uint32
+	MeshMaxMeshWorkGroupInvocations uint32
+	MeshMaxOutputVertices uint32
+	MeshMaxOutputPrimitives uint32
+	MeshMaxMultiviewViewCount uint32
+	MeshMaxPayloadSize uint32
+	ShadingRateMinTileWidth uint32
+	ShadingRateMinTileHeight uint32
+	ShadingRateMaxTileWidth uint32
+	ShadingRateMaxTileHeight uint32
+	SubgroupMinSize uint32
+	SubgroupMaxSize uint32
+	// Bit masks of the shader stages and operation classes subgroups support, as the backend reports them.
+	SubgroupSupportedStageMask uint32
+	SubgroupSupportedOperationMask uint32
+	DescriptorMaxUpdateAfterBind uint32
+	DescriptorMaxVariableCount uint32
+	SparseStandard2dBlockShape uint8
+	SparseStandard3dBlockShape uint8
+	SparseAlignedMipSize uint8
+	SparseNonResidentStrict uint8
+}
+var _ [unsafe.Sizeof(FeatureProperties{}) - uintptr(C.sizeof_SturdyFeatureProperties)]byte
+var _ [uintptr(C.sizeof_SturdyFeatureProperties) - unsafe.Sizeof(FeatureProperties{})]byte
+var _ [unsafe.Offsetof(FeatureProperties{}.StructSize) - unsafe.Offsetof(C.SturdyFeatureProperties{}.struct_size)]byte
+var _ [unsafe.Offsetof(C.SturdyFeatureProperties{}.struct_size) - unsafe.Offsetof(FeatureProperties{}.StructSize)]byte
+var _ [unsafe.Offsetof(FeatureProperties{}.MeshMaxTaskWorkGroupInvocations) - unsafe.Offsetof(C.SturdyFeatureProperties{}.mesh_max_task_work_group_invocations)]byte
+var _ [unsafe.Offsetof(C.SturdyFeatureProperties{}.mesh_max_task_work_group_invocations) - unsafe.Offsetof(FeatureProperties{}.MeshMaxTaskWorkGroupInvocations)]byte
+var _ [unsafe.Offsetof(FeatureProperties{}.MeshMaxMeshWorkGroupInvocations) - unsafe.Offsetof(C.SturdyFeatureProperties{}.mesh_max_mesh_work_group_invocations)]byte
+var _ [unsafe.Offsetof(C.SturdyFeatureProperties{}.mesh_max_mesh_work_group_invocations) - unsafe.Offsetof(FeatureProperties{}.MeshMaxMeshWorkGroupInvocations)]byte
+var _ [unsafe.Offsetof(FeatureProperties{}.MeshMaxOutputVertices) - unsafe.Offsetof(C.SturdyFeatureProperties{}.mesh_max_output_vertices)]byte
+var _ [unsafe.Offsetof(C.SturdyFeatureProperties{}.mesh_max_output_vertices) - unsafe.Offsetof(FeatureProperties{}.MeshMaxOutputVertices)]byte
+var _ [unsafe.Offsetof(FeatureProperties{}.MeshMaxOutputPrimitives) - unsafe.Offsetof(C.SturdyFeatureProperties{}.mesh_max_output_primitives)]byte
+var _ [unsafe.Offsetof(C.SturdyFeatureProperties{}.mesh_max_output_primitives) - unsafe.Offsetof(FeatureProperties{}.MeshMaxOutputPrimitives)]byte
+var _ [unsafe.Offsetof(FeatureProperties{}.MeshMaxMultiviewViewCount) - unsafe.Offsetof(C.SturdyFeatureProperties{}.mesh_max_multiview_view_count)]byte
+var _ [unsafe.Offsetof(C.SturdyFeatureProperties{}.mesh_max_multiview_view_count) - unsafe.Offsetof(FeatureProperties{}.MeshMaxMultiviewViewCount)]byte
+var _ [unsafe.Offsetof(FeatureProperties{}.MeshMaxPayloadSize) - unsafe.Offsetof(C.SturdyFeatureProperties{}.mesh_max_payload_size)]byte
+var _ [unsafe.Offsetof(C.SturdyFeatureProperties{}.mesh_max_payload_size) - unsafe.Offsetof(FeatureProperties{}.MeshMaxPayloadSize)]byte
+var _ [unsafe.Offsetof(FeatureProperties{}.ShadingRateMinTileWidth) - unsafe.Offsetof(C.SturdyFeatureProperties{}.shading_rate_min_tile_width)]byte
+var _ [unsafe.Offsetof(C.SturdyFeatureProperties{}.shading_rate_min_tile_width) - unsafe.Offsetof(FeatureProperties{}.ShadingRateMinTileWidth)]byte
+var _ [unsafe.Offsetof(FeatureProperties{}.ShadingRateMinTileHeight) - unsafe.Offsetof(C.SturdyFeatureProperties{}.shading_rate_min_tile_height)]byte
+var _ [unsafe.Offsetof(C.SturdyFeatureProperties{}.shading_rate_min_tile_height) - unsafe.Offsetof(FeatureProperties{}.ShadingRateMinTileHeight)]byte
+var _ [unsafe.Offsetof(FeatureProperties{}.ShadingRateMaxTileWidth) - unsafe.Offsetof(C.SturdyFeatureProperties{}.shading_rate_max_tile_width)]byte
+var _ [unsafe.Offsetof(C.SturdyFeatureProperties{}.shading_rate_max_tile_width) - unsafe.Offsetof(FeatureProperties{}.ShadingRateMaxTileWidth)]byte
+var _ [unsafe.Offsetof(FeatureProperties{}.ShadingRateMaxTileHeight) - unsafe.Offsetof(C.SturdyFeatureProperties{}.shading_rate_max_tile_height)]byte
+var _ [unsafe.Offsetof(C.SturdyFeatureProperties{}.shading_rate_max_tile_height) - unsafe.Offsetof(FeatureProperties{}.ShadingRateMaxTileHeight)]byte
+var _ [unsafe.Offsetof(FeatureProperties{}.SubgroupMinSize) - unsafe.Offsetof(C.SturdyFeatureProperties{}.subgroup_min_size)]byte
+var _ [unsafe.Offsetof(C.SturdyFeatureProperties{}.subgroup_min_size) - unsafe.Offsetof(FeatureProperties{}.SubgroupMinSize)]byte
+var _ [unsafe.Offsetof(FeatureProperties{}.SubgroupMaxSize) - unsafe.Offsetof(C.SturdyFeatureProperties{}.subgroup_max_size)]byte
+var _ [unsafe.Offsetof(C.SturdyFeatureProperties{}.subgroup_max_size) - unsafe.Offsetof(FeatureProperties{}.SubgroupMaxSize)]byte
+var _ [unsafe.Offsetof(FeatureProperties{}.SubgroupSupportedStageMask) - unsafe.Offsetof(C.SturdyFeatureProperties{}.subgroup_supported_stage_mask)]byte
+var _ [unsafe.Offsetof(C.SturdyFeatureProperties{}.subgroup_supported_stage_mask) - unsafe.Offsetof(FeatureProperties{}.SubgroupSupportedStageMask)]byte
+var _ [unsafe.Offsetof(FeatureProperties{}.SubgroupSupportedOperationMask) - unsafe.Offsetof(C.SturdyFeatureProperties{}.subgroup_supported_operation_mask)]byte
+var _ [unsafe.Offsetof(C.SturdyFeatureProperties{}.subgroup_supported_operation_mask) - unsafe.Offsetof(FeatureProperties{}.SubgroupSupportedOperationMask)]byte
+var _ [unsafe.Offsetof(FeatureProperties{}.DescriptorMaxUpdateAfterBind) - unsafe.Offsetof(C.SturdyFeatureProperties{}.descriptor_max_update_after_bind)]byte
+var _ [unsafe.Offsetof(C.SturdyFeatureProperties{}.descriptor_max_update_after_bind) - unsafe.Offsetof(FeatureProperties{}.DescriptorMaxUpdateAfterBind)]byte
+var _ [unsafe.Offsetof(FeatureProperties{}.DescriptorMaxVariableCount) - unsafe.Offsetof(C.SturdyFeatureProperties{}.descriptor_max_variable_count)]byte
+var _ [unsafe.Offsetof(C.SturdyFeatureProperties{}.descriptor_max_variable_count) - unsafe.Offsetof(FeatureProperties{}.DescriptorMaxVariableCount)]byte
+var _ [unsafe.Offsetof(FeatureProperties{}.SparseStandard2dBlockShape) - unsafe.Offsetof(C.SturdyFeatureProperties{}.sparse_standard_2d_block_shape)]byte
+var _ [unsafe.Offsetof(C.SturdyFeatureProperties{}.sparse_standard_2d_block_shape) - unsafe.Offsetof(FeatureProperties{}.SparseStandard2dBlockShape)]byte
+var _ [unsafe.Offsetof(FeatureProperties{}.SparseStandard3dBlockShape) - unsafe.Offsetof(C.SturdyFeatureProperties{}.sparse_standard_3d_block_shape)]byte
+var _ [unsafe.Offsetof(C.SturdyFeatureProperties{}.sparse_standard_3d_block_shape) - unsafe.Offsetof(FeatureProperties{}.SparseStandard3dBlockShape)]byte
+var _ [unsafe.Offsetof(FeatureProperties{}.SparseAlignedMipSize) - unsafe.Offsetof(C.SturdyFeatureProperties{}.sparse_aligned_mip_size)]byte
+var _ [unsafe.Offsetof(C.SturdyFeatureProperties{}.sparse_aligned_mip_size) - unsafe.Offsetof(FeatureProperties{}.SparseAlignedMipSize)]byte
+var _ [unsafe.Offsetof(FeatureProperties{}.SparseNonResidentStrict) - unsafe.Offsetof(C.SturdyFeatureProperties{}.sparse_non_resident_strict)]byte
+var _ [unsafe.Offsetof(C.SturdyFeatureProperties{}.sparse_non_resident_strict) - unsafe.Offsetof(FeatureProperties{}.SparseNonResidentStrict)]byte
+
+// What device creation did with one feature: asked for, got, or missing.
+type FeatureStatus struct {
+	Supported uint8
+	RequestedRequired uint8
+	RequestedOptional uint8
+	Enabled uint8
+	// Required but not available (device creation would have failed; seen when the report is read from a failed attempt).
+	MissingRequired uint8
+	// Optional and not available: silently left off.
+	UnavailableOptional uint8
+}
+var _ [unsafe.Sizeof(FeatureStatus{}) - uintptr(C.sizeof_SturdyFeatureStatus)]byte
+var _ [uintptr(C.sizeof_SturdyFeatureStatus) - unsafe.Sizeof(FeatureStatus{})]byte
+var _ [unsafe.Offsetof(FeatureStatus{}.Supported) - unsafe.Offsetof(C.SturdyFeatureStatus{}.supported)]byte
+var _ [unsafe.Offsetof(C.SturdyFeatureStatus{}.supported) - unsafe.Offsetof(FeatureStatus{}.Supported)]byte
+var _ [unsafe.Offsetof(FeatureStatus{}.RequestedRequired) - unsafe.Offsetof(C.SturdyFeatureStatus{}.requested_required)]byte
+var _ [unsafe.Offsetof(C.SturdyFeatureStatus{}.requested_required) - unsafe.Offsetof(FeatureStatus{}.RequestedRequired)]byte
+var _ [unsafe.Offsetof(FeatureStatus{}.RequestedOptional) - unsafe.Offsetof(C.SturdyFeatureStatus{}.requested_optional)]byte
+var _ [unsafe.Offsetof(C.SturdyFeatureStatus{}.requested_optional) - unsafe.Offsetof(FeatureStatus{}.RequestedOptional)]byte
+var _ [unsafe.Offsetof(FeatureStatus{}.Enabled) - unsafe.Offsetof(C.SturdyFeatureStatus{}.enabled)]byte
+var _ [unsafe.Offsetof(C.SturdyFeatureStatus{}.enabled) - unsafe.Offsetof(FeatureStatus{}.Enabled)]byte
+var _ [unsafe.Offsetof(FeatureStatus{}.MissingRequired) - unsafe.Offsetof(C.SturdyFeatureStatus{}.missing_required)]byte
+var _ [unsafe.Offsetof(C.SturdyFeatureStatus{}.missing_required) - unsafe.Offsetof(FeatureStatus{}.MissingRequired)]byte
+var _ [unsafe.Offsetof(FeatureStatus{}.UnavailableOptional) - unsafe.Offsetof(C.SturdyFeatureStatus{}.unavailable_optional)]byte
+var _ [unsafe.Offsetof(C.SturdyFeatureStatus{}.unavailable_optional) - unsafe.Offsetof(FeatureStatus{}.UnavailableOptional)]byte
+
 // Whether a feature is available, with the reason when it is not (or only partly). `note` is a static string owned by the engine: it stays valid for the life of the process; it is empty when the feature is fully supported.
 type FeatureSupport struct {
 	Supported uint8
@@ -5553,6 +5855,34 @@ var _ [unsafe.Offsetof(FileFilter{}.Name) - unsafe.Offsetof(C.SturdyFileFilter{}
 var _ [unsafe.Offsetof(C.SturdyFileFilter{}.name) - unsafe.Offsetof(FileFilter{}.Name)]byte
 var _ [unsafe.Offsetof(FileFilter{}.Pattern) - unsafe.Offsetof(C.SturdyFileFilter{}.pattern)]byte
 var _ [unsafe.Offsetof(C.SturdyFileFilter{}.pattern) - unsafe.Offsetof(FileFilter{}.Pattern)]byte
+
+// What a device can do with a texture format.
+type FormatCapabilities struct {
+	Sampled uint8
+	// Linear filtering when sampled.
+	Filterable uint8
+	ColorAttachment uint8
+	// Blending when used as a color attachment.
+	Blendable uint8
+	// Read-write storage-image access from shaders.
+	Storage uint8
+	// Sample counts it supports as a multisampled color attachment, a mask whose bits are the counts (1 | 2 | 4 ...).
+	SampleCounts uint32
+}
+var _ [unsafe.Sizeof(FormatCapabilities{}) - uintptr(C.sizeof_SturdyFormatCapabilities)]byte
+var _ [uintptr(C.sizeof_SturdyFormatCapabilities) - unsafe.Sizeof(FormatCapabilities{})]byte
+var _ [unsafe.Offsetof(FormatCapabilities{}.Sampled) - unsafe.Offsetof(C.SturdyFormatCapabilities{}.sampled)]byte
+var _ [unsafe.Offsetof(C.SturdyFormatCapabilities{}.sampled) - unsafe.Offsetof(FormatCapabilities{}.Sampled)]byte
+var _ [unsafe.Offsetof(FormatCapabilities{}.Filterable) - unsafe.Offsetof(C.SturdyFormatCapabilities{}.filterable)]byte
+var _ [unsafe.Offsetof(C.SturdyFormatCapabilities{}.filterable) - unsafe.Offsetof(FormatCapabilities{}.Filterable)]byte
+var _ [unsafe.Offsetof(FormatCapabilities{}.ColorAttachment) - unsafe.Offsetof(C.SturdyFormatCapabilities{}.color_attachment)]byte
+var _ [unsafe.Offsetof(C.SturdyFormatCapabilities{}.color_attachment) - unsafe.Offsetof(FormatCapabilities{}.ColorAttachment)]byte
+var _ [unsafe.Offsetof(FormatCapabilities{}.Blendable) - unsafe.Offsetof(C.SturdyFormatCapabilities{}.blendable)]byte
+var _ [unsafe.Offsetof(C.SturdyFormatCapabilities{}.blendable) - unsafe.Offsetof(FormatCapabilities{}.Blendable)]byte
+var _ [unsafe.Offsetof(FormatCapabilities{}.Storage) - unsafe.Offsetof(C.SturdyFormatCapabilities{}.storage)]byte
+var _ [unsafe.Offsetof(C.SturdyFormatCapabilities{}.storage) - unsafe.Offsetof(FormatCapabilities{}.Storage)]byte
+var _ [unsafe.Offsetof(FormatCapabilities{}.SampleCounts) - unsafe.Offsetof(C.SturdyFormatCapabilities{}.sample_counts)]byte
+var _ [unsafe.Offsetof(C.SturdyFormatCapabilities{}.sample_counts) - unsafe.Offsetof(FormatCapabilities{}.SampleCounts)]byte
 
 // One ring of a foveation profile: out to `radius_deg` from the gaze, fragments are `1 < < log2_width` by `1 < < log2_height` pixels.
 type FoveationRing struct {
@@ -6667,6 +6997,22 @@ var _ [unsafe.Offsetof(HitTestRegions{}.NoDrag) - unsafe.Offsetof(C.SturdyHitTes
 var _ [unsafe.Offsetof(C.SturdyHitTestRegions{}.no_drag) - unsafe.Offsetof(HitTestRegions{}.NoDrag)]byte
 var _ [unsafe.Offsetof(HitTestRegions{}.NoDragCount) - unsafe.Offsetof(C.SturdyHitTestRegions{}.no_drag_count)]byte
 var _ [unsafe.Offsetof(C.SturdyHitTestRegions{}.no_drag_count) - unsafe.Offsetof(HitTestRegions{}.NoDragCount)]byte
+
+type HostVisibleDeviceMemory struct {
+	Kind HostVisibleMemoryKind
+	// Size of the CPU-mappable fast memory; zero when the backend cannot say.
+	Bytes uint64
+	// Whether the engine uses it: device-local buffers are written directly instead of staged, and host-written buffers the GPU reads every frame (uniforms, vertex data) live in fast memory. False for `NONE` and `SMALL_APERTURE`, and when `STURDY_RHI_REBAR=0` is set.
+	Usable uint8
+}
+var _ [unsafe.Sizeof(HostVisibleDeviceMemory{}) - uintptr(C.sizeof_SturdyHostVisibleDeviceMemory)]byte
+var _ [uintptr(C.sizeof_SturdyHostVisibleDeviceMemory) - unsafe.Sizeof(HostVisibleDeviceMemory{})]byte
+var _ [unsafe.Offsetof(HostVisibleDeviceMemory{}.Kind) - unsafe.Offsetof(C.SturdyHostVisibleDeviceMemory{}.kind)]byte
+var _ [unsafe.Offsetof(C.SturdyHostVisibleDeviceMemory{}.kind) - unsafe.Offsetof(HostVisibleDeviceMemory{}.Kind)]byte
+var _ [unsafe.Offsetof(HostVisibleDeviceMemory{}.Bytes) - unsafe.Offsetof(C.SturdyHostVisibleDeviceMemory{}.bytes)]byte
+var _ [unsafe.Offsetof(C.SturdyHostVisibleDeviceMemory{}.bytes) - unsafe.Offsetof(HostVisibleDeviceMemory{}.Bytes)]byte
+var _ [unsafe.Offsetof(HostVisibleDeviceMemory{}.Usable) - unsafe.Offsetof(C.SturdyHostVisibleDeviceMemory{}.usable)]byte
+var _ [unsafe.Offsetof(C.SturdyHostVisibleDeviceMemory{}.usable) - unsafe.Offsetof(HostVisibleDeviceMemory{}.Usable)]byte
 
 // How to verify a server (client side of TLS/QUIC/HTTPS/WSS). Chain and host name are always checked unless `pinned_sha256` names the exact certificate(s) accepted.
 type TlsClientOptions struct {
@@ -7824,6 +8170,85 @@ var _ [unsafe.Sizeof(MemoryHeap{}) - uintptr(C.sizeof_SturdyMemoryHeap)]byte
 var _ [uintptr(C.sizeof_SturdyMemoryHeap) - unsafe.Sizeof(MemoryHeap{})]byte
 var _ [unsafe.Offsetof(MemoryHeap{}.Id) - unsafe.Offsetof(C.SturdyMemoryHeap{}.id)]byte
 var _ [unsafe.Offsetof(C.SturdyMemoryHeap{}.id) - unsafe.Offsetof(MemoryHeap{}.Id)]byte
+
+// One memory heap of the device as the operating system sees this process's use of it.
+type MemoryHeapBudget struct {
+	// The heap's physical capacity.
+	SizeBytes uint64
+	// How much of it this process may use before the OS starts paging its allocations.
+	BudgetBytes uint64
+	// How much of it this process uses now. Zero when not measured.
+	UsageBytes uint64
+	// Fast memory the GPU reads directly (VRAM on a discrete GPU).
+	DeviceLocal uint8
+}
+var _ [unsafe.Sizeof(MemoryHeapBudget{}) - uintptr(C.sizeof_SturdyMemoryHeapBudget)]byte
+var _ [uintptr(C.sizeof_SturdyMemoryHeapBudget) - unsafe.Sizeof(MemoryHeapBudget{})]byte
+var _ [unsafe.Offsetof(MemoryHeapBudget{}.SizeBytes) - unsafe.Offsetof(C.SturdyMemoryHeapBudget{}.size_bytes)]byte
+var _ [unsafe.Offsetof(C.SturdyMemoryHeapBudget{}.size_bytes) - unsafe.Offsetof(MemoryHeapBudget{}.SizeBytes)]byte
+var _ [unsafe.Offsetof(MemoryHeapBudget{}.BudgetBytes) - unsafe.Offsetof(C.SturdyMemoryHeapBudget{}.budget_bytes)]byte
+var _ [unsafe.Offsetof(C.SturdyMemoryHeapBudget{}.budget_bytes) - unsafe.Offsetof(MemoryHeapBudget{}.BudgetBytes)]byte
+var _ [unsafe.Offsetof(MemoryHeapBudget{}.UsageBytes) - unsafe.Offsetof(C.SturdyMemoryHeapBudget{}.usage_bytes)]byte
+var _ [unsafe.Offsetof(C.SturdyMemoryHeapBudget{}.usage_bytes) - unsafe.Offsetof(MemoryHeapBudget{}.UsageBytes)]byte
+var _ [unsafe.Offsetof(MemoryHeapBudget{}.DeviceLocal) - unsafe.Offsetof(C.SturdyMemoryHeapBudget{}.device_local)]byte
+var _ [unsafe.Offsetof(C.SturdyMemoryHeapBudget{}.device_local) - unsafe.Offsetof(MemoryHeapBudget{}.DeviceLocal)]byte
+
+type MemoryKindTotals struct {
+	LiveCount uint64
+	LiveBytes uint64
+	PeakBytes uint64
+	AllocatedCount uint64
+	FreedCount uint64
+}
+var _ [unsafe.Sizeof(MemoryKindTotals{}) - uintptr(C.sizeof_SturdyMemoryKindTotals)]byte
+var _ [uintptr(C.sizeof_SturdyMemoryKindTotals) - unsafe.Sizeof(MemoryKindTotals{})]byte
+var _ [unsafe.Offsetof(MemoryKindTotals{}.LiveCount) - unsafe.Offsetof(C.SturdyMemoryKindTotals{}.live_count)]byte
+var _ [unsafe.Offsetof(C.SturdyMemoryKindTotals{}.live_count) - unsafe.Offsetof(MemoryKindTotals{}.LiveCount)]byte
+var _ [unsafe.Offsetof(MemoryKindTotals{}.LiveBytes) - unsafe.Offsetof(C.SturdyMemoryKindTotals{}.live_bytes)]byte
+var _ [unsafe.Offsetof(C.SturdyMemoryKindTotals{}.live_bytes) - unsafe.Offsetof(MemoryKindTotals{}.LiveBytes)]byte
+var _ [unsafe.Offsetof(MemoryKindTotals{}.PeakBytes) - unsafe.Offsetof(C.SturdyMemoryKindTotals{}.peak_bytes)]byte
+var _ [unsafe.Offsetof(C.SturdyMemoryKindTotals{}.peak_bytes) - unsafe.Offsetof(MemoryKindTotals{}.PeakBytes)]byte
+var _ [unsafe.Offsetof(MemoryKindTotals{}.AllocatedCount) - unsafe.Offsetof(C.SturdyMemoryKindTotals{}.allocated_count)]byte
+var _ [unsafe.Offsetof(C.SturdyMemoryKindTotals{}.allocated_count) - unsafe.Offsetof(MemoryKindTotals{}.AllocatedCount)]byte
+var _ [unsafe.Offsetof(MemoryKindTotals{}.FreedCount) - unsafe.Offsetof(C.SturdyMemoryKindTotals{}.freed_count)]byte
+var _ [unsafe.Offsetof(C.SturdyMemoryKindTotals{}.freed_count) - unsafe.Offsetof(MemoryKindTotals{}.FreedCount)]byte
+
+// The device's tracked GPU allocations, summed. `STURDY_ERROR_NOT_AVAILABLE` on a backend that does not track.
+type MemoryReportSummary struct {
+	LiveBytes uint64
+	LiveCount uint64
+	PeakBytes uint64
+	// Bytes the backend's own allocator reports; zero (and `allocator_measured` false) when it has no such accounting.
+	AllocatorBytes uint64
+	// The part of `live_bytes` that came from the backend's allocator.
+	TrackedAllocatorBytes uint64
+	SweptCount uint64
+	// Bytes the allocator holds that no tracked allocation accounts for: the number a leak or a bypassed allocation shows up in.
+	UntrackedBytes int64
+	AllocatorMeasured uint8
+	// How many kinds `sturdy_rhi_memory_report_kind` can be asked about.
+	KindCount uint32
+}
+var _ [unsafe.Sizeof(MemoryReportSummary{}) - uintptr(C.sizeof_SturdyMemoryReportSummary)]byte
+var _ [uintptr(C.sizeof_SturdyMemoryReportSummary) - unsafe.Sizeof(MemoryReportSummary{})]byte
+var _ [unsafe.Offsetof(MemoryReportSummary{}.LiveBytes) - unsafe.Offsetof(C.SturdyMemoryReportSummary{}.live_bytes)]byte
+var _ [unsafe.Offsetof(C.SturdyMemoryReportSummary{}.live_bytes) - unsafe.Offsetof(MemoryReportSummary{}.LiveBytes)]byte
+var _ [unsafe.Offsetof(MemoryReportSummary{}.LiveCount) - unsafe.Offsetof(C.SturdyMemoryReportSummary{}.live_count)]byte
+var _ [unsafe.Offsetof(C.SturdyMemoryReportSummary{}.live_count) - unsafe.Offsetof(MemoryReportSummary{}.LiveCount)]byte
+var _ [unsafe.Offsetof(MemoryReportSummary{}.PeakBytes) - unsafe.Offsetof(C.SturdyMemoryReportSummary{}.peak_bytes)]byte
+var _ [unsafe.Offsetof(C.SturdyMemoryReportSummary{}.peak_bytes) - unsafe.Offsetof(MemoryReportSummary{}.PeakBytes)]byte
+var _ [unsafe.Offsetof(MemoryReportSummary{}.AllocatorBytes) - unsafe.Offsetof(C.SturdyMemoryReportSummary{}.allocator_bytes)]byte
+var _ [unsafe.Offsetof(C.SturdyMemoryReportSummary{}.allocator_bytes) - unsafe.Offsetof(MemoryReportSummary{}.AllocatorBytes)]byte
+var _ [unsafe.Offsetof(MemoryReportSummary{}.TrackedAllocatorBytes) - unsafe.Offsetof(C.SturdyMemoryReportSummary{}.tracked_allocator_bytes)]byte
+var _ [unsafe.Offsetof(C.SturdyMemoryReportSummary{}.tracked_allocator_bytes) - unsafe.Offsetof(MemoryReportSummary{}.TrackedAllocatorBytes)]byte
+var _ [unsafe.Offsetof(MemoryReportSummary{}.SweptCount) - unsafe.Offsetof(C.SturdyMemoryReportSummary{}.swept_count)]byte
+var _ [unsafe.Offsetof(C.SturdyMemoryReportSummary{}.swept_count) - unsafe.Offsetof(MemoryReportSummary{}.SweptCount)]byte
+var _ [unsafe.Offsetof(MemoryReportSummary{}.UntrackedBytes) - unsafe.Offsetof(C.SturdyMemoryReportSummary{}.untracked_bytes)]byte
+var _ [unsafe.Offsetof(C.SturdyMemoryReportSummary{}.untracked_bytes) - unsafe.Offsetof(MemoryReportSummary{}.UntrackedBytes)]byte
+var _ [unsafe.Offsetof(MemoryReportSummary{}.AllocatorMeasured) - unsafe.Offsetof(C.SturdyMemoryReportSummary{}.allocator_measured)]byte
+var _ [unsafe.Offsetof(C.SturdyMemoryReportSummary{}.allocator_measured) - unsafe.Offsetof(MemoryReportSummary{}.AllocatorMeasured)]byte
+var _ [unsafe.Offsetof(MemoryReportSummary{}.KindCount) - unsafe.Offsetof(C.SturdyMemoryReportSummary{}.kind_count)]byte
+var _ [unsafe.Offsetof(C.SturdyMemoryReportSummary{}.kind_count) - unsafe.Offsetof(MemoryReportSummary{}.KindCount)]byte
 
 type MessageBoxOptions struct {
 	// Set to `sizeof(SturdyMessageBoxOptions)` before the call.
@@ -9828,6 +10253,115 @@ var _ [unsafe.Offsetof(C.SturdyRagdollOptions{}.limb_radius_ratio) - unsafe.Offs
 var _ [unsafe.Offsetof(RagdollOptions{}.TorsoRadiusRatio) - unsafe.Offsetof(C.SturdyRagdollOptions{}.torso_radius_ratio)]byte
 var _ [unsafe.Offsetof(C.SturdyRagdollOptions{}.torso_radius_ratio) - unsafe.Offsetof(RagdollOptions{}.TorsoRadiusRatio)]byte
 
+// A registered RAM account (see `sturdy_ram_register_account`).
+type RamAccount struct {
+	Id uint64
+}
+var _ [unsafe.Sizeof(RamAccount{}) - uintptr(C.sizeof_SturdyRamAccount)]byte
+var _ [uintptr(C.sizeof_SturdyRamAccount) - unsafe.Sizeof(RamAccount{})]byte
+var _ [unsafe.Offsetof(RamAccount{}.Id) - unsafe.Offsetof(C.SturdyRamAccount{}.id)]byte
+var _ [unsafe.Offsetof(C.SturdyRamAccount{}.id) - unsafe.Offsetof(RamAccount{}.Id)]byte
+
+// One snapshot of the process's RAM, taken by `sturdy_ram_snapshot` and read through the calls below until `sturdy_ram_snapshot_release`.
+type RamSnapshot struct {
+	Id uint64
+}
+var _ [unsafe.Sizeof(RamSnapshot{}) - uintptr(C.sizeof_SturdyRamSnapshot)]byte
+var _ [uintptr(C.sizeof_SturdyRamSnapshot) - unsafe.Sizeof(RamSnapshot{})]byte
+var _ [unsafe.Offsetof(RamSnapshot{}.Id) - unsafe.Offsetof(C.SturdyRamSnapshot{}.id)]byte
+var _ [unsafe.Offsetof(C.SturdyRamSnapshot{}.id) - unsafe.Offsetof(RamSnapshot{}.Id)]byte
+
+// One thread's stack.
+type RamStack struct {
+	ThreadId uint64
+	ReservedBytes uint64
+	// Pages backed by RAM; also the high-water mark, since touched stack pages stay resident.
+	CommittedBytes uint64
+	// How deep the stack is now. Valid only when `depth_valid` (the snapshotting thread's own entry).
+	DepthBytes uint64
+	DepthValid uint8
+	// False when the platform gave no bounds for the thread (the sizes are then zero).
+	Measured uint8
+}
+var _ [unsafe.Sizeof(RamStack{}) - uintptr(C.sizeof_SturdyRamStack)]byte
+var _ [uintptr(C.sizeof_SturdyRamStack) - unsafe.Sizeof(RamStack{})]byte
+var _ [unsafe.Offsetof(RamStack{}.ThreadId) - unsafe.Offsetof(C.SturdyRamStack{}.thread_id)]byte
+var _ [unsafe.Offsetof(C.SturdyRamStack{}.thread_id) - unsafe.Offsetof(RamStack{}.ThreadId)]byte
+var _ [unsafe.Offsetof(RamStack{}.ReservedBytes) - unsafe.Offsetof(C.SturdyRamStack{}.reserved_bytes)]byte
+var _ [unsafe.Offsetof(C.SturdyRamStack{}.reserved_bytes) - unsafe.Offsetof(RamStack{}.ReservedBytes)]byte
+var _ [unsafe.Offsetof(RamStack{}.CommittedBytes) - unsafe.Offsetof(C.SturdyRamStack{}.committed_bytes)]byte
+var _ [unsafe.Offsetof(C.SturdyRamStack{}.committed_bytes) - unsafe.Offsetof(RamStack{}.CommittedBytes)]byte
+var _ [unsafe.Offsetof(RamStack{}.DepthBytes) - unsafe.Offsetof(C.SturdyRamStack{}.depth_bytes)]byte
+var _ [unsafe.Offsetof(C.SturdyRamStack{}.depth_bytes) - unsafe.Offsetof(RamStack{}.DepthBytes)]byte
+var _ [unsafe.Offsetof(RamStack{}.DepthValid) - unsafe.Offsetof(C.SturdyRamStack{}.depth_valid)]byte
+var _ [unsafe.Offsetof(C.SturdyRamStack{}.depth_valid) - unsafe.Offsetof(RamStack{}.DepthValid)]byte
+var _ [unsafe.Offsetof(RamStack{}.Measured) - unsafe.Offsetof(C.SturdyRamStack{}.measured)]byte
+var _ [unsafe.Offsetof(C.SturdyRamStack{}.measured) - unsafe.Offsetof(RamStack{}.Measured)]byte
+
+// The totals of a snapshot. Every figure is in bytes.
+type RamSummary struct {
+	// Held by mimalloc (the engine's own allocations).
+	MimallocBytes uint64
+	// Handed out by the system allocator and not yet freed; zero when `system_heap_measured` is false.
+	SystemHeapInUseBytes uint64
+	// Taken from the OS by the system allocator, in use or not.
+	SystemHeapCommittedBytes uint64
+	// `mimalloc_bytes + system_heap_committed_bytes`: RAM held by heaps.
+	HeapBytes uint64
+	// Committed (RAM-backed) stack pages summed over the registered threads.
+	StackCommittedBytes uint64
+	// Address space reserved for those stacks.
+	StackReservedBytes uint64
+	// `heap_bytes + stack_committed_bytes`: the figure the engine accounts for.
+	TrackedBytes uint64
+	// The OS's resident set for the process.
+	ResidentBytes uint64
+	// Resident memory that is neither heap nor registered stack: code and library images, mapped files, driver memory, unregistered stacks.
+	OtherBytes uint64
+	// Sum of the registered accounts.
+	AccountedBytes uint64
+	// Heap no account claims.
+	UnaccountedHeapBytes uint64
+	// Threads the OS says the process has; zero when it cannot be asked.
+	OsThreadCount uint64
+	StackCount uint32
+	AccountCount uint32
+	// False on a platform with no way to ask the system allocator.
+	SystemHeapMeasured uint8
+}
+var _ [unsafe.Sizeof(RamSummary{}) - uintptr(C.sizeof_SturdyRamSummary)]byte
+var _ [uintptr(C.sizeof_SturdyRamSummary) - unsafe.Sizeof(RamSummary{})]byte
+var _ [unsafe.Offsetof(RamSummary{}.MimallocBytes) - unsafe.Offsetof(C.SturdyRamSummary{}.mimalloc_bytes)]byte
+var _ [unsafe.Offsetof(C.SturdyRamSummary{}.mimalloc_bytes) - unsafe.Offsetof(RamSummary{}.MimallocBytes)]byte
+var _ [unsafe.Offsetof(RamSummary{}.SystemHeapInUseBytes) - unsafe.Offsetof(C.SturdyRamSummary{}.system_heap_in_use_bytes)]byte
+var _ [unsafe.Offsetof(C.SturdyRamSummary{}.system_heap_in_use_bytes) - unsafe.Offsetof(RamSummary{}.SystemHeapInUseBytes)]byte
+var _ [unsafe.Offsetof(RamSummary{}.SystemHeapCommittedBytes) - unsafe.Offsetof(C.SturdyRamSummary{}.system_heap_committed_bytes)]byte
+var _ [unsafe.Offsetof(C.SturdyRamSummary{}.system_heap_committed_bytes) - unsafe.Offsetof(RamSummary{}.SystemHeapCommittedBytes)]byte
+var _ [unsafe.Offsetof(RamSummary{}.HeapBytes) - unsafe.Offsetof(C.SturdyRamSummary{}.heap_bytes)]byte
+var _ [unsafe.Offsetof(C.SturdyRamSummary{}.heap_bytes) - unsafe.Offsetof(RamSummary{}.HeapBytes)]byte
+var _ [unsafe.Offsetof(RamSummary{}.StackCommittedBytes) - unsafe.Offsetof(C.SturdyRamSummary{}.stack_committed_bytes)]byte
+var _ [unsafe.Offsetof(C.SturdyRamSummary{}.stack_committed_bytes) - unsafe.Offsetof(RamSummary{}.StackCommittedBytes)]byte
+var _ [unsafe.Offsetof(RamSummary{}.StackReservedBytes) - unsafe.Offsetof(C.SturdyRamSummary{}.stack_reserved_bytes)]byte
+var _ [unsafe.Offsetof(C.SturdyRamSummary{}.stack_reserved_bytes) - unsafe.Offsetof(RamSummary{}.StackReservedBytes)]byte
+var _ [unsafe.Offsetof(RamSummary{}.TrackedBytes) - unsafe.Offsetof(C.SturdyRamSummary{}.tracked_bytes)]byte
+var _ [unsafe.Offsetof(C.SturdyRamSummary{}.tracked_bytes) - unsafe.Offsetof(RamSummary{}.TrackedBytes)]byte
+var _ [unsafe.Offsetof(RamSummary{}.ResidentBytes) - unsafe.Offsetof(C.SturdyRamSummary{}.resident_bytes)]byte
+var _ [unsafe.Offsetof(C.SturdyRamSummary{}.resident_bytes) - unsafe.Offsetof(RamSummary{}.ResidentBytes)]byte
+var _ [unsafe.Offsetof(RamSummary{}.OtherBytes) - unsafe.Offsetof(C.SturdyRamSummary{}.other_bytes)]byte
+var _ [unsafe.Offsetof(C.SturdyRamSummary{}.other_bytes) - unsafe.Offsetof(RamSummary{}.OtherBytes)]byte
+var _ [unsafe.Offsetof(RamSummary{}.AccountedBytes) - unsafe.Offsetof(C.SturdyRamSummary{}.accounted_bytes)]byte
+var _ [unsafe.Offsetof(C.SturdyRamSummary{}.accounted_bytes) - unsafe.Offsetof(RamSummary{}.AccountedBytes)]byte
+var _ [unsafe.Offsetof(RamSummary{}.UnaccountedHeapBytes) - unsafe.Offsetof(C.SturdyRamSummary{}.unaccounted_heap_bytes)]byte
+var _ [unsafe.Offsetof(C.SturdyRamSummary{}.unaccounted_heap_bytes) - unsafe.Offsetof(RamSummary{}.UnaccountedHeapBytes)]byte
+var _ [unsafe.Offsetof(RamSummary{}.OsThreadCount) - unsafe.Offsetof(C.SturdyRamSummary{}.os_thread_count)]byte
+var _ [unsafe.Offsetof(C.SturdyRamSummary{}.os_thread_count) - unsafe.Offsetof(RamSummary{}.OsThreadCount)]byte
+var _ [unsafe.Offsetof(RamSummary{}.StackCount) - unsafe.Offsetof(C.SturdyRamSummary{}.stack_count)]byte
+var _ [unsafe.Offsetof(C.SturdyRamSummary{}.stack_count) - unsafe.Offsetof(RamSummary{}.StackCount)]byte
+var _ [unsafe.Offsetof(RamSummary{}.AccountCount) - unsafe.Offsetof(C.SturdyRamSummary{}.account_count)]byte
+var _ [unsafe.Offsetof(C.SturdyRamSummary{}.account_count) - unsafe.Offsetof(RamSummary{}.AccountCount)]byte
+var _ [unsafe.Offsetof(RamSummary{}.SystemHeapMeasured) - unsafe.Offsetof(C.SturdyRamSummary{}.system_heap_measured)]byte
+var _ [unsafe.Offsetof(C.SturdyRamSummary{}.system_heap_measured) - unsafe.Offsetof(RamSummary{}.SystemHeapMeasured)]byte
+
 // Rasterizer fixed-function state.
 type RasterizationState struct {
 	PolygonMode PolygonMode
@@ -10004,6 +10538,24 @@ var _ [unsafe.Offsetof(C.SturdyRect2D{}.width) - unsafe.Offsetof(Rect2D{}.Width)
 var _ [unsafe.Offsetof(Rect2D{}.Height) - unsafe.Offsetof(C.SturdyRect2D{}.height)]byte
 var _ [unsafe.Offsetof(C.SturdyRect2D{}.height) - unsafe.Offsetof(Rect2D{}.Height)]byte
 
+// An attribute's value. Only the member named by `kind` is meaningful; a string value travels beside this struct as text.
+type ReflectionAttribute struct {
+	Kind ReflectionAttributeKind
+	BoolValue uint8
+	IntValue int64
+	FloatValue float64
+}
+var _ [unsafe.Sizeof(ReflectionAttribute{}) - uintptr(C.sizeof_SturdyReflectionAttribute)]byte
+var _ [uintptr(C.sizeof_SturdyReflectionAttribute) - unsafe.Sizeof(ReflectionAttribute{})]byte
+var _ [unsafe.Offsetof(ReflectionAttribute{}.Kind) - unsafe.Offsetof(C.SturdyReflectionAttribute{}.kind)]byte
+var _ [unsafe.Offsetof(C.SturdyReflectionAttribute{}.kind) - unsafe.Offsetof(ReflectionAttribute{}.Kind)]byte
+var _ [unsafe.Offsetof(ReflectionAttribute{}.BoolValue) - unsafe.Offsetof(C.SturdyReflectionAttribute{}.bool_value)]byte
+var _ [unsafe.Offsetof(C.SturdyReflectionAttribute{}.bool_value) - unsafe.Offsetof(ReflectionAttribute{}.BoolValue)]byte
+var _ [unsafe.Offsetof(ReflectionAttribute{}.IntValue) - unsafe.Offsetof(C.SturdyReflectionAttribute{}.int_value)]byte
+var _ [unsafe.Offsetof(C.SturdyReflectionAttribute{}.int_value) - unsafe.Offsetof(ReflectionAttribute{}.IntValue)]byte
+var _ [unsafe.Offsetof(ReflectionAttribute{}.FloatValue) - unsafe.Offsetof(C.SturdyReflectionAttribute{}.float_value)]byte
+var _ [unsafe.Offsetof(C.SturdyReflectionAttribute{}.float_value) - unsafe.Offsetof(ReflectionAttribute{}.FloatValue)]byte
+
 // Identifies a reflected type, field, method, event, or enum. Derived from its canonical name and stable for the process lifetime (or until unregistered) — the same shape as `SturdyResourceId`, since both wrap the engine's underlying 128-bit name hash identically.
 type ReflectionId struct {
 	High uint64
@@ -10015,6 +10567,37 @@ var _ [unsafe.Offsetof(ReflectionId{}.High) - unsafe.Offsetof(C.SturdyReflection
 var _ [unsafe.Offsetof(C.SturdyReflectionId{}.high) - unsafe.Offsetof(ReflectionId{}.High)]byte
 var _ [unsafe.Offsetof(ReflectionId{}.Low) - unsafe.Offsetof(C.SturdyReflectionId{}.low)]byte
 var _ [unsafe.Offsetof(C.SturdyReflectionId{}.low) - unsafe.Offsetof(ReflectionId{}.Low)]byte
+
+// What a reflected enum is made of.
+type ReflectionEnumInfo struct {
+	// Size and alignment of the enum's storage.
+	Size uint32
+	Align uint32
+	EnumeratorCount uint32
+	// The id of the underlying integer type.
+	UnderlyingType ReflectionId
+}
+var _ [unsafe.Sizeof(ReflectionEnumInfo{}) - uintptr(C.sizeof_SturdyReflectionEnumInfo)]byte
+var _ [uintptr(C.sizeof_SturdyReflectionEnumInfo) - unsafe.Sizeof(ReflectionEnumInfo{})]byte
+var _ [unsafe.Offsetof(ReflectionEnumInfo{}.Size) - unsafe.Offsetof(C.SturdyReflectionEnumInfo{}.size)]byte
+var _ [unsafe.Offsetof(C.SturdyReflectionEnumInfo{}.size) - unsafe.Offsetof(ReflectionEnumInfo{}.Size)]byte
+var _ [unsafe.Offsetof(ReflectionEnumInfo{}.Align) - unsafe.Offsetof(C.SturdyReflectionEnumInfo{}.align)]byte
+var _ [unsafe.Offsetof(C.SturdyReflectionEnumInfo{}.align) - unsafe.Offsetof(ReflectionEnumInfo{}.Align)]byte
+var _ [unsafe.Offsetof(ReflectionEnumInfo{}.EnumeratorCount) - unsafe.Offsetof(C.SturdyReflectionEnumInfo{}.enumerator_count)]byte
+var _ [unsafe.Offsetof(C.SturdyReflectionEnumInfo{}.enumerator_count) - unsafe.Offsetof(ReflectionEnumInfo{}.EnumeratorCount)]byte
+var _ [unsafe.Offsetof(ReflectionEnumInfo{}.UnderlyingType) - unsafe.Offsetof(C.SturdyReflectionEnumInfo{}.underlying_type)]byte
+var _ [unsafe.Offsetof(C.SturdyReflectionEnumInfo{}.underlying_type) - unsafe.Offsetof(ReflectionEnumInfo{}.UnderlyingType)]byte
+
+type ReflectionEnumerator struct {
+	Name *byte
+	Value int64
+}
+var _ [unsafe.Sizeof(ReflectionEnumerator{}) - uintptr(C.sizeof_SturdyReflectionEnumerator)]byte
+var _ [uintptr(C.sizeof_SturdyReflectionEnumerator) - unsafe.Sizeof(ReflectionEnumerator{})]byte
+var _ [unsafe.Offsetof(ReflectionEnumerator{}.Name) - unsafe.Offsetof(C.SturdyReflectionEnumerator{}.name)]byte
+var _ [unsafe.Offsetof(C.SturdyReflectionEnumerator{}.name) - unsafe.Offsetof(ReflectionEnumerator{}.Name)]byte
+var _ [unsafe.Offsetof(ReflectionEnumerator{}.Value) - unsafe.Offsetof(C.SturdyReflectionEnumerator{}.value)]byte
+var _ [unsafe.Offsetof(C.SturdyReflectionEnumerator{}.value) - unsafe.Offsetof(ReflectionEnumerator{}.Value)]byte
 
 // What the engine knows about a reflected field.
 type ReflectionFieldInfo struct {
@@ -10053,6 +10636,24 @@ var _ [unsafe.Offsetof(ReflectionFieldInfo{}.IsContainer) - unsafe.Offsetof(C.St
 var _ [unsafe.Offsetof(C.SturdyReflectionFieldInfo{}.is_container) - unsafe.Offsetof(ReflectionFieldInfo{}.IsContainer)]byte
 var _ [unsafe.Offsetof(ReflectionFieldInfo{}.Reserved) - unsafe.Offsetof(C.SturdyReflectionFieldInfo{}.reserved)]byte
 var _ [unsafe.Offsetof(C.SturdyReflectionFieldInfo{}.reserved) - unsafe.Offsetof(ReflectionFieldInfo{}.Reserved)]byte
+
+// How much RAM one object of a reflected type occupies.
+type ReflectionFootprint struct {
+	// The object itself.
+	InlineBytes uint64
+	// What it owns on the heap, as the allocator sizes blocks (vector capacity, string buffers, pointer targets, ...).
+	HeapBytes uint64
+	// Values the walk could not look into (a type neither reflected nor reporting its own heap). Non-zero means the total is a lower bound.
+	OpaqueValues uint64
+}
+var _ [unsafe.Sizeof(ReflectionFootprint{}) - uintptr(C.sizeof_SturdyReflectionFootprint)]byte
+var _ [uintptr(C.sizeof_SturdyReflectionFootprint) - unsafe.Sizeof(ReflectionFootprint{})]byte
+var _ [unsafe.Offsetof(ReflectionFootprint{}.InlineBytes) - unsafe.Offsetof(C.SturdyReflectionFootprint{}.inline_bytes)]byte
+var _ [unsafe.Offsetof(C.SturdyReflectionFootprint{}.inline_bytes) - unsafe.Offsetof(ReflectionFootprint{}.InlineBytes)]byte
+var _ [unsafe.Offsetof(ReflectionFootprint{}.HeapBytes) - unsafe.Offsetof(C.SturdyReflectionFootprint{}.heap_bytes)]byte
+var _ [unsafe.Offsetof(C.SturdyReflectionFootprint{}.heap_bytes) - unsafe.Offsetof(ReflectionFootprint{}.HeapBytes)]byte
+var _ [unsafe.Offsetof(ReflectionFootprint{}.OpaqueValues) - unsafe.Offsetof(C.SturdyReflectionFootprint{}.opaque_values)]byte
+var _ [unsafe.Offsetof(C.SturdyReflectionFootprint{}.opaque_values) - unsafe.Offsetof(ReflectionFootprint{}.OpaqueValues)]byte
 
 // What the engine knows about a reflected method.
 type ReflectionMethodInfo struct {
@@ -11393,6 +11994,15 @@ var _ [unsafe.Offsetof(C.SturdySteamController{}.input_type) - unsafe.Offsetof(S
 var _ [unsafe.Offsetof(SteamController{}.GamepadIndex) - unsafe.Offsetof(C.SturdySteamController{}.gamepad_index)]byte
 var _ [unsafe.Offsetof(C.SturdySteamController{}.gamepad_index) - unsafe.Offsetof(SteamController{}.GamepadIndex)]byte
 
+// A monotonic stopwatch started when it is created.
+type Stopwatch struct {
+	Id uint64
+}
+var _ [unsafe.Sizeof(Stopwatch{}) - uintptr(C.sizeof_SturdyStopwatch)]byte
+var _ [uintptr(C.sizeof_SturdyStopwatch) - unsafe.Sizeof(Stopwatch{})]byte
+var _ [unsafe.Offsetof(Stopwatch{}.Id) - unsafe.Offsetof(C.SturdyStopwatch{}.id)]byte
+var _ [unsafe.Offsetof(C.SturdyStopwatch{}.id) - unsafe.Offsetof(Stopwatch{}.Id)]byte
+
 // Handle to a system registered through `sturdy_ecs_add_system_ex`.
 type System struct {
 	Token uint64
@@ -11966,6 +12576,26 @@ var _ [unsafe.Offsetof(TraceRaysDesc{}.Height) - unsafe.Offsetof(C.SturdyTraceRa
 var _ [unsafe.Offsetof(C.SturdyTraceRaysDesc{}.height) - unsafe.Offsetof(TraceRaysDesc{}.Height)]byte
 var _ [unsafe.Offsetof(TraceRaysDesc{}.Depth) - unsafe.Offsetof(C.SturdyTraceRaysDesc{}.depth)]byte
 var _ [unsafe.Offsetof(C.SturdyTraceRaysDesc{}.depth) - unsafe.Offsetof(TraceRaysDesc{}.Depth)]byte
+
+// One live GPU allocation.
+type TrackedAllocation struct {
+	Id uint64
+	SizeBytes uint64
+	// Index of the allocation's kind, as `sturdy_rhi_memory_report_kind` numbers them.
+	Kind uint32
+	// In memory the GPU reads directly (VRAM on a discrete GPU) rather than host memory.
+	DeviceLocal uint8
+}
+var _ [unsafe.Sizeof(TrackedAllocation{}) - uintptr(C.sizeof_SturdyTrackedAllocation)]byte
+var _ [uintptr(C.sizeof_SturdyTrackedAllocation) - unsafe.Sizeof(TrackedAllocation{})]byte
+var _ [unsafe.Offsetof(TrackedAllocation{}.Id) - unsafe.Offsetof(C.SturdyTrackedAllocation{}.id)]byte
+var _ [unsafe.Offsetof(C.SturdyTrackedAllocation{}.id) - unsafe.Offsetof(TrackedAllocation{}.Id)]byte
+var _ [unsafe.Offsetof(TrackedAllocation{}.SizeBytes) - unsafe.Offsetof(C.SturdyTrackedAllocation{}.size_bytes)]byte
+var _ [unsafe.Offsetof(C.SturdyTrackedAllocation{}.size_bytes) - unsafe.Offsetof(TrackedAllocation{}.SizeBytes)]byte
+var _ [unsafe.Offsetof(TrackedAllocation{}.Kind) - unsafe.Offsetof(C.SturdyTrackedAllocation{}.kind)]byte
+var _ [unsafe.Offsetof(C.SturdyTrackedAllocation{}.kind) - unsafe.Offsetof(TrackedAllocation{}.Kind)]byte
+var _ [unsafe.Offsetof(TrackedAllocation{}.DeviceLocal) - unsafe.Offsetof(C.SturdyTrackedAllocation{}.device_local)]byte
+var _ [unsafe.Offsetof(C.SturdyTrackedAllocation{}.device_local) - unsafe.Offsetof(TrackedAllocation{}.DeviceLocal)]byte
 
 // A notification-area / menu-bar icon. Owned: lives until `sturdy_tray_destroy`.
 type Tray struct {
@@ -13498,6 +14128,57 @@ var _ [unsafe.Offsetof(WatchOptions{}.PollIntervalMs) - unsafe.Offsetof(C.Sturdy
 var _ [unsafe.Offsetof(C.SturdyWatchOptions{}.poll_interval_ms) - unsafe.Offsetof(WatchOptions{}.PollIntervalMs)]byte
 var _ [unsafe.Offsetof(WatchOptions{}.MaxPendingEvents) - unsafe.Offsetof(C.SturdyWatchOptions{}.max_pending_events)]byte
 var _ [unsafe.Offsetof(C.SturdyWatchOptions{}.max_pending_events) - unsafe.Offsetof(WatchOptions{}.MaxPendingEvents)]byte
+
+// A watchdog: a thread that notices when the code that should be calling `sturdy_watchdog_beat` stops doing so.
+type Watchdog struct {
+	Id uint64
+}
+var _ [unsafe.Sizeof(Watchdog{}) - uintptr(C.sizeof_SturdyWatchdog)]byte
+var _ [uintptr(C.sizeof_SturdyWatchdog) - unsafe.Sizeof(Watchdog{})]byte
+var _ [unsafe.Offsetof(Watchdog{}.Id) - unsafe.Offsetof(C.SturdyWatchdog{}.id)]byte
+var _ [unsafe.Offsetof(C.SturdyWatchdog{}.id) - unsafe.Offsetof(Watchdog{}.Id)]byte
+
+type WatchdogSettings struct {
+	StructSize uint32
+	// Silence longer than this is a stall. Default 10.
+	StallSeconds float64
+	// How often the watchdog checks. Default 0.25.
+	PollSeconds float64
+	// Zero disables; otherwise the process is aborted (after `on_stall`) once silence reaches this long.
+	AbortAfterSeconds float64
+	// Names the watchdog in its log lines; may be null.
+	Name *byte
+	// Log stalls and recoveries. Default true.
+	Log uint8
+	// Any may be null.
+	OnStall unsafe.Pointer
+	OnRecover unsafe.Pointer
+	// Called just before the process aborts for `abort_after_seconds`.
+	OnAbort unsafe.Pointer
+	UserData unsafe.Pointer
+}
+var _ [unsafe.Sizeof(WatchdogSettings{}) - uintptr(C.sizeof_SturdyWatchdogSettings)]byte
+var _ [uintptr(C.sizeof_SturdyWatchdogSettings) - unsafe.Sizeof(WatchdogSettings{})]byte
+var _ [unsafe.Offsetof(WatchdogSettings{}.StructSize) - unsafe.Offsetof(C.SturdyWatchdogSettings{}.struct_size)]byte
+var _ [unsafe.Offsetof(C.SturdyWatchdogSettings{}.struct_size) - unsafe.Offsetof(WatchdogSettings{}.StructSize)]byte
+var _ [unsafe.Offsetof(WatchdogSettings{}.StallSeconds) - unsafe.Offsetof(C.SturdyWatchdogSettings{}.stall_seconds)]byte
+var _ [unsafe.Offsetof(C.SturdyWatchdogSettings{}.stall_seconds) - unsafe.Offsetof(WatchdogSettings{}.StallSeconds)]byte
+var _ [unsafe.Offsetof(WatchdogSettings{}.PollSeconds) - unsafe.Offsetof(C.SturdyWatchdogSettings{}.poll_seconds)]byte
+var _ [unsafe.Offsetof(C.SturdyWatchdogSettings{}.poll_seconds) - unsafe.Offsetof(WatchdogSettings{}.PollSeconds)]byte
+var _ [unsafe.Offsetof(WatchdogSettings{}.AbortAfterSeconds) - unsafe.Offsetof(C.SturdyWatchdogSettings{}.abort_after_seconds)]byte
+var _ [unsafe.Offsetof(C.SturdyWatchdogSettings{}.abort_after_seconds) - unsafe.Offsetof(WatchdogSettings{}.AbortAfterSeconds)]byte
+var _ [unsafe.Offsetof(WatchdogSettings{}.Name) - unsafe.Offsetof(C.SturdyWatchdogSettings{}.name)]byte
+var _ [unsafe.Offsetof(C.SturdyWatchdogSettings{}.name) - unsafe.Offsetof(WatchdogSettings{}.Name)]byte
+var _ [unsafe.Offsetof(WatchdogSettings{}.Log) - unsafe.Offsetof(C.SturdyWatchdogSettings{}.log)]byte
+var _ [unsafe.Offsetof(C.SturdyWatchdogSettings{}.log) - unsafe.Offsetof(WatchdogSettings{}.Log)]byte
+var _ [unsafe.Offsetof(WatchdogSettings{}.OnStall) - unsafe.Offsetof(C.SturdyWatchdogSettings{}.on_stall)]byte
+var _ [unsafe.Offsetof(C.SturdyWatchdogSettings{}.on_stall) - unsafe.Offsetof(WatchdogSettings{}.OnStall)]byte
+var _ [unsafe.Offsetof(WatchdogSettings{}.OnRecover) - unsafe.Offsetof(C.SturdyWatchdogSettings{}.on_recover)]byte
+var _ [unsafe.Offsetof(C.SturdyWatchdogSettings{}.on_recover) - unsafe.Offsetof(WatchdogSettings{}.OnRecover)]byte
+var _ [unsafe.Offsetof(WatchdogSettings{}.OnAbort) - unsafe.Offsetof(C.SturdyWatchdogSettings{}.on_abort)]byte
+var _ [unsafe.Offsetof(C.SturdyWatchdogSettings{}.on_abort) - unsafe.Offsetof(WatchdogSettings{}.OnAbort)]byte
+var _ [unsafe.Offsetof(WatchdogSettings{}.UserData) - unsafe.Offsetof(C.SturdyWatchdogSettings{}.user_data)]byte
+var _ [unsafe.Offsetof(C.SturdyWatchdogSettings{}.user_data) - unsafe.Offsetof(WatchdogSettings{}.UserData)]byte
 
 // The engine's raw WebGPU objects.
 //
@@ -15635,6 +16316,27 @@ func BytesSinkSet(sink *BytesSink, data *uint8, size uint64) Result {
 	return Result(C.sturdy_bytes_sink_set((*C.SturdyBytesSink)(unsafe.Pointer(sink)), (*C.uint8_t)(unsafe.Pointer(data)), C.size_t(size)))
 }
 
+// The root set by `sturdy_cache_set_root`; `STURDY_ERROR_NOT_AVAILABLE` when none is set (each cache then uses its own default).
+//
+// C function: sturdy_cache_root
+func CacheRoot(buffer *byte, capacity uint64, out_length *uint64) Result {
+	return Result(C.sturdy_cache_root((*C.char)(unsafe.Pointer(buffer)), C.size_t(capacity), (*C.size_t)(unsafe.Pointer(out_length))))
+}
+
+// Where the engine keeps its caches (compiled shaders, pipelines, reflection, baked textures). Setting it moves every cache under `root`.
+//
+// C function: sturdy_cache_set_root
+func CacheSetRoot(root *byte) Result {
+	return Result(C.sturdy_cache_set_root((*C.char)(unsafe.Pointer(root))))
+}
+
+// The directory a named cache lives in: ` <root >/ <name >` when a root is set, else `legacy_default` (may be null for an empty path).
+//
+// C function: sturdy_cache_subdirectory
+func CacheSubdirectory(name *byte, legacy_default *byte, buffer *byte, capacity uint64, out_length *uint64) Result {
+	return Result(C.sturdy_cache_subdirectory((*C.char)(unsafe.Pointer(name)), (*C.char)(unsafe.Pointer(legacy_default)), (*C.char)(unsafe.Pointer(buffer)), C.size_t(capacity), (*C.size_t)(unsafe.Pointer(out_length))))
+}
+
 // Fills `settings` with `struct_size` and engine defaults (disabled — the body-camera look is opt-in).
 //
 // C function: sturdy_camera_emulation_settings_init
@@ -15777,6 +16479,64 @@ func CookieJarHeaderFor(jar AsyncObject, host *byte, path *byte, https uint8, bu
 // C function: sturdy_cookie_jar_store_from_response
 func CookieJarStoreFromResponse(jar AsyncObject, host *byte, path *byte, https uint8, response_headers *KeyValue, header_count uint32) Result {
 	return Result(C.sturdy_cookie_jar_store_from_response(*(*C.SturdyAsyncObject)(unsafe.Pointer(&jar)), (*C.char)(unsafe.Pointer(host)), (*C.char)(unsafe.Pointer(path)), C.uint8_t(https), (*C.SturdyKeyValue)(unsafe.Pointer(response_headers)), C.uint32_t(header_count)))
+}
+
+//
+// C function: sturdy_cpu_core
+func CpuCore_(logical_index uint32, out_core *CpuCore) Result {
+	return Result(C.sturdy_cpu_core(C.uint32_t(logical_index), (*C.SturdyCpuCore)(unsafe.Pointer(out_core))))
+}
+
+//
+// C function: sturdy_cpu_core_count
+func CpuCoreCount(out_count *uint32) Result {
+	return Result(C.sturdy_cpu_core_count((*C.uint32_t)(unsafe.Pointer(out_count))))
+}
+
+// Whether a logical core has an extension.
+//
+// C function: sturdy_cpu_core_has_extension
+func CpuCoreHasExtension(logical_index uint32, extension uint32, out_has *uint8) Result {
+	return Result(C.sturdy_cpu_core_has_extension(C.uint32_t(logical_index), C.uint32_t(extension), (*C.uint8_t)(unsafe.Pointer(out_has))))
+}
+
+// The core the calling thread is on right now (it may move); `type` and `x2apic_id` are what the CPU reports.
+//
+// C function: sturdy_cpu_current_core
+func CpuCurrentCore(out_type *CpuCoreType, out_x2apic_id *uint32) Result {
+	return Result(C.sturdy_cpu_current_core((*C.SturdyCpuCoreType)(unsafe.Pointer(out_type)), (*C.uint32_t)(unsafe.Pointer(out_x2apic_id))))
+}
+
+// The names of every ISA extension the engine knows (x86, Arm and RISC-V), by index below `sturdy_cpu_extension_count`.
+//
+// C function: sturdy_cpu_extension_count
+func CpuExtensionCount(out_count *uint32) Result {
+	return Result(C.sturdy_cpu_extension_count((*C.uint32_t)(unsafe.Pointer(out_count))))
+}
+
+//
+// C function: sturdy_cpu_extension_name
+func CpuExtensionName(extension uint32, buffer *byte, capacity uint64, out_length *uint64) Result {
+	return Result(C.sturdy_cpu_extension_name(C.uint32_t(extension), (*C.char)(unsafe.Pointer(buffer)), C.size_t(capacity), (*C.size_t)(unsafe.Pointer(out_length))))
+}
+
+//
+// C function: sturdy_cpu_features
+func CpuFeatures_(out_features *CpuFeatures) Result {
+	return Result(C.sturdy_cpu_features((*C.SturdyCpuFeatures)(unsafe.Pointer(out_features))))
+}
+
+// Whether the cores differ in type or in the extensions they support.
+//
+// C function: sturdy_cpu_is_hybrid
+func CpuIsHybrid(out_hybrid *uint8) Result {
+	return Result(C.sturdy_cpu_is_hybrid((*C.uint8_t)(unsafe.Pointer(out_hybrid))))
+}
+
+//
+// C function: sturdy_cpu_physical_core_count
+func CpuPhysicalCoreCount(out_count *uint32) Result {
+	return Result(C.sturdy_cpu_physical_core_count((*C.uint32_t)(unsafe.Pointer(out_count))))
 }
 
 // `head_size` 0 picks a size from the arrow's length.
@@ -20486,6 +21246,73 @@ func RagdollTotalMass(ragdoll Ragdoll, out_mass *float32) Result {
 	return Result(C.sturdy_ragdoll_total_mass(*(*C.SturdyRagdoll)(unsafe.Pointer(&ragdoll)), (*C.float)(unsafe.Pointer(out_mass))))
 }
 
+// The calling thread's own stack, including its current depth, whether or not it is registered. `name` receives its registered name (string-output convention; null buffer to query the length), and may be null.
+//
+// C function: sturdy_ram_current_stack
+func RamCurrentStack(out_stack *RamStack, name *byte, capacity uint64, out_name_length *uint64) Result {
+	return Result(C.sturdy_ram_current_stack((*C.SturdyRamStack)(unsafe.Pointer(out_stack)), (*C.char)(unsafe.Pointer(name)), C.size_t(capacity), (*C.size_t)(unsafe.Pointer(out_name_length))))
+}
+
+// Claims a share of the heap: every snapshot calls `measure(user_data)` and lists the result under `name`. `measure` runs on whichever thread takes the snapshot and must not register or unregister accounts. `sturdy_ram_unregister_account` waits for a measurement in flight, so `user_data` is safe to free after it returns.
+//
+// C function: sturdy_ram_register_account
+func RamRegisterAccount(name *byte, measure unsafe.Pointer, user_data unsafe.Pointer, out_account *RamAccount) Result {
+	return Result(C.sturdy_ram_register_account((*C.char)(unsafe.Pointer(name)), (C.SturdyRamMeasureCallback)(measure), user_data, (*C.SturdyRamAccount)(unsafe.Pointer(out_account))))
+}
+
+// A multi-line text report of a fresh snapshot, one line per stack and account (string-output convention).
+//
+// C function: sturdy_ram_report
+func RamReport(buffer *byte, capacity uint64, out_length *uint64) Result {
+	return Result(C.sturdy_ram_report((*C.char)(unsafe.Pointer(buffer)), C.size_t(capacity), (*C.size_t)(unsafe.Pointer(out_length))))
+}
+
+// Takes a snapshot of the process's RAM. Release it with `sturdy_ram_snapshot_release`.
+//
+// C function: sturdy_ram_snapshot
+func RamSnapshot_(out_snapshot *RamSnapshot) Result {
+	return Result(C.sturdy_ram_snapshot((*C.SturdyRamSnapshot)(unsafe.Pointer(out_snapshot))))
+}
+
+// The account at `index` (below `account_count`): its name and the bytes it reported.
+//
+// C function: sturdy_ram_snapshot_account
+func RamSnapshotAccount(snapshot RamSnapshot, index uint32, out_bytes *uint64, name *byte, capacity uint64, out_name_length *uint64) Result {
+	return Result(C.sturdy_ram_snapshot_account(*(*C.SturdyRamSnapshot)(unsafe.Pointer(&snapshot)), C.uint32_t(index), (*C.uint64_t)(unsafe.Pointer(out_bytes)), (*C.char)(unsafe.Pointer(name)), C.size_t(capacity), (*C.size_t)(unsafe.Pointer(out_name_length))))
+}
+
+//
+// C function: sturdy_ram_snapshot_release
+func RamSnapshotRelease(snapshot RamSnapshot) Result {
+	return Result(C.sturdy_ram_snapshot_release(*(*C.SturdyRamSnapshot)(unsafe.Pointer(&snapshot))))
+}
+
+// The stack at `index` (below `stack_count`) and its thread's name.
+//
+// C function: sturdy_ram_snapshot_stack
+func RamSnapshotStack(snapshot RamSnapshot, index uint32, out_stack *RamStack, name *byte, capacity uint64, out_name_length *uint64) Result {
+	return Result(C.sturdy_ram_snapshot_stack(*(*C.SturdyRamSnapshot)(unsafe.Pointer(&snapshot)), C.uint32_t(index), (*C.SturdyRamStack)(unsafe.Pointer(out_stack)), (*C.char)(unsafe.Pointer(name)), C.size_t(capacity), (*C.size_t)(unsafe.Pointer(out_name_length))))
+}
+
+//
+// C function: sturdy_ram_snapshot_summary
+func RamSnapshotSummary(snapshot RamSnapshot, out_summary *RamSummary) Result {
+	return Result(C.sturdy_ram_snapshot_summary(*(*C.SturdyRamSnapshot)(unsafe.Pointer(&snapshot)), (*C.SturdyRamSummary)(unsafe.Pointer(out_summary))))
+}
+
+// Registers the calling thread's stack under `name` so snapshots include it. Idempotent per thread (a second call renames); the entry goes away when the thread exits.
+//
+// C function: sturdy_ram_track_current_thread
+func RamTrackCurrentThread(name *byte) Result {
+	return Result(C.sturdy_ram_track_current_thread((*C.char)(unsafe.Pointer(name))))
+}
+
+//
+// C function: sturdy_ram_unregister_account
+func RamUnregisterAccount(account RamAccount) Result {
+	return Result(C.sturdy_ram_unregister_account(*(*C.SturdyRamAccount)(unsafe.Pointer(&account))))
+}
+
 // A keyed token bucket: each key may use `rate_per_second` operations per second on average, with bursts up to `burst`. Thread-safe; memory is bounded by `max_keys` (0: 10000). Object "rate_limiter".
 //
 // C function: sturdy_rate_limiter_create
@@ -20527,11 +21354,52 @@ func ReflectionAddBeforeHook(type_ ReflectionId, method ReflectionId, hook unsaf
 	return Result(C.sturdy_reflection_add_before_hook(*(*C.SturdyReflectionId)(unsafe.Pointer(&type_)), *(*C.SturdyReflectionId)(unsafe.Pointer(&method)), (C.SturdyReflectionObserverFn)(hook), user_data, (*C.SturdyReflectionSubscription)(unsafe.Pointer(out_subscription))))
 }
 
+// Adds an attribute to a type without touching the type's own metadata (a mod's overlay). For a string value pass `text`.
+//
+// C function: sturdy_reflection_add_type_attribute
+func ReflectionAddTypeAttribute(type_ ReflectionId, name *byte, value ReflectionAttribute, text *byte) Result {
+	return Result(C.sturdy_reflection_add_type_attribute(*(*C.SturdyReflectionId)(unsafe.Pointer(&type_)), (*C.char)(unsafe.Pointer(name)), *(*C.SturdyReflectionAttribute)(unsafe.Pointer(&value)), (*C.char)(unsafe.Pointer(text))))
+}
+
+//
+// C function: sturdy_reflection_clear_field_overlay
+func ReflectionClearFieldOverlay(type_ ReflectionId, field ReflectionId) Result {
+	return Result(C.sturdy_reflection_clear_field_overlay(*(*C.SturdyReflectionId)(unsafe.Pointer(&type_)), *(*C.SturdyReflectionId)(unsafe.Pointer(&field))))
+}
+
 // Removes a previously installed override, restoring the real implementation.
 //
 // C function: sturdy_reflection_clear_override
 func ReflectionClearOverride(type_ ReflectionId, method ReflectionId) Result {
 	return Result(C.sturdy_reflection_clear_override(*(*C.SturdyReflectionId)(unsafe.Pointer(&type_)), *(*C.SturdyReflectionId)(unsafe.Pointer(&method))))
+}
+
+// Drops every override on the type.
+//
+// C function: sturdy_reflection_clear_type_overlay
+func ReflectionClearTypeOverlay(type_ ReflectionId) Result {
+	return Result(C.sturdy_reflection_clear_type_overlay(*(*C.SturdyReflectionId)(unsafe.Pointer(&type_))))
+}
+
+// Builds an instance of `type` in `destination` with the constructor whose parameter types are exactly `param_types`, from `args` (one pointer per parameter). The caller owns the new object and destroys it as the type's destroy callback says.
+//
+// C function: sturdy_reflection_construct
+func ReflectionConstruct(type_ ReflectionId, destination unsafe.Pointer, param_types *ReflectionId, param_count uint32, args *unsafe.Pointer) Result {
+	return Result(C.sturdy_reflection_construct(*(*C.SturdyReflectionId)(unsafe.Pointer(&type_)), destination, (*C.SturdyReflectionId)(unsafe.Pointer(param_types)), C.uint32_t(param_count), (*unsafe.Pointer)(unsafe.Pointer(args))))
+}
+
+// How many parameterized constructors a type has (those declared with `SFT_REFLECT_CONSTRUCTOR` or `add_constructor`; the default, copy and move constructors are not among them).
+//
+// C function: sturdy_reflection_constructor_count
+func ReflectionConstructorCount(type_ ReflectionId, out_count *uint32) Result {
+	return Result(C.sturdy_reflection_constructor_count(*(*C.SturdyReflectionId)(unsafe.Pointer(&type_)), (*C.uint32_t)(unsafe.Pointer(out_count))))
+}
+
+// The parameter types of the constructor at `index`. `buffer` receives up to `capacity`; `out_count` how many there are.
+//
+// C function: sturdy_reflection_constructor_params
+func ReflectionConstructorParams(type_ ReflectionId, index uint32, buffer *ReflectionId, capacity uint32, out_count *uint32) Result {
+	return Result(C.sturdy_reflection_constructor_params(*(*C.SturdyReflectionId)(unsafe.Pointer(&type_)), C.uint32_t(index), (*C.SturdyReflectionId)(unsafe.Pointer(buffer)), C.uint32_t(capacity), (*C.uint32_t)(unsafe.Pointer(out_count))))
 }
 
 // Reads the element at `index` out of a container field.
@@ -20562,11 +21430,72 @@ func ReflectionContainerSize(type_ ReflectionId, object unsafe.Pointer, field Re
 	return Result(C.sturdy_reflection_container_size(*(*C.SturdyReflectionId)(unsafe.Pointer(&type_)), object, *(*C.SturdyReflectionId)(unsafe.Pointer(&field)), (*C.uint32_t)(unsafe.Pointer(out_count))))
 }
 
+// The inverse of `sturdy_reflection_serialize`: fills `object` from `length` bytes and reports how many were used.
+//
+// C function: sturdy_reflection_deserialize
+func ReflectionDeserialize(type_ ReflectionId, object unsafe.Pointer, bytes *uint8, length uint64, out_consumed *uint64) Result {
+	return Result(C.sturdy_reflection_deserialize(*(*C.SturdyReflectionId)(unsafe.Pointer(&type_)), object, (*C.uint8_t)(unsafe.Pointer(bytes)), C.size_t(length), (*C.size_t)(unsafe.Pointer(out_consumed))))
+}
+
+//
+// C function: sturdy_reflection_effective_field_name
+func ReflectionEffectiveFieldName(type_ ReflectionId, field ReflectionId, buffer *byte, capacity uint64, out_length *uint64) Result {
+	return Result(C.sturdy_reflection_effective_field_name(*(*C.SturdyReflectionId)(unsafe.Pointer(&type_)), *(*C.SturdyReflectionId)(unsafe.Pointer(&field)), (*C.char)(unsafe.Pointer(buffer)), C.size_t(capacity), (*C.size_t)(unsafe.Pointer(out_length))))
+}
+
+// The type's display name: the override when set, else the canonical name.
+//
+// C function: sturdy_reflection_effective_type_name
+func ReflectionEffectiveTypeName(type_ ReflectionId, buffer *byte, capacity uint64, out_length *uint64) Result {
+	return Result(C.sturdy_reflection_effective_type_name(*(*C.SturdyReflectionId)(unsafe.Pointer(&type_)), (*C.char)(unsafe.Pointer(buffer)), C.size_t(capacity), (*C.size_t)(unsafe.Pointer(out_length))))
+}
+
+// The enumerator at `index` (below `enumerator_count`): its value and its name.
+//
+// C function: sturdy_reflection_enum_enumerator
+func ReflectionEnumEnumerator(enum_type ReflectionId, index uint32, out_value *int64, name *byte, capacity uint64, out_name_length *uint64) Result {
+	return Result(C.sturdy_reflection_enum_enumerator(*(*C.SturdyReflectionId)(unsafe.Pointer(&enum_type)), C.uint32_t(index), (*C.int64_t)(unsafe.Pointer(out_value)), (*C.char)(unsafe.Pointer(name)), C.size_t(capacity), (*C.size_t)(unsafe.Pointer(out_name_length))))
+}
+
+//
+// C function: sturdy_reflection_enum_info
+func ReflectionEnumInfo_(enum_type ReflectionId, out_info *ReflectionEnumInfo) Result {
+	return Result(C.sturdy_reflection_enum_info(*(*C.SturdyReflectionId)(unsafe.Pointer(&enum_type)), (*C.SturdyReflectionEnumInfo)(unsafe.Pointer(out_info))))
+}
+
+// The enum's canonical name (string-output convention).
+//
+// C function: sturdy_reflection_enum_name
+func ReflectionEnumName(enum_type ReflectionId, buffer *byte, capacity uint64, out_length *uint64) Result {
+	return Result(C.sturdy_reflection_enum_name(*(*C.SturdyReflectionId)(unsafe.Pointer(&enum_type)), (*C.char)(unsafe.Pointer(buffer)), C.size_t(capacity), (*C.size_t)(unsafe.Pointer(out_length))))
+}
+
+// The name of the (first) enumerator with `value`. `STURDY_ERROR_NOT_AVAILABLE` when there is none.
+//
+// C function: sturdy_reflection_enum_name_of
+func ReflectionEnumNameOf(enum_type ReflectionId, value int64, name *byte, capacity uint64, out_name_length *uint64) Result {
+	return Result(C.sturdy_reflection_enum_name_of(*(*C.SturdyReflectionId)(unsafe.Pointer(&enum_type)), C.int64_t(value), (*C.char)(unsafe.Pointer(name)), C.size_t(capacity), (*C.size_t)(unsafe.Pointer(out_name_length))))
+}
+
+// The value of the enumerator called `name`. `STURDY_ERROR_NOT_AVAILABLE` when there is none.
+//
+// C function: sturdy_reflection_enum_value_of
+func ReflectionEnumValueOf(enum_type ReflectionId, name *byte, out_value *int64) Result {
+	return Result(C.sturdy_reflection_enum_value_of(*(*C.SturdyReflectionId)(unsafe.Pointer(&enum_type)), (*C.char)(unsafe.Pointer(name)), (*C.int64_t)(unsafe.Pointer(out_value))))
+}
+
 // Reads what the engine knows about a field.
 //
 // C function: sturdy_reflection_field_info
 func ReflectionFieldInfo_(type_ ReflectionId, field ReflectionId, out_info *ReflectionFieldInfo) Result {
 	return Result(C.sturdy_reflection_field_info(*(*C.SturdyReflectionId)(unsafe.Pointer(&type_)), *(*C.SturdyReflectionId)(unsafe.Pointer(&field)), (*C.SturdyReflectionFieldInfo)(unsafe.Pointer(out_info))))
+}
+
+// Looks up a reflected enum by canonical name. `STURDY_ERROR_NOT_AVAILABLE` when none is registered.
+//
+// C function: sturdy_reflection_find_enum
+func ReflectionFindEnum(name *byte, out_enum *ReflectionId) Result {
+	return Result(C.sturdy_reflection_find_enum((*C.char)(unsafe.Pointer(name)), (*C.SturdyReflectionId)(unsafe.Pointer(out_enum))))
 }
 
 // Looks up a declared hook point by name, walking `type`'s reflected base chain. See `sturdy_reflection_find_field`.
@@ -20597,11 +21526,32 @@ func ReflectionFindType(name *byte, out_type *ReflectionId) Result {
 	return Result(C.sturdy_reflection_find_type((*C.char)(unsafe.Pointer(name)), (*C.SturdyReflectionId)(unsafe.Pointer(out_type))))
 }
 
+// Lists the registered types that carry an attribute called `attribute_name` (a tag, `SFT_ATTR_*`).
+//
+// C function: sturdy_reflection_find_types_with_attribute
+func ReflectionFindTypesWithAttribute(attribute_name *byte, buffer *ReflectionId, capacity uint64, out_count *uint64) Result {
+	return Result(C.sturdy_reflection_find_types_with_attribute((*C.char)(unsafe.Pointer(attribute_name)), (*C.SturdyReflectionId)(unsafe.Pointer(buffer)), C.size_t(capacity), (*C.size_t)(unsafe.Pointer(out_count))))
+}
+
 // Fires an event, calling every subscribed listener in registration order. A no-op — cheap, no error — when nobody has subscribed.
 //
 // C function: sturdy_reflection_fire_event
 func ReflectionFireEvent(type_ ReflectionId, object unsafe.Pointer, event ReflectionId, args *unsafe.Pointer, arg_count uint32) Result {
 	return Result(C.sturdy_reflection_fire_event(*(*C.SturdyReflectionId)(unsafe.Pointer(&type_)), object, *(*C.SturdyReflectionId)(unsafe.Pointer(&event)), (*unsafe.Pointer)(unsafe.Pointer(args)), C.uint32_t(arg_count)))
+}
+
+// Measures `object` (which must point at an instance of `type`, see `sturdy_reflection_type_size`) by walking its reflected fields. A type registered through the builder has no native walker: it reports its size and `opaque_values` of 1.
+//
+// C function: sturdy_reflection_footprint
+func ReflectionFootprint_(type_ ReflectionId, object unsafe.Pointer, out_footprint *ReflectionFootprint) Result {
+	return Result(C.sturdy_reflection_footprint(*(*C.SturdyReflectionId)(unsafe.Pointer(&type_)), object, (*C.SturdyReflectionFootprint)(unsafe.Pointer(out_footprint))))
+}
+
+// The inverse of `sturdy_reflection_to_json`: fills `object` from JSON text. A field missing from the text is left as it is.
+//
+// C function: sturdy_reflection_from_json
+func ReflectionFromJson(type_ ReflectionId, object unsafe.Pointer, json *byte, length uint64) Result {
+	return Result(C.sturdy_reflection_from_json(*(*C.SturdyReflectionId)(unsafe.Pointer(&type_)), object, (*C.char)(unsafe.Pointer(json)), C.size_t(length)))
 }
 
 // Copies a field's current value out of `object` into `out_data`.
@@ -20632,11 +21582,25 @@ func ReflectionInvokeStaticMethod(type_ ReflectionId, method ReflectionId, args 
 	return Result(C.sturdy_reflection_invoke_static_method(*(*C.SturdyReflectionId)(unsafe.Pointer(&type_)), *(*C.SturdyReflectionId)(unsafe.Pointer(&method)), (*unsafe.Pointer)(unsafe.Pointer(args)), C.uint32_t(arg_count), out_return, C.uint32_t(out_return_size)))
 }
 
+// Whether a `derived` object may be used where `base` is expected (same type, or `base` is among its bases, through any depth).
+//
+// C function: sturdy_reflection_is_assignable_from
+func ReflectionIsAssignableFrom(base ReflectionId, derived ReflectionId, out_assignable *uint8) Result {
+	return Result(C.sturdy_reflection_is_assignable_from(*(*C.SturdyReflectionId)(unsafe.Pointer(&base)), *(*C.SturdyReflectionId)(unsafe.Pointer(&derived)), (*C.uint8_t)(unsafe.Pointer(out_assignable))))
+}
+
 // Reads what the engine knows about a method.
 //
 // C function: sturdy_reflection_method_info
 func ReflectionMethodInfo_(type_ ReflectionId, method ReflectionId, out_info *ReflectionMethodInfo) Result {
 	return Result(C.sturdy_reflection_method_info(*(*C.SturdyReflectionId)(unsafe.Pointer(&type_)), *(*C.SturdyReflectionId)(unsafe.Pointer(&method)), (*C.SturdyReflectionMethodInfo)(unsafe.Pointer(out_info))))
+}
+
+// Registers an enum described by a foreign caller (a Rust or Python enum a mod wants the engine's tools and serializers to know). `size`/`align` are the storage's, `enumerators` is copied. The enum is found afterwards with `sturdy_reflection_find_enum`.
+//
+// C function: sturdy_reflection_register_enum
+func ReflectionRegisterEnum(canonical_name *byte, size uint32, align uint32, enumerators *ReflectionEnumerator, enumerator_count uint32, out_enum *ReflectionId) Result {
+	return Result(C.sturdy_reflection_register_enum((*C.char)(unsafe.Pointer(canonical_name)), C.uint32_t(size), C.uint32_t(align), (*C.SturdyReflectionEnumerator)(unsafe.Pointer(enumerators)), C.uint32_t(enumerator_count), (*C.SturdyReflectionId)(unsafe.Pointer(out_enum))))
 }
 
 // Installs a full replacement for a method — `sturdy_reflection_invoke_method`/ `_invoke_static_method` call `override_fn` instead of the real implementation from this point on. Only one override may be active per method; installing a second silently replaces the first (there is no chain — a mod that wants "wrap, not replace" should call through the before/after hooks instead, or capture and call the previous override itself before installing its own).
@@ -20660,6 +21624,13 @@ func ReflectionRemoveBeforeHook(type_ ReflectionId, method ReflectionId, subscri
 	return Result(C.sturdy_reflection_remove_before_hook(*(*C.SturdyReflectionId)(unsafe.Pointer(&type_)), *(*C.SturdyReflectionId)(unsafe.Pointer(&method)), *(*C.SturdyReflectionSubscription)(unsafe.Pointer(&subscription))))
 }
 
+// Writes an object's fields in declaration order as bytes (the engine's reflected binary format). Null `buffer` queries the size.
+//
+// C function: sturdy_reflection_serialize
+func ReflectionSerialize(type_ ReflectionId, object unsafe.Pointer, buffer *uint8, capacity uint64, out_length *uint64) Result {
+	return Result(C.sturdy_reflection_serialize(*(*C.SturdyReflectionId)(unsafe.Pointer(&type_)), object, (*C.uint8_t)(unsafe.Pointer(buffer)), C.size_t(capacity), (*C.size_t)(unsafe.Pointer(out_length))))
+}
+
 // Overwrites a field's value in place on `object`. See `sturdy_reflection_get_field`.
 //
 // C function: sturdy_reflection_set_field
@@ -20667,11 +21638,25 @@ func ReflectionSetField(type_ ReflectionId, object unsafe.Pointer, field Reflect
 	return Result(C.sturdy_reflection_set_field(*(*C.SturdyReflectionId)(unsafe.Pointer(&type_)), object, *(*C.SturdyReflectionId)(unsafe.Pointer(&field)), data, C.uint32_t(size)))
 }
 
+// The same three for a field of `type`.
+//
+// C function: sturdy_reflection_set_field_name_override
+func ReflectionSetFieldNameOverride(type_ ReflectionId, field ReflectionId, name *byte) Result {
+	return Result(C.sturdy_reflection_set_field_name_override(*(*C.SturdyReflectionId)(unsafe.Pointer(&type_)), *(*C.SturdyReflectionId)(unsafe.Pointer(&field)), (*C.char)(unsafe.Pointer(name))))
+}
+
 // Overwrites a static field's value. See `sturdy_reflection_get_static_field`.
 //
 // C function: sturdy_reflection_set_static_field
 func ReflectionSetStaticField(type_ ReflectionId, field ReflectionId, data unsafe.Pointer, size uint32) Result {
 	return Result(C.sturdy_reflection_set_static_field(*(*C.SturdyReflectionId)(unsafe.Pointer(&type_)), *(*C.SturdyReflectionId)(unsafe.Pointer(&field)), data, C.uint32_t(size)))
+}
+
+// Renames a type for display; the canonical name is unchanged.
+//
+// C function: sturdy_reflection_set_type_name_override
+func ReflectionSetTypeNameOverride(type_ ReflectionId, name *byte) Result {
+	return Result(C.sturdy_reflection_set_type_name_override(*(*C.SturdyReflectionId)(unsafe.Pointer(&type_)), (*C.char)(unsafe.Pointer(name))))
 }
 
 // Fills `settings` with `struct_size` and engine defaults.
@@ -20686,6 +21671,41 @@ func ReflectionSettingsInit(settings *ReflectionSettings) Result {
 // C function: sturdy_reflection_subscribe_event
 func ReflectionSubscribeEvent(type_ ReflectionId, event ReflectionId, listener unsafe.Pointer, user_data unsafe.Pointer, out_subscription *ReflectionSubscription) Result {
 	return Result(C.sturdy_reflection_subscribe_event(*(*C.SturdyReflectionId)(unsafe.Pointer(&type_)), *(*C.SturdyReflectionId)(unsafe.Pointer(&event)), (C.SturdyReflectionObserverFn)(listener), user_data, (*C.SturdyReflectionSubscription)(unsafe.Pointer(out_subscription))))
+}
+
+// Writes an object as JSON text (string-output convention); `pretty` indents it.
+//
+// C function: sturdy_reflection_to_json
+func ReflectionToJson(type_ ReflectionId, object unsafe.Pointer, pretty uint8, buffer *byte, capacity uint64, out_length *uint64) Result {
+	return Result(C.sturdy_reflection_to_json(*(*C.SturdyReflectionId)(unsafe.Pointer(&type_)), object, C.uint8_t(pretty), (*C.char)(unsafe.Pointer(buffer)), C.size_t(capacity), (*C.size_t)(unsafe.Pointer(out_length))))
+}
+
+// The attribute at `index`: its value, its name and (for a string) its text, each by the string-output convention. Either buffer may be null.
+//
+// C function: sturdy_reflection_type_attribute
+func ReflectionTypeAttribute(type_ ReflectionId, index uint32, out_attribute *ReflectionAttribute, name *byte, name_capacity uint64, out_name_length *uint64, text *byte, text_capacity uint64, out_text_length *uint64) Result {
+	return Result(C.sturdy_reflection_type_attribute(*(*C.SturdyReflectionId)(unsafe.Pointer(&type_)), C.uint32_t(index), (*C.SturdyReflectionAttribute)(unsafe.Pointer(out_attribute)), (*C.char)(unsafe.Pointer(name)), C.size_t(name_capacity), (*C.size_t)(unsafe.Pointer(out_name_length)), (*C.char)(unsafe.Pointer(text)), C.size_t(text_capacity), (*C.size_t)(unsafe.Pointer(out_text_length))))
+}
+
+// How many attributes a type carries, overlays included (see `sturdy_reflection_add_type_attribute`).
+//
+// C function: sturdy_reflection_type_attribute_count
+func ReflectionTypeAttributeCount(type_ ReflectionId, out_count *uint32) Result {
+	return Result(C.sturdy_reflection_type_attribute_count(*(*C.SturdyReflectionId)(unsafe.Pointer(&type_)), (*C.uint32_t)(unsafe.Pointer(out_count))))
+}
+
+// Adds an attribute (a tag for tools and mods) to the type. For a string value pass `text`.
+//
+// C function: sturdy_reflection_type_builder_add_attribute
+func ReflectionTypeBuilderAddAttribute(builder ReflectionTypeBuilder, name *byte, value ReflectionAttribute, text *byte) Result {
+	return Result(C.sturdy_reflection_type_builder_add_attribute(*(*C.SturdyReflectionTypeBuilder)(unsafe.Pointer(&builder)), (*C.char)(unsafe.Pointer(name)), *(*C.SturdyReflectionAttribute)(unsafe.Pointer(&value)), (*C.char)(unsafe.Pointer(text))))
+}
+
+// Declares a constructor taking `param_types`. Constructors are told apart by their parameter types, so two with the same list are the same.
+//
+// C function: sturdy_reflection_type_builder_add_constructor
+func ReflectionTypeBuilderAddConstructor(builder ReflectionTypeBuilder, param_types *ReflectionId, param_count uint32, invoke unsafe.Pointer) Result {
+	return Result(C.sturdy_reflection_type_builder_add_constructor(*(*C.SturdyReflectionTypeBuilder)(unsafe.Pointer(&builder)), (*C.SturdyReflectionId)(unsafe.Pointer(param_types)), C.uint32_t(param_count), (C.SturdyReflectionConstructorFn)(invoke)))
 }
 
 // Declares one hook point on the type being built. See `SFT_REFLECT_EVENT`.
@@ -20709,6 +21729,20 @@ func ReflectionTypeBuilderAddMethod(builder ReflectionTypeBuilder, name *byte, r
 	return Result(C.sturdy_reflection_type_builder_add_method(*(*C.SturdyReflectionTypeBuilder)(unsafe.Pointer(&builder)), (*C.char)(unsafe.Pointer(name)), *(*C.SturdyReflectionId)(unsafe.Pointer(&return_type)), (*C.SturdyReflectionId)(unsafe.Pointer(param_types)), C.uint32_t(param_count), (C.SturdyReflectionMethodFn)(invoke)))
 }
 
+// Declares a static data member: `address` is where it lives for the life of the process, and is never owned by the type. A trivial field is copied bytewise; otherwise `copy_get`/`copy_set` are called with a null object. Read and write it with `sturdy_reflection_get_static_field` and `sturdy_reflection_set_static_field`.
+//
+// C function: sturdy_reflection_type_builder_add_static_field
+func ReflectionTypeBuilderAddStaticField(builder ReflectionTypeBuilder, name *byte, address unsafe.Pointer, size uint32, align uint32, field_type ReflectionId, is_trivial uint8, copy_get unsafe.Pointer, copy_set unsafe.Pointer) Result {
+	return Result(C.sturdy_reflection_type_builder_add_static_field(*(*C.SturdyReflectionTypeBuilder)(unsafe.Pointer(&builder)), (*C.char)(unsafe.Pointer(name)), address, C.uint32_t(size), C.uint32_t(align), *(*C.SturdyReflectionId)(unsafe.Pointer(&field_type)), C.uint8_t(is_trivial), (C.SturdyReflectionFieldGetFn)(copy_get), (C.SturdyReflectionFieldSetFn)(copy_set)))
+}
+
+// Declares a static method: `invoke` is called with a null `object`. Call it with `sturdy_reflection_invoke_static_method`.
+//
+// C function: sturdy_reflection_type_builder_add_static_method
+func ReflectionTypeBuilderAddStaticMethod(builder ReflectionTypeBuilder, name *byte, return_type ReflectionId, param_types *ReflectionId, param_count uint32, invoke unsafe.Pointer) Result {
+	return Result(C.sturdy_reflection_type_builder_add_static_method(*(*C.SturdyReflectionTypeBuilder)(unsafe.Pointer(&builder)), (*C.char)(unsafe.Pointer(name)), *(*C.SturdyReflectionId)(unsafe.Pointer(&return_type)), (*C.SturdyReflectionId)(unsafe.Pointer(param_types)), C.uint32_t(param_count), (C.SturdyReflectionMethodFn)(invoke)))
+}
+
 // Starts building a type descriptor.
 //
 // C function: sturdy_reflection_type_builder_create
@@ -20730,10 +21764,31 @@ func ReflectionTypeBuilderFinish(builder ReflectionTypeBuilder, out_type *Reflec
 	return Result(C.sturdy_reflection_type_builder_finish(*(*C.SturdyReflectionTypeBuilder)(unsafe.Pointer(&builder)), (*C.SturdyReflectionId)(unsafe.Pointer(out_type))))
 }
 
+// Sets the type's reflected base, for assignability and inherited field lookup.
+//
+// C function: sturdy_reflection_type_builder_set_base
+func ReflectionTypeBuilderSetBase(builder ReflectionTypeBuilder, base_type ReflectionId) Result {
+	return Result(C.sturdy_reflection_type_builder_set_base(*(*C.SturdyReflectionTypeBuilder)(unsafe.Pointer(&builder)), *(*C.SturdyReflectionId)(unsafe.Pointer(&base_type))))
+}
+
 //
 // C function: sturdy_reflection_type_builder_set_constructors
 func ReflectionTypeBuilderSetConstructors(builder ReflectionTypeBuilder, move_construct unsafe.Pointer, destroy unsafe.Pointer, default_construct unsafe.Pointer, copy_construct unsafe.Pointer, user_data unsafe.Pointer) Result {
 	return Result(C.sturdy_reflection_type_builder_set_constructors(*(*C.SturdyReflectionTypeBuilder)(unsafe.Pointer(&builder)), (C.SturdyReflectionMoveConstructFn)(move_construct), (C.SturdyReflectionDestroyFn)(destroy), (C.SturdyReflectionDefaultConstructFn)(default_construct), (C.SturdyReflectionCopyConstructFn)(copy_construct), user_data))
+}
+
+// Sets the schema version the type reports (default 1); a change in version is how saved data tells its layout moved.
+//
+// C function: sturdy_reflection_type_builder_set_schema_version
+func ReflectionTypeBuilderSetSchemaVersion(builder ReflectionTypeBuilder, version uint32) Result {
+	return Result(C.sturdy_reflection_type_builder_set_schema_version(*(*C.SturdyReflectionTypeBuilder)(unsafe.Pointer(&builder)), C.uint32_t(version)))
+}
+
+// How many reflected types are registered.
+//
+// C function: sturdy_reflection_type_count
+func ReflectionTypeCount(out_count *uint64) Result {
+	return Result(C.sturdy_reflection_type_count((*C.uint64_t)(unsafe.Pointer(out_count))))
 }
 
 // Reads a type's canonical name. See the string-output convention above.
@@ -20748,6 +21803,13 @@ func ReflectionTypeName(type_ ReflectionId, buffer *byte, capacity uint64, out_l
 // C function: sturdy_reflection_type_size
 func ReflectionTypeSize(type_ ReflectionId, out_size *uint32, out_align *uint32) Result {
 	return Result(C.sturdy_reflection_type_size(*(*C.SturdyReflectionId)(unsafe.Pointer(&type_)), (*C.uint32_t)(unsafe.Pointer(out_size)), (*C.uint32_t)(unsafe.Pointer(out_align))))
+}
+
+// Removes an enum registered by `sturdy_reflection_register_enum` (or any other); lookups no longer find it.
+//
+// C function: sturdy_reflection_unregister_enum
+func ReflectionUnregisterEnum(enum_type ReflectionId) Result {
+	return Result(C.sturdy_reflection_unregister_enum(*(*C.SturdyReflectionId)(unsafe.Pointer(&enum_type))))
 }
 
 // Unregisters a type, so no future `find_type`/field/method/event lookup can reach it — the mod-unload primitive. See `TypeRegistry::unregister_type`'s C++ doc comment for the full quiescence requirement: stop dispatching to this type (no calls in flight against it on any thread) *before* calling this, and only unload any shared library it came from after.
@@ -21805,6 +22867,13 @@ func RhiDeviceLimits(engine Engine, out_limits *DeviceLimits) Result {
 	return Result(C.sturdy_rhi_device_limits(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.SturdyDeviceLimits)(unsafe.Pointer(out_limits))))
 }
 
+// After a device loss: what the backend knows about why (string-output convention). Empty when the device is healthy.
+//
+// C function: sturdy_rhi_device_lost_report
+func RhiDeviceLostReport(engine Engine, buffer *byte, capacity uint64, out_length *uint64) Result {
+	return Result(C.sturdy_rhi_device_lost_report(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.char)(unsafe.Pointer(buffer)), C.size_t(capacity), (*C.size_t)(unsafe.Pointer(out_length))))
+}
+
 // Returns how many RHI extensions are enabled on the active device.
 //
 // C function: sturdy_rhi_extension_count
@@ -21849,6 +22918,24 @@ func RhiFeatureName(index uint32, buffer *byte, capacity uint64, out_length *uin
 	return Result(C.sturdy_rhi_feature_name(C.uint32_t(index), (*C.char)(unsafe.Pointer(buffer)), C.size_t(capacity), (*C.size_t)(unsafe.Pointer(out_length))))
 }
 
+//
+// C function: sturdy_rhi_feature_properties
+func RhiFeatureProperties(engine Engine, out_properties *FeatureProperties) Result {
+	return Result(C.sturdy_rhi_feature_properties(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.SturdyFeatureProperties)(unsafe.Pointer(out_properties))))
+}
+
+//
+// C function: sturdy_rhi_feature_status
+func RhiFeatureStatus(engine Engine, index uint32, out_status *FeatureStatus) Result {
+	return Result(C.sturdy_rhi_feature_status(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(index), (*C.SturdyFeatureStatus)(unsafe.Pointer(out_status))))
+}
+
+//
+// C function: sturdy_rhi_format_capabilities
+func RhiFormatCapabilities(engine Engine, format Format, out_capabilities *FormatCapabilities) Result {
+	return Result(C.sturdy_rhi_format_capabilities(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.SturdyFormat(format), (*C.SturdyFormatCapabilities)(unsafe.Pointer(out_capabilities))))
+}
+
 // Reads back `count` results starting at `first`, into `dst` (which must be at least `count * stride` bytes). Blocks the host if `STURDY_QUERY_RESULT_FLAGS_WAIT` is set; otherwise a query whose result is not yet available reads as undefined unless `STURDY_QUERY_RESULT_FLAGS_PARTIAL` is also set.
 //
 // C function: sturdy_rhi_get_query_set_results
@@ -21856,11 +22943,59 @@ func RhiGetQuerySetResults(engine Engine, query_set QuerySet, first uint32, coun
 	return Result(C.sturdy_rhi_get_query_set_results(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), *(*C.SturdyQuerySet)(unsafe.Pointer(&query_set)), C.uint32_t(first), C.uint32_t(count), dst, C.size_t(dst_size), C.uint64_t(stride), C.uint32_t(flags)))
 }
 
+// How the active device lets the CPU reach its fast memory (Resizable BAR and friends).
+//
+// C function: sturdy_rhi_host_visible_device_memory
+func RhiHostVisibleDeviceMemory(engine Engine, out_memory *HostVisibleDeviceMemory) Result {
+	return Result(C.sturdy_rhi_host_visible_device_memory(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.SturdyHostVisibleDeviceMemory)(unsafe.Pointer(out_memory))))
+}
+
 // Maps `buffer` for host access. Only valid for a buffer created with a host-visible `SturdyMemoryLocation`.
 //
 // C function: sturdy_rhi_map_buffer
 func RhiMapBuffer(engine Engine, buffer Buffer, out_ptr *unsafe.Pointer, out_size *uint64) Result {
 	return Result(C.sturdy_rhi_map_buffer(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), *(*C.SturdyBuffer)(unsafe.Pointer(&buffer)), (*unsafe.Pointer)(unsafe.Pointer(out_ptr)), (*C.size_t)(unsafe.Pointer(out_size))))
+}
+
+// The label the creator gave the allocation with `id` (empty when it gave none). `STURDY_ERROR_NOT_AVAILABLE` when it is no longer live.
+//
+// C function: sturdy_rhi_memory_allocation_label
+func RhiMemoryAllocationLabel(engine Engine, id uint64, buffer *byte, capacity uint64, out_length *uint64) Result {
+	return Result(C.sturdy_rhi_memory_allocation_label(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint64_t(id), (*C.char)(unsafe.Pointer(buffer)), C.size_t(capacity), (*C.size_t)(unsafe.Pointer(out_length))))
+}
+
+// The budget of the heap at `index` (below `sturdy_rhi_memory_heap_count`), taken now.
+//
+// C function: sturdy_rhi_memory_heap_budget
+func RhiMemoryHeapBudget(engine Engine, index uint32, out_budget *MemoryHeapBudget) Result {
+	return Result(C.sturdy_rhi_memory_heap_budget(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(index), (*C.SturdyMemoryHeapBudget)(unsafe.Pointer(out_budget))))
+}
+
+// The number of memory heaps the device reports, and whether budget and usage come from the operating system (`measured`) or only count what this device allocated.
+//
+// C function: sturdy_rhi_memory_heap_count
+func RhiMemoryHeapCount(engine Engine, out_count *uint32, out_measured *uint8) Result {
+	return Result(C.sturdy_rhi_memory_heap_count(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.uint32_t)(unsafe.Pointer(out_count)), (*C.uint8_t)(unsafe.Pointer(out_measured))))
+}
+
+// The live allocations. `buffer` receives up to `capacity` of them; `out_count` how many are live (it may exceed `capacity`).
+//
+// C function: sturdy_rhi_memory_report_allocations
+func RhiMemoryReportAllocations(engine Engine, buffer *TrackedAllocation, capacity uint64, out_count *uint64) Result {
+	return Result(C.sturdy_rhi_memory_report_allocations(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.SturdyTrackedAllocation)(unsafe.Pointer(buffer)), C.size_t(capacity), (*C.size_t)(unsafe.Pointer(out_count))))
+}
+
+// The totals of one kind (buffer, texture, render target, ...) and its name (string-output convention; may be null).
+//
+// C function: sturdy_rhi_memory_report_kind
+func RhiMemoryReportKind(engine Engine, kind uint32, out_totals *MemoryKindTotals, name *byte, capacity uint64, out_name_length *uint64) Result {
+	return Result(C.sturdy_rhi_memory_report_kind(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(kind), (*C.SturdyMemoryKindTotals)(unsafe.Pointer(out_totals)), (*C.char)(unsafe.Pointer(name)), C.size_t(capacity), (*C.size_t)(unsafe.Pointer(out_name_length))))
+}
+
+//
+// C function: sturdy_rhi_memory_report_summary
+func RhiMemoryReportSummary(engine Engine, out_summary *MemoryReportSummary) Result {
+	return Result(C.sturdy_rhi_memory_report_summary(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.SturdyMemoryReportSummary)(unsafe.Pointer(out_summary))))
 }
 
 //
@@ -22319,6 +23454,13 @@ func RhiWaitSemaphore(engine Engine, semaphore Semaphore, value uint64, timeout_
 // C function: sturdy_rhi_write_buffer
 func RhiWriteBuffer(engine Engine, buffer Buffer, offset uint64, data unsafe.Pointer, data_size uint64) Result {
 	return Result(C.sturdy_rhi_write_buffer(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), *(*C.SturdyBuffer)(unsafe.Pointer(&buffer)), C.uint64_t(offset), data, C.size_t(data_size)))
+}
+
+// Uploads several ranges in one call (cheaper than `sturdy_rhi_write_buffer` in a loop: the backend may batch them into one submission).
+//
+// C function: sturdy_rhi_write_buffers
+func RhiWriteBuffers(engine Engine, writes *BufferWrite, count uint64) Result {
+	return Result(C.sturdy_rhi_write_buffers(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.SturdyBufferWrite)(unsafe.Pointer(writes)), C.size_t(count)))
 }
 
 // Reads `group_count` shader group handles starting at `first_group`, into `dst` (which must be at least `group_count * sturdy_rhi_ray_tracing_properties`'s `shader_group_handle_size` bytes). Write these into a shader binding table buffer at `shader_group_base_alignment`-aligned offsets to build `SturdyShaderBindingTableRegion`s for `sturdy_rhi_command_encoder_trace_rays`.
@@ -23002,6 +24144,38 @@ func SteamInputSetActionSetLayer(controller uint64, layer uint64, active uint8) 
 // C function: sturdy_steam_input_show_binding_panel
 func SteamInputShowBindingPanel(controller uint64) Result {
 	return Result(C.sturdy_steam_input_show_binding_panel(C.uint64_t(controller)))
+}
+
+//
+// C function: sturdy_stopwatch_create
+func StopwatchCreate(out_stopwatch *Stopwatch) Result {
+	return Result(C.sturdy_stopwatch_create((*C.SturdyStopwatch)(unsafe.Pointer(out_stopwatch))))
+}
+
+//
+// C function: sturdy_stopwatch_destroy
+func StopwatchDestroy(stopwatch Stopwatch) Result {
+	return Result(C.sturdy_stopwatch_destroy(*(*C.SturdyStopwatch)(unsafe.Pointer(&stopwatch))))
+}
+
+// The elapsed time as the engine writes it in logs ("1s 234ms 56us"); string-output convention.
+//
+// C function: sturdy_stopwatch_elapsed_human
+func StopwatchElapsedHuman(stopwatch Stopwatch, buffer *byte, capacity uint64, out_length *uint64) Result {
+	return Result(C.sturdy_stopwatch_elapsed_human(*(*C.SturdyStopwatch)(unsafe.Pointer(&stopwatch)), (*C.char)(unsafe.Pointer(buffer)), C.size_t(capacity), (*C.size_t)(unsafe.Pointer(out_length))))
+}
+
+//
+// C function: sturdy_stopwatch_elapsed_seconds
+func StopwatchElapsedSeconds(stopwatch Stopwatch, out_seconds *float64) Result {
+	return Result(C.sturdy_stopwatch_elapsed_seconds(*(*C.SturdyStopwatch)(unsafe.Pointer(&stopwatch)), (*C.double)(unsafe.Pointer(out_seconds))))
+}
+
+// Starts the stopwatch over.
+//
+// C function: sturdy_stopwatch_restart
+func StopwatchRestart(stopwatch Stopwatch) Result {
+	return Result(C.sturdy_stopwatch_restart(*(*C.SturdyStopwatch)(unsafe.Pointer(&stopwatch))))
 }
 
 //
@@ -24349,6 +25523,50 @@ func WatchValueSend(sender AsyncObject, data *uint8, size uint64) Result {
 // C function: sturdy_watch_value_subscribe
 func WatchValueSubscribe(sender AsyncObject, out_receiver *AsyncObject) Result {
 	return Result(C.sturdy_watch_value_subscribe(*(*C.SturdyAsyncObject)(unsafe.Pointer(&sender)), (*C.SturdyAsyncObject)(unsafe.Pointer(out_receiver))))
+}
+
+// Reports progress. `stage` names where the loop is; it must stay valid until the next beat (a string literal is right).
+//
+// C function: sturdy_watchdog_beat
+func WatchdogBeat(watchdog Watchdog, stage *byte) Result {
+	return Result(C.sturdy_watchdog_beat(*(*C.SturdyWatchdog)(unsafe.Pointer(&watchdog)), (*C.char)(unsafe.Pointer(stage))))
+}
+
+//
+// C function: sturdy_watchdog_create
+func WatchdogCreate(settings *WatchdogSettings, out_watchdog *Watchdog) Result {
+	return Result(C.sturdy_watchdog_create((*C.SturdyWatchdogSettings)(unsafe.Pointer(settings)), (*C.SturdyWatchdog)(unsafe.Pointer(out_watchdog))))
+}
+
+//
+// C function: sturdy_watchdog_destroy
+func WatchdogDestroy(watchdog Watchdog) Result {
+	return Result(C.sturdy_watchdog_destroy(*(*C.SturdyWatchdog)(unsafe.Pointer(&watchdog))))
+}
+
+//
+// C function: sturdy_watchdog_settings_init
+func WatchdogSettingsInit(settings *WatchdogSettings) Result {
+	return Result(C.sturdy_watchdog_settings_init((*C.SturdyWatchdogSettings)(unsafe.Pointer(settings))))
+}
+
+//
+// C function: sturdy_watchdog_stalled
+func WatchdogStalled(watchdog Watchdog, out_stalled *uint8) Result {
+	return Result(C.sturdy_watchdog_stalled(*(*C.SturdyWatchdog)(unsafe.Pointer(&watchdog)), (*C.uint8_t)(unsafe.Pointer(out_stalled))))
+}
+
+//
+// C function: sturdy_watchdog_stalls
+func WatchdogStalls(watchdog Watchdog, out_stalls *uint64) Result {
+	return Result(C.sturdy_watchdog_stalls(*(*C.SturdyWatchdog)(unsafe.Pointer(&watchdog)), (*C.uint64_t)(unsafe.Pointer(out_stalls))))
+}
+
+// While suspended (a loading screen, a modal wait) silence is not a stall; resuming counts as a beat.
+//
+// C function: sturdy_watchdog_suspend
+func WatchdogSuspend(watchdog Watchdog, suspended uint8) Result {
+	return Result(C.sturdy_watchdog_suspend(*(*C.SturdyWatchdog)(unsafe.Pointer(&watchdog)), C.uint8_t(suspended)))
 }
 
 // Drops the connection without a closing handshake.

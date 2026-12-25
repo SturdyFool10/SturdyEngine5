@@ -673,7 +673,10 @@ namespace SFT::Renderer::Graph {
             else done(std::unexpected(UString{"waiting for the GPU failed"}));
         };
         if (Async::Scheduler::is_running()) (void)Async::Scheduler::spawn(std::move(job), Async::TaskWeight::Heavy);
-        else std::thread(std::move(job)).detach();
+        else std::thread([job = std::move(job)]() mutable {
+            ::SFT::Foundation::Memory::track_current_thread_stack("Graph Lowering Job");
+            job();
+        }).detach();
     }
 
 } // namespace SFT::Renderer::Graph

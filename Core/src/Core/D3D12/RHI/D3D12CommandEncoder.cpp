@@ -403,7 +403,7 @@ namespace SFT::D3D12 {
     ///
     /// @return Returns the value alternative on success; the error alternative describes why the operation failed.
     /// @note Normal failures are returned through the type-specific error/status state; invalid input/state and underlying backend or resource failures are reported there when detected.
-    rhi::RhiExpected<ComPtr<ID3D12Resource>> D3D12CommandEncoder::create_transient_upload(
+    rhi::RhiExpected<TransientUpload> D3D12CommandEncoder::create_transient_upload(
         span<const std::byte> data, const char *operation) {
         if (data.empty()) {
             return invalid_argument(std::string(operation) + ": upload data cannot be empty.");
@@ -425,7 +425,8 @@ namespace SFT::D3D12 {
         std::memcpy(mapped, data.data(), data.size());
         const D3D12_RANGE written{0, data.size()};
         upload->Unmap(0, &written);
-        return upload;
+        RHI::AllocationTracker::Lease lease = device_->track_resource(upload.Get(), RHI::AllocationKind::Staging, false, "Sturdy transient upload");
+        return TransientUpload{std::move(upload), std::move(lease)};
     }
 
 
@@ -885,7 +886,7 @@ namespace SFT::D3D12 {
         }
         for (u64 copied = 0; copied < clear_size; copied += pattern_size) {
             const u64 copy_size = std::min<u64>(pattern_size, clear_size - copied);
-            list_->CopyBufferRegion(destination->resource.Get(), offset + copied, upload->Get(), 0, copy_size);
+            list_->CopyBufferRegion(destination->resource.Get(), offset + copied, upload->resource.Get(), 0, copy_size);
         }
         record_.transient_uploads.push_back(std::move(*upload));
     }
@@ -921,7 +922,7 @@ namespace SFT::D3D12 {
             fail(upload.error().message);
             return;
         }
-        list_->CopyBufferRegion(destination->resource.Get(), offset, upload->Get(), 0, data.size());
+        list_->CopyBufferRegion(destination->resource.Get(), offset, upload->resource.Get(), 0, data.size());
         record_.transient_uploads.push_back(std::move(*upload));
     }
 

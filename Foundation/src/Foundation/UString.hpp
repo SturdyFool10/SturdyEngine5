@@ -1139,6 +1139,12 @@ namespace SFT::Foundation {
         /// @note This function does not throw exceptions.
         [[nodiscard]] usize capacity() const noexcept;
 
+        /// Bytes this string holds on the heap, as the allocator sizes the block; zero while the text fits the inline buffer. The object itself
+        /// (`sizeof(UString)`) is not included.
+        ///
+        /// @note This function does not throw exceptions.
+        [[nodiscard]] usize owned_heap_bytes() const noexcept;
+
         /// Reports whether small holds for this `UString`.
         ///
         /// @return Returns `true` when the stated condition holds; otherwise returns `false`.

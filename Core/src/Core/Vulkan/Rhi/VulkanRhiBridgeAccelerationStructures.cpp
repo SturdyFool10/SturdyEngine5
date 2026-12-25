@@ -309,7 +309,7 @@ namespace SFT::Core::Vulkan {
             .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
         };
         const VmaAllocationCreateInfo allocation_info{.usage = VMA_MEMORY_USAGE_AUTO};
-        auto backing_buffer = allocator_->create_buffer(logical_device_->vk_handle(), buffer_info, allocation_info);
+        auto backing_buffer = allocator_->create_buffer(logical_device_->vk_handle(), buffer_info, allocation_info, AllocationTag{RHI::AllocationKind::AccelerationStructure});
         if (!backing_buffer) {
             return rhi_error_from_graphics(backing_buffer.error());
         }
@@ -441,7 +441,7 @@ namespace SFT::Core::Vulkan {
             .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
         };
         const VmaAllocationCreateInfo allocation_info{.usage = VMA_MEMORY_USAGE_AUTO};
-        auto backing_buffer = allocator_->create_buffer(logical_device_->vk_handle(), buffer_info, allocation_info);
+        auto backing_buffer = allocator_->create_buffer(logical_device_->vk_handle(), buffer_info, allocation_info, AllocationTag{RHI::AllocationKind::OpacityMicromap});
         if (!backing_buffer) {
             return rhi_error_from_graphics(backing_buffer.error());
         }

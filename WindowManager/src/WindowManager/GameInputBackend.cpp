@@ -140,6 +140,7 @@ namespace SFT::WindowManager::Gamepads::GameInputBackend {
             };
 
             void run() {
+                ::SFT::Foundation::Memory::track_current_thread_stack("GameInput");
                 const bool com = SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
                 IMMDeviceEnumerator *enumerator = nullptr;
                 IMMDevice *device = nullptr;

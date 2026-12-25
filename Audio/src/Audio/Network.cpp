@@ -1165,6 +1165,7 @@ namespace SFT::Audio {
         }
 
         void run() {
+            ::SFT::Foundation::Memory::track_current_thread_stack("Audio Network");
             RealtimeOptions options;
             options.raise_priority = true;
             prepare_realtime_thread(options);

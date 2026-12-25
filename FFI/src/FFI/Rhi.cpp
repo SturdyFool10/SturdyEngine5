@@ -420,4 +420,190 @@ SturdyResult STURDY_ABI_CALL sturdy_rhi_extension_name(SturdyEngine engine,
     });
 }
 
+SturdyResult STURDY_ABI_CALL sturdy_rhi_host_visible_device_memory(SturdyEngine engine, SturdyHostVisibleDeviceMemory *out_memory) {
+    return guarded([&]() -> SturdyResult {
+        if (out_memory == nullptr) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "output pointer must not be null");
+        }
+        SFT::RHI::RhiDevice *device = nullptr;
+        const SturdyResult resolved = resolve_device(engine, &device);
+        if (resolved != STURDY_OK) {
+            return resolved;
+        }
+        const SFT::RHI::HostVisibleDeviceMemory memory = device->host_visible_device_memory();
+        out_memory->kind = static_cast<SturdyHostVisibleMemoryKind>(memory.kind);
+        out_memory->bytes = memory.bytes;
+        out_memory->usable = memory.usable() ? STURDY_TRUE : STURDY_FALSE;
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_rhi_memory_report_summary(SturdyEngine engine, SturdyMemoryReportSummary *out_summary) {
+    return guarded([&]() -> SturdyResult {
+        if (out_summary == nullptr) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "output pointer must not be null");
+        }
+        SFT::RHI::RhiDevice *device = nullptr;
+        const SturdyResult resolved = resolve_device(engine, &device);
+        if (resolved != STURDY_OK) {
+            return resolved;
+        }
+        const auto report = device->memory_report();
+        if (!report) {
+            return set_error(STURDY_ERROR_NOT_AVAILABLE, "this backend does not track its GPU allocations");
+        }
+        out_summary->live_bytes = report->live_bytes;
+        out_summary->live_count = report->live_count;
+        out_summary->peak_bytes = report->peak_bytes;
+        out_summary->allocator_bytes = report->allocator_bytes;
+        out_summary->tracked_allocator_bytes = report->tracked_allocator_bytes;
+        out_summary->swept_count = report->swept_count;
+        out_summary->untracked_bytes = report->untracked_bytes();
+        out_summary->allocator_measured = report->allocator_measured ? STURDY_TRUE : STURDY_FALSE;
+        out_summary->kind_count = static_cast<uint32_t>(SFT::RHI::kAllocationKindCount);
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_rhi_memory_report_kind(SturdyEngine engine, uint32_t kind, SturdyMemoryKindTotals *out_totals, char *name, size_t capacity,
+                                                           size_t *out_name_length) {
+    return guarded([&]() -> SturdyResult {
+        if (kind >= SFT::RHI::kAllocationKindCount) {
+            return set_error(STURDY_ERROR_OUT_OF_RANGE, "kind index is past kind_count");
+        }
+        SFT::RHI::RhiDevice *device = nullptr;
+        const SturdyResult resolved = resolve_device(engine, &device);
+        if (resolved != STURDY_OK) {
+            return resolved;
+        }
+        const auto report = device->memory_report();
+        if (!report) {
+            return set_error(STURDY_ERROR_NOT_AVAILABLE, "this backend does not track its GPU allocations");
+        }
+        if (out_totals != nullptr) {
+            const SFT::RHI::AllocationKindTotals &totals = report->by_kind[kind];
+            out_totals->live_count = totals.live_count;
+            out_totals->live_bytes = totals.live_bytes;
+            out_totals->peak_bytes = totals.peak_bytes;
+            out_totals->allocated_count = totals.allocated_count;
+            out_totals->freed_count = totals.freed_count;
+        }
+        if (name == nullptr && out_name_length == nullptr) {
+            return STURDY_OK;
+        }
+        return copy_string_out(SFT::RHI::allocation_kind_name(static_cast<SFT::RHI::AllocationKind>(kind)), name, capacity, out_name_length);
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_rhi_memory_report_allocations(SturdyEngine engine, SturdyTrackedAllocation *buffer, size_t capacity, size_t *out_count) {
+    return guarded([&]() -> SturdyResult {
+        SFT::RHI::RhiDevice *device = nullptr;
+        const SturdyResult resolved = resolve_device(engine, &device);
+        if (resolved != STURDY_OK) {
+            return resolved;
+        }
+        const auto report = device->memory_report();
+        if (!report) {
+            return set_error(STURDY_ERROR_NOT_AVAILABLE, "this backend does not track its GPU allocations");
+        }
+        if (out_count != nullptr) {
+            *out_count = report->live.size();
+        }
+        if (buffer != nullptr) {
+            for (size_t i = 0; i < report->live.size() && i < capacity; ++i) {
+                const SFT::RHI::TrackedAllocation &allocation = report->live[i];
+                buffer[i].id = allocation.id;
+                buffer[i].size_bytes = allocation.size_bytes;
+                buffer[i].kind = static_cast<uint32_t>(allocation.kind);
+                buffer[i].device_local = allocation.device_local ? STURDY_TRUE : STURDY_FALSE;
+            }
+        }
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_rhi_memory_allocation_label(SturdyEngine engine, uint64_t id, char *buffer, size_t capacity, size_t *out_length) {
+    return guarded([&]() -> SturdyResult {
+        SFT::RHI::RhiDevice *device = nullptr;
+        const SturdyResult resolved = resolve_device(engine, &device);
+        if (resolved != STURDY_OK) {
+            return resolved;
+        }
+        const auto report = device->memory_report();
+        if (!report) {
+            return set_error(STURDY_ERROR_NOT_AVAILABLE, "this backend does not track its GPU allocations");
+        }
+        for (const SFT::RHI::TrackedAllocation &allocation : report->live) {
+            if (allocation.id == id) {
+                return copy_string_out(allocation.label, buffer, capacity, out_length);
+            }
+        }
+        return set_error(STURDY_ERROR_NOT_AVAILABLE, "no live allocation has that id");
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_rhi_feature_status(SturdyEngine engine, uint32_t index, SturdyFeatureStatus *out_status) {
+    return guarded([&]() -> SturdyResult {
+        if (out_status == nullptr) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "output pointer must not be null");
+        }
+        if (index >= SFT::RHI::feature_count) {
+            return set_error(STURDY_ERROR_OUT_OF_RANGE, "feature index is out of range");
+        }
+        SFT::RHI::RhiDevice *device = nullptr;
+        const SturdyResult resolved = resolve_device(engine, &device);
+        if (resolved != STURDY_OK) {
+            return resolved;
+        }
+        const SFT::RHI::FeatureNegotiationReport &report = device->feature_negotiation_report();
+        const auto feature = static_cast<SFT::RHI::Feature>(index);
+        const auto flag = [](bool value) { return value ? STURDY_TRUE : STURDY_FALSE; };
+        out_status->supported = flag(report.supported_features.has(feature));
+        out_status->requested_required = flag(report.requested_required_features.has(feature));
+        out_status->requested_optional = flag(report.requested_optional_features.has(feature));
+        out_status->enabled = flag(device->enabled_features().has(feature));
+        out_status->missing_required = flag(report.missing_required_features.has(feature));
+        out_status->unavailable_optional = flag(report.unavailable_optional_features.has(feature));
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_rhi_feature_properties(SturdyEngine engine, SturdyFeatureProperties *out_properties) {
+    return guarded([&]() -> SturdyResult {
+        if (out_properties == nullptr) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "output pointer must not be null");
+        }
+        SFT::RHI::RhiDevice *device = nullptr;
+        const SturdyResult resolved = resolve_device(engine, &device);
+        if (resolved != STURDY_OK) {
+            return resolved;
+        }
+        const SFT::RHI::FeatureProperties &properties = device->feature_properties();
+        const auto flag = [](bool value) { return value ? STURDY_TRUE : STURDY_FALSE; };
+        *out_properties = SturdyFeatureProperties{};
+        out_properties->struct_size = static_cast<uint32_t>(sizeof(SturdyFeatureProperties));
+        out_properties->mesh_max_task_work_group_invocations = properties.mesh_shader.max_task_work_group_invocations;
+        out_properties->mesh_max_mesh_work_group_invocations = properties.mesh_shader.max_mesh_work_group_invocations;
+        out_properties->mesh_max_output_vertices = properties.mesh_shader.max_mesh_output_vertices;
+        out_properties->mesh_max_output_primitives = properties.mesh_shader.max_mesh_output_primitives;
+        out_properties->mesh_max_multiview_view_count = properties.mesh_shader.max_mesh_multiview_view_count;
+        out_properties->mesh_max_payload_size = properties.mesh_shader.max_mesh_payload_size;
+        out_properties->shading_rate_min_tile_width = properties.variable_rate_shading.min_tile_width;
+        out_properties->shading_rate_min_tile_height = properties.variable_rate_shading.min_tile_height;
+        out_properties->shading_rate_max_tile_width = properties.variable_rate_shading.max_tile_width;
+        out_properties->shading_rate_max_tile_height = properties.variable_rate_shading.max_tile_height;
+        out_properties->subgroup_min_size = properties.subgroup.min_subgroup_size;
+        out_properties->subgroup_max_size = properties.subgroup.max_subgroup_size;
+        out_properties->subgroup_supported_stage_mask = properties.subgroup.supported_stage_mask;
+        out_properties->subgroup_supported_operation_mask = properties.subgroup.supported_operation_mask;
+        out_properties->descriptor_max_update_after_bind = properties.descriptor_indexing.max_update_after_bind_descriptors;
+        out_properties->descriptor_max_variable_count = properties.descriptor_indexing.max_variable_descriptor_count;
+        out_properties->sparse_standard_2d_block_shape = flag(properties.sparse_resources.residency_standard_2d_block_shape);
+        out_properties->sparse_standard_3d_block_shape = flag(properties.sparse_resources.residency_standard_3d_block_shape);
+        out_properties->sparse_aligned_mip_size = flag(properties.sparse_resources.residency_aligned_mip_size);
+        out_properties->sparse_non_resident_strict = flag(properties.sparse_resources.residency_non_resident_strict);
+        return STURDY_OK;
+    });
+}
+
 } // extern "C"

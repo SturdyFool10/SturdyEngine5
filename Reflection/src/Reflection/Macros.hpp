@@ -4,6 +4,7 @@
 #include <Reflection/ContainerTraits.hpp>
 #include <Reflection/Contract.hpp>
 #include <Reflection/EnumInfo.hpp>
+#include <Reflection/Footprint.hpp>
 #include <Reflection/InvokeException.hpp>
 #include <Reflection/StaticTypeId.hpp>
 #include <Reflection/StructuralTypeId.hpp>
@@ -916,6 +917,7 @@ namespace SFT::Reflection::Detail {
         info.destroy = [](void *object, void *) noexcept {
             static_cast<TypeT *>(object)->~TypeT();
         };
+        info.footprint = [](const void *object) { return footprint_of(*static_cast<const TypeT *>(object)); };
         if constexpr (std::is_nothrow_default_constructible_v<TypeT>) {
             info.default_construct = [](void *destination, void *) noexcept {
                 ::new (destination) TypeT();

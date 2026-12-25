@@ -92,6 +92,8 @@ namespace SFT::Core::WebGpu {
         [[nodiscard]] rhi::RhiDeviceExtension *extension_interface(rhi::ExtensionId extension) noexcept override;
         [[nodiscard]] rhi::RhiExpected<rhi::BufferHandle> create_buffer(const rhi::BufferDesc &desc) override;
         void destroy_buffer(rhi::BufferHandle handle) noexcept override;
+        [[nodiscard]] rhi::RhiExpected<rhi::MemoryReport> memory_report() const override;
+        [[nodiscard]] RHI::AllocationTracker *allocation_tracker() noexcept override { return &allocation_tracker_; }
         [[nodiscard]] rhi::RhiExpected<rhi::TextureHandle> create_texture(const rhi::TextureDesc &desc) override;
         void destroy_texture(rhi::TextureHandle handle) noexcept override;
         [[nodiscard]] rhi::RhiExpected<rhi::TextureViewHandle> create_texture_view(const rhi::TextureViewDesc &desc) override;
@@ -362,6 +364,8 @@ namespace SFT::Core::WebGpu {
             // Rings and groups replaced by growth. Still named by commands that have not finished,
             // so they are released only once `claims` drains.
             vector<WGPUBuffer> retired_rings;
+            /// Registers the current ring with the device's allocation tracker.
+            RHI::AllocationTracker::Lease ring_lease;
             vector<WGPUBindGroup> retired_groups;
             // Slices are composed here and sent to the GPU in one `wgpuQueueWriteBuffer` per submission, not one per
             // draw: a page of UI is thousands of draws, and each queue write is a Dawn staging allocation plus a copy.
@@ -420,6 +424,8 @@ namespace SFT::Core::WebGpu {
             // True for a texture that came out of a swapchain acquire: those are owned by the
             // surface and must not be released here.
             bool owned_by_surface = false;
+            /// Registers the texture with the device's allocation tracker (a surface-owned texture is the surface's, so not tracked).
+            RHI::AllocationTracker::Lease lease;
         };
 
         /// One entry per live texture view, keeping the format it was created with alongside the
@@ -456,6 +462,9 @@ namespace SFT::Core::WebGpu {
             // Companion MapRead|CopyDst buffer for a HostReadback buffer whose other usages barred
             // MapRead. Created on the first map; contents are copied into it on each map.
             WGPUBuffer readback = nullptr;
+            /// Register the buffer, and its readback companion, with the device's allocation tracker.
+            RHI::AllocationTracker::Lease lease;
+            RHI::AllocationTracker::Lease readback_lease;
         };
 
         /// One entry per live bind group layout, keeping the original RHI entries alongside the
@@ -504,6 +513,9 @@ namespace SFT::Core::WebGpu {
             bool has_pending = false;
             WGPUFuture pending_future{};
         };
+
+        /// Every GPU allocation of this device. Declared before everything that holds a lease on it, so it outlives them.
+        RHI::AllocationTracker allocation_tracker_;
 
         WGPUInstance instance_ = nullptr;
         WGPUAdapter adapter_ = nullptr;

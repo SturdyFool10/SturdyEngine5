@@ -25,6 +25,7 @@
 #include <Foundation/Cpu/CpuTopology.hpp>
 #include <Foundation/Cpu/SimdMath.hpp>
 #include <Foundation/Memory.hpp>
+#include <Foundation/RamUsage.hpp>
 #include <Foundation/Utils.hpp>
 #include <Foundation/CacheDirectory.hpp>
 #include <Foundation/Stopwatch.hpp>

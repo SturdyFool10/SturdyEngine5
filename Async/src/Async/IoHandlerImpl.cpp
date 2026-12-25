@@ -99,6 +99,7 @@ namespace SFT::Async {
 
           private:
             void worker_loop() {
+                ::SFT::Foundation::Memory::track_current_thread_stack("Async IoHandler");
                 t_is_io_worker = true;
                 for (;;) {
                     std::function<void()> operation;

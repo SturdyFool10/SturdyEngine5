@@ -162,6 +162,11 @@ namespace SFT::D3D12 {
 
         wait_idle();
 
+        // A resource still alive holds a D3D12MA allocation, and an allocation must be released before the allocator that made it. The
+        // records release their tracker leases as they are destroyed after this, and `allocation_leak_check_` reports any left over.
+        buffers_.for_each([](BufferRecord &record) { record.allocation.reset(); });
+        textures_.for_each([](TextureRecord &record) { record.allocation.reset(); });
+
         if (d3d12ma_allocator_ != nullptr) {
             d3d12ma_allocator_->Release();
             d3d12ma_allocator_ = nullptr;

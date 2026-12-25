@@ -242,4 +242,13 @@ namespace SFT::Core::WebGpu {
     /// @note This function does not throw exceptions.
     [[nodiscard]] u32 format_texel_bytes(RHI::Format format) noexcept;
 
+    /// How many bytes of GPU memory a texture of `desc` takes: every mip level, layer and sample of it. Dawn does not say what it actually
+    /// allocates (padding, alignment and tiling vary by driver), so this is the size the contents need, which is what the memory report lists.
+    ///
+    /// @param desc The texture as it is created.
+    ///
+    /// @return The estimated size, or 0 for a format with no known size.
+    /// @note This function does not throw exceptions.
+    [[nodiscard]] u64 estimate_texture_bytes(const RHI::TextureDesc &desc) noexcept;
+
 } // namespace SFT::Core::WebGpu

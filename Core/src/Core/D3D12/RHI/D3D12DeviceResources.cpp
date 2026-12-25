@@ -1,5 +1,6 @@
 
 
+#include <cstdlib>
 #include <Core/D3D12/RHI/D3D12Device.hpp>
 
 #pragma region Imports
@@ -91,8 +92,14 @@ namespace SFT::D3D12 {
         D3D12_HEAP_TYPE heap_type = to_d3d12_heap_type(desc.memory);
 
 
-        const bool use_gpu_upload_heap = heap_type == D3D12_HEAP_TYPE_DEFAULT && gpu_upload_heap_supported_ &&
-                                          rhi::has_any(desc.usage, rhi::BufferUsage::TransferDst);
+        const bool rebar_enabled = host_visible_device_memory().usable();
+        // A device-local buffer the CPU writes goes straight to VRAM through the GPU upload heap (Resizable BAR). So does a host-written buffer
+        // the GPU reads every frame (constants, vertex data): in a plain upload heap it is read across the bus on each use. Neither can be an
+        // unordered-access resource, which this heap type does not allow.
+        const bool storage_writable = rhi::has_any(desc.usage, rhi::BufferUsage::Storage);
+        const bool use_gpu_upload_heap = rebar_enabled && gpu_upload_heap_supported_ && !storage_writable &&
+                                         ((heap_type == D3D12_HEAP_TYPE_DEFAULT && rhi::has_any(desc.usage, rhi::BufferUsage::TransferDst)) ||
+                                          (heap_type == D3D12_HEAP_TYPE_UPLOAD && rhi::gpu_reads_directly(desc.usage)));
         if (use_gpu_upload_heap) {
             heap_type = D3D12_HEAP_TYPE_GPU_UPLOAD;
         }
@@ -116,6 +123,7 @@ namespace SFT::D3D12 {
         // suballocation strategy is for the ordinary DEFAULT/UPLOAD/READBACK heaps this device
         // otherwise sends straight to CreateCommittedResource, one dedicated allocation per resource
         // (see the D3D12MA integration note on d3d12ma_allocator_'s own declaration).
+        D3D12MA::Allocation *placed_allocation = nullptr;
         if (d3d12ma_allocator_ != nullptr && !use_gpu_upload_heap) {
             const D3D12MA::ALLOCATION_DESC allocation_desc{
                 .Flags = D3D12MA::ALLOCATION_FLAG_NONE,
@@ -129,7 +137,7 @@ namespace SFT::D3D12 {
                     &resource_desc,
                     initial_state_for_heap(heap_type),
                     nullptr,
-                    &record.allocation,
+                    &placed_allocation,
                     IID_PPV_ARGS(&record.resource));
                 FAILED(hr)) {
                 return hresult_error(hr, "create_buffer (D3D12MA::CreateResource)");
@@ -144,8 +152,11 @@ namespace SFT::D3D12 {
                    FAILED(hr)) {
             return hresult_error(hr, "create_buffer (CreateCommittedResource)");
         }
+        record.allocation.reset(placed_allocation);
         set_debug_name(record.resource.Get(), desc.label);
         record.gpu_address = record.resource->GetGPUVirtualAddress();
+        record.lease = track_resource(record.resource.Get(), RHI::AllocationKind::Buffer,
+                                      heap_type == D3D12_HEAP_TYPE_DEFAULT || heap_type == D3D12_HEAP_TYPE_GPU_UPLOAD, desc.label);
         return buffers_.insert(std::move(record));
     }
 
@@ -161,9 +172,7 @@ namespace SFT::D3D12 {
             if (record->mapped != nullptr && record->resource != nullptr) {
                 record->resource->Unmap(0, nullptr);
             }
-            if (record->allocation != nullptr) {
-                record->allocation->Release();
-            }
+            // The record releases its D3D12MA allocation and its tracker lease as it goes out of scope.
         }
     }
 
@@ -193,7 +202,7 @@ namespace SFT::D3D12 {
         if (record == nullptr) {
             return invalid_argument("map_buffer: unknown buffer handle.");
         }
-        if (record->memory == rhi::MemoryLocation::DeviceLocal) {
+        if (record->memory == rhi::MemoryLocation::DeviceLocal && !record->gpu_upload_heap) {
             return invalid_argument("map_buffer: buffer is DeviceLocal memory, which is not host-mappable.");
         }
         if (record->mapped == nullptr) {
@@ -246,10 +255,10 @@ namespace SFT::D3D12 {
             return invalid_argument("write_buffer: the write extends past the end of the buffer.");
         }
 
+        if (record->gpu_upload_heap) {
+            return write_via_gpu_upload_heap(*record, offset, data);
+        }
         if (record->memory == rhi::MemoryLocation::DeviceLocal) {
-            if (record->gpu_upload_heap) {
-                return write_via_gpu_upload_heap(*record, offset, data);
-            }
             return upload_via_staging(record->resource.Get(), offset, data);
         }
 
@@ -303,7 +312,20 @@ namespace SFT::D3D12 {
             return hresult_error(hr, "acquire_upload_staging_buffer (Map)");
         }
         buffer.capacity = capacity;
+        buffer.lease = track_resource(buffer.resource.Get(), RHI::AllocationKind::Staging, false, "Sturdy pooled staging upload");
         return buffer;
+    }
+
+    RHI::AllocationTracker::Lease D3D12Device::track_resource(ID3D12Resource *resource, RHI::AllocationKind kind, bool device_local, const char *label) {
+        const D3D12_RESOURCE_DESC resource_desc = resource->GetDesc();
+        const D3D12_RESOURCE_ALLOCATION_INFO info = device_->GetResourceAllocationInfo(0, 1, &resource_desc);
+        return allocation_tracker_.track(kind, info.SizeInBytes, device_local, label != nullptr ? std::string(label) : std::string());
+    }
+
+    /// Every live allocation of this device. D3D12 has no single allocator whose own total could be compared (committed resources bypass
+    /// D3D12MA), so the report is not reconciled.
+    rhi::RhiExpected<rhi::MemoryReport> D3D12Device::memory_report() const {
+        return allocation_tracker_.report();
     }
 
     /// Returns a staging buffer to the pool for reuse (see `UploadStagingBuffer`'s comment for the safety
@@ -434,6 +456,7 @@ namespace SFT::D3D12 {
 
         const CD3DX12_HEAP_PROPERTIES heap_properties(D3D12_HEAP_TYPE_DEFAULT);
         TextureRecord record{};
+        D3D12MA::Allocation *placed_allocation = nullptr;
         if (d3d12ma_allocator_ != nullptr) {
             const D3D12MA::ALLOCATION_DESC allocation_desc{
                 .Flags = D3D12MA::ALLOCATION_FLAG_NONE,
@@ -447,7 +470,7 @@ namespace SFT::D3D12 {
                     &resource_desc,
                     D3D12_RESOURCE_STATE_COMMON,
                     wants_clear_value ? &clear_value : nullptr,
-                    &record.allocation,
+                    &placed_allocation,
                     IID_PPV_ARGS(&record.resource));
                 FAILED(hr)) {
                 return hresult_error(hr, "create_texture (D3D12MA::CreateResource)");
@@ -462,7 +485,9 @@ namespace SFT::D3D12 {
                    FAILED(hr)) {
             return hresult_error(hr, "create_texture (CreateCommittedResource)");
         }
+        record.allocation.reset(placed_allocation);
         set_debug_name(record.resource.Get(), desc.label);
+        record.lease = track_resource(record.resource.Get(), RHI::AllocationKind::Texture, true, desc.label);
 
         record.format = desc.format;
         record.resource_format = resource_format;
@@ -490,9 +515,9 @@ namespace SFT::D3D12 {
     /// @note This function does not throw exceptions.
     void D3D12Device::destroy_texture(rhi::TextureHandle handle) noexcept {
         ZoneScopedN("D3D12Device::destroy_texture");
-        if (auto record = textures_.extract(handle); record && record->allocation != nullptr) {
-            record->allocation->Release();
-        }
+        // The record releases its D3D12MA allocation and its tracker lease as it goes out of scope.
+        auto record = textures_.extract(handle);
+        (void)record;
     }
 
 
@@ -784,6 +809,29 @@ namespace SFT::D3D12 {
     /// @note This function does not throw exceptions.
     void D3D12Device::destroy_shader_module(rhi::ShaderModuleHandle handle) noexcept {
         shader_modules_.erase(handle);
+    }
+
+} // namespace SFT::D3D12
+
+namespace SFT::D3D12 {
+
+    /// How the CPU can reach the GPU's memory: one memory on an integrated GPU, the GPU upload heap (Resizable BAR) where the driver offers it,
+    /// otherwise staging only. `STURDY_RHI_REBAR=0` turns the use of it off. The size is not asked of DXGI here, so it is zero.
+    rhi::HostVisibleDeviceMemory D3D12Device::host_visible_device_memory() const noexcept {
+        static const bool disabled = [] {
+            const char *value = std::getenv("STURDY_RHI_REBAR");
+            return value != nullptr && value[0] == '0';
+        }();
+        if (disabled) {
+            return {};
+        }
+        if (adapter_info_.device_type == rhi::DeviceType::IntegratedGpu) {
+            return {rhi::HostVisibleDeviceMemoryKind::Unified, 0};
+        }
+        if (gpu_upload_heap_supported_) {
+            return {rhi::HostVisibleDeviceMemoryKind::ResizableBar, 0};
+        }
+        return {};
     }
 
 } // namespace SFT::D3D12

@@ -229,6 +229,7 @@ namespace SFT::Async {
             char tracy_thread_name[32];
             std::snprintf(tracy_thread_name, sizeof(tracy_thread_name), "Async Worker %u", index);
             tracy::SetThreadName(tracy_thread_name);
+            Foundation::Memory::track_current_thread_stack(tracy_thread_name);
             Pool &p = pool();
             u32 idle_spins = 0;
             u32 idle_yields = 0;

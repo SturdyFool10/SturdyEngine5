@@ -115,7 +115,7 @@ typedef uint8_t SturdyBool;
 /// changes when declarations are appended. Check it at load time with
 /// `sturdy_abi_version_major()` / `sturdy_abi_version_minor()` before calling anything else.
 #define STURDY_ABI_VERSION_MAJOR 0u
-#define STURDY_ABI_VERSION_MINOR 60u
+#define STURDY_ABI_VERSION_MINOR 62u
 
 // ---------------------------------------------------------------------------------------------
 // Results
@@ -14939,6 +14939,562 @@ STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ui_pointer_is_touch(SturdyEngine 
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ui_touch_count(SturdyEngine engine, uint32_t *out_count);
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ui_touch_get(SturdyEngine engine, uint32_t index, SturdyUiTouch *out_touch);
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ui_gesture(SturdyEngine engine, SturdyUiGesture *out_gesture);
+
+
+// ---------------------------------------------------------------------------------------------
+// RAM accounting (appended in ABI 0.61)
+// ---------------------------------------------------------------------------------------------
+//
+// The process's RAM as stack plus heap, measured from the OS and the allocators rather than estimated: every registered thread's stack (committed
+// pages, reserved address space, and the current depth for the calling thread), mimalloc and the system allocator's heap, and the OS resident set,
+// so what no one claims is visible as `other_bytes`. A subsystem (or a script) can claim a share of the heap by registering an account.
+//
+// Threads opt in: every thread the engine starts already has, and a foreign-language thread calls `sturdy_ram_track_current_thread` first thing.
+// `os_thread_count` above `stack_count` means some threads are not registered and their stacks are missing from `stack_committed_bytes`.
+
+/// One snapshot of the process's RAM, taken by `sturdy_ram_snapshot` and read through the calls below until `sturdy_ram_snapshot_release`.
+typedef struct SturdyRamSnapshot {
+    uint64_t id;
+} SturdyRamSnapshot;
+
+/// A registered RAM account (see `sturdy_ram_register_account`).
+typedef struct SturdyRamAccount {
+    uint64_t id;
+} SturdyRamAccount;
+
+/// The totals of a snapshot. Every figure is in bytes.
+typedef struct SturdyRamSummary {
+    /// Held by mimalloc (the engine's own allocations).
+    uint64_t mimalloc_bytes;
+    /// Handed out by the system allocator and not yet freed; zero when `system_heap_measured` is false.
+    uint64_t system_heap_in_use_bytes;
+    /// Taken from the OS by the system allocator, in use or not.
+    uint64_t system_heap_committed_bytes;
+    /// `mimalloc_bytes + system_heap_committed_bytes`: RAM held by heaps.
+    uint64_t heap_bytes;
+    /// Committed (RAM-backed) stack pages summed over the registered threads.
+    uint64_t stack_committed_bytes;
+    /// Address space reserved for those stacks.
+    uint64_t stack_reserved_bytes;
+    /// `heap_bytes + stack_committed_bytes`: the figure the engine accounts for.
+    uint64_t tracked_bytes;
+    /// The OS's resident set for the process.
+    uint64_t resident_bytes;
+    /// Resident memory that is neither heap nor registered stack: code and library images, mapped files, driver memory, unregistered stacks.
+    uint64_t other_bytes;
+    /// Sum of the registered accounts.
+    uint64_t accounted_bytes;
+    /// Heap no account claims.
+    uint64_t unaccounted_heap_bytes;
+    /// Threads the OS says the process has; zero when it cannot be asked.
+    uint64_t os_thread_count;
+    uint32_t stack_count;
+    uint32_t account_count;
+    /// False on a platform with no way to ask the system allocator.
+    SturdyBool system_heap_measured;
+} SturdyRamSummary;
+
+/// One thread's stack.
+typedef struct SturdyRamStack {
+    uint64_t thread_id;
+    uint64_t reserved_bytes;
+    /// Pages backed by RAM; also the high-water mark, since touched stack pages stay resident.
+    uint64_t committed_bytes;
+    /// How deep the stack is now. Valid only when `depth_valid` (the snapshotting thread's own entry).
+    uint64_t depth_bytes;
+    SturdyBool depth_valid;
+    /// False when the platform gave no bounds for the thread (the sizes are then zero).
+    SturdyBool measured;
+} SturdyRamStack;
+
+/// Called when a snapshot is taken, from any thread. Returns the bytes the account owns right now.
+typedef uint64_t (*SturdyRamMeasureCallback)(void *user_data);
+
+/// Registers the calling thread's stack under `name` so snapshots include it. Idempotent per thread (a second call renames); the entry goes away
+/// when the thread exits.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ram_track_current_thread(const char *name);
+
+/// The calling thread's own stack, including its current depth, whether or not it is registered. `name` receives its registered name (string-output
+/// convention; null buffer to query the length), and may be null.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ram_current_stack(SturdyRamStack *out_stack, char *name, size_t capacity, size_t *out_name_length);
+
+/// Takes a snapshot of the process's RAM. Release it with `sturdy_ram_snapshot_release`.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ram_snapshot(SturdyRamSnapshot *out_snapshot);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ram_snapshot_release(SturdyRamSnapshot snapshot);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ram_snapshot_summary(SturdyRamSnapshot snapshot, SturdyRamSummary *out_summary);
+/// The stack at `index` (below `stack_count`) and its thread's name.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ram_snapshot_stack(SturdyRamSnapshot snapshot, uint32_t index, SturdyRamStack *out_stack,
+                                                                  char *name, size_t capacity, size_t *out_name_length);
+/// The account at `index` (below `account_count`): its name and the bytes it reported.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ram_snapshot_account(SturdyRamSnapshot snapshot, uint32_t index, uint64_t *out_bytes,
+                                                                    char *name, size_t capacity, size_t *out_name_length);
+/// A multi-line text report of a fresh snapshot, one line per stack and account (string-output convention).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ram_report(char *buffer, size_t capacity, size_t *out_length);
+
+/// Claims a share of the heap: every snapshot calls `measure(user_data)` and lists the result under `name`. `measure` runs on whichever thread takes
+/// the snapshot and must not register or unregister accounts. `sturdy_ram_unregister_account` waits for a measurement in flight, so `user_data` is
+/// safe to free after it returns.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ram_register_account(const char *name, SturdyRamMeasureCallback measure, void *user_data,
+                                                                    SturdyRamAccount *out_account);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ram_unregister_account(SturdyRamAccount account);
+
+/// How many reflected types are registered.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_reflection_type_count(uint64_t *out_count);
+
+/// Lists the registered types that carry an attribute called `attribute_name` (a tag, `SFT_ATTR_*`).
+///
+/// @param buffer Receives up to `capacity` ids; null to only count.
+/// @param out_count Receives how many types match, which may exceed `capacity`.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_reflection_find_types_with_attribute(const char *attribute_name, SturdyReflectionId *buffer,
+                                                                                    size_t capacity, size_t *out_count);
+
+/// Whether a `derived` object may be used where `base` is expected (same type, or `base` is among its bases, through any depth).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_reflection_is_assignable_from(SturdyReflectionId base, SturdyReflectionId derived, SturdyBool *out_assignable);
+
+/// Writes an object's fields in declaration order as bytes (the engine's reflected binary format). Null `buffer` queries the size.
+///
+/// @return `STURDY_ERROR_BUFFER_TOO_SMALL` when `capacity` is short (nothing is written then), `STURDY_ERROR_NOT_AVAILABLE` for a field shape the format cannot hold.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_reflection_serialize(SturdyReflectionId type, const void *object, uint8_t *buffer, size_t capacity,
+                                                                    size_t *out_length);
+
+/// Writes an object as JSON text (string-output convention); `pretty` indents it.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_reflection_to_json(SturdyReflectionId type, const void *object, SturdyBool pretty, char *buffer,
+                                                                  size_t capacity, size_t *out_length);
+
+// ---- Enums (appended in ABI 0.62) ----
+
+/// What a reflected enum is made of.
+typedef struct SturdyReflectionEnumInfo {
+    /// Size and alignment of the enum's storage.
+    uint32_t size;
+    uint32_t align;
+    uint32_t enumerator_count;
+    /// The id of the underlying integer type.
+    SturdyReflectionId underlying_type;
+} SturdyReflectionEnumInfo;
+
+/// Looks up a reflected enum by canonical name. `STURDY_ERROR_NOT_AVAILABLE` when none is registered.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_reflection_find_enum(const char *name, SturdyReflectionId *out_enum);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_reflection_enum_info(SturdyReflectionId enum_type, SturdyReflectionEnumInfo *out_info);
+/// The enum's canonical name (string-output convention).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_reflection_enum_name(SturdyReflectionId enum_type, char *buffer, size_t capacity, size_t *out_length);
+/// The enumerator at `index` (below `enumerator_count`): its value and its name.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_reflection_enum_enumerator(SturdyReflectionId enum_type, uint32_t index, int64_t *out_value, char *name,
+                                                                          size_t capacity, size_t *out_name_length);
+/// The value of the enumerator called `name`. `STURDY_ERROR_NOT_AVAILABLE` when there is none.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_reflection_enum_value_of(SturdyReflectionId enum_type, const char *name, int64_t *out_value);
+/// The name of the (first) enumerator with `value`. `STURDY_ERROR_NOT_AVAILABLE` when there is none.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_reflection_enum_name_of(SturdyReflectionId enum_type, int64_t value, char *name, size_t capacity,
+                                                                       size_t *out_name_length);
+
+// ---- Attributes and overlays (appended in ABI 0.62) ----
+
+typedef enum SturdyReflectionAttributeKind {
+    STURDY_REFLECTION_ATTRIBUTE_BOOL = 0,
+    STURDY_REFLECTION_ATTRIBUTE_INT = 1,
+    STURDY_REFLECTION_ATTRIBUTE_FLOAT = 2,
+    STURDY_REFLECTION_ATTRIBUTE_STRING = 3
+} SturdyReflectionAttributeKind;
+
+/// An attribute's value. Only the member named by `kind` is meaningful; a string value travels beside this struct as text.
+typedef struct SturdyReflectionAttribute {
+    SturdyReflectionAttributeKind kind;
+    SturdyBool bool_value;
+    int64_t int_value;
+    double float_value;
+} SturdyReflectionAttribute;
+
+/// How many attributes a type carries, overlays included (see `sturdy_reflection_add_type_attribute`).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_reflection_type_attribute_count(SturdyReflectionId type, uint32_t *out_count);
+/// The attribute at `index`: its value, its name and (for a string) its text, each by the string-output convention. Either buffer may be null.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_reflection_type_attribute(SturdyReflectionId type, uint32_t index, SturdyReflectionAttribute *out_attribute,
+                                                                         char *name, size_t name_capacity, size_t *out_name_length, char *text,
+                                                                         size_t text_capacity, size_t *out_text_length);
+/// Adds an attribute to a type without touching the type's own metadata (a mod's overlay). For a string value pass `text`.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_reflection_add_type_attribute(SturdyReflectionId type, const char *name, SturdyReflectionAttribute value,
+                                                                             const char *text);
+/// Renames a type for display; the canonical name is unchanged.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_reflection_set_type_name_override(SturdyReflectionId type, const char *name);
+/// The type's display name: the override when set, else the canonical name.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_reflection_effective_type_name(SturdyReflectionId type, char *buffer, size_t capacity, size_t *out_length);
+/// Drops every override on the type.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_reflection_clear_type_overlay(SturdyReflectionId type);
+/// The same three for a field of `type`.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_reflection_set_field_name_override(SturdyReflectionId type, SturdyReflectionId field, const char *name);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_reflection_effective_field_name(SturdyReflectionId type, SturdyReflectionId field, char *buffer,
+                                                                               size_t capacity, size_t *out_length);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_reflection_clear_field_overlay(SturdyReflectionId type, SturdyReflectionId field);
+
+// ---- Reading objects back (appended in ABI 0.62) ----
+
+/// The inverse of `sturdy_reflection_serialize`: fills `object` from `length` bytes and reports how many were used.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_reflection_deserialize(SturdyReflectionId type, void *object, const uint8_t *bytes, size_t length,
+                                                                      size_t *out_consumed);
+/// The inverse of `sturdy_reflection_to_json`: fills `object` from JSON text. A field missing from the text is left as it is.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_reflection_from_json(SturdyReflectionId type, void *object, const char *json, size_t length);
+
+// ---------------------------------------------------------------------------------------------
+// CPU topology, timing, watchdog and cache directory (appended in ABI 0.62)
+// ---------------------------------------------------------------------------------------------
+
+typedef enum SturdyCpuCoreType {
+    STURDY_CPU_CORE_UNKNOWN = 0,
+    STURDY_CPU_CORE_EFFICIENCY = 1,
+    STURDY_CPU_CORE_PERFORMANCE = 2
+} SturdyCpuCoreType;
+
+typedef enum SturdySimdLevel {
+    STURDY_SIMD_SCALAR = 0,
+    STURDY_SIMD_AVX = 1,
+    STURDY_SIMD_AVX2 = 2,
+    STURDY_SIMD_AVX512 = 3,
+    STURDY_SIMD_NEON = 4,
+    STURDY_SIMD_RVV = 5
+} SturdySimdLevel;
+
+/// The instruction-set features of the CPU the process runs on (the flags a SIMD dispatcher would test). An x86 flag is false on ARM and the reverse.
+typedef struct SturdyCpuFeatures {
+    SturdyBool sse, sse2, sse3, ssse3, sse4_1, sse4_2, popcnt;
+    SturdyBool avx, avx2, fma3, f16c, bmi1, bmi2;
+    SturdyBool avx512f, avx512bw, avx512cd, avx512dq, avx512vl;
+    /// The CPU mixes performance and efficiency cores.
+    SturdyBool hybrid;
+    /// The OS saves the wide registers, so the instructions are usable and not only present.
+    SturdyBool os_supports_avx, os_supports_avx512;
+    SturdyBool neon, sve, rvv;
+    SturdySimdLevel best_simd_level;
+    char vendor[16];
+    char brand[64];
+} SturdyCpuFeatures;
+
+/// One logical core.
+typedef struct SturdyCpuCore {
+    uint64_t l1d_bytes, l1i_bytes, l2_bytes, l3_bytes;
+    uint32_t x2apic_id;
+    uint32_t logical_cpu;
+    /// Windows processor group; zero elsewhere.
+    uint32_t processor_group;
+    /// The physical core this logical core belongs to (SMT siblings share it).
+    uint32_t physical_core;
+    SturdyCpuCoreType type;
+    /// How many entries of the extension list (`sturdy_cpu_extension_name`) this core has.
+    uint32_t extension_count;
+    SturdyBool os_supports_avx, os_supports_avx512;
+    /// True when the extensions were read on this core, false when they were inferred from another.
+    SturdyBool per_thread_isa_detected;
+} SturdyCpuCore;
+
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_cpu_features(SturdyCpuFeatures *out_features);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_cpu_core_count(uint32_t *out_count);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_cpu_physical_core_count(uint32_t *out_count);
+/// Whether the cores differ in type or in the extensions they support.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_cpu_is_hybrid(SturdyBool *out_hybrid);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_cpu_core(uint32_t logical_index, SturdyCpuCore *out_core);
+/// The core the calling thread is on right now (it may move); `type` and `x2apic_id` are what the CPU reports.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_cpu_current_core(SturdyCpuCoreType *out_type, uint32_t *out_x2apic_id);
+/// The names of every ISA extension the engine knows (x86, Arm and RISC-V), by index below `sturdy_cpu_extension_count`.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_cpu_extension_count(uint32_t *out_count);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_cpu_extension_name(uint32_t extension, char *buffer, size_t capacity, size_t *out_length);
+/// Whether a logical core has an extension.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_cpu_core_has_extension(uint32_t logical_index, uint32_t extension, SturdyBool *out_has);
+
+/// A monotonic stopwatch started when it is created.
+typedef struct SturdyStopwatch {
+    uint64_t id;
+} SturdyStopwatch;
+
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_stopwatch_create(SturdyStopwatch *out_stopwatch);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_stopwatch_elapsed_seconds(SturdyStopwatch stopwatch, double *out_seconds);
+/// The elapsed time as the engine writes it in logs ("1s 234ms 56us"); string-output convention.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_stopwatch_elapsed_human(SturdyStopwatch stopwatch, char *buffer, size_t capacity, size_t *out_length);
+/// Starts the stopwatch over.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_stopwatch_restart(SturdyStopwatch stopwatch);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_stopwatch_destroy(SturdyStopwatch stopwatch);
+
+/// A watchdog: a thread that notices when the code that should be calling `sturdy_watchdog_beat` stops doing so.
+typedef struct SturdyWatchdog {
+    uint64_t id;
+} SturdyWatchdog;
+
+/// Called from the watchdog's own thread. `stage` is the text of the last beat (valid for the call only); `seconds` how long it has been silent; `count` how many stalls so far.
+typedef void (*SturdyWatchdogStallCallback)(const char *stage, double seconds, uint64_t count, void *user_data);
+/// Called when beats resume after a stall; `seconds` is how long the stall lasted.
+typedef void (*SturdyWatchdogRecoverCallback)(double seconds, void *user_data);
+
+typedef struct SturdyWatchdogSettings {
+    uint32_t struct_size;
+    /// Silence longer than this is a stall. Default 10.
+    double stall_seconds;
+    /// How often the watchdog checks. Default 0.25.
+    double poll_seconds;
+    /// Zero disables; otherwise the process is aborted (after `on_stall`) once silence reaches this long.
+    double abort_after_seconds;
+    /// Names the watchdog in its log lines; may be null.
+    const char *name;
+    /// Log stalls and recoveries. Default true.
+    SturdyBool log;
+    /// Any may be null.
+    SturdyWatchdogStallCallback on_stall;
+    SturdyWatchdogRecoverCallback on_recover;
+    /// Called just before the process aborts for `abort_after_seconds`.
+    SturdyWatchdogStallCallback on_abort;
+    void *user_data;
+} SturdyWatchdogSettings;
+
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_watchdog_settings_init(SturdyWatchdogSettings *settings);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_watchdog_create(const SturdyWatchdogSettings *settings, SturdyWatchdog *out_watchdog);
+/// Reports progress. `stage` names where the loop is; it must stay valid until the next beat (a string literal is right).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_watchdog_beat(SturdyWatchdog watchdog, const char *stage);
+/// While suspended (a loading screen, a modal wait) silence is not a stall; resuming counts as a beat.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_watchdog_suspend(SturdyWatchdog watchdog, SturdyBool suspended);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_watchdog_stalls(SturdyWatchdog watchdog, uint64_t *out_stalls);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_watchdog_stalled(SturdyWatchdog watchdog, SturdyBool *out_stalled);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_watchdog_destroy(SturdyWatchdog watchdog);
+
+/// Where the engine keeps its caches (compiled shaders, pipelines, reflection, baked textures). Setting it moves every cache under `root`.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_cache_set_root(const char *root);
+/// The root set by `sturdy_cache_set_root`; `STURDY_ERROR_NOT_AVAILABLE` when none is set (each cache then uses its own default).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_cache_root(char *buffer, size_t capacity, size_t *out_length);
+/// The directory a named cache lives in: `<root>/<name>` when a root is set, else `legacy_default` (may be null for an empty path).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_cache_subdirectory(const char *name, const char *legacy_default, char *buffer, size_t capacity, size_t *out_length);
+
+// ---- Device queries beside limits and features (appended in ABI 0.62) ----
+
+/// What a device can do with a texture format.
+typedef struct SturdyFormatCapabilities {
+    SturdyBool sampled;
+    /// Linear filtering when sampled.
+    SturdyBool filterable;
+    SturdyBool color_attachment;
+    /// Blending when used as a color attachment.
+    SturdyBool blendable;
+    /// Read-write storage-image access from shaders.
+    SturdyBool storage;
+    /// Sample counts it supports as a multisampled color attachment, a mask whose bits are the counts (1 | 2 | 4 ...).
+    uint32_t sample_counts;
+} SturdyFormatCapabilities;
+
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_rhi_format_capabilities(SturdyEngine engine, SturdyFormat format, SturdyFormatCapabilities *out_capabilities);
+
+/// One range of a batched buffer write.
+typedef struct SturdyBufferWrite {
+    SturdyBuffer buffer;
+    uint64_t offset;
+    const void *data;
+    size_t data_size;
+} SturdyBufferWrite;
+
+/// Uploads several ranges in one call (cheaper than `sturdy_rhi_write_buffer` in a loop: the backend may batch them into one submission).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_rhi_write_buffers(SturdyEngine engine, const SturdyBufferWrite *writes, size_t count);
+
+/// One memory heap of the device as the operating system sees this process's use of it.
+typedef struct SturdyMemoryHeapBudget {
+    /// The heap's physical capacity.
+    uint64_t size_bytes;
+    /// How much of it this process may use before the OS starts paging its allocations.
+    uint64_t budget_bytes;
+    /// How much of it this process uses now. Zero when not measured.
+    uint64_t usage_bytes;
+    /// Fast memory the GPU reads directly (VRAM on a discrete GPU).
+    SturdyBool device_local;
+} SturdyMemoryHeapBudget;
+
+/// The number of memory heaps the device reports, and whether budget and usage come from the operating system (`measured`) or only count what this device allocated.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_rhi_memory_heap_count(SturdyEngine engine, uint32_t *out_count, SturdyBool *out_measured);
+/// The budget of the heap at `index` (below `sturdy_rhi_memory_heap_count`), taken now.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_rhi_memory_heap_budget(SturdyEngine engine, uint32_t index, SturdyMemoryHeapBudget *out_budget);
+/// After a device loss: what the backend knows about why (string-output convention). Empty when the device is healthy.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_rhi_device_lost_report(SturdyEngine engine, char *buffer, size_t capacity, size_t *out_length);
+
+// ---- Resizable BAR, memory report, feature negotiation (appended in ABI 0.62) ----
+
+typedef enum SturdyHostVisibleMemoryKind {
+    /// Fast memory is behind the bus and the CPU cannot map it: uploads to device-local buffers go through staging copies.
+    STURDY_HOST_VISIBLE_MEMORY_NONE = 0,
+    /// A small CPU-mappable window (typically 256 MiB) without Resizable BAR; the engine does not place data in it.
+    STURDY_HOST_VISIBLE_MEMORY_SMALL_APERTURE = 1,
+    /// Resizable BAR (Vulkan) or the GPU upload heap (D3D12): the CPU writes the GPU's memory directly.
+    STURDY_HOST_VISIBLE_MEMORY_RESIZABLE_BAR = 2,
+    /// One memory for CPU and GPU (an integrated GPU, Apple silicon).
+    STURDY_HOST_VISIBLE_MEMORY_UNIFIED = 3
+} SturdyHostVisibleMemoryKind;
+
+typedef struct SturdyHostVisibleDeviceMemory {
+    SturdyHostVisibleMemoryKind kind;
+    /// Size of the CPU-mappable fast memory; zero when the backend cannot say.
+    uint64_t bytes;
+    /// Whether the engine uses it: device-local buffers are written directly instead of staged, and host-written buffers the GPU reads every frame
+    /// (uniforms, vertex data) live in fast memory. False for `NONE` and `SMALL_APERTURE`, and when `STURDY_RHI_REBAR=0` is set.
+    SturdyBool usable;
+} SturdyHostVisibleDeviceMemory;
+
+/// How the active device lets the CPU reach its fast memory (Resizable BAR and friends).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_rhi_host_visible_device_memory(SturdyEngine engine, SturdyHostVisibleDeviceMemory *out_memory);
+
+/// The device's tracked GPU allocations, summed. `STURDY_ERROR_NOT_AVAILABLE` on a backend that does not track.
+typedef struct SturdyMemoryReportSummary {
+    uint64_t live_bytes;
+    uint64_t live_count;
+    uint64_t peak_bytes;
+    /// Bytes the backend's own allocator reports; zero (and `allocator_measured` false) when it has no such accounting.
+    uint64_t allocator_bytes;
+    /// The part of `live_bytes` that came from the backend's allocator.
+    uint64_t tracked_allocator_bytes;
+    uint64_t swept_count;
+    /// Bytes the allocator holds that no tracked allocation accounts for: the number a leak or a bypassed allocation shows up in.
+    int64_t untracked_bytes;
+    SturdyBool allocator_measured;
+    /// How many kinds `sturdy_rhi_memory_report_kind` can be asked about.
+    uint32_t kind_count;
+} SturdyMemoryReportSummary;
+
+typedef struct SturdyMemoryKindTotals {
+    uint64_t live_count;
+    uint64_t live_bytes;
+    uint64_t peak_bytes;
+    uint64_t allocated_count;
+    uint64_t freed_count;
+} SturdyMemoryKindTotals;
+
+/// One live GPU allocation.
+typedef struct SturdyTrackedAllocation {
+    uint64_t id;
+    uint64_t size_bytes;
+    /// Index of the allocation's kind, as `sturdy_rhi_memory_report_kind` numbers them.
+    uint32_t kind;
+    /// In memory the GPU reads directly (VRAM on a discrete GPU) rather than host memory.
+    SturdyBool device_local;
+} SturdyTrackedAllocation;
+
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_rhi_memory_report_summary(SturdyEngine engine, SturdyMemoryReportSummary *out_summary);
+/// The totals of one kind (buffer, texture, render target, ...) and its name (string-output convention; may be null).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_rhi_memory_report_kind(SturdyEngine engine, uint32_t kind, SturdyMemoryKindTotals *out_totals, char *name,
+                                                                      size_t capacity, size_t *out_name_length);
+/// The live allocations. `buffer` receives up to `capacity` of them; `out_count` how many are live (it may exceed `capacity`).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_rhi_memory_report_allocations(SturdyEngine engine, SturdyTrackedAllocation *buffer, size_t capacity,
+                                                                             size_t *out_count);
+/// The label the creator gave the allocation with `id` (empty when it gave none). `STURDY_ERROR_NOT_AVAILABLE` when it is no longer live.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_rhi_memory_allocation_label(SturdyEngine engine, uint64_t id, char *buffer, size_t capacity,
+                                                                           size_t *out_length);
+
+/// What device creation did with one feature: asked for, got, or missing.
+typedef struct SturdyFeatureStatus {
+    SturdyBool supported;
+    SturdyBool requested_required;
+    SturdyBool requested_optional;
+    SturdyBool enabled;
+    /// Required but not available (device creation would have failed; seen when the report is read from a failed attempt).
+    SturdyBool missing_required;
+    /// Optional and not available: silently left off.
+    SturdyBool unavailable_optional;
+} SturdyFeatureStatus;
+
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_rhi_feature_status(SturdyEngine engine, uint32_t index, SturdyFeatureStatus *out_status);
+
+/// The numeric properties behind the features (ray tracing limits are also in `sturdy_rhi_ray_tracing_properties`). A property of a feature the device does not have is zero.
+typedef struct SturdyFeatureProperties {
+    uint32_t struct_size;
+    uint32_t mesh_max_task_work_group_invocations;
+    uint32_t mesh_max_mesh_work_group_invocations;
+    uint32_t mesh_max_output_vertices;
+    uint32_t mesh_max_output_primitives;
+    uint32_t mesh_max_multiview_view_count;
+    uint32_t mesh_max_payload_size;
+    uint32_t shading_rate_min_tile_width;
+    uint32_t shading_rate_min_tile_height;
+    uint32_t shading_rate_max_tile_width;
+    uint32_t shading_rate_max_tile_height;
+    uint32_t subgroup_min_size;
+    uint32_t subgroup_max_size;
+    /// Bit masks of the shader stages and operation classes subgroups support, as the backend reports them.
+    uint32_t subgroup_supported_stage_mask;
+    uint32_t subgroup_supported_operation_mask;
+    uint32_t descriptor_max_update_after_bind;
+    uint32_t descriptor_max_variable_count;
+    SturdyBool sparse_standard_2d_block_shape;
+    SturdyBool sparse_standard_3d_block_shape;
+    SturdyBool sparse_aligned_mip_size;
+    SturdyBool sparse_non_resident_strict;
+} SturdyFeatureProperties;
+
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_rhi_feature_properties(SturdyEngine engine, SturdyFeatureProperties *out_properties);
+
+// ---- Reflection: more of the builder, and enums from outside (appended in ABI 0.62) ----
+
+/// Sets the type's reflected base, for assignability and inherited field lookup.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_reflection_type_builder_set_base(SturdyReflectionTypeBuilder builder, SturdyReflectionId base_type);
+/// Sets the schema version the type reports (default 1); a change in version is how saved data tells its layout moved.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_reflection_type_builder_set_schema_version(SturdyReflectionTypeBuilder builder, uint32_t version);
+/// Adds an attribute (a tag for tools and mods) to the type. For a string value pass `text`.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_reflection_type_builder_add_attribute(SturdyReflectionTypeBuilder builder, const char *name,
+                                                                                    SturdyReflectionAttribute value, const char *text);
+
+typedef struct SturdyReflectionEnumerator {
+    const char *name;
+    int64_t value;
+} SturdyReflectionEnumerator;
+
+/// Registers an enum described by a foreign caller (a Rust or Python enum a mod wants the engine's tools and serializers to know).
+/// `size`/`align` are the storage's, `enumerators` is copied. The enum is found afterwards with `sturdy_reflection_find_enum`.
+///
+/// @return `STURDY_ERROR_INVALID_ARGUMENT` when the name is taken or the description is empty or malformed.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_reflection_register_enum(const char *canonical_name, uint32_t size, uint32_t align,
+                                                                        const SturdyReflectionEnumerator *enumerators, uint32_t enumerator_count,
+                                                                        SturdyReflectionId *out_enum);
+/// Removes an enum registered by `sturdy_reflection_register_enum` (or any other); lookups no longer find it.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_reflection_unregister_enum(SturdyReflectionId enum_type);
+
+// ---- Static members and constructors of a type built from outside (appended in ABI 0.62) ----
+
+/// A parameterized constructor body: builds an instance in the uninitialized storage `destination` (which is `sturdy_reflection_type_size` bytes,
+/// suitably aligned) from `args`, one already-typed pointer per parameter. `user_data` is always null (constructors have no override or hook
+/// mechanism); it exists so the callback has the shape of the other reflection callbacks.
+typedef void(STURDY_ABI_CALL *SturdyReflectionConstructorFn)(void *destination, const void *const *args, void *user_data);
+
+/// Declares a static data member: `address` is where it lives for the life of the process, and is never owned by the type. A trivial field is
+/// copied bytewise; otherwise `copy_get`/`copy_set` are called with a null object. Read and write it with `sturdy_reflection_get_static_field`
+/// and `sturdy_reflection_set_static_field`.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_reflection_type_builder_add_static_field(SturdyReflectionTypeBuilder builder, const char *name,
+                                                                                        void *address, uint32_t size, uint32_t align,
+                                                                                        SturdyReflectionId field_type, SturdyBool is_trivial,
+                                                                                        SturdyReflectionFieldGetFn copy_get,
+                                                                                        SturdyReflectionFieldSetFn copy_set);
+/// Declares a static method: `invoke` is called with a null `object`. Call it with `sturdy_reflection_invoke_static_method`.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_reflection_type_builder_add_static_method(SturdyReflectionTypeBuilder builder, const char *name,
+                                                                                         SturdyReflectionId return_type,
+                                                                                         const SturdyReflectionId *param_types, uint32_t param_count,
+                                                                                         SturdyReflectionMethodFn invoke);
+/// Declares a constructor taking `param_types`. Constructors are told apart by their parameter types, so two with the same list are the same.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_reflection_type_builder_add_constructor(SturdyReflectionTypeBuilder builder,
+                                                                                       const SturdyReflectionId *param_types, uint32_t param_count,
+                                                                                       SturdyReflectionConstructorFn invoke);
+
+/// How many parameterized constructors a type has (those declared with `SFT_REFLECT_CONSTRUCTOR` or `add_constructor`; the default, copy and move
+/// constructors are not among them).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_reflection_constructor_count(SturdyReflectionId type, uint32_t *out_count);
+/// The parameter types of the constructor at `index`. `buffer` receives up to `capacity`; `out_count` how many there are.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_reflection_constructor_params(SturdyReflectionId type, uint32_t index, SturdyReflectionId *buffer,
+                                                                             uint32_t capacity, uint32_t *out_count);
+/// Builds an instance of `type` in `destination` with the constructor whose parameter types are exactly `param_types`, from `args` (one pointer per
+/// parameter). The caller owns the new object and destroys it as the type's destroy callback says.
+///
+/// @return `STURDY_ERROR_NOT_AVAILABLE` when the type has no constructor with that signature, `STURDY_ERROR_CALLBACK_FAILED` when it threw.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_reflection_construct(SturdyReflectionId type, void *destination, const SturdyReflectionId *param_types,
+                                                                    uint32_t param_count, const void *const *args);
+
+/// How much RAM one object of a reflected type occupies.
+typedef struct SturdyReflectionFootprint {
+    /// The object itself.
+    uint64_t inline_bytes;
+    /// What it owns on the heap, as the allocator sizes blocks (vector capacity, string buffers, pointer targets, ...).
+    uint64_t heap_bytes;
+    /// Values the walk could not look into (a type neither reflected nor reporting its own heap). Non-zero means the total is a lower bound.
+    uint64_t opaque_values;
+} SturdyReflectionFootprint;
+
+/// Measures `object` (which must point at an instance of `type`, see `sturdy_reflection_type_size`) by walking its reflected fields. A type
+/// registered through the builder has no native walker: it reports its size and `opaque_values` of 1.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_reflection_footprint(SturdyReflectionId type, const void *object, SturdyReflectionFootprint *out_footprint);
 
 #ifdef __cplusplus
 } // extern "C"

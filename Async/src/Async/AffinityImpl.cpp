@@ -67,6 +67,7 @@ namespace SFT::Async {
 
 
         tracy::SetThreadName(name_.c_str());
+        Foundation::Memory::track_current_thread_stack(name_.c_str());
         while (running_.load(std::memory_order_acquire)) {
             unique_ptr<Detail::TaskBase> task;
             {

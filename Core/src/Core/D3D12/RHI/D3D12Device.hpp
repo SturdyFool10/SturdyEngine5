@@ -102,6 +102,16 @@ namespace SFT::D3D12 {
     };
 
 
+    /// Releases a D3D12MA allocation when its owner dies, so a resource still alive when the device is destroyed does not leak it.
+    struct D3D12MaAllocationRelease {
+        void operator()(D3D12MA::Allocation *allocation) const noexcept {
+            if (allocation != nullptr) {
+                allocation->Release();
+            }
+        }
+    };
+    using D3D12MaAllocationPtr = std::unique_ptr<D3D12MA::Allocation, D3D12MaAllocationRelease>;
+
     struct BufferRecord {
         ComPtr<ID3D12Resource> resource;
         D3D12_GPU_VIRTUAL_ADDRESS gpu_address = 0;
@@ -116,9 +126,11 @@ namespace SFT::D3D12 {
         bool gpu_upload_heap = false;
 
         /// Non-null when this resource was placed by D3D12MA (Sturdy::D3D12MA) rather than created as
-        /// its own dedicated CreateCommittedResource allocation; owns the suballocation and must be
-        /// Release()d (mirrors VulkanBuffer's VmaAllocation handle -- see VulkanBuffer.hpp).
-        D3D12MA::Allocation *allocation = nullptr;
+        /// its own dedicated CreateCommittedResource allocation; owns the suballocation and releases it
+        /// with the record (mirrors VulkanBuffer's VmaAllocation handle -- see VulkanBuffer.hpp).
+        D3D12MaAllocationPtr allocation;
+        /// Registers the resource with the device's allocation tracker for as long as the record lives.
+        RHI::AllocationTracker::Lease lease;
     };
 
     struct TextureRecord {
@@ -141,7 +153,9 @@ namespace SFT::D3D12 {
         /// Non-null when this resource was placed by D3D12MA rather than created as its own dedicated
         /// CreateCommittedResource allocation. Always null for `is_swapchain_image` textures, since
         /// those come from DXGI's own swapchain buffers, not this device's allocator.
-        D3D12MA::Allocation *allocation = nullptr;
+        D3D12MaAllocationPtr allocation;
+        /// Registers the resource with the device's allocation tracker (not for a swapchain image: the swapchain's).
+        RHI::AllocationTracker::Lease lease;
     };
 
     struct TextureViewRecord {
@@ -200,8 +214,15 @@ namespace SFT::D3D12 {
         D3D12_GPU_VIRTUAL_ADDRESS gpu_address = 0;
         u64 size = 0;
         rhi::AccelerationStructureType type = rhi::AccelerationStructureType::BottomLevel;
+        RHI::AllocationTracker::Lease lease;
     };
 
+
+    /// An upload buffer that lives as long as the command buffer that reads it, registered with the allocation tracker.
+    struct TransientUpload {
+        ComPtr<ID3D12Resource> resource;
+        RHI::AllocationTracker::Lease lease;
+    };
 
     struct CommandBufferRecord {
         ComPtr<ID3D12CommandAllocator> allocator;
@@ -213,7 +234,7 @@ namespace SFT::D3D12 {
         vector<ShaderVisibleDescriptorHeap> retired_heaps;
 
 
-        vector<ComPtr<ID3D12Resource>> transient_uploads;
+        vector<TransientUpload> transient_uploads;
 
 
         vector<DescriptorRange> transient_resource_descriptors;
@@ -292,6 +313,7 @@ namespace SFT::D3D12 {
         // `D3D12CommandEncoder::finish`), at their own byte offset (slot * 8). Reading such a slot needs no GPU round trip, only a Map once
         // the caller knows the work finished. Slots not flagged here go through the synchronous resolve in `get_query_set_results`.
         std::unique_ptr<std::atomic<u8>[]> resolved_slots;
+        RHI::AllocationTracker::Lease lease;
     };
 
     struct SurfaceRecord {
@@ -441,6 +463,9 @@ namespace SFT::D3D12 {
         ///
         /// @return Returns the value alternative on success; the error alternative describes why the operation failed.
         /// @note Normal failures are returned through the type-specific error/status state; invalid input/state and underlying backend or resource failures are reported there when detected.
+        [[nodiscard]] rhi::RhiExpected<rhi::MemoryReport> memory_report() const override;
+        [[nodiscard]] rhi::HostVisibleDeviceMemory host_visible_device_memory() const noexcept override;
+        [[nodiscard]] RHI::AllocationTracker *allocation_tracker() noexcept override { return &allocation_tracker_; }
         [[nodiscard]] rhi::RhiExpected<rhi::BufferHandle> create_buffer(const rhi::BufferDesc &desc) override;
         /// Destroys the buffer identified by the supplied parameters.
         ///
@@ -951,6 +976,7 @@ namespace SFT::D3D12 {
             ComPtr<ID3D12Resource> resource;
             void *mapped = nullptr;
             u64 capacity = 0;
+            RHI::AllocationTracker::Lease lease;
         };
         /// Checks out a staging buffer of at least `size` bytes: a free one from the pool if one is large
         /// enough, else a freshly created one (capacity rounded up so nearby-sized requests can reuse it).
@@ -960,6 +986,11 @@ namespace SFT::D3D12 {
         /// released instead of pooled.
         void release_upload_staging_buffer(UploadStagingBuffer &&buffer) noexcept;
         static constexpr usize kMaxPooledUploadStagingBuffers = 16;
+        /// Every GPU allocation of this device. Declared before everything that holds a lease on it (the staging pool, the resource pools), so it outlives them.
+        RHI::AllocationTracker allocation_tracker_;
+        /// Reports whatever is still registered once those members are gone (members are destroyed in reverse order, so this runs after them).
+        RHI::LeakCheck allocation_leak_check_{allocation_tracker_, "D3D12"};
+
         Async::Mutex<vector<UploadStagingBuffer>> upload_staging_pool_;
 
 
@@ -1134,6 +1165,9 @@ namespace SFT::D3D12 {
         /// initialize(), released in the destructor. Null (and every allocation falls back to
         /// CreateCommittedResource) if construction failed, so this is always null-checked before use.
         D3D12MA::Allocator *d3d12ma_allocator_ = nullptr;
+
+        /// The size of `resource` as the driver placed it, registered with the allocation tracker.
+        [[nodiscard]] RHI::AllocationTracker::Lease track_resource(ID3D12Resource *resource, RHI::AllocationKind kind, bool device_local, const char *label);
 
 
         D3D12ResourcePool<rhi::BufferHandle, BufferRecord> buffers_;

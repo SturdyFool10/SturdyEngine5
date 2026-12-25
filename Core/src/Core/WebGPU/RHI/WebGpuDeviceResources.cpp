@@ -71,6 +71,8 @@ namespace SFT::Core::WebGpu {
             .buffer = buffer,
             .size = buffer_desc.size,
             .memory = desc.memory,
+            .lease = allocation_tracker_.track(RHI::AllocationKind::Buffer, buffer_desc.size, desc.memory == rhi::MemoryLocation::DeviceLocal,
+                                               desc.label != nullptr ? std::string(desc.label) : std::string()),
         });
     }
 
@@ -92,6 +94,11 @@ namespace SFT::Core::WebGpu {
                 wgpuBufferRelease(entry.buffer);
             }
         });
+    }
+
+    /// Every live allocation of this device. Dawn has no allocator statistics to compare against, so the report is not reconciled.
+    rhi::RhiExpected<rhi::MemoryReport> WebGpuDevice::memory_report() const {
+        return allocation_tracker_.report();
     }
 
     /// Resolves a buffer handle to the Dawn buffer behind it.
@@ -195,6 +202,7 @@ namespace SFT::Core::WebGpu {
                     return std::unexpected(
                         webgpu_error("map_buffer", "could not create the readback companion buffer"));
                 }
+                entry->readback_lease = allocation_tracker_.track(RHI::AllocationKind::Staging, entry->size, false, "readback companion");
             }
 
             WGPUCommandEncoderDescriptor encoder_desc{};
@@ -322,6 +330,8 @@ namespace SFT::Core::WebGpu {
             .extent = desc.extent,
             .mip_levels = texture_desc.mipLevelCount,
             .owned_by_surface = false,
+            .lease = allocation_tracker_.track(RHI::AllocationKind::Texture, estimate_texture_bytes(desc), true,
+                                               desc.label != nullptr ? std::string(desc.label) : std::string()),
         });
     }
 

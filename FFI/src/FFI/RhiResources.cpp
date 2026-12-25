@@ -258,6 +258,113 @@ SturdyResult STURDY_ABI_CALL sturdy_rhi_write_buffer(SturdyEngine engine, Sturdy
     });
 }
 
+SturdyResult STURDY_ABI_CALL sturdy_rhi_format_capabilities(SturdyEngine engine, SturdyFormat format, SturdyFormatCapabilities *out_capabilities) {
+    return guarded([&]() -> SturdyResult {
+        if (out_capabilities == nullptr) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "output pointer must not be null");
+        }
+        RHI::RhiDevice *device = nullptr;
+        const SturdyResult resolved = resolve_device(engine, &device);
+        if (resolved != STURDY_OK) {
+            return resolved;
+        }
+        const RHI::FormatCapabilities capabilities = device->format_capabilities(static_cast<RHI::Format>(format));
+        out_capabilities->sampled = capabilities.sampled ? STURDY_TRUE : STURDY_FALSE;
+        out_capabilities->filterable = capabilities.filterable ? STURDY_TRUE : STURDY_FALSE;
+        out_capabilities->color_attachment = capabilities.color_attachment ? STURDY_TRUE : STURDY_FALSE;
+        out_capabilities->blendable = capabilities.blendable ? STURDY_TRUE : STURDY_FALSE;
+        out_capabilities->storage = capabilities.storage ? STURDY_TRUE : STURDY_FALSE;
+        out_capabilities->sample_counts = capabilities.sample_counts;
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_rhi_write_buffers(SturdyEngine engine, const SturdyBufferWrite *writes, size_t count) {
+    return guarded([&]() -> SturdyResult {
+        if (writes == nullptr && count != 0) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "writes must not be null when count is nonzero");
+        }
+        RHI::RhiDevice *device = nullptr;
+        const SturdyResult resolved = resolve_device(engine, &device);
+        if (resolved != STURDY_OK) {
+            return resolved;
+        }
+        std::vector<RHI::BufferWrite> converted;
+        converted.reserve(count);
+        for (size_t i = 0; i < count; ++i) {
+            if (writes[i].data == nullptr && writes[i].data_size != 0) {
+                return set_error(STURDY_ERROR_INVALID_ARGUMENT, "a write's data must not be null when its size is nonzero");
+            }
+            converted.push_back(RHI::BufferWrite{.buffer = RHI::BufferHandle{writes[i].buffer.id},
+                                                 .offset = writes[i].offset,
+                                                 .data = std::span<const std::byte>{static_cast<const std::byte *>(writes[i].data), writes[i].data_size}});
+        }
+        const auto result = device->write_buffers(converted);
+        if (!result) {
+            return translate_rhi_error(result.error());
+        }
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_rhi_memory_heap_count(SturdyEngine engine, uint32_t *out_count, SturdyBool *out_measured) {
+    return guarded([&]() -> SturdyResult {
+        RHI::RhiDevice *device = nullptr;
+        const SturdyResult resolved = resolve_device(engine, &device);
+        if (resolved != STURDY_OK) {
+            return resolved;
+        }
+        const auto budget = device->memory_budget();
+        if (!budget) {
+            return translate_rhi_error(budget.error());
+        }
+        if (out_count != nullptr) {
+            *out_count = static_cast<uint32_t>(budget->heaps.size());
+        }
+        if (out_measured != nullptr) {
+            *out_measured = budget->measured ? STURDY_TRUE : STURDY_FALSE;
+        }
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_rhi_memory_heap_budget(SturdyEngine engine, uint32_t index, SturdyMemoryHeapBudget *out_budget) {
+    return guarded([&]() -> SturdyResult {
+        if (out_budget == nullptr) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "output pointer must not be null");
+        }
+        RHI::RhiDevice *device = nullptr;
+        const SturdyResult resolved = resolve_device(engine, &device);
+        if (resolved != STURDY_OK) {
+            return resolved;
+        }
+        const auto budget = device->memory_budget();
+        if (!budget) {
+            return translate_rhi_error(budget.error());
+        }
+        if (index >= budget->heaps.size()) {
+            return set_error(STURDY_ERROR_OUT_OF_RANGE, "heap index is past the heap count");
+        }
+        const RHI::MemoryHeapBudget &heap = budget->heaps[index];
+        out_budget->size_bytes = heap.size_bytes;
+        out_budget->budget_bytes = heap.budget_bytes;
+        out_budget->usage_bytes = heap.usage_bytes;
+        out_budget->device_local = heap.device_local ? STURDY_TRUE : STURDY_FALSE;
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_rhi_device_lost_report(SturdyEngine engine, char *buffer, size_t capacity, size_t *out_length) {
+    return guarded([&]() -> SturdyResult {
+        RHI::RhiDevice *device = nullptr;
+        const SturdyResult resolved = resolve_device(engine, &device);
+        if (resolved != STURDY_OK) {
+            return resolved;
+        }
+        return SFT::Ffi::copy_string_out(device->device_lost_report(), buffer, capacity, out_length);
+    });
+}
+
 SturdyResult STURDY_ABI_CALL sturdy_rhi_map_buffer(SturdyEngine engine, SturdyBuffer buffer, void **out_ptr,
                                                     size_t *out_size) {
     return guarded([&]() -> SturdyResult {

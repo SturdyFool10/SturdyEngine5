@@ -81,6 +81,7 @@ namespace SFT::Async::Detail::uring {
             }
 
             void reap() {
+                ::SFT::Foundation::Memory::track_current_thread_stack("Async IoUring Reaper");
                 pollfd fds[2] = {{completion_fd_, POLLIN, 0}, {stop_fd_, POLLIN, 0}};
                 for (;;) {
                     if (::poll(fds, 2, -1) < 0 && errno != EINTR) return;

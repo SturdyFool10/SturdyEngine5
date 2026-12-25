@@ -195,6 +195,10 @@ namespace SFT::Core::WebGpu {
             return false;
         }
 
+        // The ring is device memory like any other: counted while it exists, and replaced with the ring that grows it.
+        RHI::AllocationTracker::Lease ring_lease =
+            allocation_tracker_.track(RHI::AllocationKind::Buffer, capacity, true, "push constant ring");
+
         WGPUBindGroupEntry entry{};
         entry.binding = 0;
         entry.buffer = buffer;
@@ -229,6 +233,7 @@ namespace SFT::Core::WebGpu {
         }
 
         state.ring = buffer;
+        state.ring_lease = std::move(ring_lease);
         state.bind_group = group;
         state.capacity = capacity;
         state.cursor = 0;
@@ -314,6 +319,7 @@ namespace SFT::Core::WebGpu {
             wgpuBufferRelease(state->ring);
             state->ring = nullptr;
         }
+        state->ring_lease.release();
         if (push_constant_bind_group_layout_ != nullptr) {
             wgpuBindGroupLayoutRelease(push_constant_bind_group_layout_);
             push_constant_bind_group_layout_ = nullptr;

@@ -781,6 +781,54 @@ namespace sturdy_rs::rhi {
         return out;
     }
 
+    MemoryReportInfo rhi_memory_report(const RhiDevice &device) {
+        MemoryReportInfo out{};
+        const R::RhiExpected<R::MemoryReport> report = device.memory_report();
+        if (!report) {
+            return out;
+        }
+        out.supported = true;
+        for (const R::TrackedAllocation &allocation : report->live) {
+            TrackedAllocationInfo info{};
+            info.id = allocation.id;
+            info.kind = static_cast<std::uint8_t>(allocation.kind);
+            info.size_bytes = allocation.size_bytes;
+            info.device_local = allocation.device_local;
+            info.label = rust::String::lossy(allocation.label.c_str());
+            out.live.push_back(std::move(info));
+        }
+        for (const R::AllocationKindTotals &totals : report->by_kind) {
+            AllocationKindTotalsInfo info{};
+            info.live_count = totals.live_count;
+            info.live_bytes = totals.live_bytes;
+            info.peak_bytes = totals.peak_bytes;
+            info.allocated_count = totals.allocated_count;
+            info.freed_count = totals.freed_count;
+            out.by_kind.push_back(info);
+        }
+        out.live_bytes = report->live_bytes;
+        out.live_count = report->live_count;
+        out.peak_bytes = report->peak_bytes;
+        out.allocator_bytes = report->allocator_bytes;
+        out.allocator_measured = report->allocator_measured;
+        out.swept_count = report->swept_count;
+        out.tracked_allocator_bytes = report->tracked_allocator_bytes;
+        return out;
+    }
+
+    std::uint64_t rhi_track_external(RhiDevice &device, std::uint64_t size_bytes, bool device_local, rust::Str label) {
+        R::AllocationTracker *tracker = device.allocation_tracker();
+        if (tracker == nullptr) {
+            return 0;
+        }
+        return tracker->track_external(size_bytes, device_local, std::string(label));
+    }
+
+    bool rhi_release_external(RhiDevice &device, std::uint64_t id) {
+        R::AllocationTracker *tracker = device.allocation_tracker();
+        return tracker != nullptr && tracker->release_external(id);
+    }
+
     // ─── Buffers ──────────────────────────────────────────────────────────────────
 
     BufferHandle rhi_create_buffer(RhiDevice &device, const BufferDesc &desc, RhiStatus &status) {

@@ -36,6 +36,8 @@ namespace SFT::Core::Metal {
         rhi::MemoryLocation memory = rhi::MemoryLocation::DeviceLocal;
         /// False for a private-storage buffer (device-local memory on a GPU with its own VRAM): the CPU reaches it only through a staging copy.
         bool host_visible = true;
+        /// Registers the buffer with the device's allocation tracker for as long as the entry lives.
+        RHI::AllocationTracker::Lease lease;
     };
 
     struct TextureEntry {
@@ -45,6 +47,7 @@ namespace SFT::Core::Metal {
         u32 mip_levels = 1;
         u32 samples = 1;
         rhi::TextureDimension dimension = rhi::TextureDimension::Dim2D;
+        RHI::AllocationTracker::Lease lease;
     };
 
     struct TextureViewEntry {
@@ -130,6 +133,7 @@ namespace SFT::Core::Metal {
         id<MTLCounterSampleBuffer> samples = nil;
         /// Occlusion queries: the first slot of this set in the device's shared visibility-result buffer (8 bytes per query).
         u32 pool_first = 0;
+        RHI::AllocationTracker::Lease lease;
     };
 
     class MetalRenderPassEncoder;
@@ -148,6 +152,7 @@ namespace SFT::Core::Metal {
         /// A top-level structure's bottom-level structures. Metal does not make them resident for you: a shader that traces the top level
         /// needs every one of them named with useResource.
         std::shared_ptr<AccelerationStructureList> children = std::make_shared<AccelerationStructureList>();
+        RHI::AllocationTracker::Lease lease;
     };
 
     /// A top-level build's instances in Metal's layout, plus the bottom-level structures they index.
@@ -155,6 +160,8 @@ namespace SFT::Core::Metal {
         id<MTLBuffer> buffer = nil;
         u32 count = 0;
         vector<id<MTLAccelerationStructure>> structures;
+        /// Keeps the instance buffer registered for as long as the command buffer that reads it holds it (see `build_acceleration_structures`).
+        std::shared_ptr<RHI::AllocationTracker::Lease> lease;
     };
 
     struct SemaphoreRecord {
@@ -306,6 +313,12 @@ namespace SFT::Core::Metal {
         [[nodiscard]] rhi::RenderBundleHandle store_render_bundle(RenderBundleRecord record) { return render_bundles_.insert(std::move(record)); }
         /// The shared visibility-result buffer every render pass attaches (occlusion queries address 8-byte slots in it).
         [[nodiscard]] id<MTLBuffer> visibility_pool() const noexcept { return visibility_pool_; }
+        [[nodiscard]] rhi::RhiExpected<rhi::MemoryReport> memory_report() const override;
+        [[nodiscard]] rhi::HostVisibleDeviceMemory host_visible_device_memory() const noexcept override;
+        [[nodiscard]] RHI::AllocationTracker *allocation_tracker() noexcept override { return &allocation_tracker_; }
+        /// Registers a staging buffer that a command buffer keeps alive until it completes. The returned lease is captured by the completion
+        /// handler (shared, since a block copies what it captures), so the registration ends with the buffer.
+        [[nodiscard]] std::shared_ptr<RHI::AllocationTracker::Lease> track_transient_buffer(id<MTLBuffer> buffer, const char *label);
         [[nodiscard]] bool counter_stage_sampling() const noexcept { return counter_stage_sampling_; }
         [[nodiscard]] bool counter_blit_sampling() const noexcept { return counter_blit_sampling_; }
         [[nodiscard]] rhi::CommandBufferHandle store_command_buffer(id<MTLCommandBuffer> command_buffer);
@@ -331,7 +344,12 @@ namespace SFT::Core::Metal {
         std::filesystem::path binary_archive_path_;
         std::mutex binary_archive_mutex_;
         bool binary_archive_dirty_ = false;
+        /// Every GPU allocation of this device. Declared before everything that holds a lease on it, so it outlives them.
+        RHI::AllocationTracker allocation_tracker_;
+        /// Reports whatever is still registered once those members are gone (members are destroyed in reverse order, so this runs after them).
+        RHI::LeakCheck allocation_leak_check_{allocation_tracker_, "Metal"};
         id<MTLBuffer> visibility_pool_ = nil;
+        RHI::AllocationTracker::Lease visibility_pool_lease_;
         vector<std::pair<u32, u32>> visibility_free_; // free ranges {first, count}
         id<MTLCounterSet> timestamp_counter_set_ = nil;
         bool counter_stage_sampling_ = false;

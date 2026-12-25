@@ -128,6 +128,110 @@ SturdyResult STURDY_ABI_CALL sturdy_reflection_type_size(SturdyReflectionId type
     });
 }
 
+SturdyResult STURDY_ABI_CALL sturdy_reflection_type_count(uint64_t *out_count) {
+    return guarded([&]() -> SturdyResult {
+        if (out_count == nullptr) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "output pointer must not be null");
+        }
+        *out_count = TypeRegistry::instance().size();
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_reflection_find_types_with_attribute(const char *attribute_name, SturdyReflectionId *buffer, size_t capacity,
+                                                                         size_t *out_count) {
+    return guarded([&]() -> SturdyResult {
+        if (attribute_name == nullptr || out_count == nullptr) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "attribute name and count pointer must not be null");
+        }
+        const auto types = TypeRegistry::instance().find_types_with_attribute(std::string_view{attribute_name});
+        *out_count = types.size();
+        if (buffer != nullptr) {
+            for (size_t i = 0; i < types.size() && i < capacity; ++i) {
+                buffer[i] = to_reflection_id(types[i]->key);
+            }
+        }
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_reflection_is_assignable_from(SturdyReflectionId base, SturdyReflectionId derived, SturdyBool *out_assignable) {
+    return guarded([&]() -> SturdyResult {
+        if (out_assignable == nullptr) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "output pointer must not be null");
+        }
+        *out_assignable = TypeRegistry::instance().is_assignable_from(to_type_id(base), to_type_id(derived)) ? STURDY_TRUE : STURDY_FALSE;
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_reflection_serialize(SturdyReflectionId type, const void *object, uint8_t *buffer, size_t capacity, size_t *out_length) {
+    return guarded([&]() -> SturdyResult {
+        if (object == nullptr) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "object must not be null");
+        }
+        const TypeInfo *found = nullptr;
+        const SturdyResult resolved = resolve_type(type, &found);
+        if (resolved != STURDY_OK) {
+            return resolved;
+        }
+        std::vector<std::byte> bytes;
+        const auto written = SFT::Reflection::serialize_to_bytes(*found, object, bytes);
+        if (!written) {
+            return set_error(STURDY_ERROR_NOT_AVAILABLE, written.error().message.cpp_string().c_str());
+        }
+        if (out_length != nullptr) {
+            *out_length = bytes.size();
+        }
+        if (buffer == nullptr) {
+            return STURDY_OK;
+        }
+        if (capacity < bytes.size()) {
+            return set_error(STURDY_ERROR_BUFFER_TOO_SMALL, "buffer is smaller than the serialized object");
+        }
+        std::memcpy(buffer, bytes.data(), bytes.size());
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_reflection_to_json(SturdyReflectionId type, const void *object, SturdyBool pretty, char *buffer, size_t capacity,
+                                                       size_t *out_length) {
+    return guarded([&]() -> SturdyResult {
+        if (object == nullptr) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "object must not be null");
+        }
+        const TypeInfo *found = nullptr;
+        const SturdyResult resolved = resolve_type(type, &found);
+        if (resolved != STURDY_OK) {
+            return resolved;
+        }
+        const auto document = SFT::Reflection::to_document(*found, object);
+        if (!document) {
+            return set_error(STURDY_ERROR_NOT_AVAILABLE, document.error().message.cpp_string().c_str());
+        }
+        const SFT::Foundation::UString text = SFT::Reflection::write_json(*document, pretty != STURDY_FALSE);
+        return copy_string_out(text.cpp_string_view(), buffer, capacity, out_length);
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_reflection_footprint(SturdyReflectionId type, const void *object, SturdyReflectionFootprint *out_footprint) {
+    return guarded([&]() -> SturdyResult {
+        if (object == nullptr || out_footprint == nullptr) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "object and output pointer must not be null");
+        }
+        const TypeInfo *found = nullptr;
+        const SturdyResult resolved = resolve_type(type, &found);
+        if (resolved != STURDY_OK) {
+            return resolved;
+        }
+        const SFT::Reflection::Footprint footprint = SFT::Reflection::footprint_of(*found, object);
+        out_footprint->inline_bytes = footprint.inline_bytes;
+        out_footprint->heap_bytes = footprint.heap_bytes;
+        out_footprint->opaque_values = footprint.opaque_values;
+        return STURDY_OK;
+    });
+}
+
 SturdyResult STURDY_ABI_CALL sturdy_reflection_unregister_type(SturdyReflectionId type) {
     return guarded([&]() -> SturdyResult {
         if (!TypeRegistry::instance().unregister_type(to_type_id(type))) {
@@ -639,6 +743,191 @@ SturdyResult STURDY_ABI_CALL sturdy_reflection_type_builder_add_field(SturdyRefl
         resolved_builder->field(std::string_view{name}, offset, size, align, to_type_id(field_type), flags,
                                 reinterpret_cast<SFT::Reflection::FieldCopyGetFn>(copy_get),
                                 reinterpret_cast<SFT::Reflection::FieldCopySetFn>(copy_set));
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_reflection_type_builder_set_base(SturdyReflectionTypeBuilder builder, SturdyReflectionId base_type) {
+    return guarded([&]() -> SturdyResult {
+        TypeInfoBuilder *resolved_builder = nullptr;
+        const SturdyResult resolved = resolve_builder(builder, &resolved_builder);
+        if (resolved != STURDY_OK) {
+            return resolved;
+        }
+        resolved_builder->base(to_type_id(base_type));
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_reflection_type_builder_set_schema_version(SturdyReflectionTypeBuilder builder, uint32_t version) {
+    return guarded([&]() -> SturdyResult {
+        TypeInfoBuilder *resolved_builder = nullptr;
+        const SturdyResult resolved = resolve_builder(builder, &resolved_builder);
+        if (resolved != STURDY_OK) {
+            return resolved;
+        }
+        resolved_builder->schema_version(version);
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_reflection_type_builder_add_attribute(SturdyReflectionTypeBuilder builder, const char *name,
+                                                                          SturdyReflectionAttribute value, const char *text) {
+    return guarded([&]() -> SturdyResult {
+        TypeInfoBuilder *resolved_builder = nullptr;
+        const SturdyResult resolved = resolve_builder(builder, &resolved_builder);
+        if (resolved != STURDY_OK) {
+            return resolved;
+        }
+        if (name == nullptr) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "name must not be null");
+        }
+        SFT::Reflection::AttributeValue converted;
+        switch (value.kind) {
+        case STURDY_REFLECTION_ATTRIBUTE_BOOL: converted = value.bool_value != STURDY_FALSE; break;
+        case STURDY_REFLECTION_ATTRIBUTE_INT: converted = static_cast<SFT::i64>(value.int_value); break;
+        case STURDY_REFLECTION_ATTRIBUTE_FLOAT: converted = static_cast<SFT::f64>(value.float_value); break;
+        case STURDY_REFLECTION_ATTRIBUTE_STRING:
+            if (text == nullptr) {
+                return set_error(STURDY_ERROR_INVALID_ARGUMENT, "a string attribute needs its text");
+            }
+            converted = SFT::Foundation::UString{text};
+            break;
+        default: return set_error(STURDY_ERROR_INVALID_ARGUMENT, "unknown attribute kind");
+        }
+        resolved_builder->type_attribute(SFT::Reflection::Detail::make_attribute(std::string_view{name}, std::move(converted)));
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_reflection_type_builder_add_static_field(SturdyReflectionTypeBuilder builder, const char *name, void *address, uint32_t size,
+                                                                             uint32_t align, SturdyReflectionId field_type, SturdyBool is_trivial,
+                                                                             SturdyReflectionFieldGetFn copy_get, SturdyReflectionFieldSetFn copy_set) {
+    return guarded([&]() -> SturdyResult {
+        TypeInfoBuilder *resolved_builder = nullptr;
+        const SturdyResult resolved = resolve_builder(builder, &resolved_builder);
+        if (resolved != STURDY_OK) {
+            return resolved;
+        }
+        if (name == nullptr || address == nullptr) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "name and address must not be null");
+        }
+        const FieldFlags flags = (is_trivial != STURDY_FALSE) ? FieldFlags::Trivial : FieldFlags::None;
+        resolved_builder->static_field(std::string_view{name}, address, size, align, to_type_id(field_type), flags,
+                                       reinterpret_cast<SFT::Reflection::FieldCopyGetFn>(copy_get), reinterpret_cast<SFT::Reflection::FieldCopySetFn>(copy_set));
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_reflection_type_builder_add_static_method(SturdyReflectionTypeBuilder builder, const char *name, SturdyReflectionId return_type,
+                                                                              const SturdyReflectionId *param_types, uint32_t param_count,
+                                                                              SturdyReflectionMethodFn invoke) {
+    return guarded([&]() -> SturdyResult {
+        TypeInfoBuilder *resolved_builder = nullptr;
+        const SturdyResult resolved = resolve_builder(builder, &resolved_builder);
+        if (resolved != STURDY_OK) {
+            return resolved;
+        }
+        if (name == nullptr || invoke == nullptr || (param_count != 0 && param_types == nullptr)) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "name, invoke, and param_types (if param_count != 0) must not be null");
+        }
+        std::vector<TypeId> params;
+        params.reserve(param_count);
+        for (uint32_t i = 0; i < param_count; ++i) {
+            params.push_back(to_type_id(param_types[i]));
+        }
+        resolved_builder->static_method(std::string_view{name}, to_type_id(return_type), std::move(params), reinterpret_cast<SFT::Reflection::MethodInvokeFn>(invoke));
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_reflection_type_builder_add_constructor(SturdyReflectionTypeBuilder builder, const SturdyReflectionId *param_types,
+                                                                            uint32_t param_count, SturdyReflectionConstructorFn invoke) {
+    return guarded([&]() -> SturdyResult {
+        TypeInfoBuilder *resolved_builder = nullptr;
+        const SturdyResult resolved = resolve_builder(builder, &resolved_builder);
+        if (resolved != STURDY_OK) {
+            return resolved;
+        }
+        if (invoke == nullptr || (param_count != 0 && param_types == nullptr)) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "invoke, and param_types (if param_count != 0) must not be null");
+        }
+        std::vector<TypeId> params;
+        params.reserve(param_count);
+        for (uint32_t i = 0; i < param_count; ++i) {
+            params.push_back(to_type_id(param_types[i]));
+        }
+        resolved_builder->constructor(std::move(params), reinterpret_cast<SFT::Reflection::ConstructorInvokeFn>(invoke));
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_reflection_constructor_count(SturdyReflectionId type, uint32_t *out_count) {
+    return guarded([&]() -> SturdyResult {
+        if (out_count == nullptr) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "output pointer must not be null");
+        }
+        const TypeInfo *found = nullptr;
+        const SturdyResult resolved = resolve_type(type, &found);
+        if (resolved != STURDY_OK) {
+            return resolved;
+        }
+        *out_count = static_cast<uint32_t>(found->constructors.size());
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_reflection_constructor_params(SturdyReflectionId type, uint32_t index, SturdyReflectionId *buffer, uint32_t capacity,
+                                                                  uint32_t *out_count) {
+    return guarded([&]() -> SturdyResult {
+        const TypeInfo *found = nullptr;
+        const SturdyResult resolved = resolve_type(type, &found);
+        if (resolved != STURDY_OK) {
+            return resolved;
+        }
+        if (index >= found->constructors.size()) {
+            return set_error(STURDY_ERROR_OUT_OF_RANGE, "constructor index is past the constructor count");
+        }
+        const auto &params = found->constructors[index].param_types;
+        if (out_count != nullptr) {
+            *out_count = static_cast<uint32_t>(params.size());
+        }
+        if (buffer != nullptr) {
+            for (uint32_t i = 0; i < params.size() && i < capacity; ++i) {
+                buffer[i] = to_reflection_id(params[i]);
+            }
+        }
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_reflection_construct(SturdyReflectionId type, void *destination, const SturdyReflectionId *param_types, uint32_t param_count,
+                                                         const void *const *args) {
+    return guarded([&]() -> SturdyResult {
+        if (destination == nullptr || (param_count != 0 && (param_types == nullptr || args == nullptr))) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "destination, and param_types and args (if param_count != 0) must not be null");
+        }
+        const TypeInfo *found = nullptr;
+        const SturdyResult resolved = resolve_type(type, &found);
+        if (resolved != STURDY_OK) {
+            return resolved;
+        }
+        std::vector<TypeId> signature;
+        signature.reserve(param_count);
+        for (uint32_t i = 0; i < param_count; ++i) {
+            signature.push_back(to_type_id(param_types[i]));
+        }
+        const SFT::Reflection::ConstructorInfo *constructor = found->find_constructor(signature);
+        if (constructor == nullptr) {
+            return set_error(STURDY_ERROR_NOT_AVAILABLE, "the type has no constructor with that parameter list");
+        }
+        SFT::Reflection::InvokeException thrown{};
+        if (!SFT::Reflection::construct_instance(*constructor, destination, args, param_count, &thrown)) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "the constructor could not be called with that many arguments");
+        }
+        if (thrown.threw) {
+            return set_error(STURDY_ERROR_CALLBACK_FAILED, thrown.message.cpp_string_view());
+        }
         return STURDY_OK;
     });
 }

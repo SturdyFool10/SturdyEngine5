@@ -49,6 +49,7 @@ namespace SFT::D3D12 {
             return hresult_error(hr, "create_query_set (readback CreateCommittedResource)");
         }
         set_debug_name(record.readback.Get(), "Sturdy query readback");
+        record.lease = track_resource(record.readback.Get(), RHI::AllocationKind::Staging, false, "Sturdy query readback");
         if (desc.type == rhi::QueryType::Timestamp) {
             record.resolved_slots = std::make_unique<std::atomic<u8>[]>(desc.count);
             for (u32 slot = 0; slot < desc.count; ++slot) {

@@ -47,6 +47,7 @@ namespace SFT::Async {
           public:
             TimerService() : thread_([this]() {
                 Detail::t_callback_thread = true;
+                ::SFT::Foundation::Memory::track_current_thread_stack("Async Timer");
                 run();
             }) {}
 

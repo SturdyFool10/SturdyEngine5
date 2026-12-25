@@ -410,12 +410,13 @@ namespace SFT::Core::Metal {
         }
         // A word pattern that is not one repeated byte: stage it and copy.
         id<MTLBuffer> staging = [device_.mtl_device() newBufferWithLength:size options:MTLResourceStorageModeShared];
+        const std::shared_ptr<RHI::AllocationTracker::Lease> staging_lease = device_.track_transient_buffer(staging, "fill_buffer staging");
         u32 *words = static_cast<u32 *>([staging contents]);
         for (u64 i = 0; i < size / 4; ++i) {
             words[i] = value;
         }
         [blit() copyFromBuffer:staging sourceOffset:0 toBuffer:buffer->buffer destinationOffset:offset size:size];
-        [command_buffer_ addCompletedHandler:^(id<MTLCommandBuffer>) { (void)staging; }];
+        [command_buffer_ addCompletedHandler:^(id<MTLCommandBuffer>) { (void)staging; (void)staging_lease; }];
     }
 
     void MetalCommandEncoder::update_buffer(rhi::BufferHandle handle, u64 offset, span<const std::byte> data) {
@@ -429,8 +430,9 @@ namespace SFT::Core::Metal {
         // The data must be captured now (the caller's span does not outlive this call) but applied in command-buffer order, so it is
         // staged in a temporary buffer the command buffer keeps alive until it completes.
         id<MTLBuffer> staging = [device_.mtl_device() newBufferWithBytes:data.data() length:data.size() options:MTLResourceStorageModeShared];
+        const std::shared_ptr<RHI::AllocationTracker::Lease> staging_lease = device_.track_transient_buffer(staging, "update_buffer staging");
         [blit() copyFromBuffer:staging sourceOffset:0 toBuffer:buffer->buffer destinationOffset:offset size:data.size()];
-        [command_buffer_ addCompletedHandler:^(id<MTLCommandBuffer>) { (void)staging; }];
+        [command_buffer_ addCompletedHandler:^(id<MTLCommandBuffer>) { (void)staging; (void)staging_lease; }];
     }
 
     void MetalCommandEncoder::clear_color_texture(rhi::TextureHandle handle, const rhi::ClearColor &color, const rhi::TextureSubresourceRange &range) {
@@ -504,6 +506,7 @@ namespace SFT::Core::Metal {
             id<MTLAccelerationStructureCommandEncoder> encoder = [command_buffer_ accelerationStructureCommandEncoder];
             // Converted instance buffers must outlive the GPU work: the completion handler's capture holds them.
             NSMutableArray *keep_alive = [NSMutableArray array];
+            std::vector<std::shared_ptr<RHI::AllocationTracker::Lease>> keep_alive_leases;
             for (const rhi::AccelerationStructureBuildDesc &build : builds) {
                 AccelerationStructureEntry *destination = device_.acceleration_structure(build.dst);
                 const BufferEntry *scratch = device_.buffer(build.scratch_buffer);
@@ -533,12 +536,14 @@ namespace SFT::Core::Metal {
                 *destination->children = instances.structures;
                 if (instances.buffer != nil) {
                     [keep_alive addObject:instances.buffer];
+                    keep_alive_leases.push_back(instances.lease);
                 }
             }
             [encoder endEncoding];
             if (keep_alive.count != 0) {
                 [command_buffer_ addCompletedHandler:^(id<MTLCommandBuffer>) {
                     (void)keep_alive;
+                    (void)keep_alive_leases;
                 }];
             }
         }

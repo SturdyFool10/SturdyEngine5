@@ -1362,6 +1362,43 @@ pub mod ffi {
         supported: bool,
     }
 
+    /// Mirrors `SFT::RHI::TrackedAllocation`: one live GPU allocation.
+    #[derive(Debug, Clone, Default, PartialEq, Eq)]
+    struct TrackedAllocationInfo {
+        id: u64,
+        /// `RHI::AllocationKind` as its ordinal.
+        kind: u8,
+        size_bytes: u64,
+        device_local: bool,
+        label: String,
+    }
+
+    /// Mirrors `SFT::RHI::AllocationKindTotals`.
+    #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+    struct AllocationKindTotalsInfo {
+        live_count: u64,
+        live_bytes: u64,
+        peak_bytes: u64,
+        allocated_count: u64,
+        freed_count: u64,
+    }
+
+    /// Mirrors `SFT::RHI::MemoryReport`. `supported` is false when the backend does not track its allocations.
+    #[derive(Debug, Clone, Default, PartialEq, Eq)]
+    struct MemoryReportInfo {
+        live: Vec<TrackedAllocationInfo>,
+        /// One entry per `RHI::AllocationKind`, in ordinal order.
+        by_kind: Vec<AllocationKindTotalsInfo>,
+        live_bytes: u64,
+        live_count: u64,
+        peak_bytes: u64,
+        allocator_bytes: u64,
+        allocator_measured: bool,
+        swept_count: u64,
+        tracked_allocator_bytes: u64,
+        supported: bool,
+    }
+
     /// One TLAS instance, unpacked (the C++ side packs it into the backend's 64-byte layout via
     /// `AccelerationStructureInstance::set_*`, so this bridge never depends on that bit layout).
     #[derive(Debug, Clone, Copy, Default)]
@@ -1426,6 +1463,13 @@ pub mod ffi {
         fn rhi_queue_infos(device: &RhiDevice) -> Vec<QueueInfo>;
         /// The device's memory heaps with budget and usage (`RhiDevice::memory_budget`).
         fn rhi_memory_budget(device: &RhiDevice) -> MemoryBudgetInfo;
+        /// Every live GPU allocation with the allocator's own total (`RhiDevice::memory_report`).
+        fn rhi_memory_report(device: &RhiDevice) -> MemoryReportInfo;
+        /// Registers memory the application allocated itself so it shows in the report (`AllocationTracker::track_external`). Returns the
+        /// id to release it with, or 0 when the backend does not track allocations.
+        fn rhi_track_external(device: Pin<&mut RhiDevice>, size_bytes: u64, device_local: bool, label: &str) -> u64;
+        /// Ends a registration made by `rhi_track_external`. False for an id that is not registered.
+        fn rhi_release_external(device: Pin<&mut RhiDevice>, id: u64) -> bool;
 
         // ─── Resources ───────────────────────────────────────────────────────────
         fn rhi_create_buffer(device: Pin<&mut RhiDevice>, desc: &BufferDesc, status: &mut RhiStatus) -> BufferHandle;

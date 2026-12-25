@@ -12,6 +12,7 @@
 
 #include <Core/GraphicsBackendError.hpp>
 #include <Core/Vulkan/VulkanImage.hpp>
+#include <RHI/AllocationTracker.hpp>
 #include <Core/Vulkan/VulkanSync.hpp>
 
 #include <Core/GraphicsPlatform/CompositionPresent.hpp>
@@ -26,10 +27,14 @@ namespace SFT::Core::Vulkan {
 
 
         VkDeviceMemory memory = VK_NULL_HANDLE;
+        /// Registers the imported memory with the device's tracker for as long as the image owns it.
+        RHI::AllocationTracker::Lease lease;
     };
 
 
     struct CompositionSwapchainResources {
+        /// Where imported memory is registered; set by the functions that create or resize these resources.
+        RHI::AllocationTracker *tracker = nullptr;
         std::unique_ptr<GraphicsPlatform::CompositionPresenter> presenter;
         std::vector<CompositionSwapchainImage> images;
         std::vector<VulkanImageView> views;
@@ -62,7 +67,8 @@ namespace SFT::Core::Vulkan {
         u32 width,
         u32 height,
         u32 image_count,
-        GraphicsPlatform::CompositionAlphaMode alpha_mode);
+        GraphicsPlatform::CompositionAlphaMode alpha_mode,
+        RHI::AllocationTracker &tracker);
 
 
     /// Changes the logical size to the requested value, creating or removing elements as needed.
@@ -84,7 +90,8 @@ namespace SFT::Core::Vulkan {
         VkFormat vk_format,
         VkImageUsageFlags usage,
         u32 width,
-        u32 height);
+        u32 height,
+        RHI::AllocationTracker &tracker);
 
 
     /// Destroys the composition swapchain resources identified by the supplied parameters.

@@ -68,6 +68,7 @@ namespace SFT::Core::Metal {
         constexpr u32 visibility_slots = 32768;
         visibility_pool_ = [device_ newBufferWithLength:visibility_slots * 8 options:MTLResourceStorageModeShared];
         visibility_pool_.label = @"Sturdy occlusion results";
+        visibility_pool_lease_ = allocation_tracker_.track(RHI::AllocationKind::Other, [visibility_pool_ allocatedSize], false, "occlusion results");
         visibility_free_.push_back({0u, visibility_slots});
 
         // Timestamp queries need counter sampling: at stage (encoder) boundaries on Apple GPUs, at blit boundaries on others.
@@ -175,8 +176,34 @@ namespace SFT::Core::Metal {
             if (desc.label != nullptr) {
                 buffer.label = ns_string(desc.label);
             }
-            return buffers_.insert(BufferEntry{.buffer = buffer, .size = desc.size, .memory = desc.memory, .host_visible = !private_storage});
+            return buffers_.insert(BufferEntry{.buffer = buffer,
+                                               .size = desc.size,
+                                               .memory = desc.memory,
+                                               .host_visible = !private_storage,
+                                               .lease = allocation_tracker_.track(RHI::AllocationKind::Buffer, [buffer allocatedSize],
+                                                                                  private_storage || [device_ hasUnifiedMemory],
+                                                                                  desc.label != nullptr ? std::string(desc.label) : std::string())});
         }
+    }
+
+    std::shared_ptr<RHI::AllocationTracker::Lease> MetalDevice::track_transient_buffer(id<MTLBuffer> buffer, const char *label) {
+        return std::make_shared<RHI::AllocationTracker::Lease>(
+            allocation_tracker_.track(RHI::AllocationKind::Staging, [buffer allocatedSize], false, label != nullptr ? std::string(label) : std::string()));
+    }
+
+    /// Every live allocation of this device. Metal has a total (`currentAllocatedSize`) but it also counts resources the system makes for the
+    /// drawable and for command encoding, so it is not a figure the tracked sum is expected to equal: the report is not reconciled.
+    rhi::RhiExpected<rhi::MemoryReport> MetalDevice::memory_report() const {
+        return allocation_tracker_.report();
+    }
+
+    /// Apple silicon has one memory for CPU and GPU, so every buffer is host-visible and device-local at once. A Mac with a discrete GPU (an Intel
+    /// Mac's AMD card) keeps device-local data in private VRAM written through staging, and has no CPU-mappable window into it.
+    rhi::HostVisibleDeviceMemory MetalDevice::host_visible_device_memory() const noexcept {
+        if (device_ != nil && [device_ hasUnifiedMemory]) {
+            return {rhi::HostVisibleDeviceMemoryKind::Unified, static_cast<u64>([device_ recommendedMaxWorkingSetSize])};
+        }
+        return {};
     }
 
     void MetalDevice::destroy_buffer(rhi::BufferHandle handle) noexcept { buffers_.erase(handle); }
@@ -196,12 +223,14 @@ namespace SFT::Core::Metal {
             // Private storage: copy through a shared staging buffer on the queue, ordered ahead of any later submit.
             @autoreleasepool {
                 id<MTLBuffer> staging = [device_ newBufferWithBytes:data.data() length:data.size() options:MTLResourceStorageModeShared];
+                const std::shared_ptr<RHI::AllocationTracker::Lease> staging_lease = track_transient_buffer(staging, "write_buffer staging");
                 id<MTLCommandBuffer> command_buffer = [queue_ commandBuffer];
                 id<MTLBlitCommandEncoder> blit = [command_buffer blitCommandEncoder];
                 [blit copyFromBuffer:staging sourceOffset:0 toBuffer:entry->buffer destinationOffset:offset size:data.size()];
                 [blit endEncoding];
                 [command_buffer addCompletedHandler:^(id<MTLCommandBuffer>) {
                     (void)staging; // keeps the staging buffer alive until the copy has run
+                    (void)staging_lease; // and registered until then
                 }];
                 [command_buffer commit];
             }
@@ -282,7 +311,9 @@ namespace SFT::Core::Metal {
                                                  .extent = desc.extent,
                                                  .mip_levels = std::max(desc.mip_levels, 1u),
                                                  .samples = samples,
-                                                 .dimension = desc.dimension});
+                                                 .dimension = desc.dimension,
+                                                 .lease = allocation_tracker_.track(RHI::AllocationKind::Texture, [texture allocatedSize], true,
+                                                                                    desc.label != nullptr ? std::string(desc.label) : std::string())});
         }
     }
 
@@ -898,6 +929,7 @@ namespace SFT::Core::Metal {
             }
             if (source != nullptr && count != 0) {
                 out.buffer = [device_ newBufferWithLength:count * sizeof(MTLAccelerationStructureUserIDInstanceDescriptor) options:MTLResourceStorageModeShared];
+                out.lease = track_transient_buffer(out.buffer, "acceleration structure instances");
                 auto *target = static_cast<MTLAccelerationStructureUserIDInstanceDescriptor *>([out.buffer contents]);
                 const auto *records = reinterpret_cast<const rhi::AccelerationStructureInstance *>(
                     static_cast<const std::byte *>([source->buffer contents]) + geometry.instances.offset + range_of(0).primitive_offset);
@@ -1046,7 +1078,11 @@ namespace SFT::Core::Metal {
             if (desc.label != nullptr) {
                 structure.label = ns_string(desc.label);
             }
-            return acceleration_structures_.insert(AccelerationStructureEntry{.structure = structure, .type = desc.type});
+            return acceleration_structures_.insert(AccelerationStructureEntry{
+                .structure = structure,
+                .type = desc.type,
+                .lease = allocation_tracker_.track(RHI::AllocationKind::AccelerationStructure, [structure size], true,
+                                                   desc.label != nullptr ? std::string(desc.label) : std::string())});
         }
     }
 
@@ -1104,6 +1140,8 @@ namespace SFT::Core::Metal {
                     if (record.samples == nil) {
                         return std::unexpected(metal_error("create_query_set", error != nil ? [[error localizedDescription] UTF8String] : "counter sample buffer"));
                     }
+                    // Metal does not say how big a counter sample buffer is; a timestamp sample is 8 bytes.
+                    record.lease = allocation_tracker_.track(RHI::AllocationKind::Other, static_cast<u64>(desc.count) * 8, false, "timestamp samples");
                     return query_sets_.insert(std::move(record));
                 }
                 case rhi::QueryType::PipelineStatistics:

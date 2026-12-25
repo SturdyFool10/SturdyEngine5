@@ -90,6 +90,7 @@ namespace SFT::Async::Detail::nativeio {
             static constexpr ULONG_PTR kStopKey = 1;
 
             void reap() {
+                ::SFT::Foundation::Memory::track_current_thread_stack("Async FileIo Reaper");
                 for (;;) {
                     DWORD transferred = 0;
                     ULONG_PTR key = 0;

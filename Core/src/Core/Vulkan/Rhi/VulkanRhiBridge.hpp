@@ -616,7 +616,10 @@ namespace SFT::Core::Vulkan {
         ///
         /// @note This function does not throw exceptions.
         void wait_idle() noexcept override;
+        [[nodiscard]] rhi::RhiExpected<rhi::MemoryReport> memory_report() const override;
+        [[nodiscard]] RHI::AllocationTracker *allocation_tracker() noexcept override { return allocator_ != nullptr ? &allocator_->tracker() : nullptr; }
         [[nodiscard]] rhi::RhiExpected<rhi::MemoryBudget> memory_budget() const override;
+        [[nodiscard]] rhi::HostVisibleDeviceMemory host_visible_device_memory() const noexcept override;
         [[nodiscard]] std::string device_lost_report() noexcept override;
 
       private:
@@ -645,13 +648,17 @@ namespace SFT::Core::Vulkan {
         struct MemoryHeapRecord {
             VmaAllocator allocator = VK_NULL_HANDLE;
             VmaAllocation allocation = VK_NULL_HANDLE;
-            MemoryHeapRecord(VmaAllocator allocator_in, VmaAllocation allocation_in) noexcept : allocator(allocator_in), allocation(allocation_in) {}
-            MemoryHeapRecord(MemoryHeapRecord &&other) noexcept : allocator(other.allocator), allocation(other.allocation) { other.allocation = VK_NULL_HANDLE; }
+            /// Registers the heap with the allocator's tracker for as long as the record owns it.
+            RHI::AllocationTracker::Lease lease;
+            MemoryHeapRecord(VmaAllocator allocator_in, VmaAllocation allocation_in, RHI::AllocationTracker::Lease lease_in) noexcept
+                : allocator(allocator_in), allocation(allocation_in), lease(std::move(lease_in)) {}
+            MemoryHeapRecord(MemoryHeapRecord &&other) noexcept : allocator(other.allocator), allocation(other.allocation), lease(std::move(other.lease)) { other.allocation = VK_NULL_HANDLE; }
             MemoryHeapRecord &operator=(MemoryHeapRecord &&other) noexcept {
                 if (this != &other) {
                     release();
                     allocator = other.allocator;
                     allocation = other.allocation;
+                    lease = std::move(other.lease);
                     other.allocation = VK_NULL_HANDLE;
                 }
                 return *this;
@@ -660,7 +667,9 @@ namespace SFT::Core::Vulkan {
             MemoryHeapRecord &operator=(const MemoryHeapRecord &) = delete;
             ~MemoryHeapRecord() { release(); }
             void release() noexcept {
-                if (allocation != VK_NULL_HANDLE) vmaFreeMemory(allocator, allocation);
+                // A heap the tracker already freed at device shutdown is not freed again.
+                if (allocation != VK_NULL_HANDLE && !lease.swept()) vmaFreeMemory(allocator, allocation);
+                lease.release();
                 allocation = VK_NULL_HANDLE;
             }
         };

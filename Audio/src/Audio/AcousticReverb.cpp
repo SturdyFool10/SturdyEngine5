@@ -388,6 +388,7 @@ namespace SFT::Audio {
                     threads.reserve(workers);
                     for (u32 w = 0; w < workers; ++w) {
                         threads.emplace_back([&] {
+                            ::SFT::Foundation::Memory::track_current_thread_stack("Audio Reverb Trace");
                             for (u32 chunk = next.fetch_add(1); chunk < chunks; chunk = next.fetch_add(1)) trace_chunk(accumulators[chunk], chunk);
                         });
                     }
@@ -671,6 +672,7 @@ namespace SFT::Audio {
             source = listener + best_direction * std::min(settings_.source_offset, best * 0.5f);
         }
         worker_ = std::jthread([this, shared = shared_, scene = scene_, materials = materials_, settings = settings_, layout = layout_, source, listener] {
+            ::SFT::Foundation::Memory::track_current_thread_stack("Audio Reverb Solve");
             ReverbSolver solver(scene, materials);
             RoomImpulseResponse response = solver.solve(source, listener, settings.solver);
             std::shared_ptr<const SampleBuffer> impulse = response.impulse;

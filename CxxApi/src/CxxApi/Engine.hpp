@@ -27,6 +27,8 @@ namespace SFT::CxxApi {
     /// One of the active GPU's descriptive strings; empty when no device is active.
     [[nodiscard]] std::unique_ptr<std::string> engine_gpu_string(const Engine::Engine &engine, GpuString which);
     [[nodiscard]] RendererCapabilities engine_capabilities(const Engine::Engine &engine) noexcept;
+    /// Whether Resizable BAR (or unified memory) is in use on the engine's GPU.
+    [[nodiscard]] HostVisibleMemory engine_host_visible_memory(const Engine::Engine &engine) noexcept;
     /// Blocks until the GPU has finished all submitted work.
     void engine_wait_idle(Engine::Engine &engine) noexcept;
 

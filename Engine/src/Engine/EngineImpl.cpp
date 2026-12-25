@@ -1446,6 +1446,11 @@ namespace SFT::Engine {
         return gpu_inventory_;
     }
 
+    RHI::HostVisibleDeviceMemory Engine::host_visible_device_memory() const noexcept {
+        const RHI::RhiDevice *device = renderer_.rhi_device();
+        return device != nullptr ? device->host_visible_device_memory() : RHI::HostVisibleDeviceMemory{};
+    }
+
     /// Returns the current or globally available graphics backend value.
     ///
     /// @return Returns a pointer to the requested object/resource; ownership is not transferred unless the API explicitly states otherwise.

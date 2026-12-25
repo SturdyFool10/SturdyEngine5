@@ -122,7 +122,7 @@ VulkanImage::VulkanImage(VulkanImage &&o) noexcept
             : device_(o.device_), allocator_(o.allocator_), image_(o.image_), allocation_(o.allocation_),
               format_(o.format_), extent_(o.extent_), mip_levels_(o.mip_levels_),
               array_layers_(o.array_layers_), image_type_(o.image_type_),
-              usage_(o.usage_), owns_image_(o.owns_image_) {
+              usage_(o.usage_), owns_image_(o.owns_image_), lease_(std::move(o.lease_)) {
             ZoneScopedN("VulkanImage::VulkanImage");
             o.device_ = VK_NULL_HANDLE;
             o.allocator_ = VK_NULL_HANDLE;
@@ -151,6 +151,7 @@ VulkanImage &VulkanImage::operator=(VulkanImage &&o) noexcept {
                 image_type_ = o.image_type_;
                 usage_ = o.usage_;
                 owns_image_ = o.owns_image_;
+                lease_ = std::move(o.lease_);
                 o.device_ = VK_NULL_HANDLE;
                 o.allocator_ = VK_NULL_HANDLE;
                 o.image_ = VK_NULL_HANDLE;
@@ -442,7 +443,11 @@ void VulkanImage::destroy() noexcept {
                 return;
 
             if (allocation_ != VK_NULL_HANDLE) {
-                vmaDestroyImage(allocator_, image_, allocation_);
+                // The tracker frees a leaked allocation itself when its device shuts down; it must not be freed twice.
+                if (!lease_.swept()) {
+                    vmaDestroyImage(allocator_, image_, allocation_);
+                }
+                lease_.release();
                 allocation_ = VK_NULL_HANDLE;
                 allocator_ = VK_NULL_HANDLE;
             } else if (owns_image_) {

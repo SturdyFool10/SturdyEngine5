@@ -269,6 +269,7 @@ namespace SFT::Async::Detail {
                 io_threads.reserve(count);
                 for (unsigned i = 0; i < count; ++i) {
                     io_threads.emplace_back([this] {
+                        ::SFT::Foundation::Memory::track_current_thread_stack("Async HTTP Server");
                         t_http_server_worker = true;
                         io_context.run();
                         t_http_server_worker = false;

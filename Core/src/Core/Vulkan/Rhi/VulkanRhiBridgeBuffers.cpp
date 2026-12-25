@@ -34,6 +34,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <Core/Vulkan/VulkanHostVisibleMemory.hpp>
 #include <Core/Vulkan/VulkanRhiConvert.hpp>
 #include <Core/Vulkan/VulkanSync.hpp>
 #include <RHI/RHI.hpp>
@@ -64,11 +65,22 @@ namespace SFT::Core::Vulkan {
             .usage = to_vk(desc.usage),
             .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
         };
+        const rhi::HostVisibleDeviceMemory fast_host_memory = host_visible_device_memory();
         const VmaMapping mapping = to_vma(desc.memory);
-        const VmaAllocationCreateInfo alloc_info{
+        VmaAllocationCreateInfo alloc_info{
             .flags = mapping.flags,
             .usage = mapping.usage,
         };
+        if (desc.memory == rhi::MemoryLocation::DeviceLocal && !fast_host_memory.usable()) {
+            // A small BAR aperture is not worth filling and the driver needs it for itself: without Resizable BAR a device-local buffer stays in
+            // plain VRAM and is written through staging, instead of VMA squeezing it into the window.
+            alloc_info.flags &= ~(VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_HOST_ACCESS_ALLOW_TRANSFER_INSTEAD_BIT |
+                                  VMA_ALLOCATION_CREATE_MAPPED_BIT);
+        } else if (desc.memory == rhi::MemoryLocation::HostUpload && fast_host_memory.usable() && rhi::gpu_reads_directly(desc.usage)) {
+            // Written by the CPU, read by the GPU every frame (uniforms, vertex data): with Resizable BAR, put it where the GPU reads it fastest.
+            // The CPU still only writes it, sequentially, which is what write-combined BAR memory is good at.
+            alloc_info.preferredFlags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+        }
 
         auto buffer = allocator_->create_buffer(logical_device_->vk_handle(), buffer_info, alloc_info);
         if (!buffer) {
@@ -342,7 +354,7 @@ namespace SFT::Core::Vulkan {
             .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT,
             .usage = VMA_MEMORY_USAGE_AUTO,
         };
-        auto staging = allocator_->create_buffer(logical_device_->vk_handle(), staging_info, staging_alloc_info);
+        auto staging = allocator_->create_buffer(logical_device_->vk_handle(), staging_info, staging_alloc_info, AllocationTag{RHI::AllocationKind::Staging, "upload staging"});
         if (!staging) {
             return rhi_error_from_graphics(staging.error());
         }
@@ -397,6 +409,27 @@ namespace SFT::Core::Vulkan {
             state->pending.push_back(PendingUpload{value, std::move(upload), std::move(*staging), std::move(*command_buffer), std::move(destinations)});
         }
         return {};
+    }
+
+} // namespace SFT::Core::Vulkan
+
+namespace SFT::Core::Vulkan {
+
+    /// How the CPU can reach this device's fast memory; `STURDY_RHI_REBAR=0` makes the engine behave as if it could not (the answer here is
+    /// then `None`, so the placement policy and the staging paths agree).
+    rhi::HostVisibleDeviceMemory VulkanRhiDeviceBridge::host_visible_device_memory() const noexcept {
+        if (physical_device_ == nullptr) {
+            return {};
+        }
+        static const bool disabled = [] {
+            const char *value = std::getenv("STURDY_RHI_REBAR");
+            return value != nullptr && value[0] == '0';
+        }();
+        if (disabled) {
+            return {};
+        }
+        return classify_host_visible_device_memory(physical_device_->memory_properties(),
+                                                   physical_device_->properties().deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU);
     }
 
 } // namespace SFT::Core::Vulkan

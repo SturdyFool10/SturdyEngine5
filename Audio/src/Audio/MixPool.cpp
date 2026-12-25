@@ -44,6 +44,7 @@ namespace SFT::Audio {
     }
 
     void MixPool::helper_main(u32 participant) {
+        ::SFT::Foundation::Memory::track_current_thread_stack("Audio MixPool");
         RealtimeOptions options;
         options.raise_priority = true;
         prepare_realtime_thread(options);

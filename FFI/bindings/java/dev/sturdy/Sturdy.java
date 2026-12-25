@@ -18,7 +18,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public final class Sturdy {
     public static final int ABI_MAJOR = 0;
-    public static final int ABI_MINOR = 60;
+    public static final int ABI_MINOR = 62;
 
     private Sturdy() {}
 
@@ -392,6 +392,14 @@ public final class Sturdy {
         public static final int STURDY_CONTROLLER_BRAND_GAMESIR = 15;
         public static final int STURDY_CONTROLLER_BRAND_HYPERKIN = 16;
         public static final int STURDY_CONTROLLER_BRAND_OTHER = 17;
+    }
+
+    /** SturdyCpuCoreType */
+    public static final class SturdyCpuCoreType {
+        private SturdyCpuCoreType() {}
+        public static final int STURDY_CPU_CORE_UNKNOWN = 0;
+        public static final int STURDY_CPU_CORE_EFFICIENCY = 1;
+        public static final int STURDY_CPU_CORE_PERFORMANCE = 2;
     }
 
     /** SturdyCullMode */
@@ -942,6 +950,15 @@ public final class Sturdy {
         public static final int STURDY_HDR_TRANSFER_FUNCTION_PQ_ST2084 = 2;
         public static final int STURDY_HDR_TRANSFER_FUNCTION_HLG = 3;
         public static final int STURDY_HDR_TRANSFER_FUNCTION_LINEAR_EXTENDED = 4;
+    }
+
+    /** SturdyHostVisibleMemoryKind */
+    public static final class SturdyHostVisibleMemoryKind {
+        private SturdyHostVisibleMemoryKind() {}
+        public static final int STURDY_HOST_VISIBLE_MEMORY_NONE = 0;
+        public static final int STURDY_HOST_VISIBLE_MEMORY_SMALL_APERTURE = 1;
+        public static final int STURDY_HOST_VISIBLE_MEMORY_RESIZABLE_BAR = 2;
+        public static final int STURDY_HOST_VISIBLE_MEMORY_UNIFIED = 3;
     }
 
     /** SturdyHttpResponseKind */
@@ -1619,6 +1636,15 @@ public final class Sturdy {
         public static final int STURDY_REDUCE_MAX = 3;
     }
 
+    /** SturdyReflectionAttributeKind */
+    public static final class SturdyReflectionAttributeKind {
+        private SturdyReflectionAttributeKind() {}
+        public static final int STURDY_REFLECTION_ATTRIBUTE_BOOL = 0;
+        public static final int STURDY_REFLECTION_ATTRIBUTE_INT = 1;
+        public static final int STURDY_REFLECTION_ATTRIBUTE_FLOAT = 2;
+        public static final int STURDY_REFLECTION_ATTRIBUTE_STRING = 3;
+    }
+
     /** Render-graph stages that can be toggled per frame. */
     public static final class SturdyRenderFeature {
         private SturdyRenderFeature() {}
@@ -1812,6 +1838,17 @@ public final class Sturdy {
         public static final int STURDY_SHAPE_CONE = 6;
         public static final int STURDY_SHAPE_TORUS = 7;
         public static final int STURDY_SHAPE_TETRAHEDRON = 8;
+    }
+
+    /** SturdySimdLevel */
+    public static final class SturdySimdLevel {
+        private SturdySimdLevel() {}
+        public static final int STURDY_SIMD_SCALAR = 0;
+        public static final int STURDY_SIMD_AVX = 1;
+        public static final int STURDY_SIMD_AVX2 = 2;
+        public static final int STURDY_SIMD_AVX512 = 3;
+        public static final int STURDY_SIMD_NEON = 4;
+        public static final int STURDY_SIMD_RVV = 5;
     }
 
     /** SturdyStdioMode */
@@ -3528,6 +3565,18 @@ public final class Sturdy {
     public static final long OFFSET_SturdyBufferTextureCopy_extent_depth_or_layers = 48L;
     public static final long SIZE_SturdyBufferTextureCopy = 56L;
 
+    /** One range of a batched buffer write. (size 32, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyBufferWrite = MemoryLayout.structLayout(
+            LAYOUT_SturdyBuffer.withName("buffer"),
+            ValueLayout.JAVA_LONG.withName("offset"),
+            ValueLayout.ADDRESS.withName("data"),
+            ValueLayout.JAVA_LONG.withName("data_size")).withName("SturdyBufferWrite");
+    public static final long OFFSET_SturdyBufferWrite_buffer = 0L;
+    public static final long OFFSET_SturdyBufferWrite_offset = 8L;
+    public static final long OFFSET_SturdyBufferWrite_data = 16L;
+    public static final long OFFSET_SturdyBufferWrite_data_size = 24L;
+    public static final long SIZE_SturdyBufferWrite = 32L;
+
     /** SturdyByteRange (size 16, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyByteRange = MemoryLayout.structLayout(
             ValueLayout.JAVA_LONG.withName("start"),
@@ -3848,6 +3897,95 @@ public final class Sturdy {
     public static final long OFFSET_SturdyCopyOptions_limit = 8L;
     public static final long OFFSET_SturdyCopyOptions_shutdown_writer = 16L;
     public static final long SIZE_SturdyCopyOptions = 24L;
+
+    /** One logical core. (size 64, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyCpuCore = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("l1d_bytes"),
+            ValueLayout.JAVA_LONG.withName("l1i_bytes"),
+            ValueLayout.JAVA_LONG.withName("l2_bytes"),
+            ValueLayout.JAVA_LONG.withName("l3_bytes"),
+            ValueLayout.JAVA_INT.withName("x2apic_id"),
+            ValueLayout.JAVA_INT.withName("logical_cpu"),
+            ValueLayout.JAVA_INT.withName("processor_group"),
+            ValueLayout.JAVA_INT.withName("physical_core"),
+            ValueLayout.JAVA_INT.withName("type"),
+            ValueLayout.JAVA_INT.withName("extension_count"),
+            ValueLayout.JAVA_BYTE.withName("os_supports_avx"),
+            ValueLayout.JAVA_BYTE.withName("os_supports_avx512"),
+            ValueLayout.JAVA_BYTE.withName("per_thread_isa_detected"),
+            MemoryLayout.paddingLayout(5)).withName("SturdyCpuCore");
+    public static final long OFFSET_SturdyCpuCore_l1d_bytes = 0L;
+    public static final long OFFSET_SturdyCpuCore_l1i_bytes = 8L;
+    public static final long OFFSET_SturdyCpuCore_l2_bytes = 16L;
+    public static final long OFFSET_SturdyCpuCore_l3_bytes = 24L;
+    public static final long OFFSET_SturdyCpuCore_x2apic_id = 32L;
+    public static final long OFFSET_SturdyCpuCore_logical_cpu = 36L;
+    public static final long OFFSET_SturdyCpuCore_processor_group = 40L;
+    public static final long OFFSET_SturdyCpuCore_physical_core = 44L;
+    public static final long OFFSET_SturdyCpuCore_type = 48L;
+    public static final long OFFSET_SturdyCpuCore_extension_count = 52L;
+    public static final long OFFSET_SturdyCpuCore_os_supports_avx = 56L;
+    public static final long OFFSET_SturdyCpuCore_os_supports_avx512 = 57L;
+    public static final long OFFSET_SturdyCpuCore_per_thread_isa_detected = 58L;
+    public static final long SIZE_SturdyCpuCore = 64L;
+
+    /** The instruction-set features of the CPU the process runs on (the flags a SIMD dispatcher would test). An x86 flag is false on ARM and the reverse. (size 108, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyCpuFeatures = MemoryLayout.structLayout(
+            ValueLayout.JAVA_BYTE.withName("sse"),
+            ValueLayout.JAVA_BYTE.withName("sse2"),
+            ValueLayout.JAVA_BYTE.withName("sse3"),
+            ValueLayout.JAVA_BYTE.withName("ssse3"),
+            ValueLayout.JAVA_BYTE.withName("sse4_1"),
+            ValueLayout.JAVA_BYTE.withName("sse4_2"),
+            ValueLayout.JAVA_BYTE.withName("popcnt"),
+            ValueLayout.JAVA_BYTE.withName("avx"),
+            ValueLayout.JAVA_BYTE.withName("avx2"),
+            ValueLayout.JAVA_BYTE.withName("fma3"),
+            ValueLayout.JAVA_BYTE.withName("f16c"),
+            ValueLayout.JAVA_BYTE.withName("bmi1"),
+            ValueLayout.JAVA_BYTE.withName("bmi2"),
+            ValueLayout.JAVA_BYTE.withName("avx512f"),
+            ValueLayout.JAVA_BYTE.withName("avx512bw"),
+            ValueLayout.JAVA_BYTE.withName("avx512cd"),
+            ValueLayout.JAVA_BYTE.withName("avx512dq"),
+            ValueLayout.JAVA_BYTE.withName("avx512vl"),
+            ValueLayout.JAVA_BYTE.withName("hybrid"),
+            ValueLayout.JAVA_BYTE.withName("os_supports_avx"),
+            ValueLayout.JAVA_BYTE.withName("os_supports_avx512"),
+            ValueLayout.JAVA_BYTE.withName("neon"),
+            ValueLayout.JAVA_BYTE.withName("sve"),
+            ValueLayout.JAVA_BYTE.withName("rvv"),
+            ValueLayout.JAVA_INT.withName("best_simd_level"),
+            MemoryLayout.sequenceLayout(16, ValueLayout.JAVA_BYTE).withName("vendor"),
+            MemoryLayout.sequenceLayout(64, ValueLayout.JAVA_BYTE).withName("brand")).withName("SturdyCpuFeatures");
+    public static final long OFFSET_SturdyCpuFeatures_sse = 0L;
+    public static final long OFFSET_SturdyCpuFeatures_sse2 = 1L;
+    public static final long OFFSET_SturdyCpuFeatures_sse3 = 2L;
+    public static final long OFFSET_SturdyCpuFeatures_ssse3 = 3L;
+    public static final long OFFSET_SturdyCpuFeatures_sse4_1 = 4L;
+    public static final long OFFSET_SturdyCpuFeatures_sse4_2 = 5L;
+    public static final long OFFSET_SturdyCpuFeatures_popcnt = 6L;
+    public static final long OFFSET_SturdyCpuFeatures_avx = 7L;
+    public static final long OFFSET_SturdyCpuFeatures_avx2 = 8L;
+    public static final long OFFSET_SturdyCpuFeatures_fma3 = 9L;
+    public static final long OFFSET_SturdyCpuFeatures_f16c = 10L;
+    public static final long OFFSET_SturdyCpuFeatures_bmi1 = 11L;
+    public static final long OFFSET_SturdyCpuFeatures_bmi2 = 12L;
+    public static final long OFFSET_SturdyCpuFeatures_avx512f = 13L;
+    public static final long OFFSET_SturdyCpuFeatures_avx512bw = 14L;
+    public static final long OFFSET_SturdyCpuFeatures_avx512cd = 15L;
+    public static final long OFFSET_SturdyCpuFeatures_avx512dq = 16L;
+    public static final long OFFSET_SturdyCpuFeatures_avx512vl = 17L;
+    public static final long OFFSET_SturdyCpuFeatures_hybrid = 18L;
+    public static final long OFFSET_SturdyCpuFeatures_os_supports_avx = 19L;
+    public static final long OFFSET_SturdyCpuFeatures_os_supports_avx512 = 20L;
+    public static final long OFFSET_SturdyCpuFeatures_neon = 21L;
+    public static final long OFFSET_SturdyCpuFeatures_sve = 22L;
+    public static final long OFFSET_SturdyCpuFeatures_rvv = 23L;
+    public static final long OFFSET_SturdyCpuFeatures_best_simd_level = 24L;
+    public static final long OFFSET_SturdyCpuFeatures_vendor = 28L;
+    public static final long OFFSET_SturdyCpuFeatures_brand = 44L;
+    public static final long SIZE_SturdyCpuFeatures = 108L;
 
     /** One frame of an animated cursor: tightly packed RGBA8 (`width * height * 4` bytes, the size given to the call). (size 16, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyCursorFrame = MemoryLayout.structLayout(
@@ -4280,6 +4418,68 @@ public final class Sturdy {
     public static final long OFFSET_SturdyEntity_generation = 4L;
     public static final long SIZE_SturdyEntity = 8L;
 
+    /** The numeric properties behind the features (ray tracing limits are also in `sturdy_rhi_ray_tracing_properties`). A property of a feature the device does not have is zero. (size 72, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyFeatureProperties = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            ValueLayout.JAVA_INT.withName("mesh_max_task_work_group_invocations"),
+            ValueLayout.JAVA_INT.withName("mesh_max_mesh_work_group_invocations"),
+            ValueLayout.JAVA_INT.withName("mesh_max_output_vertices"),
+            ValueLayout.JAVA_INT.withName("mesh_max_output_primitives"),
+            ValueLayout.JAVA_INT.withName("mesh_max_multiview_view_count"),
+            ValueLayout.JAVA_INT.withName("mesh_max_payload_size"),
+            ValueLayout.JAVA_INT.withName("shading_rate_min_tile_width"),
+            ValueLayout.JAVA_INT.withName("shading_rate_min_tile_height"),
+            ValueLayout.JAVA_INT.withName("shading_rate_max_tile_width"),
+            ValueLayout.JAVA_INT.withName("shading_rate_max_tile_height"),
+            ValueLayout.JAVA_INT.withName("subgroup_min_size"),
+            ValueLayout.JAVA_INT.withName("subgroup_max_size"),
+            ValueLayout.JAVA_INT.withName("subgroup_supported_stage_mask"),
+            ValueLayout.JAVA_INT.withName("subgroup_supported_operation_mask"),
+            ValueLayout.JAVA_INT.withName("descriptor_max_update_after_bind"),
+            ValueLayout.JAVA_INT.withName("descriptor_max_variable_count"),
+            ValueLayout.JAVA_BYTE.withName("sparse_standard_2d_block_shape"),
+            ValueLayout.JAVA_BYTE.withName("sparse_standard_3d_block_shape"),
+            ValueLayout.JAVA_BYTE.withName("sparse_aligned_mip_size"),
+            ValueLayout.JAVA_BYTE.withName("sparse_non_resident_strict")).withName("SturdyFeatureProperties");
+    public static final long OFFSET_SturdyFeatureProperties_struct_size = 0L;
+    public static final long OFFSET_SturdyFeatureProperties_mesh_max_task_work_group_invocations = 4L;
+    public static final long OFFSET_SturdyFeatureProperties_mesh_max_mesh_work_group_invocations = 8L;
+    public static final long OFFSET_SturdyFeatureProperties_mesh_max_output_vertices = 12L;
+    public static final long OFFSET_SturdyFeatureProperties_mesh_max_output_primitives = 16L;
+    public static final long OFFSET_SturdyFeatureProperties_mesh_max_multiview_view_count = 20L;
+    public static final long OFFSET_SturdyFeatureProperties_mesh_max_payload_size = 24L;
+    public static final long OFFSET_SturdyFeatureProperties_shading_rate_min_tile_width = 28L;
+    public static final long OFFSET_SturdyFeatureProperties_shading_rate_min_tile_height = 32L;
+    public static final long OFFSET_SturdyFeatureProperties_shading_rate_max_tile_width = 36L;
+    public static final long OFFSET_SturdyFeatureProperties_shading_rate_max_tile_height = 40L;
+    public static final long OFFSET_SturdyFeatureProperties_subgroup_min_size = 44L;
+    public static final long OFFSET_SturdyFeatureProperties_subgroup_max_size = 48L;
+    public static final long OFFSET_SturdyFeatureProperties_subgroup_supported_stage_mask = 52L;
+    public static final long OFFSET_SturdyFeatureProperties_subgroup_supported_operation_mask = 56L;
+    public static final long OFFSET_SturdyFeatureProperties_descriptor_max_update_after_bind = 60L;
+    public static final long OFFSET_SturdyFeatureProperties_descriptor_max_variable_count = 64L;
+    public static final long OFFSET_SturdyFeatureProperties_sparse_standard_2d_block_shape = 68L;
+    public static final long OFFSET_SturdyFeatureProperties_sparse_standard_3d_block_shape = 69L;
+    public static final long OFFSET_SturdyFeatureProperties_sparse_aligned_mip_size = 70L;
+    public static final long OFFSET_SturdyFeatureProperties_sparse_non_resident_strict = 71L;
+    public static final long SIZE_SturdyFeatureProperties = 72L;
+
+    /** What device creation did with one feature: asked for, got, or missing. (size 6, alignment 1) */
+    public static final MemoryLayout LAYOUT_SturdyFeatureStatus = MemoryLayout.structLayout(
+            ValueLayout.JAVA_BYTE.withName("supported"),
+            ValueLayout.JAVA_BYTE.withName("requested_required"),
+            ValueLayout.JAVA_BYTE.withName("requested_optional"),
+            ValueLayout.JAVA_BYTE.withName("enabled"),
+            ValueLayout.JAVA_BYTE.withName("missing_required"),
+            ValueLayout.JAVA_BYTE.withName("unavailable_optional")).withName("SturdyFeatureStatus");
+    public static final long OFFSET_SturdyFeatureStatus_supported = 0L;
+    public static final long OFFSET_SturdyFeatureStatus_requested_required = 1L;
+    public static final long OFFSET_SturdyFeatureStatus_requested_optional = 2L;
+    public static final long OFFSET_SturdyFeatureStatus_enabled = 3L;
+    public static final long OFFSET_SturdyFeatureStatus_missing_required = 4L;
+    public static final long OFFSET_SturdyFeatureStatus_unavailable_optional = 5L;
+    public static final long SIZE_SturdyFeatureStatus = 6L;
+
     /** Whether a feature is available, with the reason when it is not (or only partly). `note` is a static string owned by the engine: it stays valid for the life of the process; it is empty when the feature is fully supported. (size 16, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyFeatureSupport = MemoryLayout.structLayout(
             ValueLayout.JAVA_BYTE.withName("supported"),
@@ -4337,6 +4537,23 @@ public final class Sturdy {
     public static final long OFFSET_SturdyFileFilter_name = 0L;
     public static final long OFFSET_SturdyFileFilter_pattern = 8L;
     public static final long SIZE_SturdyFileFilter = 16L;
+
+    /** What a device can do with a texture format. (size 12, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyFormatCapabilities = MemoryLayout.structLayout(
+            ValueLayout.JAVA_BYTE.withName("sampled"),
+            ValueLayout.JAVA_BYTE.withName("filterable"),
+            ValueLayout.JAVA_BYTE.withName("color_attachment"),
+            ValueLayout.JAVA_BYTE.withName("blendable"),
+            ValueLayout.JAVA_BYTE.withName("storage"),
+            MemoryLayout.paddingLayout(3),
+            ValueLayout.JAVA_INT.withName("sample_counts")).withName("SturdyFormatCapabilities");
+    public static final long OFFSET_SturdyFormatCapabilities_sampled = 0L;
+    public static final long OFFSET_SturdyFormatCapabilities_filterable = 1L;
+    public static final long OFFSET_SturdyFormatCapabilities_color_attachment = 2L;
+    public static final long OFFSET_SturdyFormatCapabilities_blendable = 3L;
+    public static final long OFFSET_SturdyFormatCapabilities_storage = 4L;
+    public static final long OFFSET_SturdyFormatCapabilities_sample_counts = 8L;
+    public static final long SIZE_SturdyFormatCapabilities = 12L;
 
     /** One ring of a foveation profile: out to `radius_deg` from the gaze, fragments are `1 < < log2_width` by `1 < < log2_height` pixels. (size 8, alignment 4) */
     public static final MemoryLayout LAYOUT_SturdyFoveationRing = MemoryLayout.structLayout(
@@ -5026,6 +5243,18 @@ public final class Sturdy {
     public static final long OFFSET_SturdyHitTestRegions_no_drag = 32L;
     public static final long OFFSET_SturdyHitTestRegions_no_drag_count = 40L;
     public static final long SIZE_SturdyHitTestRegions = 48L;
+
+    /** SturdyHostVisibleDeviceMemory (size 24, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyHostVisibleDeviceMemory = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("kind"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.JAVA_LONG.withName("bytes"),
+            ValueLayout.JAVA_BYTE.withName("usable"),
+            MemoryLayout.paddingLayout(7)).withName("SturdyHostVisibleDeviceMemory");
+    public static final long OFFSET_SturdyHostVisibleDeviceMemory_kind = 0L;
+    public static final long OFFSET_SturdyHostVisibleDeviceMemory_bytes = 8L;
+    public static final long OFFSET_SturdyHostVisibleDeviceMemory_usable = 16L;
+    public static final long SIZE_SturdyHostVisibleDeviceMemory = 24L;
 
     /** How to verify a server (client side of TLS/QUIC/HTTPS/WSS). Chain and host name are always checked unless `pinned_sha256` names the exact certificate(s) accepted. (size 72, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyTlsClientOptions = MemoryLayout.structLayout(
@@ -5764,6 +5993,56 @@ public final class Sturdy {
             ValueLayout.JAVA_LONG.withName("id")).withName("SturdyMemoryHeap");
     public static final long OFFSET_SturdyMemoryHeap_id = 0L;
     public static final long SIZE_SturdyMemoryHeap = 8L;
+
+    /** One memory heap of the device as the operating system sees this process's use of it. (size 32, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyMemoryHeapBudget = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("size_bytes"),
+            ValueLayout.JAVA_LONG.withName("budget_bytes"),
+            ValueLayout.JAVA_LONG.withName("usage_bytes"),
+            ValueLayout.JAVA_BYTE.withName("device_local"),
+            MemoryLayout.paddingLayout(7)).withName("SturdyMemoryHeapBudget");
+    public static final long OFFSET_SturdyMemoryHeapBudget_size_bytes = 0L;
+    public static final long OFFSET_SturdyMemoryHeapBudget_budget_bytes = 8L;
+    public static final long OFFSET_SturdyMemoryHeapBudget_usage_bytes = 16L;
+    public static final long OFFSET_SturdyMemoryHeapBudget_device_local = 24L;
+    public static final long SIZE_SturdyMemoryHeapBudget = 32L;
+
+    /** SturdyMemoryKindTotals (size 40, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyMemoryKindTotals = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("live_count"),
+            ValueLayout.JAVA_LONG.withName("live_bytes"),
+            ValueLayout.JAVA_LONG.withName("peak_bytes"),
+            ValueLayout.JAVA_LONG.withName("allocated_count"),
+            ValueLayout.JAVA_LONG.withName("freed_count")).withName("SturdyMemoryKindTotals");
+    public static final long OFFSET_SturdyMemoryKindTotals_live_count = 0L;
+    public static final long OFFSET_SturdyMemoryKindTotals_live_bytes = 8L;
+    public static final long OFFSET_SturdyMemoryKindTotals_peak_bytes = 16L;
+    public static final long OFFSET_SturdyMemoryKindTotals_allocated_count = 24L;
+    public static final long OFFSET_SturdyMemoryKindTotals_freed_count = 32L;
+    public static final long SIZE_SturdyMemoryKindTotals = 40L;
+
+    /** The device's tracked GPU allocations, summed. `STURDY_ERROR_NOT_AVAILABLE` on a backend that does not track. (size 64, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyMemoryReportSummary = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("live_bytes"),
+            ValueLayout.JAVA_LONG.withName("live_count"),
+            ValueLayout.JAVA_LONG.withName("peak_bytes"),
+            ValueLayout.JAVA_LONG.withName("allocator_bytes"),
+            ValueLayout.JAVA_LONG.withName("tracked_allocator_bytes"),
+            ValueLayout.JAVA_LONG.withName("swept_count"),
+            ValueLayout.JAVA_LONG.withName("untracked_bytes"),
+            ValueLayout.JAVA_BYTE.withName("allocator_measured"),
+            MemoryLayout.paddingLayout(3),
+            ValueLayout.JAVA_INT.withName("kind_count")).withName("SturdyMemoryReportSummary");
+    public static final long OFFSET_SturdyMemoryReportSummary_live_bytes = 0L;
+    public static final long OFFSET_SturdyMemoryReportSummary_live_count = 8L;
+    public static final long OFFSET_SturdyMemoryReportSummary_peak_bytes = 16L;
+    public static final long OFFSET_SturdyMemoryReportSummary_allocator_bytes = 24L;
+    public static final long OFFSET_SturdyMemoryReportSummary_tracked_allocator_bytes = 32L;
+    public static final long OFFSET_SturdyMemoryReportSummary_swept_count = 40L;
+    public static final long OFFSET_SturdyMemoryReportSummary_untracked_bytes = 48L;
+    public static final long OFFSET_SturdyMemoryReportSummary_allocator_measured = 56L;
+    public static final long OFFSET_SturdyMemoryReportSummary_kind_count = 60L;
+    public static final long SIZE_SturdyMemoryReportSummary = 64L;
 
     /** SturdyMessageBoxOptions (size 48, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyMessageBoxOptions = MemoryLayout.structLayout(
@@ -7088,6 +7367,70 @@ public final class Sturdy {
     public static final long OFFSET_SturdyRagdollOptions_torso_radius_ratio = 12L;
     public static final long SIZE_SturdyRagdollOptions = 16L;
 
+    /** A registered RAM account (see `sturdy_ram_register_account`). (size 8, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyRamAccount = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("id")).withName("SturdyRamAccount");
+    public static final long OFFSET_SturdyRamAccount_id = 0L;
+    public static final long SIZE_SturdyRamAccount = 8L;
+
+    /** One snapshot of the process's RAM, taken by `sturdy_ram_snapshot` and read through the calls below until `sturdy_ram_snapshot_release`. (size 8, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyRamSnapshot = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("id")).withName("SturdyRamSnapshot");
+    public static final long OFFSET_SturdyRamSnapshot_id = 0L;
+    public static final long SIZE_SturdyRamSnapshot = 8L;
+
+    /** One thread's stack. (size 40, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyRamStack = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("thread_id"),
+            ValueLayout.JAVA_LONG.withName("reserved_bytes"),
+            ValueLayout.JAVA_LONG.withName("committed_bytes"),
+            ValueLayout.JAVA_LONG.withName("depth_bytes"),
+            ValueLayout.JAVA_BYTE.withName("depth_valid"),
+            ValueLayout.JAVA_BYTE.withName("measured"),
+            MemoryLayout.paddingLayout(6)).withName("SturdyRamStack");
+    public static final long OFFSET_SturdyRamStack_thread_id = 0L;
+    public static final long OFFSET_SturdyRamStack_reserved_bytes = 8L;
+    public static final long OFFSET_SturdyRamStack_committed_bytes = 16L;
+    public static final long OFFSET_SturdyRamStack_depth_bytes = 24L;
+    public static final long OFFSET_SturdyRamStack_depth_valid = 32L;
+    public static final long OFFSET_SturdyRamStack_measured = 33L;
+    public static final long SIZE_SturdyRamStack = 40L;
+
+    /** The totals of a snapshot. Every figure is in bytes. (size 112, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyRamSummary = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("mimalloc_bytes"),
+            ValueLayout.JAVA_LONG.withName("system_heap_in_use_bytes"),
+            ValueLayout.JAVA_LONG.withName("system_heap_committed_bytes"),
+            ValueLayout.JAVA_LONG.withName("heap_bytes"),
+            ValueLayout.JAVA_LONG.withName("stack_committed_bytes"),
+            ValueLayout.JAVA_LONG.withName("stack_reserved_bytes"),
+            ValueLayout.JAVA_LONG.withName("tracked_bytes"),
+            ValueLayout.JAVA_LONG.withName("resident_bytes"),
+            ValueLayout.JAVA_LONG.withName("other_bytes"),
+            ValueLayout.JAVA_LONG.withName("accounted_bytes"),
+            ValueLayout.JAVA_LONG.withName("unaccounted_heap_bytes"),
+            ValueLayout.JAVA_LONG.withName("os_thread_count"),
+            ValueLayout.JAVA_INT.withName("stack_count"),
+            ValueLayout.JAVA_INT.withName("account_count"),
+            ValueLayout.JAVA_BYTE.withName("system_heap_measured"),
+            MemoryLayout.paddingLayout(7)).withName("SturdyRamSummary");
+    public static final long OFFSET_SturdyRamSummary_mimalloc_bytes = 0L;
+    public static final long OFFSET_SturdyRamSummary_system_heap_in_use_bytes = 8L;
+    public static final long OFFSET_SturdyRamSummary_system_heap_committed_bytes = 16L;
+    public static final long OFFSET_SturdyRamSummary_heap_bytes = 24L;
+    public static final long OFFSET_SturdyRamSummary_stack_committed_bytes = 32L;
+    public static final long OFFSET_SturdyRamSummary_stack_reserved_bytes = 40L;
+    public static final long OFFSET_SturdyRamSummary_tracked_bytes = 48L;
+    public static final long OFFSET_SturdyRamSummary_resident_bytes = 56L;
+    public static final long OFFSET_SturdyRamSummary_other_bytes = 64L;
+    public static final long OFFSET_SturdyRamSummary_accounted_bytes = 72L;
+    public static final long OFFSET_SturdyRamSummary_unaccounted_heap_bytes = 80L;
+    public static final long OFFSET_SturdyRamSummary_os_thread_count = 88L;
+    public static final long OFFSET_SturdyRamSummary_stack_count = 96L;
+    public static final long OFFSET_SturdyRamSummary_account_count = 100L;
+    public static final long OFFSET_SturdyRamSummary_system_heap_measured = 104L;
+    public static final long SIZE_SturdyRamSummary = 112L;
+
     /** Rasterizer fixed-function state. (size 32, alignment 4) */
     public static final MemoryLayout LAYOUT_SturdyRasterizationState = MemoryLayout.structLayout(
             ValueLayout.JAVA_INT.withName("polygon_mode"),
@@ -7211,6 +7554,19 @@ public final class Sturdy {
     public static final long OFFSET_SturdyRect2D_height = 12L;
     public static final long SIZE_SturdyRect2D = 16L;
 
+    /** An attribute's value. Only the member named by `kind` is meaningful; a string value travels beside this struct as text. (size 24, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyReflectionAttribute = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("kind"),
+            ValueLayout.JAVA_BYTE.withName("bool_value"),
+            MemoryLayout.paddingLayout(3),
+            ValueLayout.JAVA_LONG.withName("int_value"),
+            ValueLayout.JAVA_DOUBLE.withName("float_value")).withName("SturdyReflectionAttribute");
+    public static final long OFFSET_SturdyReflectionAttribute_kind = 0L;
+    public static final long OFFSET_SturdyReflectionAttribute_bool_value = 4L;
+    public static final long OFFSET_SturdyReflectionAttribute_int_value = 8L;
+    public static final long OFFSET_SturdyReflectionAttribute_float_value = 16L;
+    public static final long SIZE_SturdyReflectionAttribute = 24L;
+
     /** Identifies a reflected type, field, method, event, or enum. Derived from its canonical name and stable for the process lifetime (or until unregistered) — the same shape as `SturdyResourceId`, since both wrap the engine's underlying 128-bit name hash identically. (size 16, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyReflectionId = MemoryLayout.structLayout(
             ValueLayout.JAVA_LONG.withName("high"),
@@ -7218,6 +7574,27 @@ public final class Sturdy {
     public static final long OFFSET_SturdyReflectionId_high = 0L;
     public static final long OFFSET_SturdyReflectionId_low = 8L;
     public static final long SIZE_SturdyReflectionId = 16L;
+
+    /** What a reflected enum is made of. (size 32, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyReflectionEnumInfo = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("size"),
+            ValueLayout.JAVA_INT.withName("align"),
+            ValueLayout.JAVA_INT.withName("enumerator_count"),
+            MemoryLayout.paddingLayout(4),
+            LAYOUT_SturdyReflectionId.withName("underlying_type")).withName("SturdyReflectionEnumInfo");
+    public static final long OFFSET_SturdyReflectionEnumInfo_size = 0L;
+    public static final long OFFSET_SturdyReflectionEnumInfo_align = 4L;
+    public static final long OFFSET_SturdyReflectionEnumInfo_enumerator_count = 8L;
+    public static final long OFFSET_SturdyReflectionEnumInfo_underlying_type = 16L;
+    public static final long SIZE_SturdyReflectionEnumInfo = 32L;
+
+    /** SturdyReflectionEnumerator (size 16, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyReflectionEnumerator = MemoryLayout.structLayout(
+            ValueLayout.ADDRESS.withName("name"),
+            ValueLayout.JAVA_LONG.withName("value")).withName("SturdyReflectionEnumerator");
+    public static final long OFFSET_SturdyReflectionEnumerator_name = 0L;
+    public static final long OFFSET_SturdyReflectionEnumerator_value = 8L;
+    public static final long SIZE_SturdyReflectionEnumerator = 16L;
 
     /** What the engine knows about a reflected field. (size 56, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyReflectionFieldInfo = MemoryLayout.structLayout(
@@ -7242,6 +7619,16 @@ public final class Sturdy {
     public static final long OFFSET_SturdyReflectionFieldInfo_is_container = 50L;
     public static final long OFFSET_SturdyReflectionFieldInfo_reserved = 51L;
     public static final long SIZE_SturdyReflectionFieldInfo = 56L;
+
+    /** How much RAM one object of a reflected type occupies. (size 24, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyReflectionFootprint = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("inline_bytes"),
+            ValueLayout.JAVA_LONG.withName("heap_bytes"),
+            ValueLayout.JAVA_LONG.withName("opaque_values")).withName("SturdyReflectionFootprint");
+    public static final long OFFSET_SturdyReflectionFootprint_inline_bytes = 0L;
+    public static final long OFFSET_SturdyReflectionFootprint_heap_bytes = 8L;
+    public static final long OFFSET_SturdyReflectionFootprint_opaque_values = 16L;
+    public static final long SIZE_SturdyReflectionFootprint = 24L;
 
     /** What the engine knows about a reflected method. (size 48, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyReflectionMethodInfo = MemoryLayout.structLayout(
@@ -8076,6 +8463,12 @@ public final class Sturdy {
     public static final long OFFSET_SturdySteamController_gamepad_index = 12L;
     public static final long SIZE_SturdySteamController = 16L;
 
+    /** A monotonic stopwatch started when it is created. (size 8, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyStopwatch = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("id")).withName("SturdyStopwatch");
+    public static final long OFFSET_SturdyStopwatch_id = 0L;
+    public static final long SIZE_SturdyStopwatch = 8L;
+
     /** Handle to a system registered through `sturdy_ecs_add_system_ex`. (size 8, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdySystem = MemoryLayout.structLayout(
             ValueLayout.JAVA_LONG.withName("token")).withName("SturdySystem");
@@ -8444,6 +8837,19 @@ public final class Sturdy {
     public static final long OFFSET_SturdyTraceRaysDesc_height = 132L;
     public static final long OFFSET_SturdyTraceRaysDesc_depth = 136L;
     public static final long SIZE_SturdyTraceRaysDesc = 144L;
+
+    /** One live GPU allocation. (size 24, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyTrackedAllocation = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("id"),
+            ValueLayout.JAVA_LONG.withName("size_bytes"),
+            ValueLayout.JAVA_INT.withName("kind"),
+            ValueLayout.JAVA_BYTE.withName("device_local"),
+            MemoryLayout.paddingLayout(3)).withName("SturdyTrackedAllocation");
+    public static final long OFFSET_SturdyTrackedAllocation_id = 0L;
+    public static final long OFFSET_SturdyTrackedAllocation_size_bytes = 8L;
+    public static final long OFFSET_SturdyTrackedAllocation_kind = 16L;
+    public static final long OFFSET_SturdyTrackedAllocation_device_local = 20L;
+    public static final long SIZE_SturdyTrackedAllocation = 24L;
 
     /** A notification-area / menu-bar icon. Owned: lives until `sturdy_tray_destroy`. (size 8, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyTray = MemoryLayout.structLayout(
@@ -9421,6 +9827,38 @@ public final class Sturdy {
     public static final long OFFSET_SturdyWatchOptions_max_pending_events = 32L;
     public static final long SIZE_SturdyWatchOptions = 40L;
 
+    /** A watchdog: a thread that notices when the code that should be calling `sturdy_watchdog_beat` stops doing so. (size 8, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyWatchdog = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("id")).withName("SturdyWatchdog");
+    public static final long OFFSET_SturdyWatchdog_id = 0L;
+    public static final long SIZE_SturdyWatchdog = 8L;
+
+    /** SturdyWatchdogSettings (size 80, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyWatchdogSettings = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.JAVA_DOUBLE.withName("stall_seconds"),
+            ValueLayout.JAVA_DOUBLE.withName("poll_seconds"),
+            ValueLayout.JAVA_DOUBLE.withName("abort_after_seconds"),
+            ValueLayout.ADDRESS.withName("name"),
+            ValueLayout.JAVA_BYTE.withName("log"),
+            MemoryLayout.paddingLayout(7),
+            ValueLayout.ADDRESS.withName("on_stall"),
+            ValueLayout.ADDRESS.withName("on_recover"),
+            ValueLayout.ADDRESS.withName("on_abort"),
+            ValueLayout.ADDRESS.withName("user_data")).withName("SturdyWatchdogSettings");
+    public static final long OFFSET_SturdyWatchdogSettings_struct_size = 0L;
+    public static final long OFFSET_SturdyWatchdogSettings_stall_seconds = 8L;
+    public static final long OFFSET_SturdyWatchdogSettings_poll_seconds = 16L;
+    public static final long OFFSET_SturdyWatchdogSettings_abort_after_seconds = 24L;
+    public static final long OFFSET_SturdyWatchdogSettings_name = 32L;
+    public static final long OFFSET_SturdyWatchdogSettings_log = 40L;
+    public static final long OFFSET_SturdyWatchdogSettings_on_stall = 48L;
+    public static final long OFFSET_SturdyWatchdogSettings_on_recover = 56L;
+    public static final long OFFSET_SturdyWatchdogSettings_on_abort = 64L;
+    public static final long OFFSET_SturdyWatchdogSettings_user_data = 72L;
+    public static final long SIZE_SturdyWatchdogSettings = 80L;
+
     /** The engine's raw WebGPU objects. (size 40, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyWebGpuHandles = MemoryLayout.structLayout(
             ValueLayout.JAVA_INT.withName("struct_size"),
@@ -9776,6 +10214,8 @@ public final class Sturdy {
     public static final FunctionDescriptor DESCRIPTOR_SturdyParScopeFn = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, LAYOUT_SturdyAsyncObject);
     public static final FunctionDescriptor DESCRIPTOR_SturdyPhysicsRayQuery = FunctionDescriptor.of(ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS, LAYOUT_SturdyVec3, LAYOUT_SturdyVec3, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS);
     public static final FunctionDescriptor DESCRIPTOR_SturdyPluginEntryFn = FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS);
+    public static final FunctionDescriptor DESCRIPTOR_SturdyRamMeasureCallback = FunctionDescriptor.of(ValueLayout.JAVA_LONG, ValueLayout.ADDRESS);
+    public static final FunctionDescriptor DESCRIPTOR_SturdyReflectionConstructorFn = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS);
     public static final FunctionDescriptor DESCRIPTOR_SturdyReflectionCopyConstructFn = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS);
     public static final FunctionDescriptor DESCRIPTOR_SturdyReflectionDefaultConstructFn = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.ADDRESS);
     public static final FunctionDescriptor DESCRIPTOR_SturdyReflectionDestroyFn = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.ADDRESS);
@@ -9802,6 +10242,8 @@ public final class Sturdy {
     public static final FunctionDescriptor DESCRIPTOR_SturdyUiTreeDirtyCheck = FunctionDescriptor.of(ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS);
     public static final FunctionDescriptor DESCRIPTOR_SturdyUpdateHook = FunctionDescriptor.ofVoid(LAYOUT_SturdyEngine, ValueLayout.JAVA_DOUBLE, ValueLayout.ADDRESS);
     public static final FunctionDescriptor DESCRIPTOR_SturdyViewCallback = FunctionDescriptor.of(ValueLayout.JAVA_BYTE, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, LAYOUT_SturdyFrame, ValueLayout.ADDRESS);
+    public static final FunctionDescriptor DESCRIPTOR_SturdyWatchdogRecoverCallback = FunctionDescriptor.ofVoid(ValueLayout.JAVA_DOUBLE, ValueLayout.ADDRESS);
+    public static final FunctionDescriptor DESCRIPTOR_SturdyWatchdogStallCallback = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.JAVA_DOUBLE, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS);
     public static final FunctionDescriptor DESCRIPTOR_SturdyWebSocketFn = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, LAYOUT_SturdyAsyncObject, ValueLayout.ADDRESS);
 
     // ---- the library ----
@@ -11258,6 +11700,24 @@ public final class Sturdy {
         return (int) h.invokeExact(sink, data, size);
     }
 
+    // The root set by `sturdy_cache_set_root`; `STURDY_ERROR_NOT_AVAILABLE` when none is set (each cache then uses its own default).
+    public static int sturdy_cache_root(MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_cache_root", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(buffer, capacity, out_length);
+    }
+
+    // Where the engine keeps its caches (compiled shaders, pipelines, reflection, baked textures). Setting it moves every cache under `root`.
+    public static int sturdy_cache_set_root(MemorySegment root) throws Throwable {
+        MethodHandle h = handle("sturdy_cache_set_root", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(root);
+    }
+
+    // The directory a named cache lives in: ` <root >/ <name >` when a root is set, else `legacy_default` (may be null for an empty path).
+    public static int sturdy_cache_subdirectory(MemorySegment name, MemorySegment legacy_default, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_cache_subdirectory", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(name, legacy_default, buffer, capacity, out_length);
+    }
+
     // Fills `settings` with `struct_size` and engine defaults (disabled — the body-camera look is opt-in).
     public static int sturdy_camera_emulation_settings_init(MemorySegment settings) throws Throwable {
         MethodHandle h = handle("sturdy_camera_emulation_settings_init", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
@@ -11378,6 +11838,55 @@ public final class Sturdy {
     public static int sturdy_cookie_jar_store_from_response(MemorySegment jar, MemorySegment host, MemorySegment path, byte https, MemorySegment response_headers, int header_count) throws Throwable {
         MethodHandle h = handle("sturdy_cookie_jar_store_from_response", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAsyncObject, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
         return (int) h.invokeExact(jar, host, path, https, response_headers, header_count);
+    }
+
+    public static int sturdy_cpu_core(int logical_index, MemorySegment out_core) throws Throwable {
+        MethodHandle h = handle("sturdy_cpu_core", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(logical_index, out_core);
+    }
+
+    public static int sturdy_cpu_core_count(MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_cpu_core_count", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(out_count);
+    }
+
+    // Whether a logical core has an extension.
+    public static int sturdy_cpu_core_has_extension(int logical_index, int extension, MemorySegment out_has) throws Throwable {
+        MethodHandle h = handle("sturdy_cpu_core_has_extension", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(logical_index, extension, out_has);
+    }
+
+    // The core the calling thread is on right now (it may move); `type` and `x2apic_id` are what the CPU reports.
+    public static int sturdy_cpu_current_core(MemorySegment out_type, MemorySegment out_x2apic_id) throws Throwable {
+        MethodHandle h = handle("sturdy_cpu_current_core", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(out_type, out_x2apic_id);
+    }
+
+    // The names of every ISA extension the engine knows (x86, Arm and RISC-V), by index below `sturdy_cpu_extension_count`.
+    public static int sturdy_cpu_extension_count(MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_cpu_extension_count", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(out_count);
+    }
+
+    public static int sturdy_cpu_extension_name(int extension, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_cpu_extension_name", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(extension, buffer, capacity, out_length);
+    }
+
+    public static int sturdy_cpu_features(MemorySegment out_features) throws Throwable {
+        MethodHandle h = handle("sturdy_cpu_features", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(out_features);
+    }
+
+    // Whether the cores differ in type or in the extensions they support.
+    public static int sturdy_cpu_is_hybrid(MemorySegment out_hybrid) throws Throwable {
+        MethodHandle h = handle("sturdy_cpu_is_hybrid", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(out_hybrid);
+    }
+
+    public static int sturdy_cpu_physical_core_count(MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_cpu_physical_core_count", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(out_count);
     }
 
     // `head_size` 0 picks a size from the arrow's length.
@@ -15390,6 +15899,63 @@ public final class Sturdy {
         return (int) h.invokeExact(ragdoll, out_mass);
     }
 
+    // The calling thread's own stack, including its current depth, whether or not it is registered. `name` receives its registered name (string-output convention; null buffer to query the length), and may be null.
+    public static int sturdy_ram_current_stack(MemorySegment out_stack, MemorySegment name, long capacity, MemorySegment out_name_length) throws Throwable {
+        MethodHandle h = handle("sturdy_ram_current_stack", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(out_stack, name, capacity, out_name_length);
+    }
+
+    // Claims a share of the heap: every snapshot calls `measure(user_data)` and lists the result under `name`. `measure` runs on whichever thread takes the snapshot and must not register or unregister accounts. `sturdy_ram_unregister_account` waits for a measurement in flight, so `user_data` is safe to free after it returns.
+    public static int sturdy_ram_register_account(MemorySegment name, MemorySegment measure, MemorySegment user_data, MemorySegment out_account) throws Throwable {
+        MethodHandle h = handle("sturdy_ram_register_account", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(name, measure, user_data, out_account);
+    }
+
+    // A multi-line text report of a fresh snapshot, one line per stack and account (string-output convention).
+    public static int sturdy_ram_report(MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_ram_report", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(buffer, capacity, out_length);
+    }
+
+    // Takes a snapshot of the process's RAM. Release it with `sturdy_ram_snapshot_release`.
+    public static int sturdy_ram_snapshot(MemorySegment out_snapshot) throws Throwable {
+        MethodHandle h = handle("sturdy_ram_snapshot", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(out_snapshot);
+    }
+
+    // The account at `index` (below `account_count`): its name and the bytes it reported.
+    public static int sturdy_ram_snapshot_account(MemorySegment snapshot, int index, MemorySegment out_bytes, MemorySegment name, long capacity, MemorySegment out_name_length) throws Throwable {
+        MethodHandle h = handle("sturdy_ram_snapshot_account", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyRamSnapshot, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(snapshot, index, out_bytes, name, capacity, out_name_length);
+    }
+
+    public static int sturdy_ram_snapshot_release(MemorySegment snapshot) throws Throwable {
+        MethodHandle h = handle("sturdy_ram_snapshot_release", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyRamSnapshot));
+        return (int) h.invokeExact(snapshot);
+    }
+
+    // The stack at `index` (below `stack_count`) and its thread's name.
+    public static int sturdy_ram_snapshot_stack(MemorySegment snapshot, int index, MemorySegment out_stack, MemorySegment name, long capacity, MemorySegment out_name_length) throws Throwable {
+        MethodHandle h = handle("sturdy_ram_snapshot_stack", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyRamSnapshot, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(snapshot, index, out_stack, name, capacity, out_name_length);
+    }
+
+    public static int sturdy_ram_snapshot_summary(MemorySegment snapshot, MemorySegment out_summary) throws Throwable {
+        MethodHandle h = handle("sturdy_ram_snapshot_summary", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyRamSnapshot, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(snapshot, out_summary);
+    }
+
+    // Registers the calling thread's stack under `name` so snapshots include it. Idempotent per thread (a second call renames); the entry goes away when the thread exits.
+    public static int sturdy_ram_track_current_thread(MemorySegment name) throws Throwable {
+        MethodHandle h = handle("sturdy_ram_track_current_thread", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(name);
+    }
+
+    public static int sturdy_ram_unregister_account(MemorySegment account) throws Throwable {
+        MethodHandle h = handle("sturdy_ram_unregister_account", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyRamAccount));
+        return (int) h.invokeExact(account);
+    }
+
     // A keyed token bucket: each key may use `rate_per_second` operations per second on average, with bursts up to `burst`. Thread-safe; memory is bounded by `max_keys` (0: 10000). Object "rate_limiter".
     public static int sturdy_rate_limiter_create(double rate_per_second, double burst, long max_keys, MemorySegment out_limiter) throws Throwable {
         MethodHandle h = handle("sturdy_rate_limiter_create", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_DOUBLE, ValueLayout.JAVA_DOUBLE, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
@@ -15425,10 +15991,45 @@ public final class Sturdy {
         return (int) h.invokeExact(type, method, hook, user_data, out_subscription);
     }
 
+    // Adds an attribute to a type without touching the type's own metadata (a mod's overlay). For a string value pass `text`.
+    public static int sturdy_reflection_add_type_attribute(MemorySegment type, MemorySegment name, MemorySegment value, MemorySegment text) throws Throwable {
+        MethodHandle h = handle("sturdy_reflection_add_type_attribute", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionId, ValueLayout.ADDRESS, LAYOUT_SturdyReflectionAttribute, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(type, name, value, text);
+    }
+
+    public static int sturdy_reflection_clear_field_overlay(MemorySegment type, MemorySegment field) throws Throwable {
+        MethodHandle h = handle("sturdy_reflection_clear_field_overlay", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionId, LAYOUT_SturdyReflectionId));
+        return (int) h.invokeExact(type, field);
+    }
+
     // Removes a previously installed override, restoring the real implementation.
     public static int sturdy_reflection_clear_override(MemorySegment type, MemorySegment method) throws Throwable {
         MethodHandle h = handle("sturdy_reflection_clear_override", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionId, LAYOUT_SturdyReflectionId));
         return (int) h.invokeExact(type, method);
+    }
+
+    // Drops every override on the type.
+    public static int sturdy_reflection_clear_type_overlay(MemorySegment type) throws Throwable {
+        MethodHandle h = handle("sturdy_reflection_clear_type_overlay", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionId));
+        return (int) h.invokeExact(type);
+    }
+
+    // Builds an instance of `type` in `destination` with the constructor whose parameter types are exactly `param_types`, from `args` (one pointer per parameter). The caller owns the new object and destroys it as the type's destroy callback says.
+    public static int sturdy_reflection_construct(MemorySegment type, MemorySegment destination, MemorySegment param_types, int param_count, MemorySegment args) throws Throwable {
+        MethodHandle h = handle("sturdy_reflection_construct", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionId, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(type, destination, param_types, param_count, args);
+    }
+
+    // How many parameterized constructors a type has (those declared with `SFT_REFLECT_CONSTRUCTOR` or `add_constructor`; the default, copy and move constructors are not among them).
+    public static int sturdy_reflection_constructor_count(MemorySegment type, MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_reflection_constructor_count", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionId, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(type, out_count);
+    }
+
+    // The parameter types of the constructor at `index`. `buffer` receives up to `capacity`; `out_count` how many there are.
+    public static int sturdy_reflection_constructor_params(MemorySegment type, int index, MemorySegment buffer, int capacity, MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_reflection_constructor_params", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionId, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(type, index, buffer, capacity, out_count);
     }
 
     // Reads the element at `index` out of a container field.
@@ -15455,10 +16056,62 @@ public final class Sturdy {
         return (int) h.invokeExact(type, object, field, out_count);
     }
 
+    // The inverse of `sturdy_reflection_serialize`: fills `object` from `length` bytes and reports how many were used.
+    public static int sturdy_reflection_deserialize(MemorySegment type, MemorySegment object, MemorySegment bytes, long length, MemorySegment out_consumed) throws Throwable {
+        MethodHandle h = handle("sturdy_reflection_deserialize", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionId, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(type, object, bytes, length, out_consumed);
+    }
+
+    public static int sturdy_reflection_effective_field_name(MemorySegment type, MemorySegment field, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_reflection_effective_field_name", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionId, LAYOUT_SturdyReflectionId, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(type, field, buffer, capacity, out_length);
+    }
+
+    // The type's display name: the override when set, else the canonical name.
+    public static int sturdy_reflection_effective_type_name(MemorySegment type, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_reflection_effective_type_name", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionId, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(type, buffer, capacity, out_length);
+    }
+
+    // The enumerator at `index` (below `enumerator_count`): its value and its name.
+    public static int sturdy_reflection_enum_enumerator(MemorySegment enum_type, int index, MemorySegment out_value, MemorySegment name, long capacity, MemorySegment out_name_length) throws Throwable {
+        MethodHandle h = handle("sturdy_reflection_enum_enumerator", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionId, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(enum_type, index, out_value, name, capacity, out_name_length);
+    }
+
+    public static int sturdy_reflection_enum_info(MemorySegment enum_type, MemorySegment out_info) throws Throwable {
+        MethodHandle h = handle("sturdy_reflection_enum_info", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionId, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(enum_type, out_info);
+    }
+
+    // The enum's canonical name (string-output convention).
+    public static int sturdy_reflection_enum_name(MemorySegment enum_type, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_reflection_enum_name", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionId, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(enum_type, buffer, capacity, out_length);
+    }
+
+    // The name of the (first) enumerator with `value`. `STURDY_ERROR_NOT_AVAILABLE` when there is none.
+    public static int sturdy_reflection_enum_name_of(MemorySegment enum_type, long value, MemorySegment name, long capacity, MemorySegment out_name_length) throws Throwable {
+        MethodHandle h = handle("sturdy_reflection_enum_name_of", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionId, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(enum_type, value, name, capacity, out_name_length);
+    }
+
+    // The value of the enumerator called `name`. `STURDY_ERROR_NOT_AVAILABLE` when there is none.
+    public static int sturdy_reflection_enum_value_of(MemorySegment enum_type, MemorySegment name, MemorySegment out_value) throws Throwable {
+        MethodHandle h = handle("sturdy_reflection_enum_value_of", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionId, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(enum_type, name, out_value);
+    }
+
     // Reads what the engine knows about a field.
     public static int sturdy_reflection_field_info(MemorySegment type, MemorySegment field, MemorySegment out_info) throws Throwable {
         MethodHandle h = handle("sturdy_reflection_field_info", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionId, LAYOUT_SturdyReflectionId, ValueLayout.ADDRESS));
         return (int) h.invokeExact(type, field, out_info);
+    }
+
+    // Looks up a reflected enum by canonical name. `STURDY_ERROR_NOT_AVAILABLE` when none is registered.
+    public static int sturdy_reflection_find_enum(MemorySegment name, MemorySegment out_enum) throws Throwable {
+        MethodHandle h = handle("sturdy_reflection_find_enum", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(name, out_enum);
     }
 
     // Looks up a declared hook point by name, walking `type`'s reflected base chain. See `sturdy_reflection_find_field`.
@@ -15485,10 +16138,28 @@ public final class Sturdy {
         return (int) h.invokeExact(name, out_type);
     }
 
+    // Lists the registered types that carry an attribute called `attribute_name` (a tag, `SFT_ATTR_*`).
+    public static int sturdy_reflection_find_types_with_attribute(MemorySegment attribute_name, MemorySegment buffer, long capacity, MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_reflection_find_types_with_attribute", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(attribute_name, buffer, capacity, out_count);
+    }
+
     // Fires an event, calling every subscribed listener in registration order. A no-op — cheap, no error — when nobody has subscribed.
     public static int sturdy_reflection_fire_event(MemorySegment type, MemorySegment object, MemorySegment event, MemorySegment args, int arg_count) throws Throwable {
         MethodHandle h = handle("sturdy_reflection_fire_event", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionId, ValueLayout.ADDRESS, LAYOUT_SturdyReflectionId, ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
         return (int) h.invokeExact(type, object, event, args, arg_count);
+    }
+
+    // Measures `object` (which must point at an instance of `type`, see `sturdy_reflection_type_size`) by walking its reflected fields. A type registered through the builder has no native walker: it reports its size and `opaque_values` of 1.
+    public static int sturdy_reflection_footprint(MemorySegment type, MemorySegment object, MemorySegment out_footprint) throws Throwable {
+        MethodHandle h = handle("sturdy_reflection_footprint", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionId, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(type, object, out_footprint);
+    }
+
+    // The inverse of `sturdy_reflection_to_json`: fills `object` from JSON text. A field missing from the text is left as it is.
+    public static int sturdy_reflection_from_json(MemorySegment type, MemorySegment object, MemorySegment json, long length) throws Throwable {
+        MethodHandle h = handle("sturdy_reflection_from_json", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionId, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
+        return (int) h.invokeExact(type, object, json, length);
     }
 
     // Copies a field's current value out of `object` into `out_data`.
@@ -15515,10 +16186,22 @@ public final class Sturdy {
         return (int) h.invokeExact(type, method, args, arg_count, out_return, out_return_size);
     }
 
+    // Whether a `derived` object may be used where `base` is expected (same type, or `base` is among its bases, through any depth).
+    public static int sturdy_reflection_is_assignable_from(MemorySegment base, MemorySegment derived, MemorySegment out_assignable) throws Throwable {
+        MethodHandle h = handle("sturdy_reflection_is_assignable_from", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionId, LAYOUT_SturdyReflectionId, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(base, derived, out_assignable);
+    }
+
     // Reads what the engine knows about a method.
     public static int sturdy_reflection_method_info(MemorySegment type, MemorySegment method, MemorySegment out_info) throws Throwable {
         MethodHandle h = handle("sturdy_reflection_method_info", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionId, LAYOUT_SturdyReflectionId, ValueLayout.ADDRESS));
         return (int) h.invokeExact(type, method, out_info);
+    }
+
+    // Registers an enum described by a foreign caller (a Rust or Python enum a mod wants the engine's tools and serializers to know). `size`/`align` are the storage's, `enumerators` is copied. The enum is found afterwards with `sturdy_reflection_find_enum`.
+    public static int sturdy_reflection_register_enum(MemorySegment canonical_name, int size, int align, MemorySegment enumerators, int enumerator_count, MemorySegment out_enum) throws Throwable {
+        MethodHandle h = handle("sturdy_reflection_register_enum", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(canonical_name, size, align, enumerators, enumerator_count, out_enum);
     }
 
     // Installs a full replacement for a method — `sturdy_reflection_invoke_method`/ `_invoke_static_method` call `override_fn` instead of the real implementation from this point on. Only one override may be active per method; installing a second silently replaces the first (there is no chain — a mod that wants "wrap, not replace" should call through the before/after hooks instead, or capture and call the previous override itself before installing its own).
@@ -15539,16 +16222,34 @@ public final class Sturdy {
         return (int) h.invokeExact(type, method, subscription);
     }
 
+    // Writes an object's fields in declaration order as bytes (the engine's reflected binary format). Null `buffer` queries the size.
+    public static int sturdy_reflection_serialize(MemorySegment type, MemorySegment object, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_reflection_serialize", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionId, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(type, object, buffer, capacity, out_length);
+    }
+
     // Overwrites a field's value in place on `object`. See `sturdy_reflection_get_field`.
     public static int sturdy_reflection_set_field(MemorySegment type, MemorySegment object, MemorySegment field, MemorySegment data, int size) throws Throwable {
         MethodHandle h = handle("sturdy_reflection_set_field", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionId, ValueLayout.ADDRESS, LAYOUT_SturdyReflectionId, ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
         return (int) h.invokeExact(type, object, field, data, size);
     }
 
+    // The same three for a field of `type`.
+    public static int sturdy_reflection_set_field_name_override(MemorySegment type, MemorySegment field, MemorySegment name) throws Throwable {
+        MethodHandle h = handle("sturdy_reflection_set_field_name_override", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionId, LAYOUT_SturdyReflectionId, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(type, field, name);
+    }
+
     // Overwrites a static field's value. See `sturdy_reflection_get_static_field`.
     public static int sturdy_reflection_set_static_field(MemorySegment type, MemorySegment field, MemorySegment data, int size) throws Throwable {
         MethodHandle h = handle("sturdy_reflection_set_static_field", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionId, LAYOUT_SturdyReflectionId, ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
         return (int) h.invokeExact(type, field, data, size);
+    }
+
+    // Renames a type for display; the canonical name is unchanged.
+    public static int sturdy_reflection_set_type_name_override(MemorySegment type, MemorySegment name) throws Throwable {
+        MethodHandle h = handle("sturdy_reflection_set_type_name_override", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionId, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(type, name);
     }
 
     // Fills `settings` with `struct_size` and engine defaults.
@@ -15561,6 +16262,36 @@ public final class Sturdy {
     public static int sturdy_reflection_subscribe_event(MemorySegment type, MemorySegment event, MemorySegment listener, MemorySegment user_data, MemorySegment out_subscription) throws Throwable {
         MethodHandle h = handle("sturdy_reflection_subscribe_event", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionId, LAYOUT_SturdyReflectionId, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
         return (int) h.invokeExact(type, event, listener, user_data, out_subscription);
+    }
+
+    // Writes an object as JSON text (string-output convention); `pretty` indents it.
+    public static int sturdy_reflection_to_json(MemorySegment type, MemorySegment object, byte pretty, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_reflection_to_json", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionId, ValueLayout.ADDRESS, ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(type, object, pretty, buffer, capacity, out_length);
+    }
+
+    // The attribute at `index`: its value, its name and (for a string) its text, each by the string-output convention. Either buffer may be null.
+    public static int sturdy_reflection_type_attribute(MemorySegment type, int index, MemorySegment out_attribute, MemorySegment name, long name_capacity, MemorySegment out_name_length, MemorySegment text, long text_capacity, MemorySegment out_text_length) throws Throwable {
+        MethodHandle h = handle("sturdy_reflection_type_attribute", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionId, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(type, index, out_attribute, name, name_capacity, out_name_length, text, text_capacity, out_text_length);
+    }
+
+    // How many attributes a type carries, overlays included (see `sturdy_reflection_add_type_attribute`).
+    public static int sturdy_reflection_type_attribute_count(MemorySegment type, MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_reflection_type_attribute_count", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionId, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(type, out_count);
+    }
+
+    // Adds an attribute (a tag for tools and mods) to the type. For a string value pass `text`.
+    public static int sturdy_reflection_type_builder_add_attribute(MemorySegment builder, MemorySegment name, MemorySegment value, MemorySegment text) throws Throwable {
+        MethodHandle h = handle("sturdy_reflection_type_builder_add_attribute", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionTypeBuilder, ValueLayout.ADDRESS, LAYOUT_SturdyReflectionAttribute, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(builder, name, value, text);
+    }
+
+    // Declares a constructor taking `param_types`. Constructors are told apart by their parameter types, so two with the same list are the same.
+    public static int sturdy_reflection_type_builder_add_constructor(MemorySegment builder, MemorySegment param_types, int param_count, MemorySegment invoke) throws Throwable {
+        MethodHandle h = handle("sturdy_reflection_type_builder_add_constructor", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionTypeBuilder, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(builder, param_types, param_count, invoke);
     }
 
     // Declares one hook point on the type being built. See `SFT_REFLECT_EVENT`.
@@ -15578,6 +16309,18 @@ public final class Sturdy {
     // Declares one method on the type being built.
     public static int sturdy_reflection_type_builder_add_method(MemorySegment builder, MemorySegment name, MemorySegment return_type, MemorySegment param_types, int param_count, MemorySegment invoke) throws Throwable {
         MethodHandle h = handle("sturdy_reflection_type_builder_add_method", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionTypeBuilder, ValueLayout.ADDRESS, LAYOUT_SturdyReflectionId, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(builder, name, return_type, param_types, param_count, invoke);
+    }
+
+    // Declares a static data member: `address` is where it lives for the life of the process, and is never owned by the type. A trivial field is copied bytewise; otherwise `copy_get`/`copy_set` are called with a null object. Read and write it with `sturdy_reflection_get_static_field` and `sturdy_reflection_set_static_field`.
+    public static int sturdy_reflection_type_builder_add_static_field(MemorySegment builder, MemorySegment name, MemorySegment address, int size, int align, MemorySegment field_type, byte is_trivial, MemorySegment copy_get, MemorySegment copy_set) throws Throwable {
+        MethodHandle h = handle("sturdy_reflection_type_builder_add_static_field", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionTypeBuilder, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionId, ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(builder, name, address, size, align, field_type, is_trivial, copy_get, copy_set);
+    }
+
+    // Declares a static method: `invoke` is called with a null `object`. Call it with `sturdy_reflection_invoke_static_method`.
+    public static int sturdy_reflection_type_builder_add_static_method(MemorySegment builder, MemorySegment name, MemorySegment return_type, MemorySegment param_types, int param_count, MemorySegment invoke) throws Throwable {
+        MethodHandle h = handle("sturdy_reflection_type_builder_add_static_method", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionTypeBuilder, ValueLayout.ADDRESS, LAYOUT_SturdyReflectionId, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
         return (int) h.invokeExact(builder, name, return_type, param_types, param_count, invoke);
     }
 
@@ -15599,9 +16342,27 @@ public final class Sturdy {
         return (int) h.invokeExact(builder, out_type);
     }
 
+    // Sets the type's reflected base, for assignability and inherited field lookup.
+    public static int sturdy_reflection_type_builder_set_base(MemorySegment builder, MemorySegment base_type) throws Throwable {
+        MethodHandle h = handle("sturdy_reflection_type_builder_set_base", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionTypeBuilder, LAYOUT_SturdyReflectionId));
+        return (int) h.invokeExact(builder, base_type);
+    }
+
     public static int sturdy_reflection_type_builder_set_constructors(MemorySegment builder, MemorySegment move_construct, MemorySegment destroy, MemorySegment default_construct, MemorySegment copy_construct, MemorySegment user_data) throws Throwable {
         MethodHandle h = handle("sturdy_reflection_type_builder_set_constructors", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionTypeBuilder, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
         return (int) h.invokeExact(builder, move_construct, destroy, default_construct, copy_construct, user_data);
+    }
+
+    // Sets the schema version the type reports (default 1); a change in version is how saved data tells its layout moved.
+    public static int sturdy_reflection_type_builder_set_schema_version(MemorySegment builder, int version) throws Throwable {
+        MethodHandle h = handle("sturdy_reflection_type_builder_set_schema_version", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionTypeBuilder, ValueLayout.JAVA_INT));
+        return (int) h.invokeExact(builder, version);
+    }
+
+    // How many reflected types are registered.
+    public static int sturdy_reflection_type_count(MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_reflection_type_count", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(out_count);
     }
 
     // Reads a type's canonical name. See the string-output convention above.
@@ -15614,6 +16375,12 @@ public final class Sturdy {
     public static int sturdy_reflection_type_size(MemorySegment type, MemorySegment out_size, MemorySegment out_align) throws Throwable {
         MethodHandle h = handle("sturdy_reflection_type_size", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionId, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
         return (int) h.invokeExact(type, out_size, out_align);
+    }
+
+    // Removes an enum registered by `sturdy_reflection_register_enum` (or any other); lookups no longer find it.
+    public static int sturdy_reflection_unregister_enum(MemorySegment enum_type) throws Throwable {
+        MethodHandle h = handle("sturdy_reflection_unregister_enum", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyReflectionId));
+        return (int) h.invokeExact(enum_type);
     }
 
     // Unregisters a type, so no future `find_type`/field/method/event lookup can reach it — the mod-unload primitive. See `TypeRegistry::unregister_type`'s C++ doc comment for the full quiescence requirement: stop dispatching to this type (no calls in flight against it on any thread) *before* calling this, and only unload any shared library it came from after.
@@ -16520,6 +17287,12 @@ public final class Sturdy {
         return (int) h.invokeExact(engine, out_limits);
     }
 
+    // After a device loss: what the backend knows about why (string-output convention). Empty when the device is healthy.
+    public static int sturdy_rhi_device_lost_report(MemorySegment engine, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_rhi_device_lost_report", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, buffer, capacity, out_length);
+    }
+
     // Returns how many RHI extensions are enabled on the active device.
     public static int sturdy_rhi_extension_count(MemorySegment engine, MemorySegment out_count) throws Throwable {
         MethodHandle h = handle("sturdy_rhi_extension_count", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
@@ -16558,16 +17331,72 @@ public final class Sturdy {
         return (int) h.invokeExact(index, buffer, capacity, out_length);
     }
 
+    public static int sturdy_rhi_feature_properties(MemorySegment engine, MemorySegment out_properties) throws Throwable {
+        MethodHandle h = handle("sturdy_rhi_feature_properties", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out_properties);
+    }
+
+    public static int sturdy_rhi_feature_status(MemorySegment engine, int index, MemorySegment out_status) throws Throwable {
+        MethodHandle h = handle("sturdy_rhi_feature_status", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, index, out_status);
+    }
+
+    public static int sturdy_rhi_format_capabilities(MemorySegment engine, int format, MemorySegment out_capabilities) throws Throwable {
+        MethodHandle h = handle("sturdy_rhi_format_capabilities", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, format, out_capabilities);
+    }
+
     // Reads back `count` results starting at `first`, into `dst` (which must be at least `count * stride` bytes). Blocks the host if `STURDY_QUERY_RESULT_FLAGS_WAIT` is set; otherwise a query whose result is not yet available reads as undefined unless `STURDY_QUERY_RESULT_FLAGS_PARTIAL` is also set.
     public static int sturdy_rhi_get_query_set_results(MemorySegment engine, MemorySegment query_set, int first, int count, MemorySegment dst, long dst_size, long stride, int flags) throws Throwable {
         MethodHandle h = handle("sturdy_rhi_get_query_set_results", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyQuerySet, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.JAVA_LONG, ValueLayout.JAVA_INT));
         return (int) h.invokeExact(engine, query_set, first, count, dst, dst_size, stride, flags);
     }
 
+    // How the active device lets the CPU reach its fast memory (Resizable BAR and friends).
+    public static int sturdy_rhi_host_visible_device_memory(MemorySegment engine, MemorySegment out_memory) throws Throwable {
+        MethodHandle h = handle("sturdy_rhi_host_visible_device_memory", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out_memory);
+    }
+
     // Maps `buffer` for host access. Only valid for a buffer created with a host-visible `SturdyMemoryLocation`.
     public static int sturdy_rhi_map_buffer(MemorySegment engine, MemorySegment buffer, MemorySegment out_ptr, MemorySegment out_size) throws Throwable {
         MethodHandle h = handle("sturdy_rhi_map_buffer", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyBuffer, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
         return (int) h.invokeExact(engine, buffer, out_ptr, out_size);
+    }
+
+    // The label the creator gave the allocation with `id` (empty when it gave none). `STURDY_ERROR_NOT_AVAILABLE` when it is no longer live.
+    public static int sturdy_rhi_memory_allocation_label(MemorySegment engine, long id, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_rhi_memory_allocation_label", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, id, buffer, capacity, out_length);
+    }
+
+    // The budget of the heap at `index` (below `sturdy_rhi_memory_heap_count`), taken now.
+    public static int sturdy_rhi_memory_heap_budget(MemorySegment engine, int index, MemorySegment out_budget) throws Throwable {
+        MethodHandle h = handle("sturdy_rhi_memory_heap_budget", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, index, out_budget);
+    }
+
+    // The number of memory heaps the device reports, and whether budget and usage come from the operating system (`measured`) or only count what this device allocated.
+    public static int sturdy_rhi_memory_heap_count(MemorySegment engine, MemorySegment out_count, MemorySegment out_measured) throws Throwable {
+        MethodHandle h = handle("sturdy_rhi_memory_heap_count", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out_count, out_measured);
+    }
+
+    // The live allocations. `buffer` receives up to `capacity` of them; `out_count` how many are live (it may exceed `capacity`).
+    public static int sturdy_rhi_memory_report_allocations(MemorySegment engine, MemorySegment buffer, long capacity, MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_rhi_memory_report_allocations", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, buffer, capacity, out_count);
+    }
+
+    // The totals of one kind (buffer, texture, render target, ...) and its name (string-output convention; may be null).
+    public static int sturdy_rhi_memory_report_kind(MemorySegment engine, int kind, MemorySegment out_totals, MemorySegment name, long capacity, MemorySegment out_name_length) throws Throwable {
+        MethodHandle h = handle("sturdy_rhi_memory_report_kind", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, kind, out_totals, name, capacity, out_name_length);
+    }
+
+    public static int sturdy_rhi_memory_report_summary(MemorySegment engine, MemorySegment out_summary) throws Throwable {
+        MethodHandle h = handle("sturdy_rhi_memory_report_summary", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out_summary);
     }
 
     public static int sturdy_rhi_opacity_micromap_build_sizes(MemorySegment engine, MemorySegment desc, MemorySegment out_sizes) throws Throwable {
@@ -16957,6 +17786,12 @@ public final class Sturdy {
     public static int sturdy_rhi_write_buffer(MemorySegment engine, MemorySegment buffer, long offset, MemorySegment data, long data_size) throws Throwable {
         MethodHandle h = handle("sturdy_rhi_write_buffer", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyBuffer, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
         return (int) h.invokeExact(engine, buffer, offset, data, data_size);
+    }
+
+    // Uploads several ranges in one call (cheaper than `sturdy_rhi_write_buffer` in a loop: the backend may batch them into one submission).
+    public static int sturdy_rhi_write_buffers(MemorySegment engine, MemorySegment writes, long count) throws Throwable {
+        MethodHandle h = handle("sturdy_rhi_write_buffers", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
+        return (int) h.invokeExact(engine, writes, count);
     }
 
     // Reads `group_count` shader group handles starting at `first_group`, into `dst` (which must be at least `group_count * sturdy_rhi_ray_tracing_properties`'s `shader_group_handle_size` bytes). Write these into a shader binding table buffer at `shader_group_base_alignment`-aligned offsets to build `SturdyShaderBindingTableRegion`s for `sturdy_rhi_command_encoder_trace_rays`.
@@ -17539,6 +18374,33 @@ public final class Sturdy {
     public static int sturdy_steam_input_show_binding_panel(long controller) throws Throwable {
         MethodHandle h = handle("sturdy_steam_input_show_binding_panel", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_LONG));
         return (int) h.invokeExact(controller);
+    }
+
+    public static int sturdy_stopwatch_create(MemorySegment out_stopwatch) throws Throwable {
+        MethodHandle h = handle("sturdy_stopwatch_create", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(out_stopwatch);
+    }
+
+    public static int sturdy_stopwatch_destroy(MemorySegment stopwatch) throws Throwable {
+        MethodHandle h = handle("sturdy_stopwatch_destroy", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyStopwatch));
+        return (int) h.invokeExact(stopwatch);
+    }
+
+    // The elapsed time as the engine writes it in logs ("1s 234ms 56us"); string-output convention.
+    public static int sturdy_stopwatch_elapsed_human(MemorySegment stopwatch, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_stopwatch_elapsed_human", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyStopwatch, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(stopwatch, buffer, capacity, out_length);
+    }
+
+    public static int sturdy_stopwatch_elapsed_seconds(MemorySegment stopwatch, MemorySegment out_seconds) throws Throwable {
+        MethodHandle h = handle("sturdy_stopwatch_elapsed_seconds", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyStopwatch, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(stopwatch, out_seconds);
+    }
+
+    // Starts the stopwatch over.
+    public static int sturdy_stopwatch_restart(MemorySegment stopwatch) throws Throwable {
+        MethodHandle h = handle("sturdy_stopwatch_restart", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyStopwatch));
+        return (int) h.invokeExact(stopwatch);
     }
 
     public static int sturdy_stream_chain(MemorySegment first, MemorySegment second, MemorySegment out_stream) throws Throwable {
@@ -18686,6 +19548,43 @@ public final class Sturdy {
     public static int sturdy_watch_value_subscribe(MemorySegment sender, MemorySegment out_receiver) throws Throwable {
         MethodHandle h = handle("sturdy_watch_value_subscribe", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAsyncObject, ValueLayout.ADDRESS));
         return (int) h.invokeExact(sender, out_receiver);
+    }
+
+    // Reports progress. `stage` names where the loop is; it must stay valid until the next beat (a string literal is right).
+    public static int sturdy_watchdog_beat(MemorySegment watchdog, MemorySegment stage) throws Throwable {
+        MethodHandle h = handle("sturdy_watchdog_beat", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyWatchdog, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(watchdog, stage);
+    }
+
+    public static int sturdy_watchdog_create(MemorySegment settings, MemorySegment out_watchdog) throws Throwable {
+        MethodHandle h = handle("sturdy_watchdog_create", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(settings, out_watchdog);
+    }
+
+    public static int sturdy_watchdog_destroy(MemorySegment watchdog) throws Throwable {
+        MethodHandle h = handle("sturdy_watchdog_destroy", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyWatchdog));
+        return (int) h.invokeExact(watchdog);
+    }
+
+    public static int sturdy_watchdog_settings_init(MemorySegment settings) throws Throwable {
+        MethodHandle h = handle("sturdy_watchdog_settings_init", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(settings);
+    }
+
+    public static int sturdy_watchdog_stalled(MemorySegment watchdog, MemorySegment out_stalled) throws Throwable {
+        MethodHandle h = handle("sturdy_watchdog_stalled", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyWatchdog, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(watchdog, out_stalled);
+    }
+
+    public static int sturdy_watchdog_stalls(MemorySegment watchdog, MemorySegment out_stalls) throws Throwable {
+        MethodHandle h = handle("sturdy_watchdog_stalls", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyWatchdog, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(watchdog, out_stalls);
+    }
+
+    // While suspended (a loading screen, a modal wait) silence is not a stall; resuming counts as a beat.
+    public static int sturdy_watchdog_suspend(MemorySegment watchdog, byte suspended) throws Throwable {
+        MethodHandle h = handle("sturdy_watchdog_suspend", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyWatchdog, ValueLayout.JAVA_BYTE));
+        return (int) h.invokeExact(watchdog, suspended);
     }
 
     // Drops the connection without a closing handshake.

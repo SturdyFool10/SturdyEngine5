@@ -25,6 +25,7 @@
 #pragma endregion
 
 #include <Core/GraphicsBackendError.hpp>
+#include <Core/Vulkan/VulkanAllocator.hpp>
 #include <Core/Vulkan/VulkanImage.hpp>
 #include <Core/Vulkan/VulkanRendering.hpp>
 
@@ -165,7 +166,7 @@ namespace SFT::Core::Vulkan {
         /// @note This function does not throw exceptions.
         [[nodiscard]] static RendererExpected<VulkanAttachmentImage> create(
             VkDevice device,
-            VmaAllocator allocator,
+            const VulkanAllocator &allocator,
             const VulkanAttachmentImageDesc &desc) noexcept;
 
         /// Creates a color from the supplied parameters.
@@ -183,7 +184,7 @@ namespace SFT::Core::Vulkan {
         /// @note This function does not throw exceptions.
         [[nodiscard]] static RendererExpected<VulkanAttachmentImage> create_color(
             VkDevice device,
-            VmaAllocator allocator,
+            const VulkanAllocator &allocator,
             VkFormat format,
             VkExtent2D extent,
             VkImageUsageFlags extra_usage = VK_IMAGE_USAGE_SAMPLED_BIT,
@@ -204,7 +205,7 @@ namespace SFT::Core::Vulkan {
         /// @note This function does not throw exceptions.
         [[nodiscard]] static RendererExpected<VulkanAttachmentImage> create_depth(
             VkDevice device,
-            VmaAllocator allocator,
+            const VulkanAllocator &allocator,
             VkFormat format,
             VkExtent2D extent,
             VkImageUsageFlags extra_usage = VK_IMAGE_USAGE_SAMPLED_BIT,

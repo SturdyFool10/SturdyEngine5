@@ -159,6 +159,7 @@ namespace SFT::Async::Detail::netring {
             }
 
             void run() {
+                ::SFT::Foundation::Memory::track_current_thread_stack("Async NetRing");
                 if (!init_ring() || !opcodes_supported()) {
                     io_uring_queue_exit(&ring_);
                     finish_init(false);
@@ -229,6 +230,7 @@ namespace SFT::Async::Detail::netring {
             }
 
             void reap() {
+                ::SFT::Foundation::Memory::track_current_thread_stack("Async NetRing Reaper");
                 io_uring_cqe *cqe = nullptr;
                 unsigned head = 0;
                 unsigned count = 0;

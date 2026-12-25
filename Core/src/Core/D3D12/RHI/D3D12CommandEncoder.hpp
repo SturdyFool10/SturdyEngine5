@@ -302,7 +302,7 @@ namespace SFT::D3D12 {
         ///
         /// @return Returns the value alternative on success; the error alternative describes why the operation failed.
         /// @note Normal failures are returned through the type-specific error/status state; invalid input/state and underlying backend or resource failures are reported there when detected.
-        [[nodiscard]] rhi::RhiExpected<ComPtr<ID3D12Resource>> create_transient_upload(
+        [[nodiscard]] rhi::RhiExpected<TransientUpload> create_transient_upload(
             span<const std::byte> data, const char *operation);
 
 

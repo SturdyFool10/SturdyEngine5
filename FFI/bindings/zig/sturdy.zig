@@ -8,7 +8,7 @@
 const std = @import("std");
 
 pub const ABI_VERSION_MAJOR: u32 = 0;
-pub const ABI_VERSION_MINOR: u32 = 60;
+pub const ABI_VERSION_MINOR: u32 = 62;
 
 /// The all-zero value of a C struct: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
 pub fn zero(comptime T: type) T {
@@ -304,6 +304,11 @@ pub const STURDY_CONTROLLER_BRAND_AMAZON: SturdyControllerBrand = 14;
 pub const STURDY_CONTROLLER_BRAND_GAMESIR: SturdyControllerBrand = 15;
 pub const STURDY_CONTROLLER_BRAND_HYPERKIN: SturdyControllerBrand = 16;
 pub const STURDY_CONTROLLER_BRAND_OTHER: SturdyControllerBrand = 17;
+
+pub const SturdyCpuCoreType = i32;
+pub const STURDY_CPU_CORE_UNKNOWN: SturdyCpuCoreType = 0;
+pub const STURDY_CPU_CORE_EFFICIENCY: SturdyCpuCoreType = 1;
+pub const STURDY_CPU_CORE_PERFORMANCE: SturdyCpuCoreType = 2;
 
 pub const SturdyCullMode = i32;
 pub const STURDY_CULL_MODE_NONE: SturdyCullMode = 0;
@@ -739,6 +744,12 @@ pub const STURDY_HDR_TRANSFER_FUNCTION_SDR: SturdyHdrTransferFunction = 1;
 pub const STURDY_HDR_TRANSFER_FUNCTION_PQ_ST2084: SturdyHdrTransferFunction = 2;
 pub const STURDY_HDR_TRANSFER_FUNCTION_HLG: SturdyHdrTransferFunction = 3;
 pub const STURDY_HDR_TRANSFER_FUNCTION_LINEAR_EXTENDED: SturdyHdrTransferFunction = 4;
+
+pub const SturdyHostVisibleMemoryKind = i32;
+pub const STURDY_HOST_VISIBLE_MEMORY_NONE: SturdyHostVisibleMemoryKind = 0;
+pub const STURDY_HOST_VISIBLE_MEMORY_SMALL_APERTURE: SturdyHostVisibleMemoryKind = 1;
+pub const STURDY_HOST_VISIBLE_MEMORY_RESIZABLE_BAR: SturdyHostVisibleMemoryKind = 2;
+pub const STURDY_HOST_VISIBLE_MEMORY_UNIFIED: SturdyHostVisibleMemoryKind = 3;
 
 pub const SturdyHttpResponseKind = i32;
 pub const STURDY_HTTP_RESPONSE_TEXT: SturdyHttpResponseKind = 0;
@@ -1264,6 +1275,12 @@ pub const STURDY_REDUCE_PRODUCT: SturdyReduction = 1;
 pub const STURDY_REDUCE_MIN: SturdyReduction = 2;
 pub const STURDY_REDUCE_MAX: SturdyReduction = 3;
 
+pub const SturdyReflectionAttributeKind = i32;
+pub const STURDY_REFLECTION_ATTRIBUTE_BOOL: SturdyReflectionAttributeKind = 0;
+pub const STURDY_REFLECTION_ATTRIBUTE_INT: SturdyReflectionAttributeKind = 1;
+pub const STURDY_REFLECTION_ATTRIBUTE_FLOAT: SturdyReflectionAttributeKind = 2;
+pub const STURDY_REFLECTION_ATTRIBUTE_STRING: SturdyReflectionAttributeKind = 3;
+
 /// Render-graph stages that can be toggled per frame.
 pub const SturdyRenderFeature = i32;
 pub const STURDY_RENDER_FEATURE_SCENE: SturdyRenderFeature = 0;
@@ -1421,6 +1438,14 @@ pub const STURDY_SHAPE_CYLINDER: SturdyShape = 5;
 pub const STURDY_SHAPE_CONE: SturdyShape = 6;
 pub const STURDY_SHAPE_TORUS: SturdyShape = 7;
 pub const STURDY_SHAPE_TETRAHEDRON: SturdyShape = 8;
+
+pub const SturdySimdLevel = i32;
+pub const STURDY_SIMD_SCALAR: SturdySimdLevel = 0;
+pub const STURDY_SIMD_AVX: SturdySimdLevel = 1;
+pub const STURDY_SIMD_AVX2: SturdySimdLevel = 2;
+pub const STURDY_SIMD_AVX512: SturdySimdLevel = 3;
+pub const STURDY_SIMD_NEON: SturdySimdLevel = 4;
+pub const STURDY_SIMD_RVV: SturdySimdLevel = 5;
 
 pub const SturdyStdioMode = i32;
 pub const STURDY_STDIO_PIPE: SturdyStdioMode = 0;
@@ -2000,6 +2025,12 @@ pub const SturdyPhysicsRayQuery = ?*const fn (?*anyopaque, SturdyVec3, SturdyVec
 /// The one function a plugin exports, under the name `sturdy_plugin_entry`. Return `STURDY_OK` to accept the load; anything else aborts it, destroys any modules already added, and `UNLOAD` is *not* called. For `UNLOAD`, `host->context` is valid but `add_module` is refused, and `state` carries what the plugin stored.
 pub const SturdyPluginEntryFn = ?*const fn ([*c]const SturdyPluginHost, i32, ?*anyopaque) callconv(.c) i32;
 
+/// Called when a snapshot is taken, from any thread. Returns the bytes the account owns right now.
+pub const SturdyRamMeasureCallback = ?*const fn (?*anyopaque) callconv(.c) u64;
+
+/// A parameterized constructor body: builds an instance in the uninitialized storage `destination` (which is `sturdy_reflection_type_size` bytes, suitably aligned) from `args`, one already-typed pointer per parameter. `user_data` is always null (constructors have no override or hook mechanism); it exists so the callback has the shape of the other reflection callbacks.
+pub const SturdyReflectionConstructorFn = ?*const fn (?*anyopaque, [*c]const ?*const anyopaque, ?*anyopaque) callconv(.c) void;
+
 pub const SturdyReflectionCopyConstructFn = ?*const fn (?*anyopaque, ?*const anyopaque, ?*anyopaque) callconv(.c) void;
 
 pub const SturdyReflectionDefaultConstructFn = ?*const fn (?*anyopaque, ?*anyopaque) callconv(.c) void;
@@ -2078,6 +2109,12 @@ pub const SturdyUpdateHook = ?*const fn (SturdyEngine, f64, ?*anyopaque) callcon
 
 /// Called inside `sturdy_render_target_render_view` to describe the view: fill the camera, lighting and render-graph settings of `frame` with the usual `sturdy_frame_*` setters. The frame starts as the standard pipeline with the camera viewport set to the target's size. Return false to skip rendering.
 pub const SturdyViewCallback = ?*const fn (SturdyEngine, [*c]const SturdyFrameInput, SturdyFrame, ?*anyopaque) callconv(.c) u8;
+
+/// Called when beats resume after a stall; `seconds` is how long the stall lasted.
+pub const SturdyWatchdogRecoverCallback = ?*const fn (f64, ?*anyopaque) callconv(.c) void;
+
+/// Called from the watchdog's own thread. `stage` is the text of the last beat (valid for the call only); `seconds` how long it has been silent; `count` how many stalls so far.
+pub const SturdyWatchdogStallCallback = ?*const fn ([*c]const u8, f64, u64, ?*anyopaque) callconv(.c) void;
 
 /// Called for each WebSocket upgraded on a path registered with `sturdy_http_server_on_websocket`, on a handler thread. `socket` is a new "websocket" object **you own** (release it when done; releasing closes the connection). `request` is valid only during the call.
 pub const SturdyWebSocketFn = ?*const fn (?*anyopaque, SturdyAsyncObject, [*c]const SturdyHttpRequest) callconv(.c) void;
@@ -3506,6 +3543,21 @@ comptime {
     if (@offsetOf(SturdyBufferTextureCopy, "extent_depth_or_layers") != 48) @compileError("SturdyBufferTextureCopy.extent_depth_or_layers: offset differs from the C header");
 }
 
+/// One range of a batched buffer write.
+pub const SturdyBufferWrite = extern struct {
+    buffer: SturdyBuffer,
+    offset: u64,
+    data: ?*const anyopaque,
+    data_size: u64,
+};
+comptime {
+    if (@sizeOf(SturdyBufferWrite) != 32 or @alignOf(SturdyBufferWrite) != 8) @compileError("SturdyBufferWrite: layout differs from the C header");
+    if (@offsetOf(SturdyBufferWrite, "buffer") != 0) @compileError("SturdyBufferWrite.buffer: offset differs from the C header");
+    if (@offsetOf(SturdyBufferWrite, "offset") != 8) @compileError("SturdyBufferWrite.offset: offset differs from the C header");
+    if (@offsetOf(SturdyBufferWrite, "data") != 16) @compileError("SturdyBufferWrite.data: offset differs from the C header");
+    if (@offsetOf(SturdyBufferWrite, "data_size") != 24) @compileError("SturdyBufferWrite.data_size: offset differs from the C header");
+}
+
 pub const SturdyByteRange = extern struct {
     start: u64,
     end: u64,
@@ -3929,6 +3981,107 @@ comptime {
     if (@offsetOf(SturdyCopyOptions, "chunk_bytes") != 0) @compileError("SturdyCopyOptions.chunk_bytes: offset differs from the C header");
     if (@offsetOf(SturdyCopyOptions, "limit") != 8) @compileError("SturdyCopyOptions.limit: offset differs from the C header");
     if (@offsetOf(SturdyCopyOptions, "shutdown_writer") != 16) @compileError("SturdyCopyOptions.shutdown_writer: offset differs from the C header");
+}
+
+/// One logical core.
+pub const SturdyCpuCore = extern struct {
+    l1d_bytes: u64,
+    l1i_bytes: u64,
+    l2_bytes: u64,
+    l3_bytes: u64,
+    x2apic_id: u32,
+    logical_cpu: u32,
+    /// Windows processor group; zero elsewhere.
+    processor_group: u32,
+    /// The physical core this logical core belongs to (SMT siblings share it).
+    physical_core: u32,
+    @"type": i32,
+    /// How many entries of the extension list (`sturdy_cpu_extension_name`) this core has.
+    extension_count: u32,
+    os_supports_avx: u8,
+    os_supports_avx512: u8,
+    /// True when the extensions were read on this core, false when they were inferred from another.
+    per_thread_isa_detected: u8,
+};
+comptime {
+    if (@sizeOf(SturdyCpuCore) != 64 or @alignOf(SturdyCpuCore) != 8) @compileError("SturdyCpuCore: layout differs from the C header");
+    if (@offsetOf(SturdyCpuCore, "l1d_bytes") != 0) @compileError("SturdyCpuCore.l1d_bytes: offset differs from the C header");
+    if (@offsetOf(SturdyCpuCore, "l1i_bytes") != 8) @compileError("SturdyCpuCore.l1i_bytes: offset differs from the C header");
+    if (@offsetOf(SturdyCpuCore, "l2_bytes") != 16) @compileError("SturdyCpuCore.l2_bytes: offset differs from the C header");
+    if (@offsetOf(SturdyCpuCore, "l3_bytes") != 24) @compileError("SturdyCpuCore.l3_bytes: offset differs from the C header");
+    if (@offsetOf(SturdyCpuCore, "x2apic_id") != 32) @compileError("SturdyCpuCore.x2apic_id: offset differs from the C header");
+    if (@offsetOf(SturdyCpuCore, "logical_cpu") != 36) @compileError("SturdyCpuCore.logical_cpu: offset differs from the C header");
+    if (@offsetOf(SturdyCpuCore, "processor_group") != 40) @compileError("SturdyCpuCore.processor_group: offset differs from the C header");
+    if (@offsetOf(SturdyCpuCore, "physical_core") != 44) @compileError("SturdyCpuCore.physical_core: offset differs from the C header");
+    if (@offsetOf(SturdyCpuCore, "type") != 48) @compileError("SturdyCpuCore.type: offset differs from the C header");
+    if (@offsetOf(SturdyCpuCore, "extension_count") != 52) @compileError("SturdyCpuCore.extension_count: offset differs from the C header");
+    if (@offsetOf(SturdyCpuCore, "os_supports_avx") != 56) @compileError("SturdyCpuCore.os_supports_avx: offset differs from the C header");
+    if (@offsetOf(SturdyCpuCore, "os_supports_avx512") != 57) @compileError("SturdyCpuCore.os_supports_avx512: offset differs from the C header");
+    if (@offsetOf(SturdyCpuCore, "per_thread_isa_detected") != 58) @compileError("SturdyCpuCore.per_thread_isa_detected: offset differs from the C header");
+}
+
+/// The instruction-set features of the CPU the process runs on (the flags a SIMD dispatcher would test). An x86 flag is false on ARM and the reverse.
+pub const SturdyCpuFeatures = extern struct {
+    sse: u8,
+    sse2: u8,
+    sse3: u8,
+    ssse3: u8,
+    sse4_1: u8,
+    sse4_2: u8,
+    popcnt: u8,
+    avx: u8,
+    avx2: u8,
+    fma3: u8,
+    f16c: u8,
+    bmi1: u8,
+    bmi2: u8,
+    avx512f: u8,
+    avx512bw: u8,
+    avx512cd: u8,
+    avx512dq: u8,
+    avx512vl: u8,
+    /// The CPU mixes performance and efficiency cores.
+    hybrid: u8,
+    /// The OS saves the wide registers, so the instructions are usable and not only present.
+    os_supports_avx: u8,
+    /// The OS saves the wide registers, so the instructions are usable and not only present.
+    os_supports_avx512: u8,
+    neon: u8,
+    sve: u8,
+    rvv: u8,
+    best_simd_level: i32,
+    vendor: [16]u8,
+    brand: [64]u8,
+};
+comptime {
+    if (@sizeOf(SturdyCpuFeatures) != 108 or @alignOf(SturdyCpuFeatures) != 4) @compileError("SturdyCpuFeatures: layout differs from the C header");
+    if (@offsetOf(SturdyCpuFeatures, "sse") != 0) @compileError("SturdyCpuFeatures.sse: offset differs from the C header");
+    if (@offsetOf(SturdyCpuFeatures, "sse2") != 1) @compileError("SturdyCpuFeatures.sse2: offset differs from the C header");
+    if (@offsetOf(SturdyCpuFeatures, "sse3") != 2) @compileError("SturdyCpuFeatures.sse3: offset differs from the C header");
+    if (@offsetOf(SturdyCpuFeatures, "ssse3") != 3) @compileError("SturdyCpuFeatures.ssse3: offset differs from the C header");
+    if (@offsetOf(SturdyCpuFeatures, "sse4_1") != 4) @compileError("SturdyCpuFeatures.sse4_1: offset differs from the C header");
+    if (@offsetOf(SturdyCpuFeatures, "sse4_2") != 5) @compileError("SturdyCpuFeatures.sse4_2: offset differs from the C header");
+    if (@offsetOf(SturdyCpuFeatures, "popcnt") != 6) @compileError("SturdyCpuFeatures.popcnt: offset differs from the C header");
+    if (@offsetOf(SturdyCpuFeatures, "avx") != 7) @compileError("SturdyCpuFeatures.avx: offset differs from the C header");
+    if (@offsetOf(SturdyCpuFeatures, "avx2") != 8) @compileError("SturdyCpuFeatures.avx2: offset differs from the C header");
+    if (@offsetOf(SturdyCpuFeatures, "fma3") != 9) @compileError("SturdyCpuFeatures.fma3: offset differs from the C header");
+    if (@offsetOf(SturdyCpuFeatures, "f16c") != 10) @compileError("SturdyCpuFeatures.f16c: offset differs from the C header");
+    if (@offsetOf(SturdyCpuFeatures, "bmi1") != 11) @compileError("SturdyCpuFeatures.bmi1: offset differs from the C header");
+    if (@offsetOf(SturdyCpuFeatures, "bmi2") != 12) @compileError("SturdyCpuFeatures.bmi2: offset differs from the C header");
+    if (@offsetOf(SturdyCpuFeatures, "avx512f") != 13) @compileError("SturdyCpuFeatures.avx512f: offset differs from the C header");
+    if (@offsetOf(SturdyCpuFeatures, "avx512bw") != 14) @compileError("SturdyCpuFeatures.avx512bw: offset differs from the C header");
+    if (@offsetOf(SturdyCpuFeatures, "avx512cd") != 15) @compileError("SturdyCpuFeatures.avx512cd: offset differs from the C header");
+    if (@offsetOf(SturdyCpuFeatures, "avx512dq") != 16) @compileError("SturdyCpuFeatures.avx512dq: offset differs from the C header");
+    if (@offsetOf(SturdyCpuFeatures, "avx512vl") != 17) @compileError("SturdyCpuFeatures.avx512vl: offset differs from the C header");
+    if (@offsetOf(SturdyCpuFeatures, "hybrid") != 18) @compileError("SturdyCpuFeatures.hybrid: offset differs from the C header");
+    if (@offsetOf(SturdyCpuFeatures, "os_supports_avx") != 19) @compileError("SturdyCpuFeatures.os_supports_avx: offset differs from the C header");
+    if (@offsetOf(SturdyCpuFeatures, "os_supports_avx512") != 20) @compileError("SturdyCpuFeatures.os_supports_avx512: offset differs from the C header");
+    if (@offsetOf(SturdyCpuFeatures, "neon") != 21) @compileError("SturdyCpuFeatures.neon: offset differs from the C header");
+    if (@offsetOf(SturdyCpuFeatures, "sve") != 22) @compileError("SturdyCpuFeatures.sve: offset differs from the C header");
+    if (@offsetOf(SturdyCpuFeatures, "rvv") != 23) @compileError("SturdyCpuFeatures.rvv: offset differs from the C header");
+    if (@offsetOf(SturdyCpuFeatures, "best_simd_level") != 24) @compileError("SturdyCpuFeatures.best_simd_level: offset differs from the C header");
+    if (@offsetOf(SturdyCpuFeatures, "vendor") != 28) @compileError("SturdyCpuFeatures.vendor: offset differs from the C header");
+    if (@offsetOf(SturdyCpuFeatures, "brand") != 44) @compileError("SturdyCpuFeatures.brand: offset differs from the C header");
 }
 
 /// One frame of an animated cursor: tightly packed RGBA8 (`width * height * 4` bytes, the size given to the call).
@@ -4463,6 +4616,77 @@ comptime {
     if (@offsetOf(SturdyEntity, "generation") != 4) @compileError("SturdyEntity.generation: offset differs from the C header");
 }
 
+/// The numeric properties behind the features (ray tracing limits are also in `sturdy_rhi_ray_tracing_properties`). A property of a feature the device does not have is zero.
+pub const SturdyFeatureProperties = extern struct {
+    struct_size: u32,
+    mesh_max_task_work_group_invocations: u32,
+    mesh_max_mesh_work_group_invocations: u32,
+    mesh_max_output_vertices: u32,
+    mesh_max_output_primitives: u32,
+    mesh_max_multiview_view_count: u32,
+    mesh_max_payload_size: u32,
+    shading_rate_min_tile_width: u32,
+    shading_rate_min_tile_height: u32,
+    shading_rate_max_tile_width: u32,
+    shading_rate_max_tile_height: u32,
+    subgroup_min_size: u32,
+    subgroup_max_size: u32,
+    /// Bit masks of the shader stages and operation classes subgroups support, as the backend reports them.
+    subgroup_supported_stage_mask: u32,
+    subgroup_supported_operation_mask: u32,
+    descriptor_max_update_after_bind: u32,
+    descriptor_max_variable_count: u32,
+    sparse_standard_2d_block_shape: u8,
+    sparse_standard_3d_block_shape: u8,
+    sparse_aligned_mip_size: u8,
+    sparse_non_resident_strict: u8,
+};
+comptime {
+    if (@sizeOf(SturdyFeatureProperties) != 72 or @alignOf(SturdyFeatureProperties) != 4) @compileError("SturdyFeatureProperties: layout differs from the C header");
+    if (@offsetOf(SturdyFeatureProperties, "struct_size") != 0) @compileError("SturdyFeatureProperties.struct_size: offset differs from the C header");
+    if (@offsetOf(SturdyFeatureProperties, "mesh_max_task_work_group_invocations") != 4) @compileError("SturdyFeatureProperties.mesh_max_task_work_group_invocations: offset differs from the C header");
+    if (@offsetOf(SturdyFeatureProperties, "mesh_max_mesh_work_group_invocations") != 8) @compileError("SturdyFeatureProperties.mesh_max_mesh_work_group_invocations: offset differs from the C header");
+    if (@offsetOf(SturdyFeatureProperties, "mesh_max_output_vertices") != 12) @compileError("SturdyFeatureProperties.mesh_max_output_vertices: offset differs from the C header");
+    if (@offsetOf(SturdyFeatureProperties, "mesh_max_output_primitives") != 16) @compileError("SturdyFeatureProperties.mesh_max_output_primitives: offset differs from the C header");
+    if (@offsetOf(SturdyFeatureProperties, "mesh_max_multiview_view_count") != 20) @compileError("SturdyFeatureProperties.mesh_max_multiview_view_count: offset differs from the C header");
+    if (@offsetOf(SturdyFeatureProperties, "mesh_max_payload_size") != 24) @compileError("SturdyFeatureProperties.mesh_max_payload_size: offset differs from the C header");
+    if (@offsetOf(SturdyFeatureProperties, "shading_rate_min_tile_width") != 28) @compileError("SturdyFeatureProperties.shading_rate_min_tile_width: offset differs from the C header");
+    if (@offsetOf(SturdyFeatureProperties, "shading_rate_min_tile_height") != 32) @compileError("SturdyFeatureProperties.shading_rate_min_tile_height: offset differs from the C header");
+    if (@offsetOf(SturdyFeatureProperties, "shading_rate_max_tile_width") != 36) @compileError("SturdyFeatureProperties.shading_rate_max_tile_width: offset differs from the C header");
+    if (@offsetOf(SturdyFeatureProperties, "shading_rate_max_tile_height") != 40) @compileError("SturdyFeatureProperties.shading_rate_max_tile_height: offset differs from the C header");
+    if (@offsetOf(SturdyFeatureProperties, "subgroup_min_size") != 44) @compileError("SturdyFeatureProperties.subgroup_min_size: offset differs from the C header");
+    if (@offsetOf(SturdyFeatureProperties, "subgroup_max_size") != 48) @compileError("SturdyFeatureProperties.subgroup_max_size: offset differs from the C header");
+    if (@offsetOf(SturdyFeatureProperties, "subgroup_supported_stage_mask") != 52) @compileError("SturdyFeatureProperties.subgroup_supported_stage_mask: offset differs from the C header");
+    if (@offsetOf(SturdyFeatureProperties, "subgroup_supported_operation_mask") != 56) @compileError("SturdyFeatureProperties.subgroup_supported_operation_mask: offset differs from the C header");
+    if (@offsetOf(SturdyFeatureProperties, "descriptor_max_update_after_bind") != 60) @compileError("SturdyFeatureProperties.descriptor_max_update_after_bind: offset differs from the C header");
+    if (@offsetOf(SturdyFeatureProperties, "descriptor_max_variable_count") != 64) @compileError("SturdyFeatureProperties.descriptor_max_variable_count: offset differs from the C header");
+    if (@offsetOf(SturdyFeatureProperties, "sparse_standard_2d_block_shape") != 68) @compileError("SturdyFeatureProperties.sparse_standard_2d_block_shape: offset differs from the C header");
+    if (@offsetOf(SturdyFeatureProperties, "sparse_standard_3d_block_shape") != 69) @compileError("SturdyFeatureProperties.sparse_standard_3d_block_shape: offset differs from the C header");
+    if (@offsetOf(SturdyFeatureProperties, "sparse_aligned_mip_size") != 70) @compileError("SturdyFeatureProperties.sparse_aligned_mip_size: offset differs from the C header");
+    if (@offsetOf(SturdyFeatureProperties, "sparse_non_resident_strict") != 71) @compileError("SturdyFeatureProperties.sparse_non_resident_strict: offset differs from the C header");
+}
+
+/// What device creation did with one feature: asked for, got, or missing.
+pub const SturdyFeatureStatus = extern struct {
+    supported: u8,
+    requested_required: u8,
+    requested_optional: u8,
+    enabled: u8,
+    /// Required but not available (device creation would have failed; seen when the report is read from a failed attempt).
+    missing_required: u8,
+    /// Optional and not available: silently left off.
+    unavailable_optional: u8,
+};
+comptime {
+    if (@sizeOf(SturdyFeatureStatus) != 6 or @alignOf(SturdyFeatureStatus) != 1) @compileError("SturdyFeatureStatus: layout differs from the C header");
+    if (@offsetOf(SturdyFeatureStatus, "supported") != 0) @compileError("SturdyFeatureStatus.supported: offset differs from the C header");
+    if (@offsetOf(SturdyFeatureStatus, "requested_required") != 1) @compileError("SturdyFeatureStatus.requested_required: offset differs from the C header");
+    if (@offsetOf(SturdyFeatureStatus, "requested_optional") != 2) @compileError("SturdyFeatureStatus.requested_optional: offset differs from the C header");
+    if (@offsetOf(SturdyFeatureStatus, "enabled") != 3) @compileError("SturdyFeatureStatus.enabled: offset differs from the C header");
+    if (@offsetOf(SturdyFeatureStatus, "missing_required") != 4) @compileError("SturdyFeatureStatus.missing_required: offset differs from the C header");
+    if (@offsetOf(SturdyFeatureStatus, "unavailable_optional") != 5) @compileError("SturdyFeatureStatus.unavailable_optional: offset differs from the C header");
+}
+
 /// Whether a feature is available, with the reason when it is not (or only partly). `note` is a static string owned by the engine: it stays valid for the life of the process; it is empty when the feature is fully supported.
 pub const SturdyFeatureSupport = extern struct {
     supported: u8,
@@ -4535,6 +4759,29 @@ comptime {
     if (@sizeOf(SturdyFileFilter) != 16 or @alignOf(SturdyFileFilter) != 8) @compileError("SturdyFileFilter: layout differs from the C header");
     if (@offsetOf(SturdyFileFilter, "name") != 0) @compileError("SturdyFileFilter.name: offset differs from the C header");
     if (@offsetOf(SturdyFileFilter, "pattern") != 8) @compileError("SturdyFileFilter.pattern: offset differs from the C header");
+}
+
+/// What a device can do with a texture format.
+pub const SturdyFormatCapabilities = extern struct {
+    sampled: u8,
+    /// Linear filtering when sampled.
+    filterable: u8,
+    color_attachment: u8,
+    /// Blending when used as a color attachment.
+    blendable: u8,
+    /// Read-write storage-image access from shaders.
+    storage: u8,
+    /// Sample counts it supports as a multisampled color attachment, a mask whose bits are the counts (1 | 2 | 4 ...).
+    sample_counts: u32,
+};
+comptime {
+    if (@sizeOf(SturdyFormatCapabilities) != 12 or @alignOf(SturdyFormatCapabilities) != 4) @compileError("SturdyFormatCapabilities: layout differs from the C header");
+    if (@offsetOf(SturdyFormatCapabilities, "sampled") != 0) @compileError("SturdyFormatCapabilities.sampled: offset differs from the C header");
+    if (@offsetOf(SturdyFormatCapabilities, "filterable") != 1) @compileError("SturdyFormatCapabilities.filterable: offset differs from the C header");
+    if (@offsetOf(SturdyFormatCapabilities, "color_attachment") != 2) @compileError("SturdyFormatCapabilities.color_attachment: offset differs from the C header");
+    if (@offsetOf(SturdyFormatCapabilities, "blendable") != 3) @compileError("SturdyFormatCapabilities.blendable: offset differs from the C header");
+    if (@offsetOf(SturdyFormatCapabilities, "storage") != 4) @compileError("SturdyFormatCapabilities.storage: offset differs from the C header");
+    if (@offsetOf(SturdyFormatCapabilities, "sample_counts") != 8) @compileError("SturdyFormatCapabilities.sample_counts: offset differs from the C header");
 }
 
 /// One ring of a foveation profile: out to `radius_deg` from the gaze, fragments are `1 < < log2_width` by `1 < < log2_height` pixels.
@@ -5421,6 +5668,20 @@ comptime {
     if (@offsetOf(SturdyHitTestRegions, "drag_count") != 24) @compileError("SturdyHitTestRegions.drag_count: offset differs from the C header");
     if (@offsetOf(SturdyHitTestRegions, "no_drag") != 32) @compileError("SturdyHitTestRegions.no_drag: offset differs from the C header");
     if (@offsetOf(SturdyHitTestRegions, "no_drag_count") != 40) @compileError("SturdyHitTestRegions.no_drag_count: offset differs from the C header");
+}
+
+pub const SturdyHostVisibleDeviceMemory = extern struct {
+    kind: i32,
+    /// Size of the CPU-mappable fast memory; zero when the backend cannot say.
+    bytes: u64,
+    /// Whether the engine uses it: device-local buffers are written directly instead of staged, and host-written buffers the GPU reads every frame (uniforms, vertex data) live in fast memory. False for `NONE` and `SMALL_APERTURE`, and when `STURDY_RHI_REBAR=0` is set.
+    usable: u8,
+};
+comptime {
+    if (@sizeOf(SturdyHostVisibleDeviceMemory) != 24 or @alignOf(SturdyHostVisibleDeviceMemory) != 8) @compileError("SturdyHostVisibleDeviceMemory: layout differs from the C header");
+    if (@offsetOf(SturdyHostVisibleDeviceMemory, "kind") != 0) @compileError("SturdyHostVisibleDeviceMemory.kind: offset differs from the C header");
+    if (@offsetOf(SturdyHostVisibleDeviceMemory, "bytes") != 8) @compileError("SturdyHostVisibleDeviceMemory.bytes: offset differs from the C header");
+    if (@offsetOf(SturdyHostVisibleDeviceMemory, "usable") != 16) @compileError("SturdyHostVisibleDeviceMemory.usable: offset differs from the C header");
 }
 
 /// How to verify a server (client side of TLS/QUIC/HTTPS/WSS). Chain and host name are always checked unless `pinned_sha256` names the exact certificate(s) accepted.
@@ -6315,6 +6576,70 @@ pub const SturdyMemoryHeap = extern struct {
 comptime {
     if (@sizeOf(SturdyMemoryHeap) != 8 or @alignOf(SturdyMemoryHeap) != 8) @compileError("SturdyMemoryHeap: layout differs from the C header");
     if (@offsetOf(SturdyMemoryHeap, "id") != 0) @compileError("SturdyMemoryHeap.id: offset differs from the C header");
+}
+
+/// One memory heap of the device as the operating system sees this process's use of it.
+pub const SturdyMemoryHeapBudget = extern struct {
+    /// The heap's physical capacity.
+    size_bytes: u64,
+    /// How much of it this process may use before the OS starts paging its allocations.
+    budget_bytes: u64,
+    /// How much of it this process uses now. Zero when not measured.
+    usage_bytes: u64,
+    /// Fast memory the GPU reads directly (VRAM on a discrete GPU).
+    device_local: u8,
+};
+comptime {
+    if (@sizeOf(SturdyMemoryHeapBudget) != 32 or @alignOf(SturdyMemoryHeapBudget) != 8) @compileError("SturdyMemoryHeapBudget: layout differs from the C header");
+    if (@offsetOf(SturdyMemoryHeapBudget, "size_bytes") != 0) @compileError("SturdyMemoryHeapBudget.size_bytes: offset differs from the C header");
+    if (@offsetOf(SturdyMemoryHeapBudget, "budget_bytes") != 8) @compileError("SturdyMemoryHeapBudget.budget_bytes: offset differs from the C header");
+    if (@offsetOf(SturdyMemoryHeapBudget, "usage_bytes") != 16) @compileError("SturdyMemoryHeapBudget.usage_bytes: offset differs from the C header");
+    if (@offsetOf(SturdyMemoryHeapBudget, "device_local") != 24) @compileError("SturdyMemoryHeapBudget.device_local: offset differs from the C header");
+}
+
+pub const SturdyMemoryKindTotals = extern struct {
+    live_count: u64,
+    live_bytes: u64,
+    peak_bytes: u64,
+    allocated_count: u64,
+    freed_count: u64,
+};
+comptime {
+    if (@sizeOf(SturdyMemoryKindTotals) != 40 or @alignOf(SturdyMemoryKindTotals) != 8) @compileError("SturdyMemoryKindTotals: layout differs from the C header");
+    if (@offsetOf(SturdyMemoryKindTotals, "live_count") != 0) @compileError("SturdyMemoryKindTotals.live_count: offset differs from the C header");
+    if (@offsetOf(SturdyMemoryKindTotals, "live_bytes") != 8) @compileError("SturdyMemoryKindTotals.live_bytes: offset differs from the C header");
+    if (@offsetOf(SturdyMemoryKindTotals, "peak_bytes") != 16) @compileError("SturdyMemoryKindTotals.peak_bytes: offset differs from the C header");
+    if (@offsetOf(SturdyMemoryKindTotals, "allocated_count") != 24) @compileError("SturdyMemoryKindTotals.allocated_count: offset differs from the C header");
+    if (@offsetOf(SturdyMemoryKindTotals, "freed_count") != 32) @compileError("SturdyMemoryKindTotals.freed_count: offset differs from the C header");
+}
+
+/// The device's tracked GPU allocations, summed. `STURDY_ERROR_NOT_AVAILABLE` on a backend that does not track.
+pub const SturdyMemoryReportSummary = extern struct {
+    live_bytes: u64,
+    live_count: u64,
+    peak_bytes: u64,
+    /// Bytes the backend's own allocator reports; zero (and `allocator_measured` false) when it has no such accounting.
+    allocator_bytes: u64,
+    /// The part of `live_bytes` that came from the backend's allocator.
+    tracked_allocator_bytes: u64,
+    swept_count: u64,
+    /// Bytes the allocator holds that no tracked allocation accounts for: the number a leak or a bypassed allocation shows up in.
+    untracked_bytes: i64,
+    allocator_measured: u8,
+    /// How many kinds `sturdy_rhi_memory_report_kind` can be asked about.
+    kind_count: u32,
+};
+comptime {
+    if (@sizeOf(SturdyMemoryReportSummary) != 64 or @alignOf(SturdyMemoryReportSummary) != 8) @compileError("SturdyMemoryReportSummary: layout differs from the C header");
+    if (@offsetOf(SturdyMemoryReportSummary, "live_bytes") != 0) @compileError("SturdyMemoryReportSummary.live_bytes: offset differs from the C header");
+    if (@offsetOf(SturdyMemoryReportSummary, "live_count") != 8) @compileError("SturdyMemoryReportSummary.live_count: offset differs from the C header");
+    if (@offsetOf(SturdyMemoryReportSummary, "peak_bytes") != 16) @compileError("SturdyMemoryReportSummary.peak_bytes: offset differs from the C header");
+    if (@offsetOf(SturdyMemoryReportSummary, "allocator_bytes") != 24) @compileError("SturdyMemoryReportSummary.allocator_bytes: offset differs from the C header");
+    if (@offsetOf(SturdyMemoryReportSummary, "tracked_allocator_bytes") != 32) @compileError("SturdyMemoryReportSummary.tracked_allocator_bytes: offset differs from the C header");
+    if (@offsetOf(SturdyMemoryReportSummary, "swept_count") != 40) @compileError("SturdyMemoryReportSummary.swept_count: offset differs from the C header");
+    if (@offsetOf(SturdyMemoryReportSummary, "untracked_bytes") != 48) @compileError("SturdyMemoryReportSummary.untracked_bytes: offset differs from the C header");
+    if (@offsetOf(SturdyMemoryReportSummary, "allocator_measured") != 56) @compileError("SturdyMemoryReportSummary.allocator_measured: offset differs from the C header");
+    if (@offsetOf(SturdyMemoryReportSummary, "kind_count") != 60) @compileError("SturdyMemoryReportSummary.kind_count: offset differs from the C header");
 }
 
 pub const SturdyMessageBoxOptions = extern struct {
@@ -7923,6 +8248,96 @@ comptime {
     if (@offsetOf(SturdyRagdollOptions, "torso_radius_ratio") != 12) @compileError("SturdyRagdollOptions.torso_radius_ratio: offset differs from the C header");
 }
 
+/// A registered RAM account (see `sturdy_ram_register_account`).
+pub const SturdyRamAccount = extern struct {
+    id: u64,
+};
+comptime {
+    if (@sizeOf(SturdyRamAccount) != 8 or @alignOf(SturdyRamAccount) != 8) @compileError("SturdyRamAccount: layout differs from the C header");
+    if (@offsetOf(SturdyRamAccount, "id") != 0) @compileError("SturdyRamAccount.id: offset differs from the C header");
+}
+
+/// One snapshot of the process's RAM, taken by `sturdy_ram_snapshot` and read through the calls below until `sturdy_ram_snapshot_release`.
+pub const SturdyRamSnapshot = extern struct {
+    id: u64,
+};
+comptime {
+    if (@sizeOf(SturdyRamSnapshot) != 8 or @alignOf(SturdyRamSnapshot) != 8) @compileError("SturdyRamSnapshot: layout differs from the C header");
+    if (@offsetOf(SturdyRamSnapshot, "id") != 0) @compileError("SturdyRamSnapshot.id: offset differs from the C header");
+}
+
+/// One thread's stack.
+pub const SturdyRamStack = extern struct {
+    thread_id: u64,
+    reserved_bytes: u64,
+    /// Pages backed by RAM; also the high-water mark, since touched stack pages stay resident.
+    committed_bytes: u64,
+    /// How deep the stack is now. Valid only when `depth_valid` (the snapshotting thread's own entry).
+    depth_bytes: u64,
+    depth_valid: u8,
+    /// False when the platform gave no bounds for the thread (the sizes are then zero).
+    measured: u8,
+};
+comptime {
+    if (@sizeOf(SturdyRamStack) != 40 or @alignOf(SturdyRamStack) != 8) @compileError("SturdyRamStack: layout differs from the C header");
+    if (@offsetOf(SturdyRamStack, "thread_id") != 0) @compileError("SturdyRamStack.thread_id: offset differs from the C header");
+    if (@offsetOf(SturdyRamStack, "reserved_bytes") != 8) @compileError("SturdyRamStack.reserved_bytes: offset differs from the C header");
+    if (@offsetOf(SturdyRamStack, "committed_bytes") != 16) @compileError("SturdyRamStack.committed_bytes: offset differs from the C header");
+    if (@offsetOf(SturdyRamStack, "depth_bytes") != 24) @compileError("SturdyRamStack.depth_bytes: offset differs from the C header");
+    if (@offsetOf(SturdyRamStack, "depth_valid") != 32) @compileError("SturdyRamStack.depth_valid: offset differs from the C header");
+    if (@offsetOf(SturdyRamStack, "measured") != 33) @compileError("SturdyRamStack.measured: offset differs from the C header");
+}
+
+/// The totals of a snapshot. Every figure is in bytes.
+pub const SturdyRamSummary = extern struct {
+    /// Held by mimalloc (the engine's own allocations).
+    mimalloc_bytes: u64,
+    /// Handed out by the system allocator and not yet freed; zero when `system_heap_measured` is false.
+    system_heap_in_use_bytes: u64,
+    /// Taken from the OS by the system allocator, in use or not.
+    system_heap_committed_bytes: u64,
+    /// `mimalloc_bytes + system_heap_committed_bytes`: RAM held by heaps.
+    heap_bytes: u64,
+    /// Committed (RAM-backed) stack pages summed over the registered threads.
+    stack_committed_bytes: u64,
+    /// Address space reserved for those stacks.
+    stack_reserved_bytes: u64,
+    /// `heap_bytes + stack_committed_bytes`: the figure the engine accounts for.
+    tracked_bytes: u64,
+    /// The OS's resident set for the process.
+    resident_bytes: u64,
+    /// Resident memory that is neither heap nor registered stack: code and library images, mapped files, driver memory, unregistered stacks.
+    other_bytes: u64,
+    /// Sum of the registered accounts.
+    accounted_bytes: u64,
+    /// Heap no account claims.
+    unaccounted_heap_bytes: u64,
+    /// Threads the OS says the process has; zero when it cannot be asked.
+    os_thread_count: u64,
+    stack_count: u32,
+    account_count: u32,
+    /// False on a platform with no way to ask the system allocator.
+    system_heap_measured: u8,
+};
+comptime {
+    if (@sizeOf(SturdyRamSummary) != 112 or @alignOf(SturdyRamSummary) != 8) @compileError("SturdyRamSummary: layout differs from the C header");
+    if (@offsetOf(SturdyRamSummary, "mimalloc_bytes") != 0) @compileError("SturdyRamSummary.mimalloc_bytes: offset differs from the C header");
+    if (@offsetOf(SturdyRamSummary, "system_heap_in_use_bytes") != 8) @compileError("SturdyRamSummary.system_heap_in_use_bytes: offset differs from the C header");
+    if (@offsetOf(SturdyRamSummary, "system_heap_committed_bytes") != 16) @compileError("SturdyRamSummary.system_heap_committed_bytes: offset differs from the C header");
+    if (@offsetOf(SturdyRamSummary, "heap_bytes") != 24) @compileError("SturdyRamSummary.heap_bytes: offset differs from the C header");
+    if (@offsetOf(SturdyRamSummary, "stack_committed_bytes") != 32) @compileError("SturdyRamSummary.stack_committed_bytes: offset differs from the C header");
+    if (@offsetOf(SturdyRamSummary, "stack_reserved_bytes") != 40) @compileError("SturdyRamSummary.stack_reserved_bytes: offset differs from the C header");
+    if (@offsetOf(SturdyRamSummary, "tracked_bytes") != 48) @compileError("SturdyRamSummary.tracked_bytes: offset differs from the C header");
+    if (@offsetOf(SturdyRamSummary, "resident_bytes") != 56) @compileError("SturdyRamSummary.resident_bytes: offset differs from the C header");
+    if (@offsetOf(SturdyRamSummary, "other_bytes") != 64) @compileError("SturdyRamSummary.other_bytes: offset differs from the C header");
+    if (@offsetOf(SturdyRamSummary, "accounted_bytes") != 72) @compileError("SturdyRamSummary.accounted_bytes: offset differs from the C header");
+    if (@offsetOf(SturdyRamSummary, "unaccounted_heap_bytes") != 80) @compileError("SturdyRamSummary.unaccounted_heap_bytes: offset differs from the C header");
+    if (@offsetOf(SturdyRamSummary, "os_thread_count") != 88) @compileError("SturdyRamSummary.os_thread_count: offset differs from the C header");
+    if (@offsetOf(SturdyRamSummary, "stack_count") != 96) @compileError("SturdyRamSummary.stack_count: offset differs from the C header");
+    if (@offsetOf(SturdyRamSummary, "account_count") != 100) @compileError("SturdyRamSummary.account_count: offset differs from the C header");
+    if (@offsetOf(SturdyRamSummary, "system_heap_measured") != 104) @compileError("SturdyRamSummary.system_heap_measured: offset differs from the C header");
+}
+
 /// Rasterizer fixed-function state.
 pub const SturdyRasterizationState = extern struct {
     polygon_mode: i32,
@@ -8065,6 +8480,21 @@ comptime {
     if (@offsetOf(SturdyRect2D, "height") != 12) @compileError("SturdyRect2D.height: offset differs from the C header");
 }
 
+/// An attribute's value. Only the member named by `kind` is meaningful; a string value travels beside this struct as text.
+pub const SturdyReflectionAttribute = extern struct {
+    kind: i32,
+    bool_value: u8,
+    int_value: i64,
+    float_value: f64,
+};
+comptime {
+    if (@sizeOf(SturdyReflectionAttribute) != 24 or @alignOf(SturdyReflectionAttribute) != 8) @compileError("SturdyReflectionAttribute: layout differs from the C header");
+    if (@offsetOf(SturdyReflectionAttribute, "kind") != 0) @compileError("SturdyReflectionAttribute.kind: offset differs from the C header");
+    if (@offsetOf(SturdyReflectionAttribute, "bool_value") != 4) @compileError("SturdyReflectionAttribute.bool_value: offset differs from the C header");
+    if (@offsetOf(SturdyReflectionAttribute, "int_value") != 8) @compileError("SturdyReflectionAttribute.int_value: offset differs from the C header");
+    if (@offsetOf(SturdyReflectionAttribute, "float_value") != 16) @compileError("SturdyReflectionAttribute.float_value: offset differs from the C header");
+}
+
 /// Identifies a reflected type, field, method, event, or enum. Derived from its canonical name and stable for the process lifetime (or until unregistered) — the same shape as `SturdyResourceId`, since both wrap the engine's underlying 128-bit name hash identically.
 pub const SturdyReflectionId = extern struct {
     high: u64,
@@ -8074,6 +8504,33 @@ comptime {
     if (@sizeOf(SturdyReflectionId) != 16 or @alignOf(SturdyReflectionId) != 8) @compileError("SturdyReflectionId: layout differs from the C header");
     if (@offsetOf(SturdyReflectionId, "high") != 0) @compileError("SturdyReflectionId.high: offset differs from the C header");
     if (@offsetOf(SturdyReflectionId, "low") != 8) @compileError("SturdyReflectionId.low: offset differs from the C header");
+}
+
+/// What a reflected enum is made of.
+pub const SturdyReflectionEnumInfo = extern struct {
+    /// Size and alignment of the enum's storage.
+    size: u32,
+    @"align": u32,
+    enumerator_count: u32,
+    /// The id of the underlying integer type.
+    underlying_type: SturdyReflectionId,
+};
+comptime {
+    if (@sizeOf(SturdyReflectionEnumInfo) != 32 or @alignOf(SturdyReflectionEnumInfo) != 8) @compileError("SturdyReflectionEnumInfo: layout differs from the C header");
+    if (@offsetOf(SturdyReflectionEnumInfo, "size") != 0) @compileError("SturdyReflectionEnumInfo.size: offset differs from the C header");
+    if (@offsetOf(SturdyReflectionEnumInfo, "align") != 4) @compileError("SturdyReflectionEnumInfo.align: offset differs from the C header");
+    if (@offsetOf(SturdyReflectionEnumInfo, "enumerator_count") != 8) @compileError("SturdyReflectionEnumInfo.enumerator_count: offset differs from the C header");
+    if (@offsetOf(SturdyReflectionEnumInfo, "underlying_type") != 16) @compileError("SturdyReflectionEnumInfo.underlying_type: offset differs from the C header");
+}
+
+pub const SturdyReflectionEnumerator = extern struct {
+    name: [*c]const u8,
+    value: i64,
+};
+comptime {
+    if (@sizeOf(SturdyReflectionEnumerator) != 16 or @alignOf(SturdyReflectionEnumerator) != 8) @compileError("SturdyReflectionEnumerator: layout differs from the C header");
+    if (@offsetOf(SturdyReflectionEnumerator, "name") != 0) @compileError("SturdyReflectionEnumerator.name: offset differs from the C header");
+    if (@offsetOf(SturdyReflectionEnumerator, "value") != 8) @compileError("SturdyReflectionEnumerator.value: offset differs from the C header");
 }
 
 /// What the engine knows about a reflected field.
@@ -8104,6 +8561,22 @@ comptime {
     if (@offsetOf(SturdyReflectionFieldInfo, "is_read_only") != 49) @compileError("SturdyReflectionFieldInfo.is_read_only: offset differs from the C header");
     if (@offsetOf(SturdyReflectionFieldInfo, "is_container") != 50) @compileError("SturdyReflectionFieldInfo.is_container: offset differs from the C header");
     if (@offsetOf(SturdyReflectionFieldInfo, "reserved") != 51) @compileError("SturdyReflectionFieldInfo.reserved: offset differs from the C header");
+}
+
+/// How much RAM one object of a reflected type occupies.
+pub const SturdyReflectionFootprint = extern struct {
+    /// The object itself.
+    inline_bytes: u64,
+    /// What it owns on the heap, as the allocator sizes blocks (vector capacity, string buffers, pointer targets, ...).
+    heap_bytes: u64,
+    /// Values the walk could not look into (a type neither reflected nor reporting its own heap). Non-zero means the total is a lower bound.
+    opaque_values: u64,
+};
+comptime {
+    if (@sizeOf(SturdyReflectionFootprint) != 24 or @alignOf(SturdyReflectionFootprint) != 8) @compileError("SturdyReflectionFootprint: layout differs from the C header");
+    if (@offsetOf(SturdyReflectionFootprint, "inline_bytes") != 0) @compileError("SturdyReflectionFootprint.inline_bytes: offset differs from the C header");
+    if (@offsetOf(SturdyReflectionFootprint, "heap_bytes") != 8) @compileError("SturdyReflectionFootprint.heap_bytes: offset differs from the C header");
+    if (@offsetOf(SturdyReflectionFootprint, "opaque_values") != 16) @compileError("SturdyReflectionFootprint.opaque_values: offset differs from the C header");
 }
 
 /// What the engine knows about a reflected method.
@@ -9178,6 +9651,15 @@ comptime {
     if (@offsetOf(SturdySteamController, "gamepad_index") != 12) @compileError("SturdySteamController.gamepad_index: offset differs from the C header");
 }
 
+/// A monotonic stopwatch started when it is created.
+pub const SturdyStopwatch = extern struct {
+    id: u64,
+};
+comptime {
+    if (@sizeOf(SturdyStopwatch) != 8 or @alignOf(SturdyStopwatch) != 8) @compileError("SturdyStopwatch: layout differs from the C header");
+    if (@offsetOf(SturdyStopwatch, "id") != 0) @compileError("SturdyStopwatch.id: offset differs from the C header");
+}
+
 /// Handle to a system registered through `sturdy_ecs_add_system_ex`.
 pub const SturdySystem = extern struct {
     token: u64,
@@ -9631,6 +10113,23 @@ comptime {
     if (@offsetOf(SturdyTraceRaysDesc, "width") != 128) @compileError("SturdyTraceRaysDesc.width: offset differs from the C header");
     if (@offsetOf(SturdyTraceRaysDesc, "height") != 132) @compileError("SturdyTraceRaysDesc.height: offset differs from the C header");
     if (@offsetOf(SturdyTraceRaysDesc, "depth") != 136) @compileError("SturdyTraceRaysDesc.depth: offset differs from the C header");
+}
+
+/// One live GPU allocation.
+pub const SturdyTrackedAllocation = extern struct {
+    id: u64,
+    size_bytes: u64,
+    /// Index of the allocation's kind, as `sturdy_rhi_memory_report_kind` numbers them.
+    kind: u32,
+    /// In memory the GPU reads directly (VRAM on a discrete GPU) rather than host memory.
+    device_local: u8,
+};
+comptime {
+    if (@sizeOf(SturdyTrackedAllocation) != 24 or @alignOf(SturdyTrackedAllocation) != 8) @compileError("SturdyTrackedAllocation: layout differs from the C header");
+    if (@offsetOf(SturdyTrackedAllocation, "id") != 0) @compileError("SturdyTrackedAllocation.id: offset differs from the C header");
+    if (@offsetOf(SturdyTrackedAllocation, "size_bytes") != 8) @compileError("SturdyTrackedAllocation.size_bytes: offset differs from the C header");
+    if (@offsetOf(SturdyTrackedAllocation, "kind") != 16) @compileError("SturdyTrackedAllocation.kind: offset differs from the C header");
+    if (@offsetOf(SturdyTrackedAllocation, "device_local") != 20) @compileError("SturdyTrackedAllocation.device_local: offset differs from the C header");
 }
 
 /// A notification-area / menu-bar icon. Owned: lives until `sturdy_tray_destroy`.
@@ -10828,6 +11327,48 @@ comptime {
     if (@offsetOf(SturdyWatchOptions, "max_pending_events") != 32) @compileError("SturdyWatchOptions.max_pending_events: offset differs from the C header");
 }
 
+/// A watchdog: a thread that notices when the code that should be calling `sturdy_watchdog_beat` stops doing so.
+pub const SturdyWatchdog = extern struct {
+    id: u64,
+};
+comptime {
+    if (@sizeOf(SturdyWatchdog) != 8 or @alignOf(SturdyWatchdog) != 8) @compileError("SturdyWatchdog: layout differs from the C header");
+    if (@offsetOf(SturdyWatchdog, "id") != 0) @compileError("SturdyWatchdog.id: offset differs from the C header");
+}
+
+pub const SturdyWatchdogSettings = extern struct {
+    struct_size: u32,
+    /// Silence longer than this is a stall. Default 10.
+    stall_seconds: f64,
+    /// How often the watchdog checks. Default 0.25.
+    poll_seconds: f64,
+    /// Zero disables; otherwise the process is aborted (after `on_stall`) once silence reaches this long.
+    abort_after_seconds: f64,
+    /// Names the watchdog in its log lines; may be null.
+    name: [*c]const u8,
+    /// Log stalls and recoveries. Default true.
+    log: u8,
+    /// Any may be null.
+    on_stall: SturdyWatchdogStallCallback,
+    on_recover: SturdyWatchdogRecoverCallback,
+    /// Called just before the process aborts for `abort_after_seconds`.
+    on_abort: SturdyWatchdogStallCallback,
+    user_data: ?*anyopaque,
+};
+comptime {
+    if (@sizeOf(SturdyWatchdogSettings) != 80 or @alignOf(SturdyWatchdogSettings) != 8) @compileError("SturdyWatchdogSettings: layout differs from the C header");
+    if (@offsetOf(SturdyWatchdogSettings, "struct_size") != 0) @compileError("SturdyWatchdogSettings.struct_size: offset differs from the C header");
+    if (@offsetOf(SturdyWatchdogSettings, "stall_seconds") != 8) @compileError("SturdyWatchdogSettings.stall_seconds: offset differs from the C header");
+    if (@offsetOf(SturdyWatchdogSettings, "poll_seconds") != 16) @compileError("SturdyWatchdogSettings.poll_seconds: offset differs from the C header");
+    if (@offsetOf(SturdyWatchdogSettings, "abort_after_seconds") != 24) @compileError("SturdyWatchdogSettings.abort_after_seconds: offset differs from the C header");
+    if (@offsetOf(SturdyWatchdogSettings, "name") != 32) @compileError("SturdyWatchdogSettings.name: offset differs from the C header");
+    if (@offsetOf(SturdyWatchdogSettings, "log") != 40) @compileError("SturdyWatchdogSettings.log: offset differs from the C header");
+    if (@offsetOf(SturdyWatchdogSettings, "on_stall") != 48) @compileError("SturdyWatchdogSettings.on_stall: offset differs from the C header");
+    if (@offsetOf(SturdyWatchdogSettings, "on_recover") != 56) @compileError("SturdyWatchdogSettings.on_recover: offset differs from the C header");
+    if (@offsetOf(SturdyWatchdogSettings, "on_abort") != 64) @compileError("SturdyWatchdogSettings.on_abort: offset differs from the C header");
+    if (@offsetOf(SturdyWatchdogSettings, "user_data") != 72) @compileError("SturdyWatchdogSettings.user_data: offset differs from the C header");
+}
+
 /// The engine's raw WebGPU objects.
 ///
 /// Fields are `void *` for the same reason as `SturdyVulkanHandles`/`SturdyD3D12Handles`, and carry the same borrowing rules. Unlike those two, this deliberately stops at the WebGPU objects themselves rather than reaching beneath them to whatever native API Dawn chose (Vulkan, Metal, or D3D12) -- that is fundamentally unavailable on the Web target (a browser's WebGPU implementation exposes no native handles to any embedder) and would defeat the point of the backend even on native Dawn. Cast each field to its documented `webgpu.h` type. There is exactly one queue: WebGPU has no separate graphics/compute/transfer queues to distinguish, so there is no `sturdy_native_webgpu_queue` counterpart to `sturdy_native_vulkan_queue`.
@@ -11632,6 +12173,12 @@ pub extern fn sturdy_buffered_write(writer: SturdyAsyncObject, data: [*c]const u
 /// Batches small writes. Object "buffered_writer". `capacity` 0: 16 KiB.
 pub extern fn sturdy_buffered_writer_create(writer: SturdyAsyncObject, stream: i32, capacity: u64, out_writer: [*c]SturdyAsyncObject) i32;
 pub extern fn sturdy_bytes_sink_set(sink: [*c]SturdyBytesSink, data: [*c]const u8, size: u64) i32;
+/// The root set by `sturdy_cache_set_root`; `STURDY_ERROR_NOT_AVAILABLE` when none is set (each cache then uses its own default).
+pub extern fn sturdy_cache_root(buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
+/// Where the engine keeps its caches (compiled shaders, pipelines, reflection, baked textures). Setting it moves every cache under `root`.
+pub extern fn sturdy_cache_set_root(root: [*c]const u8) i32;
+/// The directory a named cache lives in: ` <root >/ <name >` when a root is set, else `legacy_default` (may be null for an empty path).
+pub extern fn sturdy_cache_subdirectory(name: [*c]const u8, legacy_default: [*c]const u8, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
 /// Fills `settings` with `struct_size` and engine defaults (disabled — the body-camera look is opt-in).
 pub extern fn sturdy_camera_emulation_settings_init(settings: [*c]SturdyCameraEmulationSettings) i32;
 /// Cancels. `out_first` (may be null) says whether this call was the first.
@@ -11666,6 +12213,19 @@ pub extern fn sturdy_cookie_jar_create(out_jar: [*c]SturdyAsyncObject) i32;
 /// "a=1; b=2" for the cookies that apply to a request (string-output convention; empty if none).
 pub extern fn sturdy_cookie_jar_header_for(jar: SturdyAsyncObject, host: [*c]const u8, path: [*c]const u8, https: u8, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
 pub extern fn sturdy_cookie_jar_store_from_response(jar: SturdyAsyncObject, host: [*c]const u8, path: [*c]const u8, https: u8, response_headers: [*c]const SturdyKeyValue, header_count: u32) i32;
+pub extern fn sturdy_cpu_core(logical_index: u32, out_core: [*c]SturdyCpuCore) i32;
+pub extern fn sturdy_cpu_core_count(out_count: [*c]u32) i32;
+/// Whether a logical core has an extension.
+pub extern fn sturdy_cpu_core_has_extension(logical_index: u32, extension: u32, out_has: [*c]u8) i32;
+/// The core the calling thread is on right now (it may move); `type` and `x2apic_id` are what the CPU reports.
+pub extern fn sturdy_cpu_current_core(out_type: [*c]i32, out_x2apic_id: [*c]u32) i32;
+/// The names of every ISA extension the engine knows (x86, Arm and RISC-V), by index below `sturdy_cpu_extension_count`.
+pub extern fn sturdy_cpu_extension_count(out_count: [*c]u32) i32;
+pub extern fn sturdy_cpu_extension_name(extension: u32, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
+pub extern fn sturdy_cpu_features(out_features: [*c]SturdyCpuFeatures) i32;
+/// Whether the cores differ in type or in the extensions they support.
+pub extern fn sturdy_cpu_is_hybrid(out_hybrid: [*c]u8) i32;
+pub extern fn sturdy_cpu_physical_core_count(out_count: [*c]u32) i32;
 /// `head_size` 0 picks a size from the arrow's length.
 pub extern fn sturdy_debug_draw_arrow(engine: SturdyEngine, from: SturdyVec3, to: SturdyVec3, color: SturdyVec4, head_size: f32, seconds: f32) i32;
 /// Red / green / blue axes of `transform`.
@@ -12888,6 +13448,23 @@ pub extern fn sturdy_ragdoll_options_init(options: [*c]SturdyRagdollOptions) i32
 /// Model-space orientation each body should have to match the entity's current animation pose, one per body: the targets a drive or a kinematic follow tracks. Writes up to `capacity` and reports the body count in `out_count`.
 pub extern fn sturdy_ragdoll_target_body_rotations(engine: SturdyEngine, ragdoll: SturdyRagdoll, entity: SturdyEntity, out_rotations: [*c]SturdyQuat, capacity: u32, out_count: [*c]u32) i32;
 pub extern fn sturdy_ragdoll_total_mass(ragdoll: SturdyRagdoll, out_mass: [*c]f32) i32;
+/// The calling thread's own stack, including its current depth, whether or not it is registered. `name` receives its registered name (string-output convention; null buffer to query the length), and may be null.
+pub extern fn sturdy_ram_current_stack(out_stack: [*c]SturdyRamStack, name: [*c]u8, capacity: u64, out_name_length: [*c]u64) i32;
+/// Claims a share of the heap: every snapshot calls `measure(user_data)` and lists the result under `name`. `measure` runs on whichever thread takes the snapshot and must not register or unregister accounts. `sturdy_ram_unregister_account` waits for a measurement in flight, so `user_data` is safe to free after it returns.
+pub extern fn sturdy_ram_register_account(name: [*c]const u8, measure: SturdyRamMeasureCallback, user_data: ?*anyopaque, out_account: [*c]SturdyRamAccount) i32;
+/// A multi-line text report of a fresh snapshot, one line per stack and account (string-output convention).
+pub extern fn sturdy_ram_report(buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
+/// Takes a snapshot of the process's RAM. Release it with `sturdy_ram_snapshot_release`.
+pub extern fn sturdy_ram_snapshot(out_snapshot: [*c]SturdyRamSnapshot) i32;
+/// The account at `index` (below `account_count`): its name and the bytes it reported.
+pub extern fn sturdy_ram_snapshot_account(snapshot: SturdyRamSnapshot, index: u32, out_bytes: [*c]u64, name: [*c]u8, capacity: u64, out_name_length: [*c]u64) i32;
+pub extern fn sturdy_ram_snapshot_release(snapshot: SturdyRamSnapshot) i32;
+/// The stack at `index` (below `stack_count`) and its thread's name.
+pub extern fn sturdy_ram_snapshot_stack(snapshot: SturdyRamSnapshot, index: u32, out_stack: [*c]SturdyRamStack, name: [*c]u8, capacity: u64, out_name_length: [*c]u64) i32;
+pub extern fn sturdy_ram_snapshot_summary(snapshot: SturdyRamSnapshot, out_summary: [*c]SturdyRamSummary) i32;
+/// Registers the calling thread's stack under `name` so snapshots include it. Idempotent per thread (a second call renames); the entry goes away when the thread exits.
+pub extern fn sturdy_ram_track_current_thread(name: [*c]const u8) i32;
+pub extern fn sturdy_ram_unregister_account(account: SturdyRamAccount) i32;
 /// A keyed token bucket: each key may use `rate_per_second` operations per second on average, with bursts up to `burst`. Thread-safe; memory is bounded by `max_keys` (0: 10000). Object "rate_limiter".
 pub extern fn sturdy_rate_limiter_create(rate_per_second: f64, burst: f64, max_keys: u64, out_limiter: [*c]SturdyAsyncObject) i32;
 /// Milliseconds until `key` could take `cost` tokens (0 if it could now).
@@ -12899,8 +13476,19 @@ pub extern fn sturdy_rate_limiter_try_acquire(limiter: SturdyAsyncObject, key: [
 pub extern fn sturdy_reflection_add_after_hook(@"type": SturdyReflectionId, method: SturdyReflectionId, hook: SturdyReflectionObserverFn, user_data: ?*anyopaque, out_subscription: [*c]SturdyReflectionSubscription) i32;
 /// Adds a listener that fires just before a method runs (with the same `args` the real call receives), in addition to — not instead of — the real implementation/override. Unlike `sturdy_reflection_register_override`, any number of mods may add hooks without clobbering each other's.
 pub extern fn sturdy_reflection_add_before_hook(@"type": SturdyReflectionId, method: SturdyReflectionId, hook: SturdyReflectionObserverFn, user_data: ?*anyopaque, out_subscription: [*c]SturdyReflectionSubscription) i32;
+/// Adds an attribute to a type without touching the type's own metadata (a mod's overlay). For a string value pass `text`.
+pub extern fn sturdy_reflection_add_type_attribute(@"type": SturdyReflectionId, name: [*c]const u8, value: SturdyReflectionAttribute, text: [*c]const u8) i32;
+pub extern fn sturdy_reflection_clear_field_overlay(@"type": SturdyReflectionId, field: SturdyReflectionId) i32;
 /// Removes a previously installed override, restoring the real implementation.
 pub extern fn sturdy_reflection_clear_override(@"type": SturdyReflectionId, method: SturdyReflectionId) i32;
+/// Drops every override on the type.
+pub extern fn sturdy_reflection_clear_type_overlay(@"type": SturdyReflectionId) i32;
+/// Builds an instance of `type` in `destination` with the constructor whose parameter types are exactly `param_types`, from `args` (one pointer per parameter). The caller owns the new object and destroys it as the type's destroy callback says.
+pub extern fn sturdy_reflection_construct(@"type": SturdyReflectionId, destination: ?*anyopaque, param_types: [*c]const SturdyReflectionId, param_count: u32, args: [*c]const ?*const anyopaque) i32;
+/// How many parameterized constructors a type has (those declared with `SFT_REFLECT_CONSTRUCTOR` or `add_constructor`; the default, copy and move constructors are not among them).
+pub extern fn sturdy_reflection_constructor_count(@"type": SturdyReflectionId, out_count: [*c]u32) i32;
+/// The parameter types of the constructor at `index`. `buffer` receives up to `capacity`; `out_count` how many there are.
+pub extern fn sturdy_reflection_constructor_params(@"type": SturdyReflectionId, index: u32, buffer: [*c]SturdyReflectionId, capacity: u32, out_count: [*c]u32) i32;
 /// Reads the element at `index` out of a container field.
 pub extern fn sturdy_reflection_container_get_element(@"type": SturdyReflectionId, object: ?*anyopaque, field: SturdyReflectionId, index: u32, out_data: ?*anyopaque, element_size: u32) i32;
 /// Resizes a container field to exactly `new_size` elements (default-constructing new ones, destroying truncated ones).
@@ -12909,8 +13497,24 @@ pub extern fn sturdy_reflection_container_resize(@"type": SturdyReflectionId, ob
 pub extern fn sturdy_reflection_container_set_element(@"type": SturdyReflectionId, object: ?*anyopaque, field: SturdyReflectionId, index: u32, data: ?*const anyopaque, element_size: u32) i32;
 /// Returns a container field's current element count.
 pub extern fn sturdy_reflection_container_size(@"type": SturdyReflectionId, object: ?*anyopaque, field: SturdyReflectionId, out_count: [*c]u32) i32;
+/// The inverse of `sturdy_reflection_serialize`: fills `object` from `length` bytes and reports how many were used.
+pub extern fn sturdy_reflection_deserialize(@"type": SturdyReflectionId, object: ?*anyopaque, bytes: [*c]const u8, length: u64, out_consumed: [*c]u64) i32;
+pub extern fn sturdy_reflection_effective_field_name(@"type": SturdyReflectionId, field: SturdyReflectionId, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
+/// The type's display name: the override when set, else the canonical name.
+pub extern fn sturdy_reflection_effective_type_name(@"type": SturdyReflectionId, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
+/// The enumerator at `index` (below `enumerator_count`): its value and its name.
+pub extern fn sturdy_reflection_enum_enumerator(enum_type: SturdyReflectionId, index: u32, out_value: [*c]i64, name: [*c]u8, capacity: u64, out_name_length: [*c]u64) i32;
+pub extern fn sturdy_reflection_enum_info(enum_type: SturdyReflectionId, out_info: [*c]SturdyReflectionEnumInfo) i32;
+/// The enum's canonical name (string-output convention).
+pub extern fn sturdy_reflection_enum_name(enum_type: SturdyReflectionId, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
+/// The name of the (first) enumerator with `value`. `STURDY_ERROR_NOT_AVAILABLE` when there is none.
+pub extern fn sturdy_reflection_enum_name_of(enum_type: SturdyReflectionId, value: i64, name: [*c]u8, capacity: u64, out_name_length: [*c]u64) i32;
+/// The value of the enumerator called `name`. `STURDY_ERROR_NOT_AVAILABLE` when there is none.
+pub extern fn sturdy_reflection_enum_value_of(enum_type: SturdyReflectionId, name: [*c]const u8, out_value: [*c]i64) i32;
 /// Reads what the engine knows about a field.
 pub extern fn sturdy_reflection_field_info(@"type": SturdyReflectionId, field: SturdyReflectionId, out_info: [*c]SturdyReflectionFieldInfo) i32;
+/// Looks up a reflected enum by canonical name. `STURDY_ERROR_NOT_AVAILABLE` when none is registered.
+pub extern fn sturdy_reflection_find_enum(name: [*c]const u8, out_enum: [*c]SturdyReflectionId) i32;
 /// Looks up a declared hook point by name, walking `type`'s reflected base chain. See `sturdy_reflection_find_field`.
 pub extern fn sturdy_reflection_find_event(@"type": SturdyReflectionId, name: [*c]const u8, out_event: [*c]SturdyReflectionId) i32;
 /// Looks up a field by name, walking `type`'s reflected base chain if not declared directly on it (the same behavior as `TypeRegistry::find_field`).
@@ -12919,8 +13523,14 @@ pub extern fn sturdy_reflection_find_field(@"type": SturdyReflectionId, name: [*
 pub extern fn sturdy_reflection_find_method(@"type": SturdyReflectionId, name: [*c]const u8, out_method: [*c]SturdyReflectionId) i32;
 /// Looks up a reflected type by canonical name.
 pub extern fn sturdy_reflection_find_type(name: [*c]const u8, out_type: [*c]SturdyReflectionId) i32;
+/// Lists the registered types that carry an attribute called `attribute_name` (a tag, `SFT_ATTR_*`).
+pub extern fn sturdy_reflection_find_types_with_attribute(attribute_name: [*c]const u8, buffer: [*c]SturdyReflectionId, capacity: u64, out_count: [*c]u64) i32;
 /// Fires an event, calling every subscribed listener in registration order. A no-op — cheap, no error — when nobody has subscribed.
 pub extern fn sturdy_reflection_fire_event(@"type": SturdyReflectionId, object: ?*anyopaque, event: SturdyReflectionId, args: [*c]const ?*const anyopaque, arg_count: u32) i32;
+/// Measures `object` (which must point at an instance of `type`, see `sturdy_reflection_type_size`) by walking its reflected fields. A type registered through the builder has no native walker: it reports its size and `opaque_values` of 1.
+pub extern fn sturdy_reflection_footprint(@"type": SturdyReflectionId, object: ?*const anyopaque, out_footprint: [*c]SturdyReflectionFootprint) i32;
+/// The inverse of `sturdy_reflection_to_json`: fills `object` from JSON text. A field missing from the text is left as it is.
+pub extern fn sturdy_reflection_from_json(@"type": SturdyReflectionId, object: ?*anyopaque, json: [*c]const u8, length: u64) i32;
 /// Copies a field's current value out of `object` into `out_data`.
 pub extern fn sturdy_reflection_get_field(@"type": SturdyReflectionId, object: ?*anyopaque, field: SturdyReflectionId, out_data: ?*anyopaque, size: u32) i32;
 /// Copies a static field's current value out. There is no per-instance object — the field has one true address, tracked internally.
@@ -12929,39 +13539,71 @@ pub extern fn sturdy_reflection_get_static_field(@"type": SturdyReflectionId, fi
 pub extern fn sturdy_reflection_invoke_method(@"type": SturdyReflectionId, object: ?*anyopaque, method: SturdyReflectionId, args: [*c]const ?*const anyopaque, arg_count: u32, out_return: ?*anyopaque, out_return_size: u32) i32;
 /// Calls a static method. See `sturdy_reflection_invoke_method`; there is no receiver.
 pub extern fn sturdy_reflection_invoke_static_method(@"type": SturdyReflectionId, method: SturdyReflectionId, args: [*c]const ?*const anyopaque, arg_count: u32, out_return: ?*anyopaque, out_return_size: u32) i32;
+/// Whether a `derived` object may be used where `base` is expected (same type, or `base` is among its bases, through any depth).
+pub extern fn sturdy_reflection_is_assignable_from(base: SturdyReflectionId, derived: SturdyReflectionId, out_assignable: [*c]u8) i32;
 /// Reads what the engine knows about a method.
 pub extern fn sturdy_reflection_method_info(@"type": SturdyReflectionId, method: SturdyReflectionId, out_info: [*c]SturdyReflectionMethodInfo) i32;
+/// Registers an enum described by a foreign caller (a Rust or Python enum a mod wants the engine's tools and serializers to know). `size`/`align` are the storage's, `enumerators` is copied. The enum is found afterwards with `sturdy_reflection_find_enum`.
+pub extern fn sturdy_reflection_register_enum(canonical_name: [*c]const u8, size: u32, @"align": u32, enumerators: [*c]const SturdyReflectionEnumerator, enumerator_count: u32, out_enum: [*c]SturdyReflectionId) i32;
 /// Installs a full replacement for a method — `sturdy_reflection_invoke_method`/ `_invoke_static_method` call `override_fn` instead of the real implementation from this point on. Only one override may be active per method; installing a second silently replaces the first (there is no chain — a mod that wants "wrap, not replace" should call through the before/after hooks instead, or capture and call the previous override itself before installing its own).
 pub extern fn sturdy_reflection_register_override(@"type": SturdyReflectionId, method: SturdyReflectionId, override_fn: SturdyReflectionMethodFn, user_data: ?*anyopaque) i32;
 /// Removes a hook added by `sturdy_reflection_add_after_hook`.
 pub extern fn sturdy_reflection_remove_after_hook(@"type": SturdyReflectionId, method: SturdyReflectionId, subscription: SturdyReflectionSubscription) i32;
 /// Removes a hook added by `sturdy_reflection_add_before_hook`.
 pub extern fn sturdy_reflection_remove_before_hook(@"type": SturdyReflectionId, method: SturdyReflectionId, subscription: SturdyReflectionSubscription) i32;
+/// Writes an object's fields in declaration order as bytes (the engine's reflected binary format). Null `buffer` queries the size.
+pub extern fn sturdy_reflection_serialize(@"type": SturdyReflectionId, object: ?*const anyopaque, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
 /// Overwrites a field's value in place on `object`. See `sturdy_reflection_get_field`.
 pub extern fn sturdy_reflection_set_field(@"type": SturdyReflectionId, object: ?*anyopaque, field: SturdyReflectionId, data: ?*const anyopaque, size: u32) i32;
+/// The same three for a field of `type`.
+pub extern fn sturdy_reflection_set_field_name_override(@"type": SturdyReflectionId, field: SturdyReflectionId, name: [*c]const u8) i32;
 /// Overwrites a static field's value. See `sturdy_reflection_get_static_field`.
 pub extern fn sturdy_reflection_set_static_field(@"type": SturdyReflectionId, field: SturdyReflectionId, data: ?*const anyopaque, size: u32) i32;
+/// Renames a type for display; the canonical name is unchanged.
+pub extern fn sturdy_reflection_set_type_name_override(@"type": SturdyReflectionId, name: [*c]const u8) i32;
 /// Fills `settings` with `struct_size` and engine defaults.
 pub extern fn sturdy_reflection_settings_init(settings: [*c]SturdyReflectionSettings) i32;
 /// Subscribes a listener to a declared hook point (`SFT_REFLECT_EVENT`). Any number of mods may subscribe to the same event independently.
 pub extern fn sturdy_reflection_subscribe_event(@"type": SturdyReflectionId, event: SturdyReflectionId, listener: SturdyReflectionObserverFn, user_data: ?*anyopaque, out_subscription: [*c]SturdyReflectionSubscription) i32;
+/// Writes an object as JSON text (string-output convention); `pretty` indents it.
+pub extern fn sturdy_reflection_to_json(@"type": SturdyReflectionId, object: ?*const anyopaque, pretty: u8, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
+/// The attribute at `index`: its value, its name and (for a string) its text, each by the string-output convention. Either buffer may be null.
+pub extern fn sturdy_reflection_type_attribute(@"type": SturdyReflectionId, index: u32, out_attribute: [*c]SturdyReflectionAttribute, name: [*c]u8, name_capacity: u64, out_name_length: [*c]u64, text: [*c]u8, text_capacity: u64, out_text_length: [*c]u64) i32;
+/// How many attributes a type carries, overlays included (see `sturdy_reflection_add_type_attribute`).
+pub extern fn sturdy_reflection_type_attribute_count(@"type": SturdyReflectionId, out_count: [*c]u32) i32;
+/// Adds an attribute (a tag for tools and mods) to the type. For a string value pass `text`.
+pub extern fn sturdy_reflection_type_builder_add_attribute(builder: SturdyReflectionTypeBuilder, name: [*c]const u8, value: SturdyReflectionAttribute, text: [*c]const u8) i32;
+/// Declares a constructor taking `param_types`. Constructors are told apart by their parameter types, so two with the same list are the same.
+pub extern fn sturdy_reflection_type_builder_add_constructor(builder: SturdyReflectionTypeBuilder, param_types: [*c]const SturdyReflectionId, param_count: u32, invoke: SturdyReflectionConstructorFn) i32;
 /// Declares one hook point on the type being built. See `SFT_REFLECT_EVENT`.
 pub extern fn sturdy_reflection_type_builder_add_event(builder: SturdyReflectionTypeBuilder, name: [*c]const u8, param_types: [*c]const SturdyReflectionId, param_count: u32) i32;
 /// Declares one field on the type being built.
 pub extern fn sturdy_reflection_type_builder_add_field(builder: SturdyReflectionTypeBuilder, name: [*c]const u8, offset: u32, size: u32, @"align": u32, field_type: SturdyReflectionId, is_trivial: u8, copy_get: SturdyReflectionFieldGetFn, copy_set: SturdyReflectionFieldSetFn) i32;
 /// Declares one method on the type being built.
 pub extern fn sturdy_reflection_type_builder_add_method(builder: SturdyReflectionTypeBuilder, name: [*c]const u8, return_type: SturdyReflectionId, param_types: [*c]const SturdyReflectionId, param_count: u32, invoke: SturdyReflectionMethodFn) i32;
+/// Declares a static data member: `address` is where it lives for the life of the process, and is never owned by the type. A trivial field is copied bytewise; otherwise `copy_get`/`copy_set` are called with a null object. Read and write it with `sturdy_reflection_get_static_field` and `sturdy_reflection_set_static_field`.
+pub extern fn sturdy_reflection_type_builder_add_static_field(builder: SturdyReflectionTypeBuilder, name: [*c]const u8, address: ?*anyopaque, size: u32, @"align": u32, field_type: SturdyReflectionId, is_trivial: u8, copy_get: SturdyReflectionFieldGetFn, copy_set: SturdyReflectionFieldSetFn) i32;
+/// Declares a static method: `invoke` is called with a null `object`. Call it with `sturdy_reflection_invoke_static_method`.
+pub extern fn sturdy_reflection_type_builder_add_static_method(builder: SturdyReflectionTypeBuilder, name: [*c]const u8, return_type: SturdyReflectionId, param_types: [*c]const SturdyReflectionId, param_count: u32, invoke: SturdyReflectionMethodFn) i32;
 /// Starts building a type descriptor.
 pub extern fn sturdy_reflection_type_builder_create(canonical_name: [*c]const u8, size: u32, @"align": u32, out_builder: [*c]SturdyReflectionTypeBuilder) i32;
 /// Discards `builder` without registering anything. Safe to call on an already-finished or already-discarded builder (a no-op).
 pub extern fn sturdy_reflection_type_builder_discard(builder: SturdyReflectionTypeBuilder) i32;
 /// Finishes building and registers the type, consuming `builder`.
 pub extern fn sturdy_reflection_type_builder_finish(builder: SturdyReflectionTypeBuilder, out_type: [*c]SturdyReflectionId) i32;
+/// Sets the type's reflected base, for assignability and inherited field lookup.
+pub extern fn sturdy_reflection_type_builder_set_base(builder: SturdyReflectionTypeBuilder, base_type: SturdyReflectionId) i32;
 pub extern fn sturdy_reflection_type_builder_set_constructors(builder: SturdyReflectionTypeBuilder, move_construct: SturdyReflectionMoveConstructFn, destroy: SturdyReflectionDestroyFn, default_construct: SturdyReflectionDefaultConstructFn, copy_construct: SturdyReflectionCopyConstructFn, user_data: ?*anyopaque) i32;
+/// Sets the schema version the type reports (default 1); a change in version is how saved data tells its layout moved.
+pub extern fn sturdy_reflection_type_builder_set_schema_version(builder: SturdyReflectionTypeBuilder, version: u32) i32;
+/// How many reflected types are registered.
+pub extern fn sturdy_reflection_type_count(out_count: [*c]u64) i32;
 /// Reads a type's canonical name. See the string-output convention above.
 pub extern fn sturdy_reflection_type_name(@"type": SturdyReflectionId, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
 /// Reads a type's instance size/alignment — what `object` must point at `size` bytes of, aligned to `align`, for every instance-field/method call below.
 pub extern fn sturdy_reflection_type_size(@"type": SturdyReflectionId, out_size: [*c]u32, out_align: [*c]u32) i32;
+/// Removes an enum registered by `sturdy_reflection_register_enum` (or any other); lookups no longer find it.
+pub extern fn sturdy_reflection_unregister_enum(enum_type: SturdyReflectionId) i32;
 /// Unregisters a type, so no future `find_type`/field/method/event lookup can reach it — the mod-unload primitive. See `TypeRegistry::unregister_type`'s C++ doc comment for the full quiescence requirement: stop dispatching to this type (no calls in flight against it on any thread) *before* calling this, and only unload any shared library it came from after.
 pub extern fn sturdy_reflection_unregister_type(@"type": SturdyReflectionId) i32;
 /// Removes a listener added by `sturdy_reflection_subscribe_event`.
@@ -13262,6 +13904,8 @@ pub extern fn sturdy_rhi_destroy_texture(engine: SturdyEngine, texture: SturdyTe
 pub extern fn sturdy_rhi_destroy_texture_view(engine: SturdyEngine, view: SturdyTextureView) i32;
 /// Reads the active device's hardware limits.
 pub extern fn sturdy_rhi_device_limits(engine: SturdyEngine, out_limits: [*c]SturdyDeviceLimits) i32;
+/// After a device loss: what the backend knows about why (string-output convention). Empty when the device is healthy.
+pub extern fn sturdy_rhi_device_lost_report(engine: SturdyEngine, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
 /// Returns how many RHI extensions are enabled on the active device.
 pub extern fn sturdy_rhi_extension_count(engine: SturdyEngine, out_count: [*c]u32) i32;
 /// Reads the enabled extension at `index` as `"<namespace>.<name>"`, with its version.
@@ -13276,10 +13920,26 @@ pub extern fn sturdy_rhi_feature_enabled(engine: SturdyEngine, index: u32, out_e
 pub extern fn sturdy_rhi_feature_index(name: [*c]const u8, out_index: [*c]u32) i32;
 /// Reads the name of the feature at `index`. See the string-output convention above.
 pub extern fn sturdy_rhi_feature_name(index: u32, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
+pub extern fn sturdy_rhi_feature_properties(engine: SturdyEngine, out_properties: [*c]SturdyFeatureProperties) i32;
+pub extern fn sturdy_rhi_feature_status(engine: SturdyEngine, index: u32, out_status: [*c]SturdyFeatureStatus) i32;
+pub extern fn sturdy_rhi_format_capabilities(engine: SturdyEngine, format: i32, out_capabilities: [*c]SturdyFormatCapabilities) i32;
 /// Reads back `count` results starting at `first`, into `dst` (which must be at least `count * stride` bytes). Blocks the host if `STURDY_QUERY_RESULT_FLAGS_WAIT` is set; otherwise a query whose result is not yet available reads as undefined unless `STURDY_QUERY_RESULT_FLAGS_PARTIAL` is also set.
 pub extern fn sturdy_rhi_get_query_set_results(engine: SturdyEngine, query_set: SturdyQuerySet, first: u32, count: u32, dst: ?*anyopaque, dst_size: u64, stride: u64, flags: u32) i32;
+/// How the active device lets the CPU reach its fast memory (Resizable BAR and friends).
+pub extern fn sturdy_rhi_host_visible_device_memory(engine: SturdyEngine, out_memory: [*c]SturdyHostVisibleDeviceMemory) i32;
 /// Maps `buffer` for host access. Only valid for a buffer created with a host-visible `SturdyMemoryLocation`.
 pub extern fn sturdy_rhi_map_buffer(engine: SturdyEngine, buffer: SturdyBuffer, out_ptr: [*c]?*anyopaque, out_size: [*c]u64) i32;
+/// The label the creator gave the allocation with `id` (empty when it gave none). `STURDY_ERROR_NOT_AVAILABLE` when it is no longer live.
+pub extern fn sturdy_rhi_memory_allocation_label(engine: SturdyEngine, id: u64, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
+/// The budget of the heap at `index` (below `sturdy_rhi_memory_heap_count`), taken now.
+pub extern fn sturdy_rhi_memory_heap_budget(engine: SturdyEngine, index: u32, out_budget: [*c]SturdyMemoryHeapBudget) i32;
+/// The number of memory heaps the device reports, and whether budget and usage come from the operating system (`measured`) or only count what this device allocated.
+pub extern fn sturdy_rhi_memory_heap_count(engine: SturdyEngine, out_count: [*c]u32, out_measured: [*c]u8) i32;
+/// The live allocations. `buffer` receives up to `capacity` of them; `out_count` how many are live (it may exceed `capacity`).
+pub extern fn sturdy_rhi_memory_report_allocations(engine: SturdyEngine, buffer: [*c]SturdyTrackedAllocation, capacity: u64, out_count: [*c]u64) i32;
+/// The totals of one kind (buffer, texture, render target, ...) and its name (string-output convention; may be null).
+pub extern fn sturdy_rhi_memory_report_kind(engine: SturdyEngine, kind: u32, out_totals: [*c]SturdyMemoryKindTotals, name: [*c]u8, capacity: u64, out_name_length: [*c]u64) i32;
+pub extern fn sturdy_rhi_memory_report_summary(engine: SturdyEngine, out_summary: [*c]SturdyMemoryReportSummary) i32;
 pub extern fn sturdy_rhi_opacity_micromap_build_sizes(engine: SturdyEngine, desc: [*c]const SturdyOpacityMicromapDesc, out_sizes: [*c]SturdyOpacityMicromapBuildSizes) i32;
 pub extern fn sturdy_rhi_opacity_micromap_desc_init(desc: [*c]SturdyOpacityMicromapDesc) i32;
 /// Packs a 24-bit custom index and 8-bit visibility mask into `SturdyAccelerationStructureInstance::custom_index_and_mask`. Pure host-side bit packing — takes no engine handle and cannot fail.
@@ -13393,6 +14053,8 @@ pub extern fn sturdy_rhi_wait_idle(engine: SturdyEngine) i32;
 pub extern fn sturdy_rhi_wait_semaphore(engine: SturdyEngine, semaphore: SturdySemaphore, value: u64, timeout_ns: u64) i32;
 /// Uploads `data` into `buffer` at `offset`, outside any command encoder. Suitable for infrequent, host-visible writes; for per-frame or GPU-timed writes use `sturdy_rhi_command_encoder_update_buffer` instead.
 pub extern fn sturdy_rhi_write_buffer(engine: SturdyEngine, buffer: SturdyBuffer, offset: u64, data: ?*const anyopaque, data_size: u64) i32;
+/// Uploads several ranges in one call (cheaper than `sturdy_rhi_write_buffer` in a loop: the backend may batch them into one submission).
+pub extern fn sturdy_rhi_write_buffers(engine: SturdyEngine, writes: [*c]const SturdyBufferWrite, count: u64) i32;
 /// Reads `group_count` shader group handles starting at `first_group`, into `dst` (which must be at least `group_count * sturdy_rhi_ray_tracing_properties`'s `shader_group_handle_size` bytes). Write these into a shader binding table buffer at `shader_group_base_alignment`-aligned offsets to build `SturdyShaderBindingTableRegion`s for `sturdy_rhi_command_encoder_trace_rays`.
 pub extern fn sturdy_rhi_write_ray_tracing_shader_group_handles(engine: SturdyEngine, pipeline: SturdyRayTracingPipeline, first_group: u32, group_count: u32, dst: ?*anyopaque, dst_size: u64) i32;
 pub extern fn sturdy_ring_capacity(ring: SturdyAsyncObject, out_capacity: [*c]u64) i32;
@@ -13571,6 +14233,13 @@ pub extern fn sturdy_steam_input_read_analog(controller: u64, action: u64, out_a
 pub extern fn sturdy_steam_input_read_digital(controller: u64, action: u64, out_active: [*c]u8, out_pressed: [*c]u8) i32;
 pub extern fn sturdy_steam_input_set_action_set_layer(controller: u64, layer: u64, active: u8) i32;
 pub extern fn sturdy_steam_input_show_binding_panel(controller: u64) i32;
+pub extern fn sturdy_stopwatch_create(out_stopwatch: [*c]SturdyStopwatch) i32;
+pub extern fn sturdy_stopwatch_destroy(stopwatch: SturdyStopwatch) i32;
+/// The elapsed time as the engine writes it in logs ("1s 234ms 56us"); string-output convention.
+pub extern fn sturdy_stopwatch_elapsed_human(stopwatch: SturdyStopwatch, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
+pub extern fn sturdy_stopwatch_elapsed_seconds(stopwatch: SturdyStopwatch, out_seconds: [*c]f64) i32;
+/// Starts the stopwatch over.
+pub extern fn sturdy_stopwatch_restart(stopwatch: SturdyStopwatch) i32;
 pub extern fn sturdy_stream_chain(first: SturdyAsyncObject, second: SturdyAsyncObject, out_stream: [*c]SturdyAsyncObject) i32;
 /// Items become packed frames of up to `count` items; the `_timeout` form also emits a partial batch once `max_wait_ms` passed since its first item.
 pub extern fn sturdy_stream_chunks(stream: SturdyAsyncObject, count: u64, out_stream: [*c]SturdyAsyncObject) i32;
@@ -13918,6 +14587,15 @@ pub extern fn sturdy_watch_value_has_changed(receiver: SturdyAsyncObject, out_ch
 pub extern fn sturdy_watch_value_receiver_clone(receiver: SturdyAsyncObject, out_receiver: [*c]SturdyAsyncObject) i32;
 pub extern fn sturdy_watch_value_send(sender: SturdyAsyncObject, data: [*c]const u8, size: u64) i32;
 pub extern fn sturdy_watch_value_subscribe(sender: SturdyAsyncObject, out_receiver: [*c]SturdyAsyncObject) i32;
+/// Reports progress. `stage` names where the loop is; it must stay valid until the next beat (a string literal is right).
+pub extern fn sturdy_watchdog_beat(watchdog: SturdyWatchdog, stage: [*c]const u8) i32;
+pub extern fn sturdy_watchdog_create(settings: [*c]const SturdyWatchdogSettings, out_watchdog: [*c]SturdyWatchdog) i32;
+pub extern fn sturdy_watchdog_destroy(watchdog: SturdyWatchdog) i32;
+pub extern fn sturdy_watchdog_settings_init(settings: [*c]SturdyWatchdogSettings) i32;
+pub extern fn sturdy_watchdog_stalled(watchdog: SturdyWatchdog, out_stalled: [*c]u8) i32;
+pub extern fn sturdy_watchdog_stalls(watchdog: SturdyWatchdog, out_stalls: [*c]u64) i32;
+/// While suspended (a loading screen, a modal wait) silence is not a stall; resuming counts as a beat.
+pub extern fn sturdy_watchdog_suspend(watchdog: SturdyWatchdog, suspended: u8) i32;
 /// Drops the connection without a closing handshake.
 pub extern fn sturdy_websocket_abort(socket: SturdyAsyncObject) i32;
 /// Waits for the next upgraded connection. Object "websocket".

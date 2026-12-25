@@ -18,7 +18,10 @@ namespace SFT::Foundation {
 
     Watchdog::Watchdog(Config config) : config_(std::move(config)) {
         last_beat_ns_.store(now_ns(), std::memory_order_relaxed);
-        thread_ = std::jthread([this](std::stop_token stop) { run(stop); });
+        thread_ = std::jthread([this](std::stop_token stop) {
+            Memory::track_current_thread_stack("Watchdog");
+            run(stop);
+        });
     }
 
     Watchdog::~Watchdog() {

@@ -18,7 +18,7 @@ VulkanBuffer::~VulkanBuffer() { destroy(); }
 /// @note This function does not throw exceptions.
 VulkanBuffer::VulkanBuffer(VulkanBuffer &&o) noexcept
             : device_(o.device_), allocator_(o.allocator_), buffer_(o.buffer_), allocation_(o.allocation_),
-              size_(o.size_), usage_(o.usage_) {
+              size_(o.size_), usage_(o.usage_), lease_(std::move(o.lease_)) {
             ZoneScopedN("VulkanBuffer::VulkanBuffer");
             o.device_ = VK_NULL_HANDLE;
             o.allocator_ = VK_NULL_HANDLE;
@@ -43,6 +43,7 @@ VulkanBuffer &VulkanBuffer::operator=(VulkanBuffer &&o) noexcept {
                 allocation_ = o.allocation_;
                 size_ = o.size_;
                 usage_ = o.usage_;
+                lease_ = std::move(o.lease_);
                 o.device_ = VK_NULL_HANDLE;
                 o.allocator_ = VK_NULL_HANDLE;
                 o.buffer_ = VK_NULL_HANDLE;
@@ -348,7 +349,11 @@ void VulkanBuffer::destroy() noexcept {
                 return;
 
             if (allocation_ != VK_NULL_HANDLE) {
-                vmaDestroyBuffer(allocator_, buffer_, allocation_);
+                // The tracker frees a leaked allocation itself when its device shuts down; it must not be freed twice.
+                if (!lease_.swept()) {
+                    vmaDestroyBuffer(allocator_, buffer_, allocation_);
+                }
+                lease_.release();
                 allocation_ = VK_NULL_HANDLE;
                 allocator_ = VK_NULL_HANDLE;
             } else {

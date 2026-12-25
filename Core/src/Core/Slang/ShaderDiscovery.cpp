@@ -103,6 +103,7 @@ namespace {
         vector<std::thread> threads;
         for (usize worker = 1; worker < workers; ++worker) {
             threads.emplace_back([&work] {
+                ::SFT::Foundation::Memory::track_current_thread_stack("Shader Discovery");
                 ShaderCompiler own = ShaderCompiler::isolated();
                 work(own);
             });

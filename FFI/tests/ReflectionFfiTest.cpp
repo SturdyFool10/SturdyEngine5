@@ -6,6 +6,7 @@
 /// non-C++ mod with no compiled struct of its own would.
 
 #include <cstdio>
+#include <string>
 #include <cstring>
 
 #include <Reflection/Reflection.hpp>
@@ -58,6 +59,14 @@ namespace {
 
     void dynamic_field_set(void *object, const void *in_value) {
         std::memcpy(object, in_value, sizeof(int));
+    }
+
+    int g_dynamic_counter = 40;
+    void dynamic_double(void * /*object*/, const void *const *args, void *out_return, void * /*user_data*/) {
+        *static_cast<int *>(out_return) = *static_cast<const int *>(args[0]) * 2;
+    }
+    void dynamic_construct_from(void *destination, const void *const *args, void * /*user_data*/) {
+        *static_cast<int *>(destination) = *static_cast<const int *>(args[0]);
     }
 
     void dynamic_default_construct(void *destination, void * /*user_data*/) {
@@ -199,8 +208,77 @@ int main() {
                                                    &dynamic_field_set) == STURDY_OK,
           "type_builder_add_field must succeed");
 
+    const SturdyReflectionId one_param[] = {STURDY_REFLECTION_ID_NONE};
+    check(sturdy_reflection_type_builder_add_static_field(builder, "counter", &g_dynamic_counter, sizeof(int), alignof(int), STURDY_REFLECTION_ID_NONE, STURDY_TRUE, nullptr,
+                                                          nullptr) == STURDY_OK,
+          "the builder takes a static field");
+    check(sturdy_reflection_type_builder_add_static_field(builder, "counter2", nullptr, sizeof(int), alignof(int), STURDY_REFLECTION_ID_NONE, STURDY_TRUE, nullptr,
+                                                          nullptr) == STURDY_ERROR_INVALID_ARGUMENT,
+          "a static field needs an address");
+    check(sturdy_reflection_type_builder_add_static_method(builder, "twice", STURDY_REFLECTION_ID_NONE, one_param, 1, &dynamic_double) == STURDY_OK,
+          "the builder takes a static method");
+    check(sturdy_reflection_type_builder_add_constructor(builder, one_param, 1, &dynamic_construct_from) == STURDY_OK, "the builder takes a constructor");
+    check(sturdy_reflection_type_builder_add_constructor(builder, one_param, 1, nullptr) == STURDY_ERROR_INVALID_ARGUMENT, "a constructor needs a body");
+
+    SturdyReflectionAttribute tag{};
+    tag.kind = STURDY_REFLECTION_ATTRIBUTE_STRING;
+    check(sturdy_reflection_type_builder_add_attribute(builder, "category", tag, "inventory") == STURDY_OK, "the builder takes a type attribute");
+    check(sturdy_reflection_type_builder_add_attribute(builder, "category", tag, nullptr) == STURDY_ERROR_INVALID_ARGUMENT, "a string attribute needs its text");
+    check(sturdy_reflection_type_builder_set_schema_version(builder, 3) == STURDY_OK, "the builder takes a schema version");
+    check(sturdy_reflection_type_builder_set_base(builder, type) == STURDY_OK, "the builder takes a base type");
+
     SturdyReflectionId dynamic_type = STURDY_REFLECTION_ID_NONE;
     check(sturdy_reflection_type_builder_finish(builder, &dynamic_type) == STURDY_OK, "type_builder_finish must succeed");
+    {
+        uint32_t attribute_count = 0;
+        char attribute_name[32];
+        char attribute_text[32];
+        SturdyReflectionAttribute attribute{};
+        check(sturdy_reflection_type_attribute_count(dynamic_type, &attribute_count) == STURDY_OK && attribute_count == 1, "the built type carries its attribute");
+        check(sturdy_reflection_type_attribute(dynamic_type, 0, &attribute, attribute_name, sizeof(attribute_name), nullptr, attribute_text, sizeof(attribute_text), nullptr) == STURDY_OK &&
+                  std::string{attribute_name} == "category" && std::string{attribute_text} == "inventory",
+              "and reads it back");
+        SturdyBool assignable = STURDY_FALSE;
+        check(sturdy_reflection_is_assignable_from(type, dynamic_type, &assignable) == STURDY_OK && assignable == STURDY_TRUE, "the built type is assignable where its base is expected");
+    }
+    {
+        SturdyReflectionId counter{};
+        int value = 0;
+        check(sturdy_reflection_find_field(dynamic_type, "counter", &counter) == STURDY_OK && sturdy_reflection_get_static_field(dynamic_type, counter, &value, sizeof(int)) == STURDY_OK && value == 40,
+              "a built static field reads");
+        value = 41;
+        check(sturdy_reflection_set_static_field(dynamic_type, counter, &value, sizeof(int)) == STURDY_OK && g_dynamic_counter == 41, "and writes through to its address");
+        SturdyReflectionId twice{};
+        int argument = 21;
+        int doubled = 0;
+        const void *const arguments[] = {&argument};
+        check(sturdy_reflection_find_method(dynamic_type, "twice", &twice) == STURDY_OK && sturdy_reflection_invoke_static_method(dynamic_type, twice, arguments, 1, &doubled, sizeof(int)) == STURDY_OK && doubled == 42,
+              "a built static method is called");
+        uint32_t constructors = 0;
+        check(sturdy_reflection_constructor_count(dynamic_type, &constructors) == STURDY_OK && constructors == 1, "the built type lists its constructor");
+        uint32_t count = 0;
+        SturdyReflectionId params[2];
+        check(sturdy_reflection_constructor_params(dynamic_type, 0, params, 2, &count) == STURDY_OK && count == 1, "and its parameters");
+        check(sturdy_reflection_constructor_params(dynamic_type, 1, params, 2, &count) == STURDY_ERROR_OUT_OF_RANGE, "a constructor past the end is out of range");
+        int built = 0;
+        argument = 7;
+        check(sturdy_reflection_construct(dynamic_type, &built, one_param, 1, arguments) == STURDY_OK && built == 7, "construct builds an instance from arguments");
+        const SturdyReflectionId two_params[] = {STURDY_REFLECTION_ID_NONE, STURDY_REFLECTION_ID_NONE};
+        check(sturdy_reflection_construct(dynamic_type, &built, two_params, 2, arguments) == STURDY_ERROR_NOT_AVAILABLE, "no constructor takes two parameters");
+        check(sturdy_reflection_construct(dynamic_type, nullptr, one_param, 1, arguments) == STURDY_ERROR_INVALID_ARGUMENT, "a null destination is refused");
+    }
+    {
+        const SturdyReflectionEnumerator values[] = {{"Low", 1}, {"High", 9}};
+        SturdyReflectionId level{};
+        check(sturdy_reflection_register_enum("test.ffi.reflection.dynamic_level", 4, 4, values, 2, &level) == STURDY_OK, "an enum registers from outside");
+        int64_t value = 0;
+        check(sturdy_reflection_enum_value_of(level, "High", &value) == STURDY_OK && value == 9, "its enumerators are found");
+        check(sturdy_reflection_register_enum("test.ffi.reflection.dynamic_level", 4, 4, values, 2, &level) != STURDY_OK, "registering the same enum twice is refused");
+        check(sturdy_reflection_register_enum("x", 0, 4, values, 2, &level) == STURDY_ERROR_INVALID_ARGUMENT, "a zero-size enum is refused");
+        SturdyReflectionId found{};
+        check(sturdy_reflection_find_enum("test.ffi.reflection.dynamic_level", &found) == STURDY_OK && found.low == level.low, "it is found by name");
+        check(sturdy_reflection_unregister_enum(level) == STURDY_OK && sturdy_reflection_find_enum("test.ffi.reflection.dynamic_level", &found) == STURDY_ERROR_NOT_AVAILABLE, "it can be removed");
+    }
 
     SturdyReflectionId rediscovered_type = STURDY_REFLECTION_ID_NONE;
     check(sturdy_reflection_find_type("test.ffi.reflection.dynamic_item", &rediscovered_type) == STURDY_OK,

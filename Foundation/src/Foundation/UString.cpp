@@ -1,4 +1,5 @@
 // @pre
+#include <Foundation/Memory.hpp>
 #include <Foundation/UString.hpp>
 // @code
 
@@ -2892,6 +2893,10 @@ namespace SFT::Foundation {
     /// @note This function does not throw exceptions.
     [[nodiscard]] usize UString::capacity() const noexcept {
         return capacity_;
+    }
+
+    [[nodiscard]] usize UString::owned_heap_bytes() const noexcept {
+        return heap_ != nullptr ? Memory::good_size(capacity_ + 1) : 0;
     }
 
     /// Reports whether small holds for this `Foundation`.

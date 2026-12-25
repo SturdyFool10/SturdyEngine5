@@ -9,7 +9,7 @@
 use core::ffi::{c_char, c_void};
 
 pub const ABI_VERSION_MAJOR: u32 = 0;
-pub const ABI_VERSION_MINOR: u32 = 60;
+pub const ABI_VERSION_MINOR: u32 = 62;
 
 /// Matches `RHI::AccelerationStructureCopyMode`.
 pub type SturdyAccelerationStructureCopyMode = i32;
@@ -300,6 +300,11 @@ pub const STURDY_CONTROLLER_BRAND_AMAZON: SturdyControllerBrand = 14;
 pub const STURDY_CONTROLLER_BRAND_GAMESIR: SturdyControllerBrand = 15;
 pub const STURDY_CONTROLLER_BRAND_HYPERKIN: SturdyControllerBrand = 16;
 pub const STURDY_CONTROLLER_BRAND_OTHER: SturdyControllerBrand = 17;
+
+pub type SturdyCpuCoreType = i32;
+pub const STURDY_CPU_CORE_UNKNOWN: SturdyCpuCoreType = 0;
+pub const STURDY_CPU_CORE_EFFICIENCY: SturdyCpuCoreType = 1;
+pub const STURDY_CPU_CORE_PERFORMANCE: SturdyCpuCoreType = 2;
 
 pub type SturdyCullMode = i32;
 pub const STURDY_CULL_MODE_NONE: SturdyCullMode = 0;
@@ -735,6 +740,12 @@ pub const STURDY_HDR_TRANSFER_FUNCTION_SDR: SturdyHdrTransferFunction = 1;
 pub const STURDY_HDR_TRANSFER_FUNCTION_PQ_ST2084: SturdyHdrTransferFunction = 2;
 pub const STURDY_HDR_TRANSFER_FUNCTION_HLG: SturdyHdrTransferFunction = 3;
 pub const STURDY_HDR_TRANSFER_FUNCTION_LINEAR_EXTENDED: SturdyHdrTransferFunction = 4;
+
+pub type SturdyHostVisibleMemoryKind = i32;
+pub const STURDY_HOST_VISIBLE_MEMORY_NONE: SturdyHostVisibleMemoryKind = 0;
+pub const STURDY_HOST_VISIBLE_MEMORY_SMALL_APERTURE: SturdyHostVisibleMemoryKind = 1;
+pub const STURDY_HOST_VISIBLE_MEMORY_RESIZABLE_BAR: SturdyHostVisibleMemoryKind = 2;
+pub const STURDY_HOST_VISIBLE_MEMORY_UNIFIED: SturdyHostVisibleMemoryKind = 3;
 
 pub type SturdyHttpResponseKind = i32;
 pub const STURDY_HTTP_RESPONSE_TEXT: SturdyHttpResponseKind = 0;
@@ -1260,6 +1271,12 @@ pub const STURDY_REDUCE_PRODUCT: SturdyReduction = 1;
 pub const STURDY_REDUCE_MIN: SturdyReduction = 2;
 pub const STURDY_REDUCE_MAX: SturdyReduction = 3;
 
+pub type SturdyReflectionAttributeKind = i32;
+pub const STURDY_REFLECTION_ATTRIBUTE_BOOL: SturdyReflectionAttributeKind = 0;
+pub const STURDY_REFLECTION_ATTRIBUTE_INT: SturdyReflectionAttributeKind = 1;
+pub const STURDY_REFLECTION_ATTRIBUTE_FLOAT: SturdyReflectionAttributeKind = 2;
+pub const STURDY_REFLECTION_ATTRIBUTE_STRING: SturdyReflectionAttributeKind = 3;
+
 /// Render-graph stages that can be toggled per frame.
 pub type SturdyRenderFeature = i32;
 pub const STURDY_RENDER_FEATURE_SCENE: SturdyRenderFeature = 0;
@@ -1417,6 +1434,14 @@ pub const STURDY_SHAPE_CYLINDER: SturdyShape = 5;
 pub const STURDY_SHAPE_CONE: SturdyShape = 6;
 pub const STURDY_SHAPE_TORUS: SturdyShape = 7;
 pub const STURDY_SHAPE_TETRAHEDRON: SturdyShape = 8;
+
+pub type SturdySimdLevel = i32;
+pub const STURDY_SIMD_SCALAR: SturdySimdLevel = 0;
+pub const STURDY_SIMD_AVX: SturdySimdLevel = 1;
+pub const STURDY_SIMD_AVX2: SturdySimdLevel = 2;
+pub const STURDY_SIMD_AVX512: SturdySimdLevel = 3;
+pub const STURDY_SIMD_NEON: SturdySimdLevel = 4;
+pub const STURDY_SIMD_RVV: SturdySimdLevel = 5;
 
 pub type SturdyStdioMode = i32;
 pub const STURDY_STDIO_PIPE: SturdyStdioMode = 0;
@@ -1996,6 +2021,12 @@ pub type SturdyPhysicsRayQuery = unsafe extern "C" fn(*mut c_void, SturdyVec3, S
 /// The one function a plugin exports, under the name `sturdy_plugin_entry`. Return `STURDY_OK` to accept the load; anything else aborts it, destroys any modules already added, and `UNLOAD` is *not* called. For `UNLOAD`, `host->context` is valid but `add_module` is refused, and `state` carries what the plugin stored.
 pub type SturdyPluginEntryFn = unsafe extern "C" fn(*const SturdyPluginHost, i32, *mut c_void) -> i32;
 
+/// Called when a snapshot is taken, from any thread. Returns the bytes the account owns right now.
+pub type SturdyRamMeasureCallback = unsafe extern "C" fn(*mut c_void) -> u64;
+
+/// A parameterized constructor body: builds an instance in the uninitialized storage `destination` (which is `sturdy_reflection_type_size` bytes, suitably aligned) from `args`, one already-typed pointer per parameter. `user_data` is always null (constructors have no override or hook mechanism); it exists so the callback has the shape of the other reflection callbacks.
+pub type SturdyReflectionConstructorFn = unsafe extern "C" fn(*mut c_void, *const *const c_void, *mut c_void);
+
 pub type SturdyReflectionCopyConstructFn = unsafe extern "C" fn(*mut c_void, *const c_void, *mut c_void);
 
 pub type SturdyReflectionDefaultConstructFn = unsafe extern "C" fn(*mut c_void, *mut c_void);
@@ -2074,6 +2105,12 @@ pub type SturdyUpdateHook = unsafe extern "C" fn(SturdyEngine, f64, *mut c_void)
 
 /// Called inside `sturdy_render_target_render_view` to describe the view: fill the camera, lighting and render-graph settings of `frame` with the usual `sturdy_frame_*` setters. The frame starts as the standard pipeline with the camera viewport set to the target's size. Return false to skip rendering.
 pub type SturdyViewCallback = unsafe extern "C" fn(SturdyEngine, *const SturdyFrameInput, SturdyFrame, *mut c_void) -> u8;
+
+/// Called when beats resume after a stall; `seconds` is how long the stall lasted.
+pub type SturdyWatchdogRecoverCallback = unsafe extern "C" fn(f64, *mut c_void);
+
+/// Called from the watchdog's own thread. `stage` is the text of the last beat (valid for the call only); `seconds` how long it has been silent; `count` how many stalls so far.
+pub type SturdyWatchdogStallCallback = unsafe extern "C" fn(*const c_char, f64, u64, *mut c_void);
 
 /// Called for each WebSocket upgraded on a path registered with `sturdy_http_server_on_websocket`, on a handler thread. `socket` is a new "websocket" object **you own** (release it when done; releasing closes the connection). `request` is valid only during the call.
 pub type SturdyWebSocketFn = unsafe extern "C" fn(*mut c_void, SturdyAsyncObject, *const SturdyHttpRequest);
@@ -3858,6 +3895,27 @@ const _: () = assert!(core::mem::offset_of!(SturdyBufferTextureCopy, extent_widt
 const _: () = assert!(core::mem::offset_of!(SturdyBufferTextureCopy, extent_height) == 44);
 const _: () = assert!(core::mem::offset_of!(SturdyBufferTextureCopy, extent_depth_or_layers) == 48);
 
+/// One range of a batched buffer write.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyBufferWrite {
+    pub buffer: SturdyBuffer,
+    pub offset: u64,
+    pub data: *const c_void,
+    pub data_size: u64,
+}
+impl Default for SturdyBufferWrite {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyBufferWrite>() == 32 && core::mem::align_of::<SturdyBufferWrite>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyBufferWrite, buffer) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyBufferWrite, offset) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyBufferWrite, data) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyBufferWrite, data_size) == 24);
+
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct SturdyByteRange {
@@ -4393,6 +4451,112 @@ const _: () = assert!(core::mem::size_of::<SturdyCopyOptions>() == 24 && core::m
 const _: () = assert!(core::mem::offset_of!(SturdyCopyOptions, chunk_bytes) == 0);
 const _: () = assert!(core::mem::offset_of!(SturdyCopyOptions, limit) == 8);
 const _: () = assert!(core::mem::offset_of!(SturdyCopyOptions, shutdown_writer) == 16);
+
+/// One logical core.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyCpuCore {
+    pub l1d_bytes: u64,
+    pub l1i_bytes: u64,
+    pub l2_bytes: u64,
+    pub l3_bytes: u64,
+    pub x2apic_id: u32,
+    pub logical_cpu: u32,
+    pub processor_group: u32,
+    pub physical_core: u32,
+    pub r#type: i32,
+    pub extension_count: u32,
+    pub os_supports_avx: u8,
+    pub os_supports_avx512: u8,
+    pub per_thread_isa_detected: u8,
+}
+impl Default for SturdyCpuCore {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyCpuCore>() == 64 && core::mem::align_of::<SturdyCpuCore>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuCore, l1d_bytes) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuCore, l1i_bytes) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuCore, l2_bytes) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuCore, l3_bytes) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuCore, x2apic_id) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuCore, logical_cpu) == 36);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuCore, processor_group) == 40);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuCore, physical_core) == 44);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuCore, r#type) == 48);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuCore, extension_count) == 52);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuCore, os_supports_avx) == 56);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuCore, os_supports_avx512) == 57);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuCore, per_thread_isa_detected) == 58);
+
+/// The instruction-set features of the CPU the process runs on (the flags a SIMD dispatcher would test). An x86 flag is false on ARM and the reverse.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyCpuFeatures {
+    pub sse: u8,
+    pub sse2: u8,
+    pub sse3: u8,
+    pub ssse3: u8,
+    pub sse4_1: u8,
+    pub sse4_2: u8,
+    pub popcnt: u8,
+    pub avx: u8,
+    pub avx2: u8,
+    pub fma3: u8,
+    pub f16c: u8,
+    pub bmi1: u8,
+    pub bmi2: u8,
+    pub avx512f: u8,
+    pub avx512bw: u8,
+    pub avx512cd: u8,
+    pub avx512dq: u8,
+    pub avx512vl: u8,
+    pub hybrid: u8,
+    pub os_supports_avx: u8,
+    pub os_supports_avx512: u8,
+    pub neon: u8,
+    pub sve: u8,
+    pub rvv: u8,
+    pub best_simd_level: i32,
+    pub vendor: [c_char; 16],
+    pub brand: [c_char; 64],
+}
+impl Default for SturdyCpuFeatures {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyCpuFeatures>() == 108 && core::mem::align_of::<SturdyCpuFeatures>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuFeatures, sse) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuFeatures, sse2) == 1);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuFeatures, sse3) == 2);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuFeatures, ssse3) == 3);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuFeatures, sse4_1) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuFeatures, sse4_2) == 5);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuFeatures, popcnt) == 6);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuFeatures, avx) == 7);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuFeatures, avx2) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuFeatures, fma3) == 9);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuFeatures, f16c) == 10);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuFeatures, bmi1) == 11);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuFeatures, bmi2) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuFeatures, avx512f) == 13);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuFeatures, avx512bw) == 14);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuFeatures, avx512cd) == 15);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuFeatures, avx512dq) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuFeatures, avx512vl) == 17);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuFeatures, hybrid) == 18);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuFeatures, os_supports_avx) == 19);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuFeatures, os_supports_avx512) == 20);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuFeatures, neon) == 21);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuFeatures, sve) == 22);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuFeatures, rvv) == 23);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuFeatures, best_simd_level) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuFeatures, vendor) == 28);
+const _: () = assert!(core::mem::offset_of!(SturdyCpuFeatures, brand) == 44);
 
 /// One frame of an animated cursor: tightly packed RGBA8 (`width * height * 4` bytes, the size given to the call).
 #[repr(C)]
@@ -5062,6 +5226,86 @@ const _: () = assert!(core::mem::size_of::<SturdyEntity>() == 8 && core::mem::al
 const _: () = assert!(core::mem::offset_of!(SturdyEntity, index) == 0);
 const _: () = assert!(core::mem::offset_of!(SturdyEntity, generation) == 4);
 
+/// The numeric properties behind the features (ray tracing limits are also in `sturdy_rhi_ray_tracing_properties`). A property of a feature the device does not have is zero.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyFeatureProperties {
+    pub struct_size: u32,
+    pub mesh_max_task_work_group_invocations: u32,
+    pub mesh_max_mesh_work_group_invocations: u32,
+    pub mesh_max_output_vertices: u32,
+    pub mesh_max_output_primitives: u32,
+    pub mesh_max_multiview_view_count: u32,
+    pub mesh_max_payload_size: u32,
+    pub shading_rate_min_tile_width: u32,
+    pub shading_rate_min_tile_height: u32,
+    pub shading_rate_max_tile_width: u32,
+    pub shading_rate_max_tile_height: u32,
+    pub subgroup_min_size: u32,
+    pub subgroup_max_size: u32,
+    pub subgroup_supported_stage_mask: u32,
+    pub subgroup_supported_operation_mask: u32,
+    pub descriptor_max_update_after_bind: u32,
+    pub descriptor_max_variable_count: u32,
+    pub sparse_standard_2d_block_shape: u8,
+    pub sparse_standard_3d_block_shape: u8,
+    pub sparse_aligned_mip_size: u8,
+    pub sparse_non_resident_strict: u8,
+}
+impl Default for SturdyFeatureProperties {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyFeatureProperties>() == 72 && core::mem::align_of::<SturdyFeatureProperties>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyFeatureProperties, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyFeatureProperties, mesh_max_task_work_group_invocations) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyFeatureProperties, mesh_max_mesh_work_group_invocations) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyFeatureProperties, mesh_max_output_vertices) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyFeatureProperties, mesh_max_output_primitives) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyFeatureProperties, mesh_max_multiview_view_count) == 20);
+const _: () = assert!(core::mem::offset_of!(SturdyFeatureProperties, mesh_max_payload_size) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyFeatureProperties, shading_rate_min_tile_width) == 28);
+const _: () = assert!(core::mem::offset_of!(SturdyFeatureProperties, shading_rate_min_tile_height) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyFeatureProperties, shading_rate_max_tile_width) == 36);
+const _: () = assert!(core::mem::offset_of!(SturdyFeatureProperties, shading_rate_max_tile_height) == 40);
+const _: () = assert!(core::mem::offset_of!(SturdyFeatureProperties, subgroup_min_size) == 44);
+const _: () = assert!(core::mem::offset_of!(SturdyFeatureProperties, subgroup_max_size) == 48);
+const _: () = assert!(core::mem::offset_of!(SturdyFeatureProperties, subgroup_supported_stage_mask) == 52);
+const _: () = assert!(core::mem::offset_of!(SturdyFeatureProperties, subgroup_supported_operation_mask) == 56);
+const _: () = assert!(core::mem::offset_of!(SturdyFeatureProperties, descriptor_max_update_after_bind) == 60);
+const _: () = assert!(core::mem::offset_of!(SturdyFeatureProperties, descriptor_max_variable_count) == 64);
+const _: () = assert!(core::mem::offset_of!(SturdyFeatureProperties, sparse_standard_2d_block_shape) == 68);
+const _: () = assert!(core::mem::offset_of!(SturdyFeatureProperties, sparse_standard_3d_block_shape) == 69);
+const _: () = assert!(core::mem::offset_of!(SturdyFeatureProperties, sparse_aligned_mip_size) == 70);
+const _: () = assert!(core::mem::offset_of!(SturdyFeatureProperties, sparse_non_resident_strict) == 71);
+
+/// What device creation did with one feature: asked for, got, or missing.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyFeatureStatus {
+    pub supported: u8,
+    pub requested_required: u8,
+    pub requested_optional: u8,
+    pub enabled: u8,
+    pub missing_required: u8,
+    pub unavailable_optional: u8,
+}
+impl Default for SturdyFeatureStatus {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyFeatureStatus>() == 6 && core::mem::align_of::<SturdyFeatureStatus>() == 1);
+const _: () = assert!(core::mem::offset_of!(SturdyFeatureStatus, supported) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyFeatureStatus, requested_required) == 1);
+const _: () = assert!(core::mem::offset_of!(SturdyFeatureStatus, requested_optional) == 2);
+const _: () = assert!(core::mem::offset_of!(SturdyFeatureStatus, enabled) == 3);
+const _: () = assert!(core::mem::offset_of!(SturdyFeatureStatus, missing_required) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyFeatureStatus, unavailable_optional) == 5);
+
 /// Whether a feature is available, with the reason when it is not (or only partly). `note` is a static string owned by the engine: it stays valid for the life of the process; it is empty when the feature is fully supported.
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -5160,6 +5404,31 @@ impl Default for SturdyFileFilter {
 const _: () = assert!(core::mem::size_of::<SturdyFileFilter>() == 16 && core::mem::align_of::<SturdyFileFilter>() == 8);
 const _: () = assert!(core::mem::offset_of!(SturdyFileFilter, name) == 0);
 const _: () = assert!(core::mem::offset_of!(SturdyFileFilter, pattern) == 8);
+
+/// What a device can do with a texture format.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyFormatCapabilities {
+    pub sampled: u8,
+    pub filterable: u8,
+    pub color_attachment: u8,
+    pub blendable: u8,
+    pub storage: u8,
+    pub sample_counts: u32,
+}
+impl Default for SturdyFormatCapabilities {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyFormatCapabilities>() == 12 && core::mem::align_of::<SturdyFormatCapabilities>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyFormatCapabilities, sampled) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyFormatCapabilities, filterable) == 1);
+const _: () = assert!(core::mem::offset_of!(SturdyFormatCapabilities, color_attachment) == 2);
+const _: () = assert!(core::mem::offset_of!(SturdyFormatCapabilities, blendable) == 3);
+const _: () = assert!(core::mem::offset_of!(SturdyFormatCapabilities, storage) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyFormatCapabilities, sample_counts) == 8);
 
 /// One ring of a foveation profile: out to `radius_deg` from the gaze, fragments are `1 < < log2_width` by `1 < < log2_height` pixels.
 #[repr(C)]
@@ -6165,6 +6434,24 @@ const _: () = assert!(core::mem::offset_of!(SturdyHitTestRegions, drag_count) ==
 const _: () = assert!(core::mem::offset_of!(SturdyHitTestRegions, no_drag) == 32);
 const _: () = assert!(core::mem::offset_of!(SturdyHitTestRegions, no_drag_count) == 40);
 
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyHostVisibleDeviceMemory {
+    pub kind: i32,
+    pub bytes: u64,
+    pub usable: u8,
+}
+impl Default for SturdyHostVisibleDeviceMemory {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyHostVisibleDeviceMemory>() == 24 && core::mem::align_of::<SturdyHostVisibleDeviceMemory>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyHostVisibleDeviceMemory, kind) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyHostVisibleDeviceMemory, bytes) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyHostVisibleDeviceMemory, usable) == 16);
+
 /// How to verify a server (client side of TLS/QUIC/HTTPS/WSS). Chain and host name are always checked unless `pinned_sha256` names the exact certificate(s) accepted.
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -7114,6 +7401,80 @@ impl Default for SturdyMemoryHeap {
 }
 const _: () = assert!(core::mem::size_of::<SturdyMemoryHeap>() == 8 && core::mem::align_of::<SturdyMemoryHeap>() == 8);
 const _: () = assert!(core::mem::offset_of!(SturdyMemoryHeap, id) == 0);
+
+/// One memory heap of the device as the operating system sees this process's use of it.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyMemoryHeapBudget {
+    pub size_bytes: u64,
+    pub budget_bytes: u64,
+    pub usage_bytes: u64,
+    pub device_local: u8,
+}
+impl Default for SturdyMemoryHeapBudget {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyMemoryHeapBudget>() == 32 && core::mem::align_of::<SturdyMemoryHeapBudget>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyMemoryHeapBudget, size_bytes) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyMemoryHeapBudget, budget_bytes) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyMemoryHeapBudget, usage_bytes) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyMemoryHeapBudget, device_local) == 24);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyMemoryKindTotals {
+    pub live_count: u64,
+    pub live_bytes: u64,
+    pub peak_bytes: u64,
+    pub allocated_count: u64,
+    pub freed_count: u64,
+}
+impl Default for SturdyMemoryKindTotals {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyMemoryKindTotals>() == 40 && core::mem::align_of::<SturdyMemoryKindTotals>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyMemoryKindTotals, live_count) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyMemoryKindTotals, live_bytes) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyMemoryKindTotals, peak_bytes) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyMemoryKindTotals, allocated_count) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyMemoryKindTotals, freed_count) == 32);
+
+/// The device's tracked GPU allocations, summed. `STURDY_ERROR_NOT_AVAILABLE` on a backend that does not track.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyMemoryReportSummary {
+    pub live_bytes: u64,
+    pub live_count: u64,
+    pub peak_bytes: u64,
+    pub allocator_bytes: u64,
+    pub tracked_allocator_bytes: u64,
+    pub swept_count: u64,
+    pub untracked_bytes: i64,
+    pub allocator_measured: u8,
+    pub kind_count: u32,
+}
+impl Default for SturdyMemoryReportSummary {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyMemoryReportSummary>() == 64 && core::mem::align_of::<SturdyMemoryReportSummary>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyMemoryReportSummary, live_bytes) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyMemoryReportSummary, live_count) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyMemoryReportSummary, peak_bytes) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyMemoryReportSummary, allocator_bytes) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyMemoryReportSummary, tracked_allocator_bytes) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyMemoryReportSummary, swept_count) == 40);
+const _: () = assert!(core::mem::offset_of!(SturdyMemoryReportSummary, untracked_bytes) == 48);
+const _: () = assert!(core::mem::offset_of!(SturdyMemoryReportSummary, allocator_measured) == 56);
+const _: () = assert!(core::mem::offset_of!(SturdyMemoryReportSummary, kind_count) == 60);
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -9032,6 +9393,104 @@ const _: () = assert!(core::mem::offset_of!(SturdyRagdollOptions, total_mass) ==
 const _: () = assert!(core::mem::offset_of!(SturdyRagdollOptions, limb_radius_ratio) == 8);
 const _: () = assert!(core::mem::offset_of!(SturdyRagdollOptions, torso_radius_ratio) == 12);
 
+/// A registered RAM account (see `sturdy_ram_register_account`).
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyRamAccount {
+    pub id: u64,
+}
+impl Default for SturdyRamAccount {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyRamAccount>() == 8 && core::mem::align_of::<SturdyRamAccount>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyRamAccount, id) == 0);
+
+/// One snapshot of the process's RAM, taken by `sturdy_ram_snapshot` and read through the calls below until `sturdy_ram_snapshot_release`.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyRamSnapshot {
+    pub id: u64,
+}
+impl Default for SturdyRamSnapshot {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyRamSnapshot>() == 8 && core::mem::align_of::<SturdyRamSnapshot>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyRamSnapshot, id) == 0);
+
+/// One thread's stack.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyRamStack {
+    pub thread_id: u64,
+    pub reserved_bytes: u64,
+    pub committed_bytes: u64,
+    pub depth_bytes: u64,
+    pub depth_valid: u8,
+    pub measured: u8,
+}
+impl Default for SturdyRamStack {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyRamStack>() == 40 && core::mem::align_of::<SturdyRamStack>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyRamStack, thread_id) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyRamStack, reserved_bytes) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyRamStack, committed_bytes) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyRamStack, depth_bytes) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyRamStack, depth_valid) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyRamStack, measured) == 33);
+
+/// The totals of a snapshot. Every figure is in bytes.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyRamSummary {
+    pub mimalloc_bytes: u64,
+    pub system_heap_in_use_bytes: u64,
+    pub system_heap_committed_bytes: u64,
+    pub heap_bytes: u64,
+    pub stack_committed_bytes: u64,
+    pub stack_reserved_bytes: u64,
+    pub tracked_bytes: u64,
+    pub resident_bytes: u64,
+    pub other_bytes: u64,
+    pub accounted_bytes: u64,
+    pub unaccounted_heap_bytes: u64,
+    pub os_thread_count: u64,
+    pub stack_count: u32,
+    pub account_count: u32,
+    pub system_heap_measured: u8,
+}
+impl Default for SturdyRamSummary {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyRamSummary>() == 112 && core::mem::align_of::<SturdyRamSummary>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyRamSummary, mimalloc_bytes) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyRamSummary, system_heap_in_use_bytes) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyRamSummary, system_heap_committed_bytes) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyRamSummary, heap_bytes) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyRamSummary, stack_committed_bytes) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyRamSummary, stack_reserved_bytes) == 40);
+const _: () = assert!(core::mem::offset_of!(SturdyRamSummary, tracked_bytes) == 48);
+const _: () = assert!(core::mem::offset_of!(SturdyRamSummary, resident_bytes) == 56);
+const _: () = assert!(core::mem::offset_of!(SturdyRamSummary, other_bytes) == 64);
+const _: () = assert!(core::mem::offset_of!(SturdyRamSummary, accounted_bytes) == 72);
+const _: () = assert!(core::mem::offset_of!(SturdyRamSummary, unaccounted_heap_bytes) == 80);
+const _: () = assert!(core::mem::offset_of!(SturdyRamSummary, os_thread_count) == 88);
+const _: () = assert!(core::mem::offset_of!(SturdyRamSummary, stack_count) == 96);
+const _: () = assert!(core::mem::offset_of!(SturdyRamSummary, account_count) == 100);
+const _: () = assert!(core::mem::offset_of!(SturdyRamSummary, system_heap_measured) == 104);
+
 /// Rasterizer fixed-function state.
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -9219,6 +9678,27 @@ const _: () = assert!(core::mem::offset_of!(SturdyRect2D, y) == 4);
 const _: () = assert!(core::mem::offset_of!(SturdyRect2D, width) == 8);
 const _: () = assert!(core::mem::offset_of!(SturdyRect2D, height) == 12);
 
+/// An attribute's value. Only the member named by `kind` is meaningful; a string value travels beside this struct as text.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyReflectionAttribute {
+    pub kind: i32,
+    pub bool_value: u8,
+    pub int_value: i64,
+    pub float_value: f64,
+}
+impl Default for SturdyReflectionAttribute {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyReflectionAttribute>() == 24 && core::mem::align_of::<SturdyReflectionAttribute>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyReflectionAttribute, kind) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyReflectionAttribute, bool_value) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyReflectionAttribute, int_value) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyReflectionAttribute, float_value) == 16);
+
 /// Identifies a reflected type, field, method, event, or enum. Derived from its canonical name and stable for the process lifetime (or until unregistered) — the same shape as `SturdyResourceId`, since both wrap the engine's underlying 128-bit name hash identically.
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -9235,6 +9715,43 @@ impl Default for SturdyReflectionId {
 const _: () = assert!(core::mem::size_of::<SturdyReflectionId>() == 16 && core::mem::align_of::<SturdyReflectionId>() == 8);
 const _: () = assert!(core::mem::offset_of!(SturdyReflectionId, high) == 0);
 const _: () = assert!(core::mem::offset_of!(SturdyReflectionId, low) == 8);
+
+/// What a reflected enum is made of.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyReflectionEnumInfo {
+    pub size: u32,
+    pub align: u32,
+    pub enumerator_count: u32,
+    pub underlying_type: SturdyReflectionId,
+}
+impl Default for SturdyReflectionEnumInfo {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyReflectionEnumInfo>() == 32 && core::mem::align_of::<SturdyReflectionEnumInfo>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyReflectionEnumInfo, size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyReflectionEnumInfo, align) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyReflectionEnumInfo, enumerator_count) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyReflectionEnumInfo, underlying_type) == 16);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyReflectionEnumerator {
+    pub name: *const c_char,
+    pub value: i64,
+}
+impl Default for SturdyReflectionEnumerator {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyReflectionEnumerator>() == 16 && core::mem::align_of::<SturdyReflectionEnumerator>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyReflectionEnumerator, name) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyReflectionEnumerator, value) == 8);
 
 /// What the engine knows about a reflected field.
 #[repr(C)]
@@ -9266,6 +9783,25 @@ const _: () = assert!(core::mem::offset_of!(SturdyReflectionFieldInfo, is_static
 const _: () = assert!(core::mem::offset_of!(SturdyReflectionFieldInfo, is_read_only) == 49);
 const _: () = assert!(core::mem::offset_of!(SturdyReflectionFieldInfo, is_container) == 50);
 const _: () = assert!(core::mem::offset_of!(SturdyReflectionFieldInfo, reserved) == 51);
+
+/// How much RAM one object of a reflected type occupies.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyReflectionFootprint {
+    pub inline_bytes: u64,
+    pub heap_bytes: u64,
+    pub opaque_values: u64,
+}
+impl Default for SturdyReflectionFootprint {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyReflectionFootprint>() == 24 && core::mem::align_of::<SturdyReflectionFootprint>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyReflectionFootprint, inline_bytes) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyReflectionFootprint, heap_bytes) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyReflectionFootprint, opaque_values) == 16);
 
 /// What the engine knows about a reflected method.
 #[repr(C)]
@@ -10502,6 +11038,21 @@ const _: () = assert!(core::mem::offset_of!(SturdySteamController, handle) == 0)
 const _: () = assert!(core::mem::offset_of!(SturdySteamController, input_type) == 8);
 const _: () = assert!(core::mem::offset_of!(SturdySteamController, gamepad_index) == 12);
 
+/// A monotonic stopwatch started when it is created.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyStopwatch {
+    pub id: u64,
+}
+impl Default for SturdyStopwatch {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyStopwatch>() == 8 && core::mem::align_of::<SturdyStopwatch>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyStopwatch, id) == 0);
+
 /// Handle to a system registered through `sturdy_ecs_add_system_ex`.
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -11053,6 +11604,27 @@ const _: () = assert!(core::mem::offset_of!(SturdyTraceRaysDesc, callable) == 96
 const _: () = assert!(core::mem::offset_of!(SturdyTraceRaysDesc, width) == 128);
 const _: () = assert!(core::mem::offset_of!(SturdyTraceRaysDesc, height) == 132);
 const _: () = assert!(core::mem::offset_of!(SturdyTraceRaysDesc, depth) == 136);
+
+/// One live GPU allocation.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyTrackedAllocation {
+    pub id: u64,
+    pub size_bytes: u64,
+    pub kind: u32,
+    pub device_local: u8,
+}
+impl Default for SturdyTrackedAllocation {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyTrackedAllocation>() == 24 && core::mem::align_of::<SturdyTrackedAllocation>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyTrackedAllocation, id) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyTrackedAllocation, size_bytes) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyTrackedAllocation, kind) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyTrackedAllocation, device_local) == 20);
 
 /// A notification-area / menu-bar icon. Owned: lives until `sturdy_tray_destroy`.
 #[repr(C)]
@@ -12338,6 +12910,53 @@ const _: () = assert!(core::mem::offset_of!(SturdyWatchOptions, force_polling) =
 const _: () = assert!(core::mem::offset_of!(SturdyWatchOptions, poll_interval_ms) == 24);
 const _: () = assert!(core::mem::offset_of!(SturdyWatchOptions, max_pending_events) == 32);
 
+/// A watchdog: a thread that notices when the code that should be calling `sturdy_watchdog_beat` stops doing so.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyWatchdog {
+    pub id: u64,
+}
+impl Default for SturdyWatchdog {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyWatchdog>() == 8 && core::mem::align_of::<SturdyWatchdog>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyWatchdog, id) == 0);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyWatchdogSettings {
+    pub struct_size: u32,
+    pub stall_seconds: f64,
+    pub poll_seconds: f64,
+    pub abort_after_seconds: f64,
+    pub name: *const c_char,
+    pub log: u8,
+    pub on_stall: Option<SturdyWatchdogStallCallback>,
+    pub on_recover: Option<SturdyWatchdogRecoverCallback>,
+    pub on_abort: Option<SturdyWatchdogStallCallback>,
+    pub user_data: *mut c_void,
+}
+impl Default for SturdyWatchdogSettings {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyWatchdogSettings>() == 80 && core::mem::align_of::<SturdyWatchdogSettings>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyWatchdogSettings, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyWatchdogSettings, stall_seconds) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyWatchdogSettings, poll_seconds) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyWatchdogSettings, abort_after_seconds) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyWatchdogSettings, name) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyWatchdogSettings, log) == 40);
+const _: () = assert!(core::mem::offset_of!(SturdyWatchdogSettings, on_stall) == 48);
+const _: () = assert!(core::mem::offset_of!(SturdyWatchdogSettings, on_recover) == 56);
+const _: () = assert!(core::mem::offset_of!(SturdyWatchdogSettings, on_abort) == 64);
+const _: () = assert!(core::mem::offset_of!(SturdyWatchdogSettings, user_data) == 72);
+
 /// The engine's raw WebGPU objects.
 ///
 /// Fields are `void *` for the same reason as `SturdyVulkanHandles`/`SturdyD3D12Handles`, and carry the same borrowing rules. Unlike those two, this deliberately stops at the WebGPU objects themselves rather than reaching beneath them to whatever native API Dawn chose (Vulkan, Metal, or D3D12) -- that is fundamentally unavailable on the Web target (a browser's WebGPU implementation exposes no native handles to any embedder) and would defeat the point of the backend even on native Dawn. Cast each field to its documented `webgpu.h` type. There is exactly one queue: WebGPU has no separate graphics/compute/transfer queues to distinguish, so there is no `sturdy_native_webgpu_queue` counterpart to `sturdy_native_vulkan_queue`.
@@ -13165,6 +13784,12 @@ unsafe extern "C" {
     /// Batches small writes. Object "buffered_writer". `capacity` 0: 16 KiB.
     pub fn sturdy_buffered_writer_create(writer: SturdyAsyncObject, stream: i32, capacity: u64, out_writer: *mut SturdyAsyncObject) -> i32;
     pub fn sturdy_bytes_sink_set(sink: *mut SturdyBytesSink, data: *const u8, size: u64) -> i32;
+    /// The root set by `sturdy_cache_set_root`; `STURDY_ERROR_NOT_AVAILABLE` when none is set (each cache then uses its own default).
+    pub fn sturdy_cache_root(buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    /// Where the engine keeps its caches (compiled shaders, pipelines, reflection, baked textures). Setting it moves every cache under `root`.
+    pub fn sturdy_cache_set_root(root: *const c_char) -> i32;
+    /// The directory a named cache lives in: ` <root >/ <name >` when a root is set, else `legacy_default` (may be null for an empty path).
+    pub fn sturdy_cache_subdirectory(name: *const c_char, legacy_default: *const c_char, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
     /// Fills `settings` with `struct_size` and engine defaults (disabled — the body-camera look is opt-in).
     pub fn sturdy_camera_emulation_settings_init(settings: *mut SturdyCameraEmulationSettings) -> i32;
     /// Cancels. `out_first` (may be null) says whether this call was the first.
@@ -13199,6 +13824,19 @@ unsafe extern "C" {
     /// "a=1; b=2" for the cookies that apply to a request (string-output convention; empty if none).
     pub fn sturdy_cookie_jar_header_for(jar: SturdyAsyncObject, host: *const c_char, path: *const c_char, https: u8, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
     pub fn sturdy_cookie_jar_store_from_response(jar: SturdyAsyncObject, host: *const c_char, path: *const c_char, https: u8, response_headers: *const SturdyKeyValue, header_count: u32) -> i32;
+    pub fn sturdy_cpu_core(logical_index: u32, out_core: *mut SturdyCpuCore) -> i32;
+    pub fn sturdy_cpu_core_count(out_count: *mut u32) -> i32;
+    /// Whether a logical core has an extension.
+    pub fn sturdy_cpu_core_has_extension(logical_index: u32, extension: u32, out_has: *mut u8) -> i32;
+    /// The core the calling thread is on right now (it may move); `type` and `x2apic_id` are what the CPU reports.
+    pub fn sturdy_cpu_current_core(out_type: *mut i32, out_x2apic_id: *mut u32) -> i32;
+    /// The names of every ISA extension the engine knows (x86, Arm and RISC-V), by index below `sturdy_cpu_extension_count`.
+    pub fn sturdy_cpu_extension_count(out_count: *mut u32) -> i32;
+    pub fn sturdy_cpu_extension_name(extension: u32, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    pub fn sturdy_cpu_features(out_features: *mut SturdyCpuFeatures) -> i32;
+    /// Whether the cores differ in type or in the extensions they support.
+    pub fn sturdy_cpu_is_hybrid(out_hybrid: *mut u8) -> i32;
+    pub fn sturdy_cpu_physical_core_count(out_count: *mut u32) -> i32;
     /// `head_size` 0 picks a size from the arrow's length.
     pub fn sturdy_debug_draw_arrow(engine: SturdyEngine, from: SturdyVec3, to: SturdyVec3, color: SturdyVec4, head_size: f32, seconds: f32) -> i32;
     /// Red / green / blue axes of `transform`.
@@ -14421,6 +15059,23 @@ unsafe extern "C" {
     /// Model-space orientation each body should have to match the entity's current animation pose, one per body: the targets a drive or a kinematic follow tracks. Writes up to `capacity` and reports the body count in `out_count`.
     pub fn sturdy_ragdoll_target_body_rotations(engine: SturdyEngine, ragdoll: SturdyRagdoll, entity: SturdyEntity, out_rotations: *mut SturdyQuat, capacity: u32, out_count: *mut u32) -> i32;
     pub fn sturdy_ragdoll_total_mass(ragdoll: SturdyRagdoll, out_mass: *mut f32) -> i32;
+    /// The calling thread's own stack, including its current depth, whether or not it is registered. `name` receives its registered name (string-output convention; null buffer to query the length), and may be null.
+    pub fn sturdy_ram_current_stack(out_stack: *mut SturdyRamStack, name: *mut c_char, capacity: u64, out_name_length: *mut u64) -> i32;
+    /// Claims a share of the heap: every snapshot calls `measure(user_data)` and lists the result under `name`. `measure` runs on whichever thread takes the snapshot and must not register or unregister accounts. `sturdy_ram_unregister_account` waits for a measurement in flight, so `user_data` is safe to free after it returns.
+    pub fn sturdy_ram_register_account(name: *const c_char, measure: Option<SturdyRamMeasureCallback>, user_data: *mut c_void, out_account: *mut SturdyRamAccount) -> i32;
+    /// A multi-line text report of a fresh snapshot, one line per stack and account (string-output convention).
+    pub fn sturdy_ram_report(buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    /// Takes a snapshot of the process's RAM. Release it with `sturdy_ram_snapshot_release`.
+    pub fn sturdy_ram_snapshot(out_snapshot: *mut SturdyRamSnapshot) -> i32;
+    /// The account at `index` (below `account_count`): its name and the bytes it reported.
+    pub fn sturdy_ram_snapshot_account(snapshot: SturdyRamSnapshot, index: u32, out_bytes: *mut u64, name: *mut c_char, capacity: u64, out_name_length: *mut u64) -> i32;
+    pub fn sturdy_ram_snapshot_release(snapshot: SturdyRamSnapshot) -> i32;
+    /// The stack at `index` (below `stack_count`) and its thread's name.
+    pub fn sturdy_ram_snapshot_stack(snapshot: SturdyRamSnapshot, index: u32, out_stack: *mut SturdyRamStack, name: *mut c_char, capacity: u64, out_name_length: *mut u64) -> i32;
+    pub fn sturdy_ram_snapshot_summary(snapshot: SturdyRamSnapshot, out_summary: *mut SturdyRamSummary) -> i32;
+    /// Registers the calling thread's stack under `name` so snapshots include it. Idempotent per thread (a second call renames); the entry goes away when the thread exits.
+    pub fn sturdy_ram_track_current_thread(name: *const c_char) -> i32;
+    pub fn sturdy_ram_unregister_account(account: SturdyRamAccount) -> i32;
     /// A keyed token bucket: each key may use `rate_per_second` operations per second on average, with bursts up to `burst`. Thread-safe; memory is bounded by `max_keys` (0: 10000). Object "rate_limiter".
     pub fn sturdy_rate_limiter_create(rate_per_second: f64, burst: f64, max_keys: u64, out_limiter: *mut SturdyAsyncObject) -> i32;
     /// Milliseconds until `key` could take `cost` tokens (0 if it could now).
@@ -14432,8 +15087,19 @@ unsafe extern "C" {
     pub fn sturdy_reflection_add_after_hook(r#type: SturdyReflectionId, method: SturdyReflectionId, hook: Option<SturdyReflectionObserverFn>, user_data: *mut c_void, out_subscription: *mut SturdyReflectionSubscription) -> i32;
     /// Adds a listener that fires just before a method runs (with the same `args` the real call receives), in addition to — not instead of — the real implementation/override. Unlike `sturdy_reflection_register_override`, any number of mods may add hooks without clobbering each other's.
     pub fn sturdy_reflection_add_before_hook(r#type: SturdyReflectionId, method: SturdyReflectionId, hook: Option<SturdyReflectionObserverFn>, user_data: *mut c_void, out_subscription: *mut SturdyReflectionSubscription) -> i32;
+    /// Adds an attribute to a type without touching the type's own metadata (a mod's overlay). For a string value pass `text`.
+    pub fn sturdy_reflection_add_type_attribute(r#type: SturdyReflectionId, name: *const c_char, value: SturdyReflectionAttribute, text: *const c_char) -> i32;
+    pub fn sturdy_reflection_clear_field_overlay(r#type: SturdyReflectionId, field: SturdyReflectionId) -> i32;
     /// Removes a previously installed override, restoring the real implementation.
     pub fn sturdy_reflection_clear_override(r#type: SturdyReflectionId, method: SturdyReflectionId) -> i32;
+    /// Drops every override on the type.
+    pub fn sturdy_reflection_clear_type_overlay(r#type: SturdyReflectionId) -> i32;
+    /// Builds an instance of `type` in `destination` with the constructor whose parameter types are exactly `param_types`, from `args` (one pointer per parameter). The caller owns the new object and destroys it as the type's destroy callback says.
+    pub fn sturdy_reflection_construct(r#type: SturdyReflectionId, destination: *mut c_void, param_types: *const SturdyReflectionId, param_count: u32, args: *const *const c_void) -> i32;
+    /// How many parameterized constructors a type has (those declared with `SFT_REFLECT_CONSTRUCTOR` or `add_constructor`; the default, copy and move constructors are not among them).
+    pub fn sturdy_reflection_constructor_count(r#type: SturdyReflectionId, out_count: *mut u32) -> i32;
+    /// The parameter types of the constructor at `index`. `buffer` receives up to `capacity`; `out_count` how many there are.
+    pub fn sturdy_reflection_constructor_params(r#type: SturdyReflectionId, index: u32, buffer: *mut SturdyReflectionId, capacity: u32, out_count: *mut u32) -> i32;
     /// Reads the element at `index` out of a container field.
     pub fn sturdy_reflection_container_get_element(r#type: SturdyReflectionId, object: *mut c_void, field: SturdyReflectionId, index: u32, out_data: *mut c_void, element_size: u32) -> i32;
     /// Resizes a container field to exactly `new_size` elements (default-constructing new ones, destroying truncated ones).
@@ -14442,8 +15108,24 @@ unsafe extern "C" {
     pub fn sturdy_reflection_container_set_element(r#type: SturdyReflectionId, object: *mut c_void, field: SturdyReflectionId, index: u32, data: *const c_void, element_size: u32) -> i32;
     /// Returns a container field's current element count.
     pub fn sturdy_reflection_container_size(r#type: SturdyReflectionId, object: *mut c_void, field: SturdyReflectionId, out_count: *mut u32) -> i32;
+    /// The inverse of `sturdy_reflection_serialize`: fills `object` from `length` bytes and reports how many were used.
+    pub fn sturdy_reflection_deserialize(r#type: SturdyReflectionId, object: *mut c_void, bytes: *const u8, length: u64, out_consumed: *mut u64) -> i32;
+    pub fn sturdy_reflection_effective_field_name(r#type: SturdyReflectionId, field: SturdyReflectionId, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    /// The type's display name: the override when set, else the canonical name.
+    pub fn sturdy_reflection_effective_type_name(r#type: SturdyReflectionId, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    /// The enumerator at `index` (below `enumerator_count`): its value and its name.
+    pub fn sturdy_reflection_enum_enumerator(enum_type: SturdyReflectionId, index: u32, out_value: *mut i64, name: *mut c_char, capacity: u64, out_name_length: *mut u64) -> i32;
+    pub fn sturdy_reflection_enum_info(enum_type: SturdyReflectionId, out_info: *mut SturdyReflectionEnumInfo) -> i32;
+    /// The enum's canonical name (string-output convention).
+    pub fn sturdy_reflection_enum_name(enum_type: SturdyReflectionId, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    /// The name of the (first) enumerator with `value`. `STURDY_ERROR_NOT_AVAILABLE` when there is none.
+    pub fn sturdy_reflection_enum_name_of(enum_type: SturdyReflectionId, value: i64, name: *mut c_char, capacity: u64, out_name_length: *mut u64) -> i32;
+    /// The value of the enumerator called `name`. `STURDY_ERROR_NOT_AVAILABLE` when there is none.
+    pub fn sturdy_reflection_enum_value_of(enum_type: SturdyReflectionId, name: *const c_char, out_value: *mut i64) -> i32;
     /// Reads what the engine knows about a field.
     pub fn sturdy_reflection_field_info(r#type: SturdyReflectionId, field: SturdyReflectionId, out_info: *mut SturdyReflectionFieldInfo) -> i32;
+    /// Looks up a reflected enum by canonical name. `STURDY_ERROR_NOT_AVAILABLE` when none is registered.
+    pub fn sturdy_reflection_find_enum(name: *const c_char, out_enum: *mut SturdyReflectionId) -> i32;
     /// Looks up a declared hook point by name, walking `type`'s reflected base chain. See `sturdy_reflection_find_field`.
     pub fn sturdy_reflection_find_event(r#type: SturdyReflectionId, name: *const c_char, out_event: *mut SturdyReflectionId) -> i32;
     /// Looks up a field by name, walking `type`'s reflected base chain if not declared directly on it (the same behavior as `TypeRegistry::find_field`).
@@ -14452,8 +15134,14 @@ unsafe extern "C" {
     pub fn sturdy_reflection_find_method(r#type: SturdyReflectionId, name: *const c_char, out_method: *mut SturdyReflectionId) -> i32;
     /// Looks up a reflected type by canonical name.
     pub fn sturdy_reflection_find_type(name: *const c_char, out_type: *mut SturdyReflectionId) -> i32;
+    /// Lists the registered types that carry an attribute called `attribute_name` (a tag, `SFT_ATTR_*`).
+    pub fn sturdy_reflection_find_types_with_attribute(attribute_name: *const c_char, buffer: *mut SturdyReflectionId, capacity: u64, out_count: *mut u64) -> i32;
     /// Fires an event, calling every subscribed listener in registration order. A no-op — cheap, no error — when nobody has subscribed.
     pub fn sturdy_reflection_fire_event(r#type: SturdyReflectionId, object: *mut c_void, event: SturdyReflectionId, args: *const *const c_void, arg_count: u32) -> i32;
+    /// Measures `object` (which must point at an instance of `type`, see `sturdy_reflection_type_size`) by walking its reflected fields. A type registered through the builder has no native walker: it reports its size and `opaque_values` of 1.
+    pub fn sturdy_reflection_footprint(r#type: SturdyReflectionId, object: *const c_void, out_footprint: *mut SturdyReflectionFootprint) -> i32;
+    /// The inverse of `sturdy_reflection_to_json`: fills `object` from JSON text. A field missing from the text is left as it is.
+    pub fn sturdy_reflection_from_json(r#type: SturdyReflectionId, object: *mut c_void, json: *const c_char, length: u64) -> i32;
     /// Copies a field's current value out of `object` into `out_data`.
     pub fn sturdy_reflection_get_field(r#type: SturdyReflectionId, object: *mut c_void, field: SturdyReflectionId, out_data: *mut c_void, size: u32) -> i32;
     /// Copies a static field's current value out. There is no per-instance object — the field has one true address, tracked internally.
@@ -14462,39 +15150,71 @@ unsafe extern "C" {
     pub fn sturdy_reflection_invoke_method(r#type: SturdyReflectionId, object: *mut c_void, method: SturdyReflectionId, args: *const *const c_void, arg_count: u32, out_return: *mut c_void, out_return_size: u32) -> i32;
     /// Calls a static method. See `sturdy_reflection_invoke_method`; there is no receiver.
     pub fn sturdy_reflection_invoke_static_method(r#type: SturdyReflectionId, method: SturdyReflectionId, args: *const *const c_void, arg_count: u32, out_return: *mut c_void, out_return_size: u32) -> i32;
+    /// Whether a `derived` object may be used where `base` is expected (same type, or `base` is among its bases, through any depth).
+    pub fn sturdy_reflection_is_assignable_from(base: SturdyReflectionId, derived: SturdyReflectionId, out_assignable: *mut u8) -> i32;
     /// Reads what the engine knows about a method.
     pub fn sturdy_reflection_method_info(r#type: SturdyReflectionId, method: SturdyReflectionId, out_info: *mut SturdyReflectionMethodInfo) -> i32;
+    /// Registers an enum described by a foreign caller (a Rust or Python enum a mod wants the engine's tools and serializers to know). `size`/`align` are the storage's, `enumerators` is copied. The enum is found afterwards with `sturdy_reflection_find_enum`.
+    pub fn sturdy_reflection_register_enum(canonical_name: *const c_char, size: u32, align: u32, enumerators: *const SturdyReflectionEnumerator, enumerator_count: u32, out_enum: *mut SturdyReflectionId) -> i32;
     /// Installs a full replacement for a method — `sturdy_reflection_invoke_method`/ `_invoke_static_method` call `override_fn` instead of the real implementation from this point on. Only one override may be active per method; installing a second silently replaces the first (there is no chain — a mod that wants "wrap, not replace" should call through the before/after hooks instead, or capture and call the previous override itself before installing its own).
     pub fn sturdy_reflection_register_override(r#type: SturdyReflectionId, method: SturdyReflectionId, override_fn: Option<SturdyReflectionMethodFn>, user_data: *mut c_void) -> i32;
     /// Removes a hook added by `sturdy_reflection_add_after_hook`.
     pub fn sturdy_reflection_remove_after_hook(r#type: SturdyReflectionId, method: SturdyReflectionId, subscription: SturdyReflectionSubscription) -> i32;
     /// Removes a hook added by `sturdy_reflection_add_before_hook`.
     pub fn sturdy_reflection_remove_before_hook(r#type: SturdyReflectionId, method: SturdyReflectionId, subscription: SturdyReflectionSubscription) -> i32;
+    /// Writes an object's fields in declaration order as bytes (the engine's reflected binary format). Null `buffer` queries the size.
+    pub fn sturdy_reflection_serialize(r#type: SturdyReflectionId, object: *const c_void, buffer: *mut u8, capacity: u64, out_length: *mut u64) -> i32;
     /// Overwrites a field's value in place on `object`. See `sturdy_reflection_get_field`.
     pub fn sturdy_reflection_set_field(r#type: SturdyReflectionId, object: *mut c_void, field: SturdyReflectionId, data: *const c_void, size: u32) -> i32;
+    /// The same three for a field of `type`.
+    pub fn sturdy_reflection_set_field_name_override(r#type: SturdyReflectionId, field: SturdyReflectionId, name: *const c_char) -> i32;
     /// Overwrites a static field's value. See `sturdy_reflection_get_static_field`.
     pub fn sturdy_reflection_set_static_field(r#type: SturdyReflectionId, field: SturdyReflectionId, data: *const c_void, size: u32) -> i32;
+    /// Renames a type for display; the canonical name is unchanged.
+    pub fn sturdy_reflection_set_type_name_override(r#type: SturdyReflectionId, name: *const c_char) -> i32;
     /// Fills `settings` with `struct_size` and engine defaults.
     pub fn sturdy_reflection_settings_init(settings: *mut SturdyReflectionSettings) -> i32;
     /// Subscribes a listener to a declared hook point (`SFT_REFLECT_EVENT`). Any number of mods may subscribe to the same event independently.
     pub fn sturdy_reflection_subscribe_event(r#type: SturdyReflectionId, event: SturdyReflectionId, listener: Option<SturdyReflectionObserverFn>, user_data: *mut c_void, out_subscription: *mut SturdyReflectionSubscription) -> i32;
+    /// Writes an object as JSON text (string-output convention); `pretty` indents it.
+    pub fn sturdy_reflection_to_json(r#type: SturdyReflectionId, object: *const c_void, pretty: u8, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    /// The attribute at `index`: its value, its name and (for a string) its text, each by the string-output convention. Either buffer may be null.
+    pub fn sturdy_reflection_type_attribute(r#type: SturdyReflectionId, index: u32, out_attribute: *mut SturdyReflectionAttribute, name: *mut c_char, name_capacity: u64, out_name_length: *mut u64, text: *mut c_char, text_capacity: u64, out_text_length: *mut u64) -> i32;
+    /// How many attributes a type carries, overlays included (see `sturdy_reflection_add_type_attribute`).
+    pub fn sturdy_reflection_type_attribute_count(r#type: SturdyReflectionId, out_count: *mut u32) -> i32;
+    /// Adds an attribute (a tag for tools and mods) to the type. For a string value pass `text`.
+    pub fn sturdy_reflection_type_builder_add_attribute(builder: SturdyReflectionTypeBuilder, name: *const c_char, value: SturdyReflectionAttribute, text: *const c_char) -> i32;
+    /// Declares a constructor taking `param_types`. Constructors are told apart by their parameter types, so two with the same list are the same.
+    pub fn sturdy_reflection_type_builder_add_constructor(builder: SturdyReflectionTypeBuilder, param_types: *const SturdyReflectionId, param_count: u32, invoke: Option<SturdyReflectionConstructorFn>) -> i32;
     /// Declares one hook point on the type being built. See `SFT_REFLECT_EVENT`.
     pub fn sturdy_reflection_type_builder_add_event(builder: SturdyReflectionTypeBuilder, name: *const c_char, param_types: *const SturdyReflectionId, param_count: u32) -> i32;
     /// Declares one field on the type being built.
     pub fn sturdy_reflection_type_builder_add_field(builder: SturdyReflectionTypeBuilder, name: *const c_char, offset: u32, size: u32, align: u32, field_type: SturdyReflectionId, is_trivial: u8, copy_get: Option<SturdyReflectionFieldGetFn>, copy_set: Option<SturdyReflectionFieldSetFn>) -> i32;
     /// Declares one method on the type being built.
     pub fn sturdy_reflection_type_builder_add_method(builder: SturdyReflectionTypeBuilder, name: *const c_char, return_type: SturdyReflectionId, param_types: *const SturdyReflectionId, param_count: u32, invoke: Option<SturdyReflectionMethodFn>) -> i32;
+    /// Declares a static data member: `address` is where it lives for the life of the process, and is never owned by the type. A trivial field is copied bytewise; otherwise `copy_get`/`copy_set` are called with a null object. Read and write it with `sturdy_reflection_get_static_field` and `sturdy_reflection_set_static_field`.
+    pub fn sturdy_reflection_type_builder_add_static_field(builder: SturdyReflectionTypeBuilder, name: *const c_char, address: *mut c_void, size: u32, align: u32, field_type: SturdyReflectionId, is_trivial: u8, copy_get: Option<SturdyReflectionFieldGetFn>, copy_set: Option<SturdyReflectionFieldSetFn>) -> i32;
+    /// Declares a static method: `invoke` is called with a null `object`. Call it with `sturdy_reflection_invoke_static_method`.
+    pub fn sturdy_reflection_type_builder_add_static_method(builder: SturdyReflectionTypeBuilder, name: *const c_char, return_type: SturdyReflectionId, param_types: *const SturdyReflectionId, param_count: u32, invoke: Option<SturdyReflectionMethodFn>) -> i32;
     /// Starts building a type descriptor.
     pub fn sturdy_reflection_type_builder_create(canonical_name: *const c_char, size: u32, align: u32, out_builder: *mut SturdyReflectionTypeBuilder) -> i32;
     /// Discards `builder` without registering anything. Safe to call on an already-finished or already-discarded builder (a no-op).
     pub fn sturdy_reflection_type_builder_discard(builder: SturdyReflectionTypeBuilder) -> i32;
     /// Finishes building and registers the type, consuming `builder`.
     pub fn sturdy_reflection_type_builder_finish(builder: SturdyReflectionTypeBuilder, out_type: *mut SturdyReflectionId) -> i32;
+    /// Sets the type's reflected base, for assignability and inherited field lookup.
+    pub fn sturdy_reflection_type_builder_set_base(builder: SturdyReflectionTypeBuilder, base_type: SturdyReflectionId) -> i32;
     pub fn sturdy_reflection_type_builder_set_constructors(builder: SturdyReflectionTypeBuilder, move_construct: Option<SturdyReflectionMoveConstructFn>, destroy: Option<SturdyReflectionDestroyFn>, default_construct: Option<SturdyReflectionDefaultConstructFn>, copy_construct: Option<SturdyReflectionCopyConstructFn>, user_data: *mut c_void) -> i32;
+    /// Sets the schema version the type reports (default 1); a change in version is how saved data tells its layout moved.
+    pub fn sturdy_reflection_type_builder_set_schema_version(builder: SturdyReflectionTypeBuilder, version: u32) -> i32;
+    /// How many reflected types are registered.
+    pub fn sturdy_reflection_type_count(out_count: *mut u64) -> i32;
     /// Reads a type's canonical name. See the string-output convention above.
     pub fn sturdy_reflection_type_name(r#type: SturdyReflectionId, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
     /// Reads a type's instance size/alignment — what `object` must point at `size` bytes of, aligned to `align`, for every instance-field/method call below.
     pub fn sturdy_reflection_type_size(r#type: SturdyReflectionId, out_size: *mut u32, out_align: *mut u32) -> i32;
+    /// Removes an enum registered by `sturdy_reflection_register_enum` (or any other); lookups no longer find it.
+    pub fn sturdy_reflection_unregister_enum(enum_type: SturdyReflectionId) -> i32;
     /// Unregisters a type, so no future `find_type`/field/method/event lookup can reach it — the mod-unload primitive. See `TypeRegistry::unregister_type`'s C++ doc comment for the full quiescence requirement: stop dispatching to this type (no calls in flight against it on any thread) *before* calling this, and only unload any shared library it came from after.
     pub fn sturdy_reflection_unregister_type(r#type: SturdyReflectionId) -> i32;
     /// Removes a listener added by `sturdy_reflection_subscribe_event`.
@@ -14795,6 +15515,8 @@ unsafe extern "C" {
     pub fn sturdy_rhi_destroy_texture_view(engine: SturdyEngine, view: SturdyTextureView) -> i32;
     /// Reads the active device's hardware limits.
     pub fn sturdy_rhi_device_limits(engine: SturdyEngine, out_limits: *mut SturdyDeviceLimits) -> i32;
+    /// After a device loss: what the backend knows about why (string-output convention). Empty when the device is healthy.
+    pub fn sturdy_rhi_device_lost_report(engine: SturdyEngine, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
     /// Returns how many RHI extensions are enabled on the active device.
     pub fn sturdy_rhi_extension_count(engine: SturdyEngine, out_count: *mut u32) -> i32;
     /// Reads the enabled extension at `index` as `"<namespace>.<name>"`, with its version.
@@ -14809,10 +15531,26 @@ unsafe extern "C" {
     pub fn sturdy_rhi_feature_index(name: *const c_char, out_index: *mut u32) -> i32;
     /// Reads the name of the feature at `index`. See the string-output convention above.
     pub fn sturdy_rhi_feature_name(index: u32, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    pub fn sturdy_rhi_feature_properties(engine: SturdyEngine, out_properties: *mut SturdyFeatureProperties) -> i32;
+    pub fn sturdy_rhi_feature_status(engine: SturdyEngine, index: u32, out_status: *mut SturdyFeatureStatus) -> i32;
+    pub fn sturdy_rhi_format_capabilities(engine: SturdyEngine, format: i32, out_capabilities: *mut SturdyFormatCapabilities) -> i32;
     /// Reads back `count` results starting at `first`, into `dst` (which must be at least `count * stride` bytes). Blocks the host if `STURDY_QUERY_RESULT_FLAGS_WAIT` is set; otherwise a query whose result is not yet available reads as undefined unless `STURDY_QUERY_RESULT_FLAGS_PARTIAL` is also set.
     pub fn sturdy_rhi_get_query_set_results(engine: SturdyEngine, query_set: SturdyQuerySet, first: u32, count: u32, dst: *mut c_void, dst_size: u64, stride: u64, flags: u32) -> i32;
+    /// How the active device lets the CPU reach its fast memory (Resizable BAR and friends).
+    pub fn sturdy_rhi_host_visible_device_memory(engine: SturdyEngine, out_memory: *mut SturdyHostVisibleDeviceMemory) -> i32;
     /// Maps `buffer` for host access. Only valid for a buffer created with a host-visible `SturdyMemoryLocation`.
     pub fn sturdy_rhi_map_buffer(engine: SturdyEngine, buffer: SturdyBuffer, out_ptr: *mut *mut c_void, out_size: *mut u64) -> i32;
+    /// The label the creator gave the allocation with `id` (empty when it gave none). `STURDY_ERROR_NOT_AVAILABLE` when it is no longer live.
+    pub fn sturdy_rhi_memory_allocation_label(engine: SturdyEngine, id: u64, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    /// The budget of the heap at `index` (below `sturdy_rhi_memory_heap_count`), taken now.
+    pub fn sturdy_rhi_memory_heap_budget(engine: SturdyEngine, index: u32, out_budget: *mut SturdyMemoryHeapBudget) -> i32;
+    /// The number of memory heaps the device reports, and whether budget and usage come from the operating system (`measured`) or only count what this device allocated.
+    pub fn sturdy_rhi_memory_heap_count(engine: SturdyEngine, out_count: *mut u32, out_measured: *mut u8) -> i32;
+    /// The live allocations. `buffer` receives up to `capacity` of them; `out_count` how many are live (it may exceed `capacity`).
+    pub fn sturdy_rhi_memory_report_allocations(engine: SturdyEngine, buffer: *mut SturdyTrackedAllocation, capacity: u64, out_count: *mut u64) -> i32;
+    /// The totals of one kind (buffer, texture, render target, ...) and its name (string-output convention; may be null).
+    pub fn sturdy_rhi_memory_report_kind(engine: SturdyEngine, kind: u32, out_totals: *mut SturdyMemoryKindTotals, name: *mut c_char, capacity: u64, out_name_length: *mut u64) -> i32;
+    pub fn sturdy_rhi_memory_report_summary(engine: SturdyEngine, out_summary: *mut SturdyMemoryReportSummary) -> i32;
     pub fn sturdy_rhi_opacity_micromap_build_sizes(engine: SturdyEngine, desc: *const SturdyOpacityMicromapDesc, out_sizes: *mut SturdyOpacityMicromapBuildSizes) -> i32;
     pub fn sturdy_rhi_opacity_micromap_desc_init(desc: *mut SturdyOpacityMicromapDesc) -> i32;
     /// Packs a 24-bit custom index and 8-bit visibility mask into `SturdyAccelerationStructureInstance::custom_index_and_mask`. Pure host-side bit packing — takes no engine handle and cannot fail.
@@ -14926,6 +15664,8 @@ unsafe extern "C" {
     pub fn sturdy_rhi_wait_semaphore(engine: SturdyEngine, semaphore: SturdySemaphore, value: u64, timeout_ns: u64) -> i32;
     /// Uploads `data` into `buffer` at `offset`, outside any command encoder. Suitable for infrequent, host-visible writes; for per-frame or GPU-timed writes use `sturdy_rhi_command_encoder_update_buffer` instead.
     pub fn sturdy_rhi_write_buffer(engine: SturdyEngine, buffer: SturdyBuffer, offset: u64, data: *const c_void, data_size: u64) -> i32;
+    /// Uploads several ranges in one call (cheaper than `sturdy_rhi_write_buffer` in a loop: the backend may batch them into one submission).
+    pub fn sturdy_rhi_write_buffers(engine: SturdyEngine, writes: *const SturdyBufferWrite, count: u64) -> i32;
     /// Reads `group_count` shader group handles starting at `first_group`, into `dst` (which must be at least `group_count * sturdy_rhi_ray_tracing_properties`'s `shader_group_handle_size` bytes). Write these into a shader binding table buffer at `shader_group_base_alignment`-aligned offsets to build `SturdyShaderBindingTableRegion`s for `sturdy_rhi_command_encoder_trace_rays`.
     pub fn sturdy_rhi_write_ray_tracing_shader_group_handles(engine: SturdyEngine, pipeline: SturdyRayTracingPipeline, first_group: u32, group_count: u32, dst: *mut c_void, dst_size: u64) -> i32;
     pub fn sturdy_ring_capacity(ring: SturdyAsyncObject, out_capacity: *mut u64) -> i32;
@@ -15104,6 +15844,13 @@ unsafe extern "C" {
     pub fn sturdy_steam_input_read_digital(controller: u64, action: u64, out_active: *mut u8, out_pressed: *mut u8) -> i32;
     pub fn sturdy_steam_input_set_action_set_layer(controller: u64, layer: u64, active: u8) -> i32;
     pub fn sturdy_steam_input_show_binding_panel(controller: u64) -> i32;
+    pub fn sturdy_stopwatch_create(out_stopwatch: *mut SturdyStopwatch) -> i32;
+    pub fn sturdy_stopwatch_destroy(stopwatch: SturdyStopwatch) -> i32;
+    /// The elapsed time as the engine writes it in logs ("1s 234ms 56us"); string-output convention.
+    pub fn sturdy_stopwatch_elapsed_human(stopwatch: SturdyStopwatch, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    pub fn sturdy_stopwatch_elapsed_seconds(stopwatch: SturdyStopwatch, out_seconds: *mut f64) -> i32;
+    /// Starts the stopwatch over.
+    pub fn sturdy_stopwatch_restart(stopwatch: SturdyStopwatch) -> i32;
     pub fn sturdy_stream_chain(first: SturdyAsyncObject, second: SturdyAsyncObject, out_stream: *mut SturdyAsyncObject) -> i32;
     /// Items become packed frames of up to `count` items; the `_timeout` form also emits a partial batch once `max_wait_ms` passed since its first item.
     pub fn sturdy_stream_chunks(stream: SturdyAsyncObject, count: u64, out_stream: *mut SturdyAsyncObject) -> i32;
@@ -15451,6 +16198,15 @@ unsafe extern "C" {
     pub fn sturdy_watch_value_receiver_clone(receiver: SturdyAsyncObject, out_receiver: *mut SturdyAsyncObject) -> i32;
     pub fn sturdy_watch_value_send(sender: SturdyAsyncObject, data: *const u8, size: u64) -> i32;
     pub fn sturdy_watch_value_subscribe(sender: SturdyAsyncObject, out_receiver: *mut SturdyAsyncObject) -> i32;
+    /// Reports progress. `stage` names where the loop is; it must stay valid until the next beat (a string literal is right).
+    pub fn sturdy_watchdog_beat(watchdog: SturdyWatchdog, stage: *const c_char) -> i32;
+    pub fn sturdy_watchdog_create(settings: *const SturdyWatchdogSettings, out_watchdog: *mut SturdyWatchdog) -> i32;
+    pub fn sturdy_watchdog_destroy(watchdog: SturdyWatchdog) -> i32;
+    pub fn sturdy_watchdog_settings_init(settings: *mut SturdyWatchdogSettings) -> i32;
+    pub fn sturdy_watchdog_stalled(watchdog: SturdyWatchdog, out_stalled: *mut u8) -> i32;
+    pub fn sturdy_watchdog_stalls(watchdog: SturdyWatchdog, out_stalls: *mut u64) -> i32;
+    /// While suspended (a loading screen, a modal wait) silence is not a stall; resuming counts as a beat.
+    pub fn sturdy_watchdog_suspend(watchdog: SturdyWatchdog, suspended: u8) -> i32;
     /// Drops the connection without a closing handshake.
     pub fn sturdy_websocket_abort(socket: SturdyAsyncObject) -> i32;
     /// Waits for the next upgraded connection. Object "websocket".

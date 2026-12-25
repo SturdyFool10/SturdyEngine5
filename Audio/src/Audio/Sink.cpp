@@ -38,6 +38,7 @@ namespace SFT::Audio {
     }
 
     void SinkPump::run() {
+        ::SFT::Foundation::Memory::track_current_thread_stack("Audio Sink");
         using Clock = std::chrono::steady_clock;
         const u32 frames = config_.block_frames;
         const usize samples = static_cast<usize>(frames) * format_.channels;

@@ -152,7 +152,13 @@ namespace SFT::Core::Vulkan {
         if (label != nullptr) {
             vmaSetAllocationName(allocator_->vk_handle(), allocation, label);
         }
-        return memory_heaps_.insert(MemoryHeapRecord{allocator_->vk_handle(), allocation});
+        VmaAllocationInfo heap_info{};
+        vmaGetAllocationInfo(allocator_->vk_handle(), allocation, &heap_info);
+        // Registered so the heap is counted and, if its owner never frees it, freed with the device.
+        RHI::AllocationTracker::Lease lease = allocator_->tracker().track(
+            RHI::AllocationKind::MemoryHeap, heap_info.size, true, label != nullptr ? std::string(label) : std::string(),
+            [vma = allocator_->vk_handle(), allocation] { vmaFreeMemory(vma, allocation); });
+        return memory_heaps_.insert(MemoryHeapRecord{allocator_->vk_handle(), allocation, std::move(lease)});
     }
 
     rhi::RhiExpected<rhi::TextureHandle> VulkanRhiDeviceBridge::create_placed_texture(rhi::MemoryHeapHandle heap, const rhi::TextureDesc &desc) {

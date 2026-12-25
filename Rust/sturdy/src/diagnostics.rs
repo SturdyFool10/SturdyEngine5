@@ -87,6 +87,18 @@ impl<'a> Diagnostics<'a> {
 
     // -- Extended GPU inventory & capabilities -------------------------------------------------
 
+    /// How the CPU can reach the GPU's memory: Resizable BAR (or the D3D12 GPU upload heap) on a discrete card, unified memory on an integrated
+    /// GPU or Apple silicon. See [`resizable_bar_enabled`](Self::resizable_bar_enabled) for the yes/no answer.
+    pub fn host_visible_memory(&self) -> HostVisibleMemory {
+        ffi::host_visible_memory(self.view())
+    }
+
+    /// Whether Resizable BAR is enabled on a discrete GPU, so the engine writes device-local buffers directly instead of staging them. `false` on an
+    /// integrated GPU (see [`host_visible_memory`](Self::host_visible_memory) for that) and when `STURDY_RHI_REBAR=0` turns the engine's use of it off.
+    pub fn resizable_bar_enabled(&self) -> bool {
+        self.host_visible_memory().kind == HostVisibleMemoryKind::ResizableBar
+    }
+
     /// Capability flags of the engine's currently selected GPU/backend (multithreaded command
     /// recording, async compute, ray tracing, mesh shaders, bindless, timeline semaphores, and
     /// the resolved frames-in-flight count).
@@ -525,4 +537,75 @@ mod raw_handles {
             Ok(unsafe { rwh::DisplayHandle::borrow_raw(raw) })
         }
     }
+}
+
+// -- RAM accounting ---------------------------------------------------------------------------------
+
+pub use sturdy_sys::diagnostics::{HostVisibleMemory, HostVisibleMemoryKind, RamAccount, RamStack, RamUsage};
+
+impl RamUsage {
+    /// RAM held by heaps: mimalloc plus the system allocator.
+    pub fn heap_bytes(&self) -> u64 {
+        self.mimalloc_bytes + self.system_heap_committed_bytes
+    }
+
+    /// RAM backing the registered thread stacks.
+    pub fn stack_bytes(&self) -> u64 {
+        self.stacks.iter().map(|stack| stack.committed_bytes).sum()
+    }
+
+    /// Stack plus heap: the figure the engine accounts for.
+    pub fn tracked_bytes(&self) -> u64 {
+        self.heap_bytes() + self.stack_bytes()
+    }
+
+    /// Resident memory that is neither heap nor a registered stack: code and library images, mapped files, driver memory, and the stacks of
+    /// threads that never registered.
+    pub fn other_bytes(&self) -> u64 {
+        self.resident_bytes.saturating_sub(self.tracked_bytes())
+    }
+
+    /// Threads the OS reports that have no registered stack (their stacks are missing from [`stack_bytes`](Self::stack_bytes)).
+    pub fn unregistered_threads(&self) -> u64 {
+        self.os_thread_count.saturating_sub(self.stacks.len() as u64)
+    }
+}
+
+/// Registers the calling thread's stack so [`ram_usage`] counts it. Every thread the engine starts has done this already; call it first thing in
+/// a thread you spawn yourself. Safe to repeat (it renames); the entry goes away when the thread exits.
+pub fn track_current_thread(name: &str) {
+    ffi::ram_track_current_thread(name);
+}
+
+/// The calling thread's own stack: pages backed by RAM, address space reserved, and how deep it is now.
+pub fn current_stack() -> RamStack {
+    ffi::ram_current_stack()
+}
+
+/// A snapshot of the process's RAM, measured from the OS and the allocators.
+pub fn ram_usage() -> RamUsage {
+    ffi::ram_usage()
+}
+
+/// [`ram_usage`] as readable text, one line per stack and account.
+pub fn ram_report() -> String {
+    ffi::ram_report()
+}
+
+/// A registered RAM account: while it lives, every [`ram_usage`] snapshot lists its bytes under its name. Dropping it removes the account and
+/// waits for a measurement already running, so whatever the closure borrowed is safe to free afterwards.
+#[derive(Debug)]
+pub struct RamAccountHandle(u64);
+
+impl Drop for RamAccountHandle {
+    fn drop(&mut self) {
+        ffi::ram_unregister_account(self.0);
+    }
+}
+
+/// Claims a share of the heap under `name`. `measure` returns the bytes the subsystem owns right now; it runs on whichever thread takes a
+/// snapshot, and must not register or drop accounts.
+pub fn register_ram_account(name: &str, measure: impl Fn() -> u64 + Send + Sync + 'static) -> RamAccountHandle {
+    let measure = Box::new(sturdy_sys::diagnostics::RamMeasure(Box::new(measure)));
+    RamAccountHandle(ffi::ram_register_account(name, measure))
 }

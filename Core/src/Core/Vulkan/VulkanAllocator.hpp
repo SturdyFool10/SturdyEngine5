@@ -24,12 +24,27 @@
 #include <Core/GraphicsBackendError.hpp>
 #include <Core/Vulkan/VulkanBuffer.hpp>
 #include <Core/Vulkan/VulkanImage.hpp>
+#include <RHI/AllocationTracker.hpp>
+
+#include <memory>
+#include <optional>
+#include <string_view>
+#include <vector>
 
 using SFT::Core::RendererExpected;
 
 namespace SFT::Core::Vulkan {
 
 
+    /// What an allocation is for, as its tracker lists it. `label` is optional.
+    struct AllocationTag {
+        RHI::AllocationKind kind = RHI::AllocationKind::Buffer;
+        std::string_view label{};
+    };
+
+    /// The only way device memory is allocated for buffers and images. Every allocation made here is registered with the allocator's
+    /// tracker for as long as its owner lives; the raw creators on `VulkanBuffer` and `VulkanImage` are private to this class, so an
+    /// allocation cannot be made without being tracked. When the allocator is destroyed, anything still registered is freed and reported.
     class VulkanAllocator {
       public:
         struct CreateDesc {
@@ -110,7 +125,8 @@ namespace SFT::Core::Vulkan {
         [[nodiscard]] RendererExpected<VulkanImage> create_image(
             VkDevice device,
             const VkImageCreateInfo &image_info,
-            const VmaAllocationCreateInfo &allocation_info) const noexcept;
+            const VmaAllocationCreateInfo &allocation_info,
+            AllocationTag tag = {RHI::AllocationKind::Texture}) const noexcept;
 
         /// Creates a buffer from the supplied parameters.
         ///
@@ -124,7 +140,15 @@ namespace SFT::Core::Vulkan {
         [[nodiscard]] RendererExpected<VulkanBuffer> create_buffer(
             VkDevice device,
             const VkBufferCreateInfo &buffer_info,
-            const VmaAllocationCreateInfo &allocation_info) const noexcept;
+            const VmaAllocationCreateInfo &allocation_info,
+            AllocationTag tag = {RHI::AllocationKind::Buffer}) const noexcept;
+
+        /// The registry of this allocator's allocations. Memory allocated some other way (a raw `vkAllocateMemory`) must be registered here too.
+        [[nodiscard]] RHI::AllocationTracker &tracker() const noexcept { return *tracker_; }
+
+        /// Everything live, with the allocator's own total (`allocator_bytes`) to compare against what is tracked: a difference in
+        /// `untracked_bytes()` is memory that was allocated without being registered.
+        [[nodiscard]] RHI::MemoryReport report() const;
 
         /// Destroys or releases the `VulkanAllocator` resource represented by the supplied parameters.
         ///
@@ -132,11 +156,23 @@ namespace SFT::Core::Vulkan {
         void destroy() noexcept;
 
       private:
+        [[nodiscard]] RendererExpected<VulkanImage> tracked_image(
+            VkDevice device,
+            const VkImageCreateInfo &image_info,
+            const VmaAllocationCreateInfo &allocation_info,
+            const AllocationTag &tag) const noexcept;
+        [[nodiscard]] std::optional<RHI::AllocationTracker::Lease> lease_for(
+            VmaAllocation allocation,
+            const AllocationTag &tag,
+            RHI::AllocationTracker::Reclaim reclaim) const noexcept;
+
         VmaAllocator allocator_ = VK_NULL_HANDLE;
         /// The allocator was created with `VMA_ALLOCATOR_CREATE_EXT_MEMORY_PRIORITY_BIT` (the device enabled `VK_EXT_memory_priority`): large
         /// render targets get their own allocation at the highest priority, so under memory pressure the OS evicts textures and buffers
         /// before the targets every frame draws into.
         bool memory_priority_ = false;
+        /// Shared so a resource's lease and the allocator agree on one registry whatever moves.
+        std::shared_ptr<RHI::AllocationTracker> tracker_ = std::make_shared<RHI::AllocationTracker>();
     };
 
 } // namespace SFT::Core::Vulkan

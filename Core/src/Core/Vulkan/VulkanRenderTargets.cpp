@@ -59,7 +59,7 @@ namespace SFT::Core::Vulkan {
 /// @note This function does not throw exceptions.
 [[nodiscard]] RendererExpected<VulkanAttachmentImage> VulkanAttachmentImage::create(
             VkDevice device,
-            VmaAllocator allocator,
+            const VulkanAllocator &allocator,
             const VulkanAttachmentImageDesc &desc) noexcept {
             ZoneScopedN("VulkanAttachmentImage::create");
             const VkImageAspectFlags aspects = desc.aspects != 0 ? desc.aspects : default_aspect_for_format(desc.format);
@@ -85,7 +85,7 @@ namespace SFT::Core::Vulkan {
                 .usage = desc.memory_usage,
             };
 
-            auto image_result = VulkanImage::create(device, allocator, image_info, allocation_info);
+            auto image_result = allocator.create_image(device, image_info, allocation_info, AllocationTag{RHI::AllocationKind::RenderTarget});
             if (!image_result.has_value()) [[unlikely]] {
                 return graphics_backend_error(image_result.error().code, image_result.error().message);
             }
@@ -137,7 +137,7 @@ namespace SFT::Core::Vulkan {
 /// @note This function does not throw exceptions.
 [[nodiscard]] RendererExpected<VulkanAttachmentImage> VulkanAttachmentImage::create_color(
             VkDevice device,
-            VmaAllocator allocator,
+            const VulkanAllocator &allocator,
             VkFormat format,
             VkExtent2D extent,
             VkImageUsageFlags extra_usage,
@@ -317,7 +317,7 @@ namespace SFT::Core::Vulkan {
     /// @note This function does not throw exceptions.
     RendererExpected<VulkanAttachmentImage> VulkanAttachmentImage::create_depth(
         VkDevice device,
-        VmaAllocator allocator,
+        const VulkanAllocator &allocator,
         VkFormat format,
         VkExtent2D extent,
         VkImageUsageFlags extra_usage,

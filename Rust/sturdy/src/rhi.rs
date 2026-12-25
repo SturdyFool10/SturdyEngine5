@@ -93,6 +93,126 @@ impl RendererTextureResources {
 }
 pub use sys::{DeviceLimits, ExtensionInfo, MemoryHeapBudget, QueueInfo};
 
+/// What a block of GPU memory is for, as the allocation report breaks it down.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum AllocationKind {
+    Buffer,
+    Texture,
+    /// A texture the renderer draws into every frame.
+    RenderTarget,
+    AccelerationStructure,
+    OpacityMicromap,
+    /// A block of memory placed textures share.
+    MemoryHeap,
+    /// Host-visible memory that only carries data to the GPU.
+    Staging,
+    /// Memory the engine imported from outside its allocator but frees.
+    Imported,
+    /// Memory the application allocated itself and registered with [`Rhi::track_external_allocation`]. The application frees it.
+    External,
+    Other,
+}
+
+impl AllocationKind {
+    /// Every kind, in the order the report's per-kind totals are listed.
+    pub const ALL: [AllocationKind; 10] = [
+        Self::Buffer,
+        Self::Texture,
+        Self::RenderTarget,
+        Self::AccelerationStructure,
+        Self::OpacityMicromap,
+        Self::MemoryHeap,
+        Self::Staging,
+        Self::Imported,
+        Self::External,
+        Self::Other,
+    ];
+
+    fn from_ordinal(ordinal: u8) -> Self {
+        Self::ALL.get(usize::from(ordinal)).copied().unwrap_or(Self::Other)
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Buffer => "buffer",
+            Self::Texture => "texture",
+            Self::RenderTarget => "render target",
+            Self::AccelerationStructure => "acceleration structure",
+            Self::OpacityMicromap => "opacity micromap",
+            Self::MemoryHeap => "memory heap",
+            Self::Staging => "staging",
+            Self::Imported => "imported",
+            Self::External => "external",
+            Self::Other => "other",
+        }
+    }
+}
+
+/// A registration made with [`Rhi::track_external_allocation`]. Pass it to [`Rhi::release_external_allocation`] after freeing the memory.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ExternalAllocation(std::num::NonZeroU64);
+
+/// One live GPU allocation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TrackedAllocation {
+    pub id: u64,
+    pub kind: AllocationKind,
+    pub size_bytes: u64,
+    /// In memory the GPU reads directly (VRAM on a discrete GPU) rather than host memory.
+    pub device_local: bool,
+    /// Empty when the creator gave none.
+    pub label: String,
+}
+
+/// Counters for one kind of allocation since the device was created.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct AllocationTotals {
+    pub live_count: u64,
+    pub live_bytes: u64,
+    pub peak_bytes: u64,
+    pub allocated_count: u64,
+    pub freed_count: u64,
+}
+
+/// Every live GPU allocation of the device, and what the allocator itself says it holds.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct GpuMemoryReport {
+    pub live: Vec<TrackedAllocation>,
+    by_kind: Vec<AllocationTotals>,
+    pub live_bytes: u64,
+    pub live_count: u64,
+    pub peak_bytes: u64,
+    /// What the allocator reports it holds, from its own accounting (not the tracker's).
+    pub allocator_bytes: u64,
+    /// Whether `allocator_bytes` was measured, so [`GpuMemoryReport::untracked_bytes`] means something.
+    pub allocator_measured: bool,
+    /// Allocations the device freed itself at shutdown because their owners had not.
+    pub swept_count: u64,
+    tracked_allocator_bytes: u64,
+}
+
+impl GpuMemoryReport {
+    /// The counters for one kind.
+    pub fn totals(&self, kind: AllocationKind) -> AllocationTotals {
+        AllocationKind::ALL
+            .iter()
+            .position(|candidate| *candidate == kind)
+            .and_then(|index| self.by_kind.get(index))
+            .copied()
+            .unwrap_or_default()
+    }
+
+    /// Bytes the allocator holds that no tracked allocation accounts for: memory allocated without being registered. Zero means
+    /// nothing is hidden.
+    pub fn untracked_bytes(&self) -> i64 {
+        if self.allocator_measured {
+            self.allocator_bytes as i64 - self.tracked_allocator_bytes as i64
+        } else {
+            0
+        }
+    }
+}
+
 /// What the device reports about its memory: every heap with the budget this process may use and what it uses now.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MemoryBudget {
@@ -468,6 +588,57 @@ impl<'a> Rhi<'a> {
     /// Every queue family the device exposes.
     pub fn queue_infos(&self) -> Vec<QueueInfo> {
         sys::rhi_queue_infos(self.device_ref())
+    }
+
+    /// Registers GPU memory the application allocated itself (through the device's native handles, or another API) so it shows in
+    /// [`Rhi::memory_report`] beside the engine's own. Nothing limits what an application may allocate: this only makes it visible. The
+    /// engine never frees it. Free the memory, then pass the result to [`Rhi::release_external_allocation`]; one still registered when the
+    /// device shuts down is reported as a leak. `None` when the backend does not track allocations.
+    pub fn track_external_allocation(&mut self, size_bytes: u64, device_local: bool, label: &str) -> Option<ExternalAllocation> {
+        let id = sys::rhi_track_external(self.device_mut(), size_bytes, device_local, label);
+        std::num::NonZeroU64::new(id).map(ExternalAllocation)
+    }
+
+    /// Ends the registration of memory the application has freed. False if it was already released.
+    pub fn release_external_allocation(&mut self, allocation: ExternalAllocation) -> bool {
+        sys::rhi_release_external(self.device_mut(), allocation.0.get())
+    }
+
+    /// Every live GPU allocation with the allocator's own total to compare against, or `None` when the backend does not track
+    /// its allocations (only Vulkan does so far). Lists every allocation, so ask for it when you need it, not every frame.
+    pub fn memory_report(&self) -> Option<GpuMemoryReport> {
+        let info = sys::rhi_memory_report(self.device_ref());
+        info.supported.then(|| GpuMemoryReport {
+            live: info
+                .live
+                .into_iter()
+                .map(|allocation| TrackedAllocation {
+                    id: allocation.id,
+                    kind: AllocationKind::from_ordinal(allocation.kind),
+                    size_bytes: allocation.size_bytes,
+                    device_local: allocation.device_local,
+                    label: allocation.label,
+                })
+                .collect(),
+            by_kind: info
+                .by_kind
+                .into_iter()
+                .map(|totals| AllocationTotals {
+                    live_count: totals.live_count,
+                    live_bytes: totals.live_bytes,
+                    peak_bytes: totals.peak_bytes,
+                    allocated_count: totals.allocated_count,
+                    freed_count: totals.freed_count,
+                })
+                .collect(),
+            live_bytes: info.live_bytes,
+            live_count: info.live_count,
+            peak_bytes: info.peak_bytes,
+            allocator_bytes: info.allocator_bytes,
+            allocator_measured: info.allocator_measured,
+            swept_count: info.swept_count,
+            tracked_allocator_bytes: info.tracked_allocator_bytes,
+        })
     }
 
     /// The device's memory heaps with their budget and this process's usage, or `None` when the backend does not

@@ -146,6 +146,13 @@ namespace SFT::Core::WebGpu {
         // Push-constant emulation state (see WebGpuDevicePushConstants.cpp).
         destroy_push_constant_state();
 
+        // Every resource above is gone, so whatever is still registered was never released by its owner.
+        const std::vector<RHI::TrackedAllocation> leaked = allocation_tracker_.sweep();
+        for (const RHI::TrackedAllocation &allocation : leaked) {
+            Foundation::log_error("WebGPU: {} #{} of {} bytes was still registered when the device was destroyed{}{}", RHI::allocation_kind_name(allocation.kind),
+                                  allocation.id, allocation.size_bytes, allocation.label.empty() ? "" : ": ", allocation.label);
+        }
+
         if (queue_ != nullptr) {
             wgpuQueueRelease(queue_);
         }

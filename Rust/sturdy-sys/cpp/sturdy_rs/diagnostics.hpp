@@ -47,6 +47,8 @@ namespace sturdy_rs::diagnostics {
     // -- Extended GPU inventory & capabilities ----------------------------------------------------
 
     bool gpu_capabilities(const EngineView &engine, GpuCapabilities &out) noexcept;
+    struct HostVisibleMemory;
+    HostVisibleMemory host_visible_memory(const EngineView &engine) noexcept;
     std::uint32_t gpu_inventory_count(const EngineView &engine) noexcept;
     bool gpu_inventory_get(const EngineView &engine, std::uint32_t index, PhysicalGpuInfo &out);
 
@@ -97,6 +99,17 @@ namespace sturdy_rs::diagnostics {
       private:
         SFT::Async::TaskHandle<void> handle_;
     };
+
+    struct RamStack;
+    struct RamUsage;
+    struct RamMeasure;
+
+    void ram_track_current_thread(rust::Str name) noexcept;
+    RamStack ram_current_stack();
+    RamUsage ram_usage();
+    rust::String ram_report();
+    std::uint64_t ram_register_account(rust::Str name, rust::Box<RamMeasure> measure);
+    void ram_unregister_account(std::uint64_t id) noexcept;
 
     std::uint32_t scheduler_worker_count() noexcept;
     bool scheduler_is_running() noexcept;

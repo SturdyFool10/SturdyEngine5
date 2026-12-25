@@ -190,6 +190,67 @@ pub mod ffi {
         module: String,
     }
 
+    /// One thread's stack: the pages backed by RAM, the address space reserved, and (for the calling thread only) the current depth.
+    #[derive(Debug, Clone, Default, PartialEq, Eq)]
+    struct RamStack {
+        name: String,
+        thread_id: u64,
+        reserved_bytes: u64,
+        committed_bytes: u64,
+        depth_bytes: u64,
+        depth_valid: bool,
+        measured: bool,
+    }
+
+    /// A named share of the heap, reported by whoever registered it.
+    #[derive(Debug, Clone, Default, PartialEq, Eq)]
+    struct RamAccount {
+        name: String,
+        bytes: u64,
+    }
+
+    /// A snapshot of the process's RAM: heaps, registered stacks and the OS resident set.
+    #[derive(Debug, Clone, Default, PartialEq, Eq)]
+    struct RamUsage {
+        mimalloc_bytes: u64,
+        system_heap_in_use_bytes: u64,
+        system_heap_committed_bytes: u64,
+        system_heap_measured: bool,
+        resident_bytes: u64,
+        os_thread_count: u64,
+        stacks: Vec<RamStack>,
+        accounts: Vec<RamAccount>,
+    }
+
+    /// How the CPU can reach the GPU's memory.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+    enum HostVisibleMemoryKind {
+        /// Fast memory is behind the bus and the CPU cannot map it; uploads are staged.
+        #[default]
+        None,
+        /// A small CPU-mappable window (about 256 MiB) without Resizable BAR; not used.
+        SmallAperture,
+        /// Resizable BAR (Vulkan) or the GPU upload heap (D3D12): the CPU writes the GPU's memory directly.
+        ResizableBar,
+        /// One memory for CPU and GPU (an integrated GPU, Apple silicon).
+        Unified,
+    }
+
+    /// Whether Resizable BAR (or unified memory) is in use on the engine's GPU.
+    #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+    struct HostVisibleMemory {
+        kind: HostVisibleMemoryKind,
+        /// Size of the CPU-mappable fast memory; zero when the backend cannot say.
+        bytes: u64,
+        /// The engine uses it (device-local buffers are written directly, per-frame GPU-read data lives in fast memory).
+        usable: bool,
+    }
+
+    extern "Rust" {
+        type RamMeasure;
+        fn ram_measure_call(measure: &RamMeasure) -> u64;
+    }
+
     extern "Rust" {
         type LogSink;
         type LogRecordSink;
@@ -235,6 +296,8 @@ pub mod ffi {
         // -- Extended GPU inventory & capabilities ---------------------------------------------
 
         fn gpu_capabilities(engine: &EngineView, out: &mut GpuCapabilities) -> bool;
+        /// Whether Resizable BAR (or unified memory) is in use on the active GPU. `None` before a device exists.
+        fn host_visible_memory(engine: &EngineView) -> HostVisibleMemory;
         fn gpu_inventory_count(engine: &EngineView) -> u32;
         fn gpu_inventory_get(engine: &EngineView, index: u32, out: &mut PhysicalGpuInfo) -> bool;
 
@@ -317,6 +380,21 @@ pub mod ffi {
         fn task_handle_is_done(handle: &TaskHandle) -> bool;
         /// Blocks the calling thread until the task completes.
         fn task_handle_wait(handle: &TaskHandle);
+
+        // -- RAM accounting -------------------------------------------------------------------------
+
+        /// Registers the calling thread's stack under `name` so [`ram_usage`] includes it; the entry goes away when the thread exits.
+        fn ram_track_current_thread(name: &str);
+        /// The calling thread's own stack, including its current depth.
+        fn ram_current_stack() -> RamStack;
+        /// Heaps, registered stacks, the OS resident set and named accounts, taken now.
+        fn ram_usage() -> RamUsage;
+        /// The same snapshot as readable text.
+        fn ram_report() -> String;
+        /// Claims a share of the heap named `name`; every snapshot calls `measure`. Returns an id for [`ram_unregister_account`].
+        fn ram_register_account(name: &str, measure: Box<RamMeasure>) -> u64;
+        /// Removes an account; waits for a measurement in flight. An unknown id is a no-op.
+        fn ram_unregister_account(id: u64);
     }
 }
 
@@ -361,6 +439,14 @@ pub(crate) fn guard<R>(what: &str, f: impl FnOnce() -> R) -> R {
             std::process::abort();
         }
     }
+}
+
+/// Holds the closure an account measures itself with. Runs on whichever thread takes a snapshot, so it must be `Send + Sync`; a panic inside
+/// it aborts the process rather than unwinding into C++.
+pub struct RamMeasure(pub Box<dyn Fn() -> u64 + Send + Sync>);
+
+fn ram_measure_call(measure: &RamMeasure) -> u64 {
+    guard("ram account", || (measure.0)())
 }
 
 /// See [`LogSink`].

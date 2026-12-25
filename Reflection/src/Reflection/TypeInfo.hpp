@@ -60,6 +60,11 @@ namespace SFT::Reflection {
     /// once, inside a function template instantiated for the exact `(Derived, Base)` pair, gets a
     /// correct adjustment for free — including virtual bases, multiple levels of inheritance, and
     /// whatever else the ABI actually does, none of which this package needs to know about.
+    struct Footprint;
+
+    /// Measures one object of the type: its size and the heap it owns. Set by `make_type_info`; see `footprint_of` in Footprint.hpp.
+    using TypeFootprintFn = Footprint (*)(const void *object);
+
     using BaseCastFn = const void *(*)(const void *derived) noexcept;
 
     /// One additional (non-primary) reflected base — see `TypeInfo::secondary_bases`. Unlike the
@@ -117,6 +122,8 @@ namespace SFT::Reflection {
         std::vector<ConstructorInfo> constructors;
         /// Arbitrary tooling/mod-facing metadata for the type itself. See `find_attribute`.
         std::vector<Attribute> attributes;
+        /// How much RAM an object of this type occupies, or null for a type registered by hand.
+        TypeFootprintFn footprint = nullptr;
 
         /// Finds the requested field by key, searching both `fields` and `static_fields`.
         /// Declared-only (does not walk `base_type`); see `TypeRegistry::find_field` for the

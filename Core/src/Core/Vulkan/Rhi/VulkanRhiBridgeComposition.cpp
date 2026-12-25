@@ -275,7 +275,13 @@ namespace SFT::Core::Vulkan {
                 return std::unexpected(view.error());
             }
 
-            resources.images.push_back(CompositionSwapchainImage{.image = std::move(*image), .memory = memory});
+            // Memory the engine did not get from its allocator, so it is registered here: counted, and freed with the device if never released.
+            RHI::AllocationTracker::Lease lease;
+            if (resources.tracker != nullptr) {
+                lease = resources.tracker->track(RHI::AllocationKind::Imported, requirements.size, true, "imported composition image",
+                                                 [device, memory] { vkFreeMemory(device, memory, nullptr); });
+            }
+            resources.images.push_back(CompositionSwapchainImage{.image = std::move(*image), .memory = memory, .lease = std::move(lease)});
             resources.views.push_back(std::move(*view));
         }
 
@@ -308,7 +314,8 @@ namespace SFT::Core::Vulkan {
         u32 width,
         u32 height,
         u32 image_count,
-        GraphicsPlatform::CompositionAlphaMode alpha_mode) {
+        GraphicsPlatform::CompositionAlphaMode alpha_mode,
+        RHI::AllocationTracker &tracker) {
         const std::optional<GraphicsPlatform::CompositionFormat> composition_format =
             vk_format_to_composition_format(vk_format);
         if (!composition_format.has_value()) {
@@ -344,6 +351,7 @@ namespace SFT::Core::Vulkan {
         }
 
         CompositionSwapchainResources resources{};
+        resources.tracker = &tracker;
         resources.presenter = std::move(presenter_result.value);
 
 
@@ -379,7 +387,8 @@ namespace SFT::Core::Vulkan {
         VkFormat vk_format,
         VkImageUsageFlags usage,
         u32 width,
-        u32 height) {
+        u32 height,
+        RHI::AllocationTracker &tracker) {
         if (!previous.presenter) {
             return graphics_backend_error(GraphicsBackendErrorCode::OperationFailed,
                                           "resize_composition_swapchain_resources: `previous` has no presenter "
@@ -402,6 +411,7 @@ namespace SFT::Core::Vulkan {
         }
 
         CompositionSwapchainResources resources{};
+        resources.tracker = &tracker;
 
 
         resources.presenter = std::move(previous.presenter);
@@ -436,7 +446,11 @@ namespace SFT::Core::Vulkan {
         for (CompositionSwapchainImage &image : resources.images) {
             image.image.destroy();
             if (image.memory != VK_NULL_HANDLE) {
-                vkFreeMemory(device, image.memory, nullptr);
+                // Already freed by the tracker when the device shut down.
+                if (!image.lease.swept()) {
+                    vkFreeMemory(device, image.memory, nullptr);
+                }
+                image.lease.release();
                 image.memory = VK_NULL_HANDLE;
             }
         }
@@ -462,7 +476,8 @@ namespace SFT::Core::Vulkan {
         u32          ,
         u32           ,
         u32                ,
-        GraphicsPlatform::CompositionAlphaMode               ) {
+        GraphicsPlatform::CompositionAlphaMode               ,
+        RHI::AllocationTracker &) {
         return graphics_backend_error(GraphicsBackendErrorCode::Unsupported,
                                       "Composition present is implemented only on Windows.");
     }
@@ -473,7 +488,7 @@ namespace SFT::Core::Vulkan {
     ///
     /// @return Always the `Unsupported` error alternative.
     RendererExpected<CompositionSwapchainResources> resize_composition_swapchain_resources(
-        VkDevice, VkPhysicalDevice, CompositionSwapchainResources &&, VkFormat, VkImageUsageFlags, u32, u32) {
+        VkDevice, VkPhysicalDevice, CompositionSwapchainResources &&, VkFormat, VkImageUsageFlags, u32, u32, RHI::AllocationTracker &) {
         return graphics_backend_error(GraphicsBackendErrorCode::Unsupported,
                                       "Composition present is implemented only on Windows.");
     }

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <Core/WebGPU/RHI/WebGpuConvert.hpp>
 
 namespace SFT::Core::WebGpu {
@@ -630,6 +631,31 @@ namespace SFT::Core::WebGpu {
                 // Block-compressed and undefined formats have no per-texel size.
                 return 0;
         }
+    }
+
+
+    u64 estimate_texture_bytes(const RHI::TextureDesc &desc) noexcept {
+        const u64 element_bytes = format_element_bytes(desc.format);
+        if (element_bytes == 0) {
+            return 0;
+        }
+        const u64 block = std::max<u32>(format_block_extent(desc.format), 1u);
+        const bool volume = desc.dimension == RHI::TextureDimension::Dim3D;
+        u64 total = 0;
+        u64 width = std::max<u32>(desc.extent.width, 1u);
+        u64 height = std::max<u32>(desc.extent.height, 1u);
+        u64 depth_or_layers = std::max<u32>(desc.extent.depth_or_layers, 1u);
+        for (u32 level = 0; level < std::max<u32>(desc.mip_levels, 1u); ++level) {
+            const u64 elements = ((width + block - 1) / block) * ((height + block - 1) / block);
+            total += elements * element_bytes * depth_or_layers;
+            width = std::max<u64>(width / 2, 1);
+            height = std::max<u64>(height / 2, 1);
+            // A volume shrinks in depth with each level; array layers do not.
+            if (volume) {
+                depth_or_layers = std::max<u64>(depth_or_layers / 2, 1);
+            }
+        }
+        return total * std::max<u64>(static_cast<u64>(desc.samples), 1);
     }
 
 } // namespace SFT::Core::WebGpu

@@ -13,7 +13,7 @@ import glob
 import os
 import sys
 
-ABI_VERSION = (0, 60)
+ABI_VERSION = (0, 62)
 """The ABI version this binding was generated from; `load()` refuses a library that cannot satisfy it."""
 
 
@@ -305,6 +305,11 @@ class SturdyControllerBrand(enum.IntEnum):
     STURDY_CONTROLLER_BRAND_GAMESIR = 15
     STURDY_CONTROLLER_BRAND_HYPERKIN = 16
     STURDY_CONTROLLER_BRAND_OTHER = 17
+
+class SturdyCpuCoreType(enum.IntEnum):
+    STURDY_CPU_CORE_UNKNOWN = 0
+    STURDY_CPU_CORE_EFFICIENCY = 1
+    STURDY_CPU_CORE_PERFORMANCE = 2
 
 class SturdyCullMode(enum.IntEnum):
     STURDY_CULL_MODE_NONE = 0
@@ -738,6 +743,12 @@ class SturdyHdrTransferFunction(enum.IntEnum):
     STURDY_HDR_TRANSFER_FUNCTION_PQ_ST2084 = 2
     STURDY_HDR_TRANSFER_FUNCTION_HLG = 3
     STURDY_HDR_TRANSFER_FUNCTION_LINEAR_EXTENDED = 4
+
+class SturdyHostVisibleMemoryKind(enum.IntEnum):
+    STURDY_HOST_VISIBLE_MEMORY_NONE = 0
+    STURDY_HOST_VISIBLE_MEMORY_SMALL_APERTURE = 1
+    STURDY_HOST_VISIBLE_MEMORY_RESIZABLE_BAR = 2
+    STURDY_HOST_VISIBLE_MEMORY_UNIFIED = 3
 
 class SturdyHttpResponseKind(enum.IntEnum):
     STURDY_HTTP_RESPONSE_TEXT = 0
@@ -1263,6 +1274,12 @@ class SturdyReduction(enum.IntEnum):
     STURDY_REDUCE_MIN = 2
     STURDY_REDUCE_MAX = 3
 
+class SturdyReflectionAttributeKind(enum.IntEnum):
+    STURDY_REFLECTION_ATTRIBUTE_BOOL = 0
+    STURDY_REFLECTION_ATTRIBUTE_INT = 1
+    STURDY_REFLECTION_ATTRIBUTE_FLOAT = 2
+    STURDY_REFLECTION_ATTRIBUTE_STRING = 3
+
 class SturdyRenderFeature(enum.IntEnum):
     """Render-graph stages that can be toggled per frame."""
     STURDY_RENDER_FEATURE_SCENE = 0
@@ -1416,6 +1433,14 @@ class SturdyShape(enum.IntEnum):
     STURDY_SHAPE_CONE = 6
     STURDY_SHAPE_TORUS = 7
     STURDY_SHAPE_TETRAHEDRON = 8
+
+class SturdySimdLevel(enum.IntEnum):
+    STURDY_SIMD_SCALAR = 0
+    STURDY_SIMD_AVX = 1
+    STURDY_SIMD_AVX2 = 2
+    STURDY_SIMD_AVX512 = 3
+    STURDY_SIMD_NEON = 4
+    STURDY_SIMD_RVV = 5
 
 class SturdyStdioMode(enum.IntEnum):
     STURDY_STDIO_PIPE = 0
@@ -2035,6 +2060,8 @@ class SturdyBufferDesc(ctypes.Structure):
     """Describes a buffer to create."""
 class SturdyBufferTextureCopy(ctypes.Structure):
     """Describes one buffer < ->texture copy region."""
+class SturdyBufferWrite(ctypes.Structure):
+    """One range of a batched buffer write."""
 class SturdyByteRange(ctypes.Structure):
     pass
 class SturdyBytesSink(ctypes.Structure):
@@ -2079,6 +2106,10 @@ class SturdyCookie(ctypes.Structure):
     """One cookie (RFC 6265)."""
 class SturdyCopyOptions(ctypes.Structure):
     pass
+class SturdyCpuCore(ctypes.Structure):
+    """One logical core."""
+class SturdyCpuFeatures(ctypes.Structure):
+    """The instruction-set features of the CPU the process runs on (the flags a SIMD dispatcher would test). An x86 flag is false on ARM and the reverse."""
 class SturdyCursorFrame(ctypes.Structure):
     """One frame of an animated cursor: tightly packed RGBA8 (`width * height * 4` bytes, the size given to the call)."""
 class SturdyD3D12Handles(ctypes.Structure):
@@ -2131,6 +2162,10 @@ class SturdyEngine(ctypes.Structure):
     """Borrowed reference to the live engine, valid only inside the callback that received it."""
 class SturdyEntity(ctypes.Structure):
     """Identifies an entity."""
+class SturdyFeatureProperties(ctypes.Structure):
+    """The numeric properties behind the features (ray tracing limits are also in `sturdy_rhi_ray_tracing_properties`). A property of a feature the device does not have is zero."""
+class SturdyFeatureStatus(ctypes.Structure):
+    """What device creation did with one feature: asked for, got, or missing."""
 class SturdyFeatureSupport(ctypes.Structure):
     """Whether a feature is available, with the reason when it is not (or only partly). `note` is a static string owned by the engine: it stays valid for the life of the process; it is empty when the feature is fully supported."""
 class SturdyFence(ctypes.Structure):
@@ -2141,6 +2176,8 @@ class SturdyFileDialogOptions(ctypes.Structure):
     pass
 class SturdyFileFilter(ctypes.Structure):
     pass
+class SturdyFormatCapabilities(ctypes.Structure):
+    """What a device can do with a texture format."""
 class SturdyFoveationConfig(ctypes.Structure):
     """A foveation profile. Fill with `sturdy_foveation_config_init` first."""
 class SturdyFoveationRing(ctypes.Structure):
@@ -2211,6 +2248,8 @@ class SturdyHdrPresentationMode(ctypes.Structure):
     """One transfer-function/gamut combination a display can present in."""
 class SturdyHitTestRegions(ctypes.Structure):
     """Rectangles of a custom title bar; see `sturdy_window_set_hit_test_regions`."""
+class SturdyHostVisibleDeviceMemory(ctypes.Structure):
+    pass
 class SturdyHttpClientOptions(ctypes.Structure):
     pass
 class SturdyHttpRequest(ctypes.Structure):
@@ -2265,6 +2304,12 @@ class SturdyMat4(ctypes.Structure):
     pass
 class SturdyMemoryHeap(ctypes.Structure):
     """A block of device memory that placed textures share (aliasing). See `sturdy_rhi_create_memory_heap`."""
+class SturdyMemoryHeapBudget(ctypes.Structure):
+    """One memory heap of the device as the operating system sees this process's use of it."""
+class SturdyMemoryKindTotals(ctypes.Structure):
+    pass
+class SturdyMemoryReportSummary(ctypes.Structure):
+    """The device's tracked GPU allocations, summed. `STURDY_ERROR_NOT_AVAILABLE` on a backend that does not track."""
 class SturdyMessageBoxOptions(ctypes.Structure):
     pass
 class SturdyMotionBlurSettings(ctypes.Structure):
@@ -2419,6 +2464,14 @@ class SturdyRagdollJoint(ctypes.Structure):
     pass
 class SturdyRagdollOptions(ctypes.Structure):
     pass
+class SturdyRamAccount(ctypes.Structure):
+    """A registered RAM account (see `sturdy_ram_register_account`)."""
+class SturdyRamSnapshot(ctypes.Structure):
+    """One snapshot of the process's RAM, taken by `sturdy_ram_snapshot` and read through the calls below until `sturdy_ram_snapshot_release`."""
+class SturdyRamStack(ctypes.Structure):
+    """One thread's stack."""
+class SturdyRamSummary(ctypes.Structure):
+    """The totals of a snapshot. Every figure is in bytes."""
 class SturdyRasterizationState(ctypes.Structure):
     """Rasterizer fixed-function state."""
 class SturdyRawKey(ctypes.Structure):
@@ -2435,8 +2488,16 @@ class SturdyRayTracingShaderGroupDesc(ctypes.Structure):
     """One shader group within a ray tracing pipeline. `type` selects which entries are meaningful: `general` for a raygen/miss/callable group, `closest_hit`/`any_hit`/`intersection` for a hit group (a triangles hit group leaves `intersection` zeroed)."""
 class SturdyRect2D(ctypes.Structure):
     """Rectangle in pixel space, top-left origin — used for both scissor rects and render-pass render areas."""
+class SturdyReflectionAttribute(ctypes.Structure):
+    """An attribute's value. Only the member named by `kind` is meaningful; a string value travels beside this struct as text."""
+class SturdyReflectionEnumInfo(ctypes.Structure):
+    """What a reflected enum is made of."""
+class SturdyReflectionEnumerator(ctypes.Structure):
+    pass
 class SturdyReflectionFieldInfo(ctypes.Structure):
     """What the engine knows about a reflected field."""
+class SturdyReflectionFootprint(ctypes.Structure):
+    """How much RAM one object of a reflected type occupies."""
 class SturdyReflectionId(ctypes.Structure):
     """Identifies a reflected type, field, method, event, or enum. Derived from its canonical name and stable for the process lifetime (or until unregistered) — the same shape as `SturdyResourceId`, since both wrap the engine's underlying 128-bit name hash identically."""
 class SturdyReflectionMethodInfo(ctypes.Structure):
@@ -2543,6 +2604,8 @@ class SturdySteamController(ctypes.Structure):
     pass
 class SturdyStencilFaceState(ctypes.Structure):
     """Stencil behavior for one face (front or back)."""
+class SturdyStopwatch(ctypes.Structure):
+    """A monotonic stopwatch started when it is created."""
 class SturdySurface(ctypes.Structure):
     """Identifies the render surface (window) a frame is being produced for."""
 class SturdySystem(ctypes.Structure):
@@ -2593,6 +2656,8 @@ class SturdyTraceFrame(ctypes.Structure):
     pass
 class SturdyTraceRaysDesc(ctypes.Structure):
     pass
+class SturdyTrackedAllocation(ctypes.Structure):
+    """One live GPU allocation."""
 class SturdyTray(ctypes.Structure):
     """A notification-area / menu-bar icon. Owned: lives until `sturdy_tray_destroy`."""
 class SturdyTrayEntry(ctypes.Structure):
@@ -2679,6 +2744,10 @@ class SturdyVulkanHandles(ctypes.Structure):
     """The engine's raw Vulkan objects."""
 class SturdyWatchOptions(ctypes.Structure):
     pass
+class SturdyWatchdog(ctypes.Structure):
+    """A watchdog: a thread that notices when the code that should be calling `sturdy_watchdog_beat` stops doing so."""
+class SturdyWatchdogSettings(ctypes.Structure):
+    pass
 class SturdyWebGpuHandles(ctypes.Structure):
     """The engine's raw WebGPU objects."""
 class SturdyWebSocketClientOptions(ctypes.Structure):
@@ -2745,6 +2814,8 @@ SturdyParReduceI64Fn = ctypes.CFUNCTYPE(ctypes.c_int64, ctypes.c_void_p, ctypes.
 SturdyParScopeFn = ctypes.CFUNCTYPE(None, ctypes.c_void_p, SturdyAsyncObject)
 SturdyPhysicsRayQuery = ctypes.CFUNCTYPE(ctypes.c_uint8, ctypes.c_void_p, SturdyVec3, SturdyVec3, ctypes.c_float, ctypes.POINTER(SturdyPhysicsSurfaceHit))
 SturdyPluginEntryFn = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.POINTER(SturdyPluginHost), ctypes.c_int32, ctypes.c_void_p)
+SturdyRamMeasureCallback = ctypes.CFUNCTYPE(ctypes.c_uint64, ctypes.c_void_p)
+SturdyReflectionConstructorFn = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p), ctypes.c_void_p)
 SturdyReflectionCopyConstructFn = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)
 SturdyReflectionDefaultConstructFn = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p)
 SturdyReflectionDestroyFn = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p)
@@ -2771,6 +2842,8 @@ SturdyUiTreeBuilder = ctypes.CFUNCTYPE(None, SturdyEngine, ctypes.POINTER(Sturdy
 SturdyUiTreeDirtyCheck = ctypes.CFUNCTYPE(ctypes.c_uint8, ctypes.c_void_p)
 SturdyUpdateHook = ctypes.CFUNCTYPE(None, SturdyEngine, ctypes.c_double, ctypes.c_void_p)
 SturdyViewCallback = ctypes.CFUNCTYPE(ctypes.c_uint8, SturdyEngine, ctypes.POINTER(SturdyFrameInput), SturdyFrame, ctypes.c_void_p)
+SturdyWatchdogRecoverCallback = ctypes.CFUNCTYPE(None, ctypes.c_double, ctypes.c_void_p)
+SturdyWatchdogStallCallback = ctypes.CFUNCTYPE(None, ctypes.c_char_p, ctypes.c_double, ctypes.c_uint64, ctypes.c_void_p)
 SturdyWebSocketFn = ctypes.CFUNCTYPE(None, ctypes.c_void_p, SturdyAsyncObject, ctypes.POINTER(SturdyHttpRequest))
 
 # The callback slots inside structs get a type named after the slot (`SturdyGameLogic_on_shutdown_fn`), so you can wrap a Python
@@ -3370,6 +3443,12 @@ SturdyBufferTextureCopy._fields_ = [
     ('extent_height', ctypes.c_uint32),
     ('extent_depth_or_layers', ctypes.c_uint32),
 ]
+SturdyBufferWrite._fields_ = [
+    ('buffer', SturdyBuffer),
+    ('offset', ctypes.c_uint64),
+    ('data', ctypes.c_void_p),
+    ('data_size', ctypes.c_uint64),
+]
 SturdyByteRange._fields_ = [
     ('start', ctypes.c_uint64),
     ('end', ctypes.c_uint64),
@@ -3526,6 +3605,50 @@ SturdyCopyOptions._fields_ = [
     ('chunk_bytes', ctypes.c_uint64),
     ('limit', ctypes.c_uint64),
     ('shutdown_writer', ctypes.c_uint8),
+]
+SturdyCpuCore._fields_ = [
+    ('l1d_bytes', ctypes.c_uint64),
+    ('l1i_bytes', ctypes.c_uint64),
+    ('l2_bytes', ctypes.c_uint64),
+    ('l3_bytes', ctypes.c_uint64),
+    ('x2apic_id', ctypes.c_uint32),
+    ('logical_cpu', ctypes.c_uint32),
+    ('processor_group', ctypes.c_uint32),
+    ('physical_core', ctypes.c_uint32),
+    ('type', ctypes.c_int32),
+    ('extension_count', ctypes.c_uint32),
+    ('os_supports_avx', ctypes.c_uint8),
+    ('os_supports_avx512', ctypes.c_uint8),
+    ('per_thread_isa_detected', ctypes.c_uint8),
+]
+SturdyCpuFeatures._fields_ = [
+    ('sse', ctypes.c_uint8),
+    ('sse2', ctypes.c_uint8),
+    ('sse3', ctypes.c_uint8),
+    ('ssse3', ctypes.c_uint8),
+    ('sse4_1', ctypes.c_uint8),
+    ('sse4_2', ctypes.c_uint8),
+    ('popcnt', ctypes.c_uint8),
+    ('avx', ctypes.c_uint8),
+    ('avx2', ctypes.c_uint8),
+    ('fma3', ctypes.c_uint8),
+    ('f16c', ctypes.c_uint8),
+    ('bmi1', ctypes.c_uint8),
+    ('bmi2', ctypes.c_uint8),
+    ('avx512f', ctypes.c_uint8),
+    ('avx512bw', ctypes.c_uint8),
+    ('avx512cd', ctypes.c_uint8),
+    ('avx512dq', ctypes.c_uint8),
+    ('avx512vl', ctypes.c_uint8),
+    ('hybrid', ctypes.c_uint8),
+    ('os_supports_avx', ctypes.c_uint8),
+    ('os_supports_avx512', ctypes.c_uint8),
+    ('neon', ctypes.c_uint8),
+    ('sve', ctypes.c_uint8),
+    ('rvv', ctypes.c_uint8),
+    ('best_simd_level', ctypes.c_int32),
+    ('vendor', (ctypes.c_char * 16)),
+    ('brand', (ctypes.c_char * 64)),
 ]
 SturdyCursorFrame._fields_ = [
     ('rgba', ctypes.POINTER(ctypes.c_uint8)),
@@ -3738,6 +3861,37 @@ SturdyEntity._fields_ = [
     ('index', ctypes.c_uint32),
     ('generation', ctypes.c_uint32),
 ]
+SturdyFeatureProperties._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('mesh_max_task_work_group_invocations', ctypes.c_uint32),
+    ('mesh_max_mesh_work_group_invocations', ctypes.c_uint32),
+    ('mesh_max_output_vertices', ctypes.c_uint32),
+    ('mesh_max_output_primitives', ctypes.c_uint32),
+    ('mesh_max_multiview_view_count', ctypes.c_uint32),
+    ('mesh_max_payload_size', ctypes.c_uint32),
+    ('shading_rate_min_tile_width', ctypes.c_uint32),
+    ('shading_rate_min_tile_height', ctypes.c_uint32),
+    ('shading_rate_max_tile_width', ctypes.c_uint32),
+    ('shading_rate_max_tile_height', ctypes.c_uint32),
+    ('subgroup_min_size', ctypes.c_uint32),
+    ('subgroup_max_size', ctypes.c_uint32),
+    ('subgroup_supported_stage_mask', ctypes.c_uint32),
+    ('subgroup_supported_operation_mask', ctypes.c_uint32),
+    ('descriptor_max_update_after_bind', ctypes.c_uint32),
+    ('descriptor_max_variable_count', ctypes.c_uint32),
+    ('sparse_standard_2d_block_shape', ctypes.c_uint8),
+    ('sparse_standard_3d_block_shape', ctypes.c_uint8),
+    ('sparse_aligned_mip_size', ctypes.c_uint8),
+    ('sparse_non_resident_strict', ctypes.c_uint8),
+]
+SturdyFeatureStatus._fields_ = [
+    ('supported', ctypes.c_uint8),
+    ('requested_required', ctypes.c_uint8),
+    ('requested_optional', ctypes.c_uint8),
+    ('enabled', ctypes.c_uint8),
+    ('missing_required', ctypes.c_uint8),
+    ('unavailable_optional', ctypes.c_uint8),
+]
 SturdyFeatureSupport._fields_ = [
     ('supported', ctypes.c_uint8),
     ('note', ctypes.c_char_p),
@@ -3765,6 +3919,14 @@ SturdyFileDialogOptions._fields_ = [
 SturdyFileFilter._fields_ = [
     ('name', ctypes.c_char_p),
     ('pattern', ctypes.c_char_p),
+]
+SturdyFormatCapabilities._fields_ = [
+    ('sampled', ctypes.c_uint8),
+    ('filterable', ctypes.c_uint8),
+    ('color_attachment', ctypes.c_uint8),
+    ('blendable', ctypes.c_uint8),
+    ('storage', ctypes.c_uint8),
+    ('sample_counts', ctypes.c_uint32),
 ]
 SturdyFoveationRing._fields_ = [
     ('radius_deg', ctypes.c_float),
@@ -4101,6 +4263,11 @@ SturdyHitTestRegions._fields_ = [
     ('drag_count', ctypes.c_uint32),
     ('no_drag', ctypes.POINTER(SturdyWindowRect)),
     ('no_drag_count', ctypes.c_uint32),
+]
+SturdyHostVisibleDeviceMemory._fields_ = [
+    ('kind', ctypes.c_int32),
+    ('bytes', ctypes.c_uint64),
+    ('usable', ctypes.c_uint8),
 ]
 SturdyTlsClientOptions._fields_ = [
     ('server_name', ctypes.c_char_p),
@@ -4451,6 +4618,30 @@ SturdyMat4._fields_ = [
 ]
 SturdyMemoryHeap._fields_ = [
     ('id', ctypes.c_uint64),
+]
+SturdyMemoryHeapBudget._fields_ = [
+    ('size_bytes', ctypes.c_uint64),
+    ('budget_bytes', ctypes.c_uint64),
+    ('usage_bytes', ctypes.c_uint64),
+    ('device_local', ctypes.c_uint8),
+]
+SturdyMemoryKindTotals._fields_ = [
+    ('live_count', ctypes.c_uint64),
+    ('live_bytes', ctypes.c_uint64),
+    ('peak_bytes', ctypes.c_uint64),
+    ('allocated_count', ctypes.c_uint64),
+    ('freed_count', ctypes.c_uint64),
+]
+SturdyMemoryReportSummary._fields_ = [
+    ('live_bytes', ctypes.c_uint64),
+    ('live_count', ctypes.c_uint64),
+    ('peak_bytes', ctypes.c_uint64),
+    ('allocator_bytes', ctypes.c_uint64),
+    ('tracked_allocator_bytes', ctypes.c_uint64),
+    ('swept_count', ctypes.c_uint64),
+    ('untracked_bytes', ctypes.c_int64),
+    ('allocator_measured', ctypes.c_uint8),
+    ('kind_count', ctypes.c_uint32),
 ]
 SturdyMessageBoxOptions._fields_ = [
     ('struct_size', ctypes.c_uint32),
@@ -5083,6 +5274,37 @@ SturdyRagdollOptions._fields_ = [
     ('limb_radius_ratio', ctypes.c_float),
     ('torso_radius_ratio', ctypes.c_float),
 ]
+SturdyRamAccount._fields_ = [
+    ('id', ctypes.c_uint64),
+]
+SturdyRamSnapshot._fields_ = [
+    ('id', ctypes.c_uint64),
+]
+SturdyRamStack._fields_ = [
+    ('thread_id', ctypes.c_uint64),
+    ('reserved_bytes', ctypes.c_uint64),
+    ('committed_bytes', ctypes.c_uint64),
+    ('depth_bytes', ctypes.c_uint64),
+    ('depth_valid', ctypes.c_uint8),
+    ('measured', ctypes.c_uint8),
+]
+SturdyRamSummary._fields_ = [
+    ('mimalloc_bytes', ctypes.c_uint64),
+    ('system_heap_in_use_bytes', ctypes.c_uint64),
+    ('system_heap_committed_bytes', ctypes.c_uint64),
+    ('heap_bytes', ctypes.c_uint64),
+    ('stack_committed_bytes', ctypes.c_uint64),
+    ('stack_reserved_bytes', ctypes.c_uint64),
+    ('tracked_bytes', ctypes.c_uint64),
+    ('resident_bytes', ctypes.c_uint64),
+    ('other_bytes', ctypes.c_uint64),
+    ('accounted_bytes', ctypes.c_uint64),
+    ('unaccounted_heap_bytes', ctypes.c_uint64),
+    ('os_thread_count', ctypes.c_uint64),
+    ('stack_count', ctypes.c_uint32),
+    ('account_count', ctypes.c_uint32),
+    ('system_heap_measured', ctypes.c_uint8),
+]
 SturdyRasterizationState._fields_ = [
     ('polygon_mode', ctypes.c_int32),
     ('cull_mode', ctypes.c_int32),
@@ -5141,9 +5363,25 @@ SturdyRect2D._fields_ = [
     ('width', ctypes.c_uint32),
     ('height', ctypes.c_uint32),
 ]
+SturdyReflectionAttribute._fields_ = [
+    ('kind', ctypes.c_int32),
+    ('bool_value', ctypes.c_uint8),
+    ('int_value', ctypes.c_int64),
+    ('float_value', ctypes.c_double),
+]
 SturdyReflectionId._fields_ = [
     ('high', ctypes.c_uint64),
     ('low', ctypes.c_uint64),
+]
+SturdyReflectionEnumInfo._fields_ = [
+    ('size', ctypes.c_uint32),
+    ('align', ctypes.c_uint32),
+    ('enumerator_count', ctypes.c_uint32),
+    ('underlying_type', SturdyReflectionId),
+]
+SturdyReflectionEnumerator._fields_ = [
+    ('name', ctypes.c_char_p),
+    ('value', ctypes.c_int64),
 ]
 SturdyReflectionFieldInfo._fields_ = [
     ('struct_size', ctypes.c_uint32),
@@ -5155,6 +5393,11 @@ SturdyReflectionFieldInfo._fields_ = [
     ('is_read_only', ctypes.c_uint8),
     ('is_container', ctypes.c_uint8),
     ('reserved', ctypes.c_uint8),
+]
+SturdyReflectionFootprint._fields_ = [
+    ('inline_bytes', ctypes.c_uint64),
+    ('heap_bytes', ctypes.c_uint64),
+    ('opaque_values', ctypes.c_uint64),
 ]
 SturdyReflectionMethodInfo._fields_ = [
     ('struct_size', ctypes.c_uint32),
@@ -5564,6 +5807,9 @@ SturdySteamController._fields_ = [
     ('input_type', ctypes.c_uint32),
     ('gamepad_index', ctypes.c_int32),
 ]
+SturdyStopwatch._fields_ = [
+    ('id', ctypes.c_uint64),
+]
 SturdySystem._fields_ = [
     ('token', ctypes.c_uint64),
 ]
@@ -5745,6 +5991,12 @@ SturdyTraceRaysDesc._fields_ = [
     ('width', ctypes.c_uint32),
     ('height', ctypes.c_uint32),
     ('depth', ctypes.c_uint32),
+]
+SturdyTrackedAllocation._fields_ = [
+    ('id', ctypes.c_uint64),
+    ('size_bytes', ctypes.c_uint64),
+    ('kind', ctypes.c_uint32),
+    ('device_local', ctypes.c_uint8),
 ]
 SturdyTray._fields_ = [
     ('token', ctypes.c_uint64),
@@ -6206,6 +6458,21 @@ SturdyWatchOptions._fields_ = [
     ('poll_interval_ms', ctypes.c_int64),
     ('max_pending_events', ctypes.c_uint64),
 ]
+SturdyWatchdog._fields_ = [
+    ('id', ctypes.c_uint64),
+]
+SturdyWatchdogSettings._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('stall_seconds', ctypes.c_double),
+    ('poll_seconds', ctypes.c_double),
+    ('abort_after_seconds', ctypes.c_double),
+    ('name', ctypes.c_char_p),
+    ('log', ctypes.c_uint8),
+    ('on_stall', SturdyWatchdogStallCallback),
+    ('on_recover', SturdyWatchdogRecoverCallback),
+    ('on_abort', SturdyWatchdogStallCallback),
+    ('user_data', ctypes.c_void_p),
+]
 SturdyWebGpuHandles._fields_ = [
     ('struct_size', ctypes.c_uint32),
     ('reserved', ctypes.c_uint32),
@@ -6602,6 +6869,9 @@ _FUNCTIONS = {
     'sturdy_buffered_write': (ctypes.c_int32, (SturdyAsyncObject, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64, ctypes.POINTER(SturdyAsyncOp))),
     'sturdy_buffered_writer_create': (ctypes.c_int32, (SturdyAsyncObject, ctypes.c_int32, ctypes.c_uint64, ctypes.POINTER(SturdyAsyncObject))),
     'sturdy_bytes_sink_set': (ctypes.c_int32, (ctypes.POINTER(SturdyBytesSink), ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64)),
+    'sturdy_cache_root': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_cache_set_root': (ctypes.c_int32, (ctypes.c_char_p,)),
+    'sturdy_cache_subdirectory': (ctypes.c_int32, (ctypes.c_char_p, ctypes.c_char_p, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_camera_emulation_settings_init': (ctypes.c_int32, (ctypes.POINTER(SturdyCameraEmulationSettings),)),
     'sturdy_cancel_source_cancel': (ctypes.c_int32, (SturdyAsyncObject, ctypes.POINTER(ctypes.c_uint8))),
     'sturdy_cancel_source_create': (ctypes.c_int32, (ctypes.POINTER(SturdyAsyncObject),)),
@@ -6624,6 +6894,15 @@ _FUNCTIONS = {
     'sturdy_cookie_jar_create': (ctypes.c_int32, (ctypes.POINTER(SturdyAsyncObject),)),
     'sturdy_cookie_jar_header_for': (ctypes.c_int32, (SturdyAsyncObject, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint8, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_cookie_jar_store_from_response': (ctypes.c_int32, (SturdyAsyncObject, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint8, ctypes.POINTER(SturdyKeyValue), ctypes.c_uint32)),
+    'sturdy_cpu_core': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(SturdyCpuCore))),
+    'sturdy_cpu_core_count': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_uint32),)),
+    'sturdy_cpu_core_has_extension': (ctypes.c_int32, (ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_cpu_current_core': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_int32), ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_cpu_extension_count': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_uint32),)),
+    'sturdy_cpu_extension_name': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_cpu_features': (ctypes.c_int32, (ctypes.POINTER(SturdyCpuFeatures),)),
+    'sturdy_cpu_is_hybrid': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_uint8),)),
+    'sturdy_cpu_physical_core_count': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_uint32),)),
     'sturdy_debug_draw_arrow': (ctypes.c_int32, (SturdyEngine, SturdyVec3, SturdyVec3, SturdyVec4, ctypes.c_float, ctypes.c_float)),
     'sturdy_debug_draw_axes': (ctypes.c_int32, (SturdyEngine, SturdyMat4, ctypes.c_float, ctypes.c_float)),
     'sturdy_debug_draw_box': (ctypes.c_int32, (SturdyEngine, SturdyVec3, SturdyVec3, SturdyVec4, ctypes.c_float)),
@@ -7321,44 +7600,88 @@ _FUNCTIONS = {
     'sturdy_ragdoll_options_init': (ctypes.c_int32, (ctypes.POINTER(SturdyRagdollOptions),)),
     'sturdy_ragdoll_target_body_rotations': (ctypes.c_int32, (SturdyEngine, SturdyRagdoll, SturdyEntity, ctypes.POINTER(SturdyQuat), ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_ragdoll_total_mass': (ctypes.c_int32, (SturdyRagdoll, ctypes.POINTER(ctypes.c_float))),
+    'sturdy_ram_current_stack': (ctypes.c_int32, (ctypes.POINTER(SturdyRamStack), ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_ram_register_account': (ctypes.c_int32, (ctypes.c_char_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(SturdyRamAccount))),
+    'sturdy_ram_report': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_ram_snapshot': (ctypes.c_int32, (ctypes.POINTER(SturdyRamSnapshot),)),
+    'sturdy_ram_snapshot_account': (ctypes.c_int32, (SturdyRamSnapshot, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint64), ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_ram_snapshot_release': (ctypes.c_int32, (SturdyRamSnapshot,)),
+    'sturdy_ram_snapshot_stack': (ctypes.c_int32, (SturdyRamSnapshot, ctypes.c_uint32, ctypes.POINTER(SturdyRamStack), ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_ram_snapshot_summary': (ctypes.c_int32, (SturdyRamSnapshot, ctypes.POINTER(SturdyRamSummary))),
+    'sturdy_ram_track_current_thread': (ctypes.c_int32, (ctypes.c_char_p,)),
+    'sturdy_ram_unregister_account': (ctypes.c_int32, (SturdyRamAccount,)),
     'sturdy_rate_limiter_create': (ctypes.c_int32, (ctypes.c_double, ctypes.c_double, ctypes.c_uint64, ctypes.POINTER(SturdyAsyncObject))),
     'sturdy_rate_limiter_retry_after_ms': (ctypes.c_int32, (SturdyAsyncObject, ctypes.c_char_p, ctypes.c_double, ctypes.POINTER(ctypes.c_int64))),
     'sturdy_rate_limiter_tracked_keys': (ctypes.c_int32, (SturdyAsyncObject, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_rate_limiter_try_acquire': (ctypes.c_int32, (SturdyAsyncObject, ctypes.c_char_p, ctypes.c_double, ctypes.POINTER(ctypes.c_uint8))),
     'sturdy_reflection_add_after_hook': (ctypes.c_int32, (SturdyReflectionId, SturdyReflectionId, ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(SturdyReflectionSubscription))),
     'sturdy_reflection_add_before_hook': (ctypes.c_int32, (SturdyReflectionId, SturdyReflectionId, ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(SturdyReflectionSubscription))),
+    'sturdy_reflection_add_type_attribute': (ctypes.c_int32, (SturdyReflectionId, ctypes.c_char_p, SturdyReflectionAttribute, ctypes.c_char_p)),
+    'sturdy_reflection_clear_field_overlay': (ctypes.c_int32, (SturdyReflectionId, SturdyReflectionId)),
     'sturdy_reflection_clear_override': (ctypes.c_int32, (SturdyReflectionId, SturdyReflectionId)),
+    'sturdy_reflection_clear_type_overlay': (ctypes.c_int32, (SturdyReflectionId,)),
+    'sturdy_reflection_construct': (ctypes.c_int32, (SturdyReflectionId, ctypes.c_void_p, ctypes.POINTER(SturdyReflectionId), ctypes.c_uint32, ctypes.POINTER(ctypes.c_void_p))),
+    'sturdy_reflection_constructor_count': (ctypes.c_int32, (SturdyReflectionId, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_reflection_constructor_params': (ctypes.c_int32, (SturdyReflectionId, ctypes.c_uint32, ctypes.POINTER(SturdyReflectionId), ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_reflection_container_get_element': (ctypes.c_int32, (SturdyReflectionId, ctypes.c_void_p, SturdyReflectionId, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_uint32)),
     'sturdy_reflection_container_resize': (ctypes.c_int32, (SturdyReflectionId, ctypes.c_void_p, SturdyReflectionId, ctypes.c_uint32)),
     'sturdy_reflection_container_set_element': (ctypes.c_int32, (SturdyReflectionId, ctypes.c_void_p, SturdyReflectionId, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_uint32)),
     'sturdy_reflection_container_size': (ctypes.c_int32, (SturdyReflectionId, ctypes.c_void_p, SturdyReflectionId, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_reflection_deserialize': (ctypes.c_int32, (SturdyReflectionId, ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_reflection_effective_field_name': (ctypes.c_int32, (SturdyReflectionId, SturdyReflectionId, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_reflection_effective_type_name': (ctypes.c_int32, (SturdyReflectionId, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_reflection_enum_enumerator': (ctypes.c_int32, (SturdyReflectionId, ctypes.c_uint32, ctypes.POINTER(ctypes.c_int64), ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_reflection_enum_info': (ctypes.c_int32, (SturdyReflectionId, ctypes.POINTER(SturdyReflectionEnumInfo))),
+    'sturdy_reflection_enum_name': (ctypes.c_int32, (SturdyReflectionId, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_reflection_enum_name_of': (ctypes.c_int32, (SturdyReflectionId, ctypes.c_int64, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_reflection_enum_value_of': (ctypes.c_int32, (SturdyReflectionId, ctypes.c_char_p, ctypes.POINTER(ctypes.c_int64))),
     'sturdy_reflection_field_info': (ctypes.c_int32, (SturdyReflectionId, SturdyReflectionId, ctypes.POINTER(SturdyReflectionFieldInfo))),
+    'sturdy_reflection_find_enum': (ctypes.c_int32, (ctypes.c_char_p, ctypes.POINTER(SturdyReflectionId))),
     'sturdy_reflection_find_event': (ctypes.c_int32, (SturdyReflectionId, ctypes.c_char_p, ctypes.POINTER(SturdyReflectionId))),
     'sturdy_reflection_find_field': (ctypes.c_int32, (SturdyReflectionId, ctypes.c_char_p, ctypes.POINTER(SturdyReflectionId))),
     'sturdy_reflection_find_method': (ctypes.c_int32, (SturdyReflectionId, ctypes.c_char_p, ctypes.POINTER(SturdyReflectionId))),
     'sturdy_reflection_find_type': (ctypes.c_int32, (ctypes.c_char_p, ctypes.POINTER(SturdyReflectionId))),
+    'sturdy_reflection_find_types_with_attribute': (ctypes.c_int32, (ctypes.c_char_p, ctypes.POINTER(SturdyReflectionId), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_reflection_fire_event': (ctypes.c_int32, (SturdyReflectionId, ctypes.c_void_p, SturdyReflectionId, ctypes.POINTER(ctypes.c_void_p), ctypes.c_uint32)),
+    'sturdy_reflection_footprint': (ctypes.c_int32, (SturdyReflectionId, ctypes.c_void_p, ctypes.POINTER(SturdyReflectionFootprint))),
+    'sturdy_reflection_from_json': (ctypes.c_int32, (SturdyReflectionId, ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint64)),
     'sturdy_reflection_get_field': (ctypes.c_int32, (SturdyReflectionId, ctypes.c_void_p, SturdyReflectionId, ctypes.c_void_p, ctypes.c_uint32)),
     'sturdy_reflection_get_static_field': (ctypes.c_int32, (SturdyReflectionId, SturdyReflectionId, ctypes.c_void_p, ctypes.c_uint32)),
     'sturdy_reflection_invoke_method': (ctypes.c_int32, (SturdyReflectionId, ctypes.c_void_p, SturdyReflectionId, ctypes.POINTER(ctypes.c_void_p), ctypes.c_uint32, ctypes.c_void_p, ctypes.c_uint32)),
     'sturdy_reflection_invoke_static_method': (ctypes.c_int32, (SturdyReflectionId, SturdyReflectionId, ctypes.POINTER(ctypes.c_void_p), ctypes.c_uint32, ctypes.c_void_p, ctypes.c_uint32)),
+    'sturdy_reflection_is_assignable_from': (ctypes.c_int32, (SturdyReflectionId, SturdyReflectionId, ctypes.POINTER(ctypes.c_uint8))),
     'sturdy_reflection_method_info': (ctypes.c_int32, (SturdyReflectionId, SturdyReflectionId, ctypes.POINTER(SturdyReflectionMethodInfo))),
+    'sturdy_reflection_register_enum': (ctypes.c_int32, (ctypes.c_char_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(SturdyReflectionEnumerator), ctypes.c_uint32, ctypes.POINTER(SturdyReflectionId))),
     'sturdy_reflection_register_override': (ctypes.c_int32, (SturdyReflectionId, SturdyReflectionId, ctypes.c_void_p, ctypes.c_void_p)),
     'sturdy_reflection_remove_after_hook': (ctypes.c_int32, (SturdyReflectionId, SturdyReflectionId, SturdyReflectionSubscription)),
     'sturdy_reflection_remove_before_hook': (ctypes.c_int32, (SturdyReflectionId, SturdyReflectionId, SturdyReflectionSubscription)),
+    'sturdy_reflection_serialize': (ctypes.c_int32, (SturdyReflectionId, ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_reflection_set_field': (ctypes.c_int32, (SturdyReflectionId, ctypes.c_void_p, SturdyReflectionId, ctypes.c_void_p, ctypes.c_uint32)),
+    'sturdy_reflection_set_field_name_override': (ctypes.c_int32, (SturdyReflectionId, SturdyReflectionId, ctypes.c_char_p)),
     'sturdy_reflection_set_static_field': (ctypes.c_int32, (SturdyReflectionId, SturdyReflectionId, ctypes.c_void_p, ctypes.c_uint32)),
+    'sturdy_reflection_set_type_name_override': (ctypes.c_int32, (SturdyReflectionId, ctypes.c_char_p)),
     'sturdy_reflection_settings_init': (ctypes.c_int32, (ctypes.POINTER(SturdyReflectionSettings),)),
     'sturdy_reflection_subscribe_event': (ctypes.c_int32, (SturdyReflectionId, SturdyReflectionId, ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(SturdyReflectionSubscription))),
+    'sturdy_reflection_to_json': (ctypes.c_int32, (SturdyReflectionId, ctypes.c_void_p, ctypes.c_uint8, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_reflection_type_attribute': (ctypes.c_int32, (SturdyReflectionId, ctypes.c_uint32, ctypes.POINTER(SturdyReflectionAttribute), ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64), ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_reflection_type_attribute_count': (ctypes.c_int32, (SturdyReflectionId, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_reflection_type_builder_add_attribute': (ctypes.c_int32, (SturdyReflectionTypeBuilder, ctypes.c_char_p, SturdyReflectionAttribute, ctypes.c_char_p)),
+    'sturdy_reflection_type_builder_add_constructor': (ctypes.c_int32, (SturdyReflectionTypeBuilder, ctypes.POINTER(SturdyReflectionId), ctypes.c_uint32, ctypes.c_void_p)),
     'sturdy_reflection_type_builder_add_event': (ctypes.c_int32, (SturdyReflectionTypeBuilder, ctypes.c_char_p, ctypes.POINTER(SturdyReflectionId), ctypes.c_uint32)),
     'sturdy_reflection_type_builder_add_field': (ctypes.c_int32, (SturdyReflectionTypeBuilder, ctypes.c_char_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32, SturdyReflectionId, ctypes.c_uint8, ctypes.c_void_p, ctypes.c_void_p)),
     'sturdy_reflection_type_builder_add_method': (ctypes.c_int32, (SturdyReflectionTypeBuilder, ctypes.c_char_p, SturdyReflectionId, ctypes.POINTER(SturdyReflectionId), ctypes.c_uint32, ctypes.c_void_p)),
+    'sturdy_reflection_type_builder_add_static_field': (ctypes.c_int32, (SturdyReflectionTypeBuilder, ctypes.c_char_p, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32, SturdyReflectionId, ctypes.c_uint8, ctypes.c_void_p, ctypes.c_void_p)),
+    'sturdy_reflection_type_builder_add_static_method': (ctypes.c_int32, (SturdyReflectionTypeBuilder, ctypes.c_char_p, SturdyReflectionId, ctypes.POINTER(SturdyReflectionId), ctypes.c_uint32, ctypes.c_void_p)),
     'sturdy_reflection_type_builder_create': (ctypes.c_int32, (ctypes.c_char_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(SturdyReflectionTypeBuilder))),
     'sturdy_reflection_type_builder_discard': (ctypes.c_int32, (SturdyReflectionTypeBuilder,)),
     'sturdy_reflection_type_builder_finish': (ctypes.c_int32, (SturdyReflectionTypeBuilder, ctypes.POINTER(SturdyReflectionId))),
+    'sturdy_reflection_type_builder_set_base': (ctypes.c_int32, (SturdyReflectionTypeBuilder, SturdyReflectionId)),
     'sturdy_reflection_type_builder_set_constructors': (ctypes.c_int32, (SturdyReflectionTypeBuilder, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)),
+    'sturdy_reflection_type_builder_set_schema_version': (ctypes.c_int32, (SturdyReflectionTypeBuilder, ctypes.c_uint32)),
+    'sturdy_reflection_type_count': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_uint64),)),
     'sturdy_reflection_type_name': (ctypes.c_int32, (SturdyReflectionId, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_reflection_type_size': (ctypes.c_int32, (SturdyReflectionId, ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_reflection_unregister_enum': (ctypes.c_int32, (SturdyReflectionId,)),
     'sturdy_reflection_unregister_type': (ctypes.c_int32, (SturdyReflectionId,)),
     'sturdy_reflection_unsubscribe_event': (ctypes.c_int32, (SturdyReflectionId, SturdyReflectionId, SturdyReflectionSubscription)),
     'sturdy_relay_connect': (ctypes.c_int32, (ctypes.c_char_p, ctypes.c_uint16, ctypes.c_char_p, ctypes.c_uint8, ctypes.POINTER(SturdyTlsClientOptions), ctypes.c_int64, ctypes.POINTER(SturdyAsyncOp))),
@@ -7510,14 +7833,25 @@ _FUNCTIONS = {
     'sturdy_rhi_destroy_texture': (ctypes.c_int32, (SturdyEngine, SturdyTexture)),
     'sturdy_rhi_destroy_texture_view': (ctypes.c_int32, (SturdyEngine, SturdyTextureView)),
     'sturdy_rhi_device_limits': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyDeviceLimits))),
+    'sturdy_rhi_device_lost_report': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_rhi_extension_count': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_rhi_extension_name': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64), ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_rhi_feature_count': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_uint32),)),
     'sturdy_rhi_feature_enabled': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint8))),
     'sturdy_rhi_feature_index': (ctypes.c_int32, (ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_rhi_feature_name': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_rhi_feature_properties': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyFeatureProperties))),
+    'sturdy_rhi_feature_status': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.POINTER(SturdyFeatureStatus))),
+    'sturdy_rhi_format_capabilities': (ctypes.c_int32, (SturdyEngine, ctypes.c_int32, ctypes.POINTER(SturdyFormatCapabilities))),
     'sturdy_rhi_get_query_set_results': (ctypes.c_int32, (SturdyEngine, SturdyQuerySet, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_uint64, ctypes.c_uint64, ctypes.c_uint32)),
+    'sturdy_rhi_host_visible_device_memory': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyHostVisibleDeviceMemory))),
     'sturdy_rhi_map_buffer': (ctypes.c_int32, (SturdyEngine, SturdyBuffer, ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_rhi_memory_allocation_label': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint64, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_rhi_memory_heap_budget': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.POINTER(SturdyMemoryHeapBudget))),
+    'sturdy_rhi_memory_heap_count': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_rhi_memory_report_allocations': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyTrackedAllocation), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_rhi_memory_report_kind': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.POINTER(SturdyMemoryKindTotals), ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_rhi_memory_report_summary': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyMemoryReportSummary))),
     'sturdy_rhi_opacity_micromap_build_sizes': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyOpacityMicromapDesc), ctypes.POINTER(SturdyOpacityMicromapBuildSizes))),
     'sturdy_rhi_opacity_micromap_desc_init': (ctypes.c_int32, (ctypes.POINTER(SturdyOpacityMicromapDesc),)),
     'sturdy_rhi_pack_instance_custom_index_and_mask': (ctypes.c_uint32, (ctypes.c_uint32, ctypes.c_uint8)),
@@ -7587,6 +7921,7 @@ _FUNCTIONS = {
     'sturdy_rhi_wait_idle': (ctypes.c_int32, (SturdyEngine,)),
     'sturdy_rhi_wait_semaphore': (ctypes.c_int32, (SturdyEngine, SturdySemaphore, ctypes.c_uint64, ctypes.c_uint64)),
     'sturdy_rhi_write_buffer': (ctypes.c_int32, (SturdyEngine, SturdyBuffer, ctypes.c_uint64, ctypes.c_void_p, ctypes.c_uint64)),
+    'sturdy_rhi_write_buffers': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyBufferWrite), ctypes.c_uint64)),
     'sturdy_rhi_write_ray_tracing_shader_group_handles': (ctypes.c_int32, (SturdyEngine, SturdyRayTracingPipeline, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_uint64)),
     'sturdy_ring_capacity': (ctypes.c_int32, (SturdyAsyncObject, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_ring_create': (ctypes.c_int32, (ctypes.c_uint64, ctypes.c_uint64, ctypes.POINTER(SturdyAsyncObject))),
@@ -7688,6 +8023,11 @@ _FUNCTIONS = {
     'sturdy_steam_input_read_digital': (ctypes.c_int32, (ctypes.c_uint64, ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint8), ctypes.POINTER(ctypes.c_uint8))),
     'sturdy_steam_input_set_action_set_layer': (ctypes.c_int32, (ctypes.c_uint64, ctypes.c_uint64, ctypes.c_uint8)),
     'sturdy_steam_input_show_binding_panel': (ctypes.c_int32, (ctypes.c_uint64,)),
+    'sturdy_stopwatch_create': (ctypes.c_int32, (ctypes.POINTER(SturdyStopwatch),)),
+    'sturdy_stopwatch_destroy': (ctypes.c_int32, (SturdyStopwatch,)),
+    'sturdy_stopwatch_elapsed_human': (ctypes.c_int32, (SturdyStopwatch, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_stopwatch_elapsed_seconds': (ctypes.c_int32, (SturdyStopwatch, ctypes.POINTER(ctypes.c_double))),
+    'sturdy_stopwatch_restart': (ctypes.c_int32, (SturdyStopwatch,)),
     'sturdy_stream_chain': (ctypes.c_int32, (SturdyAsyncObject, SturdyAsyncObject, ctypes.POINTER(SturdyAsyncObject))),
     'sturdy_stream_chunks': (ctypes.c_int32, (SturdyAsyncObject, ctypes.c_uint64, ctypes.POINTER(SturdyAsyncObject))),
     'sturdy_stream_chunks_timeout': (ctypes.c_int32, (SturdyAsyncObject, ctypes.c_uint64, ctypes.c_int64, ctypes.POINTER(SturdyAsyncObject))),
@@ -7888,6 +8228,13 @@ _FUNCTIONS = {
     'sturdy_watch_value_receiver_clone': (ctypes.c_int32, (SturdyAsyncObject, ctypes.POINTER(SturdyAsyncObject))),
     'sturdy_watch_value_send': (ctypes.c_int32, (SturdyAsyncObject, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64)),
     'sturdy_watch_value_subscribe': (ctypes.c_int32, (SturdyAsyncObject, ctypes.POINTER(SturdyAsyncObject))),
+    'sturdy_watchdog_beat': (ctypes.c_int32, (SturdyWatchdog, ctypes.c_char_p)),
+    'sturdy_watchdog_create': (ctypes.c_int32, (ctypes.POINTER(SturdyWatchdogSettings), ctypes.POINTER(SturdyWatchdog))),
+    'sturdy_watchdog_destroy': (ctypes.c_int32, (SturdyWatchdog,)),
+    'sturdy_watchdog_settings_init': (ctypes.c_int32, (ctypes.POINTER(SturdyWatchdogSettings),)),
+    'sturdy_watchdog_stalled': (ctypes.c_int32, (SturdyWatchdog, ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_watchdog_stalls': (ctypes.c_int32, (SturdyWatchdog, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_watchdog_suspend': (ctypes.c_int32, (SturdyWatchdog, ctypes.c_uint8)),
     'sturdy_websocket_abort': (ctypes.c_int32, (SturdyAsyncObject,)),
     'sturdy_websocket_accept': (ctypes.c_int32, (SturdyAsyncObject, ctypes.POINTER(SturdyAsyncOp))),
     'sturdy_websocket_close': (ctypes.c_int32, (SturdyAsyncObject, ctypes.c_uint16, ctypes.c_char_p, ctypes.POINTER(SturdyAsyncOp))),
@@ -8153,6 +8500,9 @@ _DOCS = {
     'sturdy_buffered_reader_create': 'Adds read-ahead to a reader (lines, delimiters, exact counts). One operation at a time per object. Object "buffered_reader".',
     'sturdy_buffered_shutdown': 'Flushes, then shuts the underlying writer down.',
     'sturdy_buffered_writer_create': 'Batches small writes. Object "buffered_writer". `capacity` 0: 16 KiB.',
+    'sturdy_cache_root': 'The root set by `sturdy_cache_set_root`; `STURDY_ERROR_NOT_AVAILABLE` when none is set (each cache then uses its own default).',
+    'sturdy_cache_set_root': 'Where the engine keeps its caches (compiled shaders, pipelines, reflection, baked textures). Setting it moves every cache under `root`.',
+    'sturdy_cache_subdirectory': 'The directory a named cache lives in: ` <root >/ <name >` when a root is set, else `legacy_default` (may be null for an empty path).',
     'sturdy_camera_emulation_settings_init': 'Fills `settings` with `struct_size` and engine defaults (disabled — the body-camera look is opt-in).',
     'sturdy_cancel_source_cancel': 'Cancels. `out_first` (may be null) says whether this call was the first.',
     'sturdy_cancel_source_create': 'A cancellation source and the tokens it hands out: cancel once, and everything armed on a token reacts. Objects "cancel_source" / "cancel_token".',
@@ -8165,6 +8515,10 @@ _DOCS = {
     'sturdy_cookie_jar_all': "Every stored cookie as a finished op's fields `name:N`, `value:N`, `domain:N`, `path:N`, `domain_wide:N`, `secure:N`, `http_only:N`, `expires:N` (N = 0, 1, ...).",
     'sturdy_cookie_jar_create': 'A thread-safe cookie store: a client fills it from `Set-Cookie` and sends matching cookies. A Domain attribute must cover the request host and have at least two labels; IP hosts keep host-only cookies; the jar is capped (50 per domain, 3000 total). Object "cookie_jar".',
     'sturdy_cookie_jar_header_for': '"a=1; b=2" for the cookies that apply to a request (string-output convention; empty if none).',
+    'sturdy_cpu_core_has_extension': 'Whether a logical core has an extension.',
+    'sturdy_cpu_current_core': 'The core the calling thread is on right now (it may move); `type` and `x2apic_id` are what the CPU reports.',
+    'sturdy_cpu_extension_count': 'The names of every ISA extension the engine knows (x86, Arm and RISC-V), by index below `sturdy_cpu_extension_count`.',
+    'sturdy_cpu_is_hybrid': 'Whether the cores differ in type or in the extensions they support.',
     'sturdy_debug_draw_arrow': "`head_size` 0 picks a size from the arrow's length.",
     'sturdy_debug_draw_axes': 'Red / green / blue axes of `transform`.',
     'sturdy_debug_draw_line_count': 'How many segments are alive now.',
@@ -8636,42 +8990,80 @@ _DOCS = {
     'sturdy_ragdoll_body_for_joint': 'The body driving skeleton joint `joint`; `STURDY_ERROR_NOT_AVAILABLE` when none does.',
     'sturdy_ragdoll_build': 'Builds a definition for the humanoid skeleton of an animated entity (a skeleton animator or an animation-graph player). Fails with `STURDY_ERROR_NOT_AVAILABLE` when the entity has no skeleton or the rig has no usable humanoid mapping (hips, both legs and both arms).',
     'sturdy_ragdoll_target_body_rotations': "Model-space orientation each body should have to match the entity's current animation pose, one per body: the targets a drive or a kinematic follow tracks. Writes up to `capacity` and reports the body count in `out_count`.",
+    'sturdy_ram_current_stack': "The calling thread's own stack, including its current depth, whether or not it is registered. `name` receives its registered name (string-output convention; null buffer to query the length), and may be null.",
+    'sturdy_ram_register_account': 'Claims a share of the heap: every snapshot calls `measure(user_data)` and lists the result under `name`. `measure` runs on whichever thread takes the snapshot and must not register or unregister accounts. `sturdy_ram_unregister_account` waits for a measurement in flight, so `user_data` is safe to free after it returns.',
+    'sturdy_ram_report': 'A multi-line text report of a fresh snapshot, one line per stack and account (string-output convention).',
+    'sturdy_ram_snapshot': "Takes a snapshot of the process's RAM. Release it with `sturdy_ram_snapshot_release`.",
+    'sturdy_ram_snapshot_account': 'The account at `index` (below `account_count`): its name and the bytes it reported.',
+    'sturdy_ram_snapshot_stack': "The stack at `index` (below `stack_count`) and its thread's name.",
+    'sturdy_ram_track_current_thread': "Registers the calling thread's stack under `name` so snapshots include it. Idempotent per thread (a second call renames); the entry goes away when the thread exits.",
     'sturdy_rate_limiter_create': 'A keyed token bucket: each key may use `rate_per_second` operations per second on average, with bursts up to `burst`. Thread-safe; memory is bounded by `max_keys` (0: 10000). Object "rate_limiter".',
     'sturdy_rate_limiter_retry_after_ms': 'Milliseconds until `key` could take `cost` tokens (0 if it could now).',
     'sturdy_rate_limiter_try_acquire': 'Takes `cost` tokens for `key` if available.',
     'sturdy_reflection_add_after_hook': 'Adds a listener that fires just after a method returns. See `sturdy_reflection_add_before_hook`.',
     'sturdy_reflection_add_before_hook': "Adds a listener that fires just before a method runs (with the same `args` the real call receives), in addition to — not instead of — the real implementation/override. Unlike `sturdy_reflection_register_override`, any number of mods may add hooks without clobbering each other's.",
+    'sturdy_reflection_add_type_attribute': "Adds an attribute to a type without touching the type's own metadata (a mod's overlay). For a string value pass `text`.",
     'sturdy_reflection_clear_override': 'Removes a previously installed override, restoring the real implementation.',
+    'sturdy_reflection_clear_type_overlay': 'Drops every override on the type.',
+    'sturdy_reflection_construct': "Builds an instance of `type` in `destination` with the constructor whose parameter types are exactly `param_types`, from `args` (one pointer per parameter). The caller owns the new object and destroys it as the type's destroy callback says.",
+    'sturdy_reflection_constructor_count': 'How many parameterized constructors a type has (those declared with `SFT_REFLECT_CONSTRUCTOR` or `add_constructor`; the default, copy and move constructors are not among them).',
+    'sturdy_reflection_constructor_params': 'The parameter types of the constructor at `index`. `buffer` receives up to `capacity`; `out_count` how many there are.',
     'sturdy_reflection_container_get_element': 'Reads the element at `index` out of a container field.',
     'sturdy_reflection_container_resize': 'Resizes a container field to exactly `new_size` elements (default-constructing new ones, destroying truncated ones).',
     'sturdy_reflection_container_set_element': 'Writes `data` into the element at `index` of a container field. See `sturdy_reflection_container_get_element`.',
     'sturdy_reflection_container_size': "Returns a container field's current element count.",
+    'sturdy_reflection_deserialize': 'The inverse of `sturdy_reflection_serialize`: fills `object` from `length` bytes and reports how many were used.',
+    'sturdy_reflection_effective_type_name': "The type's display name: the override when set, else the canonical name.",
+    'sturdy_reflection_enum_enumerator': 'The enumerator at `index` (below `enumerator_count`): its value and its name.',
+    'sturdy_reflection_enum_name': "The enum's canonical name (string-output convention).",
+    'sturdy_reflection_enum_name_of': 'The name of the (first) enumerator with `value`. `STURDY_ERROR_NOT_AVAILABLE` when there is none.',
+    'sturdy_reflection_enum_value_of': 'The value of the enumerator called `name`. `STURDY_ERROR_NOT_AVAILABLE` when there is none.',
     'sturdy_reflection_field_info': 'Reads what the engine knows about a field.',
+    'sturdy_reflection_find_enum': 'Looks up a reflected enum by canonical name. `STURDY_ERROR_NOT_AVAILABLE` when none is registered.',
     'sturdy_reflection_find_event': "Looks up a declared hook point by name, walking `type`'s reflected base chain. See `sturdy_reflection_find_field`.",
     'sturdy_reflection_find_field': "Looks up a field by name, walking `type`'s reflected base chain if not declared directly on it (the same behavior as `TypeRegistry::find_field`).",
     'sturdy_reflection_find_method': "Looks up a method by name, walking `type`'s reflected base chain. See `sturdy_reflection_find_field`.",
     'sturdy_reflection_find_type': 'Looks up a reflected type by canonical name.',
+    'sturdy_reflection_find_types_with_attribute': 'Lists the registered types that carry an attribute called `attribute_name` (a tag, `SFT_ATTR_*`).',
     'sturdy_reflection_fire_event': 'Fires an event, calling every subscribed listener in registration order. A no-op — cheap, no error — when nobody has subscribed.',
+    'sturdy_reflection_footprint': 'Measures `object` (which must point at an instance of `type`, see `sturdy_reflection_type_size`) by walking its reflected fields. A type registered through the builder has no native walker: it reports its size and `opaque_values` of 1.',
+    'sturdy_reflection_from_json': 'The inverse of `sturdy_reflection_to_json`: fills `object` from JSON text. A field missing from the text is left as it is.',
     'sturdy_reflection_get_field': "Copies a field's current value out of `object` into `out_data`.",
     'sturdy_reflection_get_static_field': "Copies a static field's current value out. There is no per-instance object — the field has one true address, tracked internally.",
     'sturdy_reflection_invoke_method': 'Calls an instance method on `object`, dispatching to a mod-installed override (`sturdy_reflection_register_override`) instead of the real implementation when one is present, and firing any before/after hooks around it either way.',
     'sturdy_reflection_invoke_static_method': 'Calls a static method. See `sturdy_reflection_invoke_method`; there is no receiver.',
+    'sturdy_reflection_is_assignable_from': 'Whether a `derived` object may be used where `base` is expected (same type, or `base` is among its bases, through any depth).',
     'sturdy_reflection_method_info': 'Reads what the engine knows about a method.',
+    'sturdy_reflection_register_enum': "Registers an enum described by a foreign caller (a Rust or Python enum a mod wants the engine's tools and serializers to know). `size`/`align` are the storage's, `enumerators` is copied. The enum is found afterwards with `sturdy_reflection_find_enum`.",
     'sturdy_reflection_register_override': 'Installs a full replacement for a method — `sturdy_reflection_invoke_method`/ `_invoke_static_method` call `override_fn` instead of the real implementation from this point on. Only one override may be active per method; installing a second silently replaces the first (there is no chain — a mod that wants "wrap, not replace" should call through the before/after hooks instead, or capture and call the previous override itself before installing its own).',
     'sturdy_reflection_remove_after_hook': 'Removes a hook added by `sturdy_reflection_add_after_hook`.',
     'sturdy_reflection_remove_before_hook': 'Removes a hook added by `sturdy_reflection_add_before_hook`.',
+    'sturdy_reflection_serialize': "Writes an object's fields in declaration order as bytes (the engine's reflected binary format). Null `buffer` queries the size.",
     'sturdy_reflection_set_field': "Overwrites a field's value in place on `object`. See `sturdy_reflection_get_field`.",
+    'sturdy_reflection_set_field_name_override': 'The same three for a field of `type`.',
     'sturdy_reflection_set_static_field': "Overwrites a static field's value. See `sturdy_reflection_get_static_field`.",
+    'sturdy_reflection_set_type_name_override': 'Renames a type for display; the canonical name is unchanged.',
     'sturdy_reflection_settings_init': 'Fills `settings` with `struct_size` and engine defaults.',
     'sturdy_reflection_subscribe_event': 'Subscribes a listener to a declared hook point (`SFT_REFLECT_EVENT`). Any number of mods may subscribe to the same event independently.',
+    'sturdy_reflection_to_json': 'Writes an object as JSON text (string-output convention); `pretty` indents it.',
+    'sturdy_reflection_type_attribute': 'The attribute at `index`: its value, its name and (for a string) its text, each by the string-output convention. Either buffer may be null.',
+    'sturdy_reflection_type_attribute_count': 'How many attributes a type carries, overlays included (see `sturdy_reflection_add_type_attribute`).',
+    'sturdy_reflection_type_builder_add_attribute': 'Adds an attribute (a tag for tools and mods) to the type. For a string value pass `text`.',
+    'sturdy_reflection_type_builder_add_constructor': 'Declares a constructor taking `param_types`. Constructors are told apart by their parameter types, so two with the same list are the same.',
     'sturdy_reflection_type_builder_add_event': 'Declares one hook point on the type being built. See `SFT_REFLECT_EVENT`.',
     'sturdy_reflection_type_builder_add_field': 'Declares one field on the type being built.',
     'sturdy_reflection_type_builder_add_method': 'Declares one method on the type being built.',
+    'sturdy_reflection_type_builder_add_static_field': 'Declares a static data member: `address` is where it lives for the life of the process, and is never owned by the type. A trivial field is copied bytewise; otherwise `copy_get`/`copy_set` are called with a null object. Read and write it with `sturdy_reflection_get_static_field` and `sturdy_reflection_set_static_field`.',
+    'sturdy_reflection_type_builder_add_static_method': 'Declares a static method: `invoke` is called with a null `object`. Call it with `sturdy_reflection_invoke_static_method`.',
     'sturdy_reflection_type_builder_create': 'Starts building a type descriptor.',
     'sturdy_reflection_type_builder_discard': 'Discards `builder` without registering anything. Safe to call on an already-finished or already-discarded builder (a no-op).',
     'sturdy_reflection_type_builder_finish': 'Finishes building and registers the type, consuming `builder`.',
+    'sturdy_reflection_type_builder_set_base': "Sets the type's reflected base, for assignability and inherited field lookup.",
+    'sturdy_reflection_type_builder_set_schema_version': 'Sets the schema version the type reports (default 1); a change in version is how saved data tells its layout moved.',
+    'sturdy_reflection_type_count': 'How many reflected types are registered.',
     'sturdy_reflection_type_name': "Reads a type's canonical name. See the string-output convention above.",
     'sturdy_reflection_type_size': "Reads a type's instance size/alignment — what `object` must point at `size` bytes of, aligned to `align`, for every instance-field/method call below.",
+    'sturdy_reflection_unregister_enum': 'Removes an enum registered by `sturdy_reflection_register_enum` (or any other); lookups no longer find it.',
     'sturdy_reflection_unregister_type': "Unregisters a type, so no future `find_type`/field/method/event lookup can reach it — the mod-unload primitive. See `TypeRegistry::unregister_type`'s C++ doc comment for the full quiescence requirement: stop dispatching to this type (no calls in flight against it on any thread) *before* calling this, and only unload any shared library it came from after.",
     'sturdy_reflection_unsubscribe_event': 'Removes a listener added by `sturdy_reflection_subscribe_event`.',
     'sturdy_relay_connect': 'Connects to a relay and waits for the partner. Object "tcp" connected to the partner: start TLS on it before sending anything private. `relay_tls` non-null: TLS to the relay itself. `timeout_ms` 0: 35 s.',
@@ -8799,6 +9191,7 @@ _DOCS = {
     'sturdy_rhi_destroy_texture': 'Destroys a texture created by `sturdy_rhi_create_texture`. A null/zero handle is a no-op.',
     'sturdy_rhi_destroy_texture_view': 'Destroys a texture view created by `sturdy_rhi_create_texture_view`. A null/zero handle is a no-op.',
     'sturdy_rhi_device_limits': "Reads the active device's hardware limits.",
+    'sturdy_rhi_device_lost_report': 'After a device loss: what the backend knows about why (string-output convention). Empty when the device is healthy.',
     'sturdy_rhi_extension_count': 'Returns how many RHI extensions are enabled on the active device.',
     'sturdy_rhi_extension_name': 'Reads the enabled extension at `index` as `"<namespace>.<name>"`, with its version.',
     'sturdy_rhi_feature_count': 'Returns how many RHI features exist in this engine build.\n\nFeatures are addressed by index rather than by a mirrored C enum on purpose: the engine defines several hundred of them and adds more over time, and restating that list here would guarantee the two drift apart. Enumerate names with `sturdy_rhi_feature_name`, or resolve a known name to its index once at startup with `sturdy_rhi_feature_index`.',
@@ -8806,7 +9199,13 @@ _DOCS = {
     'sturdy_rhi_feature_index': 'Resolves a feature name to its index.',
     'sturdy_rhi_feature_name': 'Reads the name of the feature at `index`. See the string-output convention above.',
     'sturdy_rhi_get_query_set_results': 'Reads back `count` results starting at `first`, into `dst` (which must be at least `count * stride` bytes). Blocks the host if `STURDY_QUERY_RESULT_FLAGS_WAIT` is set; otherwise a query whose result is not yet available reads as undefined unless `STURDY_QUERY_RESULT_FLAGS_PARTIAL` is also set.',
+    'sturdy_rhi_host_visible_device_memory': 'How the active device lets the CPU reach its fast memory (Resizable BAR and friends).',
     'sturdy_rhi_map_buffer': 'Maps `buffer` for host access. Only valid for a buffer created with a host-visible `SturdyMemoryLocation`.',
+    'sturdy_rhi_memory_allocation_label': 'The label the creator gave the allocation with `id` (empty when it gave none). `STURDY_ERROR_NOT_AVAILABLE` when it is no longer live.',
+    'sturdy_rhi_memory_heap_budget': 'The budget of the heap at `index` (below `sturdy_rhi_memory_heap_count`), taken now.',
+    'sturdy_rhi_memory_heap_count': 'The number of memory heaps the device reports, and whether budget and usage come from the operating system (`measured`) or only count what this device allocated.',
+    'sturdy_rhi_memory_report_allocations': 'The live allocations. `buffer` receives up to `capacity` of them; `out_count` how many are live (it may exceed `capacity`).',
+    'sturdy_rhi_memory_report_kind': 'The totals of one kind (buffer, texture, render target, ...) and its name (string-output convention; may be null).',
     'sturdy_rhi_pack_instance_custom_index_and_mask': 'Packs a 24-bit custom index and 8-bit visibility mask into `SturdyAccelerationStructureInstance::custom_index_and_mask`. Pure host-side bit packing — takes no engine handle and cannot fail.',
     'sturdy_rhi_pack_instance_sbt_offset_and_flags': 'Packs a 24-bit shader binding table offset and 8-bit instance flags into `SturdyAccelerationStructureInstance::shader_binding_table_offset_and_flags`.',
     'sturdy_rhi_queue_count': 'Returns how many queue families the active device exposes.',
@@ -8851,6 +9250,7 @@ _DOCS = {
     'sturdy_rhi_wait_idle': "Blocks until every queue on the active device has finished all submitted work. Expensive, and unsafe to call while any other GPU work — including the engine's own internal one-shot uploads — may still be in flight on this device. Intended for shutdown/resource-teardown synchronization; wait on a specific submission with `sturdy_rhi_wait_fences` instead.",
     'sturdy_rhi_wait_semaphore': "Blocks the calling host thread until `semaphore`'s counter reaches `value`.",
     'sturdy_rhi_write_buffer': 'Uploads `data` into `buffer` at `offset`, outside any command encoder. Suitable for infrequent, host-visible writes; for per-frame or GPU-timed writes use `sturdy_rhi_command_encoder_update_buffer` instead.',
+    'sturdy_rhi_write_buffers': 'Uploads several ranges in one call (cheaper than `sturdy_rhi_write_buffer` in a loop: the backend may batch them into one submission).',
     'sturdy_rhi_write_ray_tracing_shader_group_handles': "Reads `group_count` shader group handles starting at `first_group`, into `dst` (which must be at least `group_count * sturdy_rhi_ray_tracing_properties`'s `shader_group_handle_size` bytes). Write these into a shader binding table buffer at `shader_group_base_alignment`-aligned offsets to build `SturdyShaderBindingTableRegion`s for `sturdy_rhi_command_encoder_trace_rays`.",
     'sturdy_ring_create': 'A wait-free single-producer single-consumer ring of byte messages. Object "spsc_ring". Exactly one thread may push and exactly one (possibly another) may pop. Items are at most `max_item_bytes` (rounded up to 32, 128, 512, 2 Ki, 8 Ki or 64 Ki; 64 Ki is the limit); the capacity (1..16 Mi items) is rounded up to a power of two.',
     'sturdy_ring_drain': 'Pops up to `max_items` (0: all) as a finished op: bytes are the items as packed frames (`sturdy_frames_count` / `sturdy_frames_get`), number is how many.',
@@ -8918,6 +9318,8 @@ _DOCS = {
     'sturdy_steam_input_action_glyph': "The path of a PNG glyph for the action's first origin.",
     'sturdy_steam_input_action_origins': 'Where the player put an action, as the names Steam shows ("A", "Cross", ...), joined by \' \'.',
     'sturdy_steam_input_activate_action_set': 'Makes `action_set` current for `controller` (0 for every controller). Layers stack on it.',
+    'sturdy_stopwatch_elapsed_human': 'The elapsed time as the engine writes it in logs ("1s 234ms 56us"); string-output convention.',
+    'sturdy_stopwatch_restart': 'Starts the stopwatch over.',
     'sturdy_stream_chunks': 'Items become packed frames of up to `count` items; the `_timeout` form also emits a partial batch once `max_wait_ms` passed since its first item.',
     'sturdy_stream_collect': 'Drains the stream. Bytes: the items as packed frames. Number: how many.',
     'sturdy_stream_count': 'Number: how many items.',
@@ -9049,6 +9451,8 @@ _DOCS = {
     'sturdy_watch_value_borrow': 'The current value (bytes-output convention); `_and_update` also marks it seen.',
     'sturdy_watch_value_changed': 'Finishes when the value changed since this receiver last looked; `STURDY_IO_CLOSED` once the sender is gone and nothing new remains.',
     'sturdy_watch_value_create': 'A single value many tasks observe. Objects "watch_sender" / "watch_receiver"; each receiver tracks what it has seen on its own.',
+    'sturdy_watchdog_beat': 'Reports progress. `stage` names where the loop is; it must stay valid until the next beat (a string literal is right).',
+    'sturdy_watchdog_suspend': 'While suspended (a loading screen, a modal wait) silence is not a stall; resuming counts as a beat.',
     'sturdy_websocket_abort': 'Drops the connection without a closing handshake.',
     'sturdy_websocket_accept': 'Waits for the next upgraded connection. Object "websocket".',
     'sturdy_websocket_close': 'Graceful close with an RFC 6455 code (1000 normal) and a reason of up to 123 bytes.',

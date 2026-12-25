@@ -43,6 +43,14 @@ namespace SFT::Core::Vulkan {
 
     } // namespace
 
+    rhi::RhiExpected<rhi::MemoryReport> VulkanRhiDeviceBridge::memory_report() const {
+        ZoneScopedN("VulkanRhiDeviceBridge::memory_report");
+        if (allocator_ == nullptr || !allocator_->is_valid()) {
+            return rhi::rhi_error(rhi::RhiErrorCode::OperationFailed, "memory_report: the device is not ready.");
+        }
+        return allocator_->report();
+    }
+
     rhi::RhiExpected<rhi::MemoryBudget> VulkanRhiDeviceBridge::memory_budget() const {
         ZoneScopedN("VulkanRhiDeviceBridge::memory_budget");
         if (physical_device_ == nullptr || allocator_ == nullptr || allocator_->vk_handle() == VK_NULL_HANDLE) {

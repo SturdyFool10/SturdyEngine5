@@ -28,6 +28,7 @@ namespace SFT::Audio {
         }
 
         void run() {
+            ::SFT::Foundation::Memory::track_current_thread_stack("Audio Record");
             constexpr u32 kBlock = 2048;
             const u32 channels = source->channel_count();
             AudioBuffer block(channels, kBlock);

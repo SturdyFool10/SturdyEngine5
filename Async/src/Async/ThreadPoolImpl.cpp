@@ -52,6 +52,7 @@ namespace SFT::Async {
 
             void run_worker(const std::string &name, std::size_t index) {
                 t_pool = this;
+                Foundation::Memory::track_current_thread_stack((name + "-" + std::to_string(index)).c_str());
 #if defined(__linux__)
                 const std::string full = (name + "-" + std::to_string(index)).substr(0, 15); // pthread names are limited to 15 characters
                 pthread_setname_np(pthread_self(), full.c_str());

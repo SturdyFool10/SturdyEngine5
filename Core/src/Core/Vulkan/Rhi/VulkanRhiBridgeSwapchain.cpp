@@ -781,7 +781,7 @@ namespace SFT::Core::Vulkan {
                 auto resized = resize_composition_swapchain_resources(
                     logical_device_->vk_handle(), physical_device_->vk_handle(),
                     std::move(old_record->composition), format.format, composition_usage, extent.width,
-                    extent.height);
+                    extent.height, allocator_->tracker());
                 if (resized) {
                     return resized;
                 }
@@ -806,7 +806,7 @@ namespace SFT::Core::Vulkan {
             }
             return create_composition_swapchain_resources(
                 logical_device_->vk_handle(), physical_device_->vk_handle(), platform_surface, format.format,
-                composition_usage, extent.width, extent.height, composition_image_count, composition_alpha_mode);
+                composition_usage, extent.width, extent.height, composition_image_count, composition_alpha_mode, allocator_->tracker());
         }();
         if (composition) {
             SwapchainRecord record{};

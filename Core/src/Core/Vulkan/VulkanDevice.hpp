@@ -201,23 +201,6 @@ namespace SFT::Core::Vulkan {
         void destroy() noexcept;
 
 
-        /// Allocates memory.
-        ///
-        /// @param info Description of the resource or operation to perform.
-        ///
-        /// @return Returns the value alternative on success; the error alternative describes why the operation failed.
-        /// @note Normal failures are returned through the type-specific error/status state; invalid input/state and underlying backend or resource failures are reported there when detected.
-        /// @note Error/status alternatives explicitly produced by this implementation include `GraphicsBackendErrorCode::OutOfMemory`.
-        /// @note This function does not throw exceptions.
-        [[nodiscard]] RendererExpected<VkDeviceMemory> allocate_memory(const VkMemoryAllocateInfo &info) noexcept;
-
-        /// Releases previously allocated storage or resources.
-        ///
-        /// @param memory `memory` value used by the operation.
-        ///
-        /// @note This function does not throw exceptions.
-        void free_memory(VkDeviceMemory memory) noexcept;
-
         /// Maps memory for access.
         ///
         /// @param memory `memory` value used by the operation.

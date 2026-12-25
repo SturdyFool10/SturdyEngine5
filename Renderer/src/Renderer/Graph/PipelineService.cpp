@@ -129,7 +129,10 @@ namespace SFT::Renderer::Graph {
                 if (Async::Scheduler::is_running()) {
                     (void)Async::Scheduler::spawn([job = std::move(job)]() { job(); }, Async::TaskWeight::Heavy);
                 } else {
-                    std::thread(std::move(job)).detach();
+                    std::thread([job = std::move(job)]() mutable {
+                        ::SFT::Foundation::Memory::track_current_thread_stack("Pipeline Job");
+                        job();
+                    }).detach();
                 }
             };
         }

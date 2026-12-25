@@ -22,6 +22,7 @@
 #pragma endregion
 
 #include <Core/GraphicsBackendError.hpp>
+#include <RHI/AllocationTracker.hpp>
 
 using SFT::Core::graphics_backend_error;
 using SFT::Core::GraphicsBackendErrorCode;
@@ -29,6 +30,8 @@ using SFT::Core::RendererExpected;
 using SFT::Core::RendererResult;
 
 namespace SFT::Core::Vulkan {
+
+    class VulkanAllocator;
 
 
     class VulkanImageView {
@@ -188,6 +191,10 @@ namespace SFT::Core::Vulkan {
             u32 array_layers = 1,
             VkImageType image_type = VK_IMAGE_TYPE_2D) noexcept;
 
+      private:
+        /// Only `VulkanAllocator` allocates device memory for an image, so every allocation enters its tracker.
+        friend class VulkanAllocator;
+
         /// Creates a `VulkanImage` resource or value from the supplied parameters.
         ///
         /// @param device Device used or affected by the operation.
@@ -204,6 +211,7 @@ namespace SFT::Core::Vulkan {
             const VkImageCreateInfo &image_info,
             const VmaAllocationCreateInfo &allocation_info) noexcept;
 
+      public:
         /// Returns the Vulkan handle associated with this `VulkanImage`.
         ///
         /// @return Returns the current Vulkan handle value.
@@ -326,6 +334,8 @@ namespace SFT::Core::Vulkan {
         VkImageType image_type_ = VK_IMAGE_TYPE_2D;
         VkImageUsageFlags usage_ = 0;
         bool owns_image_ = true;
+        /// Registers the allocation with its allocator's tracker for as long as the image owns it.
+        RHI::AllocationTracker::Lease lease_;
     };
 
 } // namespace SFT::Core::Vulkan
