@@ -10,6 +10,7 @@
 #include <format>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <unordered_set>
 
 #if defined(__EMSCRIPTEN__)
@@ -349,6 +350,18 @@ namespace SFT::Foundation {
         volatile sig_atomic_t g_crash_to_stderr = 1;
         volatile sig_atomic_t g_crash_entered = 0;
         alignas(16) char g_alt_stack[64 * 1024];
+        /// Set once the first `backtrace()` has loaded the unwinder, so a crash report never has to (loading allocates, and a crash cannot).
+        std::atomic<bool> g_unwinder_primed{false};
+
+        /// Loads the unwinder now, so a crash does not have to. The first call parses the program's unwind tables (several milliseconds for a
+        /// large binary), which is why `install_crash_trace_handler` does it on a worker rather than making start-up wait.
+        void prime_unwinder() noexcept {
+#if defined(STURDY_TRACE_HAVE_EXECINFO)
+            void *prime[2];
+            (void)::backtrace(prime, 2);
+#endif
+            g_unwinder_primed.store(true, std::memory_order_release);
+        }
 
         void write_all(int fd, const char *data, usize length) noexcept {
             while (length > 0) {
@@ -405,6 +418,10 @@ namespace SFT::Foundation {
                 write_text(fd, " outer scopes not recorded)\n");
             }
 #if defined(STURDY_TRACE_HAVE_EXECINFO)
+            if (!g_unwinder_primed.load(std::memory_order_acquire)) {
+                write_text(fd, "native stack unavailable: the crash came before the unwinder finished loading (the first moments of start-up)\n");
+                return;
+            }
             write_text(fd, "native stack (module(symbol+offset) [address]):\n");
             void *frames[64];
             const int count = ::backtrace(frames, 64);
@@ -442,11 +459,6 @@ namespace SFT::Foundation {
         g_crash_log_path[sizeof(g_crash_log_path) - 1] = '\0';
         g_crash_to_stderr = options.write_to_stderr ? 1 : 0;
         g_crash_entered = 0;
-#if defined(STURDY_TRACE_HAVE_EXECINFO)
-        // The first backtrace() call may allocate while it loads the unwinder; do that now, not inside a crash.
-        void *prime[2];
-        (void)::backtrace(prime, 2);
-#endif
         stack_t alt{};
         alt.ss_sp = g_alt_stack;
         alt.ss_size = sizeof(g_alt_stack);
@@ -460,6 +472,14 @@ namespace SFT::Foundation {
         bool ok = true;
         for (const int sig : {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT}) {
             ok = (::sigaction(sig, &action, nullptr) == 0) && ok;
+        }
+        // The first backtrace() call may allocate while it loads the unwinder, which a crash cannot do, so it is done now, off the calling
+        // thread: the handler is live at once and start-up does not wait the milliseconds it takes. A crash before it finishes reports the
+        // engine scopes without the native stack.
+        try {
+            std::thread{prime_unwinder}.detach();
+        } catch (...) {
+            prime_unwinder();
         }
         return ok;
     }

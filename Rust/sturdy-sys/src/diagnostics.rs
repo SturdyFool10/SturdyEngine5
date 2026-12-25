@@ -385,6 +385,8 @@ pub mod ffi {
 
         /// Registers the calling thread's stack under `name` so [`ram_usage`] includes it; the entry goes away when the thread exits.
         fn ram_track_current_thread(name: &str);
+        /// Starts listing the machine's GPUs on a worker thread, before any engine exists; the engine takes the result when it starts.
+        fn prewarm_graphics(app_name: &str);
         /// The calling thread's own stack, including its current depth.
         fn ram_current_stack() -> RamStack;
         /// Heaps, registered stacks, the OS resident set and named accounts, taken now.

@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <expected>
 #include <format>
+#include <future>
+#include <mutex>
 #include <memory>
 #include <unordered_map>
 
@@ -518,6 +520,50 @@ namespace SFT::Engine {
         }
     }
 
+#if !defined(STURDY_PLATFORM_WEB)
+    namespace {
+        /// The listing `Engine::begin_early_gpu_discovery` started, until an `Engine` takes it.
+        std::mutex g_early_inventory_mutex;
+        std::future<RHI::GpuInventory> g_early_inventory;
+
+        /// The early listing, if one was started and nobody has taken it.
+        std::future<RHI::GpuInventory> take_early_inventory() {
+            const std::lock_guard<std::mutex> lock{g_early_inventory_mutex};
+            return std::move(g_early_inventory);
+        }
+    } // namespace
+#endif
+
+    void Engine::begin_early_gpu_discovery([[maybe_unused]] std::string app_name) {
+#if !defined(STURDY_PLATFORM_WEB)
+        const std::lock_guard<std::mutex> lock{g_early_inventory_mutex};
+        if (g_early_inventory.valid()) {
+            return;
+        }
+        g_early_inventory = std::async(std::launch::async, [app_name = std::move(app_name)] {
+            return Core::enumerate_gpu_inventory(
+                RHI::InstanceDesc{.application_name = app_name, .engine_name = "SturdyEngine5", .headless = true});
+        });
+#endif
+    }
+
+    void Engine::prefetch_gpu_inventory([[maybe_unused]] const EngineConfig &config) {
+#if !defined(STURDY_PLATFORM_WEB)
+        if (gpu_inventory_prefetch_.valid() || initialized_) {
+            return;
+        }
+        if (std::future<RHI::GpuInventory> early = take_early_inventory(); early.valid()) {
+            gpu_inventory_prefetch_ = std::move(early);
+            return;
+        }
+        // The task owns its copy of the name: the description only views it, and the caller's string may be gone by the time the task runs.
+        gpu_inventory_prefetch_ = std::async(std::launch::async, [app_name = std::string{config.app_name}] {
+            return Core::enumerate_gpu_inventory(
+                RHI::InstanceDesc{.application_name = app_name, .engine_name = "SturdyEngine5", .headless = true});
+        });
+#endif
+    }
+
     /// Initializes the `Engine` for use.
     ///
     /// @param window Window used or affected by the operation.
@@ -537,8 +583,15 @@ namespace SFT::Engine {
         const Foundation::Stopwatch stopwatch;
 
 #if !defined(STURDY_PLATFORM_WEB)
-        gpu_inventory_ = Core::enumerate_gpu_inventory(
-            RHI::InstanceDesc{.application_name = config.app_name, .engine_name = "SturdyEngine5", .headless = true});
+        if (!gpu_inventory_prefetch_.valid()) {
+            gpu_inventory_prefetch_ = take_early_inventory();
+        }
+        if (gpu_inventory_prefetch_.valid()) {
+            gpu_inventory_ = gpu_inventory_prefetch_.get();
+        } else {
+            gpu_inventory_ = Core::enumerate_gpu_inventory(
+                RHI::InstanceDesc{.application_name = config.app_name, .engine_name = "SturdyEngine5", .headless = true});
+        }
         for (const RHI::BackendDiscoveryFailure &failure : gpu_inventory_.failures) {
             Foundation::log_warn("GPU discovery through {} failed: {}", RHI::backend_type_name(failure.backend), failure.message);
         }

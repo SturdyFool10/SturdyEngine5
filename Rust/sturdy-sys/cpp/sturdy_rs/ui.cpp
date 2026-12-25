@@ -118,6 +118,10 @@ namespace sturdy_rs::ui {
         std::vector<FontRegistration> g_fonts;
         /// Ids removed since the last replay; the live context forgets them on the next `apply_font_registrations`.
         std::vector<SFT::UI::FontId> g_unregistered_fonts;
+        /// The emoji font and fallbacks (CJK, symbols) the embedded default font is given (`ui_set_default_font_fallbacks`). Guarded by
+        /// `g_font_mutex`; they outlive every context, which holds pointers to them.
+        std::unique_ptr<SFT::Text::Font> g_default_emoji;
+        std::vector<std::unique_ptr<SFT::Text::Font>> g_default_fallbacks;
 
         /// The engine's embedded default font, loaded once. Registered as font id 0 before any
         /// user-registered font so UI text renders without the caller supplying a font file; a
@@ -126,6 +130,16 @@ namespace sturdy_rs::ui {
             static std::unique_ptr<SFT::Text::Font> font = [] {
                 const auto bytes = SFT::Text::embedded_default_font_bytes();
                 auto loaded = SFT::Text::Font::load(bytes);
+                return loaded ? std::make_unique<SFT::Text::Font>(std::move(*loaded)) : nullptr;
+            }();
+            return font.get();
+        }
+
+        /// The embedded CJK font (Maple Mono NF with the full Simplified Chinese set), read in place from the binary: the default font's fallback
+        /// for Chinese, Japanese and Korean text unless the application gave its own (`ui_set_default_font_fallbacks`).
+        SFT::Text::Font *default_cjk_font() {
+            static std::unique_ptr<SFT::Text::Font> font = [] {
+                auto loaded = SFT::Text::Font::load_static(SFT::Text::embedded_default_cjk_font_bytes());
                 return loaded ? std::make_unique<SFT::Text::Font>(std::move(*loaded)) : nullptr;
             }();
             return font.get();
@@ -141,7 +155,17 @@ namespace sturdy_rs::ui {
             const bool caller_owns_default = std::ranges::any_of(g_fonts, [](const FontRegistration &entry) { return entry.font_id == 0; });
             if (!caller_owns_default) {
                 if (SFT::Text::Font *font = default_font()) {
-                    context.register_font(0, *font);
+                    std::vector<const SFT::Text::Font *> fallbacks;
+                    fallbacks.reserve(g_default_fallbacks.size());
+                    for (const auto &fallback : g_default_fallbacks) {
+                        fallbacks.push_back(fallback.get());
+                    }
+                    if (fallbacks.empty()) {
+                        if (const SFT::Text::Font *cjk = default_cjk_font()) {
+                            fallbacks.push_back(cjk);
+                        }
+                    }
+                    context.register_font(0, *font, g_default_emoji.get(), fallbacks);
                 }
             }
             for (const SFT::UI::FontId id : g_unregistered_fonts) {
@@ -452,6 +476,40 @@ namespace sturdy_rs::ui {
             return rust::String(e.what());
         } catch (...) {
             return rust::String("font registration failed");
+        }
+    }
+
+    rust::String ui_set_default_font_fallbacks(EngineView &engine, const FontSource &emoji, const FontSource &fallback) {
+        try {
+            std::string error;
+            std::unique_ptr<SFT::Text::Font> emoji_font;
+            if (emoji.kind != 255) {
+                emoji_font = load_font_source(emoji, error);
+                if (!emoji_font) {
+                    return rust::String(error);
+                }
+            }
+            std::vector<std::unique_ptr<SFT::Text::Font>> fallbacks;
+            if (fallback.kind != 255) {
+                auto loaded = load_font_source(fallback, error);
+                if (!loaded) {
+                    return rust::String(error);
+                }
+                fallbacks.push_back(std::move(loaded));
+            }
+            {
+                const std::lock_guard<std::mutex> lock{g_font_mutex};
+                // The old fonts end up in the locals, which are destroyed after `apply_font_registrations` has switched the context to the new
+                // ones, so the context never points at a freed font (as in `ui_register_font_stack`).
+                std::swap(g_default_emoji, emoji_font);
+                std::swap(g_default_fallbacks, fallbacks);
+            }
+            apply_font_registrations(screen(engine).context());
+            return rust::String();
+        } catch (const std::exception &e) {
+            return rust::String(e.what());
+        } catch (...) {
+            return rust::String("default font setup failed");
         }
     }
 

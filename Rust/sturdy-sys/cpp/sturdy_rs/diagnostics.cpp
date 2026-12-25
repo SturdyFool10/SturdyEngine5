@@ -486,6 +486,10 @@ namespace sturdy_rs::diagnostics {
 
     } // namespace
 
+    void prewarm_graphics(rust::Str app_name) {
+        SFT::Engine::Engine::begin_early_gpu_discovery(std::string{app_name});
+    }
+
     void ram_track_current_thread(rust::Str name) noexcept {
         try {
             SFT::Foundation::Memory::track_current_thread_stack(SFT::Foundation::ustr{std::string_view{name.data(), name.size()}});

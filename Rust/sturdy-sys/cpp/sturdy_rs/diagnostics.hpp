@@ -105,6 +105,7 @@ namespace sturdy_rs::diagnostics {
     struct RamMeasure;
 
     void ram_track_current_thread(rust::Str name) noexcept;
+    void prewarm_graphics(rust::Str app_name);
     RamStack ram_current_stack();
     RamUsage ram_usage();
     rust::String ram_report();

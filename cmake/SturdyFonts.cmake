@@ -12,6 +12,12 @@ set(STURDY_DEFAULT_FONT_FILE "${CMAKE_SOURCE_DIR}/Fonts/MapleMono-NF-Regular.ttf
     "Font file embedded into the binary as the debug text overlay's last-resort fallback."
 )
 
+# The UI's CJK fallback (Maple Mono NF with the full Simplified Chinese set): the default font draws Chinese, Japanese and Korean text with it, so an
+# application gets those glyphs without shipping a font. Same family and license as the default font above.
+set(STURDY_DEFAULT_CJK_FONT_FILE "${CMAKE_SOURCE_DIR}/Fonts/MapleMono-NF-CN-Regular.ttf" CACHE PATH
+    "Font file embedded into the binary as the UI's default CJK fallback."
+)
+
 # Generates the Renderer::Text::embedded_default_font()/embedded_default_font_bytes() implementation.
 # Reuses sturdy_check_embed_support()/sturdy_file_to_hex_literal() from SturdyLicenses.cmake, which
 # must be include()d before this function is called (see root CMakeLists.txt's include order).
@@ -21,11 +27,16 @@ function(sturdy_generate_font_embeds)
     if(NOT EXISTS "${STURDY_DEFAULT_FONT_FILE}")
         message(FATAL_ERROR "STURDY_DEFAULT_FONT_FILE does not exist: ${STURDY_DEFAULT_FONT_FILE}")
     endif()
+    if(NOT EXISTS "${STURDY_DEFAULT_CJK_FONT_FILE}")
+        message(FATAL_ERROR "STURDY_DEFAULT_CJK_FONT_FILE does not exist: ${STURDY_DEFAULT_CJK_FONT_FILE}")
+    endif()
 
     if(STURDY_HAVE_CXX_EMBED)
         set(_sturdy_font_bytes_body "#embed \"${STURDY_DEFAULT_FONT_FILE}\" if_empty(0)")
+        set(_sturdy_cjk_bytes_body "#embed \"${STURDY_DEFAULT_CJK_FONT_FILE}\" if_empty(0)")
     else()
         sturdy_file_to_hex_literal("${STURDY_DEFAULT_FONT_FILE}" _sturdy_font_bytes_body)
+        sturdy_file_to_hex_literal("${STURDY_DEFAULT_CJK_FONT_FILE}" _sturdy_cjk_bytes_body)
     endif()
 
     set(_sturdy_generated_file "${CMAKE_BINARY_DIR}/generated/Renderer/EmbeddedFontEmbed.cpp")
@@ -46,11 +57,19 @@ namespace SFT::Text {
         inline const unsigned char default_font_bytes[] = {
 ${_sturdy_font_bytes_body}
         };
+        inline const unsigned char default_cjk_font_bytes[] = {
+${_sturdy_cjk_bytes_body}
+        };
     } // namespace
 
     std::span<const std::byte> embedded_default_font_bytes() noexcept {
         return std::span<const std::byte>{
             reinterpret_cast<const std::byte *>(default_font_bytes), sizeof(default_font_bytes)};
+    }
+
+    std::span<const std::byte> embedded_default_cjk_font_bytes() noexcept {
+        return std::span<const std::byte>{
+            reinterpret_cast<const std::byte *>(default_cjk_font_bytes), sizeof(default_cjk_font_bytes)};
     }
 } // namespace SFT::Text
 ")
@@ -58,4 +77,7 @@ ${_sturdy_font_bytes_body}
     set(STURDY_FONTS_EMBED_CPP "${_sturdy_generated_file}" CACHE INTERNAL
         "Generated Renderer::Text::embedded_default_font_bytes() implementation embedding the fallback debug-overlay font."
     )
+
+    # Both fonts are the Maple Mono project's, under the SIL Open Font License; the text ships with the binary like every other license.
+    sturdy_register_license_file(maple_mono "${CMAKE_SOURCE_DIR}/Fonts/MAPLE_LICENSE.txt")
 endfunction()

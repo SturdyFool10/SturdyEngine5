@@ -9,6 +9,7 @@
 #include <chrono>
 #include <deque>
 #include <functional>
+#include <future>
 #include <limits>
 #include <memory>
 #include <unordered_map>
@@ -146,6 +147,20 @@ namespace SFT::Engine {
         /// @note Normal failures are returned through the type-specific error/status state; invalid input/state and underlying backend or resource failures are reported there when detected.
         Core::RendererExpected<Core::RenderSurfaceHandle> initialize(WindowManager::Window &window,
                                                                      const EngineConfig &config = {});
+
+        /// Starts listing the machine's GPUs on a worker thread, so the list is ready when `initialize` needs it. Listing creates an instance of every
+        /// graphics API and takes longer than creating the window, and it needs no window: call this before the window is created and the two run
+        /// at the same time. Optional (`initialize` lists them itself when this was not called) and harmless to call twice. Not available on the web.
+        ///
+        /// @param config The configuration `initialize` will be given (only the application name is used).
+        void prefetch_gpu_inventory(const EngineConfig &config);
+
+        /// Starts listing the machine's GPUs before any `Engine` exists, for the first `prefetch_gpu_inventory` or `initialize` to take. An
+        /// application calls this as the first thing `main` does, so the listing (the longest part of the engine's start) runs while the
+        /// application loads its settings and creates its window. Does nothing the second time, or on the web.
+        ///
+        /// @param app_name The application name the listing's graphics instances are created with.
+        static void begin_early_gpu_discovery(std::string app_name);
 
 
         /// Adds window using the supplied arguments and current state.
@@ -728,6 +743,8 @@ namespace SFT::Engine {
         SFT::Renderer::DebugDrawRenderer debug_draw_renderer_;
         DebugDraw debug_draw_;
         RHI::GpuInventory gpu_inventory_{};
+        /// The listing `prefetch_gpu_inventory` started, until `initialize` takes it.
+        std::future<RHI::GpuInventory> gpu_inventory_prefetch_;
         AssetManager assets_{renderer_};
         Ecs::ComponentRegistry ecs_component_registry_;
         RenderFrameRequests render_frame_requests_{assets_};

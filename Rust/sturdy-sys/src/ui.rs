@@ -880,6 +880,9 @@ pub mod ffi {
             features: &str,
         ) -> String;
         fn ui_unregister_font(engine: Pin<&mut EngineView>, font_id: u16);
+        /// Gives the embedded default font (font id 0 until an application registers its own) a colour emoji font (`kind == 255` = none) and one
+        /// fallback font for the codepoints it lacks (CJK, symbols). Returns an empty string on success, else the reason.
+        fn ui_set_default_font_fallbacks(engine: Pin<&mut EngineView>, emoji: &FontSource, fallback: &FontSource) -> String;
         /// Whether the UI may draw its textures through one descriptor table (on by default; only takes effect where the
         /// device supports it). A change rebuilds the UI renderer on the next frame.
         fn ui_set_bindless_textures(enabled: bool);

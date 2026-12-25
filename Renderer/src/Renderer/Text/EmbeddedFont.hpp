@@ -19,4 +19,10 @@ namespace SFT::Text {
     /// @note This function does not throw exceptions.
     [[nodiscard]] std::span<const std::byte> embedded_default_font_bytes() noexcept;
 
+    /// Returns the bytes of the font embedded as the UI's default CJK fallback (Maple Mono NF with the full Simplified Chinese set), which the
+    /// default UI font falls back to for Chinese, Japanese and Korean text. Backed by static storage like `embedded_default_font_bytes`.
+    ///
+    /// @note This function does not throw exceptions.
+    [[nodiscard]] std::span<const std::byte> embedded_default_cjk_font_bytes() noexcept;
+
 } // namespace SFT::Text

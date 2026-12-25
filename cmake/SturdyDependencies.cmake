@@ -2337,7 +2337,9 @@ function(sturdy_fetch_openxr_headers)
         add_library(Sturdy::OpenXrHeaders ALIAS sturdy_openxr_headers)
     endif()
     sturdy_mark_dependency_targets_exclude_from_all(sturdy_openxr_headers)
-    sturdy_register_license(openxr "${openxr_SOURCE_DIR}")
+    # Not sturdy_register_license(): its first match is COPYING.adoc (Khronos's own explainer, tagged CC-BY-4.0), which would list the headers under
+    # the documentation's license. The headers are Apache-2.0 OR MIT; LICENSE is the Apache-2.0 text.
+    sturdy_register_license_file(openxr "${openxr_SOURCE_DIR}/LICENSE")
 endfunction()
 
 function(sturdy_fetch_ufbx)

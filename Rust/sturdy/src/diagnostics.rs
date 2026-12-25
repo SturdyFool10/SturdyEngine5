@@ -543,6 +543,13 @@ mod raw_handles {
 
 pub use sturdy_sys::diagnostics::ffi::{HostVisibleMemory, HostVisibleMemoryKind, RamAccount, RamStack, RamUsage};
 
+/// Starts listing the machine's GPUs (the longest part of the engine's start) on a worker thread. Call it as the first thing `main` does: the
+/// listing then runs while the application loads its settings and the engine creates the window, and `run` finds it done. Harmless to skip,
+/// to call twice, or to call and never run an engine.
+pub fn prewarm_graphics(app_name: &str) {
+    ffi::prewarm_graphics(app_name);
+}
+
 /// Registers the calling thread's stack so [`ram_usage`] counts it. Every thread the engine starts has done this already; call it first thing in
 /// a thread you spawn yourself. Safe to repeat (it renames); the entry goes away when the thread exits.
 pub fn track_current_thread(name: &str) {

@@ -2,6 +2,8 @@
 #include <Foundation/Iter.hpp>
 
 #include <algorithm>
+#include <future>
+#include <optional>
 
 namespace SFT::RHI {
 
@@ -71,14 +73,13 @@ namespace SFT::RHI {
             return nullptr;
         }
 
-        /// Adds adapter using the supplied arguments and current state.
+        /// Adds one adapter's snapshot to the inventory, merging it into the physical GPU it belongs to.
         ///
         /// @param inventory `inventory` value used by the operation.
-        /// @param adapter `adapter` value used by the operation.
+        /// @param support The snapshot of one backend's view of the adapter.
         ///
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
-        void add_adapter(GpuInventory &inventory, const RhiAdapter &adapter) {
-            GpuApiSupport support = snapshot_adapter(adapter);
+        void add_support(GpuInventory &inventory, GpuApiSupport support) {
             PhysicalGpu *gpu = find_physical_gpu(inventory, support.adapter);
             if (gpu == nullptr) {
                 PhysicalGpu discovered{};
@@ -99,6 +100,38 @@ namespace SFT::RHI {
             gpu->api_support.push_back(std::move(support));
         }
 
+        /// What one backend found: its adapters as plain data (the instance that made them is gone by the time this is returned), or why it found none.
+        struct BackendDiscovery {
+            std::optional<BackendDiscoveryFailure> failure;
+            vector<GpuApiSupport> supports;
+        };
+
+        /// Creates `registration`'s instance, lists its adapters and snapshots them. Touches nothing shared, so backends can run at the same time.
+        [[nodiscard]] BackendDiscovery discover_backend(const BackendRegistry &registry, const BackendRegistration &registration,
+                                                        const InstanceDesc &instance_desc) {
+            BackendDiscovery found{};
+            const Foundation::Stopwatch stopwatch;
+            RhiExpected<unique_ptr<RhiInstance>> instance = registry.create_instance(registration.backend, instance_desc);
+            const auto created = stopwatch.elapsed_human();
+            if (!instance) {
+                found.failure = BackendDiscoveryFailure{.backend = registration.backend, .message = instance.error().message};
+                return found;
+            }
+            RhiExpected<vector<unique_ptr<RhiAdapter>>> adapters = (*instance)->enumerate_adapters();
+            if (!adapters) {
+                found.failure = BackendDiscoveryFailure{.backend = registration.backend, .message = adapters.error().message};
+                return found;
+            }
+            for (const unique_ptr<RhiAdapter> &adapter : *adapters) {
+                if (adapter != nullptr) {
+                    found.supports.push_back(snapshot_adapter(*adapter));
+                }
+            }
+            Foundation::log_trace("GPU discovery through {}: instance in {}, {} adapter(s) listed after {}.", backend_type_name(registration.backend), created,
+                                  found.supports.size(), stopwatch.elapsed_human());
+            return found;
+        }
+
     } // namespace
 
     /// Enumerates GPU inventory using the supplied arguments and current state.
@@ -109,23 +142,37 @@ namespace SFT::RHI {
     /// @return Returns the value produced by the operation.
     /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
     GpuInventory enumerate_gpu_inventory(const BackendRegistry &registry, const InstanceDesc &instance_desc) {
+        // Every backend but the last is discovered on its own thread (creating an instance and listing adapters takes milliseconds for each, and
+        // they do not depend on each other); the last runs here. The results are merged in registration order, so the inventory is the same as
+        // when they ran one after another.
+        const span<const BackendRegistration> backends = registry.backends();
+        vector<std::future<BackendDiscovery>> pending;
+        if (!backends.empty()) {
+            pending.reserve(backends.size() - 1);
+        }
+        for (usize index = 0; index + 1 < backends.size(); ++index) {
+            const BackendRegistration &registration = backends[index];
+            pending.push_back(std::async(std::launch::async, [&registry, &registration, &instance_desc] {
+                return discover_backend(registry, registration, instance_desc);
+            }));
+        }
+        vector<BackendDiscovery> results;
+        results.reserve(backends.size());
+        if (!backends.empty()) {
+            BackendDiscovery last = discover_backend(registry, backends.back(), instance_desc);
+            for (std::future<BackendDiscovery> &future : pending) {
+                results.push_back(future.get());
+            }
+            results.push_back(std::move(last));
+        }
         GpuInventory inventory{};
-        for (const BackendRegistration &registration : registry.backends()) {
-            RhiExpected<unique_ptr<RhiInstance>> instance = registry.create_instance(registration.backend, instance_desc);
-            if (!instance) {
-                inventory.failures.push_back({.backend = registration.backend, .message = instance.error().message});
+        for (BackendDiscovery &found : results) {
+            if (found.failure.has_value()) {
+                inventory.failures.push_back(std::move(*found.failure));
                 continue;
             }
-
-            RhiExpected<vector<unique_ptr<RhiAdapter>>> adapters = (*instance)->enumerate_adapters();
-            if (!adapters) {
-                inventory.failures.push_back({.backend = registration.backend, .message = adapters.error().message});
-                continue;
-            }
-            for (const unique_ptr<RhiAdapter> &adapter : *adapters) {
-                if (adapter != nullptr) {
-                    add_adapter(inventory, *adapter);
-                }
+            for (GpuApiSupport &support : found.supports) {
+                add_support(inventory, std::move(support));
             }
         }
         return inventory;

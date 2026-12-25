@@ -1754,6 +1754,16 @@ impl crate::Engine<'_> {
         register_font_stack(self.view_mut(), font_id, stack)
     }
 
+    /// Gives the engine's embedded default UI font (id 0 until replaced) a colour emoji font and a fallback for what it lacks (CJK, symbols), so an
+    /// application that ships those fonts need not build a font stack of its own. Both are read in place and must live for the whole program (an
+    /// `include_bytes!` font); `None` leaves that part out. Text re-shapes on the next frame.
+    pub fn set_default_ui_font_fallbacks(&mut self, emoji: Option<&'static [u8]>, fallback: Option<&'static [u8]>) -> Result<(), String> {
+        let none = ffi::FontSource { kind: 255, ..Default::default() };
+        let source = |bytes: Option<&'static [u8]>| bytes.map_or_else(|| none.clone(), |bytes| FontSource::Static(bytes).to_ffi(&[]));
+        let error = ffi::ui_set_default_font_fallbacks(self.view_mut(), &source(emoji), &source(fallback));
+        if error.is_empty() { Ok(()) } else { Err(error) }
+    }
+
     /// Forgets UI font `font_id` (id 0 falls back to the embedded default font).
     pub fn unregister_ui_font(&mut self, font_id: u16) {
         ffi::ui_unregister_font(self.view_mut(), font_id);

@@ -965,6 +965,8 @@ namespace SFT::Engine {
 
 
         const ApplicationConfig &config = client_->application_config();
+        // The GPU list takes longer than the window, and needs none: list them while the window is made.
+        engine_->prefetch_gpu_inventory(config.engine);
         if (!spawn_managed_window(
                 config.primary_window,
                 config.primary_window_factory,
