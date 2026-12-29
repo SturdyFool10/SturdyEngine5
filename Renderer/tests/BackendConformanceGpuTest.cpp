@@ -1072,7 +1072,7 @@ namespace {
         struct Case { float u, v; float expected; const char *name; };
         const auto run_with = [&](rhi::SamplerDesc sampler_desc, const std::vector<Case> &cases, const std::string &shader_source = {}) -> std::optional<Failure> {
             auto sampler = h.device.create_sampler(sampler_desc);
-            if (!sampler) return Failure{"sampler: " + sampler.error().message};
+            if (!sampler) return Failure{("sampler: " + sampler.error().message).cpp_string()};
             std::vector<float> uvs;
             for (const Case &c : cases) { uvs.push_back(c.u); uvs.push_back(c.v); }
             std::string error;
@@ -1221,7 +1221,7 @@ namespace {
         auto texture = h.device.create_texture(rhi::TextureDesc{.format = rhi::Format::RGBA8Unorm, .extent = {kSize, kSize, 2},
                                                                 .usage = rhi::TextureUsage::ColorAttachment | rhi::TextureUsage::TransferSrc | rhi::TextureUsage::Sampled,
                                                                 .label = "graph views probe"});
-        if (!texture) return Failure{"array texture: " + texture.error().message};
+        if (!texture) return Failure{("array texture: " + texture.error().message).cpp_string()};
         auto array_view = h.device.create_texture_view(rhi::TextureViewDesc{.texture = *texture, .view_type = rhi::TextureViewType::View2DArray, .format = rhi::Format::RGBA8Unorm,
                                                                             .mip_level_count = 1, .array_layer_count = 2});
         std::vector<rhi::TextureViewHandle> layer_views;

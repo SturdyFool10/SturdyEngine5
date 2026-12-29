@@ -356,7 +356,7 @@ namespace SFT::Core {
 
     struct RendererFeatureRequest {
         b8 raytracing = false;
-        b8 prefer_async_compute = false;
+        b8 prefer_async_compute = true;
         RHI::FeatureSet required_rhi_features{};
         RHI::FeatureSet optional_rhi_features{};
         u32 desired_frames_in_flight = 2;
@@ -377,6 +377,9 @@ namespace SFT::Core {
 
         Window *window = nullptr;
 
+        /// No window, no surface, no presentation: a device for compute (and transfer) work only. `window` must be null. The device has no swapchain
+        /// support at all. Only the Vulkan backend can do this so far; the others report `Unsupported`.
+        bool headless = false;
 
 
         span<const Slang::UnCompiledShader> uncompiled_shaders;

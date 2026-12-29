@@ -33,6 +33,13 @@ namespace {
         return condition;
     }
 
+    // RHI error and graph result messages are `UString`s, which do not convert to `std::string` implicitly.
+    template <typename S>
+        requires std::same_as<std::remove_cvref_t<S>, SFT::Foundation::UString>
+    bool check(bool condition, const S &message) {
+        return check(condition, message.cpp_string());
+    }
+
     constexpr u32 kSize = 64;
 
     struct Gate {
@@ -208,8 +215,8 @@ int main() {
         const auto *payload = static_cast<const KernelPayload *>(request.payload.get());
         Core::Slang::override_shader_module(payload->module, payload->source);
         auto kernel = renderer.prepare_compute_kernel(SFT::Renderer::ComputeKernelDescription{
-            .shader_path = "Shaders/" + payload->module + ".slang", .module_name = payload->module, .label = request.identity.label});
-        if (!kernel) return std::unexpected(kernel.error().message);
+            .shader_path = "Shaders/" + payload->module + ".slang", .module_name = payload->module, .label = request.identity.label.cpp_string()});
+        if (!kernel) return std::unexpected(kernel.error().message.cpp_string());
         return std::shared_ptr<const void>(std::make_shared<SFT::Renderer::ComputeKernelId>(*kernel));
     };
     auto service = std::make_shared<PipelineService>(std::move(service_config));

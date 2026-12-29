@@ -31,6 +31,41 @@ namespace SFT::Core::Slang {
 
     struct ShaderCompilerState;
     struct ShaderState;
+    struct HostCallableState;
+
+    /// Compiled CPU code that can be called in-process, produced by `Shader::host_callable`.
+    ///
+    /// Slang's CPU entry points are plain C functions: for an entry point `name` the module exports `name` (a range of thread groups),
+    /// `name_Group` (one group) and `name_Thread` (one thread), each taking `(Varying*, EntryPointUniforms*, GlobalUniforms*)`. See
+    /// Slang's docs/cpu-target.md for the layouts. Entry points cannot be called `main` on a CPU target.
+    ///
+    /// The code stays valid as long as any copy of this object exists. Calling it concurrently from several threads is fine for entry points
+    /// that only write to disjoint outputs (the usual compute pattern).
+    class HostCallableModule {
+      public:
+        HostCallableModule() noexcept;
+        ~HostCallableModule();
+        HostCallableModule(const HostCallableModule &) noexcept;
+        HostCallableModule &operator=(const HostCallableModule &) noexcept;
+        HostCallableModule(HostCallableModule &&) noexcept;
+        HostCallableModule &operator=(HostCallableModule &&) noexcept;
+
+        [[nodiscard]] explicit operator bool() const noexcept;
+
+        /// The address of an exported function, or null if the module has none by that name.
+        [[nodiscard]] void *find_function(const string &name) const noexcept;
+
+        /// The address of an exported variable (a `__global public __extern_cpp` one), or null.
+        [[nodiscard]] void *find_symbol(const string &name) const noexcept;
+
+      private:
+        friend class Shader;
+        explicit HostCallableModule(shared_ptr<HostCallableState> state) noexcept;
+
+        shared_ptr<HostCallableState> state_;
+    };
+
+
 
 
     class Shader {
@@ -126,6 +161,15 @@ namespace SFT::Core::Slang {
         /// @note Normal failures are returned through the type-specific error/status state; invalid input/state and underlying backend or resource failures are reported there when detected.
         [[nodiscard]] ShaderExpected<ShaderBytecode> entry_point_code(const ustr &entry_point_name, ShaderTargetFormat target) const;
 
+
+        /// The CPU machine code of one entry point, for a `ShaderTargetFormat::HostCallable` target, ready to call.
+        ///
+        /// @param entry_point_index Which entry point (reflection order).
+        /// @param target_index Which of the compile's targets; it must be a `HostCallable` one.
+        ///
+        /// @return The live module, or the reason there is none: the target is not `HostCallable`, there is no CPU back-end (see
+        /// `ShaderCompiler::cpu_jit_backend`), or the back-end rejected the code.
+        [[nodiscard]] ShaderExpected<HostCallableModule> host_callable(usize entry_point_index, usize target_index = 0) const;
 
         /// Releases compiler state using the supplied arguments and current state.
         ///
@@ -240,6 +284,13 @@ namespace SFT::Core::Slang {
         ///
         /// @note This function does not throw exceptions.
         void release_session() noexcept;
+
+        /// Which CPU back-end `ShaderTargetFormat::HostCallable` will use in this process (creates the compiler session if needed).
+        [[nodiscard]] CpuJitBackend cpu_jit_backend();
+
+        /// Where to find the `slang-llvm` library, if it is not beside the program. Applies to sessions created afterwards and to the current one.
+        /// The `STURDY_SLANG_LLVM` environment variable does the same without code.
+        static void set_cpu_jit_library_path(string path);
 
       private:
         explicit ShaderCompiler(shared_ptr<ShaderCompilerState> state);

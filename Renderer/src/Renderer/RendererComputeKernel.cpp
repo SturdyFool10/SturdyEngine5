@@ -113,9 +113,12 @@ namespace SFT::Renderer {
             resource.bindings.push_back(ComputeKernelResource::Binding{binding.name, binding.binding, binding.type});
         }
 
+        // Every dispatch of a kernel binds a fresh, frame-transient set 0; where the device can push descriptors that set never needs allocating.
+        resource.push_descriptor = device->is_enabled(RHI::Feature::PushDescriptors);
         auto bind_group_layout = device->create_bind_group_layout(RHI::BindGroupLayoutDesc{
             .entries = span<const RHI::BindGroupLayoutEntry>{generated.front().entries.data(), generated.front().entries.size()},
             .label = "compute kernel bind group layout",
+            .push_descriptor = resource.push_descriptor,
         });
         if (!bind_group_layout) {
             cleanup();
@@ -186,6 +189,7 @@ namespace SFT::Renderer {
         RHI::ComputePipelineHandle pipeline{};
         RHI::SamplerHandle sampler{};
         u32 push_constant_size = 0;
+        bool push_descriptor = false;
         vector<ComputeKernelResource::Binding> declared;
         string name;
         {
@@ -198,6 +202,7 @@ namespace SFT::Renderer {
             pipeline = resource.pipeline;
             sampler = resource.sampler;
             push_constant_size = resource.push_constant_size;
+            push_descriptor = resource.push_descriptor;
             declared = resource.bindings;
             name = resource.module_name + "::" + resource.entry_point;
         }
@@ -262,21 +267,27 @@ namespace SFT::Renderer {
             }
             entries.push_back(RHI::BindGroupEntry{.binding = binding.binding, .texture_view = view});
         }
-        auto bind_group = device->create_bind_group(RHI::BindGroupDesc{
-            .layout = layout,
-            .entries = span<const RHI::BindGroupEntry>{entries.data(), entries.size()},
-            .lifetime = RHI::BindGroupLifetime::FrameTransient,
-            .label = "compute kernel bind group",
-        });
-        if (!bind_group) {
-            return unexpected(graphics_error_from_rhi(bind_group.error(), ("create bind group for compute kernel '" + name + "'").c_str()));
-        }
-        {
-            auto guard = transient_bind_groups_lock_.lock();
-            transient_bind_groups.push_back(*bind_group);
-        }
         pass.set_pipeline(pipeline);
-        pass.set_bind_group(0, *bind_group);
+        if (push_descriptor) {
+            if (!pass.push_bind_group(0, layout, span<const RHI::BindGroupEntry>{entries.data(), entries.size()})) {
+                return unexpected(compute_kernel_error("Compute kernel '" + name + "' could not push its descriptors."));
+            }
+        } else {
+            auto bind_group = device->create_bind_group(RHI::BindGroupDesc{
+                .layout = layout,
+                .entries = span<const RHI::BindGroupEntry>{entries.data(), entries.size()},
+                .lifetime = RHI::BindGroupLifetime::FrameTransient,
+                .label = "compute kernel bind group",
+            });
+            if (!bind_group) {
+                return unexpected(graphics_error_from_rhi(bind_group.error(), ("create bind group for compute kernel '" + name + "'").c_str()));
+            }
+            {
+                auto guard = transient_bind_groups_lock_.lock();
+                transient_bind_groups.push_back(*bind_group);
+            }
+            pass.set_bind_group(0, *bind_group);
+        }
         if (push_constant_size != 0) {
             pass.set_push_constants(RHI::ShaderStage::Compute, 0, push_constants);
         }

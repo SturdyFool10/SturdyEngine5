@@ -106,10 +106,16 @@ namespace SFT::Core::Vulkan {
             .bindingCount = static_cast<u32>(binding_flags.size()),
             .pBindingFlags = binding_flags.empty() ? nullptr : binding_flags.data(),
         };
+        // A push-descriptor layout (the caller asked for one and the device has the feature): its sets are pushed into command buffers. It cannot also
+        // be update-after-bind or carry binding flags.
+        const bool push_descriptor = desc.push_descriptor && enabled_features_.has(rhi::Feature::PushDescriptors) && !any_update_after_bind &&
+                                     !any_binding_flags;
         const VkDescriptorSetLayoutCreateInfo layout_info{
             .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
             .pNext = any_binding_flags ? &binding_flags_info : nullptr,
-            .flags = any_update_after_bind
+            .flags = push_descriptor
+                         ? static_cast<VkDescriptorSetLayoutCreateFlags>(VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT)
+                     : any_update_after_bind
                          ? static_cast<VkDescriptorSetLayoutCreateFlags>(VK_DESCRIPTOR_SET_LAYOUT_CREATE_UPDATE_AFTER_BIND_POOL_BIT)
                          : 0u,
             .bindingCount = static_cast<u32>(bindings.size()),
@@ -123,6 +129,7 @@ namespace SFT::Core::Vulkan {
         return bind_group_layouts_.insert(BindGroupLayoutRecord{
             std::move(*layout),
             vector<rhi::BindGroupLayoutEntry>(desc.entries.begin(), desc.entries.end()),
+            push_descriptor,
         });
     }
 
@@ -153,6 +160,10 @@ namespace SFT::Core::Vulkan {
         BindGroupLayoutRecord *layout_record = bind_group_layouts_.find(desc.layout);
         if (layout_record == nullptr) {
             return rhi::rhi_error(rhi::RhiErrorCode::InvalidArgument, "create_bind_group: unknown bind group layout handle.");
+        }
+        if (layout_record->push_descriptor) {
+            return rhi::rhi_error(rhi::RhiErrorCode::InvalidArgument,
+                                  "create_bind_group: the layout is a push-descriptor layout; its groups are pushed with ComputePassEncoder::push_bind_group.");
         }
 
 
@@ -504,6 +515,81 @@ namespace SFT::Core::Vulkan {
     void VulkanRhiDeviceBridge::destroy_pipeline_layout(rhi::PipelineLayoutHandle handle) noexcept {
         ZoneScopedN("VulkanRhiDeviceBridge::destroy_pipeline_layout");
         pipeline_layouts_.erase(handle);
+    }
+
+    rhi::RhiResult VulkanRhiDeviceBridge::push_descriptors(VkCommandBuffer command_buffer, VkPipelineBindPoint bind_point, VkPipelineLayout pipeline_layout,
+                                                           u32 set, rhi::BindGroupLayoutHandle layout, std::span<const rhi::BindGroupEntry> entries) {
+        ZoneScopedN("VulkanRhiDeviceBridge::push_descriptors");
+        const BindGroupLayoutRecord *layout_record = bind_group_layouts_.find(layout);
+        if (layout_record == nullptr || !layout_record->push_descriptor) {
+            return rhi::rhi_error(rhi::RhiErrorCode::InvalidArgument, "push_bind_group: the layout is unknown or was not created as a push-descriptor layout.");
+        }
+        DescriptorSetWriter writer;
+        for (const rhi::BindGroupEntry &entry : entries) {
+            const rhi::BindGroupLayoutEntry *layout_entry = nullptr;
+            for (const rhi::BindGroupLayoutEntry &candidate : layout_record->entries) {
+                if (candidate.binding == entry.binding) {
+                    layout_entry = &candidate;
+                    break;
+                }
+            }
+            if (layout_entry == nullptr) {
+                return rhi::rhi_error(rhi::RhiErrorCode::InvalidArgument, "push_bind_group: entry binding is not present in the layout.");
+            }
+            switch (layout_entry->type) {
+                case rhi::BindingType::UniformBuffer:
+                case rhi::BindingType::StorageBuffer:
+                case rhi::BindingType::ReadOnlyStorageBuffer: {
+                    BufferRecord *buffer_record = buffers_.find(entry.buffer);
+                    if (buffer_record == nullptr) {
+                        return rhi::rhi_error(rhi::RhiErrorCode::InvalidArgument, "push_bind_group: unknown buffer handle for a buffer binding.");
+                    }
+                    writer.write_buffer(entry.binding, to_vk(layout_entry->type), buffer_record->buffer.vk_handle(), entry.offset,
+                                        entry.size == 0 ? VK_WHOLE_SIZE : static_cast<VkDeviceSize>(entry.size), entry.array_element);
+                    break;
+                }
+                case rhi::BindingType::SampledTexture:
+                case rhi::BindingType::StorageTexture:
+                case rhi::BindingType::InputAttachment: {
+                    VulkanImageView *view = texture_views_.find(entry.texture_view);
+                    if (view == nullptr) {
+                        return rhi::rhi_error(rhi::RhiErrorCode::InvalidArgument, "push_bind_group: unknown texture view handle for an image binding.");
+                    }
+                    writer.write_image(entry.binding, to_vk(layout_entry->type), view->vk_handle(),
+                                       layout_entry->type == rhi::BindingType::StorageTexture ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                                       VK_NULL_HANDLE, entry.array_element);
+                    break;
+                }
+                case rhi::BindingType::Sampler: {
+                    VulkanSampler *sampler = samplers_.find(entry.sampler);
+                    if (sampler == nullptr) {
+                        return rhi::rhi_error(rhi::RhiErrorCode::InvalidArgument, "push_bind_group: unknown sampler handle for a sampler binding.");
+                    }
+                    writer.write_sampler(entry.binding, sampler->vk_handle(), entry.array_element);
+                    break;
+                }
+                case rhi::BindingType::CombinedImageSampler: {
+                    VulkanImageView *view = texture_views_.find(entry.texture_view);
+                    VulkanSampler *sampler = samplers_.find(entry.sampler);
+                    if (view == nullptr || sampler == nullptr) {
+                        return rhi::rhi_error(rhi::RhiErrorCode::InvalidArgument, "push_bind_group: unknown view/sampler for a combined-image-sampler binding.");
+                    }
+                    writer.write_combined_image_sampler(entry.binding, view->vk_handle(), sampler->vk_handle(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                                                        entry.array_element);
+                    break;
+                }
+                case rhi::BindingType::AccelerationStructure: {
+                    AccelerationStructureRecord *as_record = acceleration_structures_.find(entry.acceleration_structure);
+                    if (as_record == nullptr) {
+                        return rhi::rhi_error(rhi::RhiErrorCode::InvalidArgument, "push_bind_group: unknown acceleration structure handle.");
+                    }
+                    writer.write_acceleration_structure(entry.binding, as_record->acceleration_structure.vk_handle(), entry.array_element);
+                    break;
+                }
+            }
+        }
+        writer.push(command_buffer, bind_point, pipeline_layout, set);
+        return {};
     }
 
 } // namespace SFT::Core::Vulkan

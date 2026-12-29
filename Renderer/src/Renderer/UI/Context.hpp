@@ -524,7 +524,11 @@ namespace SFT::UI {
         ///
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
         void register_font(FontId font_id, const Text::Font &font, const Text::Font *emoji_fallback = nullptr,
-                           std::span<const Text::Font *const> fallbacks = {});
+                           std::span<const Text::Font *const> fallbacks = {}, bool emoji_is_color = true);
+
+        /// Registers a stack built by `Text::FontManager` (a role or family, with its emoji font and script fallbacks) under `font_id`; the
+        /// context keeps the stack alive. This is how an application points UI font ids at "the serif font", "the monospace font", and so on.
+        void register_font_stack(FontId font_id, std::shared_ptr<const Text::ResolvedFontStack> stack);
 
         /// Forgets `font_id`. Registering a different font under an id that is in use is also fine at any time: the
         /// text caches start over for that id, so a live font change re-shapes on the next frame.

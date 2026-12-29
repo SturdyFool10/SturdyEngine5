@@ -1,5 +1,8 @@
 #include <Core/Vulkan/VulkanApiLevel.hpp>
 
+#include <mutex>
+#include <volk.h>
+
 #include <cstdio>
 #include <cstdlib>
 
@@ -29,6 +32,54 @@ namespace SFT::Core::Vulkan {
     bool dynamic_rendering_disabled_by_environment() noexcept {
         const char *value = std::getenv("STURDY_VULKAN_DISABLE_DYNAMIC_RENDERING");
         return value != nullptr && *value != '\0' && *value != '0';
+    }
+
+    namespace {
+        struct LoaderState {
+            std::mutex mutex;
+            int live = 0;
+            VkInstance reference = VK_NULL_HANDLE;
+            bool reference_headless = true;
+        };
+
+        LoaderState &loader_state() {
+            static LoaderState state;
+            return state;
+        }
+    } // namespace
+
+    void loader_instance_created(VkInstance instance, bool headless) {
+        LoaderState &s = loader_state();
+        std::lock_guard lock(s.mutex);
+        ++s.live;
+        if (s.live == 1 || (!headless && s.reference_headless) || !headless) {
+            // the first, or one with windows' extensions: its pointers are the ones to share
+            volkLoadInstance(instance);
+            s.reference = instance;
+            s.reference_headless = headless;
+        } else if (s.reference != VK_NULL_HANDLE) {
+            // another windowless one: take the pointers back from the reference, away from whichever device had loaded its own
+            volkLoadInstance(s.reference);
+        } else {
+            volkLoadInstance(instance);
+        }
+    }
+
+    void loader_instance_destroyed(VkInstance instance) {
+        LoaderState &s = loader_state();
+        std::lock_guard lock(s.mutex);
+        --s.live;
+        if (s.reference == instance) {
+            // the pointers stay valid (they are the loader's, not the instance's) but are no longer a source to reload from
+            s.reference = VK_NULL_HANDLE;
+            s.reference_headless = true;
+        }
+    }
+
+    bool loader_device_may_load_direct() noexcept {
+        LoaderState &s = loader_state();
+        std::lock_guard lock(s.mutex);
+        return s.live <= 1;
     }
 
     void apply_promoted_entry_point_fallbacks(u32 device_version) noexcept {

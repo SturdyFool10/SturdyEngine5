@@ -67,8 +67,84 @@ namespace SFT::Text {
 
     struct OpenTypeFeature {
         u32 tag = 0;
+        /// What the engine knows the registered feature as ("Standard Ligatures"); empty for a tag it has no description of.
         UString name;
+        /// The label the font itself gives the feature (its name table's feature UI label, e.g. "Slashed zero" for `zero` or a stylistic set's
+        /// name for `ss01`); empty when the font does not name it.
+        UString label;
+        /// The feature is defined in the font's substitution (`GSUB`) and/or positioning (`GPOS`) table.
+        bool in_gsub = false;
+        bool in_gpos = false;
+        /// For a character variant (`cv01`..`cv99`): how many alternates the font offers, so a value of `1..variants` selects one. 0 otherwise.
+        u32 variants = 0;
     };
+
+    /// CSS `font-variant-*` expressed over OpenType features, for the common cases: what HTML's `<font>`/`font-variant` can ask for. Anything
+    /// not covered here (including tags only one font defines) goes through the raw feature list (`StackRequest::features`).
+    enum class CapsVariant : u8 { Normal, SmallCaps, AllSmallCaps, PetiteCaps, AllPetiteCaps, Unicase, TitlingCaps };
+    enum class NumericFigure : u8 { Default, Lining, Oldstyle };
+    enum class NumericSpacing : u8 { Default, Proportional, Tabular };
+    enum class NumericFraction : u8 { Default, Diagonal, Stacked };
+    enum class VariantPosition : u8 { Normal, Subscript, Superscript };
+    enum class EastAsianForm : u8 { Default, Jis78, Jis83, Jis90, Jis04, Simplified, Traditional };
+
+    struct FontVariants {
+        CapsVariant caps = CapsVariant::Normal;
+        NumericFigure figure = NumericFigure::Default;
+        NumericSpacing spacing = NumericSpacing::Default;
+        NumericFraction fraction = NumericFraction::Default;
+        bool ordinal = false;
+        bool slashed_zero = false;
+        /// `nullopt` leaves the font's default; `true` forces on, `false` forces off.
+        optional<bool> common_ligatures;
+        optional<bool> discretionary_ligatures;
+        optional<bool> historical_ligatures;
+        optional<bool> contextual_alternates;
+        optional<bool> kerning;
+        VariantPosition position = VariantPosition::Normal;
+        EastAsianForm east_asian = EastAsianForm::Default;
+        bool full_width = false;
+        bool proportional_width = false;
+        bool ruby = false;
+        bool historical_forms = false;
+        /// Stylistic sets 1..20 (`ss01`..`ss20`) to switch on.
+        vector<u8> stylistic_sets;
+        /// Character variants: (number 1..99, alternate) -> `cvNN=alternate`.
+        vector<std::pair<u8, u32>> character_variants;
+        /// `swsh`, `ornm` and `nalt` with the given alternate (0 = not requested).
+        u32 swash = 0;
+        u32 ornaments = 0;
+        u32 annotation = 0;
+    };
+
+    /// The feature specifications (`smcp`, `-liga`, `ss03`, `cv05=2`, ...) `variants` stands for, in an order where later ones win.
+    [[nodiscard]] vector<string> variant_features(const FontVariants &variants);
+
+    /// One variation axis of a variable font, including custom axes (any four-character tag a designer made up).
+    struct FontAxis {
+        string tag;
+        /// The name the font gives the axis ("Weight", "Grade"); empty when it has none.
+        UString name;
+        f32 min_value = 0.0f;
+        f32 default_value = 0.0f;
+        f32 max_value = 0.0f;
+        /// True for the registered axes (`wght`, `wdth`, `slnt`, `ital`, `opsz`); lower-case tags are registered, upper-case are custom.
+        bool registered = false;
+    };
+
+    [[nodiscard]] vector<FontAxis> font_axes(const Font &font);
+
+    /// The four characters of `tag` ("liga").
+    [[nodiscard]] string feature_tag_string(u32 tag);
+
+    /// The script tags (ISO 15924 style, "Latn", "Arab", "Hani") the font's layout tables define features for.
+    [[nodiscard]] vector<string> font_scripts(const Font &font);
+
+    /// Whether the font defines `tag` for the script and language.
+    [[nodiscard]] bool font_has_feature(const Font &font, u32 tag, const ustr &script = ustr{}, const ustr &language = ustr{});
+
+    /// Joins feature specifications (`liga`, `-calt`, `ss01=2`, `+kern`) into the comma-separated form `parse_feature_settings` and the UI take.
+    [[nodiscard]] string join_feature_specifications(const vector<string> &specifications);
 
 
     /// Performs the feature tag operation using the supplied arguments.

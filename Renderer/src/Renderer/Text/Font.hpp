@@ -7,6 +7,7 @@
 #include <hb.h>
 #include <ft2build.h>
 #include FT_FREETYPE_H
+#include <filesystem>
 #include <span>
 #include <utility>
 #include <vector>
@@ -76,6 +77,12 @@ namespace SFT::Text {
         /// @return Returns the same value or error alternatives as `load`.
         [[nodiscard]] static TextExpected<Font> load_static(span<const std::byte> data, unsigned int face_index = 0);
 
+
+        /// Loads a face straight from a font file, memory-mapped rather than read into the heap: a CJK font is tens of megabytes, and only
+        /// the glyphs actually drawn are ever paged in. Collections (`.ttc`/`.otc`) pick their face with `face_index`.
+        ///
+        /// @return Returns the same value or error alternatives as `load`; `LoadFailed` also covers an unreadable file.
+        [[nodiscard]] static TextExpected<Font> load_file(const std::filesystem::path &path, unsigned int face_index = 0);
 
         /// Loads hinted.
         ///
@@ -162,6 +169,9 @@ namespace SFT::Text {
       private:
         /// The shared body of `load` and `load_static`; `copy` says whether HarfBuzz duplicates `data`.
         [[nodiscard]] static TextExpected<Font> load_with_memory_mode(span<const std::byte> data, unsigned int face_index, bool copy);
+
+        /// Wraps `blob` (ownership transferred) as a face; shared by every loader that already holds a HarfBuzz blob.
+        [[nodiscard]] static TextExpected<Font> from_blob(hb_blob_t *blob, unsigned int face_index);
 
         /// Resets the object to its baseline state.
         ///

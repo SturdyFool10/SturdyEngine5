@@ -288,6 +288,11 @@ namespace SFT::Renderer {
             resource.concurrent_queue_classes.assign(
                 concurrent_queue_classes.begin(), concurrent_queue_classes.end());
         }
+        // Textures are sampled by the graphics queue and written first by the transfer queue (`write_texture`): share them between the two families
+        // (a no-op on a device with one family, and on backends that ignore it). Buffers and render targets are not touched by this.
+        if (resource.concurrent_queue_classes.empty() && device->backend_type() == RHI::BackendType::Vulkan) {
+            resource.concurrent_queue_classes = {RHI::QueueClass::Graphics, RHI::QueueClass::Transfer};
+        }
         const span<const RHI::QueueClass> replay_queue_classes{
             resource.concurrent_queue_classes.data(), resource.concurrent_queue_classes.size()};
 
@@ -339,7 +344,7 @@ namespace SFT::Renderer {
         if (!resource.pixel_data.empty()) {
             const span<const std::byte> pixels{resource.pixel_data.data(), resource.pixel_data.size()};
             if (Core::RendererResult upload = upload_texture_rgba(
-                    resource, resource.width, resource.height, resource.format, pixels);
+                    resource, resource.width, resource.height, resource.format, pixels, /*fresh=*/true);
                 !upload.has_value()) {
                 device->destroy_sampler(resource.sampler);
                 device->destroy_texture_view(resource.view);
@@ -574,7 +579,7 @@ namespace SFT::Renderer {
     /// @note Normal failures are returned through the type-specific error/status state; invalid input/state and underlying backend or resource failures are reported there when detected.
     /// @note Error/status alternatives explicitly produced by this implementation include `GraphicsBackendErrorCode::OperationFailed`.
     Core::RendererResult Renderer::upload_texture_rgba(TextureResource &resource, u32 width, u32 height,
-                                                       RHI::Format format, span<const std::byte> data) {
+                                                       RHI::Format format, span<const std::byte> data, bool fresh) {
         ZoneScopedN("Renderer::upload_texture_rgba");
         RHI::RhiDevice *device = rhi_device();
         if (device == nullptr) {
@@ -588,6 +593,35 @@ namespace SFT::Renderer {
         // see TextureUploadPacking.hpp for why the two must stay in exact agreement.
         const RHI::BackendType backend = device->backend_type();
         const bool padded_rows = backend_requires_padded_texture_rows(backend);
+        // A texture nothing has used yet: queue its first contents on the transfer queue and return. The device orders the copy before every later submission,
+        // so the frame that first samples the texture waits for it on the GPU and nobody waits on the CPU. A backend or texture that cannot (an exclusive
+        // texture, no second queue family) says Unsupported and the upload below runs as it always did.
+        if (fresh && !padded_rows && resource.mip_levels != 0) {
+            const u64 copy_alignment = texture_copy_offset_alignment(format);
+            vector<RHI::TextureWrite> writes;
+            writes.reserve(resource.mip_levels);
+            u64 level_offset = 0;
+            u32 level_width = width;
+            u32 level_height = height;
+            bool fits = copy_alignment != 0;
+            for (u32 level = 0; level < resource.mip_levels && fits; ++level) {
+                const u64 level_bytes = texture_data_bytes(format, level_width, level_height);
+                fits = level_offset + level_bytes <= data.size();
+                if (fits) {
+                    writes.push_back(RHI::TextureWrite{.mip_level = level,
+                                                       .extent = RHI::Extent3D{.width = level_width, .height = level_height, .depth_or_layers = 1},
+                                                       .data = data.subspan(level_offset, level_bytes)});
+                    level_offset = align_up(level_offset + level_bytes, copy_alignment);
+                }
+                level_width = std::max(level_width / 2u, 1u);
+                level_height = std::max(level_height / 2u, 1u);
+            }
+            if (fits) {
+                if (RHI::RhiResult queued = device->write_texture(resource.texture, span<const RHI::TextureWrite>{writes.data(), writes.size()}); queued) {
+                    return {};
+                }
+            }
+        }
         vector<std::byte> padded_data;
         span<const std::byte> upload_data = data;
         if (padded_rows) {

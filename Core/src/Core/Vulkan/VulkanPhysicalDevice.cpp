@@ -268,8 +268,11 @@ void VulkanPhysicalDevice::query_features2(VkPhysicalDeviceFeatures2 &features) 
             vkGetPhysicalDeviceQueueFamilyProperties2(this->device_, &queueFamCount, qfamprops.data());
             auto indices = std::views::iota(0u, queueFamCount);
             auto match = std::ranges::find_if(indices, [&](u32 idx) {
-                VkBool32 hasPresentSupp = VK_FALSE;
-                vkGetPhysicalDeviceSurfaceSupportKHR(this->device_, idx, surface, &hasPresentSupp);
+                // no surface (a headless device): nothing to present to, so every family counts
+                VkBool32 hasPresentSupp = surface == VK_NULL_HANDLE ? VK_TRUE : VK_FALSE;
+                if (surface != VK_NULL_HANDLE) {
+                    vkGetPhysicalDeviceSurfaceSupportKHR(this->device_, idx, surface, &hasPresentSupp);
+                }
                 return (qfamprops[idx].queueFamilyProperties.queueFlags & VK_QUEUE_GRAPHICS_BIT) && hasPresentSupp;
             });
             if (match == indices.end())
@@ -291,6 +294,9 @@ void VulkanPhysicalDevice::query_features2(VkPhysicalDeviceFeatures2 &features) 
                 return presentQueueFamIdx;
             auto indices = std::views::iota(0u, static_cast<u32>(queue_families_.size()));
             auto match = std::ranges::find_if(indices, [&](u32 i) {
+                if (surface == VK_NULL_HANDLE) {
+                    return true;
+                }
                 VkBool32 supported = VK_FALSE;
                 return vkGetPhysicalDeviceSurfaceSupportKHR(device_, i, surface, &supported) == VK_SUCCESS && supported;
             });
@@ -309,6 +315,9 @@ void VulkanPhysicalDevice::query_features2(VkPhysicalDeviceFeatures2 &features) 
 /// @note This function does not throw exceptions.
 [[nodiscard]] bool VulkanPhysicalDevice::queue_family_supports_present(u32 family_index, VkSurfaceKHR surface) const noexcept {
             ZoneScopedN("VulkanPhysicalDevice::queue_family_supports_present");
+            if (surface == VK_NULL_HANDLE) {
+                return true;
+            }
             VkBool32 supported = VK_FALSE;
             return vkGetPhysicalDeviceSurfaceSupportKHR(device_, family_index, surface, &supported) == VK_SUCCESS &&
                    supported == VK_TRUE;

@@ -756,13 +756,13 @@ namespace SFT::Runtime {
             return {};
         }
         if (!tweak_panel_font_registered_) {
-            // Maple is embedded in the Renderer, so the panel's text never depends on the working directory.
-            if (auto loaded = Text::Font::load(Text::embedded_default_font_bytes())) {
-                tweak_panel_font_ = std::move(*loaded);
-                screen_ui_->context().register_font(kTweakPanelFontId, tweak_panel_font_);
+            // The font manager's default stack: Maple is embedded in the Renderer, so the panel's text never depends on the working directory,
+            // and the system's emoji and CJK fonts cover whatever Maple lacks.
+            if (auto stack = Text::FontManager::global().default_ui_stack()) {
+                screen_ui_->context().register_font_stack(kTweakPanelFontId, std::move(stack));
                 tweak_panel_font_registered_ = true;
             } else {
-                Foundation::log_warn("Runtime tweak panel: failed to load the embedded font: {}", loaded.error().message);
+                Foundation::log_warn("Runtime tweak panel: no usable font");
             }
         }
 

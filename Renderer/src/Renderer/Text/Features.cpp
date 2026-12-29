@@ -1,7 +1,12 @@
 #include <Renderer/Text/Features.hpp>
 
 #include <algorithm>
+#include <cstdio>
 #include <format>
+#include <initializer_list>
+#include <iterator>
+
+#include <Renderer/Text/FontDatabase.hpp>
 
 using std::string_view;
 
@@ -297,15 +302,191 @@ vector<OpenTypeFeature> available_features(const Font &font, const ustr &script,
 
     for (hb_tag_t table_tag : {HB_OT_TAG_GSUB, HB_OT_TAG_GPOS}) {
         for (u32 tag : Detail::table_feature_tags(face, table_tag, script, language)) {
-            const bool already_listed = std::ranges::any_of(features, [tag](const OpenTypeFeature &existing) {
-                return existing.tag == tag;
-            });
-            if (!already_listed) {
+            auto existing = std::ranges::find_if(features, [tag](const OpenTypeFeature &listed) { return listed.tag == tag; });
+            if (existing == features.end()) {
                 features.push_back(OpenTypeFeature{.tag = tag, .name = feature_name(tag)});
+                existing = std::prev(features.end());
+            }
+            (table_tag == HB_OT_TAG_GSUB ? existing->in_gsub : existing->in_gpos) = true;
+
+            // The font's own label and parameter count for the feature (stylistic sets and character variants usually have them).
+            if (existing->label.empty() && existing->variants == 0) {
+                // The font's feature list is indexed; the first entry with this tag carries the name ids.
+                unsigned int index = 0;
+                bool found = false;
+                unsigned int probe = 0;
+                const unsigned int total = hb_ot_layout_table_get_feature_tags(face, table_tag, 0, &probe, nullptr);
+                vector<hb_tag_t> all_tags(total);
+                unsigned int written = total;
+                hb_ot_layout_table_get_feature_tags(face, table_tag, 0, &written, all_tags.data());
+                for (unsigned int i = 0; i < written && !found; ++i) {
+                    if (all_tags[i] == tag) {
+                        index = i;
+                        found = true;
+                    }
+                }
+                if (found) {
+                    hb_ot_name_id_t label_id = HB_OT_NAME_ID_INVALID;
+                    hb_ot_name_id_t tooltip_id = HB_OT_NAME_ID_INVALID;
+                    hb_ot_name_id_t sample_id = HB_OT_NAME_ID_INVALID;
+                    hb_ot_name_id_t first_parameter_id = HB_OT_NAME_ID_INVALID;
+                    unsigned int named_parameters = 0;
+                    if (hb_ot_layout_feature_get_name_ids(face, table_tag, index, &label_id, &tooltip_id, &sample_id, &named_parameters,
+                                                          &first_parameter_id)) {
+                        if (label_id != HB_OT_NAME_ID_INVALID) {
+                            existing->label = Detail::read_name(face, label_id);
+                        }
+                        existing->variants = named_parameters;
+                    }
+                }
             }
         }
     }
     return features;
+}
+
+string feature_tag_string(u32 tag) {
+    char code[5] = {static_cast<char>((tag >> 24) & 0xFF), static_cast<char>((tag >> 16) & 0xFF), static_cast<char>((tag >> 8) & 0xFF),
+                    static_cast<char>(tag & 0xFF), '\0'};
+    return string{code, 4};
+}
+
+vector<string> font_scripts(const Font &font) {
+    vector<string> scripts;
+    if (!font) {
+        return scripts;
+    }
+    for (hb_tag_t table_tag : {HB_OT_TAG_GSUB, HB_OT_TAG_GPOS}) {
+        unsigned int probe = 0;
+        // With no output array the return value is the number of scripts.
+        const unsigned int count = hb_ot_layout_table_get_script_tags(font.face_handle(), table_tag, 0, &probe, nullptr);
+        vector<hb_tag_t> tags(count);
+        unsigned int written = count;
+        hb_ot_layout_table_get_script_tags(font.face_handle(), table_tag, 0, &written, tags.data());
+        tags.resize(written);
+        for (const hb_tag_t tag : tags) {
+            string code = feature_tag_string(tag);
+            if (std::ranges::find(scripts, code) == scripts.end()) {
+                scripts.push_back(std::move(code));
+            }
+        }
+    }
+    return scripts;
+}
+
+bool font_has_feature(const Font &font, u32 tag, const ustr &script, const ustr &language) {
+    if (!font) {
+        return false;
+    }
+    for (const hb_tag_t table_tag : {HB_OT_TAG_GSUB, HB_OT_TAG_GPOS}) {
+        const vector<u32> tags = Detail::table_feature_tags(font.face_handle(), table_tag, script, language);
+        if (std::ranges::find(tags, tag) != tags.end()) {
+            return true;
+        }
+    }
+    return false;
+}
+
+vector<string> variant_features(const FontVariants &v) {
+    vector<string> out;
+    const auto flag = [&out](const optional<bool> &value, std::initializer_list<const char *> tags) {
+        if (value) {
+            for (const char *tag : tags) {
+                out.push_back(*value ? string{tag} : "-" + string{tag});
+            }
+        }
+    };
+    const auto numbered = [](const char *prefix, u32 number) {
+        char digits[8];
+        std::snprintf(digits, sizeof(digits), "%02u", number % 100);
+        return string{prefix} + digits;
+    };
+
+    flag(v.common_ligatures, {"liga", "clig"});
+    flag(v.discretionary_ligatures, {"dlig"});
+    flag(v.historical_ligatures, {"hlig"});
+    flag(v.contextual_alternates, {"calt"});
+    flag(v.kerning, {"kern"});
+    switch (v.caps) {
+    case CapsVariant::Normal: break;
+    case CapsVariant::SmallCaps: out.push_back("smcp"); break;
+    case CapsVariant::AllSmallCaps: out.insert(out.end(), {"smcp", "c2sc"}); break;
+    case CapsVariant::PetiteCaps: out.push_back("pcap"); break;
+    case CapsVariant::AllPetiteCaps: out.insert(out.end(), {"pcap", "c2pc"}); break;
+    case CapsVariant::Unicase: out.push_back("unic"); break;
+    case CapsVariant::TitlingCaps: out.push_back("titl"); break;
+    }
+    if (v.figure == NumericFigure::Lining) out.push_back("lnum");
+    if (v.figure == NumericFigure::Oldstyle) out.push_back("onum");
+    if (v.spacing == NumericSpacing::Proportional) out.push_back("pnum");
+    if (v.spacing == NumericSpacing::Tabular) out.push_back("tnum");
+    if (v.fraction == NumericFraction::Diagonal) out.push_back("frac");
+    if (v.fraction == NumericFraction::Stacked) out.push_back("afrc");
+    if (v.ordinal) out.push_back("ordn");
+    if (v.slashed_zero) out.push_back("zero");
+    if (v.position == VariantPosition::Subscript) out.push_back("subs");
+    if (v.position == VariantPosition::Superscript) out.push_back("sups");
+    switch (v.east_asian) {
+    case EastAsianForm::Default: break;
+    case EastAsianForm::Jis78: out.push_back("jp78"); break;
+    case EastAsianForm::Jis83: out.push_back("jp83"); break;
+    case EastAsianForm::Jis90: out.push_back("jp90"); break;
+    case EastAsianForm::Jis04: out.push_back("jp04"); break;
+    case EastAsianForm::Simplified: out.push_back("smpl"); break;
+    case EastAsianForm::Traditional: out.push_back("trad"); break;
+    }
+    if (v.full_width) out.push_back("fwid");
+    if (v.proportional_width) out.push_back("pwid");
+    if (v.ruby) out.push_back("ruby");
+    if (v.historical_forms) out.push_back("hist");
+    for (const u8 set : v.stylistic_sets) {
+        if (set >= 1 && set <= 20) {
+            out.push_back(numbered("ss", set));
+        }
+    }
+    for (const auto &[number, alternate] : v.character_variants) {
+        if (number >= 1 && number <= 99) {
+            out.push_back(numbered("cv", number) + "=" + std::to_string(alternate));
+        }
+    }
+    if (v.swash != 0) out.push_back("swsh=" + std::to_string(v.swash));
+    if (v.ornaments != 0) out.push_back("ornm=" + std::to_string(v.ornaments));
+    if (v.annotation != 0) out.push_back("nalt=" + std::to_string(v.annotation));
+    return out;
+}
+
+vector<FontAxis> font_axes(const Font &font) {
+    vector<FontAxis> out;
+    if (!font) {
+        return out;
+    }
+    hb_face_t *face = font.face_handle();
+    const unsigned int count = hb_ot_var_get_axis_count(face);
+    vector<hb_ot_var_axis_info_t> infos(count);
+    unsigned int returned = count;
+    hb_ot_var_get_axis_infos(face, 0, &returned, infos.data());
+    for (unsigned int i = 0; i < returned; ++i) {
+        FontAxis axis;
+        axis.tag = feature_tag_string(infos[i].tag);
+        axis.name = Detail::read_name(face, infos[i].name_id);
+        axis.min_value = infos[i].min_value;
+        axis.default_value = infos[i].default_value;
+        axis.max_value = infos[i].max_value;
+        axis.registered = axis.tag == "wght" || axis.tag == "wdth" || axis.tag == "slnt" || axis.tag == "ital" || axis.tag == "opsz";
+        out.push_back(std::move(axis));
+    }
+    return out;
+}
+
+string join_feature_specifications(const vector<string> &specifications) {
+    string joined;
+    for (const string &specification : specifications) {
+        if (!joined.empty()) {
+            joined += ',';
+        }
+        joined += specification;
+    }
+    return joined;
 }
 
 /// Disables ligatures using the supplied arguments and current state.

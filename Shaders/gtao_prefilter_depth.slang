@@ -23,17 +23,21 @@ ConstantBuffer<GtaoConstants> gtao;
 // this is a pure type-widening fix with no behavior change on any target.
 DepthTexture2D sceneDepth;
 // WGSL's texture_storage_2d requires a format in the type itself; must match the RHI::Format the
-// depth-pyramid mips are actually created with (RHI::Format::R32Float). Write-only: this pass never
-// reads back its own output.
-[format("r32f")]
+// depth-pyramid mips are actually created with: R32Float, or R16Float when the renderer compiles this
+// module with GTAO_PYRAMID_FORMAT="r16f" (a device with shaderStorageImageExtendedFormats; half the
+// bandwidth for the pyramid). Write-only: this pass never reads back its own output.
+#ifndef GTAO_PYRAMID_FORMAT
+#define GTAO_PYRAMID_FORMAT "r32f"
+#endif
+[format(GTAO_PYRAMID_FORMAT)]
 WTexture2D<float> viewDepthMip0;
-[format("r32f")]
+[format(GTAO_PYRAMID_FORMAT)]
 WTexture2D<float> viewDepthMip1;
-[format("r32f")]
+[format(GTAO_PYRAMID_FORMAT)]
 WTexture2D<float> viewDepthMip2;
-[format("r32f")]
+[format(GTAO_PYRAMID_FORMAT)]
 WTexture2D<float> viewDepthMip3;
-[format("r32f")]
+[format(GTAO_PYRAMID_FORMAT)]
 WTexture2D<float> viewDepthMip4;
 
 groupshared float gtaoSharedDepths[8][8];

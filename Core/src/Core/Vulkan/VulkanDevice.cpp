@@ -118,12 +118,18 @@ VulkanDevice &VulkanDevice::operator=(VulkanDevice &&o) noexcept {
             priorities.reserve(families.size());
             vector<VkDeviceQueueCreateInfo> queue_infos;
             queue_infos.reserve(families.size());
+            // Outlives the loop: the queue create infos point at it.
+            const VkDeviceQueueGlobalPriorityCreateInfo high_priority{
+                .sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_GLOBAL_PRIORITY_CREATE_INFO,
+                .globalPriority = VK_QUEUE_GLOBAL_PRIORITY_HIGH,
+            };
             for (const FamilyRequest &family : families) {
                 vector<float> family_priorities(family.count, 1.0f);
                 priorities.push_back(std::move(family_priorities));
+                const bool high = desc.graphics_queue_high_priority && desc.graphics_queue_family && *desc.graphics_queue_family == family.family;
                 queue_infos.push_back(VkDeviceQueueCreateInfo{
                     .sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
-                    .pNext = nullptr,
+                    .pNext = high ? &high_priority : nullptr,
                     .queueFamilyIndex = family.family,
                     .queueCount = family.count,
                     .pQueuePriorities = priorities.back().data(),
@@ -158,7 +164,10 @@ VulkanDevice &VulkanDevice::operator=(VulkanDevice &&o) noexcept {
                            }()));
             }
 
-            volkLoadDevice(vk_device);
+            // this device's own entry points only while it is the only Vulkan in the process (see `loader_instance_created`)
+            if (loader_device_may_load_direct()) {
+                volkLoadDevice(vk_device);
+            }
             apply_promoted_entry_point_fallbacks(desc.api_version);
 
             auto get_queue = [&](optional<u32> fam, u32 index = 0) -> optional<VulkanQueue> {

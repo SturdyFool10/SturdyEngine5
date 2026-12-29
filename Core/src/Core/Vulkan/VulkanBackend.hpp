@@ -261,6 +261,8 @@ namespace SFT::Core::Vulkan {
         bool initialized_ = false;
 
         VkInstance vulkan_instance = VK_NULL_HANDLE;
+        /// Whether this backend is in `live_vulkan_instances()`.
+        bool instance_counted_ = false;
         /// The Vulkan version the instance was created for: the newest the backend knows, capped by what the loader supports.
         u32 instance_api_version_ = VULKAN_MIN_API_VERSION;
         /// The Vulkan version the chosen device runs at (see `resolve_vulkan_api_version`): what the render paths select on.

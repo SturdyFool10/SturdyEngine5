@@ -3,6 +3,7 @@
 #include <Ecs/Entity.hpp>
 #include <Ecs/Resource.hpp>
 #include <Renderer/DebugDraw.hpp>
+#include <Renderer/Text3D.hpp>
 #include <Renderer/Scene.hpp>
 
 #include <Engine/Asset.hpp>
@@ -195,6 +196,11 @@ namespace SFT::Engine {
         /// The debug shapes alive when the frame was prepared (taken then, on the game thread: by the time the render thread
         /// runs, the next update may already have expired this-frame-only shapes). Null when there are none.
         std::shared_ptr<const std::vector<SFT::Renderer::DebugLine>> debug_lines;
+        /// The 3D texts to draw (taken with `debug_lines`, for the same reason), and the camera's right/up axes in the world for the ones that
+        /// face it. Null when there are none.
+        std::shared_ptr<const std::vector<SFT::Renderer::Text3dItem>> text_3d;
+        glm::vec3 camera_right{1.0f, 0.0f, 0.0f};
+        glm::vec3 camera_up{0.0f, 1.0f, 0.0f};
         SFT::Renderer::SceneLighting lighting{};
         SFT::Renderer::DeferredTargetFormats deferred_formats{};
         std::shared_ptr<const RenderFrameRequests::RenderableList> renderables;

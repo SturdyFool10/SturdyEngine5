@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdlib>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -224,8 +225,120 @@ namespace SFT::Renderer {
 
         guard->shader.release_compiler_state();
         guard->depth_shader.release_compiler_state();
+        // The sampler-reduction variant for mips 1..N. Anything that goes wrong here only costs the optimisation: the portable pipeline above is complete.
+        // STURDY_HIZ_MINMAX=0 keeps the four-load build (to compare the two).
+        const char *minmax_override = std::getenv("STURDY_HIZ_MINMAX");
+        const bool minmax_allowed = minmax_override == nullptr || minmax_override[0] != '0';
+        if (minmax_allowed && device->is_enabled(RHI::Feature::SamplerFilterMinMax)) {
+            if (Core::RendererResult minmax = create_hiz_minmax_pipeline(*device, *shader_target, *guard, target); !minmax.has_value()) {
+                Foundation::log_warn("Hi-Z: the min/max-sampler build pipeline could not be created ({}); using the four-load build", minmax.error().message.cpp_string());
+                destroy_hiz_minmax_resources(*device, *guard);
+            }
+        }
         guard->ready = true;
         return {};
+    }
+
+    Core::RendererResult Renderer::create_hiz_minmax_pipeline(RHI::RhiDevice &device, const RendererShaderTarget &shader_target, HiZBuildResources &resources,
+                                                              const RHI::ColorTargetState &target) {
+        const slang::ShaderCompileOptions options{
+            .targets = shader_compile_targets_for_device(&device),
+            .entry_points = {
+                slang::ShaderEntryPointRequest{.name = "vertexMain", .stage = slang::ShaderStage::Vertex},
+                slang::ShaderEntryPointRequest{.name = "reduceMinMaxMain", .stage = slang::ShaderStage::Fragment},
+            },
+        };
+        slang::ShaderVariantCache cache{slang::ShaderSource::from_file("Shaders/hiz_build_minmax.slang", "hiz_build_minmax"), options, slang::ShaderCompiler{},
+                                        recovery_create_info_.enable_shader_disk_cache};
+        auto shader = cache.get_or_compile_base();
+        if (!shader) {
+            return unexpected(hiz_error("compile Hi-Z min/max build shader failed: " + shader.error().message + "\n" + shader.error().diagnostics));
+        }
+        resources.minmax_shader = *shader;
+        auto module = create_entry_point_module(device, resources.minmax_shader, shader_target, "reduceMinMaxMain", "hiz build min/max reduce module");
+        if (!module) return unexpected(module.error());
+        resources.minmax_reduce_module = *module;
+
+        const slang::ShaderReflection &reflection = resources.minmax_shader.reflection();
+        const vector<GeneratedBindGroupLayout> generated = generate_bind_group_layouts(reflection, reflected_stage_mask(reflection));
+        if (generated.empty()) {
+            return unexpected(hiz_error("Hi-Z min/max build shader reflection produced no bind-group layout."));
+        }
+        bool found_source = false;
+        bool found_sampler = false;
+        for (const RHI::BindGroupLayoutEntry &entry : generated.front().entries) {
+            if (entry.type == RHI::BindingType::SampledTexture && !found_source) {
+                resources.minmax_source_binding = entry.binding;
+                found_source = true;
+            } else if (entry.type == RHI::BindingType::Sampler && !found_sampler) {
+                resources.minmax_sampler_binding = entry.binding;
+                found_sampler = true;
+            }
+        }
+        if (!found_source || !found_sampler) {
+            return unexpected(hiz_error("Hi-Z min/max build shader does not declare a source texture and a sampler."));
+        }
+        auto layout = device.create_bind_group_layout(RHI::BindGroupLayoutDesc{
+            .entries = span<const RHI::BindGroupLayoutEntry>{generated.front().entries.data(), generated.front().entries.size()},
+            .label = "hiz build min/max bind group layout",
+        });
+        if (!layout) return unexpected(graphics_error_from_rhi(layout.error(), "create hiz build min/max bind group layout"));
+        resources.minmax_bind_group_layout = *layout;
+
+        const vector<RHI::PushConstantRange> push_ranges = generate_push_constant_ranges(reflection, RHI::ShaderStage::Fragment);
+        const array<RHI::BindGroupLayoutHandle, 1> layouts{resources.minmax_bind_group_layout};
+        auto pipeline_layout = device.create_pipeline_layout(RHI::PipelineLayoutDesc{
+            .bind_group_layouts = span<const RHI::BindGroupLayoutHandle>{layouts.data(), layouts.size()},
+            .push_constant_ranges = span<const RHI::PushConstantRange>{push_ranges.data(), push_ranges.size()},
+            .label = "hiz build min/max pipeline layout",
+        });
+        if (!pipeline_layout) return unexpected(graphics_error_from_rhi(pipeline_layout.error(), "create hiz build min/max pipeline layout"));
+        resources.minmax_pipeline_layout = *pipeline_layout;
+
+        auto sampler = device.create_sampler(RHI::SamplerDesc{
+            .min_filter = RHI::Filter::Linear,
+            .mag_filter = RHI::Filter::Linear,
+            .mipmap_mode = RHI::MipmapMode::Nearest,
+            .address_u = RHI::AddressMode::ClampToEdge,
+            .address_v = RHI::AddressMode::ClampToEdge,
+            .address_w = RHI::AddressMode::ClampToEdge,
+            .max_lod = 0.0f,
+            .reduction = RHI::SamplerReductionMode::Max,
+            .label = "hiz build max-reduction sampler",
+        });
+        if (!sampler) return unexpected(graphics_error_from_rhi(sampler.error(), "create hiz build max-reduction sampler"));
+        resources.minmax_sampler = *sampler;
+
+        auto pipeline = device.create_render_pipeline(RHI::RenderPipelineDesc{
+            .layout = resources.minmax_pipeline_layout,
+            .vertex = RHI::ShaderEntry{.module = resources.vertex_module, .entry_point = "vertexMain", .stage = RHI::ShaderStage::Vertex},
+            .fragment = RHI::ShaderEntry{.module = resources.minmax_reduce_module, .entry_point = "reduceMinMaxMain", .stage = RHI::ShaderStage::Fragment},
+            .vertex_buffers = {},
+            .topology = RHI::PrimitiveTopology::TriangleList,
+            .rasterization = RHI::RasterizationState{.cull_mode = RHI::CullMode::None},
+            .depth_stencil = RHI::DepthStencilState{},
+            .color_targets = span<const RHI::ColorTargetState>{&target, 1},
+            .label = "hiz build min/max pipeline",
+        });
+        if (!pipeline) return unexpected(graphics_error_from_rhi(pipeline.error(), "create hiz build min/max pipeline"));
+        resources.minmax_pipeline = *pipeline;
+        resources.minmax_shader.release_compiler_state();
+        return {};
+    }
+
+    void Renderer::destroy_hiz_minmax_resources(RHI::RhiDevice &device, HiZBuildResources &resources) noexcept {
+        if (resources.minmax_pipeline) device.destroy_render_pipeline(resources.minmax_pipeline);
+        if (resources.minmax_pipeline_layout) device.destroy_pipeline_layout(resources.minmax_pipeline_layout);
+        if (resources.minmax_bind_group_layout) device.destroy_bind_group_layout(resources.minmax_bind_group_layout);
+        if (resources.minmax_reduce_module) device.destroy_shader_module(resources.minmax_reduce_module);
+        if (resources.minmax_sampler) device.destroy_sampler(resources.minmax_sampler);
+        resources.minmax_pipeline = {};
+        resources.minmax_pipeline_layout = {};
+        resources.minmax_bind_group_layout = {};
+        resources.minmax_reduce_module = {};
+        resources.minmax_sampler = {};
+        resources.minmax_source_binding = 0;
+        resources.minmax_sampler_binding = 0;
     }
 
     /// Destroys the hiz build resources identified by the supplied parameters.
@@ -236,6 +349,7 @@ namespace SFT::Renderer {
         ZoneScopedN("Renderer::destroy_hiz_build_resources");
         auto guard = hiz_build_.lock();
         if (RHI::RhiDevice *device = rhi_device()) {
+            destroy_hiz_minmax_resources(*device, *guard);
             if (guard->pipeline) device->destroy_render_pipeline(guard->pipeline);
             if (guard->depth_pipeline) device->destroy_render_pipeline(guard->depth_pipeline);
             if (guard->pipeline_layout) device->destroy_pipeline_layout(guard->pipeline_layout);
@@ -292,7 +406,8 @@ namespace SFT::Renderer {
             .extent = RHI::Extent3D{.width = level_extents.front().x, .height = level_extents.front().y, .depth_or_layers = 1},
             .mip_levels = pyramid.mip_levels,
             .samples = RHI::SampleCount::X1,
-            .usage = RHI::TextureUsage::ColorAttachment | RHI::TextureUsage::Sampled,
+            // TransferSrc costs nothing and lets `hiz_diagnostics` readers (tests, tools) copy the mips out.
+            .usage = RHI::TextureUsage::ColorAttachment | RHI::TextureUsage::Sampled | RHI::TextureUsage::TransferSrc,
             .label = "persistent hi-z pyramid",
         });
         if (!texture) {
@@ -383,8 +498,19 @@ namespace SFT::Renderer {
         u32 depth_source_binding = 0;
         RHI::RenderPipelineHandle pipeline{};
         RHI::RenderPipelineHandle depth_pipeline{};
+        // Mips 1..N through the max-reduction sampler when the device has it.
+        RHI::BindGroupLayoutHandle minmax_layout{};
+        RHI::RenderPipelineHandle minmax_pipeline{};
+        RHI::SamplerHandle minmax_sampler{};
+        u32 minmax_source_binding = 0;
+        u32 minmax_sampler_binding = 0;
         {
             auto guard = hiz_build_.lock();
+            minmax_layout = guard->minmax_bind_group_layout;
+            minmax_pipeline = guard->minmax_pipeline;
+            minmax_sampler = guard->minmax_sampler;
+            minmax_source_binding = guard->minmax_source_binding;
+            minmax_sampler_binding = guard->minmax_sampler_binding;
             bind_group_layout = guard->bind_group_layout;
             depth_bind_group_layout = guard->depth_bind_group_layout;
             source_binding = guard->source_binding;
@@ -401,9 +527,12 @@ namespace SFT::Renderer {
             const bool from_real_depth = level == 0;
             const RHI::TextureViewHandle source_view_for_bind = from_real_depth ? depth_view : pyramid.mip_views[level - 1];
             const Core::Extent2D this_source_extent = source_extent;
-            const RHI::BindGroupLayoutHandle level_bind_group_layout = from_real_depth ? depth_bind_group_layout : bind_group_layout;
-            const u32 level_source_binding = from_real_depth ? depth_source_binding : source_binding;
-            const RHI::RenderPipelineHandle level_pipeline = from_real_depth ? depth_pipeline : pipeline;
+            const bool use_minmax = !from_real_depth && minmax_pipeline;
+            const RHI::BindGroupLayoutHandle level_bind_group_layout = from_real_depth ? depth_bind_group_layout : (use_minmax ? minmax_layout : bind_group_layout);
+            const u32 level_source_binding = from_real_depth ? depth_source_binding : (use_minmax ? minmax_source_binding : source_binding);
+            const RHI::RenderPipelineHandle level_pipeline = from_real_depth ? depth_pipeline : (use_minmax ? minmax_pipeline : pipeline);
+            const RHI::SamplerHandle level_sampler = use_minmax ? minmax_sampler : RHI::SamplerHandle{};
+            const u32 level_sampler_binding = minmax_sampler_binding;
 
             graph.add_render_pass("hiz build"_ustr)
                 .add_color_attachment(RenderGraphColorAttachmentDesc{
@@ -422,16 +551,17 @@ namespace SFT::Renderer {
                         : RHI::TextureSubresourceRange{.base_mip_level = level - 1, .mip_level_count = 1},
                 })
                 .set_render_area(RHI::Rect2D{.x = 0, .y = 0, .width = destination_extent.x, .height = destination_extent.y})
-                .set_execute([this, level_bind_group_layout, level_source_binding, level_pipeline, source_view_for_bind,
+                .set_execute([this, level_bind_group_layout, level_source_binding, level_pipeline, source_view_for_bind, level_sampler, level_sampler_binding,
                               this_source_extent, destination_extent, &transient_bind_groups](RenderGraphContext &context) -> Core::RendererResult {
                     RHI::RhiDevice *device = rhi_device();
                     if (device == nullptr) return unexpected(hiz_error("Cannot record hiz build without an RHI device."));
-                    const array<RHI::BindGroupEntry, 1> entries{
+                    array<RHI::BindGroupEntry, 2> entries{
                         RHI::BindGroupEntry{.binding = level_source_binding, .texture_view = source_view_for_bind},
+                        RHI::BindGroupEntry{.binding = level_sampler_binding, .sampler = level_sampler},
                     };
                     auto bind_group = device->create_bind_group(RHI::BindGroupDesc{
                         .layout = level_bind_group_layout,
-                        .entries = span<const RHI::BindGroupEntry>{entries.data(), entries.size()},
+                        .entries = span<const RHI::BindGroupEntry>{entries.data(), level_sampler ? 2u : 1u},
                         .lifetime = RHI::BindGroupLifetime::FrameTransient,
             .label = "hiz build bind group",
                     });

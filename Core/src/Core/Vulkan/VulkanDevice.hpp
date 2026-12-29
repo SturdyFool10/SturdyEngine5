@@ -42,6 +42,9 @@ namespace SFT::Core::Vulkan {
 
 
             u32 present_queue_index = 0;
+            /// Asks for the graphics queue family's queues at `VK_QUEUE_GLOBAL_PRIORITY_HIGH` (core 1.4): the GPU scheduler prefers them over lower-priority
+            /// work, including other processes'. Set only after the family reported that this process may have it (`VkQueueFamilyGlobalPriorityProperties`).
+            bool graphics_queue_high_priority = false;
             u32 graphics_queue_count = 1;
             u32 compute_queue_count = 1;
             u32 transfer_queue_count = 1;

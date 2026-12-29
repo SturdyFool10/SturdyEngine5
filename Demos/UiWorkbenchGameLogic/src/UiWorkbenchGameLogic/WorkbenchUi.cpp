@@ -415,37 +415,16 @@ namespace SFT::UiWorkbench {
     /// @note Normal failures are returned through the type-specific error/status state; invalid input/state and underlying backend or resource failures are reported there when detected.
     Engine::GameLogicResult WorkbenchUi::initialize(Engine::Engine &engine) {
         const Foundation::Stopwatch stopwatch;
-        // Maple is embedded in the Renderer, so it never depends on the working directory.
-        auto loaded = Text::Font::load(Text::embedded_default_font_bytes());
-        if (!loaded) {
-            return std::unexpected(Engine::GameLogicError{.message = loaded.error().message});
+        // Maple is embedded in the Renderer, so it never depends on the working directory; the manager adds the system's emoji and CJK fonts.
+        font_stack_ = Text::FontManager::global().default_ui_stack();
+        if (font_stack_ == nullptr) {
+            return std::unexpected(Engine::GameLogicError{.message = UString{"UiWorkbench could not assemble a font stack"}});
         }
-        font_ = std::move(*loaded);
-
-
-        const std::optional<std::string> cjk_font_bytes =
-            Foundation::read_file_to_string("Fonts/NotoSansMonoCJK-JP-Subset.ttf");
-        if (!cjk_font_bytes) {
-            return std::unexpected(Engine::GameLogicError{
-                .message = UString{"UiWorkbench could not read Fonts/NotoSansMonoCJK-JP-Subset.ttf"},
-            });
-        }
-        const std::span<const char> cjk_chars{cjk_font_bytes->data(), cjk_font_bytes->size()};
-        auto cjk_loaded = Text::Font::load(std::as_bytes(cjk_chars));
-        if (!cjk_loaded) {
-            return std::unexpected(Engine::GameLogicError{.message = cjk_loaded.error().message});
-        }
-        cjk_font_ = std::move(*cjk_loaded);
 
         hdr_enabled_ = static_cast<bool>(engine.config().features.presentation.hdr_enabled);
         swapchain_transparent_ =
             static_cast<bool>(engine.config().features.presentation.transparent_composition);
-        Foundation::log_info(
-            "UiWorkbench: loaded the embedded Maple font ({} bytes) + CJK fallback "
-            "'Fonts/NotoSansMonoCJK-JP-Subset.ttf' ({} bytes) in {}",
-            Text::embedded_default_font_bytes().size(),
-            cjk_font_bytes->size(),
-            stopwatch.elapsed_human());
+        Foundation::log_info("UiWorkbench: assembled the default font stack in {}:\n{}", stopwatch.elapsed_human(), font_stack_->describe());
         markdown_input_state_.set_text(UString{"# Text Lab\n"
                                                "Edit this buffer and watch the preview follow.\n"
                                                "\n"
@@ -554,8 +533,7 @@ namespace SFT::UiWorkbench {
             UString{"ui-workbench-window-" + std::to_string(numeric_window)},
             dock_style(font_id_),
             primary);
-        const std::array<const Text::Font *, 1> font_fallbacks{&cjk_font_};
-        surface->context.register_font(font_id_, font_,                    nullptr, font_fallbacks);
+        surface->context.register_font_stack(font_id_, font_stack_);
 
         Surface *result = surface.get();
         surfaces_.emplace(handle.window_id, std::move(surface));

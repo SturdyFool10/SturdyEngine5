@@ -666,6 +666,9 @@ namespace sturdy_rs::ui_widgets {
             converted.hidden = span.hidden;
             converted.bold = span.bold;
             converted.italic = span.italic;
+            converted.font_size = span.font_size;
+            converted.use_letter_spacing = span.has_letter_spacing;
+            converted.letter_spacing = span.letter_spacing;
             return converted;
         }
     } // namespace

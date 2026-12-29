@@ -698,6 +698,17 @@ namespace SFT::RHI {
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
         virtual void set_bind_group(u32 index, BindGroupHandle bind_group,
                                     span<const u32> dynamic_offsets = {}) = 0;
+        /// Binds `entries` at `index` by pushing the descriptors straight into the command buffer: no bind group object and no descriptor-set
+        /// allocation. `layout` must have been created with `BindGroupLayoutDesc::push_descriptor` (and the pipeline's layout must use it at `index`)
+        /// on a device with `Feature::PushDescriptors`.
+        ///
+        /// @return `false` (nothing bound) when the backend or the device does not support it.
+        [[nodiscard]] virtual bool push_bind_group(u32 index, BindGroupLayoutHandle layout, span<const BindGroupEntry> entries) {
+            (void)index;
+            (void)layout;
+            (void)entries;
+            return false;
+        }
         /// Sets the push constants for this `ComputePassEncoder`.
         ///
         /// @param stages `stages` value used by the operation.

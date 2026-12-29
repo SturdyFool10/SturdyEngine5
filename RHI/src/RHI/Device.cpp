@@ -74,4 +74,10 @@ FormatCapabilities portable_format_capabilities(Format format) noexcept {
             return {};
         }
 
+[[nodiscard]] RhiResult RhiDevice::write_texture(TextureHandle texture, span<const TextureWrite> regions) {
+            (void)texture;
+            (void)regions;
+            return rhi_error(RhiErrorCode::Unsupported, "write_texture: this backend has no queued texture writes.");
+        }
+
 } // namespace SFT::RHI

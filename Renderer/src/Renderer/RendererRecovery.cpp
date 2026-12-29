@@ -172,6 +172,7 @@ namespace SFT::Renderer {
                 WindowSurfaceRecord &record = *record_ptr;
                 record.rhi_surface = {};
                 record.rhi_swapchain = {};
+                record.async_queue_sync = {};
                 record.depth_texture = {};
                 record.depth_view = {};
                 record.swapchain_extent = {};

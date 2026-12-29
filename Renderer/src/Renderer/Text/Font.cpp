@@ -83,7 +83,21 @@ Font &Font::operator=(Font &&other) noexcept {
                 }
                 return text_error(TextErrorCode::LoadFailed, "Failed to create a HarfBuzz blob from font data.");
             }
+            return from_blob(blob, face_index);
+        }
 
+/// Loads a face from a memory-mapped font file.
+[[nodiscard]] TextExpected<Font> Font::load_file(const std::filesystem::path &path, unsigned int face_index) {
+    const std::string native = path.string();
+    hb_blob_t *blob = hb_blob_create_from_file_or_fail(native.c_str());
+    if (blob == nullptr) {
+        return text_error(TextErrorCode::LoadFailed, UString{"Cannot read the font file '" + native + "'."});
+    }
+    return from_blob(blob, face_index);
+}
+
+/// Wraps `blob` (ownership taken) as a face.
+[[nodiscard]] TextExpected<Font> Font::from_blob(hb_blob_t *blob, unsigned int face_index) {
             hb_face_t *face = hb_face_create(blob, face_index);
             if (face == nullptr || face == hb_face_get_empty()) {
                 if (face != nullptr) {

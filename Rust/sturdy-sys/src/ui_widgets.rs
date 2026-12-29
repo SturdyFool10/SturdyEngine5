@@ -220,6 +220,10 @@ pub mod ffi {
         /// Thickened / slanted glyphs for a face with no bold / italic of its own.
         bold: bool,
         italic: bool,
+        /// Absolute size in logical pixels; 0 keeps the block's size times `size_scale`.
+        font_size: u16,
+        has_letter_spacing: bool,
+        letter_spacing: u16,
     }
 
     /// What a `ui_rich_text` block did this frame.

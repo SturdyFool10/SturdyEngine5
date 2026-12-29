@@ -119,17 +119,21 @@ namespace SFT::Core::Vulkan {
             .apiVersion = instance_api_version_,
         };
 
-        if (init.window == nullptr) [[unlikely]] {
+        vector<const char *> extensions;
+        if (init.window == nullptr && !init.headless) [[unlikely]] {
             return graphics_backend_error(GraphicsBackendErrorCode::InitializationFailed,
-                                          "Vulkan instance creation requires a live window.");
+                                          "Vulkan instance creation requires a live window (or a headless request).");
         }
-        auto extension_res = init.window->required_vulkan_instance_extensions();
-        if (!extension_res) [[unlikely]] {
-            return graphics_backend_error(GraphicsBackendErrorCode::OperationFailed,
-                                          "Failed to query Vulkan WSI extensions from the window provider: " +
-                                              extension_res.error().message);
+        // A headless instance asks for nothing to do with windows: no WSI extensions, and none of the surface extensions below either.
+        if (init.window != nullptr) {
+            auto extension_res = init.window->required_vulkan_instance_extensions();
+            if (!extension_res) [[unlikely]] {
+                return graphics_backend_error(GraphicsBackendErrorCode::OperationFailed,
+                                              "Failed to query Vulkan WSI extensions from the window provider: " +
+                                                  extension_res.error().message);
+            }
+            extensions = std::move(extension_res.value());
         }
-        vector<const char *> extensions = std::move(extension_res.value());
         vector<const char *> requestedLayers{};
 
 
@@ -158,14 +162,15 @@ namespace SFT::Core::Vulkan {
             instance_flags |= VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
         }
 #if defined(__linux__)
-        add_supported_extension("VK_KHR_xlib_surface");
-        add_supported_extension("VK_KHR_xcb_surface");
-        add_supported_extension("VK_KHR_wayland_surface");
+        if (!init.headless) {
+            add_supported_extension("VK_KHR_xlib_surface");
+            add_supported_extension("VK_KHR_xcb_surface");
+            add_supported_extension("VK_KHR_wayland_surface");
+        }
 #endif
 
 
-        hdr_swapchain_colorspace_enabled_ =
-            add_supported_extension(VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME);
+        hdr_swapchain_colorspace_enabled_ = !init.headless && add_supported_extension(VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME);
         if (static_cast<bool>(init.features.presentation.hdr_enabled) &&
             !hdr_swapchain_colorspace_enabled_) {
             return graphics_backend_error(GraphicsBackendErrorCode::Unsupported,
@@ -174,10 +179,10 @@ namespace SFT::Core::Vulkan {
         }
 
 
-        surface_capabilities2_enabled_ = add_supported_extension(VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME);
+        surface_capabilities2_enabled_ = !init.headless && add_supported_extension(VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME);
 
 
-        surface_maintenance1_enabled_ = add_supported_extension(VK_KHR_SURFACE_MAINTENANCE_1_EXTENSION_NAME);
+        surface_maintenance1_enabled_ = !init.headless && add_supported_extension(VK_KHR_SURFACE_MAINTENANCE_1_EXTENSION_NAME);
 
 #if defined(DEBUG) || defined(_DEBUG)
         extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
@@ -223,7 +228,8 @@ namespace SFT::Core::Vulkan {
                                                                                        : ""));
         }
 
-        volkLoadInstance(this->vulkan_instance);
+        loader_instance_created(this->vulkan_instance, init.headless);
+        instance_counted_ = true;
         Foundation::log_info("Vulkan Instance Created...");
         return {};
     }

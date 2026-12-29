@@ -84,6 +84,15 @@ namespace sturdy_rs::ui {
                                         const FontSource &emoji, const rust::Vec<FontSource> &fallbacks,
                                         rust::Str features);
     void ui_unregister_font(EngineView &engine, std::uint16_t font_id);
+    struct FontRoleResult;
+    struct FontFeatureInfo;
+    struct FontSpecDesc;
+    struct FontAxisDetail;
+    rust::Vec<FontFeatureInfo> ui_font_features(const FontSpecDesc &spec, rust::Str script, rust::Str language, rust::String &error);
+    rust::Vec<rust::String> ui_font_scripts(const FontSpecDesc &spec, rust::String &error);
+    rust::Vec<FontAxisDetail> ui_font_axes(const FontSpecDesc &spec, rust::String &error);
+    FontRoleResult ui_register_font_role(EngineView &engine, std::uint16_t font_id, const FontSpecDesc &spec);
+    FontRoleResult ui_font_for(EngineView &engine, const FontSpecDesc &spec);
     rust::String ui_set_default_font_fallbacks(EngineView &engine, const FontSource &emoji, const FontSource &fallback);
     void ui_set_bindless_textures(bool enabled);
     bool ui_bindless_textures();

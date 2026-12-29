@@ -188,6 +188,17 @@ namespace SFT::RHI {
         span<const std::byte> data{};
     };
 
+    /// One region of a queued texture write (`RhiDevice::write_texture`): `data` holds the region's texels in tightly packed rows (rows of blocks for a
+    /// block-compressed format), covering `extent` at `offset` of mip `mip_level`.
+    struct TextureWrite {
+        u32 mip_level = 0;
+        u32 base_array_layer = 0;
+        u32 array_layer_count = 1;
+        Offset3D offset{0, 0, 0};
+        Extent3D extent{};
+        span<const std::byte> data{};
+    };
+
     /// One memory heap of the device as the operating system sees this process's use of it.
     struct MemoryHeapBudget {
         /// The heap's physical capacity.
@@ -653,6 +664,16 @@ namespace SFT::RHI {
         /// with one staging buffer, one submission and one wait instead of one each. Use it where a resource is made of several writes
         /// (a mesh's vertices and its indices). The default writes them one at a time.
         [[nodiscard]] virtual RhiResult write_buffers(span<const BufferWrite> writes);
+
+        /// Writes the first contents of a texture that nothing has used yet, without the calling thread waiting for the GPU: the data is staged, copied on a
+        /// queue other than the graphics queue where the device has one (the texture was created with `TextureDesc::concurrent_queue_classes` naming that queue's
+        /// class), left in `ShaderReadOnly`, and every later queue submission waits for the copy. The texture must be in `Undefined` (just created, or just
+        /// re-created after a device switch) and not yet read or written by anything: there is no ordering against earlier GPU work, which is exactly what makes
+        /// it free to overlap it. Destroying the texture waits for a copy still writing it.
+        ///
+        /// @return `RhiErrorCode::Unsupported` when the device or the texture cannot do it (no second queue family, an exclusive texture, a depth format, a
+        ///         backend without it); the caller then uploads through a command encoder and a fence as before.
+        [[nodiscard]] virtual RhiResult write_texture(TextureHandle texture, span<const TextureWrite> regions);
 
 
         /// Maps buffer for access.

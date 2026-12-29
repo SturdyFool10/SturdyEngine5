@@ -136,6 +136,13 @@ namespace {
         std::cerr << "FAILED: " << message << '\n';
     }
 
+    // RHI error messages are `UString`s, which do not convert to `std::string` implicitly.
+    template <typename S>
+        requires std::same_as<std::remove_cvref_t<S>, SFT::Foundation::UString>
+    void fail(const S &message) {
+        fail(message.cpp_string());
+    }
+
     /// Collects error-level log lines (Vulkan validation / Dawn validation) so a run that "worked" but
     /// tripped the API's own validation still fails.
     class ErrorWatch {

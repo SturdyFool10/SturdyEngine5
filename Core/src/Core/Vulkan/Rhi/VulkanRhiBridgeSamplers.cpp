@@ -44,8 +44,14 @@ namespace SFT::Core::Vulkan {
                                                   physical_device_->properties().limits.maxSamplerAnisotropy)
                                        : 1.0f;
 
+        const bool reduce = desc.reduction != rhi::SamplerReductionMode::WeightedAverage && enabled_features_.has(rhi::Feature::SamplerFilterMinMax);
+        const VkSamplerReductionModeCreateInfo reduction_info{
+            .sType = VK_STRUCTURE_TYPE_SAMPLER_REDUCTION_MODE_CREATE_INFO,
+            .reductionMode = desc.reduction == rhi::SamplerReductionMode::Min ? VK_SAMPLER_REDUCTION_MODE_MIN : VK_SAMPLER_REDUCTION_MODE_MAX,
+        };
         const VkSamplerCreateInfo info{
             .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
+            .pNext = reduce ? &reduction_info : nullptr,
             .magFilter = to_vk(desc.mag_filter),
             .minFilter = to_vk(desc.min_filter),
             .mipmapMode = to_vk(desc.mipmap_mode),

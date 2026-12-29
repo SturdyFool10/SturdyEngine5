@@ -996,8 +996,12 @@ namespace SFT::UI {
     /// @return Returns the value produced by the operation.
     /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
     void Context::register_font(FontId font_id, const Text::Font &font, const Text::Font *emoji_fallback,
-                                std::span<const Text::Font *const> fallbacks) {
-        text_bridge_.register_font(font_id, font, emoji_fallback, fallbacks);
+                                std::span<const Text::Font *const> fallbacks, bool emoji_is_color) {
+        text_bridge_.register_font(font_id, font, emoji_fallback, fallbacks, emoji_is_color);
+    }
+
+    void Context::register_font_stack(FontId font_id, std::shared_ptr<const Text::ResolvedFontStack> stack) {
+        text_bridge_.register_font_stack(font_id, std::move(stack));
     }
 
     void Context::unregister_font(FontId font_id) { text_bridge_.unregister_font(font_id); }

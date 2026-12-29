@@ -24,6 +24,7 @@ namespace sturdy_rs::shader_compiler {
     struct CompileOptionsDesc;
     struct FullCompileResult;
     using VariantCacheBox = SFT::Core::Slang::ShaderVariantCache;
+    using HostModuleBox = SFT::Core::Slang::HostCallableModule;
 
     FullCompileResult compile_shader(bool from_file, rust::Str module_name, rust::Str path, rust::Str source,
                                      const CompileOptionsDesc &options);
@@ -38,6 +39,16 @@ namespace sturdy_rs::shader_compiler {
     void variant_cache_invalidate(VariantCacheBox &cache);
     rust::String variant_key_canonical(const rust::Vec<MacroDesc> &defines);
     std::uint64_t variant_key_hash(const rust::Vec<MacroDesc> &defines);
+
+    /// Compiles `source` for a `HostCallable` target and returns the live CPU module of `entry_point`. Throws (a `cxx` `Result` error) with the
+    /// compiler's message on failure.
+    std::unique_ptr<HostModuleBox> host_module_compile(bool from_file, rust::Str module_name, rust::Str path, rust::Str source,
+                                                       const CompileOptionsDesc &options, rust::Str entry_point);
+    /// Address of an exported function of the module, `0` if it has none by that name.
+    std::uint64_t host_module_function(const HostModuleBox &module, rust::Str name);
+    /// `0` none, `1` slang-llvm, `2` a system C++ compiler.
+    std::uint8_t cpu_jit_backend();
+    void set_cpu_jit_library_path(rust::Str path);
 
     ShaderCompileResult compile_slang_spirv(rust::Str source, rust::Str module_name,
                                             rust::Slice<const EntryPointRequest> entry_points);

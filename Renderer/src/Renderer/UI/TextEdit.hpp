@@ -151,6 +151,11 @@ namespace SFT::UI {
         /// Underline and strikethrough thickness in pixels (0 picks one from the font size).
         f32 line_thickness = 0.0f;
         FontId font_id = 0;
+        /// Absolute size of this run in the widget's logical pixels (HTML's `<font size>`); 0 keeps the widget's size times `font_size_scale`.
+        u16 font_size = 0;
+        /// Extra pixels after every glyph of this run (CSS `letter-spacing`); only used when `use_letter_spacing`.
+        u16 letter_spacing = 0;
+        bool use_letter_spacing = false;
         bool use_font_id = false;
         bool underline = false;
         bool strikethrough = false;

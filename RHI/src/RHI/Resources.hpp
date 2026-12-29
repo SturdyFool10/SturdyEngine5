@@ -169,6 +169,14 @@ namespace SFT::RHI {
         Always,
     };
 
+    /// How a filtered sample combines the texels of its footprint. `Min` and `Max` return the smallest or largest texel the filter touches (a linear sample
+    /// on a texel corner reads a 2x2 block: its min or max in one fetch); they need `Feature::SamplerFilterMinMax` and a format that supports it.
+    enum class SamplerReductionMode : u8 {
+        WeightedAverage,
+        Min,
+        Max,
+    };
+
     struct SamplerDesc {
         Filter min_filter = Filter::Linear;
         Filter mag_filter = Filter::Linear;
@@ -185,6 +193,8 @@ namespace SFT::RHI {
         bool compare_enable = false;
         CompareOp compare = CompareOp::Never;
         BorderColor border_color = BorderColor::TransparentBlack;
+        /// Backends that do not report `Feature::SamplerFilterMinMax` ignore this and average.
+        SamplerReductionMode reduction = SamplerReductionMode::WeightedAverage;
         const char *label = nullptr;
     };
 

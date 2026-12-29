@@ -2,6 +2,9 @@
 
 #include <Renderer/RendererModule.hpp>
 
+#include <array>
+#include <span>
+
 namespace SFT::Renderer {
 
     Core::RendererExpected<HistoryTextureCache::Lease> HistoryTextureCache::acquire(RHI::RhiDevice &device, u64 key,
@@ -11,13 +14,15 @@ namespace SFT::Renderer {
         Slot &slot = (*slots)[key];
         const u32 depth = desc.dimension == RHI::TextureDimension::Dim3D ? std::max(desc.extent.depth_or_layers, 1u) : 1u;
         const bool stale = slot.device != &device || slot.format != desc.format || slot.extent.width != desc.extent.width ||
-                           slot.extent.height != desc.extent.height || slot.extent.depth_or_layers != depth || !slot.texture;
+                           slot.extent.height != desc.extent.height || slot.extent.depth_or_layers != depth || !slot.texture ||
+                           slot.concurrent != desc.concurrent;
         if (stale) {
             if (slot.device == &device) {
                 if (slot.view) device.destroy_texture_view(slot.view);
                 if (slot.texture) device.destroy_texture(slot.texture);
             }
             slot = Slot{};
+            static constexpr std::array<RHI::QueueClass, 2> kGraphicsAndCompute{RHI::QueueClass::Graphics, RHI::QueueClass::Compute};
             auto texture = device.create_texture(RHI::TextureDesc{
                 .dimension = desc.dimension,
                 .format = desc.format,
@@ -26,6 +31,7 @@ namespace SFT::Renderer {
                 .mip_levels = 1,
                 .samples = RHI::SampleCount::X1,
                 .usage = desc.usage,
+                .concurrent_queue_classes = desc.concurrent ? std::span<const RHI::QueueClass>{kGraphicsAndCompute} : std::span<const RHI::QueueClass>{},
                 .label = desc.label,
             });
             if (!texture) {
@@ -48,11 +54,12 @@ namespace SFT::Renderer {
             slot.texture = *texture;
             slot.view = *view;
             slot.format = desc.format;
+            slot.concurrent = desc.concurrent;
             slot.extent = RHI::Extent3D{.width = std::max(desc.extent.width, 1u), .height = std::max(desc.extent.height, 1u),
                                         .depth_or_layers = depth};
         }
         Lease lease{.texture = slot.texture, .view = slot.view, .format = slot.format, .extent = slot.extent,
-                    .last_written_frame = slot.last_written_frame};
+                    .last_written_frame = slot.last_written_frame, .concurrent = slot.concurrent};
         if (write_frame) {
             slot.last_written_frame = *write_frame;
         }
@@ -87,6 +94,7 @@ namespace SFT::Renderer {
             .final_layout = RHI::TextureLayout::General,
             .final_stage = kStages,
             .final_access = kAccess,
+            .concurrent_queues = lease.concurrent,
             .label = label,
         });
     }

@@ -134,15 +134,18 @@ namespace SFT::Core::Vulkan {
                 return rhi::rhi_error(rhi::RhiErrorCode::InvalidArgument,
                                       "submit: presented texture's acquisition semaphore slot is out of range.");
             }
-            waits.push_back(swapchain->image_available_semaphores[image_available_index].submit_info(
-                VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, 0));
+            if ((desc.flags & rhi::SubmitFlags::PresentSignalOnly) == rhi::SubmitFlags::None) {
+                waits.push_back(swapchain->image_available_semaphores[image_available_index].submit_info(
+                    VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, 0));
+            }
 
-
-            const VkPipelineStageFlags2 render_complete_stage = swapchain->is_composition_present()
-                ? VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT
-                : VK_PIPELINE_STAGE_2_ALL_GRAPHICS_BIT;
-            signals.push_back(swapchain->render_finished_semaphores[texture.image_index].submit_info(
-                render_complete_stage, 0));
+            if ((desc.flags & rhi::SubmitFlags::PresentWaitOnly) == rhi::SubmitFlags::None) {
+                const VkPipelineStageFlags2 render_complete_stage = swapchain->is_composition_present()
+                    ? VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT
+                    : VK_PIPELINE_STAGE_2_ALL_GRAPHICS_BIT;
+                signals.push_back(swapchain->render_finished_semaphores[texture.image_index].submit_info(
+                    render_complete_stage, 0));
+            }
         }
 
         VkFence fence = VK_NULL_HANDLE;

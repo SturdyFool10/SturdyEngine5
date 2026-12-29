@@ -4,6 +4,7 @@
 #include <string>
 
 #include <Core/Vulkan/VulkanConstants.hpp>
+#include <volk.h>
 
 namespace SFT::Core::Vulkan {
 
@@ -50,5 +51,20 @@ namespace SFT::Core::Vulkan {
     /// promoted functions keep their signatures and semantics, so a device that enabled the extension can run the very same calls through
     /// it. Call after `volkLoadDevice`; does nothing from 1.3 up, where the core pointers are the real ones.
     void apply_promoted_entry_point_fallbacks(u32 device_version) noexcept;
+
+    /// Vulkan's entry points are process-wide function pointers (volk), and this process may have several backends: a window's renderer and any number of
+    /// windowless compute devices, perhaps on different GPUs and so through different drivers.
+    ///
+    /// Loaded from an instance, the pointers are the loader's: each finds the driver of whatever handle it is given, so any number of devices can share
+    /// them. `volkLoadDevice` replaces them with one device's own, a little faster and wrong for every other device. So the rules are:
+    ///  - a device loads its own only while it is the only Vulkan in the process;
+    ///  - an instance that is not the first reloads the pointers from the *reference* instance, which drops any device's own (a window's renderer that had
+    ///    them keeps working, through the loader). The reference is the newest instance that has windows' extensions, since a windowless instance does not
+    ///    have the swapchain functions and loading from one would leave them null for the renderer.
+    /// Call `loader_instance_created` once the instance exists and `loader_instance_destroyed` before it is destroyed.
+    void loader_instance_created(VkInstance instance, bool headless);
+    void loader_instance_destroyed(VkInstance instance);
+    /// Whether a device may load its own entry points.
+    [[nodiscard]] bool loader_device_may_load_direct() noexcept;
 
 } // namespace SFT::Core::Vulkan

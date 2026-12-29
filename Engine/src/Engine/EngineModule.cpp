@@ -187,6 +187,10 @@ namespace SFT::Engine {
 
     const DebugDraw &Engine::debug_draw() const noexcept { return debug_draw_; }
 
+    Text3d &Engine::text_3d() noexcept { return text_3d_; }
+
+    const Text3d &Engine::text_3d() const noexcept { return text_3d_; }
+
     /// Returns the current or globally available frame time value.
     ///
     /// @return Returns a read-only reference to the requested state; the reference is tied to the lifetime of its owning object.

@@ -27,6 +27,8 @@ namespace SFT::Renderer {
             RHI::Extent3D extent{};
             RHI::TextureUsage usage = RHI::TextureUsage::Storage | RHI::TextureUsage::Sampled;
             const char *label = "history texture";
+            /// Created shared between the graphics and compute queue families, so passes on the async compute queue may use it.
+            bool concurrent = false;
         };
 
         struct Lease {
@@ -36,6 +38,8 @@ namespace SFT::Renderer {
             RHI::Extent3D extent{};
             /// Frame index this texture was last written in, or `kNeverWritten`.
             u64 last_written_frame = kNeverWritten;
+            /// Created shared between the graphics and compute queue families.
+            bool concurrent = false;
 
             /// True when the texture holds the data a frame `frame` would read as "last frame's".
             [[nodiscard]] bool written_in_previous_frame(u64 frame) const noexcept {
@@ -61,6 +65,7 @@ namespace SFT::Renderer {
             RHI::Format format = RHI::Format::Undefined;
             RHI::Extent3D extent{};
             u64 last_written_frame = kNeverWritten;
+            bool concurrent = false;
         };
         Async::Mutex<std::unordered_map<u64, Slot>> slots_;
     };

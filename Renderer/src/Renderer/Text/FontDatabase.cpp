@@ -1,5 +1,7 @@
 #include <Renderer/Text/FontDatabase.hpp>
 
+#include <Renderer/Text/FontCatalog.hpp>
+
 namespace SFT::Text::Detail {
 
 /// Returns a human-readable name for the supplied read value.
@@ -68,69 +70,10 @@ bool has_font_extension(const std::filesystem::path &path) noexcept {
 
 namespace SFT::Text {
 
-/// Performs the discover fonts operation for `Text` using the supplied arguments.
-///
-/// @param search_directories `search_directories` value used by the operation.
-///
-/// @return Returns the value produced by the operation.
-/// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
+/// Scans `search_directories` for fonts; see `scan_font_directories`.
 vector<FontFaceInfo> discover_fonts(span<const string> search_directories) {
-        vector<FontFaceInfo> faces;
-        namespace fs = std::filesystem;
-
-        for (const string &directory : search_directories) {
-            std::error_code walk_error;
-            fs::recursive_directory_iterator it(directory, fs::directory_options::skip_permission_denied, walk_error);
-            if (walk_error) {
-                continue;
-            }
-            for (const auto &entry : it) {
-                if (!entry.is_regular_file() || !Detail::has_font_extension(entry.path())) {
-                    continue;
-                }
-
-                std::ifstream file(entry.path(), std::ios::binary | std::ios::ate);
-                if (!file) {
-                    continue;
-                }
-                const std::streamsize size = file.tellg();
-                if (size <= 0) {
-                    continue;
-                }
-                file.seekg(0);
-                vector<std::byte> bytes(static_cast<usize>(size));
-                if (!file.read(reinterpret_cast<char *>(bytes.data()), size)) {
-                    continue;
-                }
-
-                auto font = Font::load(span<const std::byte>{bytes.data(), bytes.size()});
-                if (!font) {
-                    continue;
-                }
-
-                UString family = Detail::read_name(font->face_handle(), HB_OT_NAME_ID_FONT_FAMILY);
-                if (family.empty()) {
-                    continue;
-                }
-                UString subfamily = Detail::read_name(font->face_handle(), HB_OT_NAME_ID_FONT_SUBFAMILY);
-                const bool bold = Detail::contains_ci(subfamily.as_ustr(), "Bold"_ustr) ||
-                                  Detail::contains_ci(subfamily.as_ustr(), "Black"_ustr) ||
-                                  Detail::contains_ci(subfamily.as_ustr(), "Heavy"_ustr);
-                const bool italic = Detail::contains_ci(subfamily.as_ustr(), "Italic"_ustr) ||
-                                    Detail::contains_ci(subfamily.as_ustr(), "Oblique"_ustr);
-
-                faces.push_back(FontFaceInfo{
-                    .family = std::move(family),
-                    .subfamily = std::move(subfamily),
-                    .bold = bold,
-                    .italic = italic,
-                    .file_path = entry.path().string(),
-                    .face_index = 0,
-                });
-            }
-        }
-        return faces;
-    }
+    return scan_font_directories(search_directories);
+}
 
 /// Performs the font database operation for `Text` using the supplied arguments.
 ///
@@ -164,15 +107,17 @@ FontDatabase::FontDatabase(vector<FontFaceInfo> faces) : faces_(std::move(faces)
 /// @return Returns an engaged optional containing the result on success; returns `std::nullopt` when no result can be produced.
 /// @note Normal inability to produce a value is represented by an empty optional.
 [[nodiscard]] optional<string> FontDatabase::find(const ustr &family, bool bold, bool italic) const {
+            const string wanted = normalize_family_name(family.cpp_string_view());
             const FontFaceInfo *best = nullptr;
-            int best_score = -1;
+            u32 best_distance = ~0u;
             for (const FontFaceInfo &face : faces_) {
-                if (!Detail::equals_ci(face.family.as_ustr(), family)) {
+                if (normalize_family_name(face.family.cpp_string()) != wanted &&
+                    normalize_family_name(face.legacy_family.cpp_string()) != wanted) {
                     continue;
                 }
-                const int score = (face.bold == bold ? 1 : 0) + (face.italic == italic ? 1 : 0);
-                if (score > best_score) {
-                    best_score = score;
+                const u32 distance = style_distance(face, bold ? 700 : 400, italic, 100);
+                if (distance < best_distance) {
+                    best_distance = distance;
                     best = &face;
                 }
             }

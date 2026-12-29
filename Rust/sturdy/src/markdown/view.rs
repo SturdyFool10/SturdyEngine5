@@ -1517,8 +1517,11 @@ fn spans_for(prose: &Prose, look: Look, style: &MarkdownStyle, visited: &HashSet
                 line_thickness: if is_link { style.link_underline_thickness } else { 0.0 },
                 line_color: if is_link { style.link_underline_color } else { None },
                 hidden: false,
-                bold: false,
-                italic: false,
+                // Headings and table headers force the bold font; a family without a real bold gets synthesized bold in both.
+                bold: style.synthetic_bold && (format.bold || look.force_font == Some(style.bold_font)),
+                italic: style.synthetic_italic && format.italic,
+                font_size: None,
+                letter_spacing: None,
             }
         })
         .collect::<Vec<RichSpan>>();

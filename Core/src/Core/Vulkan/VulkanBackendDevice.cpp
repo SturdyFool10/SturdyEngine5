@@ -18,10 +18,12 @@
 #endif
 
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 #include <format>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 #pragma endregion
 
@@ -232,6 +234,10 @@ namespace SFT::Core::Vulkan {
                                  : "synchronization2 (and dynamic rendering, where present) through their extensions");
 
 
+        if (primary_surface == VK_NULL_HANDLE) {
+            // headless: there is no swapchain to have a format for
+            return {};
+        }
         auto surface_formats_result = this->physicalDevice.surface_formats(primary_surface);
         if (!surface_formats_result.has_value()) [[unlikely]] {
             return graphics_backend_error(surface_formats_result.error().code,
@@ -268,6 +274,7 @@ namespace SFT::Core::Vulkan {
             {RHI::Feature::TextureCompressionBC, &VkPhysicalDeviceFeatures::textureCompressionBC},
             {RHI::Feature::StorageImageReadWithoutFormat, &VkPhysicalDeviceFeatures::shaderStorageImageReadWithoutFormat},
             {RHI::Feature::StorageImageWriteWithoutFormat, &VkPhysicalDeviceFeatures::shaderStorageImageWriteWithoutFormat},
+            {RHI::Feature::StorageImageExtendedFormats, &VkPhysicalDeviceFeatures::shaderStorageImageExtendedFormats},
         };
 
     } // namespace
@@ -482,6 +489,19 @@ namespace SFT::Core::Vulkan {
             report_if(RHI::Feature::HostQueryReset, s.supportedFeatures12.hostQueryReset);
             report_if(RHI::Feature::DrawIndirectCount, s.supportedFeatures12.drawIndirectCount);
             report_if(RHI::Feature::SeparateDepthStencilLayouts, s.supportedFeatures12.separateDepthStencilLayouts);
+            // Min/max reduction needs linear filtering with reduction on the formats it is used with; the Hi-Z pyramid (R32Float) is the one that matters.
+            {
+                VkFormatProperties r32{};
+                vkGetPhysicalDeviceFormatProperties(device.vk_handle(), VK_FORMAT_R32_SFLOAT, &r32);
+                constexpr VkFormatFeatureFlags needed = VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT |
+                                                        VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_MINMAX_BIT;
+                report_if(RHI::Feature::SamplerFilterMinMax,
+                          s.supportedFeatures12.samplerFilterMinmax == VK_TRUE && (r32.optimalTilingFeatures & needed) == needed);
+            }
+            // fp16 arithmetic in shaders together with the 16-bit storage the data is read and written through.
+            report_if(RHI::Feature::ShaderFloat16, s.supportedFeatures12.shaderFloat16 == VK_TRUE && s.supportedFeatures11.storageBuffer16BitAccess == VK_TRUE &&
+                                                       s.supportedFeatures11.uniformAndStorageBuffer16BitAccess == VK_TRUE);
+            report_if(RHI::Feature::PushDescriptors, s.core14 && s.supportedFeatures14.pushDescriptor == VK_TRUE);
             // Multiview (VK_KHR_multiview, core since 1.1) is recorded through dynamic rendering's viewMask, so it is only reported where dynamic rendering is used.
             report_if(RHI::Feature::Multiview, s.supportedFeatures11.multiview == VK_TRUE && s.dynamic_rendering_supported);
             if (s.core13) {
@@ -802,6 +822,11 @@ namespace SFT::Core::Vulkan {
             // all of a frame's textures through one table when it is there, instead of one bind group per texture.
             optional_rhi_features.set(RHI::Feature::BindlessResources);
             optional_rhi_features.set(RHI::Feature::SubgroupOperations); // enabled when the device has it; nothing to turn on
+            // Switches only (see enable_free_core_features): asked for everywhere so the renderer can use them where the device has them.
+            optional_rhi_features.set(RHI::Feature::SamplerFilterMinMax);
+            optional_rhi_features.set(RHI::Feature::ShaderFloat16);
+            optional_rhi_features.set(RHI::Feature::PushDescriptors);
+            optional_rhi_features.set(RHI::Feature::StorageImageExtendedFormats);
             close_ray_tracing_dependencies(required_rhi_features);
             close_ray_tracing_dependencies(optional_rhi_features);
             close_bindless_dependencies(required_rhi_features);
@@ -994,6 +1019,87 @@ namespace SFT::Core::Vulkan {
             };
         }
 
+        /// Switches on every core 1.1 - 1.4 feature the device has that costs nothing to have on: none of them changes what an existing shader or
+        /// command does, each only allows something (a wider storage type, a cheaper query, a new command, an optimization hint). They are on
+        /// wherever the device reports them, so shaders and the renderer can use them without a negotiation step of their own.
+        ///
+        /// Left off on purpose, because each costs something: robustBufferAccess and robustImageAccess (bounds checks on every access),
+        /// shaderZeroInitializeWorkgroupMemory (clears shared memory at the start of every workgroup) and pipelineRobustness / pipelineProtectedAccess
+        /// (only matter for untrusted or protected content).
+        ///
+        /// @return How many features were switched on.
+        u32 enable_free_core_features(const SupportedFeatures &s, VkPhysicalDeviceVulkan11Features &f11, VkPhysicalDeviceVulkan12Features &f12,
+                                      VkPhysicalDeviceVulkan13Features &f13, VkPhysicalDeviceVulkan14Features &f14) {
+            u32 enabled = 0;
+            const auto take = [&enabled](VkBool32 &destination, VkBool32 supported) {
+                if (supported == VK_TRUE && destination != VK_TRUE) {
+                    destination = VK_TRUE;
+                    ++enabled;
+                }
+            };
+            const VkPhysicalDeviceVulkan11Features &s11 = s.supportedFeatures11;
+            take(f11.storageBuffer16BitAccess, s11.storageBuffer16BitAccess);
+            take(f11.uniformAndStorageBuffer16BitAccess, s11.uniformAndStorageBuffer16BitAccess);
+            take(f11.storagePushConstant16, s11.storagePushConstant16);
+            take(f11.variablePointersStorageBuffer, s11.variablePointersStorageBuffer);
+            take(f11.variablePointers, s11.variablePointers);
+
+            const VkPhysicalDeviceVulkan12Features &s12 = s.supportedFeatures12;
+            take(f12.samplerMirrorClampToEdge, s12.samplerMirrorClampToEdge);
+            take(f12.drawIndirectCount, s12.drawIndirectCount);
+            take(f12.storageBuffer8BitAccess, s12.storageBuffer8BitAccess);
+            take(f12.uniformAndStorageBuffer8BitAccess, s12.uniformAndStorageBuffer8BitAccess);
+            take(f12.storagePushConstant8, s12.storagePushConstant8);
+            take(f12.shaderBufferInt64Atomics, s12.shaderBufferInt64Atomics);
+            take(f12.shaderSharedInt64Atomics, s12.shaderSharedInt64Atomics);
+            take(f12.shaderFloat16, s12.shaderFloat16);
+            take(f12.shaderInt8, s12.shaderInt8);
+            take(f12.hostQueryReset, s12.hostQueryReset);
+            take(f12.scalarBlockLayout, s12.scalarBlockLayout);
+            take(f12.uniformBufferStandardLayout, s12.uniformBufferStandardLayout);
+            take(f12.shaderSubgroupExtendedTypes, s12.shaderSubgroupExtendedTypes);
+            take(f12.vulkanMemoryModel, s12.vulkanMemoryModel);
+            take(f12.vulkanMemoryModelDeviceScope, s12.vulkanMemoryModelDeviceScope);
+            take(f12.vulkanMemoryModelAvailabilityVisibilityChains, s12.vulkanMemoryModelAvailabilityVisibilityChains);
+            take(f12.shaderOutputViewportIndex, s12.shaderOutputViewportIndex);
+            take(f12.shaderOutputLayer, s12.shaderOutputLayer);
+            take(f12.subgroupBroadcastDynamicId, s12.subgroupBroadcastDynamicId);
+            take(f12.samplerFilterMinmax, s12.samplerFilterMinmax);
+            take(f12.imagelessFramebuffer, s12.imagelessFramebuffer);
+
+            if (s.core13) {
+                const VkPhysicalDeviceVulkan13Features &s13 = s.supportedFeatures13;
+                take(f13.maintenance4, s13.maintenance4);
+                take(f13.shaderDemoteToHelperInvocation, s13.shaderDemoteToHelperInvocation);
+                take(f13.shaderTerminateInvocation, s13.shaderTerminateInvocation);
+                take(f13.subgroupSizeControl, s13.subgroupSizeControl);
+                take(f13.computeFullSubgroups, s13.computeFullSubgroups);
+                take(f13.pipelineCreationCacheControl, s13.pipelineCreationCacheControl);
+                take(f13.privateData, s13.privateData);
+                take(f13.shaderIntegerDotProduct, s13.shaderIntegerDotProduct);
+                take(f13.inlineUniformBlock, s13.inlineUniformBlock);
+                take(f13.descriptorBindingInlineUniformBlockUpdateAfterBind, s13.descriptorBindingInlineUniformBlockUpdateAfterBind);
+                take(f13.textureCompressionASTC_HDR, s13.textureCompressionASTC_HDR);
+            }
+            if (s.core14) {
+                const VkPhysicalDeviceVulkan14Features &s14 = s.supportedFeatures14;
+                take(f14.globalPriorityQuery, s14.globalPriorityQuery);
+                take(f14.shaderSubgroupRotate, s14.shaderSubgroupRotate);
+                take(f14.shaderSubgroupRotateClustered, s14.shaderSubgroupRotateClustered);
+                take(f14.shaderFloatControls2, s14.shaderFloatControls2);
+                take(f14.shaderExpectAssume, s14.shaderExpectAssume);
+                take(f14.maintenance5, s14.maintenance5);
+                take(f14.maintenance6, s14.maintenance6);
+                take(f14.pushDescriptor, s14.pushDescriptor);
+                take(f14.dynamicRenderingLocalRead, s14.dynamicRenderingLocalRead);
+                take(f14.indexTypeUint8, s14.indexTypeUint8);
+                take(f14.vertexAttributeInstanceRateDivisor, s14.vertexAttributeInstanceRateDivisor);
+                take(f14.vertexAttributeInstanceRateZeroDivisor, s14.vertexAttributeInstanceRateZeroDivisor);
+                take(f14.hostImageCopy, s14.hostImageCopy);
+            }
+            return enabled;
+        }
+
         /// The device-creation feature chain: one struct per enabled feature, linked by address, so like `SupportedFeatures` it is neither
         /// copyable nor movable. `features` is the head of the chain handed to `vkCreateDevice`.
         struct EnabledFeatureChain {
@@ -1022,6 +1128,9 @@ namespace SFT::Core::Vulkan {
             VkPhysicalDeviceFeatures2 features{};
             VkPhysicalDeviceFaultFeaturesEXT device_fault_features{};
             VkPhysicalDeviceMemoryPriorityFeaturesEXT memory_priority_features{};
+            VkPhysicalDevicePageableDeviceLocalMemoryFeaturesEXT pageable_memory_features{};
+            /// How many cost-free core features `enable_free_core_features` switched on.
+            u32 free_core_features_enabled = 0;
 
             EnabledFeatureChain(const EnabledFeatureChain &) = delete;
             EnabledFeatureChain &operator=(const EnabledFeatureChain &) = delete;
@@ -1212,6 +1321,7 @@ namespace SFT::Core::Vulkan {
                     .multiview = s.supportedFeatures11.multiview,
                     .shaderDrawParameters = VK_TRUE,
                 };
+                free_core_features_enabled = enable_free_core_features(s, features11, features12, features13, features14);
                 features = VkPhysicalDeviceFeatures2{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &features11};
 
                 // Sampler anisotropy and BC compression have always been switched on where the device has them, whether or not they were asked for.
@@ -1240,6 +1350,7 @@ namespace SFT::Core::Vulkan {
                 u32 vma_extension_flags = 0;
                 bool memory_budget_enabled = false;
                 bool device_fault_enabled = false;
+                bool pageable_memory_enabled = false;
             };
 
             /// Adds the memory-budget, memory-priority and device-fault extensions the device has (the last two only when their feature is
@@ -1286,6 +1397,25 @@ namespace SFT::Core::Vulkan {
                         memory_priority_features.pNext = features.pNext;
                         features.pNext = &memory_priority_features;
                         out.vma_extension_flags |= VMA_ALLOCATOR_CREATE_EXT_MEMORY_PRIORITY_BIT;
+                        // Pageable device-local memory builds on priorities: with it the driver may move a low-priority allocation to system memory when
+                        // another process needs VRAM, instead of failing that process's allocation, and moves it back when there is room. Nothing to do
+                        // afterwards; the priorities set by the allocator are what it acts on.
+                        if (device.supports_extension(VK_EXT_PAGEABLE_DEVICE_LOCAL_MEMORY_EXTENSION_NAME)) {
+                            VkPhysicalDevicePageableDeviceLocalMemoryFeaturesEXT queried_pageable{
+                                .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PAGEABLE_DEVICE_LOCAL_MEMORY_FEATURES_EXT};
+                            VkPhysicalDeviceFeatures2 query_pageable{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &queried_pageable};
+                            vkGetPhysicalDeviceFeatures2(device.vk_handle(), &query_pageable);
+                            if (queried_pageable.pageableDeviceLocalMemory == VK_TRUE) {
+                                extensions.push_back(VK_EXT_PAGEABLE_DEVICE_LOCAL_MEMORY_EXTENSION_NAME);
+                                pageable_memory_features = VkPhysicalDevicePageableDeviceLocalMemoryFeaturesEXT{
+                                    .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PAGEABLE_DEVICE_LOCAL_MEMORY_FEATURES_EXT,
+                                    .pageableDeviceLocalMemory = VK_TRUE,
+                                };
+                                pageable_memory_features.pNext = features.pNext;
+                                features.pNext = &pageable_memory_features;
+                                out.pageable_memory_enabled = true;
+                            }
+                        }
                     }
                 }
                 return out;
@@ -1332,11 +1462,13 @@ namespace SFT::Core::Vulkan {
         /// The device extensions to request, from what was enabled; sets `hdr_metadata_enabled` when VK_EXT_hdr_metadata is among them.
         [[nodiscard]] vector<const char *> collect_device_extensions(const VulkanPhysicalDevice &device, const SupportedFeatures &s, const EnabledFeatures &e,
                                                                      const VulkanBackend::PresentTimingEnabled &present_timing_enabled,
-                                                                     const QueueFamilies &families, bool &hdr_metadata_enabled) {
+                                                                     const QueueFamilies &families, bool &hdr_metadata_enabled, bool presenting) {
             hdr_metadata_enabled = false;
-            vector<const char *> extensions{
-                VK_KHR_SWAPCHAIN_EXTENSION_NAME,
-            };
+            // The swapchain extension needs the surface extension of the instance, which a headless instance does not have: and has no use for it.
+            vector<const char *> extensions;
+            if (presenting) {
+                extensions.push_back(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
+            }
             // Older drivers have only the EXT flavour of calibrated timestamps (or none); asking for one that is absent would fail vkCreateDevice.
             if (device.supports_extension(VK_KHR_CALIBRATED_TIMESTAMPS_EXTENSION_NAME)) {
                 extensions.push_back(VK_KHR_CALIBRATED_TIMESTAMPS_EXTENSION_NAME);
@@ -1423,7 +1555,7 @@ namespace SFT::Core::Vulkan {
                 extensions.push_back(VK_KHR_VIDEO_ENCODE_QUEUE_EXTENSION_NAME);
             }
 
-            if (device.supports_extension(VK_EXT_HDR_METADATA_EXTENSION_NAME)) {
+            if (presenting && device.supports_extension(VK_EXT_HDR_METADATA_EXTENSION_NAME)) {
                 extensions.push_back(VK_EXT_HDR_METADATA_EXTENSION_NAME);
                 hdr_metadata_enabled = true;
             }
@@ -1457,8 +1589,13 @@ namespace SFT::Core::Vulkan {
         add_shading_rate_features(supported_rhi_features, supported);
         add_bindless_features(supported_rhi_features, supported);
         add_mesh_and_ray_tracing_features(supported_rhi_features, physicalDevice, supported);
-        add_presentation_features(supported_rhi_features, physicalDevice, supported, surface_capabilities2_enabled_, surface_maintenance1_enabled_,
-                                  present_timing_support_);
+        // Everything to do with presenting needs a swapchain, which a headless device does not have (and may not even have the extension of).
+        if (primary_surface != VK_NULL_HANDLE) {
+            add_presentation_features(supported_rhi_features, physicalDevice, supported, surface_capabilities2_enabled_, surface_maintenance1_enabled_,
+                                      present_timing_support_);
+        } else {
+            present_timing_support_ = {};
+        }
         add_extension_features(supported_rhi_features, physicalDevice, supported, surface_capabilities2_enabled_);
         const QueueProbe queue_probe = probe_queue_families(physicalDevice, primary_surface, supported);
         add_queue_features(supported_rhi_features, queue_probe);
@@ -1489,9 +1626,18 @@ namespace SFT::Core::Vulkan {
 
         const QueueFamilies families = select_queue_families(physicalDevice, primary_surface, queue_probe, enabled_rhi_features);
         vector<const char *> extensions = collect_device_extensions(physicalDevice, supported, enabled, present_timing_enabled_, families,
-                                                                    hdr_metadata_enabled_);
+                                                                    hdr_metadata_enabled_, primary_surface != VK_NULL_HANDLE);
         const EnabledFeatureChain::OptionalExtensions optional_extensions = chain.add_memory_and_fault_extensions(physicalDevice, extensions);
         vma_extension_flags_ = optional_extensions.vma_extension_flags;
+        // Cheaper memory-requirement queries for the allocator (no throwaway buffer or image created just to ask), where the features are on.
+        if (chain.features13.maintenance4 == VK_TRUE) {
+            vma_extension_flags_ |= VMA_ALLOCATOR_CREATE_KHR_MAINTENANCE4_BIT;
+        }
+        if (chain.features14.maintenance5 == VK_TRUE) {
+            vma_extension_flags_ |= VMA_ALLOCATOR_CREATE_KHR_MAINTENANCE5_BIT;
+        }
+        Foundation::log_info("Vulkan: {} cost-free core features enabled; pageable device-local memory={}", chain.free_core_features_enabled,
+                             optional_extensions.pageable_memory_enabled);
         memory_budget_enabled_ = optional_extensions.memory_budget_enabled;
         device_fault_enabled_ = optional_extensions.device_fault_enabled;
 
@@ -1500,6 +1646,36 @@ namespace SFT::Core::Vulkan {
                                                 *families.graphics == *families.present && graphics_queue_count > 1
                                             ? 1u
                                             : 0u;
+
+        // A higher scheduler priority for the graphics queues, where the driver says this process may have it. Off with STURDY_VULKAN_GLOBAL_PRIORITY=default.
+        const bool graphics_high_priority = [&]() -> bool {
+            static const bool disabled = [] {
+                const char *value = std::getenv("STURDY_VULKAN_GLOBAL_PRIORITY");
+                return value != nullptr && std::string_view{value} == "default";
+            }();
+            if (disabled || !families.graphics || !vulkan_has_core(api_version_, VK_API_VERSION_1_4)) {
+                return false;
+            }
+            u32 count = 0;
+            vkGetPhysicalDeviceQueueFamilyProperties2(physicalDevice.vk_handle(), &count, nullptr);
+            vector<VkQueueFamilyGlobalPriorityProperties> priorities(count, VkQueueFamilyGlobalPriorityProperties{.sType = VK_STRUCTURE_TYPE_QUEUE_FAMILY_GLOBAL_PRIORITY_PROPERTIES});
+            vector<VkQueueFamilyProperties2> properties(count, VkQueueFamilyProperties2{.sType = VK_STRUCTURE_TYPE_QUEUE_FAMILY_PROPERTIES_2});
+            for (u32 i = 0; i < count; ++i) {
+                properties[i].pNext = &priorities[i];
+            }
+            vkGetPhysicalDeviceQueueFamilyProperties2(physicalDevice.vk_handle(), &count, properties.data());
+            if (*families.graphics >= count) {
+                return false;
+            }
+            const VkQueueFamilyGlobalPriorityProperties &family = priorities[*families.graphics];
+            for (u32 i = 0; i < family.priorityCount && i < VK_MAX_GLOBAL_PRIORITY_SIZE; ++i) {
+                if (family.priorities[i] == VK_QUEUE_GLOBAL_PRIORITY_HIGH) {
+                    return true;
+                }
+            }
+            return false;
+        }();
+        Foundation::log_info("Vulkan: graphics queue global priority HIGH requested={}", graphics_high_priority);
 
         VulkanDevice::DeviceCreateDesc desc{
             .graphics_queue_family = families.graphics,
@@ -1510,6 +1686,7 @@ namespace SFT::Core::Vulkan {
             .video_decode_queue_family = families.video_decode,
             .video_encode_queue_family = families.video_encode,
             .present_queue_index = present_queue_index,
+            .graphics_queue_high_priority = graphics_high_priority,
             .graphics_queue_count = graphics_queue_count,
             .compute_queue_count = preferred_lane_count(this->physicalDevice, families.compute),
             .transfer_queue_count = preferred_lane_count(this->physicalDevice, families.transfer),

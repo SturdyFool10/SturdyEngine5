@@ -1722,6 +1722,436 @@ impl FontStack {
     }
 }
 
+/// What a piece of text is for. Each role has a chain of fonts the engine's font manager walks: the bundled Maple fonts first for [`Ui`]
+/// and [`Monospace`], the platform's own fonts for the rest (Segoe UI, SF, Cantarell, Noto, ...), with the bundled font as the safety net.
+///
+/// [`Ui`]: FontRole::Ui
+/// [`Monospace`]: FontRole::Monospace
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum FontRole {
+    /// The engine's default interface font (bundled Maple Mono NF).
+    #[default]
+    Ui,
+    /// Text drawn inside the 3D scene.
+    World,
+    /// The operating system's own interface font.
+    SystemUi,
+    SansSerif,
+    Serif,
+    Monospace,
+    /// Colour emoji.
+    Emoji,
+    /// Arrows, dingbats, miscellaneous symbols.
+    Symbols,
+    Math,
+    /// Chinese, Japanese and Korean ideographs (the bundled Maple CN, or the platform's regional font).
+    Cjk,
+}
+
+impl FontRole {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Ui => "ui",
+            Self::World => "world",
+            Self::SystemUi => "system-ui",
+            Self::SansSerif => "sans-serif",
+            Self::Serif => "serif",
+            Self::Monospace => "monospace",
+            Self::Emoji => "emoji",
+            Self::Symbols => "symbols",
+            Self::Math => "math",
+            Self::Cjk => "cjk",
+        }
+    }
+}
+
+/// A font the engine's font manager should assemble: a role, optionally preferred families (generic names such as `monospace` work), a
+/// weight and a slant. The result always carries the system's colour emoji font and fallbacks for the scripts the primary lacks (CJK,
+/// symbols, Arabic, Thai, ...).
+#[derive(Debug, Clone, PartialEq)]
+pub struct FontRequest {
+    pub role: FontRole,
+    /// Tried before the role's own chain; the first that is installed or bundled wins.
+    pub families: Vec<String>,
+    /// CSS weight: 400 regular, 700 bold.
+    pub weight: u16,
+    pub italic: bool,
+    /// OpenType features for all text in the font, comma separated (`kern,liga,-calt`). Any four-character tag is accepted, including ones only
+    /// one font defines; a tag the font lacks does nothing (see [`RegisteredFont::unsupported_features`]).
+    pub features: String,
+    /// CSS-style `font-variant-*` settings; they become features that `features` can still override.
+    pub variants: FontVariants,
+    /// `font-variation-settings`: variable-font axes by tag, registered (`wght`, `wdth`, `slnt`, `ital`, `opsz`) or custom (`GRAD`, ...).
+    pub variations: Vec<(String, f32)>,
+    /// BCP 47 language of the text (`ja`, `zh-Hant`, `tr`); picks regional CJK fonts and `locl` forms. Empty = unspecified.
+    pub language: String,
+}
+
+/// `font-variant-caps`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[repr(u8)]
+pub enum CapsVariant {
+    #[default]
+    Normal = 0,
+    SmallCaps = 1,
+    AllSmallCaps = 2,
+    PetiteCaps = 3,
+    AllPetiteCaps = 4,
+    Unicase = 5,
+    TitlingCaps = 6,
+}
+
+/// A CSS tri-state: leave the font's default, force on, or force off.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[repr(u8)]
+pub enum Toggle3 {
+    #[default]
+    Default = 0,
+    On = 1,
+    Off = 2,
+}
+
+/// `font-variant-*` settings, the common subset of what CSS and HTML's `<font>` styling can ask for. Everything not here is a raw feature
+/// (see [`FontRequest::feature`]).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct FontVariants {
+    pub caps: CapsVariant,
+    /// 0 default, 1 lining, 2 oldstyle.
+    pub figure: u8,
+    /// 0 default, 1 proportional, 2 tabular.
+    pub spacing: u8,
+    /// 0 default, 1 diagonal, 2 stacked.
+    pub fraction: u8,
+    pub ordinal: bool,
+    pub slashed_zero: bool,
+    pub common_ligatures: Toggle3,
+    pub discretionary_ligatures: Toggle3,
+    pub historical_ligatures: Toggle3,
+    pub contextual_alternates: Toggle3,
+    pub kerning: Toggle3,
+    /// 0 normal, 1 subscript, 2 superscript.
+    pub position: u8,
+    /// 0 default, 1 jis78, 2 jis83, 3 jis90, 4 jis04, 5 simplified, 6 traditional.
+    pub east_asian: u8,
+    pub full_width: bool,
+    pub proportional_width: bool,
+    pub ruby: bool,
+    pub historical_forms: bool,
+    /// Stylistic sets 1..=20.
+    pub stylistic_sets: Vec<u8>,
+    /// Character variants: (number 1..=99, alternate).
+    pub character_variants: Vec<(u8, u32)>,
+    pub swash: u32,
+    pub ornaments: u32,
+    pub annotation: u32,
+}
+
+impl FontRequest {
+    pub fn new(role: FontRole) -> Self {
+        Self {
+            role,
+            families: Vec::new(),
+            weight: 400,
+            italic: false,
+            features: String::new(),
+            variants: FontVariants::default(),
+            variations: Vec::new(),
+            language: String::new(),
+        }
+    }
+
+    /// Sets a variable-font axis (`font-variation-settings`): `("wght", 450.0)`, `("GRAD", 25.0)`. Axes the font lacks are ignored.
+    #[must_use]
+    pub fn variation(mut self, tag: &str, value: f32) -> Self {
+        self.variations.push((tag.to_owned(), value));
+        self
+    }
+
+    /// The language of the text (`"ja"`, `"zh-Hant"`, `"tr"`).
+    #[must_use]
+    pub fn language(mut self, language: impl Into<String>) -> Self {
+        self.language = language.into();
+        self
+    }
+
+    /// Replaces the CSS-style variants.
+    #[must_use]
+    pub fn variants(mut self, variants: FontVariants) -> Self {
+        self.variants = variants;
+        self
+    }
+
+    pub(crate) fn to_ffi(&self) -> ffi::FontSpecDesc {
+        let v = &self.variants;
+        ffi::FontSpecDesc {
+            families: self.families.clone(),
+            role: self.role.name().to_owned(),
+            weight: self.weight,
+            italic: self.italic,
+            features: self.features.clone(),
+            language: self.language.clone(),
+            variants: ffi::FontVariantsDesc {
+                caps: v.caps as u8,
+                figure: v.figure,
+                spacing: v.spacing,
+                fraction: v.fraction,
+                ordinal: v.ordinal,
+                slashed_zero: v.slashed_zero,
+                common_ligatures: v.common_ligatures as u8,
+                discretionary_ligatures: v.discretionary_ligatures as u8,
+                historical_ligatures: v.historical_ligatures as u8,
+                contextual_alternates: v.contextual_alternates as u8,
+                kerning: v.kerning as u8,
+                position: v.position,
+                east_asian: v.east_asian,
+                full_width: v.full_width,
+                proportional_width: v.proportional_width,
+                ruby: v.ruby,
+                historical_forms: v.historical_forms,
+                stylistic_sets: v.stylistic_sets.clone(),
+                character_variants: v.character_variants.iter().map(|(number, _)| *number).collect(),
+                character_variant_values: v.character_variants.iter().map(|(_, value)| *value).collect(),
+                swash: v.swash,
+                ornaments: v.ornaments,
+                annotation: v.annotation,
+            },
+            variations: self.variations.iter().map(|(tag, value)| ffi::FontVariation { tag: tag.clone(), value: *value }).collect(),
+        }
+    }
+
+    /// Prefers an installed family over the role's default.
+    #[must_use]
+    pub fn family(mut self, family: impl Into<String>) -> Self {
+        self.families.push(family.into());
+        self
+    }
+
+    #[must_use]
+    pub fn weight(mut self, weight: u16) -> Self {
+        self.weight = weight;
+        self
+    }
+
+    #[must_use]
+    pub fn italic(mut self, italic: bool) -> Self {
+        self.italic = italic;
+        self
+    }
+
+    /// Replaces the OpenType features with a comma-separated specification (`"liga, -calt, ss01, cv05=2"`).
+    #[must_use]
+    pub fn features(mut self, features: impl Into<String>) -> Self {
+        self.features = features.into();
+        self
+    }
+
+    /// Switches OpenType feature `tag` (four characters: `liga`, `smcp`, `ss01`, `zero`, `tnum`, ...) on.
+    #[must_use]
+    pub fn feature(self, tag: &str) -> Self {
+        self.push_feature(tag.to_owned())
+    }
+
+    /// Switches OpenType feature `tag` off (`-calt` to stop contextual alternates, `-liga` to stop ligatures).
+    #[must_use]
+    pub fn feature_off(self, tag: &str) -> Self {
+        self.push_feature(format!("-{tag}"))
+    }
+
+    /// Sets OpenType feature `tag` to `value`: the alternate to use for a character variant (`cv05` = 2), the stylistic alternate of `salt`.
+    #[must_use]
+    pub fn feature_value(self, tag: &str, value: u32) -> Self {
+        self.push_feature(format!("{tag}={value}"))
+    }
+
+    /// Switches on every feature in `tags`.
+    #[must_use]
+    pub fn with_features<'a>(self, tags: impl IntoIterator<Item = &'a str>) -> Self {
+        tags.into_iter().fold(self, |request, tag| request.feature(tag))
+    }
+
+    fn push_feature(mut self, specification: String) -> Self {
+        if !self.features.trim().is_empty() {
+            self.features.push(',');
+        }
+        self.features.push_str(&specification);
+        self
+    }
+}
+
+/// One OpenType feature a font defines: what a "font flags" list is made of.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FontFeature {
+    /// Four-character tag: `liga`, `smcp`, `ss01`, `cv05`, `zero`, ...
+    pub tag: String,
+    /// The engine's description of the registered feature ("Standard Ligatures"); empty for an unregistered tag.
+    pub name: String,
+    /// The font's own label for it (a stylistic set's name); empty when it has none.
+    pub label: String,
+    /// Defined in the font's substitution table (`GSUB`).
+    pub substitution: bool,
+    /// Defined in the font's positioning table (`GPOS`).
+    pub positioning: bool,
+    /// For a character variant, how many alternates the font names; 0 otherwise.
+    pub variants: u32,
+}
+
+/// The OpenType features the font `request` resolves to defines (ligatures, small caps, stylistic sets, numeral styles, ...), optionally
+/// narrowed to a script tag (`"Latn"`, `"Arab"`, `"Hani"`) and a BCP 47 language (`"tr"`); empty strings mean all.
+pub fn font_features(request: &FontRequest, script: &str, language: &str) -> Result<Vec<FontFeature>, String> {
+    let mut error = String::new();
+    let features = ffi::ui_font_features(&request.to_ffi(), script, language, &mut error);
+    if !error.is_empty() {
+        return Err(error);
+    }
+    Ok(features
+        .into_iter()
+        .map(|f| FontFeature {
+            tag: f.tag,
+            name: f.name,
+            label: f.label,
+            substitution: f.in_gsub,
+            positioning: f.in_gpos,
+            variants: f.variants,
+        })
+        .collect())
+}
+
+/// The script tags the font `request` resolves to has layout features for.
+pub fn font_scripts(request: &FontRequest) -> Result<Vec<String>, String> {
+    let mut error = String::new();
+    let scripts = ffi::ui_font_scripts(&request.to_ffi(), &mut error);
+    if error.is_empty() { Ok(scripts) } else { Err(error) }
+}
+
+/// One variation axis of a variable font, registered or custom.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FontVariationAxis {
+    /// Four-character tag: `wght`, `wdth`, `slnt`, `ital`, `opsz`, or a custom one such as `GRAD`.
+    pub tag: String,
+    /// The font's name for the axis ("Weight", "Grade"); empty when it has none.
+    pub name: String,
+    pub min: f32,
+    pub default: f32,
+    pub max: f32,
+    /// A registered axis rather than a custom one.
+    pub registered: bool,
+}
+
+/// The variation axes of the font `request` resolves to (empty for a static font), including custom ones, so a settings screen can offer
+/// sliders for whatever the font defines.
+pub fn font_axes(request: &FontRequest) -> Result<Vec<FontVariationAxis>, String> {
+    let mut error = String::new();
+    let axes = ffi::ui_font_axes(&request.to_ffi(), &mut error);
+    if !error.is_empty() {
+        return Err(error);
+    }
+    Ok(axes
+        .into_iter()
+        .map(|a| FontVariationAxis {
+            tag: a.tag,
+            name: a.name,
+            min: a.min_value,
+            default: a.default_value,
+            max: a.max_value,
+            registered: a.registered,
+        })
+        .collect())
+}
+
+/// A font ready to use on one run of text, from [`crate::Engine::ui_font`]: the HTML `<font>` element. Put it on a
+/// [`RichSpan`](crate::widgets::RichSpan) with `RichSpan::font`, or use `id` as a text style's `font_id`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UiFont {
+    /// The UI font id; the same request always gets the same id.
+    pub id: u16,
+    pub synthetic_bold: bool,
+    pub synthetic_italic: bool,
+    /// Requested features that are switched on but the primary font defines nothing for.
+    pub unsupported_features: Vec<String>,
+}
+
+/// What registering a [`FontRequest`] produced.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RegisteredFont {
+    /// The face found is lighter than requested: set `RichSpan::bold` so the engine thickens the glyphs.
+    pub synthetic_bold: bool,
+    /// The face found is upright but italic was requested: set `RichSpan::italic` so the engine slants the glyphs.
+    pub synthetic_italic: bool,
+    /// One line per font in the stack (primary, emoji, fallbacks) and where it came from.
+    pub description: String,
+    /// Requested features that are switched on but that the primary font defines nothing for (they are harmless, and do nothing).
+    pub unsupported_features: Vec<String>,
+}
+
+/// The four UI font ids of one family, from [`Engine::register_ui_font_family`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FontFamilyIds {
+    pub regular: u16,
+    pub bold: u16,
+    pub italic: u16,
+    pub bold_italic: u16,
+    /// Some face of the family lacks a real bold: spans in `bold` / `bold_italic` should set `RichSpan::bold`.
+    pub synthetic_bold: bool,
+    /// Some face of the family lacks a real italic: spans in `italic` / `bold_italic` should set `RichSpan::italic`.
+    pub synthetic_italic: bool,
+}
+
+impl crate::Engine<'_> {
+    /// Registers, or replaces live, UI font `font_id` from the engine's font manager: the stack for `request` (see [`FontRequest`]).
+    pub fn register_ui_font_role(&mut self, font_id: u16, request: &FontRequest) -> Result<RegisteredFont, String> {
+        let result = ffi::ui_register_font_role(self.view_mut(), font_id, &request.to_ffi());
+        if result.error.is_empty() {
+            Ok(RegisteredFont {
+                synthetic_bold: result.synthetic_bold,
+                synthetic_italic: result.synthetic_italic,
+                description: result.description,
+                unsupported_features: result.unsupported_features,
+            })
+        } else {
+            Err(result.error)
+        }
+    }
+
+    /// The HTML `<font>` element: a font for one run of text. Describe it with a [`FontRequest`] -- family, weight, slant, language, OpenType
+    /// features of any tag, `font-variant-*` settings, variable-font axes -- and get a UI font id back (the same id for the same request), with no
+    /// ids to manage. Use it on a run with `RichSpan::font`; size, color and letter spacing are `RichSpan` fields.
+    pub fn ui_font(&mut self, request: &FontRequest) -> Result<UiFont, String> {
+        let result = ffi::ui_font_for(self.view_mut(), &request.to_ffi());
+        if result.error.is_empty() {
+            Ok(UiFont {
+                id: result.font_id,
+                synthetic_bold: result.synthetic_bold,
+                synthetic_italic: result.synthetic_italic,
+                unsupported_features: result.unsupported_features,
+            })
+        } else {
+            Err(result.error)
+        }
+    }
+
+    /// Registers the regular, bold, italic and bold-italic faces of `request`'s family under `base_id`, `base_id + 1`, `+ 2` and `+ 3`. Real
+    /// bold and italic faces are used where the family has them; where it does not (the bundled Maple ships only a regular), the result says
+    /// to synthesize them.
+    pub fn register_ui_font_family(&mut self, base_id: u16, request: &FontRequest) -> Result<FontFamilyIds, String> {
+        let mut ids = FontFamilyIds {
+            regular: base_id,
+            bold: base_id + 1,
+            italic: base_id + 2,
+            bold_italic: base_id + 3,
+            synthetic_bold: false,
+            synthetic_italic: false,
+        };
+        for (id, weight, italic) in [(ids.regular, 400, false), (ids.bold, 700, false), (ids.italic, 400, true), (ids.bold_italic, 700, true)] {
+            // The regular and italic variants keep the request's own weight (a "light" body font stays light); the bold ones use at least 700.
+            let variant = FontRequest { weight: if weight >= 700 { request.weight.max(700) } else { request.weight }, italic, ..request.clone() };
+            let registered = self.register_ui_font_role(id, &variant)?;
+            ids.synthetic_bold |= weight >= 700 && registered.synthetic_bold;
+            ids.synthetic_italic |= italic && registered.synthetic_italic;
+        }
+        Ok(ids)
+    }
+}
+
 fn register_font_stack(view: Pin<&mut EngineView>, font_id: u16, stack: &FontStack) -> Result<(), String> {
     let none = ffi::FontSource { kind: 255, ..Default::default() };
     let emoji = stack.emoji.as_ref().map_or(none, |source| source.to_ffi(&[]));

@@ -358,12 +358,68 @@ namespace {
         return passed;
     }
 
+    /// With async compute allowed, the passes an async compute pass needs come first, so the graphics work that does not depend on it (here a shadow pass
+    /// declared before everything) is scheduled after the point where the async work can start; without it the declared order is kept. A compute pass whose
+    /// imported texture is not shared between the queue families stays where it is.
+    bool async_compute_pulls_its_inputs_ahead_of_independent_graphics_work() {
+        using SFT::Renderer::RenderGraphSampledTextureReadDesc;
+        const auto build = [](RenderGraph &graph, bool concurrent_import) {
+            const auto transient = [&graph](const char *label) {
+                return graph.create_texture(RenderGraphTextureDesc{.format = SFT::RHI::Format::RGBA8Unorm,
+                                                                   .extent = SFT::RHI::Extent3D{.width = 16, .height = 16, .depth_or_layers = 1},
+                                                                   .usage = SFT::RHI::TextureUsage::ColorAttachment | SFT::RHI::TextureUsage::Sampled |
+                                                                            SFT::RHI::TextureUsage::Storage,
+                                                                   .label = label});
+            };
+            const RenderGraphTextureHandle presentation = graph.import_texture(RenderGraphImportedTextureDesc{
+                .format = SFT::RHI::Format::RGBA8Unorm, .extent = SFT::RHI::Extent3D{.width = 16, .height = 16, .depth_or_layers = 1}, .label = "presentation"});
+            const RenderGraphTextureHandle shared_input = graph.import_texture(RenderGraphImportedTextureDesc{
+                .format = SFT::RHI::Format::RGBA8Unorm, .extent = SFT::RHI::Extent3D{.width = 16, .height = 16, .depth_or_layers = 1},
+                .concurrent_queues = concurrent_import, .label = "imported input"});
+            const RenderGraphTextureHandle shadow = transient("shadow");
+            const RenderGraphTextureHandle gbuffer = transient("gbuffer");
+            const RenderGraphTextureHandle ao = transient("ao");
+            graph.add_render_pass("shadow").add_color_attachment(RenderGraphColorAttachmentDesc{.texture = shadow});
+            graph.add_render_pass("gbuffer").add_color_attachment(RenderGraphColorAttachmentDesc{.texture = gbuffer});
+            graph.add_compute_pass("ao")
+                .add_sampled_texture(gbuffer)
+                .add_sampled_texture(shared_input)
+                .add_storage_texture(RenderGraphStorageTextureAccessDesc{.texture = ao, .read = false, .write = true})
+                .set_async_compute();
+            graph.add_render_pass("lighting")
+                .add_color_attachment(RenderGraphColorAttachmentDesc{.texture = presentation})
+                .add_sampled_texture(RenderGraphSampledTextureReadDesc{.texture = shadow})
+                .add_sampled_texture(RenderGraphSampledTextureReadDesc{.texture = ao});
+            graph.mark_output(presentation);
+        };
+        const auto labels = [](const RenderGraph &graph) {
+            std::string joined;
+            for (const auto &entry : graph.execution_plan()) {
+                joined += entry.label.cpp_string() + " ";
+            }
+            return joined;
+        };
+        RenderGraph declared;
+        build(declared, true);
+        RenderGraph hoisted;
+        hoisted.set_async_compute(true);
+        build(hoisted, true);
+        RenderGraph not_shared;
+        not_shared.set_async_compute(true);
+        build(not_shared, false);
+        bool passed = check(labels(declared) == "shadow gbuffer ao lighting ", "without async compute the declared order changed");
+        passed &= check(labels(hoisted) == "gbuffer ao shadow lighting ", "the async compute pass's inputs were not scheduled ahead of the independent shadow pass");
+        passed &= check(labels(not_shared) == "shadow gbuffer ao lighting ", "a compute pass using an imported texture not shared between queues moved the order");
+        return passed;
+    }
+
 /// Runs the executable entry point and returns its process exit status.
 ///
 /// @return Returns the process/application exit status; zero conventionally indicates successful completion.
 /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
 int main() {
     const bool passed = graphics_only_passes_are_refused_off_the_graphics_queue() &&
+                        async_compute_pulls_its_inputs_ahead_of_independent_graphics_work() &&
                         semantic_blackboard_is_typed_and_reusable() &&
                         explicit_outputs_control_liveness() &&
                         invalid_buffer_ranges_and_access_intent_are_rejected() &&

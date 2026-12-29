@@ -7,6 +7,7 @@
 #include <bit>
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <expected>
 #include <format>
 #include <map>
@@ -2272,6 +2273,23 @@ namespace SFT::Renderer {
         perf_mark("m3 acquire to graph");
         RenderGraph &graph = record.graph;
         graph.reset();
+        // Compute passes that asked for the async compute queue may leave the graphics queue (the graph decides which, and whether any gain from it).
+        // Off with GPU pass timing (the timestamp pool is reset and read on one queue), and when the device has no second queue or no timeline semaphores.
+        // `STURDY_ASYNC_COMPUTE=0|1` overrides the setting for a run.
+        static const int async_compute_override = [] {
+            const char *value = std::getenv("STURDY_ASYNC_COMPUTE");
+            return value == nullptr || value[0] == '\0' ? -1 : (value[0] != '0' ? 1 : 0);
+        }();
+        const bool async_compute_frame =
+            !gpu_timing_enabled &&
+            (async_compute_override >= 0 ? async_compute_override != 0 : static_cast<bool>(recovery_create_info_.features.prefer_async_compute)) &&
+            // Any backend with a second queue, fences that order two queues, and barriers that name stages (Vulkan's synchronization2, D3D12's
+            // enhanced barriers) takes the split. Metal and WebGPU report one queue and stay on the single-queue path.
+            device->is_enabled(RHI::Feature::AsyncCompute) && device->is_enabled(RHI::Feature::TimelineSynchronization) &&
+            device->is_enabled(RHI::Feature::Synchronization2);
+        graph.set_async_compute(async_compute_frame);
+        // D3D12 keeps render-target and depth layouts to the direct queue; Vulkan has no such rule.
+        graph.set_async_compute_needs_universal_layouts(recovery_create_info_.backend != RHI::BackendType::Vulkan);
         RenderGraphBlackboard &graph_resources = record.graph_resources;
         graph_resources.reset();
 
@@ -2781,6 +2799,7 @@ namespace SFT::Renderer {
             }
         }
         // Uploads other features recorded on encoders of their own go first, ahead of the graph's command buffers.
+        RenderGraphMultiQueue multi_queue;
         vector<RHI::CommandBufferHandle> frame_command_buffers = std::move(prepare_command_buffers.handles);
         prepare_command_buffers.handles.clear();
         {
@@ -2788,11 +2807,28 @@ namespace SFT::Renderer {
             ScopedRendererStageTimer timer{"execute render graph", &current_frame_cpu_stage_timings_ms};
 
 
+            if (async_compute_frame) {
+                RenderGraphQueueSync &sync = record.async_queue_sync;
+                if (!sync.graphics) {
+                    if (auto created = device->create_semaphore(RHI::SemaphoreDesc{.initial_value = 0, .label = "frame graphics timeline"})) {
+                        sync.graphics = *created;
+                    }
+                }
+                if (!sync.compute) {
+                    if (auto created = device->create_semaphore(RHI::SemaphoreDesc{.initial_value = 0, .label = "frame async compute timeline"})) {
+                        sync.compute = *created;
+                    }
+                }
+                if (sync.graphics && sync.compute) {
+                    multi_queue.sync = &sync;
+                }
+            }
             Core::RendererResult graph_result = gpu_timing_enabled
                 ? graph.execute_parallel(*device, std::move(*encoder), RHI::QueueLane{}, frame_command_buffers,
                                          slot.gpu_timing.query_set, &slot.gpu_timing.pending,
                                          &slot.cpu_timing.pass_timings)
-                : graph.execute_parallel(*device, std::move(*encoder), RHI::QueueLane{}, frame_command_buffers);
+                : graph.execute_parallel(*device, std::move(*encoder), RHI::QueueLane{}, frame_command_buffers, {}, nullptr, nullptr,
+                                         multi_queue.sync != nullptr ? &multi_queue : nullptr);
             if (!graph_result.has_value()) {
                 // A failed frame still creates real GPU objects before hitting the error — render
                 // bundles, bind groups, buffers, and transient graph textures from whichever passes
@@ -2828,28 +2864,85 @@ namespace SFT::Renderer {
                 slot.gpu_timing.has_pending_results = true;
                 slot.cpu_timing.has_pending_results = true;
             }
+            last_async_compute_passes_.store(multi_queue.async_compute_passes, std::memory_order_relaxed);
         }
 
         const span<const RHI::SurfaceTexture> presented_textures = acquired_surface
             ? span<const RHI::SurfaceTexture>{&*acquired_surface, 1}
             : span<const RHI::SurfaceTexture>{};
-        RHI::SubmitDesc submit_desc{
-            .command_buffers = span<const RHI::CommandBufferHandle>{frame_command_buffers.data(), frame_command_buffers.size()},
-            .waits = {},
-            .signals = {},
-            .presented_textures = presented_textures,
-            .fence = slot.fence,
-            .flags = RHI::SubmitFlags::OneShot,
-            .label = "renderer frame submit",
-        };
         {
             ScopedRendererStageTimer timer{"submit RHI frame", &current_frame_cpu_stage_timings_ms};
-            if (auto submitted = device->submit(submit_desc); !submitted) {
+            std::optional<RHI::RhiError> submit_error;
+            if (multi_queue.submissions.empty()) {
+                const RHI::SubmitDesc submit_desc{
+                    .command_buffers = span<const RHI::CommandBufferHandle>{frame_command_buffers.data(), frame_command_buffers.size()},
+                    .waits = {},
+                    .signals = {},
+                    .presented_textures = presented_textures,
+                    .fence = slot.fence,
+                    .flags = RHI::SubmitFlags::OneShot,
+                    .label = "renderer frame submit",
+                };
+                if (auto submitted = device->submit(submit_desc); !submitted) {
+                    submit_error = submitted.error();
+                }
+            } else {
+                // The frame was split between the graphics and the compute queue: one submission per chunk, in order. The acquire wait goes on the
+                // first graphics submission and the render-finished signal and the fence on the last, which also waits for the last compute chunk.
+                usize first_graphics = multi_queue.submissions.size();
+                usize last_graphics = 0;
+                for (usize i = 0; i < multi_queue.submissions.size(); ++i) {
+                    if (multi_queue.submissions[i].queue == RHI::QueueClass::Graphics) {
+                        first_graphics = std::min(first_graphics, i);
+                        last_graphics = i;
+                    }
+                }
+                for (usize i = 0; i < multi_queue.submissions.size() && !submit_error; ++i) {
+                    const RenderGraphQueueSubmission &part = multi_queue.submissions[i];
+                    const bool graphics = part.queue == RHI::QueueClass::Graphics;
+                    RHI::SubmitFlags flags = RHI::SubmitFlags::OneShot;
+                    span<const RHI::SurfaceTexture> presented{};
+                    if (graphics && i == first_graphics) {
+                        presented = presented_textures;
+                        if (first_graphics != last_graphics) {
+                            flags = flags | RHI::SubmitFlags::PresentWaitOnly;
+                        }
+                    }
+                    if (graphics && i == last_graphics) {
+                        presented = presented_textures;
+                        if (first_graphics != last_graphics) {
+                            flags = flags | RHI::SubmitFlags::PresentSignalOnly;
+                        }
+                    }
+                    const RHI::SubmitDesc submit_desc{
+                        .queue = RHI::QueueLane{part.queue, 0},
+                        .command_buffers = span<const RHI::CommandBufferHandle>{part.command_buffers},
+                        .waits = span<const RHI::QueueSemaphoreWait>{part.waits},
+                        .signals = span<const RHI::QueueSemaphoreSignal>{part.signals},
+                        .presented_textures = presented,
+                        .fence = graphics && i == last_graphics ? slot.fence : RHI::FenceHandle{},
+                        .flags = flags,
+                        .label = graphics ? "renderer frame graphics" : "renderer frame async compute",
+                    };
+                    if (auto submitted = device->submit(submit_desc); !submitted) {
+                        submit_error = submitted.error();
+                    }
+                }
+                if (submit_error && multi_queue.advanced_sync && multi_queue.sync != nullptr) {
+                    // Chunks that were never submitted would leave later frames waiting for values nobody signals: bring both timelines to the end.
+                    (void)device->signal_semaphore(multi_queue.sync->graphics, multi_queue.sync->graphics_value);
+                    (void)device->signal_semaphore(multi_queue.sync->compute, multi_queue.sync->compute_value);
+                }
+            }
+            if (submit_error) {
+                if (!multi_queue.submissions.empty()) {
+                    (void)device->wait_idle(); // some of the chunks may already be running on the command buffers about to be freed
+                }
                 graph.destroy_transient_resources(*device);
                 for (RHI::CommandBufferHandle command_buffer : frame_command_buffers) {
                     device->destroy_command_buffer(command_buffer);
                 }
-                return unexpected(graphics_error_from_rhi(submitted.error(), "submit RHI frame"));
+                return unexpected(graphics_error_from_rhi(*submit_error, "submit RHI frame"));
             }
         }
 
@@ -3661,7 +3754,14 @@ namespace SFT::Renderer {
             if (record.rhi_surface) {
                 device->destroy_surface(record.rhi_surface);
             }
+            if (record.async_queue_sync.graphics) {
+                device->destroy_semaphore(record.async_queue_sync.graphics);
+            }
+            if (record.async_queue_sync.compute) {
+                device->destroy_semaphore(record.async_queue_sync.compute);
+            }
         }
+        record.async_queue_sync = {};
         record.depth_view = {};
         record.depth_texture = {};
         record.rhi_swapchain = {};

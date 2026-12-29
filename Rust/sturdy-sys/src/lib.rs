@@ -15,6 +15,7 @@ pub mod assets;
 pub mod audio;
 pub mod camera;
 pub mod color;
+pub mod compute;
 pub mod device;
 pub mod diagnostics;
 pub mod input_events;

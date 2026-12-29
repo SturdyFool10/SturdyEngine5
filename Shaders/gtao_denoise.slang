@@ -21,6 +21,19 @@
 import sturdy_common;
 import gtao_common;
 
+// With SFT_FP16 (the renderer defines it on devices with 16-bit float shader arithmetic) the staged tile and the path weights are half precision: every value
+// is in [-1, 1] (AO, edge weights, unit normals), so a half's 11-bit mantissa is plenty, and the tile is a third smaller in group-shared memory, which is what
+// limits how many groups an SM keeps in flight. The final weighted sum stays float.
+#ifdef SFT_FP16
+typedef half sftReal;
+typedef half3 sftReal3;
+typedef half4 sftReal4;
+#else
+typedef float sftReal;
+typedef float3 sftReal3;
+typedef float4 sftReal4;
+#endif
+
 ConstantBuffer<GtaoConstants> gtao;
 Texture2D<float> rawAmbientOcclusion;
 Texture2D<float4> gtaoEdges;
@@ -36,9 +49,9 @@ static const int SFT_GTAO_DENOISE_RADIUS = 2;
 static const int SFT_GTAO_TILE_WIDTH = 8 + 2 * SFT_GTAO_DENOISE_RADIUS;
 static const int SFT_GTAO_TILE_TEXELS = SFT_GTAO_TILE_WIDTH * SFT_GTAO_TILE_WIDTH;
 
-groupshared float gtaoTileAo[SFT_GTAO_TILE_TEXELS];
-groupshared float4 gtaoTileEdges[SFT_GTAO_TILE_TEXELS];
-groupshared float3 gtaoTileNormals[SFT_GTAO_TILE_TEXELS];
+groupshared sftReal gtaoTileAo[SFT_GTAO_TILE_TEXELS];
+groupshared sftReal4 gtaoTileEdges[SFT_GTAO_TILE_TEXELS];
+groupshared sftReal3 gtaoTileNormals[SFT_GTAO_TILE_TEXELS];
 
 int tileIndex(int2 tileCoord) {
     return tileCoord.y * SFT_GTAO_TILE_WIDTH + tileCoord.x;
@@ -50,9 +63,9 @@ int tileIndex(int2 tileCoord) {
 // foreground pixel and the background pixel behind it can disagree about how strong the step is.
 // Taking the minimum makes the barrier symmetric, so the filter never leaks in one direction only
 // (which shows up as a one-sided bright or dark fringe along a silhouette).
-float stepEdgeWeight(int fromIndex, int toIndex, int2 direction) {
-    float4 fromEdges = gtaoTileEdges[fromIndex];
-    float4 toEdges = gtaoTileEdges[toIndex];
+sftReal stepEdgeWeight(int fromIndex, int toIndex, int2 direction) {
+    sftReal4 fromEdges = gtaoTileEdges[fromIndex];
+    sftReal4 toEdges = gtaoTileEdges[toIndex];
     if (direction.x > 0) return min(fromEdges.y, toEdges.x);
     if (direction.x < 0) return min(fromEdges.x, toEdges.y);
     if (direction.y > 0) return min(fromEdges.w, toEdges.z);
@@ -73,9 +86,9 @@ void gtaoDenoiseMain(uint3 dispatchThreadId : SV_DispatchThreadID,
     for (uint slot = linearThread; slot < uint(SFT_GTAO_TILE_TEXELS); slot += 64) {
         int2 tileCoord = int2(int(slot) % SFT_GTAO_TILE_WIDTH, int(slot) / SFT_GTAO_TILE_WIDTH);
         int2 pixel = clamp(tileOrigin + tileCoord, int2(0, 0), maxPixel);
-        gtaoTileAo[slot] = rawAmbientOcclusion.Load(int3(pixel, 0));
-        gtaoTileEdges[slot] = gtaoEdges.Load(int3(pixel, 0));
-        gtaoTileNormals[slot] = decodeOctahedralNormal(gbufferNormal.Load(int3(pixel, 0)));
+        gtaoTileAo[slot] = sftReal(rawAmbientOcclusion.Load(int3(pixel, 0)));
+        gtaoTileEdges[slot] = sftReal4(gtaoEdges.Load(int3(pixel, 0)));
+        gtaoTileNormals[slot] = sftReal3(decodeOctahedralNormal(gbufferNormal.Load(int3(pixel, 0))));
     }
     GroupMemoryBarrierWithGroupSync();
 
@@ -85,9 +98,9 @@ void gtaoDenoiseMain(uint3 dispatchThreadId : SV_DispatchThreadID,
 
     // pathWeight[x][y] = strongest product of edge weights along any monotone axis-aligned path
     // from the center to that offset. Filled outward so every predecessor is already final.
-    float pathWeight[5][5];
+    sftReal pathWeight[5][5];
     const int c = SFT_GTAO_DENOISE_RADIUS;
-    pathWeight[c][c] = 1.0;
+    pathWeight[c][c] = sftReal(1.0);
     for (int px = c + 1; px < 5; ++px) {
         pathWeight[px][c] = pathWeight[px - 1][c] *
             stepEdgeWeight(tileIndex(center + int2(px - 1 - c, 0)), tileIndex(center + int2(px - c, 0)), int2(1, 0));
@@ -113,9 +126,9 @@ void gtaoDenoiseMain(uint3 dispatchThreadId : SV_DispatchThreadID,
                     int2 offset = int2(i, j) * stepDir;
                     int2 slotIndex = offset + int2(c, c);
                     int here = tileIndex(center + offset);
-                    float fromX = pathWeight[slotIndex.x - stepDir.x][slotIndex.y] *
+                    sftReal fromX = pathWeight[slotIndex.x - stepDir.x][slotIndex.y] *
                         stepEdgeWeight(tileIndex(center + offset - int2(stepDir.x, 0)), here, int2(stepDir.x, 0));
-                    float fromY = pathWeight[slotIndex.x][slotIndex.y - stepDir.y] *
+                    sftReal fromY = pathWeight[slotIndex.x][slotIndex.y - stepDir.y] *
                         stepEdgeWeight(tileIndex(center + offset - int2(0, stepDir.y)), here, int2(0, stepDir.y));
                     pathWeight[slotIndex.x][slotIndex.y] = max(fromX, fromY);
                 }
@@ -126,7 +139,7 @@ void gtaoDenoiseMain(uint3 dispatchThreadId : SV_DispatchThreadID,
     // Mild spatial taper. Deliberately gentle: the edge term is what stops the filter, and a
     // steeper kernel would just under-use the 5x5 footprint the sample count was chosen for.
     const float spatialWeights[3] = {1.0, 0.75, 0.35};
-    float3 centerNormal = gtaoTileNormals[tileIndex(center)];
+    float3 centerNormal = float3(gtaoTileNormals[tileIndex(center)]);
 
     float sum = 0.0;
     float sumWeight = 0.0;
@@ -134,19 +147,19 @@ void gtaoDenoiseMain(uint3 dispatchThreadId : SV_DispatchThreadID,
         for (int dx = -c; dx <= c; ++dx) {
             int tap = tileIndex(center + int2(dx, dy));
             float weight = spatialWeights[abs(dx)] * spatialWeights[abs(dy)];
-            weight *= pathWeight[dx + c][dy + c];
+            weight *= float(pathWeight[dx + c][dy + c]);
             // Normal agreement, raised to a modest power: coplanar taps pass unattenuated, a
             // 90-degree corner is cut to nothing, and the transition is smooth enough that
             // gently curved surfaces do not develop a visible seam.
-            float normalAgreement = saturate(dot(gtaoTileNormals[tap], centerNormal));
+            float normalAgreement = saturate(dot(float3(gtaoTileNormals[tap]), centerNormal));
             weight *= normalAgreement * normalAgreement * normalAgreement * normalAgreement;
-            sum += gtaoTileAo[tap] * weight;
+            sum += float(gtaoTileAo[tap]) * weight;
             sumWeight += weight;
         }
     }
 
     // Intensity was already folded in by gtao_main.slang; a normalized weighted average of
     // lerp(1, ao, k) equals lerp(1, average, k), so nothing more is needed here.
-    float denoised = sumWeight > SFT_EPSILON ? sum / sumWeight : gtaoTileAo[tileIndex(center)];
+    float denoised = sumWeight > SFT_EPSILON ? sum / sumWeight : float(gtaoTileAo[tileIndex(center)]);
     ambientOcclusionOut.Store(pixel, saturate(denoised));
 }

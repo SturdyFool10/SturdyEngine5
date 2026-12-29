@@ -1,3 +1,5 @@
+#include <mutex>
+#include <cstdlib>
 #include <Foundation/Foundation.hpp>
 
 #pragma region Imports
@@ -332,6 +334,8 @@ namespace SFT::Core::Slang {
                 case ShaderTargetFormat::Metal: return "Metal";
                 case ShaderTargetFormat::Wgsl: return "WGSL";
                 case ShaderTargetFormat::Dxbc: return "DXBC";
+                case ShaderTargetFormat::CppSource: return "C++";
+                case ShaderTargetFormat::HostCallable: return "host-callable CPU code";
             }
             return "unknown";
         }
@@ -358,6 +362,10 @@ namespace SFT::Core::Slang {
                     return SLANG_WGSL;
                 case ShaderTargetFormat::Dxbc:
                     return SLANG_DXBC;
+                case ShaderTargetFormat::CppSource:
+                    return SLANG_CPP_SOURCE;
+                case ShaderTargetFormat::HostCallable:
+                    return SLANG_SHADER_HOST_CALLABLE;
             }
 
             return SLANG_TARGET_UNKNOWN;
@@ -384,6 +392,9 @@ namespace SFT::Core::Slang {
                     return "";
                 case ShaderTargetFormat::Dxbc:
                     return "sm_5_1";
+                case ShaderTargetFormat::CppSource:
+                case ShaderTargetFormat::HostCallable:
+                    return "";
             }
 
             return "";
@@ -1397,6 +1408,34 @@ namespace SFT::Core::Slang {
 
     namespace {
 
+        /// Where `slang-llvm` is, when the application says so (`ShaderCompiler::set_cpu_jit_library_path`).
+        std::mutex &cpu_jit_path_mutex() {
+            static std::mutex mutex;
+            return mutex;
+        }
+        std::string &cpu_jit_path_storage() {
+            static std::string path;
+            return path;
+        }
+
+        /// Points the session at `slang-llvm` if a location was configured (by the application or the `STURDY_SLANG_LLVM` environment variable).
+        /// Without one, Slang looks beside the program, which is where it is shipped.
+        void apply_cpu_jit_path(slang::IGlobalSession *session) {
+            std::string path;
+            {
+                const std::lock_guard lock(cpu_jit_path_mutex());
+                path = cpu_jit_path_storage();
+            }
+            if (path.empty()) {
+                if (const char *env = std::getenv("STURDY_SLANG_LLVM"); env != nullptr) {
+                    path = env;
+                }
+            }
+            if (!path.empty()) {
+                session->setDownstreamCompilerPath(SLANG_PASS_THROUGH_LLVM, path.c_str());
+            }
+        }
+
         /// Creates the process's Slang global session on first use, and makes it use the bundled DXC where there is one (see BundledDxc.hpp), so
         /// DXIL generation needs nothing installed beside the program.
         [[nodiscard]] ShaderExpected<void> ensure_global_session(::Slang::ComPtr<slang::IGlobalSession> &global_session) {
@@ -1412,6 +1451,7 @@ namespace SFT::Core::Slang {
                                                 static_cast<unsigned>(result)));
             }
             prepare_bundled_dxc(global_session.get());
+            apply_cpu_jit_path(global_session.get());
             return {};
         }
 
@@ -1433,6 +1473,12 @@ namespace SFT::Core::Slang {
 
 
         vector<ShaderBytecode> baked_bytecode;
+    };
+
+    /// Keeps CPU code alive: the library Slang generated, and the compile it came from.
+    struct HostCallableState {
+        ::Slang::ComPtr<ISlangSharedLibrary> library;
+        shared_ptr<ShaderState> shader;
     };
 
     namespace {
@@ -1695,6 +1741,10 @@ namespace SFT::Core::Slang {
         if (target_index >= state_->targets.size()) {
             return shader_error(ShaderErrorCode::InvalidArgument, "Slang shader target index is out of range.");
         }
+        if (state_->targets[target_index].format == ShaderTargetFormat::HostCallable) {
+            return shader_error(ShaderErrorCode::InvalidArgument,
+                                "A host-callable target produces live CPU code, not bytes. Use Shader::host_callable().");
+        }
 
 
         if (!state_->baked_bytecode.empty()) {
@@ -1894,6 +1944,101 @@ namespace SFT::Core::Slang {
         }
 
     } // namespace
+
+    ShaderExpected<HostCallableModule> Shader::host_callable(usize entry_point_index, usize target_index) const {
+        if (!state_ || !state_->linked_program.get()) {
+            return shader_error(ShaderErrorCode::OperationFailed, "Cannot get CPU code from an empty Slang shader.");
+        }
+        if (entry_point_index >= state_->reflection.entry_points.size()) {
+            return shader_error(ShaderErrorCode::InvalidArgument, "Slang shader entry point index is out of range.");
+        }
+        if (target_index >= state_->targets.size() || state_->targets[target_index].format != ShaderTargetFormat::HostCallable) {
+            return shader_error(ShaderErrorCode::InvalidArgument, "Shader::host_callable needs a ShaderTargetFormat::HostCallable target.");
+        }
+
+        auto holder = make_shared<HostCallableState>();
+        ::Slang::ComPtr<slang::IBlob> diagnostics;
+        const SlangResult result = state_->linked_program->getEntryPointHostCallable(
+            static_cast<SlangInt>(entry_point_index),
+            static_cast<SlangInt>(target_index),
+            holder->library.writeRef(),
+            diagnostics.writeRef());
+        if (SLANG_FAILED(result) || !holder->library.get()) {
+            string reason = blob_string(diagnostics);
+            constexpr usize max_reason = 1200;
+            if (reason.size() > max_reason) {
+                reason.resize(max_reason);
+                reason += "...";
+            }
+            string message = "Slang failed to produce CPU code. Without slang-llvm beside the program (or STURDY_SLANG_LLVM / "
+                             "ShaderCompiler::set_cpu_jit_library_path) a C++ compiler must be installed.";
+            if (!reason.empty()) {
+                message += " Compiler said: " + reason;
+            }
+            return shader_error(ShaderErrorCode::CodeGenerationFailed, std::move(message), blob_string(diagnostics));
+        }
+        holder->shader = state_;
+        return HostCallableModule{std::move(holder)};
+    }
+
+    HostCallableModule::HostCallableModule() noexcept = default;
+    HostCallableModule::~HostCallableModule() = default;
+    HostCallableModule::HostCallableModule(const HostCallableModule &) noexcept = default;
+    HostCallableModule &HostCallableModule::operator=(const HostCallableModule &) noexcept = default;
+    HostCallableModule::HostCallableModule(HostCallableModule &&) noexcept = default;
+    HostCallableModule &HostCallableModule::operator=(HostCallableModule &&) noexcept = default;
+    HostCallableModule::HostCallableModule(shared_ptr<HostCallableState> state) noexcept
+        : state_(std::move(state)) {
+    }
+
+    HostCallableModule::operator bool() const noexcept {
+        return state_ && state_->library.get() != nullptr;
+    }
+
+    void *HostCallableModule::find_function(const string &name) const noexcept {
+        if (!*this) {
+            return nullptr;
+        }
+        return reinterpret_cast<void *>(state_->library->findFuncByName(name.c_str()));
+    }
+
+    void *HostCallableModule::find_symbol(const string &name) const noexcept {
+        if (!*this) {
+            return nullptr;
+        }
+        return state_->library->findSymbolAddressByName(name.c_str());
+    }
+
+    CpuJitBackend ShaderCompiler::cpu_jit_backend() {
+        if (!state_) {
+            return CpuJitBackend::None;
+        }
+        auto global_session = state_->global_session.lock();
+        if (!ensure_global_session(*global_session)) {
+            return CpuJitBackend::None;
+        }
+        slang::IGlobalSession *session = global_session->get();
+        if (SLANG_SUCCEEDED(session->checkPassThroughSupport(SLANG_PASS_THROUGH_LLVM))) {
+            return CpuJitBackend::Llvm;
+        }
+        for (const SlangPassThrough compiler : {SLANG_PASS_THROUGH_GCC, SLANG_PASS_THROUGH_CLANG, SLANG_PASS_THROUGH_VISUAL_STUDIO}) {
+            if (SLANG_SUCCEEDED(session->checkPassThroughSupport(compiler))) {
+                return CpuJitBackend::SystemCompiler;
+            }
+        }
+        return CpuJitBackend::None;
+    }
+
+    void ShaderCompiler::set_cpu_jit_library_path(string path) {
+        {
+            const std::lock_guard lock(cpu_jit_path_mutex());
+            cpu_jit_path_storage() = path;
+        }
+        auto global_session = shared_compiler_state()->global_session.lock();
+        if (global_session->get() != nullptr && !path.empty()) {
+            (*global_session)->setDownstreamCompilerPath(SLANG_PASS_THROUGH_LLVM, path.c_str());
+        }
+    }
 
     ShaderCompiler::ShaderCompiler()
         : state_(shared_compiler_state()) {

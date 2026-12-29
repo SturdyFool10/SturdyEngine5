@@ -124,6 +124,10 @@ namespace SFT::Core::Vulkan {
         gfxQueue = VulkanQueue{};
         physicalDevice = VulkanPhysicalDevice{};
         if (vulkan_instance != VK_NULL_HANDLE) {
+            if (instance_counted_) {
+                loader_instance_destroyed(vulkan_instance);
+                instance_counted_ = false;
+            }
             vkDestroyInstance(vulkan_instance, nullptr);
             vulkan_instance = VK_NULL_HANDLE;
         }
@@ -153,18 +157,22 @@ namespace SFT::Core::Vulkan {
                                   format("Failed to create Vulkan instance: {}", result.error().message));
         }
 
-        auto surface_info = surface_create_info_from_window(*init.window, init.features.desired_frames_in_flight);
-        if (!surface_info) [[unlikely]] {
-            return unexpected(surface_info.error());
-        }
+        // A headless device has no window and so no surface: the physical device and its queues are chosen for compute, not presentation.
+        RenderSurfaceHandle surface{};
+        VkSurfaceKHR primary_vk_surface = VK_NULL_HANDLE;
+        if (!init.headless) {
+            auto surface_info = surface_create_info_from_window(*init.window, init.features.desired_frames_in_flight);
+            if (!surface_info) [[unlikely]] {
+                return unexpected(surface_info.error());
+            }
 
-        auto surface = createSurface(*surface_info);
-        if (!surface) [[unlikely]] {
-            return unexpected(surface.error());
+            auto created = createSurface(*surface_info);
+            if (!created) [[unlikely]] {
+                return unexpected(created.error());
+            }
+            surface = *created;
+            primary_vk_surface = surface_slot(surface)->vk_handle();
         }
-
-        VulkanSurface *primary = surface_slot(*surface);
-        VkSurfaceKHR primary_vk_surface = primary->vk_handle();
 
         if (auto result = this->findPhysicalDevice(init, primary_vk_surface); !result.has_value()) [[unlikely]] {
             return graphics_backend_error(result.error().code,
@@ -207,9 +215,12 @@ namespace SFT::Core::Vulkan {
         }
         create_info_ = init;
 
-        if (!init.window) [[unlikely]] {
+        if (!init.window && !init.headless) [[unlikely]] {
             return unexpected(GraphicsBackendError{GraphicsBackendErrorCode::InitializationFailed,
-                                            "Vulkan backend requires a window to create its primary surface."});
+                                            "Vulkan backend requires a window to create its primary surface (or a headless request)."});
+        }
+        if (init.window && init.headless) [[unlikely]] {
+            return unexpected(GraphicsBackendError{GraphicsBackendErrorCode::InitializationFailed, "A headless Vulkan backend has no window."});
         }
 
 

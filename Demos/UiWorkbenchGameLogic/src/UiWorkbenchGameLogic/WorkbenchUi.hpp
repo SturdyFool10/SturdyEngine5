@@ -258,10 +258,8 @@ namespace SFT::UiWorkbench {
 
         static constexpr UI::FontId font_id_ = 1;
 
-        Text::Font font_{};
-
-
-        Text::Font cjk_font_{};
+        /// The font manager's default stack: bundled Maple, the system's colour emoji, and fallbacks for CJK, symbols and the other scripts.
+        std::shared_ptr<const Text::ResolvedFontStack> font_stack_;
         Engine::RenderGraph render_graph_{};
         Engine::DockWindowCoordinator dock_coordinator_{};
         std::unordered_map<WindowManager::WindowId, std::unique_ptr<Surface>> surfaces_;

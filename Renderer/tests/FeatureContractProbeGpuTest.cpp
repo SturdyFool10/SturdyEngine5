@@ -205,7 +205,16 @@ int main() {
     // ordering the feature relies on.
     int undeclared = 0;
     const auto strip = [](const std::string &key) { return key.rfind("sturdy.render.", 0) == 0 ? key.substr(14) : key; };
-    const auto covered = [&](const std::set<std::string> &measured, const std::vector<std::string> &declared, const std::string &feature, const char *what) {
+    const auto covered = [&](const std::set<std::string> &measured, const auto &declared_names, const std::string &feature, const char *what) {
+        // The contract lists its names as `UString`s in some places and `std::string`s in others.
+        std::vector<std::string> declared;
+        for (const auto &declared_name : declared_names) {
+            if constexpr (std::is_same_v<std::remove_cvref_t<decltype(declared_name)>, std::string>) {
+                declared.push_back(declared_name);
+            } else {
+                declared.push_back(declared_name.cpp_string());
+            }
+        }
         for (const std::string &key : measured) {
             if (std::ranges::find(declared, strip(key)) == declared.end()) {
                 std::cerr << "UNDECLARED: feature '" << feature << "' " << what << " '" << strip(key) << "'\n";

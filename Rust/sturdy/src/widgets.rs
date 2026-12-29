@@ -428,6 +428,21 @@ pub struct RichSpan {
     pub bold: bool,
     /// Slanted glyphs, for a face with no italic of its own.
     pub italic: bool,
+    /// Absolute size of this run in logical pixels (HTML's `<font size>`); `None` keeps the block's size times `size_scale`.
+    pub font_size: Option<u16>,
+    /// Extra pixels after every glyph of this run (CSS `letter-spacing`); `None` keeps the block's.
+    pub letter_spacing: Option<u16>,
+}
+
+impl RichSpan {
+    /// Draws this run with `font`, a UI font from [`crate::Engine::ui_font`]: its font id, and synthesized bold/italic where its face has none.
+    #[must_use]
+    pub fn font(mut self, font: &crate::ui::UiFont) -> Self {
+        self.font_id = Some(font.id);
+        self.bold = font.synthetic_bold;
+        self.italic = font.synthetic_italic;
+        self
+    }
 }
 
 /// How a text underline or strikethrough is drawn.
@@ -461,6 +476,9 @@ impl RichSpan {
             hidden: self.hidden,
             bold: self.bold,
             italic: self.italic,
+            font_size: self.font_size.unwrap_or(0),
+            has_letter_spacing: self.letter_spacing.is_some(),
+            letter_spacing: self.letter_spacing.unwrap_or(0),
         }
     }
 }

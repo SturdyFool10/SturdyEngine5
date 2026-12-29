@@ -7,6 +7,8 @@
 #include <cmath>
 #include <array>
 #include <cstddef>
+#include <cstdlib>
+#include <string_view>
 #include <span>
 #include <vector>
 #include <glm/mat4x4.hpp>
@@ -45,6 +47,27 @@ using std::vector;
 namespace SFT::Renderer {
 
     namespace {
+
+        /// Whether shaders that have a half-precision variant (`SFT_FP16`) get it: the device has 16-bit float arithmetic and 16-bit storage, and
+        /// `STURDY_SHADER_FP16=0` has not switched it off.
+        [[nodiscard]] bool shader_fp16_enabled(const RHI::RhiDevice &device) noexcept {
+            static const bool disabled = [] {
+                const char *value = std::getenv("STURDY_SHADER_FP16");
+                return value != nullptr && value[0] == '0';
+            }();
+            return !disabled && device.is_enabled(RHI::Feature::ShaderFloat16);
+        }
+
+        /// The format of the GTAO linear-depth pyramid: R16Float when the device can store to it (a device with shaderStorageImageExtendedFormats; the shader
+        /// is then compiled with GTAO_PYRAMID_FORMAT="r16f"), R32Float otherwise. `STURDY_GTAO_PYRAMID_FORMAT=r32f` keeps full precision on any device.
+        [[nodiscard]] RHI::Format gtao_pyramid_format(const RHI::RhiDevice &device) noexcept {
+            static const bool force_full_precision = [] {
+                const char *value = std::getenv("STURDY_GTAO_PYRAMID_FORMAT");
+                return value != nullptr && std::string_view{value} == "r32f";
+            }();
+            return !force_full_precision && device.is_enabled(RHI::Feature::StorageImageExtendedFormats) ? RHI::Format::R16Float : RHI::Format::R32Float;
+        }
+
         namespace slang = Core::Slang;
 
         /// Creates an error result describing the supplied GTAO failure.
@@ -183,9 +206,19 @@ namespace SFT::Renderer {
         for (const VariantSpec &spec : specs) {
             GtaoComputeVariant &variant = *spec.variant;
 
+            // The prefilter writes the depth pyramid, whose format follows the device (see gtao_pyramid_format).
+            vector<slang::ShaderMacro> macros;
+            if (spec.variant == &guard->prefilter_depth && gtao_pyramid_format(*device) == RHI::Format::R16Float) {
+                macros.push_back(slang::ShaderMacro{"GTAO_PYRAMID_FORMAT"_ustr, "\"r16f\""_ustr});
+            }
+            // The denoiser keeps its tile and path weights in half precision where the device has 16-bit float arithmetic (STURDY_SHADER_FP16=0 turns it off).
+            if (spec.variant == &guard->denoise && shader_fp16_enabled(*device)) {
+                macros.push_back(slang::ShaderMacro{"SFT_FP16"_ustr, "1"_ustr});
+            }
             const slang::ShaderCompileOptions options{
                 .targets = shader_compile_targets_for_device(device),
                 .entry_points = {slang::ShaderEntryPointRequest{.name = spec.entry_point, .stage = slang::ShaderStage::Compute}},
+                .macros = std::move(macros),
             };
             slang::ShaderVariantCache shader_cache{
                 slang::ShaderSource::from_file(spec.shader_path, spec.module_name),
@@ -310,32 +343,34 @@ namespace SFT::Renderer {
         if (Core::is_zero(render_extent)) {
             return unexpected(gtao_error("Cannot build a GTAO depth pyramid for a zero-sized render extent."));
         }
-        const bool matches = pyramid.extent == render_extent && pyramid.texture && pyramid.full_view &&
-            pyramid.mip_views.size() == kGtaoDepthMipLevels;
-        if (matches) {
-            return {};
-        }
-
         RHI::RhiDevice *device = rhi_device();
         if (device == nullptr) {
             return unexpected(gtao_error("Cannot build a GTAO depth pyramid without an RHI device."));
         }
+        // Shared with the compute queue family when the device has one: the main and denoise passes may run on it.
+        const bool concurrent = device->is_enabled(RHI::Feature::AsyncCompute);
+        const bool matches = pyramid.extent == render_extent && pyramid.texture && pyramid.full_view &&
+            pyramid.mip_views.size() == kGtaoDepthMipLevels && pyramid.concurrent == concurrent && pyramid.format == gtao_pyramid_format(*device);
+        if (matches) {
+            return {};
+        }
         destroy_gtao_depth_pyramid(pyramid);
         pyramid.extent = render_extent;
+        pyramid.concurrent = concurrent;
 
-        // R32Float rather than the R16Float XeGTAO prefers. FP16 linear depth is enough precision
-        // for the horizon search and would halve this pass's bandwidth, but r16f storage images
-        // require Vulkan's shaderStorageImageExtendedFormats, which this engine does not negotiate
-        // (and the RHI exposes no per-format storage capability query to branch on). R32Float is in
-        // the mandatory storage-image set on every backend, so it is the portable correct choice;
-        // revisit if the RHI grows a format-capability query.
+        // R16Float where the device can store to it (shaderStorageImageExtendedFormats), R32Float otherwise: fp16 linear depth is enough precision for
+        // the horizon search and halves the pyramid's bandwidth. R32Float is in the mandatory storage-image set on every backend, which is what
+        // WebGPU and devices without the feature keep.
+        pyramid.format = gtao_pyramid_format(*device);
+        static constexpr std::array<RHI::QueueClass, 2> kGraphicsAndCompute{RHI::QueueClass::Graphics, RHI::QueueClass::Compute};
         auto texture = device->create_texture(RHI::TextureDesc{
             .dimension = RHI::TextureDimension::Dim2D,
-            .format = RHI::Format::R32Float,
+            .format = pyramid.format,
             .extent = RHI::Extent3D{.width = render_extent.x, .height = render_extent.y, .depth_or_layers = 1},
             .mip_levels = kGtaoDepthMipLevels,
             .samples = RHI::SampleCount::X1,
             .usage = RHI::TextureUsage::Storage | RHI::TextureUsage::Sampled,
+            .concurrent_queue_classes = concurrent ? std::span<const RHI::QueueClass>{kGraphicsAndCompute} : std::span<const RHI::QueueClass>{},
             .label = "GTAO linear depth pyramid",
         });
         if (!texture) {
@@ -700,12 +735,28 @@ namespace SFT::Renderer {
         const RenderGraphTextureHandle depth_pyramid = context.graph.import_texture(RenderGraphImportedTextureDesc{
             .texture = pyramid.texture,
             .default_view = pyramid.full_view,
-            .format = RHI::Format::R32Float,
+            .format = pyramid.format,
             .extent = RHI::Extent3D{.width = render_extent.x, .height = render_extent.y, .depth_or_layers = 1},
             .mip_levels = kGtaoDepthMipLevels,
             .usage = RHI::TextureUsage::Storage | RHI::TextureUsage::Sampled,
+            .concurrent_queues = pyramid.concurrent,
             .label = "GTAO linear depth pyramid",
         });
+
+        // The main and denoise passes run on the async compute queue when the graph may split the frame. The G-buffer normal they read stays
+        // exclusive to the graphics queue (a render target shared between queue families can lose its compression), so a graphics-queue copy of it
+        // onto a texture shared between the two families is what they sample.
+        const bool async_compute = context.graph.async_compute_enabled() && pyramid.concurrent;
+        RenderGraphTextureHandle normal_texture = gbuffer_normal;
+        if (async_compute) {
+            normal_texture = context.graph.create_texture(RenderGraphTextureDesc{
+                .format = context.graph.texture_format(gbuffer_normal),
+                .extent = context.graph.texture_extent(gbuffer_normal),
+                .usage = RHI::TextureUsage::Sampled | RHI::TextureUsage::TransferDst,
+                .label = "GTAO normal copy",
+            });
+            context.graph.add_copy_pass(RenderGraphCopyDesc{.source = gbuffer_normal, .destination = normal_texture, .label = "gtao normal copy"_ustr});
+        }
 
         // Raw AO and edges are separate targets rather than one packed one: both are mandatory
         // storage-image formats on every backend, and splitting them lets the denoiser read the AO
@@ -737,15 +788,16 @@ namespace SFT::Renderer {
 
         context.graph.add_compute_pass("gtao main"_ustr)
             .add_sampled_texture(depth_pyramid)
-            .add_sampled_texture(gbuffer_normal)
+            .add_sampled_texture(normal_texture)
             .add_storage_texture(RenderGraphStorageTextureAccessDesc{.texture = raw_ambient_occlusion, .read = false, .write = true})
             .add_storage_texture(RenderGraphStorageTextureAccessDesc{.texture = edges, .read = false, .write = true})
-            .set_execute([this, &submission, &slot, gbuffer_normal, raw_ambient_occlusion, edges,
+            .set_async_compute(async_compute)
+            .set_execute([this, &submission, &slot, normal_texture, raw_ambient_occlusion, edges,
                           constants_buffer, render_extent](
                              RenderGraphComputeContext &graph_context) -> Core::RendererResult {
                 return record_gtao_main(
                     graph_context.compute_pass(), slot.gtao_depth_pyramid,
-                    graph_context.texture(gbuffer_normal).default_view,
+                    graph_context.texture(normal_texture).default_view,
                     graph_context.texture(raw_ambient_occlusion).default_view,
                     graph_context.texture(edges).default_view,
                     constants_buffer, render_extent, submission.transient_bind_groups);
@@ -766,16 +818,17 @@ namespace SFT::Renderer {
         context.graph.add_compute_pass("gtao denoise"_ustr)
             .add_sampled_texture(raw_ambient_occlusion)
             .add_sampled_texture(edges)
-            .add_sampled_texture(gbuffer_normal)
+            .add_sampled_texture(normal_texture)
             .add_storage_texture(RenderGraphStorageTextureAccessDesc{.texture = denoised, .read = false, .write = true})
-            .set_execute([this, &submission, raw_ambient_occlusion, edges, gbuffer_normal, denoised,
+            .set_async_compute(async_compute)
+            .set_execute([this, &submission, raw_ambient_occlusion, edges, normal_texture, denoised,
                           constants_buffer, render_extent](
                              RenderGraphComputeContext &graph_context) -> Core::RendererResult {
                 return record_gtao_denoise(
                     graph_context.compute_pass(),
                     graph_context.texture(raw_ambient_occlusion).default_view,
                     graph_context.texture(edges).default_view,
-                    graph_context.texture(gbuffer_normal).default_view,
+                    graph_context.texture(normal_texture).default_view,
                     graph_context.texture(denoised).default_view,
                     constants_buffer, render_extent, submission.transient_bind_groups);
             });

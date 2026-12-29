@@ -8,6 +8,7 @@
 #include <fstream>
 #include <hb-ot.h>
 #include <hb.h>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -16,6 +17,7 @@
 
 #include <Renderer/Text/Error.hpp>
 #include <Renderer/Text/Font.hpp>
+#include <Renderer/Text/GlyphGroup.hpp>
 
 using std::optional;
 using std::span;
@@ -26,12 +28,38 @@ namespace SFT::Text {
 
 
     struct FontFaceInfo {
+        /// The typographic family (name ID 16) when the font has one -- "Noto Sans CJK SC" for its Medium face -- else the legacy family.
         UString family;
         UString subfamily;
         bool bold = false;
         bool italic = false;
         string file_path;
+        /// The face within `file_path` (a `.ttc`/`.otc` collection holds several; 0 for a single-face file).
         unsigned int face_index = 0;
+
+        /// The legacy family (name ID 1), which for a weight other than regular/bold is the family plus the weight ("Noto Sans CJK SC Medium").
+        /// Empty when it equals `family`.
+        UString legacy_family;
+        string post_script_name;
+        /// CSS-style weight, 100 (thin) to 900 (black); 400 regular, 700 bold.
+        u16 weight = 400;
+        /// Width as a percentage of normal (OS/2 usWidthClass: 50 ultra-condensed .. 200 ultra-expanded).
+        u16 width = 100;
+        /// Every glyph has the same advance (the `post` table's fixed-pitch flag).
+        bool monospace = false;
+        /// Has colour glyphs (layered `COLR` or bitmap `CBDT`/`sbix`), the mark of an emoji font.
+        bool color = false;
+        bool variable = false;
+        /// For a variable font with a `wght` axis, the weights it can be set to (so one face serves regular through black); 0 otherwise.
+        u16 weight_min = 0;
+        u16 weight_max = 0;
+        /// Code points the face has glyphs for; shared by copies of this record.
+        std::shared_ptr<const FontCoverage> coverage;
+        /// A font compiled into the program rather than a file: `file_path` is empty and this holds the bytes (static storage).
+        std::span<const std::byte> embedded{};
+
+        /// A key unique to this face, usable for caching and de-duplicating.
+        [[nodiscard]] string key() const;
     };
 
     namespace Detail {
@@ -124,12 +152,5 @@ namespace SFT::Text {
         vector<FontFaceInfo> faces_;
     };
 
-
-    struct FontSettings {
-        UString default_ui_font_family;
-        UString default_world_font_family;
-        UString emoji_font_family;
-        vector<string> extra_search_directories;
-    };
 
 } // namespace SFT::Text

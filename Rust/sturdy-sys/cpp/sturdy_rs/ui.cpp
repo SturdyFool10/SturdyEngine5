@@ -35,6 +35,7 @@
 #include "sturdy_rs/text.hpp"
 #include <Renderer/Text/Font.hpp>
 #include <Renderer/Text/FontDatabase.hpp>
+#include <Renderer/Text/FontManager.hpp>
 #include <Renderer/Text/PlatformFonts.hpp>
 #include <Renderer/UI/TextEdit.hpp>
 #include <Renderer/UI/Graph.hpp>
@@ -112,6 +113,8 @@ namespace sturdy_rs::ui {
             std::vector<std::unique_ptr<SFT::Text::Font>> fallbacks;
             /// OpenType features for all text in this font (`kern,liga,-calt`).
             std::string features;
+            /// A whole stack assembled by `Text::FontManager` (`ui_register_font_role`); replaces `font`/`emoji`/`fallbacks`.
+            std::shared_ptr<const SFT::Text::ResolvedFontStack> resolved;
         };
 
         std::mutex g_font_mutex;
@@ -153,7 +156,11 @@ namespace sturdy_rs::ui {
             // and re-uploaded each frame, and glyph keys from the two generations raced in the atlas (stale rects, solid
             // boxes in place of glyphs). Re-registering an unchanged font is a no-op; a different one is not.
             const bool caller_owns_default = std::ranges::any_of(g_fonts, [](const FontRegistration &entry) { return entry.font_id == 0; });
-            if (!caller_owns_default) {
+            if (!caller_owns_default && g_default_emoji == nullptr && g_default_fallbacks.empty()) {
+                // Nothing overrides the default: the font manager's stack -- bundled Maple, the system's colour emoji, and fallbacks for CJK,
+                // symbols and the other scripts.
+                context.register_font_stack(0, SFT::Text::FontManager::global().default_ui_stack());
+            } else if (!caller_owns_default) {
                 if (SFT::Text::Font *font = default_font()) {
                     std::vector<const SFT::Text::Font *> fallbacks;
                     fallbacks.reserve(g_default_fallbacks.size());
@@ -173,6 +180,11 @@ namespace sturdy_rs::ui {
             }
             g_unregistered_fonts.clear();
             for (const FontRegistration &entry : g_fonts) {
+                if (entry.resolved) {
+                    context.register_font_stack(entry.font_id, entry.resolved);
+                    context.set_font_features(entry.font_id, entry.features);
+                    continue;
+                }
                 std::vector<const SFT::Text::Font *> fallbacks;
                 fallbacks.reserve(entry.fallbacks.size());
                 for (const auto &fallback : entry.fallbacks) {
@@ -183,13 +195,82 @@ namespace sturdy_rs::ui {
             }
         }
 
-        /// Installed system fonts, scanned once on first use (the scan reads every font file's name table).
-        const SFT::Text::FontDatabase &system_fonts() {
-            static const SFT::Text::FontDatabase database = [] {
-                const std::vector<std::string> directories = SFT::Text::font_search_directories();
-                return SFT::Text::FontDatabase::create(directories);
-            }();
-            return database;
+        /// The font manager request a Rust `FontRequest` describes. `features` is the comma-separated list; an invalid expression, like an
+        /// unknown role, is an error.
+        std::optional<SFT::Text::StackRequest> make_stack_request(const FontSpecDesc &spec, std::string &error) {
+            SFT::Text::StackRequest request;
+            const std::string role_name{spec.role};
+            if (const std::optional<SFT::Text::FontRole> parsed = SFT::Text::font_role_from_name(role_name)) {
+                request.role = *parsed;
+            } else if (!role_name.empty()) {
+                error = "unknown font role '" + role_name + "'";
+                return std::nullopt;
+            }
+            for (const rust::String &family : spec.families) {
+                request.families.emplace_back(std::string(family));
+            }
+            request.weight = spec.weight != 0 ? spec.weight : std::uint16_t{400};
+            request.italic = spec.italic;
+            request.language = std::string(spec.language);
+            for (const FontVariation &variation : spec.variations) {
+                request.variations.push_back(SFT::Text::FontVariationSetting{.tag = std::string(variation.tag), .value = variation.value});
+            }
+            {
+                using namespace SFT::Text;
+                const FontVariantsDesc &d = spec.variants;
+                FontVariants &v = request.variants;
+                const auto tri = [](std::uint8_t value) -> std::optional<bool> {
+                    return value == 0 ? std::nullopt : std::optional<bool>{value == 1};
+                };
+                v.caps = static_cast<CapsVariant>(std::min<std::uint8_t>(d.caps, 6));
+                v.figure = static_cast<NumericFigure>(std::min<std::uint8_t>(d.figure, 2));
+                v.spacing = static_cast<NumericSpacing>(std::min<std::uint8_t>(d.spacing, 2));
+                v.fraction = static_cast<NumericFraction>(std::min<std::uint8_t>(d.fraction, 2));
+                v.ordinal = d.ordinal;
+                v.slashed_zero = d.slashed_zero;
+                v.common_ligatures = tri(d.common_ligatures);
+                v.discretionary_ligatures = tri(d.discretionary_ligatures);
+                v.historical_ligatures = tri(d.historical_ligatures);
+                v.contextual_alternates = tri(d.contextual_alternates);
+                v.kerning = tri(d.kerning);
+                v.position = static_cast<VariantPosition>(std::min<std::uint8_t>(d.position, 2));
+                v.east_asian = static_cast<EastAsianForm>(std::min<std::uint8_t>(d.east_asian, 6));
+                v.full_width = d.full_width;
+                v.proportional_width = d.proportional_width;
+                v.ruby = d.ruby;
+                v.historical_forms = d.historical_forms;
+                for (const std::uint8_t set : d.stylistic_sets) {
+                    v.stylistic_sets.push_back(set);
+                }
+                for (std::size_t i = 0; i < d.character_variants.size() && i < d.character_variant_values.size(); ++i) {
+                    v.character_variants.emplace_back(d.character_variants[i], d.character_variant_values[i]);
+                }
+                v.swash = d.swash;
+                v.ornaments = d.ornaments;
+                v.annotation = d.annotation;
+            }
+            const std::string features{spec.features};
+            if (!features.empty()) {
+                const SFT::UString text{features};
+                if (auto parsed = SFT::Text::parse_feature_settings(text.as_ustr()); !parsed) {
+                    error = "invalid OpenType features: " + parsed.error().message.cpp_string();
+                    return std::nullopt;
+                }
+                for (std::size_t start = 0; start <= features.size();) {
+                    std::size_t end = features.find(',', start);
+                    if (end == std::string::npos) {
+                        end = features.size();
+                    }
+                    std::string item = features.substr(start, end - start);
+                    item.erase(0, item.find_first_not_of(" \t"));
+                    item.erase(item.find_last_not_of(" \t") + 1);
+                    if (!item.empty()) {
+                        request.features.push_back(std::move(item));
+                    }
+                    start = end + 1;
+                }
+            }
+            return request;
         }
 
         /// Loads one font described by a Rust `FontSource`; the error says which source failed and why.
@@ -224,21 +305,41 @@ namespace sturdy_rs::ui {
                 described = "font bytes";
                 bytes = std::as_bytes(std::span<const std::uint8_t>{source.bytes.data(), source.bytes.size()});
                 break;
-            case 2: { // installed family
+            case 2: { // installed or bundled family, or a generic name (`monospace`, `serif`, `emoji`, ...)
                 described = "system font family '" + std::string(source.family) + "'";
-                const SFT::UString family{std::string(source.family)};
-                const std::optional<std::string> path = system_fonts().find(family.as_ustr(), source.bold, source.italic);
-                if (!path) {
+                const std::optional<SFT::Text::FontFaceInfo> face = SFT::Text::FontManager::global().find_face(
+                    SFT::Text::FontQuery{.family = std::string(source.family), .weight = static_cast<std::uint16_t>(source.bold ? 700 : 400),
+                                         .italic = source.italic});
+                if (!face) {
                     error = "no installed font matches " + described;
                     return nullptr;
                 }
-                file_bytes = SFT::Foundation::read_file_to_string(*path);
-                if (!file_bytes) {
-                    error = "cannot read '" + *path + "' for " + described;
+                // A private copy of the face (mapped, not read), so this registration can apply its own variations to it.
+                auto loaded = face->embedded.empty() ? SFT::Text::Font::load_file(face->file_path, face->face_index)
+                                                     : SFT::Text::Font::load_static(face->embedded, face->face_index);
+                if (!loaded) {
+                    error = described + " is not a usable font: " + loaded.error().message.cpp_string();
                     return nullptr;
                 }
-                bytes = std::as_bytes(std::span<const char>{file_bytes->data(), file_bytes->size()});
-                break;
+                auto font = std::make_unique<SFT::Text::Font>(std::move(*loaded));
+                if (face->weight_max != 0 && source.variations.empty()) {
+                    SFT::Text::Font::Variation weight{};
+                    std::memcpy(weight.tag, "wght", 5);
+                    weight.value = static_cast<float>(std::clamp<int>(source.bold ? 700 : 400, face->weight_min, face->weight_max));
+                    font->set_variations(std::span<const SFT::Text::Font::Variation>{&weight, 1});
+                }
+                if (!source.variations.empty()) {
+                    std::vector<SFT::Text::Font::Variation> variations;
+                    for (const FontVariation &requested : source.variations) {
+                        SFT::Text::Font::Variation variation{};
+                        const std::string tag{requested.tag};
+                        std::memcpy(variation.tag, tag.data(), std::min<std::size_t>(tag.size(), 4));
+                        variation.value = requested.value;
+                        variations.push_back(variation);
+                    }
+                    font->set_variations(variations);
+                }
+                return font;
             }
             default:
                 error = "unknown font source kind";
@@ -479,6 +580,189 @@ namespace sturdy_rs::ui {
         }
     }
 
+    /// Builds the stack `spec` describes and registers it as UI font `font_id`.
+    static FontRoleResult register_font_spec(EngineView &engine, std::uint16_t font_id, const FontSpecDesc &spec) {
+        FontRoleResult result{};
+        result.font_id = font_id;
+        try {
+            std::string error;
+            std::optional<SFT::Text::StackRequest> request = make_stack_request(spec, error);
+            if (!request) {
+                result.error = rust::String(error);
+                return result;
+            }
+            std::shared_ptr<const SFT::Text::ResolvedFontStack> stack = SFT::Text::FontManager::global().build_stack(*request);
+            if (stack == nullptr) {
+                result.error = rust::String("no usable font could be loaded for this request");
+                return result;
+            }
+            result.synthetic_bold = stack->synthetic_bold();
+            result.synthetic_italic = stack->synthetic_italic();
+            result.description = rust::String::lossy(stack->describe());
+            for (const std::string &tag : stack->unsupported_features()) {
+                result.unsupported_features.push_back(rust::String::lossy(tag));
+            }
+
+            FontRegistration entry{};
+            entry.font_id = static_cast<SFT::UI::FontId>(font_id);
+            entry.features = stack->features();
+            entry.resolved = std::move(stack);
+            {
+                const std::lock_guard<std::mutex> lock{g_font_mutex};
+                auto existing = std::find_if(g_fonts.begin(), g_fonts.end(),
+                                             [&](const FontRegistration &e) { return e.font_id == entry.font_id; });
+                if (existing != g_fonts.end()) {
+                    std::swap(*existing, entry);
+                } else {
+                    g_fonts.push_back(std::move(entry));
+                }
+            }
+            apply_font_registrations(screen(engine).context());
+        } catch (const std::exception &e) {
+            result.error = rust::String::lossy(e.what());
+        } catch (...) {
+            result.error = rust::String("font registration failed");
+        }
+        return result;
+    }
+
+    FontRoleResult ui_register_font_role(EngineView &engine, std::uint16_t font_id, const FontSpecDesc &spec) {
+        return register_font_spec(engine, font_id, spec);
+    }
+
+    FontRoleResult ui_font_for(EngineView &engine, const FontSpecDesc &spec) {
+        // The same description always gets the same id, so a span that asks for its font every frame costs a map lookup. Ids come from a
+        // private range at the top of the 16-bit space, away from the ones applications number themselves.
+        constexpr std::uint16_t first_dynamic_id = 0xE000;
+        static std::mutex mutex;
+        static std::unordered_map<std::string, FontRoleResult> results;
+        std::string key;
+        {
+            std::string error;
+            const std::optional<SFT::Text::StackRequest> request = make_stack_request(spec, error);
+            if (!request) {
+                FontRoleResult result{};
+                result.error = rust::String(error);
+                return result;
+            }
+            key = std::string(spec.role) + "|" + std::to_string(spec.weight) + (spec.italic ? "i" : "n") + "|" + std::string(spec.language) + "|" +
+                  std::string(spec.features);
+            for (const rust::String &family : spec.families) {
+                key += "|" + std::string(family);
+            }
+            key += "#" + SFT::Text::join_feature_specifications(SFT::Text::variant_features(request->variants)) + "#";
+            for (const FontVariation &variation : spec.variations) {
+                key += std::string(variation.tag) + "=" + std::to_string(variation.value) + ",";
+            }
+        }
+        const std::lock_guard<std::mutex> lock{mutex};
+        if (const auto found = results.find(key); found != results.end()) {
+            return found->second;
+        }
+        if (results.size() >= 0xFFFFu - first_dynamic_id) {
+            FontRoleResult result{};
+            result.error = rust::String("too many distinct fonts requested per-run (the dynamic font id range is exhausted)");
+            return result;
+        }
+        FontRoleResult result = register_font_spec(engine, static_cast<std::uint16_t>(first_dynamic_id + results.size()), spec);
+        if (result.error.empty()) {
+            // Registrations persist and are replayed into every UI context each frame, so a later request for the same font is a lookup.
+            results.emplace(std::move(key), result);
+        }
+        return result;
+    }
+
+    rust::Vec<FontAxisDetail> ui_font_axes(const FontSpecDesc &spec, rust::String &error) {
+        rust::Vec<FontAxisDetail> out;
+        try {
+            std::string message;
+            const std::optional<SFT::Text::StackRequest> request = make_stack_request(spec, message);
+            if (!request) {
+                error = rust::String(message);
+                return out;
+            }
+            const auto stack = SFT::Text::FontManager::global().build_stack(*request);
+            if (stack == nullptr) {
+                error = rust::String("no usable font could be loaded for this request");
+                return out;
+            }
+            for (const SFT::Text::FontAxis &axis : stack->axes()) {
+                FontAxisDetail detail{};
+                detail.tag = rust::String::lossy(axis.tag);
+                detail.name = rust::String::lossy(axis.name.cpp_string());
+                detail.min_value = axis.min_value;
+                detail.default_value = axis.default_value;
+                detail.max_value = axis.max_value;
+                detail.registered = axis.registered;
+                out.push_back(std::move(detail));
+            }
+        } catch (const std::exception &e) {
+            error = rust::String::lossy(e.what());
+        } catch (...) {
+            error = rust::String("font axis query failed");
+        }
+        return out;
+    }
+
+    rust::Vec<FontFeatureInfo> ui_font_features(const FontSpecDesc &spec, rust::Str script, rust::Str language, rust::String &error) {
+        rust::Vec<FontFeatureInfo> out;
+        try {
+            std::string message;
+            const std::optional<SFT::Text::StackRequest> request = make_stack_request(spec, message);
+            if (!request) {
+                error = rust::String(message);
+                return out;
+            }
+            const auto stack = SFT::Text::FontManager::global().build_stack(*request);
+            if (stack == nullptr) {
+                error = rust::String("no usable font could be loaded for this request");
+                return out;
+            }
+            const SFT::UString script_text{std::string(script)};
+            const SFT::UString language_text{std::string(language)};
+            for (const SFT::Text::OpenTypeFeature &feature : stack->available_features(script_text.as_ustr(), language_text.as_ustr())) {
+                FontFeatureInfo info{};
+                info.tag = rust::String::lossy(SFT::Text::feature_tag_string(feature.tag));
+                info.name = rust::String::lossy(feature.name.cpp_string());
+                info.label = rust::String::lossy(feature.label.cpp_string());
+                info.in_gsub = feature.in_gsub;
+                info.in_gpos = feature.in_gpos;
+                info.variants = feature.variants;
+                out.push_back(std::move(info));
+            }
+        } catch (const std::exception &e) {
+            error = rust::String::lossy(e.what());
+        } catch (...) {
+            error = rust::String("font feature query failed");
+        }
+        return out;
+    }
+
+    rust::Vec<rust::String> ui_font_scripts(const FontSpecDesc &spec, rust::String &error) {
+        rust::Vec<rust::String> out;
+        try {
+            std::string message;
+            const std::optional<SFT::Text::StackRequest> request = make_stack_request(spec, message);
+            if (!request) {
+                error = rust::String(message);
+                return out;
+            }
+            const auto stack = SFT::Text::FontManager::global().build_stack(*request);
+            if (stack == nullptr) {
+                error = rust::String("no usable font could be loaded for this request");
+                return out;
+            }
+            for (const std::string &script : stack->scripts()) {
+                out.push_back(rust::String::lossy(script));
+            }
+        } catch (const std::exception &e) {
+            error = rust::String::lossy(e.what());
+        } catch (...) {
+            error = rust::String("font script query failed");
+        }
+        return out;
+    }
+
     rust::String ui_set_default_font_fallbacks(EngineView &engine, const FontSource &emoji, const FontSource &fallback) {
         try {
             std::string error;
@@ -557,12 +841,7 @@ namespace sturdy_rs::ui {
     }
 
     rust::Vec<rust::String> ui_system_font_families() {
-        std::vector<std::string> families;
-        for (const SFT::Text::FontFaceInfo &face : system_fonts().faces()) {
-            families.push_back(face.family.cpp_string());
-        }
-        std::sort(families.begin(), families.end());
-        families.erase(std::unique(families.begin(), families.end()), families.end());
+        const std::vector<std::string> families = SFT::Text::FontManager::global().families();
         rust::Vec<rust::String> out;
         for (const std::string &family : families) {
             out.push_back(rust::String::lossy(family));

@@ -1,6 +1,8 @@
 #include "sturdy_rs/shader_compiler.hpp"
 
+#include <cstdint>
 #include <exception>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -311,6 +313,54 @@ namespace sturdy_rs::shader_compiler {
             return out;
         });
     }
+
+    std::unique_ptr<HostModuleBox> host_module_compile(bool from_file, rust::Str module_name, rust::Str path, rust::Str source,
+                                                       const CompileOptionsDesc &options, rust::Str entry_point) {
+        const S::ShaderCompileOptions compile_options = make_options(options);
+        std::size_t target_index = compile_options.targets.size();
+        for (std::size_t i = 0; i < compile_options.targets.size(); ++i) {
+            if (compile_options.targets[i].format == S::ShaderTargetFormat::HostCallable) {
+                target_index = i;
+                break;
+            }
+        }
+        if (target_index == compile_options.targets.size()) {
+            throw std::runtime_error("host_module_compile needs a HostCallable target in the options");
+        }
+        S::ShaderCompiler compiler;
+        S::ShaderExpected<S::Shader> compiled = compiler.compile(make_source(from_file, module_name, path, source), compile_options);
+        if (!compiled) {
+            throw std::runtime_error(std::string(describe(compiled.error())));
+        }
+        const auto &entries = compiled->reflection().entry_points;
+        const std::string wanted = owned(entry_point);
+        std::size_t entry_index = entries.size();
+        for (std::size_t i = 0; i < entries.size(); ++i) {
+            if (std::string(entries[i].name.cpp_string_view()) == wanted) {
+                entry_index = i;
+                break;
+            }
+        }
+        if (entry_index == entries.size()) {
+            throw std::runtime_error("entry point '" + wanted + "' not found in the compiled shader");
+        }
+        S::ShaderExpected<S::HostCallableModule> module = compiled->host_callable(entry_index, target_index);
+        if (!module) {
+            throw std::runtime_error(std::string(describe(module.error())));
+        }
+        return std::make_unique<HostModuleBox>(std::move(*module));
+    }
+
+    std::uint64_t host_module_function(const HostModuleBox &module, rust::Str name) {
+        return static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(module.find_function(owned(name))));
+    }
+
+    std::uint8_t cpu_jit_backend() {
+        S::ShaderCompiler compiler;
+        return static_cast<std::uint8_t>(compiler.cpu_jit_backend());
+    }
+
+    void set_cpu_jit_library_path(rust::Str path) { S::ShaderCompiler::set_cpu_jit_library_path(owned(path)); }
 
     std::unique_ptr<VariantCacheBox> variant_cache_new(bool from_file, rust::Str module_name, rust::Str path,
                                                        rust::Str source, const CompileOptionsDesc &options,

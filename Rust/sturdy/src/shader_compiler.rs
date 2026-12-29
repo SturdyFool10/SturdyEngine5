@@ -90,6 +90,11 @@ pub enum TargetFormat {
     Wgsl,
     /// Shader Model 5.1 bytecode for Direct3D 12 drivers that predate DXIL.
     Dxbc,
+    /// C++ source for the kernels (Slang's CPU "shader" style), as text in [`Code::bytes`].
+    CppSource,
+    /// Machine code for this CPU, ready to call in-process. There are no bytes: build a [`HostModule`] with
+    /// [`HostModule::compile`] instead. Needs [`cpu_jit_backend`] to report something.
+    HostCallable,
 }
 
 impl TargetFormat {
@@ -101,6 +106,8 @@ impl TargetFormat {
             4 => Self::Metal,
             5 => Self::Wgsl,
             6 => Self::Dxbc,
+            7 => Self::CppSource,
+            8 => Self::HostCallable,
             _ => Self::Spirv,
         }
     }
@@ -520,4 +527,67 @@ pub fn variant_key(defines: &[(&str, &str)]) -> String {
 /// The hash of a macro set's variant key (order-independent).
 pub fn variant_key_hash(defines: &[(&str, &str)]) -> u64 {
     full::variant_key_hash(&VariantCache::defines(defines))
+}
+
+// -- CPU code: the same Slang source, compiled to machine code for this machine and called in-process --------------
+
+/// What produces machine code for [`TargetFormat::HostCallable`] in this process.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CpuJit {
+    /// Nothing: CPU compilation fails. Put `slang-llvm` beside the program (or point [`set_cpu_jit_library_path`] /
+    /// `STURDY_SLANG_LLVM` at it), or install a C++ compiler.
+    None,
+    /// `slang-llvm`, a plug-in library. Needs no compiler on the machine.
+    Llvm,
+    /// A C++ compiler found on the machine, driven through temporary files.
+    SystemCompiler,
+}
+
+/// Which CPU back-end [`HostModule::compile`] will use.
+pub fn cpu_jit_backend() -> CpuJit {
+    match full::cpu_jit_backend() {
+        1 => CpuJit::Llvm,
+        2 => CpuJit::SystemCompiler,
+        _ => CpuJit::None,
+    }
+}
+
+/// Where `slang-llvm` lives when it is not beside the program. Call before the first compile.
+pub fn set_cpu_jit_library_path(path: impl AsRef<str>) {
+    full::set_cpu_jit_library_path(path.as_ref());
+}
+
+/// Live CPU machine code for one entry point, produced by Slang. Exported functions are looked up by name and
+/// stay valid for as long as this value (or the [`Arc`](std::sync::Arc) holding it) lives.
+///
+/// Slang's CPU ABI (see Slang's `docs/cpu-target.md`): for an entry point `name` the module exports `name`
+/// (a range of thread groups), `name_Group` and `name_Thread`, each `extern "C" fn(*const Varying, *const
+/// EntryPointUniforms, *const GlobalUniforms)`. **CPU entry points cannot be called `main`.** Buffers are
+/// `{ data: *mut T, count: usize }` structs inside the global-uniforms struct.
+pub struct HostModule {
+    inner: cxx::UniquePtr<full::HostModuleBox>,
+}
+
+// SAFETY: the module is immutable machine code plus the library object that owns it; Slang's generated kernels are
+// designed to be called from many threads at once (each launch carries its own state).
+unsafe impl Send for HostModule {}
+unsafe impl Sync for HostModule {}
+
+impl HostModule {
+    /// Compiles `source` for CPU and returns `entry_point`'s module. `options` must include a
+    /// [`TargetFormat::HostCallable`] target (use `CompileOptions::default().target(TargetFormat::HostCallable)`).
+    pub fn compile(source: &Source, options: &CompileOptions, entry_point: &str) -> Result<HostModule, CompileError> {
+        let (from_file, module, path, text) = source.parts();
+        full::host_module_compile(from_file, module, path, text, &options.to_ffi(), entry_point)
+            .map(|inner| HostModule { inner })
+            .map_err(|e| CompileError(e.what().to_string()))
+    }
+
+    /// The address of an exported function, for the caller to cast to the right `extern "C" fn` type.
+    pub fn function(&self, name: &str) -> Option<*const core::ffi::c_void> {
+        match full::host_module_function(&self.inner, name) {
+            0 => None,
+            address => Some(address as usize as *const core::ffi::c_void),
+        }
+    }
 }

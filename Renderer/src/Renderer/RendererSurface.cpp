@@ -290,4 +290,20 @@ namespace SFT::Renderer {
         return record != nullptr ? record->graph.execution_plan() : vector<RenderGraph::PassExecutionInfo>{};
     }
 
+    optional<Renderer::HiZDiagnostics> Renderer::hiz_diagnostics(Core::RenderSurfaceHandle surface) {
+        const WindowSurfaceRecord *record = window_surface(surface);
+        if (record == nullptr || !record->hiz_pyramid.texture) {
+            return std::nullopt;
+        }
+        bool minmax = false;
+        {
+            auto guard = hiz_build_.lock();
+            minmax = static_cast<bool>(guard->minmax_pipeline);
+        }
+        return HiZDiagnostics{.texture = record->hiz_pyramid.texture,
+                              .mip_levels = record->hiz_pyramid.mip_levels,
+                              .base_extent = record->hiz_pyramid.extent,
+                              .built_with_minmax_sampler = minmax};
+    }
+
 } // namespace SFT::Renderer

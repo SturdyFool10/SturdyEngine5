@@ -1,11 +1,11 @@
 #include <Foundation/Foundation.hpp>
 
 #pragma region Imports
-#include <cstdlib>
 #include <string>
 #include <vector>
 #pragma endregion
 
+#include <Renderer/Text/Platform/PosixFonts.hpp>
 #include <Renderer/Text/PlatformFonts.hpp>
 
 using std::string;
@@ -13,20 +13,19 @@ using std::vector;
 
 namespace SFT::Text {
 
-    /// Returns the current or globally available font search directories value.
-    ///
-    /// @return Returns the current font search directories value.
-    /// @note This function does not throw exceptions.
-    vector<string> font_search_directories() noexcept {
-        vector<string> directories{
-            "/usr/share/fonts",
-            "/usr/local/share/fonts",
-        };
-        if (const char *home = std::getenv("HOME"); home != nullptr && home[0] != '\0') {
-            directories.emplace_back(string(home) + "/.fonts");
-            directories.emplace_back(string(home) + "/.local/share/fonts");
+    vector<string> platform_font_directory_candidates() noexcept {
+        try {
+            return Detail::posix_font_directories({"/etc/fonts/fonts.conf"},
+                                                  {"/usr/share/fonts", "/usr/local/share/fonts", "/usr/share/X11/fonts",
+                                                   // A Flatpak or Snap sandbox sees the host's fonts here.
+                                                   "/run/host/fonts", "/run/host/local-fonts"});
+        } catch (...) {
+            return {"/usr/share/fonts", "/usr/local/share/fonts"};
         }
-        return directories;
     }
+
+    std::span<const char *const> platform_font_families(PlatformFontKind kind) noexcept { return Detail::posix_font_families(kind); }
+
+    string platform_locale_tag() { return {}; }
 
 } // namespace SFT::Text

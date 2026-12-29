@@ -49,12 +49,19 @@ namespace SFT::UI {
         ///
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
         void register_font(FontId font_id, const Text::Font &font, const Text::Font *emoji_fallback = nullptr,
-                           span<const Text::Font *const> fallbacks = {});
+                           span<const Text::Font *const> fallbacks = {}, bool emoji_is_color = true);
+
+        /// Registers a stack assembled by `Text::FontManager` (primary, emoji, script fallbacks) under `font_id`. The bridge keeps the stack
+        /// alive for as long as the id uses it, and an identical re-registration (the per-frame replay) is a no-op.
+        void register_font_stack(FontId font_id, std::shared_ptr<const Text::ResolvedFontStack> stack);
 
         /// OpenType features for every run shaped with `font_id`, as a comma-separated list (`kern,liga,-calt,onum`,
         /// `ss01=1`; same syntax as `Text::shape_line_with_fallback`). Empty = the font's defaults. A change re-shapes
         /// text using the id on the next frame.
         void set_font_features(FontId font_id, string_view comma_separated_features);
+
+        /// The BCP 47 language (`ja`, `tr`, `zh-Hant`) text in `font_id` is shaped for, so language-specific forms (`locl`) apply.
+        void set_font_language(FontId font_id, string_view language);
 
         /// Forgets `font_id` and its cached shapes. Text still using it reports a missing font until re-registered.
         void unregister_font(FontId font_id);
@@ -116,10 +123,14 @@ namespace SFT::UI {
             u16 generation = 0;
             /// See `set_font_features`.
             string features;
+            /// See `set_font_language`.
+            string language;
             Text::FontStack stack{};
 
 
             vector<Text::FallbackFont> owned_fallbacks;
+            /// Set when the fonts came from `register_font_stack`: keeps them alive.
+            std::shared_ptr<const Text::ResolvedFontStack> owner;
         };
 
         struct ShapeCacheKey {
@@ -180,9 +191,6 @@ namespace SFT::UI {
         const FontEntry *ensure_default_font();
 
         vector<FontEntry> fonts_;
-        /// Owns the lazily loaded default font; heap-allocated so `FontStack::primary` stays valid
-        /// across `TextBridge` moves.
-        std::unique_ptr<Text::Font> default_font_;
         bool default_font_attempted_ = false;
         bool load_default_font_ = true;
         /// Font ids already reported as missing, so a bad id logs once instead of once per label.

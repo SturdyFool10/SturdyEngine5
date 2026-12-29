@@ -32,6 +32,13 @@ namespace {
         return condition;
     }
 
+    // RHI error and graph result messages are `UString`s, which do not convert to `std::string` implicitly.
+    template <typename S>
+        requires std::same_as<std::remove_cvref_t<S>, SFT::Foundation::UString>
+    bool check(bool condition, const S &message) {
+        return check(condition, message.cpp_string());
+    }
+
 } // namespace
 
 int main() {

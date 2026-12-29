@@ -21,6 +21,7 @@
 #pragma endregion
 
 #include <Renderer/TextAtlas.hpp>
+#include <Renderer/TextureUploadPacking.hpp>
 #include <RHI/RHI.hpp>
 #include <Core/Core.hpp>
 #include <Renderer/Text/Text.hpp>
@@ -975,6 +976,7 @@ namespace SFT::Renderer {
         }
 
 
+        const bool padded_rows = backend_requires_padded_texture_rows(device.backend_type());
         usize total_bytes = 0;
         vector<usize> byte_offsets(misses.size());
         vector<usize> row_pitches(misses.size());
@@ -986,7 +988,9 @@ namespace SFT::Renderer {
 
             total_bytes = (total_bytes + 511u) & ~usize{511u};
             byte_offsets[i] = total_bytes;
-            row_pitches[i] = (row_bytes + 255u) & ~usize{255u};
+            // Only D3D12 and WebGPU need each row to start on 256 bytes; elsewhere the rows are tight (most glyphs are narrower than that, so the staging
+            // buffer, and the copy into it, shrink by several times).
+            row_pitches[i] = padded_rows ? (row_bytes + 255u) & ~usize{255u} : row_bytes;
             total_bytes += row_pitches[i] * misses[i].rect.raster_height;
         }
 

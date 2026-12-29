@@ -59,11 +59,16 @@ namespace SFT::Core::Vulkan {
             return device_not_ready<rhi::BufferHandle>("create_buffer");
         }
 
+        // Buffers are used from several queue families (staged uploads on the transfer queue, dispatches on the async compute queue, draws on
+        // graphics), so with more than one family they are CONCURRENT: no ownership transfers, and no cost for buffers on any driver.
+        const bool concurrent = buffer_sharing_families_.size() > 1;
         const VkBufferCreateInfo buffer_info{
             .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
             .size = static_cast<VkDeviceSize>(desc.size),
             .usage = to_vk(desc.usage),
-            .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
+            .sharingMode = concurrent ? VK_SHARING_MODE_CONCURRENT : VK_SHARING_MODE_EXCLUSIVE,
+            .queueFamilyIndexCount = concurrent ? static_cast<u32>(buffer_sharing_families_.size()) : 0u,
+            .pQueueFamilyIndices = concurrent ? buffer_sharing_families_.data() : nullptr,
         };
         const rhi::HostVisibleDeviceMemory fast_host_memory = host_visible_device_memory();
         const VmaMapping mapping = to_vma(desc.memory);
@@ -200,7 +205,7 @@ namespace SFT::Core::Vulkan {
             }
         }
         UploadResources resources{};
-        if (auto pool_created = VulkanCommandPool::create(logical_device_->vk_handle(), graphics_queue_->family_index());
+        if (auto pool_created = VulkanCommandPool::create(logical_device_->vk_handle(), upload_queue_->family_index());
             pool_created.has_value()) {
             resources.command_pool = std::move(*pool_created);
         }
@@ -289,6 +294,168 @@ namespace SFT::Core::Vulkan {
         }
     }
 
+    void VulkanRhiDeviceBridge::settle_uploads_to_image(VkImage image) noexcept {
+        if (upload_completed_.load(std::memory_order_relaxed) >= upload_issued_.load(std::memory_order_acquire)) {
+            return;
+        }
+        u64 wait_for = 0;
+        {
+            auto state = upload_state_.lock();
+            for (const PendingUpload &pending : state->pending) {
+                if (std::ranges::find(pending.image_destinations, image) != pending.image_destinations.end()) {
+                    wait_for = std::max(wait_for, pending.value);
+                }
+            }
+            if (wait_for == 0) {
+                return;
+            }
+            (void)state->timeline.wait(wait_for);
+        }
+        reclaim_completed_uploads();
+    }
+
+    /// Queued first write of a texture: staged, copied on the upload queue, ordered before every later submission by the upload timeline (see
+    /// `rhi::RhiDevice::write_texture`).
+    rhi::RhiResult VulkanRhiDeviceBridge::write_texture(rhi::TextureHandle handle, span<const rhi::TextureWrite> regions) {
+        ZoneScopedN("VulkanRhiDeviceBridge::write_texture");
+        TextureRecord *record = textures_.find(handle);
+        if (record == nullptr) {
+            return rhi::rhi_error(rhi::RhiErrorCode::InvalidArgument, "write_texture: unknown texture handle.");
+        }
+        if (allocator_ == nullptr || logical_device_ == nullptr || upload_queue_ == nullptr || upload_queue_ == graphics_queue_ ||
+            !record->shared_with_upload_queue || rhi::format_has_depth(record->format) || rhi::format_has_stencil(record->format)) {
+            return rhi::rhi_error(rhi::RhiErrorCode::Unsupported, "write_texture: needs a color texture shared with a separate upload queue.");
+        }
+        constexpr u64 kStagingAlignment = 16; // a multiple of every texel block size and of 4, as a buffer-image copy offset must be
+        u64 total = 0;
+        for (const rhi::TextureWrite &region : regions) {
+            total += (region.data.size() + kStagingAlignment - 1) / kStagingAlignment * kStagingAlignment;
+        }
+        if (total == 0) {
+            return {};
+        }
+        reclaim_completed_uploads();
+
+        UploadResources upload = acquire_upload_resources();
+        if (!upload.command_pool.is_valid()) {
+            return rhi::rhi_error(rhi::RhiErrorCode::OperationFailed, "write_texture: failed to create a staging command pool.");
+        }
+        bool submitted_to_gpu = false;
+        struct ReleaseGuard {
+            VulkanRhiDeviceBridge &bridge;
+            UploadResources &resources;
+            bool &submitted;
+            ~ReleaseGuard() {
+                if (!submitted) {
+                    (void)resources.command_pool.reset();
+                    bridge.release_upload_resources(std::move(resources));
+                }
+            }
+        } release_guard{*this, upload, submitted_to_gpu};
+
+        const VkBufferCreateInfo staging_info{
+            .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+            .size = static_cast<VkDeviceSize>(total),
+            .usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+            .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
+        };
+        const VmaAllocationCreateInfo staging_alloc_info{
+            .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT,
+            .usage = VMA_MEMORY_USAGE_AUTO,
+        };
+        auto staging = allocator_->create_buffer(logical_device_->vk_handle(), staging_info, staging_alloc_info, AllocationTag{RHI::AllocationKind::Staging, "texture upload staging"});
+        if (!staging) {
+            return rhi_error_from_graphics(staging.error());
+        }
+        vector<VkBufferImageCopy> copies;
+        copies.reserve(regions.size());
+        u64 cursor = 0;
+        for (const rhi::TextureWrite &region : regions) {
+            if (region.data.empty()) {
+                continue;
+            }
+            if (auto uploaded = staging->upload(region.data.data(), region.data.size(), cursor); !uploaded) {
+                return rhi_error_from_graphics(uploaded.error());
+            }
+            copies.push_back(VkBufferImageCopy{
+                .bufferOffset = cursor,
+                .bufferRowLength = 0,   // tightly packed
+                .bufferImageHeight = 0,
+                .imageSubresource = VkImageSubresourceLayers{.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+                                                             .mipLevel = region.mip_level,
+                                                             .baseArrayLayer = region.base_array_layer,
+                                                             .layerCount = region.array_layer_count},
+                .imageOffset = VkOffset3D{region.offset.x, region.offset.y, region.offset.z},
+                .imageExtent = VkExtent3D{region.extent.width, region.extent.height, region.extent.depth_or_layers},
+            });
+            cursor += (region.data.size() + kStagingAlignment - 1) / kStagingAlignment * kStagingAlignment;
+        }
+
+        auto command_buffer = VulkanCommandBuffer::allocate(logical_device_->vk_handle(), upload.command_pool.vk_handle());
+        if (!command_buffer) {
+            return rhi_error_from_graphics(command_buffer.error());
+        }
+        if (auto began = command_buffer->begin(VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT); !began) {
+            return rhi_error_from_graphics(began.error());
+        }
+        const VkImageSubresourceRange all{.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .baseMipLevel = 0, .levelCount = VK_REMAINING_MIP_LEVELS,
+                                          .baseArrayLayer = 0, .layerCount = VK_REMAINING_ARRAY_LAYERS};
+        const VkImageMemoryBarrier2 to_transfer{
+            .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
+            .srcStageMask = VK_PIPELINE_STAGE_2_NONE,
+            .srcAccessMask = VK_ACCESS_2_NONE,
+            .dstStageMask = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT,
+            .dstAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT,
+            .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+            .newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .image = record->image.vk_handle(),
+            .subresourceRange = all,
+        };
+        command_buffer->pipeline_barrier2(span<const VkImageMemoryBarrier2>{&to_transfer, 1});
+        command_buffer->copy_buffer_to_image(staging->vk_handle(), record->image.vk_handle(), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, copies);
+        // To the layout shaders sample in. The image is CONCURRENT, so no ownership moves; the semaphore signalled at the end of this submission and
+        // waited by every later submission makes the writes visible to whoever samples next.
+        const VkImageMemoryBarrier2 to_sampled{
+            .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
+            .srcStageMask = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT,
+            .srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT,
+            .dstStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+            .dstAccessMask = VK_ACCESS_2_MEMORY_READ_BIT,
+            .oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+            .newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .image = record->image.vk_handle(),
+            .subresourceRange = all,
+        };
+        command_buffer->pipeline_barrier2(span<const VkImageMemoryBarrier2>{&to_sampled, 1});
+        if (auto ended = command_buffer->end(); !ended) {
+            return rhi_error_from_graphics(ended.error());
+        }
+
+        auto state = upload_state_.lock();
+        if (!state->timeline.is_valid()) {
+            auto created = VulkanSemaphore::create_timeline(logical_device_->vk_handle(), 0);
+            if (!created) {
+                return rhi_error_from_graphics(created.error());
+            }
+            state->timeline = std::move(*created);
+            upload_timeline_handle_.store(state->timeline.vk_handle(), std::memory_order_release);
+        }
+        const u64 value = state->issued + 1;
+        const VkSemaphoreSubmitInfo signal = state->timeline.submit_info(VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, value);
+        if (auto submitted = upload_queue_->submit(command_buffer->submit_info(), {}, span<const VkSemaphoreSubmitInfo>{&signal, 1}); !submitted) {
+            return rhi_error_from_graphics(submitted.error());
+        }
+        state->issued = value;
+        upload_issued_.store(value, std::memory_order_release);
+        submitted_to_gpu = true;
+        state->pending.push_back(PendingUpload{value, std::move(upload), std::move(*staging), std::move(*command_buffer), {}, {record->image.vk_handle()}});
+        return {};
+    }
+
     void VulkanRhiDeviceBridge::settle_uploads_to(VkBuffer buffer) noexcept {
         if (upload_completed_.load(std::memory_order_relaxed) >= upload_issued_.load(std::memory_order_acquire)) {
             return;
@@ -311,7 +478,7 @@ namespace SFT::Core::Vulkan {
 
     rhi::RhiResult VulkanRhiDeviceBridge::upload_regions_via_staging(span<const StagedRegion> regions) {
         ZoneScopedN("VulkanRhiDeviceBridge::upload_regions_via_staging");
-        if (allocator_ == nullptr || logical_device_ == nullptr || graphics_queue_ == nullptr) {
+        if (allocator_ == nullptr || logical_device_ == nullptr || upload_queue_ == nullptr) {
             return rhi::rhi_error(rhi::RhiErrorCode::OperationFailed,
                                   "Vulkan RHI bridge cannot stage an upload: device resources are not ready.");
         }
@@ -399,7 +566,7 @@ namespace SFT::Core::Vulkan {
             }
             const u64 value = state->issued + 1;
             const VkSemaphoreSubmitInfo signal = state->timeline.submit_info(VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, value);
-            if (auto submitted = graphics_queue_->submit(command_buffer->submit_info(), {}, span<const VkSemaphoreSubmitInfo>{&signal, 1});
+            if (auto submitted = upload_queue_->submit(command_buffer->submit_info(), {}, span<const VkSemaphoreSubmitInfo>{&signal, 1});
                 !submitted) {
                 return rhi_error_from_graphics(submitted.error());
             }

@@ -57,6 +57,11 @@ namespace SFT::RHI {
                                                                                                    
                                                                                     
         OneShot = 1u << 0,
+        /// A frame split over several submissions to one queue: this one waits for the presented textures' acquire semaphores but does not
+        /// signal them as rendered. Put it on the frame's first submission and `PresentSignalOnly` on its last.
+        PresentWaitOnly = 1u << 1,
+        /// Signals the presented textures as rendered, without waiting for their acquire semaphores (the frame's last submission).
+        PresentSignalOnly = 1u << 2,
     };
 
     struct SubmitDesc {

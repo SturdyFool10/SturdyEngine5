@@ -372,7 +372,8 @@ int main() {
                                                              decl.kind = G::NodeKind::Cpu;
                                                              decl.side_effect = true;
                                                              G::add_sequence_pins(decl);
-                                                             for (const std::string &name : contract.texture_reads) {
+                                                             for (const auto &contract_name : contract.texture_reads) {
+                                                                 const std::string name = contract_name.cpp_string();
                                                                  G::PinDecl pin;
                                                                  pin.name = name;
                                                                  pin.direction = G::PinDirection::Input;
@@ -380,7 +381,8 @@ int main() {
                                                                  pin.semantic = "sturdy.render." + name;
                                                                  decl.pins.push_back(std::move(pin));
                                                              }
-                                                             for (const std::string &name : contract.texture_writes) {
+                                                             for (const auto &contract_name : contract.texture_writes) {
+                                                                 const std::string name = contract_name.cpp_string();
                                                                  G::PinDecl pin;
                                                                  pin.name = name;
                                                                  pin.direction = G::PinDirection::Output;

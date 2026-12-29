@@ -369,6 +369,11 @@ pub struct MarkdownStyle {
     pub italic_font: u16,
     pub bold_italic_font: u16,
     pub mono_font: u16,
+    /// Bold text is drawn with synthesized bold (thickened glyphs) because the face behind `bold_font` has no real bold; set by
+    /// [`MarkdownStyle::use_font_manager`]. `false` (the default) leaves bold to the font ids alone.
+    pub synthetic_bold: bool,
+    /// Italic text is drawn with synthesized italic (slanted glyphs) because the face behind `italic_font` has no real italic.
+    pub synthetic_italic: bool,
     /// Size multipliers for heading levels 1 to 6.
     pub heading_scale: [f32; 6],
     /// Space between blocks.
@@ -518,6 +523,33 @@ pub struct MarkdownStyle {
 }
 
 impl MarkdownStyle {
+    /// Gets this style's fonts from the engine's font manager: registers the regular, bold, italic and bold-italic faces of `body` under
+    /// `base_font_id` .. `base_font_id + 3` and `code` under `base_font_id + 4`, and points `regular_font`, `bold_font`, `italic_font`,
+    /// `bold_italic_font` and `mono_font` at them. Every one of those fonts carries the system's colour emoji and fallbacks for CJK, symbols
+    /// and the other scripts, so a document in any language draws. A family without a real bold or italic (the bundled Maple) is drawn
+    /// with synthesized ones (`synthetic_bold` / `synthetic_italic`).
+    ///
+    /// `body` is usually `FontRequest::new(FontRole::Ui)` (the bundled Maple) or `FontRequest::new(FontRole::SansSerif)` /
+    /// `FontRole::Serif` / `FontRole::SystemUi` for the platform's own look; `code` is usually `FontRequest::new(FontRole::Monospace)`.
+    pub fn use_font_manager(
+        mut self,
+        engine: &mut crate::Engine<'_>,
+        base_font_id: u16,
+        body: &crate::ui::FontRequest,
+        code: &crate::ui::FontRequest,
+    ) -> Result<Self, String> {
+        let family = engine.register_ui_font_family(base_font_id, body)?;
+        engine.register_ui_font_role(base_font_id + 4, code)?;
+        self.regular_font = family.regular;
+        self.bold_font = family.bold;
+        self.italic_font = family.italic;
+        self.bold_italic_font = family.bold_italic;
+        self.mono_font = base_font_id + 4;
+        self.synthetic_bold = family.synthetic_bold;
+        self.synthetic_italic = family.synthetic_italic;
+        Ok(self)
+    }
+
     /// Chat messages: only the inline constructs plus code blocks, quotes and lists are interpreted, newlines are kept, check boxes and links
     /// are read-only/hover-underlined, code gets syntax colors, a language label and a copy button, and the gaps are tight.
     pub fn chat() -> Self {
@@ -559,6 +591,8 @@ impl Default for MarkdownStyle {
             italic_font: 0,
             bold_italic_font: 0,
             mono_font: 0,
+            synthetic_bold: false,
+            synthetic_italic: false,
             heading_scale: [1.8, 1.5, 1.3, 1.15, 1.05, 1.0],
             block_gap: 10,
             list_indent: 20,

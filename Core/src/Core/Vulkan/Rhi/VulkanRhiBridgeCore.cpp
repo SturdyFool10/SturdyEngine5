@@ -6,6 +6,7 @@
 #endif
 #include "volk.h"
 #include <algorithm>
+#include <cstdlib>
 #include <expected>
 #include <filesystem>
 #include <fstream>
@@ -174,6 +175,23 @@ namespace SFT::Core::Vulkan {
         ZoneScopedN("VulkanRhiDeviceBridge::VulkanRhiDeviceBridge");
         compute_queue_ = compute_queue;
         transfer_queue_ = transfer_queue;
+        for (const VulkanQueue *queue : {graphics_queue_, compute_queue_, transfer_queue_}) {
+            if (queue != nullptr && queue->is_valid() && !Foundation::iter(buffer_sharing_families_).any([queue](u32 family) { return family == queue->family_index(); })) {
+                buffer_sharing_families_.push_back(queue->family_index());
+            }
+        }
+        // STURDY_RHI_UPLOADS_ON_GRAPHICS=1 keeps staged uploads on the graphics queue (to compare against, or to rule the transfer queue out).
+        static const bool uploads_on_graphics = [] {
+            const char *value = std::getenv("STURDY_RHI_UPLOADS_ON_GRAPHICS");
+            return value != nullptr && value[0] != '\0' && value[0] != '0';
+        }();
+        upload_queue_ = graphics_queue_;
+        if (!uploads_on_graphics && transfer_queue_ != nullptr && transfer_queue_->is_valid() &&
+            transfer_queue_->family_index() != graphics_queue_->family_index()) {
+            upload_queue_ = transfer_queue_;
+            Foundation::log_trace("Vulkan: staged buffer uploads use queue family {} (graphics is {})", upload_queue_->family_index(),
+                                  graphics_queue_->family_index());
+        }
         dynamic_rendering_ = enabled_features_.has(rhi::Feature::DynamicRendering);
         if (!dynamic_rendering_) {
             render_pass_cache_.init(logical_device_->vk_handle());

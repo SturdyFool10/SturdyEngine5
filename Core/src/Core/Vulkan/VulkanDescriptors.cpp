@@ -696,11 +696,25 @@ DescriptorSetWriter &DescriptorSetWriter::write_acceleration_structure(u32 bindi
 void DescriptorSetWriter::update(VkDevice device) const {
             ZoneScopedN("DescriptorSetWriter::update");
             vector<VkWriteDescriptorSet> writes;
-            writes.reserve(buffer_writes_.size() + image_writes_.size() + texel_writes_.size() +
-                           accel_writes_.size());
-
-
             vector<VkWriteDescriptorSetAccelerationStructureKHR> accel_infos;
+            build_writes(writes, accel_infos);
+            vkUpdateDescriptorSets(device, static_cast<u32>(writes.size()), writes.empty() ? nullptr : writes.data(), 0, nullptr);
+        }
+
+void DescriptorSetWriter::push(VkCommandBuffer command_buffer, VkPipelineBindPoint bind_point, VkPipelineLayout layout, u32 set) const {
+            ZoneScopedN("DescriptorSetWriter::push");
+            vector<VkWriteDescriptorSet> writes;
+            vector<VkWriteDescriptorSetAccelerationStructureKHR> accel_infos;
+            build_writes(writes, accel_infos);
+            for (VkWriteDescriptorSet &write : writes) {
+                write.dstSet = VK_NULL_HANDLE; // ignored by a push update
+            }
+            vkCmdPushDescriptorSet(command_buffer, bind_point, layout, set, static_cast<u32>(writes.size()), writes.empty() ? nullptr : writes.data());
+        }
+
+void DescriptorSetWriter::build_writes(vector<VkWriteDescriptorSet> &writes,
+                                       vector<VkWriteDescriptorSetAccelerationStructureKHR> &accel_infos) const {
+            writes.reserve(buffer_writes_.size() + image_writes_.size() + texel_writes_.size() + accel_writes_.size());
             accel_infos.reserve(accel_writes_.size());
 
             for (const BufferWrite &write : buffer_writes_) {
@@ -767,7 +781,6 @@ void DescriptorSetWriter::update(VkDevice device) const {
                 });
             }
 
-            vkUpdateDescriptorSets(device, static_cast<u32>(writes.size()), writes.empty() ? nullptr : writes.data(), 0, nullptr);
         }
 
 /// Clears the stored state or contents.

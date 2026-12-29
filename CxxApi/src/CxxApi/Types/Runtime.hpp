@@ -111,7 +111,7 @@ namespace SFT::CxxApi {
         bool has_window_position = false;
         bool runtime_window_management = false;
         bool raytracing = false;
-        bool prefer_async_compute = false;
+        bool prefer_async_compute = true;
         /// Enables the native-access RHI extension (raw Vulkan/D3D12 handles).
         bool enable_native_access = false;
         bool enable_shader_disk_cache = true;

@@ -61,6 +61,8 @@ using std::vector;
 
 namespace SFT::Renderer {
 
+    struct RendererShaderTarget; // Renderer/ShaderTarget.hpp
+
     /// Returns the number of bytes `Renderer::create_texture` expects for a complete mip chain of
     /// `mip_levels` levels in `format` at `width` x `height`, or 0 when the format or level count
     /// is not one it can upload.
@@ -274,6 +276,19 @@ namespace SFT::Renderer {
         /// level were found independent and are recorded in parallel. Call when no frame is being built for the surface (after
         /// `wait_idle`); meant for tests and diagnostics.
         [[nodiscard]] vector<RenderGraph::PassExecutionInfo> last_frame_execution_plan(Core::RenderSurfaceHandle surface) const;
+
+        /// How many passes of the most recently rendered frame ran on the async compute queue (0 when the frame was not split). For tests and diagnostics.
+        [[nodiscard]] u32 last_frame_async_compute_passes() const noexcept { return last_async_compute_passes_.load(std::memory_order_relaxed); }
+
+        /// The surface's Hi-Z pyramid as of the last finished frame, for tests: the texture (R32Float, one level per mip, in ShaderReadOnly), its level count and base
+        /// extent, and whether its mips were built with the max-reduction sampler. Empty before the first frame. Call when no frame is in flight (after `wait_idle`).
+        struct HiZDiagnostics {
+            RHI::TextureHandle texture{};
+            u32 mip_levels = 0;
+            Core::Extent2D base_extent{};
+            bool built_with_minmax_sampler = false;
+        };
+        [[nodiscard]] optional<HiZDiagnostics> hiz_diagnostics(Core::RenderSurfaceHandle surface);
 
         /// Returns the current or globally available capabilities value.
         ///
@@ -1302,6 +1317,11 @@ namespace SFT::Renderer {
 
             /// Full-chain sampled view used by the GTAO main pass's `SampleLevel` taps.
             RHI::TextureViewHandle full_view{};
+
+            /// Created shared between the graphics and compute queue families, so the async compute queue may read it.
+            bool concurrent = false;
+            /// R16Float or R32Float (see `gtao_pyramid_format`).
+            RHI::Format format = RHI::Format::R32Float;
         };
 
 
@@ -1531,6 +1551,9 @@ namespace SFT::Renderer {
 
 
             RenderGraph graph;
+            /// Timeline semaphores that order this window's frames between the graphics and the async compute queue (created with the first frame that
+            /// splits). Per window: each window's frames are submitted from its own render thread, and a timeline's values must grow in submission order.
+            RenderGraphQueueSync async_queue_sync;
 
 
             RenderGraphBlackboard graph_resources;
@@ -1911,6 +1934,16 @@ namespace SFT::Renderer {
             RHI::PipelineLayoutHandle depth_pipeline_layout{};
             RHI::RenderPipelineHandle depth_pipeline{};
             u32 depth_source_binding = 0;
+            // Mips 1..N through a sampler with max reduction (hiz_build_minmax.slang), on devices that have `Feature::SamplerFilterMinMax`: one fetch for
+            // the four loads of the portable path. All empty elsewhere (or when creating them failed), and the portable path runs.
+            Core::Slang::Shader minmax_shader;
+            RHI::ShaderModuleHandle minmax_reduce_module{};
+            RHI::BindGroupLayoutHandle minmax_bind_group_layout{};
+            RHI::PipelineLayoutHandle minmax_pipeline_layout{};
+            RHI::RenderPipelineHandle minmax_pipeline{};
+            RHI::SamplerHandle minmax_sampler{};
+            u32 minmax_source_binding = 0;
+            u32 minmax_sampler_binding = 0;
             RHI::Format color_format = RHI::Format::R32Float;
             bool ready = false;
         };
@@ -2054,6 +2087,8 @@ namespace SFT::Renderer {
             RHI::ComputePipelineHandle pipeline{};
             std::vector<Binding> bindings;
             u32 push_constant_size = 0;
+            /// Its set 0 is a push-descriptor layout: every dispatch pushes its bindings into the command buffer instead of allocating a bind group.
+            bool push_descriptor = false;
         };
 
         struct RayTracingKernelResource {
@@ -2670,6 +2705,9 @@ namespace SFT::Renderer {
         ///
         /// @note This function does not throw exceptions.
         void destroy_hiz_build_resources() noexcept;
+        [[nodiscard]] Core::RendererResult create_hiz_minmax_pipeline(RHI::RhiDevice &device, const RendererShaderTarget &shader_target, HiZBuildResources &resources,
+                                                                      const RHI::ColorTargetState &target);
+        static void destroy_hiz_minmax_resources(RHI::RhiDevice &device, HiZBuildResources &resources) noexcept;
         /// Destroys the hiz pyramid identified by the supplied parameters.
         ///
         /// @param pyramid `pyramid` value used by the operation.
@@ -2775,8 +2813,11 @@ namespace SFT::Renderer {
         ///
         /// @return Returns the successful result/status when the operation completes; the type-specific error state describes a failure.
         /// @note Normal failures are returned through the type-specific error/status state; invalid input/state and underlying backend or resource failures are reported there when detected.
+        /// With `fresh` (the texture was just created and nothing has used it) the data goes through `RhiDevice::write_texture`: staged and copied on the
+        /// transfer queue without the calling thread waiting, where the device and the texture allow it. Otherwise (or when they do not) it is copied
+        /// in order on the graphics queue and waited for.
         [[nodiscard]] Core::RendererResult upload_texture_rgba(TextureResource &resource, u32 width, u32 height,
-                                                               RHI::Format format, span<const std::byte> data);
+                                                               RHI::Format format, span<const std::byte> data, bool fresh = false);
 
 
         /// Finds or creates the default white texture required by the operation.
@@ -3790,6 +3831,7 @@ namespace SFT::Renderer {
         bool initialized_ = false;
         bool recovering_from_device_loss_ = false;
         u64 device_generation_ = 0;
+        std::atomic<u32> last_async_compute_passes_{0};
         /// Recycles the per-frame constant buffers (`upload_transient_buffer`) instead of creating and destroying them every frame.
         TransientBufferPool transient_buffer_pool_;
         DeviceChangeCallback device_change_callback_{};

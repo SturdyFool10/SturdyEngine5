@@ -187,6 +187,7 @@ fn main() {
         "keeprsp".as_ref(),
     ]));
     emit_link_directives(&build_dir, &out);
+    provide_slang_llvm(&build_dir, &out);
     // The glibc version-pinning shim (cmake/linux/glibc_compat.c; see cmake/SturdySelfContained.cmake). A Rust program that wants a binary
     // running on older glibc than the machine that built it compiles this file into its own link (see `sturdy-sys`'s `Cargo.toml`).
     println!("cargo:glibc_compat_source={}", engine_src.join("cmake/linux/glibc_compat.c").display());
@@ -841,4 +842,51 @@ fn shared_library_name(token: &str) -> Option<String> {
 /// `C:\Users` is a syntax error once the value lands in a list), and accepts `/` on every platform.
 fn cmake_path(path: &Path) -> String {
     path.display().to_string().replace('\\', "/")
+}
+
+/// The CPU shader back-end (`ShaderTargetFormat::HostCallable`) is Slang's `slang-llvm` plug-in: a library Slang loads
+/// from beside the running program. Slang's own build fetched it into the engine build tree; this puts a copy next to
+/// everything Cargo will run (binaries, tests, examples) so CPU shaders work with no C++ compiler on the machine, and
+/// tells dependents where the original is (`DEP_STURDY_SLANG_LLVM`). A platform with no prebuilt `slang-llvm` simply
+/// has none, and CPU compilation then falls back to a system C++ compiler if there is one.
+fn provide_slang_llvm(build_dir: &Path, out: &Path) {
+    let file = match env::var("CARGO_CFG_TARGET_OS").as_deref() {
+        Ok("windows") => "slang-llvm.dll",
+        Ok("macos") => "libslang-llvm.dylib",
+        _ => "libslang-llvm.so",
+    };
+    fn find(dir: &Path, file: &str, depth: usize) -> Option<PathBuf> {
+        for entry in fs::read_dir(dir).ok()?.flatten() {
+            let path = entry.path();
+            if path.is_file() && path.file_name().is_some_and(|n| n == file) {
+                return Some(path);
+            }
+            if depth > 0 && path.is_dir() {
+                if let Some(found) = find(&path, file, depth - 1) {
+                    return Some(found);
+                }
+            }
+        }
+        None
+    }
+    let Some(source) = find(&build_dir.join("_deps"), file, 5) else {
+        println!("cargo:warning=slang-llvm was not built for this target; CPU shaders need a C++ compiler installed");
+        return;
+    };
+    println!("cargo:slang_llvm={}", source.display());
+    // OUT_DIR is <target>/<profile>/build/<package>-<hash>/out
+    let Some(profile_dir) = out.ancestors().nth(3) else { return };
+    for dir in [profile_dir.to_path_buf(), profile_dir.join("deps"), profile_dir.join("examples")] {
+        if fs::create_dir_all(&dir).is_err() {
+            continue;
+        }
+        let dest = dir.join(file);
+        let same = fs::metadata(&dest).ok().zip(fs::metadata(&source).ok()).is_some_and(|(a, b)| a.len() == b.len());
+        if !same {
+            let _ = fs::remove_file(&dest);
+            if fs::hard_link(&source, &dest).is_err() {
+                let _ = fs::copy(&source, &dest);
+            }
+        }
+    }
 }

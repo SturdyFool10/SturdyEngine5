@@ -12,13 +12,11 @@ using std::vector;
 
 namespace SFT::Text {
 
+    /// Emscripten has no real filesystem to scan, so there is nothing to find: the embedded Maple fonts are the whole font set on Web.
+    vector<string> platform_font_directory_candidates() noexcept { return {}; }
 
-    /// Returns the current or globally available font search directories value.
-    ///
-    /// @return Returns the current font search directories value.
-    /// @note This function does not throw exceptions.
-    vector<string> font_search_directories() noexcept {
-        return {};
-    }
+    std::span<const char *const> platform_font_families(PlatformFontKind) noexcept { return {}; }
+
+    string platform_locale_tag() { return {}; }
 
 } // namespace SFT::Text

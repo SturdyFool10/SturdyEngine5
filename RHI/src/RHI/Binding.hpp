@@ -143,6 +143,10 @@ namespace SFT::RHI {
     struct BindGroupLayoutDesc {
         span<const BindGroupLayoutEntry> entries;
         const char *label = nullptr;
+        /// A layout whose bind groups are never allocated: they are pushed into the command buffer with `ComputePassEncoder::push_bind_group`
+        /// (`Feature::PushDescriptors`). Such a layout cannot be used with `create_bind_group` or `set_bind_group`. Ignored by backends that do not
+        /// report the feature (their layouts are ordinary, and `push_bind_group` returns false).
+        bool push_descriptor = false;
     };
 
                                                                                                   

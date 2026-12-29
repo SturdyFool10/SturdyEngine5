@@ -57,6 +57,104 @@ pub mod ffi {
         variations: Vec<FontVariation>,
     }
 
+    /// CSS-style font variants (`font-variant-*`), as small integers. For the tri-state ones: 0 = the font's default, 1 = on, 2 = off.
+    #[derive(Debug, Clone, Default)]
+    struct FontVariantsDesc {
+        /// 0 normal, 1 small-caps, 2 all-small-caps, 3 petite-caps, 4 all-petite-caps, 5 unicase, 6 titling-caps.
+        caps: u8,
+        /// 0 default, 1 lining, 2 oldstyle.
+        figure: u8,
+        /// 0 default, 1 proportional, 2 tabular.
+        spacing: u8,
+        /// 0 default, 1 diagonal, 2 stacked.
+        fraction: u8,
+        ordinal: bool,
+        slashed_zero: bool,
+        common_ligatures: u8,
+        discretionary_ligatures: u8,
+        historical_ligatures: u8,
+        contextual_alternates: u8,
+        kerning: u8,
+        /// 0 normal, 1 sub, 2 super.
+        position: u8,
+        /// 0 default, 1 jis78, 2 jis83, 3 jis90, 4 jis04, 5 simplified, 6 traditional.
+        east_asian: u8,
+        full_width: bool,
+        proportional_width: bool,
+        ruby: bool,
+        historical_forms: bool,
+        stylistic_sets: Vec<u8>,
+        /// Character variant numbers, parallel to `character_variant_values`.
+        character_variants: Vec<u8>,
+        character_variant_values: Vec<u32>,
+        swash: u32,
+        ornaments: u32,
+        annotation: u32,
+    }
+
+    /// A font the engine's font manager should assemble (`SFT::Text::StackRequest`).
+    #[derive(Debug, Clone, Default)]
+    struct FontSpecDesc {
+        /// Tried before the role's chain; generic names (`monospace`, `serif`) allowed.
+        families: Vec<String>,
+        /// `ui`, `world`, `system-ui`, `sans-serif`, `serif`, `monospace`, `emoji`, `symbols`, `math`, `cjk`; empty = `ui`.
+        role: String,
+        weight: u16,
+        italic: bool,
+        /// Raw OpenType feature specifications, comma separated (`liga, -calt, ss01, cv05=2, xxxx`), any tag, applied after `variants`.
+        features: String,
+        /// BCP 47 language; selects regional CJK fonts and `locl` shaping.
+        language: String,
+        variants: FontVariantsDesc,
+        /// `font-variation-settings`: any axis tag, registered or custom.
+        variations: Vec<FontVariation>,
+    }
+
+    /// One variation axis of a font.
+    #[derive(Debug, Clone, Default)]
+    struct FontAxisDetail {
+        tag: String,
+        /// The font's name for the axis; empty when it has none.
+        name: String,
+        min_value: f32,
+        default_value: f32,
+        max_value: f32,
+        /// A registered axis (`wght`, `wdth`, `slnt`, `ital`, `opsz`) rather than a custom one.
+        registered: bool,
+    }
+
+    /// What `ui_register_font_role` made of a request.
+    #[derive(Debug, Clone, Default)]
+    struct FontRoleResult {
+        /// Empty on success.
+        error: String,
+        /// The UI font id the stack was registered under (`ui_font_for` picks it; `ui_register_font_role` echoes its argument).
+        font_id: u16,
+        /// The requested weight is heavier than the face found: draw with synthesized bold (`RichSpan::bold`).
+        synthetic_bold: bool,
+        /// The requested slant has no italic face: draw with synthesized italic (`RichSpan::italic`).
+        synthetic_italic: bool,
+        /// One line per font in the stack, for logs and settings screens.
+        description: String,
+        /// Requested features (switched on) the primary font defines nothing for (four-character tags).
+        unsupported_features: Vec<String>,
+    }
+
+    /// One OpenType feature ("flag") a font defines.
+    #[derive(Debug, Clone, Default)]
+    struct FontFeatureInfo {
+        /// Four-character tag: `liga`, `smcp`, `ss01`, `cv05`, `zero`, ...
+        tag: String,
+        /// The engine's description of the registered feature ("Standard Ligatures"); empty for an unregistered tag.
+        name: String,
+        /// The font's own label for the feature (its stylistic set's name); empty when it has none.
+        label: String,
+        in_gsub: bool,
+        in_gpos: bool,
+        /// For a character variant, how many alternates the font names; 0 otherwise.
+        variants: u32,
+    }
+
     /// One variation axis value (`tag` is four ASCII characters).
     #[derive(Debug, Clone, Default)]
     struct FontVariation {
@@ -880,6 +978,22 @@ pub mod ffi {
             features: &str,
         ) -> String;
         fn ui_unregister_font(engine: Pin<&mut EngineView>, font_id: u16);
+        /// Registers (or replaces, live) UI font `font_id` as a stack built by the engine's font manager: the first of `families` that is
+        /// installed or bundled (generic names such as `monospace` allowed), else the role's own chain (`role`: `ui`, `system-ui`, `sans-serif`,
+        /// `serif`, `monospace`, `emoji`, `symbols`, `math`, `cjk`), at CSS `weight` and slant, with the system's colour emoji and fallbacks for
+        /// every script the primary lacks attached. `error` is empty on success.
+        fn ui_register_font_role(engine: Pin<&mut EngineView>, font_id: u16, spec: &FontSpecDesc) -> FontRoleResult;
+        /// Like `ui_register_font_role`, but the engine picks the UI font id (from a private range, the same id for the same `spec` every time)
+        /// and returns it in `font_id`. This is the per-run `<font>` element: any run of text can have its own font, weight, features and
+        /// variations without the caller managing ids.
+        fn ui_font_for(engine: Pin<&mut EngineView>, spec: &FontSpecDesc) -> FontRoleResult;
+        /// The OpenType features the primary font of the stack `spec` describes defines (custom, font-specific tags included), optionally
+        /// narrowed to a script (`Latn`, `Arab`, `Hani`; empty = all) and language (BCP 47; empty = default). `error` is set on failure.
+        fn ui_font_features(spec: &FontSpecDesc, script: &str, language: &str, error: &mut String) -> Vec<FontFeatureInfo>;
+        /// The script tags the primary font has layout features for.
+        fn ui_font_scripts(spec: &FontSpecDesc, error: &mut String) -> Vec<String>;
+        /// The variation axes of the primary font, registered and custom.
+        fn ui_font_axes(spec: &FontSpecDesc, error: &mut String) -> Vec<FontAxisDetail>;
         /// Gives the embedded default font (font id 0 until an application registers its own) a colour emoji font (`kind == 255` = none) and one
         /// fallback font for the codepoints it lacks (CJK, symbols). Returns an empty string on success, else the reason.
         fn ui_set_default_font_fallbacks(engine: Pin<&mut EngineView>, emoji: &FontSource, fallback: &FontSource) -> String;

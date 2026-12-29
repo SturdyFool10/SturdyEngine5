@@ -1,10 +1,10 @@
 # Sturdy.Renderer — high-level rendering services built over RHI/Core. Text shaping/rasterization
 # and the immediate-mode UI live here because they are rendering facilities rather than independent
 # engine layers.
-# One Text/Platform/<OS> font backend is compiled; the others are excluded. FreeBSD uses the Linux one
-# (the current POSIX fallback).
+# One Text/Platform/<OS> font backend is compiled; the others are excluded. FreeBSD has its own (it keeps
+# its fonts and fontconfig under /usr/local) and shares the POSIX family table with Linux.
 sturdy_inactive_os_dirs(_sturdy_renderer_platform_font_dirs
-    DIRS Text/Platform/Linux Text/Platform/MacOS Text/Platform/Windows Text/Platform/Web)
+    DIRS Text/Platform/Linux Text/Platform/FreeBSD Text/Platform/MacOS Text/Platform/Windows Text/Platform/Web)
 
 sturdy_add_package(Renderer
     ENGINE_OPTIMIZED

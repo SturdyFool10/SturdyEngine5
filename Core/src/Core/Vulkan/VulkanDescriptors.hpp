@@ -358,6 +358,10 @@ namespace SFT::Core::Vulkan {
         /// @note This function does not throw exceptions.
         DescriptorSetWriter &set_descriptor_set(VkDescriptorSet set) noexcept;
 
+        /// Records the writes into `command_buffer` as a push-descriptor update of set `set` of `layout` (core 1.4 `vkCmdPushDescriptorSet`), instead of writing
+        /// a descriptor set. The layout's set must have been created with the push-descriptor flag.
+        void push(VkCommandBuffer command_buffer, VkPipelineBindPoint bind_point, VkPipelineLayout layout, u32 set) const;
+
         /// Writes buffer to the associated destination.
         ///
         /// @param binding `binding` value used by the operation.
@@ -547,6 +551,9 @@ namespace SFT::Core::Vulkan {
 
         VkDescriptorSet set_ = VK_NULL_HANDLE;
         vector<BufferWrite> buffer_writes_;
+        /// The `VkWriteDescriptorSet`s for everything written so far (`accel_infos` backs the acceleration-structure ones and must outlive `writes`).
+        void build_writes(vector<VkWriteDescriptorSet> &writes, vector<VkWriteDescriptorSetAccelerationStructureKHR> &accel_infos) const;
+
         vector<ImageWrite> image_writes_;
         vector<TexelWrite> texel_writes_;
         vector<AccelWrite> accel_writes_;

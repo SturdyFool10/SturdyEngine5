@@ -131,6 +131,10 @@ namespace SFT::Renderer {
         RHI::PipelineStage final_stage = RHI::PipelineStage::None;
         RHI::AccessFlags final_access = RHI::AccessFlags::None;
 
+        /// The texture was created shared between the graphics and compute queue families (`TextureDesc::concurrent_queue_classes`), so a compute-queue
+        /// pass may touch it. A pass that touches an imported texture without this stays on the graphics queue even when it asks for async compute.
+        bool concurrent_queues = false;
+
         const char *label = nullptr;
     };
 
@@ -377,6 +381,11 @@ namespace SFT::Renderer {
         /// textures and buffers are still inserted before the callback.
         RenderGraphComputePassBuilder &set_raw_encoder(bool raw = true) noexcept;
 
+        /// Asks for this pass to run on the async compute queue, beside the graphics work that does not depend on it. A request, not a command: the
+        /// pass stays on the graphics queue when the device has no async compute queue, the graph was not allowed to split (`RenderGraph::set_async_compute`),
+        /// the pass uses a raw encoder or an imported texture that is not `concurrent_queues`, or nothing on the graphics queue could overlap it.
+        RenderGraphComputePassBuilder &set_async_compute(bool async = true) noexcept;
+
         /// Sets the execute for this `RenderGraphComputePassBuilder`.
         ///
         /// @param execute `execute` value used by the operation.
@@ -394,6 +403,7 @@ namespace SFT::Renderer {
         vector<RenderGraphBufferAccessDesc> buffers_;
         bool side_effect_ = false;
         bool raw_encoder_ = false;
+        bool async_compute_ = false;
         RenderGraphViewMode view_mode_ = RenderGraphViewMode::Shared;
         RenderGraphComputeExecuteFn execute_;
     };
@@ -516,6 +526,37 @@ namespace SFT::Renderer {
         UString message;
     };
 
+    /// The two timeline semaphores a renderer keeps for splitting a frame between the graphics and the async compute queue, and the last value each was
+    /// told to reach. Values only ever grow: every submission of a split frame signals the next one of its queue.
+    struct RenderGraphQueueSync {
+        RHI::SemaphoreHandle graphics{};
+        RHI::SemaphoreHandle compute{};
+        u64 graphics_value = 0;
+        u64 compute_value = 0;
+    };
+
+    /// One `vkQueueSubmit`'s worth of a split frame: command buffers for one queue, what they wait for and what they signal.
+    struct RenderGraphQueueSubmission {
+        RHI::QueueClass queue = RHI::QueueClass::Graphics;
+        vector<RHI::CommandBufferHandle> command_buffers;
+        vector<RHI::QueueSemaphoreWait> waits;
+        vector<RHI::QueueSemaphoreSignal> signals;
+    };
+
+    /// Input and output of `RenderGraph::execute_parallel` for a frame that may run on two queues. Set `sync` to allow the split; after the call `submissions`
+    /// is empty when the frame did not split (submit `out_command_buffers` as one batch, as always) and otherwise lists every submission, in the order to
+    /// submit them: the first graphics one carries whatever command buffers were already in `out_command_buffers` when the call began. Give the swapchain
+    /// acquire wait to the first graphics submission (`SubmitFlags::PresentWaitOnly`) and the render-finished signal and the frame's fence to the last
+    /// (`SubmitFlags::PresentSignalOnly`).
+    struct RenderGraphMultiQueue {
+        RenderGraphQueueSync *sync = nullptr;
+        vector<RenderGraphQueueSubmission> submissions;
+        /// Passes that ran on the compute queue (after the call; 0 when the frame did not split).
+        u32 async_compute_passes = 0;
+        /// Values `sync` was advanced to by the call; when a split frame cannot be submitted completely, signal both semaphores up to them so nothing waits forever.
+        bool advanced_sync = false;
+    };
+
     class RenderGraph {
       public:
 
@@ -635,6 +676,14 @@ namespace SFT::Renderer {
         /// The size a texture was declared (created or imported) with; usable while passes are still being declared,
         /// unlike `texture_access`. Zero for an unknown handle.
         [[nodiscard]] RHI::Extent3D texture_extent(RenderGraphTextureHandle handle) const noexcept;
+        /// The format a texture was declared with; `Undefined` for an unknown handle.
+        [[nodiscard]] RHI::Format texture_format(RenderGraphTextureHandle handle) const noexcept;
+        /// For backends whose render-target and depth layouts belong to the direct queue (D3D12's enhanced barriers): a texture with attachment usage
+        /// may be in such a layout, and a barrier on the compute queue cannot leave it, so passes touching one stay on the graphics queue. Vulkan has
+        /// no such rule. Off by default.
+        void set_async_compute_needs_universal_layouts(bool enabled) noexcept { async_needs_universal_layouts_ = enabled; }
+        /// Whether `execute_parallel` may move compute passes that asked for it to the async compute queue (`set_async_compute`).
+        [[nodiscard]] bool async_compute_enabled() const noexcept { return async_compute_enabled_; }
         /// Performs the buffer access operation for `RenderGraph` using the supplied arguments.
         ///
         /// @param handle Handle identifying the target object or resource.
@@ -698,7 +747,13 @@ namespace SFT::Renderer {
                                                              vector<RHI::CommandBufferHandle> &out_command_buffers,
                                                              RHI::QuerySetHandle timestamp_query_set = {},
                                                              vector<GpuPassTiming> *out_pass_timings = nullptr,
-                                                             vector<CpuPassTiming> *out_cpu_pass_timings = nullptr);
+                                                             vector<CpuPassTiming> *out_cpu_pass_timings = nullptr,
+                                                             RenderGraphMultiQueue *multi_queue = nullptr);
+
+        /// Lets compute passes that asked for it (`RenderGraphComputePassBuilder::set_async_compute`) be planned onto the async compute queue by
+        /// `execute_parallel` when it is given a `RenderGraphMultiQueue`. Off by default; it also changes the pass order (the passes the async work
+        /// needs go first, so graphics work that does not depend on it can run beside it), so it stays off when nothing asked for async compute.
+        void set_async_compute(bool enabled) noexcept { async_compute_enabled_ = enabled; }
 
         /// What one declared pass reads and writes, in declaration order across all pass kinds: for tools that learn a feature's real dependencies
         /// (the node graph's engine feature contracts) from the passes it declared.
@@ -810,6 +865,8 @@ namespace SFT::Renderer {
             RHI::TextureLayout final_layout = RHI::TextureLayout::Undefined;
             RHI::PipelineStage final_stage = RHI::PipelineStage::None;
             RHI::AccessFlags final_access = RHI::AccessFlags::None;
+            /// A transient texture that passes on both the graphics and the compute queue touch: created shared between the two families.
+            bool shared_across_queues = false;
             UString label;
         };
 
@@ -1048,7 +1105,13 @@ namespace SFT::Renderer {
         ///
         /// @return Returns the value produced by the operation.
         /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
-        [[nodiscard]] vector<u32> compute_levels_from_usage(const vector<PassUsage> &usage_by_position) const;
+        /// `deps`, when given, receives for each position the earlier positions it has to run after (the same hazards that decide the levels).
+        [[nodiscard]] vector<u32> compute_levels_from_usage(const vector<PassUsage> &usage_by_position, vector<vector<u32>> *deps = nullptr) const;
+        /// Whether a compute pass may run on the async compute queue as far as its own declaration goes (asked for it, no raw encoder, every texture it touches is
+        /// transient or imported as `concurrent_queues`).
+        [[nodiscard]] bool can_run_async(const OrderedPass &ordered, const PassUsage &usage) const;
+        /// Which queue (0 graphics, 1 compute) each pass of `order` runs on; all zero when no pass should leave the graphics queue.
+        [[nodiscard]] vector<u8> plan_async_queues(const vector<OrderedPass> &order, const vector<PassUsage> &usage) const;
 
         // The steps `compile` runs, in order (defined in RenderGraph.cpp).
         using CompileFailure = std::optional<RenderGraphCompileError>;
@@ -1081,6 +1144,8 @@ namespace SFT::Renderer {
         vector<RenderGraphComputePassBuilder> compute_passes_;
         vector<RenderGraphCopyDesc> copy_passes_;
         vector<RenderGraphTextureHandle> outputs_;
+        bool async_compute_enabled_ = false;
+        bool async_needs_universal_layouts_ = false;
     };
 
 

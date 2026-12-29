@@ -27,6 +27,7 @@
 #include <WindowManager/WindowManager.hpp>
 #include <RHI/RHI.hpp>
 #include <Renderer/Renderer.hpp>
+#include <Renderer/Text/FontManager.hpp>
 
 using std::format;
 using std::optional;
@@ -463,6 +464,8 @@ namespace SFT::Engine {
     /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
     Engine::Engine() {
         Core::install_file_accelerator();
+        // Scanning the machine's installed fonts takes a moment; start it now, off this thread, so the first text drawn does not wait for it.
+        Text::FontManager::global().prewarm();
         describe_engine_component_layouts(ecs_component_registry_);
         ecs_world_.bind_resource(platform_event_inbox_);
         events_.bind(ecs_world_);
@@ -514,6 +517,7 @@ namespace SFT::Engine {
             wait_idle();
             // The device is alive and idle: free the debug-line pipelines now (their destructor never touches it).
             debug_draw_renderer_.release();
+            text_3d_renderer_.release();
             if (frame_graph_) frame_graph_->shutdown();
             world_ui_.shutdown();
             ui_trees_.shutdown(rhi_device());
@@ -1160,6 +1164,9 @@ namespace SFT::Engine {
             .camera = camera_view,
             .steady_view_projection = steady_projection * steady_view.view,
             .debug_lines = debug_draw_.snapshot(),
+            .text_3d = text_3d_.snapshot(),
+            .camera_right = glm::vec3{steady_view.view[0][0], steady_view.view[1][0], steady_view.view[2][0]},
+            .camera_up = glm::vec3{steady_view.view[0][1], steady_view.view[1][1], steady_view.view[2][1]},
             .lighting = SFT::Renderer::SceneLighting{
                 .ambient_radiance = parameters.lighting.ambient_radiance,
                 .exposure = parameters.lighting.exposure * camera.exposure_multiplier(),
@@ -1406,6 +1413,11 @@ namespace SFT::Engine {
         render_graph.overlay_passes = frame.overlay_passes;
         if (render_graph.render_scene) {
             // Last, so it neither decides the HDR reference white (the first overlay does) nor hides under an app's own UI.
+            if (frame.text_3d && !frame.text_3d->empty()) {
+                render_graph.overlay_passes.push_back(text_3d_renderer_.make_overlay(
+                    frame.text_3d, frame.steady_view_projection, frame.camera_right, frame.camera_up, frame.camera.near_plane,
+                    text_3d_.settings()));
+            }
             if (frame.debug_lines && !frame.debug_lines->empty()) {
                 render_graph.overlay_passes.push_back(debug_draw_renderer_.make_overlay(
                     frame.debug_lines, frame.steady_view_projection, frame.camera.near_plane, debug_draw_.settings()));

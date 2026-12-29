@@ -25,6 +25,13 @@ namespace {
         return condition;
     }
 
+    // RHI error and graph result messages are `UString`s, which do not convert to `std::string` implicitly.
+    template <typename S>
+        requires std::same_as<std::remove_cvref_t<S>, SFT::Foundation::UString>
+    bool check(bool condition, const S &message) {
+        return check(condition, message.cpp_string());
+    }
+
     /// Uploads a pattern into `texture` (from the Undefined layout), copies it back out and compares. Returns true when every byte matches.
     bool round_trip(RHI::RhiDevice &device, RHI::TextureHandle texture, u32 width, u32 height, u32 bytes_per_texel, u8 seed) {
         const u64 size = u64{width} * height * bytes_per_texel;

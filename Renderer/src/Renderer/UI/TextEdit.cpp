@@ -774,9 +774,11 @@ namespace SFT::UI::Detail {
         TextStyle out{
             .color = span != nullptr ? span->color : style.text_color,
             .font_id = span != nullptr && span->use_font_id ? span->font_id : style.font_id,
-            .font_size = static_cast<u16>(std::clamp(std::round(static_cast<f32>(style.font_size) * std::max(font_scale, 0.1f)), 1.0f,
-                                                     static_cast<f32>(std::numeric_limits<u16>::max()))),
-            .letter_spacing = style.letter_spacing,
+            .font_size = static_cast<u16>(std::clamp(
+                std::round((span != nullptr && span->font_size != 0 ? static_cast<f32>(span->font_size) : static_cast<f32>(style.font_size)) *
+                           std::max(font_scale, 0.1f)),
+                1.0f, static_cast<f32>(std::numeric_limits<u16>::max()))),
+            .letter_spacing = span != nullptr && span->use_letter_spacing ? span->letter_spacing : style.letter_spacing,
             .line_height = style.line_height,
             .wrap_mode = wrap,
         };

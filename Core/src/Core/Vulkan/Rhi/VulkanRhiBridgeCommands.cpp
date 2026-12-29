@@ -254,6 +254,68 @@ namespace SFT::Core::Vulkan {
             };
         }
 
+        // Stages and accesses a barrier recorded on a queue without graphics may name. A barrier built from the last use of a resource that
+        // a graphics pass touched (a fragment-shader read, a colour-attachment write) names stages the compute queue cannot wait on or
+        // signal, and Vulkan rejects those masks; what they ordered against ran on another queue, and the timeline semaphore between the
+        // two submissions orders that, so only the stages this queue can run are kept.
+        constexpr VkPipelineStageFlags2 kTransferStages = VK_PIPELINE_STAGE_2_TRANSFER_BIT | VK_PIPELINE_STAGE_2_COPY_BIT |
+                                                          VK_PIPELINE_STAGE_2_RESOLVE_BIT | VK_PIPELINE_STAGE_2_BLIT_BIT |
+                                                          VK_PIPELINE_STAGE_2_CLEAR_BIT | VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT;
+        constexpr VkPipelineStageFlags2 kAlwaysValidStages = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT | VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT |
+                                                             VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT | VK_PIPELINE_STAGE_2_HOST_BIT;
+        constexpr VkPipelineStageFlags2 kComputeQueueStages = kAlwaysValidStages | kTransferStages | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT |
+                                                              VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT |
+                                                              VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR |
+                                                              VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR;
+        constexpr VkPipelineStageFlags2 kTransferQueueStages = kAlwaysValidStages | kTransferStages;
+
+        /// The access flags the stages in `stages` can perform, limited to what a queue without graphics supports.
+        [[nodiscard]] constexpr VkAccessFlags2 non_graphics_access_for(VkPipelineStageFlags2 stages) noexcept {
+            if ((stages & (VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT)) != 0) {
+                return VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT | VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT |
+                       VK_ACCESS_2_SHADER_SAMPLED_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT |
+                       VK_ACCESS_2_UNIFORM_READ_BIT | VK_ACCESS_2_TRANSFER_READ_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT |
+                       VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT | VK_ACCESS_2_HOST_READ_BIT | VK_ACCESS_2_HOST_WRITE_BIT |
+                       VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR | VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR;
+            }
+            VkAccessFlags2 access = VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT;
+            if ((stages & (VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR)) != 0) {
+                access |= VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT | VK_ACCESS_2_SHADER_SAMPLED_READ_BIT |
+                          VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT | VK_ACCESS_2_UNIFORM_READ_BIT |
+                          VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR;
+            }
+            if ((stages & (kTransferStages)) != 0) {
+                access |= VK_ACCESS_2_TRANSFER_READ_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT;
+            }
+            if ((stages & (VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT | VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR)) != 0) {
+                access |= VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT;
+            }
+            if ((stages & VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR) != 0) {
+                access |= VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR | VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR;
+            }
+            if ((stages & VK_PIPELINE_STAGE_2_HOST_BIT) != 0) {
+                access |= VK_ACCESS_2_HOST_READ_BIT | VK_ACCESS_2_HOST_WRITE_BIT;
+            }
+            return access;
+        }
+
+        /// Narrows one side of a barrier (its stage mask and access mask) to what `allowed` stages support; an empty stage mask becomes
+        /// `NONE` with no access (the dependency is then carried by the semaphore between queues).
+        constexpr void narrow_to_queue(VkPipelineStageFlags2 &stages, VkAccessFlags2 &access, VkPipelineStageFlags2 allowed) noexcept {
+            stages &= allowed;
+            if (stages == 0) {
+                access = 0;
+                return;
+            }
+            access &= non_graphics_access_for(stages);
+        }
+
+        template <typename Barrier>
+        constexpr void narrow_barrier_to_queue(Barrier &barrier, VkPipelineStageFlags2 allowed) noexcept {
+            narrow_to_queue(barrier.srcStageMask, barrier.srcAccessMask, allowed);
+            narrow_to_queue(barrier.dstStageMask, barrier.dstAccessMask, allowed);
+        }
+
     } // namespace
 
     class VulkanRhiEncoderCommon {
@@ -1164,6 +1226,20 @@ namespace SFT::Core::Vulkan {
             bind_pipeline_impl(VK_PIPELINE_BIND_POINT_COMPUTE, record->pipeline.vk_handle(), pipeline_layout(record->layout));
         }
         void set_bind_group(u32 index, rhi::BindGroupHandle bind_group, span<const u32> dynamic_offsets = {}) override { bind_group_impl(VK_PIPELINE_BIND_POINT_COMPUTE, index, bind_group, dynamic_offsets); }
+        /// Pushes `entries` as set `index` of the bound pipeline's layout (see `rhi::ComputePassEncoder::push_bind_group`).
+        [[nodiscard]] bool push_bind_group(u32 index, rhi::BindGroupLayoutHandle layout, span<const rhi::BindGroupEntry> entries) override {
+            if (current_layout_ == VK_NULL_HANDLE || !bridge_.enabled_features_.has(rhi::Feature::PushDescriptors)) {
+                return false;
+            }
+            if (!bridge_.push_descriptors(command_buffer_.vk_handle(), VK_PIPELINE_BIND_POINT_COMPUTE, current_layout_, index, layout, entries)) {
+                return false;
+            }
+            // The set at this index is no longer whatever was bound there; a later set_bind_group of the same set must really bind it.
+            if (index < kTrackedSets) {
+                bound_sets_[index] = BoundSet{};
+            }
+            return true;
+        }
         /// Sets the push constants for this `VulkanRhiComputePassEncoder`.
         ///
         /// @param stages `stages` value used by the operation.
@@ -1849,6 +1925,12 @@ namespace SFT::Core::Vulkan {
                     const auto families = ownership_families(barrier.ownership);
                     barrier_images_scratch_.push_back(to_vk_image_barrier(barrier, record->image.vk_handle(), record->format, families.src, families.dst));
                 }
+            }
+            if (record_.queue.queue != rhi::QueueClass::Graphics) {
+                const VkPipelineStageFlags2 allowed = record_.queue.queue == rhi::QueueClass::Compute ? kComputeQueueStages : kTransferQueueStages;
+                for (VkMemoryBarrier2 &barrier : barrier_memory_scratch_) narrow_barrier_to_queue(barrier, allowed);
+                for (VkBufferMemoryBarrier2 &barrier : barrier_buffers_scratch_) narrow_barrier_to_queue(barrier, allowed);
+                for (VkImageMemoryBarrier2 &barrier : barrier_images_scratch_) narrow_barrier_to_queue(barrier, allowed);
             }
             command_buffer_.pipeline_barrier2(barrier_memory_scratch_, barrier_buffers_scratch_, barrier_images_scratch_);
         }

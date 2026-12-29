@@ -42,6 +42,37 @@ namespace SFT::D3D12 {
             }
         }
 
+        // What a barrier recorded on a compute command list may name. A barrier built from the last use of a resource that a graphics pass touched
+        // (a pixel-shader read, a render-target write) names syncs and accesses the compute queue cannot execute, and the runtime rejects them; what
+        // they ordered against ran on the direct queue, and the fence between the two submissions orders that, so only what this queue can do is
+        // kept. A side that ends up with nothing becomes NONE / NO_ACCESS.
+        const D3D12_BARRIER_SYNC kComputeQueueSync =
+            D3D12_BARRIER_SYNC_ALL | D3D12_BARRIER_SYNC_COMPUTE_SHADING | D3D12_BARRIER_SYNC_NON_PIXEL_SHADING | D3D12_BARRIER_SYNC_COPY |
+            D3D12_BARRIER_SYNC_RESOLVE | D3D12_BARRIER_SYNC_EXECUTE_INDIRECT | D3D12_BARRIER_SYNC_CLEAR_UNORDERED_ACCESS_VIEW |
+            D3D12_BARRIER_SYNC_RAYTRACING | D3D12_BARRIER_SYNC_BUILD_RAYTRACING_ACCELERATION_STRUCTURE |
+            D3D12_BARRIER_SYNC_COPY_RAYTRACING_ACCELERATION_STRUCTURE | D3D12_BARRIER_SYNC_EMIT_RAYTRACING_ACCELERATION_STRUCTURE_POSTBUILD_INFO;
+        const D3D12_BARRIER_ACCESS kComputeQueueAccess =
+            D3D12_BARRIER_ACCESS_CONSTANT_BUFFER | D3D12_BARRIER_ACCESS_UNORDERED_ACCESS | D3D12_BARRIER_ACCESS_SHADER_RESOURCE |
+            D3D12_BARRIER_ACCESS_INDIRECT_ARGUMENT | D3D12_BARRIER_ACCESS_COPY_DEST | D3D12_BARRIER_ACCESS_COPY_SOURCE |
+            D3D12_BARRIER_ACCESS_RESOLVE_DEST | D3D12_BARRIER_ACCESS_RESOLVE_SOURCE |
+            D3D12_BARRIER_ACCESS_RAYTRACING_ACCELERATION_STRUCTURE_READ | D3D12_BARRIER_ACCESS_RAYTRACING_ACCELERATION_STRUCTURE_WRITE;
+
+        void narrow_to_compute_queue(D3D12_BARRIER_SYNC &sync, D3D12_BARRIER_ACCESS &access) noexcept {
+            if ((sync & D3D12_BARRIER_SYNC_ALL_SHADING) != 0) {
+                sync |= D3D12_BARRIER_SYNC_COMPUTE_SHADING;
+            }
+            sync &= kComputeQueueSync;
+            if (access != D3D12_BARRIER_ACCESS_COMMON && access != D3D12_BARRIER_ACCESS_NO_ACCESS) {
+                access &= kComputeQueueAccess;
+                if (access == D3D12_BARRIER_ACCESS_COMMON) {
+                    access = D3D12_BARRIER_ACCESS_NO_ACCESS;
+                }
+            }
+            if (sync == D3D12_BARRIER_SYNC_NONE) {
+                access = D3D12_BARRIER_ACCESS_NO_ACCESS;
+            }
+        }
+
         /// Converts the value to subresource range representation.
         ///
         /// @param texture Texture used or affected by the operation.
@@ -503,6 +534,10 @@ namespace SFT::D3D12 {
                 D3D12_BARRIER_ACCESS access_before = to_d3d12_access(source.src_access);
                 D3D12_BARRIER_SYNC sync_after = to_d3d12_sync(source.dst_stage);
                 D3D12_BARRIER_ACCESS access_after = to_d3d12_access(source.dst_access);
+                if (record_.list_type == D3D12_COMMAND_LIST_TYPE_COMPUTE) {
+                    narrow_to_compute_queue(sync_before, access_before);
+                    narrow_to_compute_queue(sync_after, access_after);
+                }
                 normalize_sync_access(sync_before, access_before);
                 normalize_sync_access(sync_after, access_after);
                 globals.push_back(D3D12_GLOBAL_BARRIER{sync_before, sync_after, access_before, access_after});
@@ -518,6 +553,10 @@ namespace SFT::D3D12 {
                 D3D12_BARRIER_ACCESS access_before = to_d3d12_access(source.src_access);
                 D3D12_BARRIER_SYNC sync_after = to_d3d12_sync(source.dst_stage);
                 D3D12_BARRIER_ACCESS access_after = to_d3d12_access(source.dst_access);
+                if (record_.list_type == D3D12_COMMAND_LIST_TYPE_COMPUTE) {
+                    narrow_to_compute_queue(sync_before, access_before);
+                    narrow_to_compute_queue(sync_after, access_after);
+                }
                 normalize_sync_access(sync_before, access_before);
                 normalize_sync_access(sync_after, access_after);
 
@@ -544,6 +583,10 @@ namespace SFT::D3D12 {
                 D3D12_BARRIER_ACCESS access_before = to_d3d12_access(source.src_access);
                 D3D12_BARRIER_SYNC sync_after = to_d3d12_sync(source.dst_stage);
                 D3D12_BARRIER_ACCESS access_after = to_d3d12_access(source.dst_access);
+                if (record_.list_type == D3D12_COMMAND_LIST_TYPE_COMPUTE) {
+                    narrow_to_compute_queue(sync_before, access_before);
+                    narrow_to_compute_queue(sync_after, access_after);
+                }
                 normalize_sync_access(sync_before, access_before);
                 normalize_sync_access(sync_after, access_after);
 

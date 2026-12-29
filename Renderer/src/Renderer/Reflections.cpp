@@ -168,7 +168,8 @@ namespace SFT::Renderer {
             const HistoryTextureCache::Desc atlas_desc{
                 .format = RHI::Format::RGBA16Float,
                 .extent = RHI::Extent3D{.width = kEnvironmentAtlasWidth, .height = kEnvironmentAtlasHeight, .depth_or_layers = 1},
-                .label = "reflection environment atlas"};
+                .label = "reflection environment atlas",
+                .concurrent = device.is_enabled(RHI::Feature::AsyncCompute)};
             const u64 key = history_texture_key(description.history_key, kEffectEnvironment);
             // Before acquiring for write: has the atlas ever been filled (and at this size)?
             auto lease = histories.acquire(device, key, atlas_desc, frame);
@@ -178,6 +179,7 @@ namespace SFT::Renderer {
             const PrefilterConstants constants{.level_mask = reflection_environment_level_mask(frame, has_contents),
                                                .sample_count = kPrefilterSamples};
             graph.add_compute_pass("reflection environment prefilter"_ustr)
+                .set_async_compute()
                 .add_sampled_texture(description.sky_view_lut)
                 .add_storage_texture(RenderGraphStorageTextureAccessDesc{.texture = result.environment, .read = true, .write = true})
                 .add_buffer(RenderGraphBufferAccessDesc{.buffer = description.atmosphere_constants,

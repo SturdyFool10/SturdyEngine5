@@ -24,6 +24,7 @@
 #include <Engine/EcsAudio.hpp>
 #include <Engine/FixedTime.hpp>
 #include <Engine/DebugDraw.hpp>
+#include <Engine/Text3d.hpp>
 #include <Engine/DeviceSwitch.hpp>
 #include <Engine/Transform.hpp>
 #include <Engine/ModelImport.hpp>
@@ -394,6 +395,9 @@ namespace SFT::Engine {
         /// Draws lines, boxes, spheres, arrows... over the frame (see `Engine/DebugDraw.hpp`).
         [[nodiscard]] DebugDraw &debug_draw() noexcept;
         [[nodiscard]] const DebugDraw &debug_draw() const noexcept;
+        /// Text in the 3D scene, drawn from the signed-distance-field glyph atlas with a per-glyph SDF/MSDF choice (see `Engine/Text3d.hpp`).
+        [[nodiscard]] Text3d &text_3d() noexcept;
+        [[nodiscard]] const Text3d &text_3d() const noexcept;
         /// Performs the queue window event operation for `Engine` using the supplied arguments.
         ///
         /// @param window Window used or affected by the operation.
@@ -742,6 +746,9 @@ namespace SFT::Engine {
         /// Declared after `renderer_` (which owns the device) so its pipelines are destroyed first.
         SFT::Renderer::DebugDrawRenderer debug_draw_renderer_;
         DebugDraw debug_draw_;
+        /// Declared after `renderer_` like `debug_draw_renderer_`, for the same reason.
+        SFT::Renderer::Text3dRenderer text_3d_renderer_;
+        Text3d text_3d_;
         RHI::GpuInventory gpu_inventory_{};
         /// The listing `prefetch_gpu_inventory` started, until `initialize` takes it.
         std::future<RHI::GpuInventory> gpu_inventory_prefetch_;

@@ -25,6 +25,7 @@
 
 pub mod camera;
 pub mod color;
+pub mod compute;
 mod config;
 mod engine;
 mod input;

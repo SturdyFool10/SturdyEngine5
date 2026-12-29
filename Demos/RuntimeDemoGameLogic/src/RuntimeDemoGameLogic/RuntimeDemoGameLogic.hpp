@@ -247,7 +247,6 @@ namespace SFT::Runtime {
         UI::ToggleState contact_shadows_toggle_state_{};
         UI::DropdownState shadow_debug_view_dropdown_state_{};
 
-        Text::Font tweak_panel_font_{};
         bool tweak_panel_font_registered_ = false;
         /// The engine tick the debug shapes were last drawn for (they live until the next update, so once per tick is right).
         u64 last_debug_draw_tick_ = ~u64{0};

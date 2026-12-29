@@ -50,7 +50,7 @@ pub mod ffi {
 
     // ---- The full compiler surface: any target, macros, search paths, reflection, variants ------
 
-    /// `format`: 0 SPIR-V, 1 DXIL, 2 HLSL, 3 GLSL, 4 Metal, 5 WGSL.
+    /// `format`: 0 SPIR-V, 1 DXIL, 2 HLSL, 3 GLSL, 4 Metal, 5 WGSL, 6 DXBC, 7 C++ source, 8 host-callable CPU code.
     #[derive(Debug, Clone)]
     struct TargetDesc {
         format: u8,
@@ -200,6 +200,26 @@ pub mod ffi {
         /// `SFT::Core::Slang::ShaderVariantCache`: compiles a source once per macro set, cached in
         /// memory and optionally on disk.
         type VariantCacheBox;
+
+        /// `SFT::Core::Slang::HostCallableModule`: live CPU machine code produced by a `HostCallable`
+        /// target. The code stays valid as long as this object lives.
+        type HostModuleBox;
+
+        /// Compiles `source` for a host-callable CPU target (`options` must list one) and returns the
+        /// module of `entry_point`. Errors carry the compiler's message.
+        fn host_module_compile(
+            from_file: bool,
+            module_name: &str,
+            path: &str,
+            source: &str,
+            options: &CompileOptionsDesc,
+            entry_point: &str,
+        ) -> Result<UniquePtr<HostModuleBox>>;
+        /// Address of an exported function, `0` if absent.
+        fn host_module_function(module: &HostModuleBox, name: &str) -> u64;
+        /// `0` none, `1` slang-llvm, `2` a system C++ compiler.
+        fn cpu_jit_backend() -> u8;
+        fn set_cpu_jit_library_path(path: &str);
 
         /// Compiles a shader. `from_file` reads `path`; otherwise `source` is the module text
         /// (`path` only labels diagnostics/imports). Returns every requested entry point for every

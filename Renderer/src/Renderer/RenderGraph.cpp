@@ -2,6 +2,7 @@
 #include <Foundation/Iter.hpp>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <functional>
 #include <limits>
@@ -374,6 +375,11 @@ RenderGraphComputePassBuilder &RenderGraphComputePassBuilder::set_raw_encoder(bo
             return *this;
         }
 
+RenderGraphComputePassBuilder &RenderGraphComputePassBuilder::set_async_compute(bool async) noexcept {
+            async_compute_ = async;
+            return *this;
+        }
+
 RenderGraphComputeContext::RenderGraphComputeContext(RenderGraph &graph, RHI::CommandEncoder &command_encoder) noexcept
         : graph_(&graph), command_encoder_(&command_encoder), compute_pass_(nullptr) {}
 
@@ -571,6 +577,11 @@ void RenderGraph::mark_output(RenderGraphTextureHandle texture) {
                 access.extent.depth_or_layers = 1;
             }
             return access;
+        }
+
+[[nodiscard]] RHI::Format RenderGraph::texture_format(RenderGraphTextureHandle handle) const noexcept {
+            const TextureRecord *record = texture_record(handle);
+            return record != nullptr ? record->format : RHI::Format::Undefined;
         }
 
 [[nodiscard]] RHI::Extent3D RenderGraph::texture_extent(RenderGraphTextureHandle handle) const noexcept {
@@ -835,9 +846,39 @@ void RenderGraph::mark_output(RenderGraphTextureHandle texture) {
                 }
             }
 
-            vector<u32> ready;
-            const auto push_ready = [&ready](u32 index) {
-                ready.push_back(index);
+            // With async compute allowed, the passes that feed a compute pass asking for it (and those passes) are ordered ahead of the rest, so the
+            // graphics passes that do not depend on the async work come after the point where it can start and can run beside it. Without a candidate
+            // every pass has the same priority and the order is the declared one.
+            vector<u8> late(pass_count, 0);
+            if (async_compute_enabled_) {
+                vector<u32> feed;
+                vector<u8> in_feed(pass_count, 0);
+                for (usize i = 0; i < pass_count; ++i) {
+                    if (live[i] && can_run_async(ordered_passes_[i], usage[i])) {
+                        in_feed[i] = 1;
+                        feed.push_back(static_cast<u32>(i));
+                    }
+                }
+                if (!feed.empty()) {
+                    while (!feed.empty()) {
+                        const u32 i = feed.back();
+                        feed.pop_back();
+                        for (u32 dependency : depends_on[i]) {
+                            if (live[dependency] && !in_feed[dependency]) {
+                                in_feed[dependency] = 1;
+                                feed.push_back(dependency);
+                            }
+                        }
+                    }
+                    for (usize i = 0; i < pass_count; ++i) {
+                        late[i] = in_feed[i] ? 0 : 1;
+                    }
+                }
+            }
+            // Heap key: priority in the high half, declared index in the low half.
+            vector<u64> ready;
+            const auto push_ready = [&ready, &late](u32 index) {
+                ready.push_back((static_cast<u64>(late[index]) << 32) | index);
                 std::push_heap(ready.begin(), ready.end(), std::greater<>());
             };
             for (usize i = 0; i < pass_count; ++i) {
@@ -853,7 +894,7 @@ void RenderGraph::mark_output(RenderGraphTextureHandle texture) {
             order_original_index.reserve(pass_count);
             while (!ready.empty()) {
                 std::pop_heap(ready.begin(), ready.end(), std::greater<>());
-                const u32 i = ready.back();
+                const u32 i = static_cast<u32>(ready.back() & 0xffffffffu);
                 ready.pop_back();
                 scheduled[i] = true;
                 order.push_back(ordered_passes_[i]);
@@ -1073,9 +1114,12 @@ vector<RenderGraph::PassExecutionInfo> RenderGraph::execution_plan() const {
 ///
 /// @return Returns the value produced by the operation.
 /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
-[[nodiscard]] vector<u32> RenderGraph::compute_levels_from_usage(const vector<PassUsage> &usage_by_position) const {
+[[nodiscard]] vector<u32> RenderGraph::compute_levels_from_usage(const vector<PassUsage> &usage_by_position, vector<vector<u32>> *deps) const {
             ZoneScopedN("RenderGraph::compute_levels_from_usage");
             const usize count = usage_by_position.size();
+            if (deps != nullptr) {
+                deps->assign(count, {});
+            }
             const usize logical_key_offset = physical_slots_.size();
             // Per texture (physical slot, or logical texture when it has none): the last pass that wrote it, and the passes that have
             // only read it since. A reader waits for the writer; a writer waits for the writer and every reader since (RAW, WAW, WAR).
@@ -1106,6 +1150,12 @@ vector<RenderGraph::PassExecutionInfo> RenderGraph::execution_plan() const {
                 const auto after = [&](i64 toucher) {
                     if (toucher >= 0) {
                         pass_level = std::max(pass_level, level[static_cast<usize>(toucher)] + 1);
+                        if (deps != nullptr) {
+                            vector<u32> &mine = (*deps)[i];
+                            if (std::find(mine.begin(), mine.end(), static_cast<u32>(toucher)) == mine.end()) {
+                                mine.push_back(static_cast<u32>(toucher));
+                            }
+                        }
                     }
                 };
                 for (RenderGraphTextureHandle handle : usage.reads) {
@@ -1171,6 +1221,82 @@ vector<RenderGraph::PassExecutionInfo> RenderGraph::execution_plan() const {
             return level;
         }
 
+[[nodiscard]] bool RenderGraph::can_run_async(const OrderedPass &ordered, const PassUsage &usage) const {
+            if (ordered.kind != PassKind::Compute) {
+                return false;
+            }
+            const RenderGraphComputePassBuilder &pass = compute_passes_[ordered.index];
+            if (!pass.async_compute_ || pass.raw_encoder_) {
+                return false;
+            }
+            const auto shareable = [this](RenderGraphTextureHandle handle) {
+                const TextureRecord *record = texture_record(handle);
+                if (record == nullptr || !(record->is_transient || record->imported.concurrent_queues)) {
+                    return false;
+                }
+                if (async_needs_universal_layouts_) {
+                    constexpr RHI::TextureUsage attachment = RHI::TextureUsage::ColorAttachment | RHI::TextureUsage::DepthStencilAttachment;
+                    if ((record->usage & attachment) != RHI::TextureUsage::None) {
+                        return false;
+                    }
+                }
+                return true;
+            };
+            return std::all_of(usage.reads.begin(), usage.reads.end(), shareable) &&
+                   std::all_of(usage.writes.begin(), usage.writes.end(), shareable);
+        }
+
+[[nodiscard]] vector<u8> RenderGraph::plan_async_queues(const vector<OrderedPass> &order, const vector<PassUsage> &usage) const {
+            const usize count = order.size();
+            vector<u8> queue(count, 0);
+            vector<usize> candidates;
+            for (usize i = 0; i < count; ++i) {
+                if (can_run_async(order[i], usage[i])) {
+                    queue[i] = 1;
+                    candidates.push_back(i);
+                }
+            }
+            if (candidates.empty()) {
+                return queue;
+            }
+            // A pass only gains from the compute queue when something on the graphics queue can run beside it: some pass that neither feeds it nor
+            // needs its results. Closure of "runs after" per pass, as bit sets.
+            vector<vector<u32>> deps;
+            (void)compute_levels_from_usage(usage, &deps);
+            const usize words = (count + 63) / 64;
+            vector<vector<u64>> ancestors(count, vector<u64>(words, 0));
+            for (usize i = 0; i < count; ++i) {
+                for (const u32 dependency : deps[i]) {
+                    ancestors[i][dependency / 64] |= u64{1} << (dependency % 64);
+                    for (usize w = 0; w < words; ++w) {
+                        ancestors[i][w] |= ancestors[dependency][w];
+                    }
+                }
+            }
+            const auto related = [&](usize a, usize b) {
+                return ((ancestors[a][b / 64] >> (b % 64)) & 1u) != 0 || ((ancestors[b][a / 64] >> (a % 64)) & 1u) != 0;
+            };
+            bool any = false;
+            for (const usize a : candidates) {
+                bool overlaps = false;
+                for (usize g = 0; g < count && !overlaps; ++g) {
+                    overlaps = g != a && queue[g] == 0 && order[g].kind != PassKind::Copy && !related(a, g);
+                }
+                if (!overlaps) {
+                    queue[a] = 2; // marked for demotion below, so every candidate is judged against the same set of graphics passes
+                } else {
+                    any = true;
+                }
+            }
+            for (u8 &q : queue) {
+                q = q == 1 ? u8{1} : u8{0};
+            }
+            if (!any) {
+                std::fill(queue.begin(), queue.end(), u8{0});
+            }
+            return queue;
+        }
+
 /// Executes parallel.
 ///
 /// @param device Device used or affected by the operation.
@@ -1190,8 +1316,16 @@ vector<RenderGraph::PassExecutionInfo> RenderGraph::execution_plan() const {
                                                                    vector<RHI::CommandBufferHandle> &out_command_buffers,
                                                                    RHI::QuerySetHandle timestamp_query_set,
                                                                    vector<GpuPassTiming> *out_pass_timings,
-                                                                   vector<CpuPassTiming> *out_cpu_pass_timings) {
+                                                                   vector<CpuPassTiming> *out_cpu_pass_timings,
+                                                                   RenderGraphMultiQueue *multi_queue) {
             ZoneScopedN("RenderGraph::execute_parallel");
+            if (multi_queue != nullptr) {
+                multi_queue->submissions.clear();
+                multi_queue->async_compute_passes = 0;
+                multi_queue->advanced_sync = false;
+            }
+            // Command buffers already in the list when the call began (uploads other features recorded): they go in the frame's first submission.
+            const usize prior_command_buffers = out_command_buffers.size();
 
 
             auto fail = [&](Core::RendererResult result) {
@@ -1212,6 +1346,36 @@ vector<RenderGraph::PassExecutionInfo> RenderGraph::execution_plan() const {
                                                          compiled.error().message.cpp_string()));
             }
             const vector<OrderedPass> &execution_order = compiled->order;
+
+            // Which passes go to the async compute queue. Not with GPU timestamps (one query pool, reset on the graphics queue), with one worker
+            // (the split records per queue on the scheduler), or without somewhere to put the timeline semaphores.
+            vector<u8> pass_queue;
+            bool multi_active = false;
+            if (multi_queue != nullptr && multi_queue->sync != nullptr && multi_queue->sync->graphics && multi_queue->sync->compute &&
+                async_compute_enabled_ && execution_order.size() >= 2 && Async::Scheduler::worker_count() > 1 &&
+                !(static_cast<bool>(timestamp_query_set) && out_pass_timings != nullptr)) {
+                vector<PassUsage> usage(execution_order.size());
+                for (usize i = 0; i < execution_order.size(); ++i) {
+                    usage[i] = usage_of_ordered(execution_order[i]);
+                }
+                pass_queue = plan_async_queues(execution_order, usage);
+                multi_active = std::any_of(pass_queue.begin(), pass_queue.end(), [](u8 q) { return q != 0; });
+                if (multi_active) {
+                    for (usize i = 0; i < execution_order.size(); ++i) {
+                        if (pass_queue[i] == 0) {
+                            continue;
+                        }
+                        for (const vector<RenderGraphTextureHandle> *handles : {&usage[i].reads, &usage[i].writes}) {
+                            for (RenderGraphTextureHandle handle : *handles) {
+                                if (TextureRecord *record = texture_record(handle); record != nullptr && record->is_transient) {
+                                    record->shared_across_queues = true;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             Core::RendererResult created = [&] {
                 ZoneScopedN("RenderGraph::create_transient_resources");
                 return create_transient_resources(device, execution_order);
@@ -1235,7 +1399,7 @@ vector<RenderGraph::PassExecutionInfo> RenderGraph::execution_plan() const {
             }
 
 
-            if (execution_order.size() < 2 || Async::Scheduler::worker_count() <= 1) {
+            if (!multi_active && (execution_order.size() < 2 || Async::Scheduler::worker_count() <= 1)) {
                 {
                     ZoneScopedN("RenderGraph::execute_serial_passes");
                     for (usize i = 0; i < execution_order.size(); ++i) {
@@ -1271,7 +1435,19 @@ vector<RenderGraph::PassExecutionInfo> RenderGraph::execution_plan() const {
             }
 
 
-            const vector<u32> levels = compute_execution_levels(execution_order);
+            // Levels, and for a split frame the hazards between passes (with the physical slots now assigned): a pass on one queue waits for the
+            // passes it depends on that ran on the other.
+            vector<vector<u32>> pass_dependencies;
+            vector<u32> levels;
+            if (multi_active) {
+                vector<PassUsage> usage(execution_order.size());
+                for (usize i = 0; i < execution_order.size(); ++i) {
+                    usage[i] = usage_of_ordered(execution_order[i]);
+                }
+                levels = compute_levels_from_usage(usage, &pass_dependencies);
+            } else {
+                levels = compute_execution_levels(execution_order);
+            }
             u32 max_level = 0;
             for (u32 l : levels) {
                 max_level = std::max(max_level, l);
@@ -1281,13 +1457,12 @@ vector<RenderGraph::PassExecutionInfo> RenderGraph::execution_plan() const {
                 positions_by_level[levels[i]].push_back(i);
             }
 
-            for (const vector<usize> &positions : positions_by_level) {
-                if (positions.empty()) {
-                    continue;
-                }
+            // Records the passes at `positions` (one level, one queue) into command buffers appended to `out_command_buffers`: one encoder when
+            // there is a single pass, otherwise groups of passes recorded in parallel on the scheduler.
+            const auto record_level = [&](const vector<usize> &positions, RHI::QueueLane lane) -> Core::RendererResult {
                 if (positions.size() == 1) {
                     const usize i = positions.front();
-                    auto encoder = device.create_command_encoder(RHI::CommandEncoderDesc{.queue = queue, .label = "render graph pass"});
+                    auto encoder = device.create_command_encoder(RHI::CommandEncoderDesc{.queue = lane, .label = "render graph pass"});
                     if (!encoder) {
                         return fail(Core::graphics_backend_error(Core::GraphicsBackendErrorCode::OperationFailed,
                                                                  "execute_parallel: failed to create command encoder."));
@@ -1305,7 +1480,7 @@ vector<RenderGraph::PassExecutionInfo> RenderGraph::execution_plan() const {
                                                                  "execute_parallel: failed to finish command encoder."));
                     }
                     out_command_buffers.push_back(*finished);
-                    continue;
+                    return {};
                 }
 
                 // Textures that several passes of this level only read: put them in the union of those passes' read states now, in a command
@@ -1354,7 +1529,7 @@ vector<RenderGraph::PassExecutionInfo> RenderGraph::execution_plan() const {
                     }
                     const bool any_shared = std::any_of(shared.begin(), shared.end(), [](const SharedRead &s) { return s.passes > 1; });
                     if (any_shared) {
-                        auto prologue = device.create_command_encoder(RHI::CommandEncoderDesc{.queue = queue, .label = "render graph shared reads"});
+                        auto prologue = device.create_command_encoder(RHI::CommandEncoderDesc{.queue = lane, .label = "render graph shared reads"});
                         if (!prologue) {
                             return fail(Core::graphics_backend_error(Core::GraphicsBackendErrorCode::OperationFailed,
                                                                      "execute_parallel: failed to create the shared-read command encoder."));
@@ -1413,7 +1588,7 @@ vector<RenderGraph::PassExecutionInfo> RenderGraph::execution_plan() const {
                     ZoneScopedN("RenderGraph::create_level_encoders");
                     for (LevelPassGroup &group : groups) {
                         auto encoder = device.create_command_encoder(
-                            RHI::CommandEncoderDesc{.queue = queue, .label = "render graph pass (parallel)"});
+                            RHI::CommandEncoderDesc{.queue = lane, .label = "render graph pass (parallel)"});
                         if (!encoder) {
                             return fail(Core::graphics_backend_error(Core::GraphicsBackendErrorCode::OperationFailed,
                                                                      "execute_parallel: failed to create command encoder."));
@@ -1473,6 +1648,46 @@ vector<RenderGraph::PassExecutionInfo> RenderGraph::execution_plan() const {
                 if (has_error) {
                     return fail(first_error);
                 }
+                return {};
+            };
+
+            // Command buffers of a split frame with the queue and level each belongs to. Level `max_level + 1` is the final transitions.
+            struct RecordedBuffer {
+                RHI::CommandBufferHandle command_buffer{};
+                u8 queue = 0;
+                u32 level = 0;
+            };
+            vector<RecordedBuffer> recorded;
+            const usize frame_prefix = out_command_buffers.size(); // prior buffers + the primary encoder's: the frame's first submission
+            constexpr RHI::QueueLane compute_lane{RHI::QueueClass::Compute, 0};
+
+            for (u32 level = 0; level < positions_by_level.size(); ++level) {
+                const vector<usize> &positions = positions_by_level[level];
+                if (positions.empty()) {
+                    continue;
+                }
+                if (!multi_active) {
+                    if (Core::RendererResult result = record_level(positions, queue); !result.has_value()) {
+                        return result;
+                    }
+                    continue;
+                }
+                vector<usize> per_queue[2];
+                for (const usize position : positions) {
+                    per_queue[pass_queue[position] != 0 ? 1 : 0].push_back(position);
+                }
+                for (u8 q = 0; q < 2; ++q) {
+                    if (per_queue[q].empty()) {
+                        continue;
+                    }
+                    const usize before = out_command_buffers.size();
+                    if (Core::RendererResult result = record_level(per_queue[q], q == 0 ? queue : compute_lane); !result.has_value()) {
+                        return result;
+                    }
+                    for (usize b = before; b < out_command_buffers.size(); ++b) {
+                        recorded.push_back(RecordedBuffer{out_command_buffers[b], q, level});
+                    }
+                }
             }
 
             {
@@ -1492,6 +1707,117 @@ vector<RenderGraph::PassExecutionInfo> RenderGraph::execution_plan() const {
                                                              "execute_parallel: failed to finish the final-transitions command encoder."));
                 }
                 out_command_buffers.push_back(*finished_epilogue);
+                if (multi_active) {
+                    recorded.push_back(RecordedBuffer{*finished_epilogue, 0, max_level + 1});
+                }
+            }
+
+            if (multi_active && std::any_of(recorded.begin(), recorded.end(), [](const RecordedBuffer &r) { return r.queue != 0; })) {
+                ZoneScopedN("RenderGraph::plan_queue_submissions");
+                // Level numbers shifted by one: 0 is the frame's first graphics submission (uploads recorded before the graph), `max_level + 2` the final
+                // transitions. A queue's command buffers are cut into chunks (one submission each) only where another queue has to wait for them or
+                // they have to wait for it, so a queue's work stays in as few submissions as the dependencies allow.
+                const u32 level_count = max_level + 3;
+                const u32 final_level = max_level + 2;
+                vector<bool> cut_before[2] = {vector<bool>(level_count, false), vector<bool>(level_count, false)};
+                vector<bool> cut_after[2] = {vector<bool>(level_count, false), vector<bool>(level_count, false)};
+                vector<bool> present[2] = {vector<bool>(level_count, false), vector<bool>(level_count, false)};
+                struct Edge {
+                    u8 src_queue, dst_queue;
+                    u32 src_level, dst_level;
+                };
+                vector<Edge> edges;
+                const auto add_edge = [&](u8 src_queue, u32 src_level, u8 dst_queue, u32 dst_level) {
+                    cut_after[src_queue][src_level] = true;
+                    cut_before[dst_queue][dst_level] = true;
+                    edges.push_back(Edge{src_queue, dst_queue, src_level, dst_level});
+                };
+                present[0][0] = true;
+                present[0][final_level] = true;
+                for (const RecordedBuffer &buffer : recorded) {
+                    present[buffer.queue][buffer.level + 1] = true;
+                }
+                for (usize position = 0; position < execution_order.size(); ++position) {
+                    for (const u32 dependency : pass_dependencies[position]) {
+                        if (pass_queue[dependency] != pass_queue[position]) {
+                            add_edge(pass_queue[dependency] != 0 ? 1 : 0, levels[dependency] + 1, pass_queue[position] != 0 ? 1 : 0, levels[position] + 1);
+                        }
+                    }
+                }
+                u32 first_compute_level = level_count;
+                u32 last_compute_level = 0;
+                for (u32 level = 0; level < level_count; ++level) {
+                    if (present[1][level]) {
+                        first_compute_level = std::min(first_compute_level, level);
+                        last_compute_level = level;
+                    }
+                }
+                add_edge(0, 0, 1, first_compute_level);              // what the frame's uploads wrote is there before any compute pass reads it
+                add_edge(1, last_compute_level, 0, final_level);     // the frame is not finished (the fence, the next frame) before its compute work is
+
+                struct Chunk {
+                    u8 queue = 0;
+                    u32 first_level = 0;
+                    u32 last_level = 0;
+                    u64 signal_value = 0;
+                    u64 wait_value[2] = {0, 0};
+                };
+                vector<Chunk> chunks;
+                vector<u32> chunk_of[2] = {vector<u32>(level_count, ~0u), vector<u32>(level_count, ~0u)};
+                u64 next_value[2] = {multi_queue->sync->graphics_value, multi_queue->sync->compute_value};
+                for (u8 q = 0; q < 2; ++q) {
+                    i64 previous = -1;
+                    for (u32 level = 0; level < level_count; ++level) {
+                        if (!present[q][level]) {
+                            continue;
+                        }
+                        const bool starts = previous < 0 || cut_before[q][level] || cut_after[q][static_cast<usize>(previous)];
+                        if (starts) {
+                            chunks.push_back(Chunk{.queue = q, .first_level = level, .last_level = level, .signal_value = ++next_value[q]});
+                        }
+                        chunks.back().last_level = level;
+                        chunk_of[q][level] = static_cast<u32>(chunks.size() - 1);
+                        previous = level;
+                    }
+                }
+                for (const Edge &edge : edges) {
+                    Chunk &destination = chunks[chunk_of[edge.dst_queue][edge.dst_level]];
+                    const Chunk &source = chunks[chunk_of[edge.src_queue][edge.src_level]];
+                    destination.wait_value[edge.src_queue] = std::max(destination.wait_value[edge.src_queue], source.signal_value);
+                }
+
+                vector<u32> submit_order(chunks.size());
+                for (u32 c = 0; c < chunks.size(); ++c) {
+                    submit_order[c] = c;
+                }
+                std::stable_sort(submit_order.begin(), submit_order.end(), [&](u32 a, u32 b) {
+                    return chunks[a].first_level != chunks[b].first_level ? chunks[a].first_level < chunks[b].first_level : chunks[a].queue < chunks[b].queue;
+                });
+                const RHI::SemaphoreHandle semaphores[2] = {multi_queue->sync->graphics, multi_queue->sync->compute};
+                for (const u32 c : submit_order) {
+                    const Chunk &chunk = chunks[c];
+                    RenderGraphQueueSubmission submission;
+                    submission.queue = chunk.queue == 0 ? RHI::QueueClass::Graphics : RHI::QueueClass::Compute;
+                    if (chunk.queue == 0 && chunk.first_level == 0) {
+                        submission.command_buffers.assign(out_command_buffers.begin(), out_command_buffers.begin() + static_cast<std::ptrdiff_t>(frame_prefix));
+                    }
+                    for (const RecordedBuffer &buffer : recorded) {
+                        if (buffer.queue == chunk.queue && buffer.level + 1 >= chunk.first_level && buffer.level + 1 <= chunk.last_level) {
+                            submission.command_buffers.push_back(buffer.command_buffer);
+                        }
+                    }
+                    for (u8 q = 0; q < 2; ++q) {
+                        if (chunk.wait_value[q] != 0) {
+                            submission.waits.push_back(RHI::QueueSemaphoreWait{semaphores[q], chunk.wait_value[q], RHI::PipelineStage::AllCommands});
+                        }
+                    }
+                    submission.signals.push_back(RHI::QueueSemaphoreSignal{semaphores[chunk.queue], chunk.signal_value, RHI::PipelineStage::AllCommands});
+                    multi_queue->submissions.push_back(std::move(submission));
+                }
+                multi_queue->sync->graphics_value = next_value[0];
+                multi_queue->sync->compute_value = next_value[1];
+                multi_queue->advanced_sync = true;
+                multi_queue->async_compute_passes = static_cast<u32>(std::count(pass_queue.begin(), pass_queue.end(), u8{1}));
             }
             return {};
         }
@@ -2214,6 +2540,8 @@ void RenderGraph::reset() noexcept {
             struct PendingSlot {
                 RenderGraphTextureDesc desc;
                 UString label;
+                /// Created shared between the graphics and compute queue families.
+                bool shared = false;
             };
             vector<PendingSlot> pending;
 
@@ -2236,6 +2564,15 @@ void RenderGraph::reset() noexcept {
                 if (lifetimes[i].first_use < 0) {
 
 
+                    continue;
+                }
+                if (textures_[i].shared_across_queues) {
+                    // Used on both queues: its own concurrent allocation. Sharing a slot with another texture would order their uses by plan position,
+                    // which says nothing about two queues running side by side.
+                    const u32 slot_index = static_cast<u32>(physical_slots_.size());
+                    physical_slots_.emplace_back();
+                    pending.push_back(PendingSlot{.desc = textures_[i].transient, .label = textures_[i].label, .shared = true});
+                    textures_[i].physical_slot = slot_index;
                     continue;
                 }
                 bool placed = false;
@@ -2280,6 +2617,7 @@ void RenderGraph::reset() noexcept {
             }
             const u32 first_new_slot = static_cast<u32>(physical_slots_.size() - pending.size());
 
+            static constexpr std::array<RHI::QueueClass, 2> kGraphicsAndCompute{RHI::QueueClass::Graphics, RHI::QueueClass::Compute};
             const auto texture_desc_of = [](const PendingSlot &pending_slot) {
                 return RHI::TextureDesc{
                     .dimension = pending_slot.desc.dimension,
@@ -2288,6 +2626,7 @@ void RenderGraph::reset() noexcept {
                     .mip_levels = pending_slot.desc.mip_levels,
                     .samples = pending_slot.desc.samples,
                     .usage = pending_slot.desc.usage,
+                    .concurrent_queue_classes = pending_slot.shared ? std::span<const RHI::QueueClass>{kGraphicsAndCompute} : std::span<const RHI::QueueClass>{},
                     .label = pending_slot.label.empty() ? "render graph transient texture" : pending_slot.label.c_str(),
                 };
             };

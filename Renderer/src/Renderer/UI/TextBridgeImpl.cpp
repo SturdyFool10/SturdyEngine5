@@ -20,7 +20,7 @@ namespace SFT::UI {
     /// @return Returns the value produced by the operation.
     /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
     void TextBridge::register_font(FontId font_id, const Text::Font &font, const Text::Font *emoji_fallback,
-                                   span<const Text::Font *const> fallbacks) {
+                                   span<const Text::Font *const> fallbacks, bool emoji_is_color) {
         // 64-bit cache font id: the UI font id, the slot within its stack (0 primary, 1 emoji, 2+ fallbacks) at bit 32,
         // and the registration generation at bit 48.
         const auto cache_id = [font_id](u16 generation, u64 slot) {
@@ -42,7 +42,7 @@ namespace SFT::UI {
                 .primary_font_id = cache_id(entry.generation, 0),
                 .emoji_font_id = cache_id(entry.generation, 1),
                 .fallbacks = entry.owned_fallbacks,
-                .emoji_is_color = true,
+                .emoji_is_color = emoji_is_color,
             };
         };
 
@@ -53,7 +53,7 @@ namespace SFT::UI {
             // Re-registering the same fonts (the per-frame replay) keeps every cache warm; a different font behind the
             // id (a live font change) starts a new generation and drops the shapes measured with the old one.
             bool same = entry.stack.primary == &font && entry.stack.emoji == emoji_fallback &&
-                        entry.owned_fallbacks.size() == fallbacks.size();
+                        entry.stack.emoji_is_color == emoji_is_color && entry.owned_fallbacks.size() == fallbacks.size();
             for (usize i = 0; same && i < fallbacks.size(); ++i) {
                 same = entry.owned_fallbacks[i].font == fallbacks[i];
             }
@@ -71,6 +71,36 @@ namespace SFT::UI {
         // `fonts_` may reallocate, which moves every `FontEntry::stack` that cached shapes point at.
         cache_.clear();
         fonts_.push_back(std::move(new_entry));
+    }
+
+    void TextBridge::register_font_stack(FontId font_id, std::shared_ptr<const Text::ResolvedFontStack> stack) {
+        if (stack == nullptr) {
+            return;
+        }
+        register_font(font_id, stack->primary(), stack->emoji(), stack->fallback_fonts(), stack->emoji_is_color());
+        // The stack's OpenType features (`StackRequest::features`) go with it.
+        // A stack without any leaves features already set on the id alone (the per-frame replay of the default font must not wipe them).
+        if (!stack->features().empty()) {
+            set_font_features(font_id, stack->features());
+        }
+        if (!stack->language().empty()) {
+            set_font_language(font_id, stack->language());
+        }
+        for (FontEntry &entry : fonts_) {
+            if (entry.id == font_id) {
+                entry.owner = std::move(stack);
+                break;
+            }
+        }
+    }
+
+    void TextBridge::set_font_language(FontId font_id, string_view language) {
+        for (FontEntry &entry : fonts_) {
+            if (entry.id == font_id && entry.language != language) {
+                entry.language = string{language};
+                std::erase_if(cache_, [font_id](const auto &cached) { return cached.first.font_id == font_id; });
+            }
+        }
     }
 
     void TextBridge::set_font_features(FontId font_id, string_view comma_separated_features) {
@@ -107,11 +137,8 @@ namespace SFT::UI {
     const TextBridge::FontEntry *TextBridge::ensure_default_font() {
         if (!default_font_attempted_) {
             default_font_attempted_ = true;
-            const auto bytes = Text::embedded_default_font_bytes();
-            if (auto loaded = Text::Font::load(bytes)) {
-                default_font_ = std::make_unique<Text::Font>(std::move(*loaded));
-                register_font(0, *default_font_);
-            }
+            // Bundled Maple, the system's colour emoji and fallbacks for CJK, symbols and the other scripts; see `FontManager::default_ui_stack`.
+            register_font_stack(0, Text::FontManager::global().default_ui_stack());
         }
         return find_font(0);
     }
@@ -186,9 +213,11 @@ namespace SFT::UI {
 
         const UString content{utf8_content.data(), utf8_content.size()};
         const UString features{entry->features};
-        auto shaped = entry->features.empty()
-                          ? Text::shape_line_with_fallback(entry->stack, content.as_ustr())
-                          : Text::shape_line_with_fallback(entry->stack, content.as_ustr(), features.as_ustr());
+        Text::ShapeOptions shape_options;
+        shape_options.language = UString{entry->language};
+        auto shaped = !entry->language.empty() ? Text::shape_line_with_fallback(entry->stack, content.as_ustr(), features.as_ustr(), shape_options)
+                      : entry->features.empty() ? Text::shape_line_with_fallback(entry->stack, content.as_ustr())
+                                                : Text::shape_line_with_fallback(entry->stack, content.as_ustr(), features.as_ustr());
         if (!shaped) {
             return nullptr;
         }

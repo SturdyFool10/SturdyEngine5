@@ -230,6 +230,12 @@ namespace SFT::Core::Vulkan {
         /// @return Returns the value alternative on success; the error alternative describes why the operation failed.
         /// @note Normal failures are returned through the type-specific error/status state; invalid input/state and underlying backend or resource failures are reported there when detected.
         [[nodiscard]] rhi::RhiExpected<rhi::BindGroupHandle> create_bind_group(const rhi::BindGroupDesc &desc) override;
+        [[nodiscard]] rhi::RhiResult write_texture(rhi::TextureHandle texture, std::span<const rhi::TextureWrite> regions) override;
+        /// Waits for a queued upload that still writes `image` (before the image is destroyed).
+        void settle_uploads_to_image(VkImage image) noexcept;
+        /// Pushes `entries` as set `set` of `pipeline_layout` into `command_buffer` (`vkCmdPushDescriptorSet`); `layout` must be a push-descriptor layout.
+        [[nodiscard]] rhi::RhiResult push_descriptors(VkCommandBuffer command_buffer, VkPipelineBindPoint bind_point, VkPipelineLayout pipeline_layout,
+                                                      u32 set, rhi::BindGroupLayoutHandle layout, std::span<const rhi::BindGroupEntry> entries);
         /// Destroys the bind group identified by the supplied parameters.
         ///
         /// @param handle Handle identifying the target object or resource.
@@ -642,6 +648,8 @@ namespace SFT::Core::Vulkan {
             VulkanImage image;
             rhi::Format format = rhi::Format::Undefined;
             VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT;
+            /// Created CONCURRENT across the graphics family and the upload queue's family: `write_texture` may copy on the upload queue.
+            bool shared_with_upload_queue = false;
         };
 
         /// A block of device memory placed textures share; frees it when erased.
@@ -681,6 +689,8 @@ namespace SFT::Core::Vulkan {
         struct BindGroupLayoutRecord {
             VulkanDescriptorSetLayout layout;
             vector<rhi::BindGroupLayoutEntry> entries;
+            /// Created with the push-descriptor flag: no descriptor sets are allocated from it, its groups are pushed into command buffers.
+            bool push_descriptor = false;
         };
 
 
@@ -728,6 +738,7 @@ namespace SFT::Core::Vulkan {
             VulkanBuffer staging;
             VulkanCommandBuffer command_buffer; // freed only once the GPU is done with it
             vector<VkBuffer> destinations;
+            vector<VkImage> image_destinations;
         };
         /// Uploads to device-local buffers do not make the CPU wait. Each is submitted signalling the next value of one timeline semaphore;
         /// every later queue submission (`submit`) waits for the latest value, which orders the copy before whatever uses its result on any
@@ -1053,6 +1064,12 @@ namespace SFT::Core::Vulkan {
 
         VulkanQueue *compute_queue_ = nullptr;
         VulkanQueue *transfer_queue_ = nullptr;
+        /// The queue staged buffer uploads are submitted to: the dedicated transfer (DMA) queue when the device has one, so copies overlap
+        /// graphics work, otherwise the graphics queue. Chosen once in the constructor.
+        VulkanQueue *upload_queue_ = nullptr;
+        /// Distinct queue families of the graphics, compute and transfer queues. Buffers are created CONCURRENT across them (when there is
+        /// more than one) so a copy on the transfer queue or a dispatch on the compute queue needs no ownership transfer.
+        vector<u32> buffer_sharing_families_;
 
 
         std::optional<VulkanNativeAccessExtension> native_access_extension_;

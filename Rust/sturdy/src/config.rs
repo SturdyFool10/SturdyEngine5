@@ -120,7 +120,7 @@ impl RuntimeConfig {
             physical_device_id: String::new(),
             device_request: None,
             shader_disk_cache: true,
-            prefer_async_compute: false,
+            prefer_async_compute: true,
             frames_in_flight: 0,
             native_access: false,
             required_features: Vec::new(),
@@ -270,7 +270,9 @@ impl RuntimeConfig {
         self.shader_disk_cache = on;
         self
     }
-    /// Prefer an async compute queue when the device has one.
+    /// Run compute passes that ask for it (ambient occlusion, the sky tables, reflection prefiltering) on an async compute queue when the device has
+    /// one, beside graphics work. On by default; `false` keeps the whole frame on the graphics queue. The `STURDY_ASYNC_COMPUTE=0|1` environment
+    /// variable overrides this for a run.
     #[must_use]
     pub fn prefer_async_compute(mut self, on: bool) -> Self {
         self.prefer_async_compute = on;

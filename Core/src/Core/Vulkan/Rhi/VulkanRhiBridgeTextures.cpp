@@ -114,7 +114,9 @@ namespace SFT::Core::Vulkan {
             return rhi_error_from_graphics(image.error());
         }
 
-        return textures_.insert(TextureRecord{std::move(*image), desc.format, to_vk(desc.samples)});
+        const bool shared_with_upload_queue = image_info.sharingMode == VK_SHARING_MODE_CONCURRENT && upload_queue_ != nullptr &&
+                                              Foundation::iter(concurrent_families).any([this](u32 family) { return family == upload_queue_->family_index(); });
+        return textures_.insert(TextureRecord{std::move(*image), desc.format, to_vk(desc.samples), shared_with_upload_queue});
     }
 
     rhi::RhiExpected<rhi::MemoryHeapHandle> VulkanRhiDeviceBridge::create_memory_heap(span<const rhi::TextureDesc> members, const char *label) {
@@ -203,6 +205,10 @@ namespace SFT::Core::Vulkan {
     /// @note This function does not throw exceptions.
     void VulkanRhiDeviceBridge::destroy_texture(rhi::TextureHandle handle) noexcept {
         ZoneScopedN("VulkanRhiDeviceBridge::destroy_texture");
+        // A queued write may still be copying into it.
+        if (const TextureRecord *record = textures_.find(handle)) {
+            settle_uploads_to_image(record->image.vk_handle());
+        }
         textures_.erase(handle);
     }
 
