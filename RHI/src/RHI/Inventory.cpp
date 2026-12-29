@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <future>
+#include <mutex>
 #include <optional>
 
 namespace SFT::RHI {
@@ -106,9 +107,25 @@ namespace SFT::RHI {
             vector<GpuApiSupport> supports;
         };
 
-        /// Creates `registration`'s instance, lists its adapters and snapshots them. Touches nothing shared, so backends can run at the same time.
+        /// Whether discovering `backend` goes through the system's Vulkan loader: the native backend does, and so does WebGPU (Dawn's Vulkan backend).
+        [[nodiscard]] constexpr bool uses_vulkan_loader(BackendType backend) noexcept {
+            return backend == BackendType::Vulkan || backend == BackendType::WebGpu;
+        }
+
+        /// Held while a backend that uses the Vulkan loader is discovered. The loader loads and negotiates with the same driver for each of them, and
+        /// drivers do not all survive that from two threads at once: NVIDIA's `vk_icdNegotiateLoaderICDInterfaceVersion` calls a null pointer when
+        /// a second thread enters it during its first-time setup. Process-wide, since separate listings can overlap too (`begin_early_gpu_discovery`).
+        std::mutex g_vulkan_loader_mutex;
+
+        /// Creates `registration`'s instance, lists its adapters and snapshots them. Backends can run at the same time, except that those sharing the
+        /// Vulkan loader take turns (`g_vulkan_loader_mutex`).
         [[nodiscard]] BackendDiscovery discover_backend(const BackendRegistry &registry, const BackendRegistration &registration,
                                                         const InstanceDesc &instance_desc) {
+            // Declared before the instance, so it is still held while the instance is destroyed (which unloads the driver).
+            std::unique_lock<std::mutex> loader_lock{g_vulkan_loader_mutex, std::defer_lock};
+            if (uses_vulkan_loader(registration.backend)) {
+                loader_lock.lock();
+            }
             BackendDiscovery found{};
             const Foundation::Stopwatch stopwatch;
             RhiExpected<unique_ptr<RhiInstance>> instance = registry.create_instance(registration.backend, instance_desc);
@@ -142,8 +159,8 @@ namespace SFT::RHI {
     /// @return Returns the value produced by the operation.
     /// @note This function has no separate failure status; exceptions raised by operations it invokes propagate to the caller.
     GpuInventory enumerate_gpu_inventory(const BackendRegistry &registry, const InstanceDesc &instance_desc) {
-        // Every backend but the last is discovered on its own thread (creating an instance and listing adapters takes milliseconds for each, and
-        // they do not depend on each other); the last runs here. The results are merged in registration order, so the inventory is the same as
+        // Every backend but the last is discovered on its own thread (creating an instance and listing adapters takes milliseconds for each; those
+        // that share the Vulkan loader take turns, see `discover_backend`); the last runs here. The results are merged in registration order, so the inventory is the same as
         // when they ran one after another.
         const span<const BackendRegistration> backends = registry.backends();
         vector<std::future<BackendDiscovery>> pending;
