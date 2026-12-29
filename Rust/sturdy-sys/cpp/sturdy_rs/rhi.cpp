@@ -1106,6 +1106,10 @@ namespace sturdy_rs::rhi {
         device.destroy_compute_pipeline(to_rhi_handle<R::ComputePipelineHandle>(handle));
     }
 
+    void rhi_destroy_command_buffer(RhiDevice &device, CommandBufferHandle handle) noexcept {
+        device.destroy_command_buffer(to_rhi_handle<R::CommandBufferHandle>(handle));
+    }
+
     // ─── Query sets ───────────────────────────────────────────────────────────────
 
     QuerySetHandle rhi_create_query_set(RhiDevice &device, const QuerySetDesc &desc, RhiStatus &status) {

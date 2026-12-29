@@ -1541,6 +1541,7 @@ pub mod ffi {
             status: &mut RhiStatus,
         ) -> ComputePipelineHandle;
         fn rhi_destroy_compute_pipeline(device: Pin<&mut RhiDevice>, handle: ComputePipelineHandle);
+        fn rhi_destroy_command_buffer(device: Pin<&mut RhiDevice>, handle: CommandBufferHandle);
 
         // ─── Query sets ──────────────────────────────────────────────────────────
         fn rhi_create_query_set(device: Pin<&mut RhiDevice>, desc: &QuerySetDesc, status: &mut RhiStatus) -> QuerySetHandle;

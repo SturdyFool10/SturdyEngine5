@@ -552,8 +552,11 @@ fn run_shader(rhi: &mut Rhi<'_>, s: &mut ShaderState, bindings: &[Binding], labe
         enc.copy_buffer_to_buffer(set.buffer, set.readback.expect("outputs have a readback"), &BufferCopy { src_offset: 0, dst_offset: 0, size: arg_len(&args[*i]).max(4) as u64 });
     }
     let cb = enc.finish().map_err(|e| err("finish", e))?;
-    rhi.submit(&[cb]).map_err(|e| err("submit", e))?;
+    let submitted = rhi.submit(&[cb]).map_err(|e| err("submit", e));
     rhi.wait_idle();
+    // a command buffer is not freed by running it: every run of the shader would otherwise leave one behind
+    rhi.destroy_command_buffer(cb);
+    submitted?;
     for i in outputs {
         let set = s.buffers[i].as_ref().unwrap();
         let readback = set.readback.expect("outputs have a readback");

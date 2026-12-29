@@ -221,6 +221,9 @@ namespace sturdy_rs::rhi {
     ComputePipelineHandle rhi_create_compute_pipeline(RhiDevice &device, const ComputePipelineDesc &desc, RhiStatus &status);
     void rhi_destroy_compute_pipeline(RhiDevice &device, ComputePipelineHandle handle) noexcept;
 
+    /// Frees a command buffer that has finished executing. `finish` makes one per recording and nothing frees it but this.
+    void rhi_destroy_command_buffer(RhiDevice &device, CommandBufferHandle handle) noexcept;
+
     // ─── Query sets ───────────────────────────────────────────────────────────────
     QuerySetHandle rhi_create_query_set(RhiDevice &device, const QuerySetDesc &desc, RhiStatus &status);
     void rhi_destroy_query_set(RhiDevice &device, QuerySetHandle handle) noexcept;

@@ -768,6 +768,13 @@ impl<'a> Rhi<'a> {
         sys::rhi_destroy_compute_pipeline(self.device_mut(), handle);
     }
 
+    /// Frees a command buffer from [`CommandEncoder::finish`]. Call it once the GPU has finished with the buffer (after a [`Rhi::wait_idle`] or
+    /// the fence of its submission): a command buffer is not freed by submitting it, so one that is never destroyed stays for the life of the
+    /// device, and a program that records one every frame grows without end.
+    pub fn destroy_command_buffer(&mut self, handle: CommandBufferHandle) {
+        sys::rhi_destroy_command_buffer(self.device_mut(), handle);
+    }
+
     // ─── Ray tracing ───────────────────────────────────────────────────────────
     pub fn acceleration_structure_build_sizes(
         &self,
