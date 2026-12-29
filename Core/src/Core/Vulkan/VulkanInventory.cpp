@@ -130,7 +130,10 @@ namespace SFT::Core::Vulkan {
             /// Destroys the `VulkanInventoryInstance` and releases resources owned by it.
             ///
             /// @note Destruction does not return a failure status; resource-release failures are handled by the operations performed during teardown.
-            ~VulkanInventoryInstance() override { vkDestroyInstance(instance_, nullptr); }
+            ~VulkanInventoryInstance() override {
+                loader_instance_destroyed(instance_);
+                vkDestroyInstance(instance_, nullptr);
+            }
             /// Returns the current or globally available backend type value.
             ///
             /// @return Returns the current backend type value.
@@ -174,7 +177,8 @@ namespace SFT::Core::Vulkan {
             VkInstance instance = VK_NULL_HANDLE;
             if (const VkResult result = vkCreateInstance(&create_info, nullptr, &instance); result != VK_SUCCESS)
                 return RHI::rhi_error(RHI::RhiErrorCode::OperationFailed, std::format("vkCreateInstance failed ({})", static_cast<i32>(result)));
-            volkLoadInstance(instance);
+            // a bare instance (no window extensions): it must not replace the pointers of a renderer that has them
+            loader_instance_created(instance, true);
             return unique_ptr<RHI::RhiInstance>(std::make_unique<VulkanInventoryInstance>(instance));
         }
     } // namespace
