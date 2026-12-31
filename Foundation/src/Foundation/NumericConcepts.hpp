@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Foundation/Concepts.hpp>
+#include <Foundation/Half.hpp>
 #include <Foundation/Wide.hpp>
 
 #include <concepts>
@@ -51,7 +52,7 @@ namespace SFT::Foundation {
 
                                                                                               
     template <class T>
-    concept Float = floating_point<Detail::Unqualified<T>> || Detail::WideFloat<T>;
+    concept Float = floating_point<Detail::Unqualified<T>> || same_as<Detail::Unqualified<T>, f16> || Detail::WideFloat<T>;
 
                                                             
     template <class T>

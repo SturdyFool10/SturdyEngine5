@@ -18,6 +18,512 @@ static const float SFT_INV_TWO_PI = 0.15915494309189533577;
 static const float SFT_EPSILON = 1.0e-6;
 
 // -------------------------------------------------------------------------------------------------
+// Foundation scalar types
+//
+// Same names as SFT::Foundation (Foundation/Types.hpp, Wide.hpp) so a struct shared with the CPU reads the same on both sides. The 8/16/64-bit
+// types need the matching device capabilities (Int64, Int8/16 storage); an alias costs nothing until a shader uses it, so importing this module
+// never pulls them in. WGSL has no 64-bit or 8-bit types, so shaders that target it must stay on i32/u32/f32.
+// -------------------------------------------------------------------------------------------------
+
+typealias i8 = int8_t;
+typealias i16 = int16_t;
+typealias i32 = int;
+typealias i64 = int64_t;
+
+typealias u8 = uint8_t;
+typealias u16 = uint16_t;
+typealias u32 = uint;
+typealias u64 = uint64_t;
+
+typealias f16 = half;
+typealias f32 = float;
+typealias f64 = double;
+
+/// Host `usize`/`isize` are 64-bit.
+typealias usize = uint64_t;
+typealias isize = int64_t;
+
+/// Host `b8`: one byte holding 0 or 1. Slang's `bool` is not a storage type (4 bytes in buffers), so the byte is kept as `u8`.
+typealias b8 = uint8_t;
+b8 b8_from(bool value) { return value ? (b8)1 : (b8)0; }
+bool b8_value(b8 value) { return value != (b8)0; }
+
+// Wide integers and floats: stored as little-endian 32-bit words (word 0 is the lowest), which is the byte layout of the host's
+// `u128`/`i128`/`u256`/`i256`, so a buffer can be shared as-is. `f128` and `f256` are the host's double-double / quad-double expansions
+// (`hi`+`lo`, `x[0..3]` from largest to smallest). Only storage and conversion are provided; arithmetic on them is not implemented in shaders.
+
+struct u128 {
+    uint4 w;
+};
+
+struct i128 {
+    uint4 w;
+};
+
+struct u256 {
+    uint4 lo;
+    uint4 hi;
+};
+
+struct i256 {
+    u256 bits;
+};
+
+struct f128 {
+    double hi;
+    double lo;
+};
+
+struct f256 {
+    double x[4];
+};
+
+u128 u128_from(uint64_t value) {
+    u128 r;
+    r.w = uint4((uint)(value & 0xFFFFFFFFu), (uint)(value >> 32), 0u, 0u);
+    return r;
+}
+
+/// The low 64 bits.
+uint64_t u128_low64(u128 value) { return (uint64_t)value.w.x | ((uint64_t)value.w.y << 32); }
+
+i128 i128_from(int64_t value) {
+    // Sign-extend into the upper words.
+    uint ext = value < 0 ? 0xFFFFFFFFu : 0u;
+    i128 r;
+    r.w = uint4((uint)((uint64_t)value & 0xFFFFFFFFu), (uint)((uint64_t)value >> 32), ext, ext);
+    return r;
+}
+
+int64_t i128_low64(i128 value) { return (int64_t)((uint64_t)value.w.x | ((uint64_t)value.w.y << 32)); }
+
+u256 u256_from(u128 value) {
+    u256 r;
+    r.lo = value.w;
+    r.hi = uint4(0u, 0u, 0u, 0u);
+    return r;
+}
+
+u256 u256_from(uint64_t value) { return u256_from(u128_from(value)); }
+
+f128 f128_from(double value) {
+    f128 r;
+    r.hi = value;
+    r.lo = 0.0;
+    return r;
+}
+
+/// Rounded sum of the two halves.
+double f128_to_f64(f128 value) { return value.hi + value.lo; }
+
+f256 f256_from(double value) {
+    f256 r;
+    r.x[0] = value;
+    r.x[1] = 0.0;
+    r.x[2] = 0.0;
+    r.x[3] = 0.0;
+    return r;
+}
+
+double f256_to_f64(f256 value) { return (value.x[3] + value.x[2]) + (value.x[1] + value.x[0]); }
+
+f256 f256_from(f128 value) {
+    f256 r;
+    r.x[0] = value.hi;
+    r.x[1] = value.lo;
+    r.x[2] = 0.0;
+    r.x[3] = 0.0;
+    return r;
+}
+
+/// Rounds the four-term expansion to two terms. Compute in f128 and widen the result back with `f256_from`.
+f128 f256_to_f128(f256 value) {
+    f128 r;
+    double s = value.x[0] + value.x[1];
+    double v = s - value.x[0];
+    double e = (value.x[0] - (s - v)) + (value.x[1] - v);
+    e += value.x[2] + value.x[3];
+    r.hi = s + e;
+    r.lo = e - (r.hi - s);
+    return r;
+}
+
+// -------------------------------------------------------------------------------------------------
+// Half precision through plain 32-bit words
+//
+// The host `f16` is IEEE binary16. A `half` buffer needs the 16-bit storage feature; these read and write the same 2 bytes through a `u32`
+// instead (two halves per word, the first in the low bits, as they sit in memory), so they work on every device and in every target.
+// -------------------------------------------------------------------------------------------------
+
+float2 unpack_f16x2(uint packed) { return float2(f16tof32(packed & 0xFFFFu), f16tof32(packed >> 16)); }
+
+uint pack_f16x2(float2 value) { return f32tof16(value.x) | (f32tof16(value.y) << 16); }
+
+/// One half from its 16 bits (the low 16 bits of `bits`).
+float f16_bits_to_f32(uint bits) { return f16tof32(bits & 0xFFFFu); }
+
+/// The 16 bits of the half nearest to `value`.
+uint f32_to_f16_bits(float value) { return f32tof16(value); }
+
+// -------------------------------------------------------------------------------------------------
+// 64-bit integers through 32-bit words (for devices without Int64, and for WGSL)
+// -------------------------------------------------------------------------------------------------
+
+/// {low word, high word}: the two words of a host `u64`/`i64` in memory order.
+typealias U64Words = uint2;
+
+/// The 64-bit value in these words. Needs Int64.
+uint64_t u64_from_words(uint2 words) { return (uint64_t)words.x | ((uint64_t)words.y << 32); }
+
+/// The words of a 64-bit value. Needs Int64.
+uint2 u64_words(uint64_t value) { return uint2((uint)(value & 0xFFFFFFFFu), (uint)(value >> 32)); }
+
+// -------------------------------------------------------------------------------------------------
+// Wide integer arithmetic (u128, i128, u256, i256)
+//
+// 32-bit math only, so it runs on any device and target. Results wrap modulo 2^128 / 2^256 like the host's `u128`/`i128`/`u256`/`i256`.
+// Operators (+ - * & | ^ ~ << >> == != < <= > >=) work on `u128`, `i128` and `u256`; `i256` has the same + - & | ^ ~ comparisons through its
+// `bits`. `*` and shifts exist for 128-bit; 256-bit has add/subtract/compare/bitwise. There is no divide (use f64 or f128 where a
+// quotient is wanted). Signed shifts: `>>` on `i128` is arithmetic.
+// -------------------------------------------------------------------------------------------------
+
+/// The 64-bit product of two 32-bit values as {low, high}.
+uint2 mulWide32(uint a, uint b) {
+    uint a0 = a & 0xFFFFu;
+    uint a1 = a >> 16;
+    uint b0 = b & 0xFFFFu;
+    uint b1 = b >> 16;
+    uint p00 = a0 * b0;
+    uint p01 = a0 * b1;
+    uint p10 = a1 * b0;
+    uint p11 = a1 * b1;
+    uint mid = (p00 >> 16) + (p01 & 0xFFFFu) + (p10 & 0xFFFFu);
+    uint lo = (p00 & 0xFFFFu) | (mid << 16);
+    uint hi = p11 + (p01 >> 16) + (p10 >> 16) + (mid >> 16);
+    return uint2(lo, hi);
+}
+
+uint4 addWords(uint4 a, uint4 b, uint carryIn, out uint carryOut) {
+    uint4 r;
+    uint carry = carryIn;
+    [ForceUnroll]
+    for (int i = 0; i < 4; i++) {
+        uint s = a[i] + b[i];
+        uint c1 = s < a[i] ? 1u : 0u;
+        uint s2 = s + carry;
+        uint c2 = s2 < s ? 1u : 0u;
+        r[i] = s2;
+        carry = c1 | c2;
+    }
+    carryOut = carry;
+    return r;
+}
+
+uint4 subWords(uint4 a, uint4 b, uint borrowIn, out uint borrowOut) {
+    uint4 r;
+    uint borrow = borrowIn;
+    [ForceUnroll]
+    for (int i = 0; i < 4; i++) {
+        uint d = a[i] - b[i];
+        uint b1 = a[i] < b[i] ? 1u : 0u;
+        uint d2 = d - borrow;
+        uint b2 = d < borrow ? 1u : 0u;
+        r[i] = d2;
+        borrow = b1 | b2;
+    }
+    borrowOut = borrow;
+    return r;
+}
+
+/// -1, 0 or +1: how `a` compares to `b` as unsigned 128-bit numbers.
+int compareWords(uint4 a, uint4 b) {
+    [ForceUnroll]
+    for (int i = 3; i >= 0; i--) {
+        if (a[i] != b[i])
+            return a[i] < b[i] ? -1 : 1;
+    }
+    return 0;
+}
+
+uint4 shlWords(uint4 w, uint n) {
+    if (n >= 128u)
+        return uint4(0u, 0u, 0u, 0u);
+    int s = (int)(n >> 5);
+    uint b = n & 31u;
+    uint4 r;
+    [ForceUnroll]
+    for (int i = 0; i < 4; i++) {
+        int src = i - s;
+        uint cur = src >= 0 ? w[src] : 0u;
+        uint prev = src >= 1 ? w[src - 1] : 0u;
+        r[i] = b == 0u ? cur : ((cur << b) | (prev >> (32u - b)));
+    }
+    return r;
+}
+
+/// Logical shift right; `fill` (0 or 0xFFFFFFFF) is shifted in, so `i128` can reuse it as an arithmetic shift.
+uint4 shrWords(uint4 w, uint n, uint fill) {
+    if (n >= 128u)
+        return uint4(fill, fill, fill, fill);
+    int s = (int)(n >> 5);
+    uint b = n & 31u;
+    uint4 r;
+    [ForceUnroll]
+    for (int i = 0; i < 4; i++) {
+        int src = i + s;
+        uint cur = src <= 3 ? w[src] : fill;
+        uint next = src + 1 <= 3 ? w[src + 1] : fill;
+        r[i] = b == 0u ? cur : ((cur >> b) | (next << (32u - b)));
+    }
+    return r;
+}
+
+/// The low 128 bits of `a * b`.
+uint4 mulWords(uint4 a, uint4 b) {
+    uint r[4] = { 0u, 0u, 0u, 0u };
+    [ForceUnroll]
+    for (int i = 0; i < 4; i++) {
+        uint carry = 0u;
+        [ForceUnroll]
+        for (int j = 0; i + j < 4; j++) {
+            uint2 p = mulWide32(a[i], b[j]);
+            uint s = r[i + j] + p.x;
+            uint c = s < p.x ? 1u : 0u;
+            uint s2 = s + carry;
+            c += s2 < s ? 1u : 0u;
+            r[i + j] = s2;
+            carry = p.y + c;
+        }
+    }
+    return uint4(r[0], r[1], r[2], r[3]);
+}
+
+// ---- u128 ----
+
+u128 operator+(u128 a, u128 b) { uint c; u128 r; r.w = addWords(a.w, b.w, 0u, c); return r; }
+u128 operator-(u128 a, u128 b) { uint c; u128 r; r.w = subWords(a.w, b.w, 0u, c); return r; }
+u128 operator*(u128 a, u128 b) { u128 r; r.w = mulWords(a.w, b.w); return r; }
+u128 operator-(u128 a) { u128 z; z.w = uint4(0u, 0u, 0u, 0u); return z - a; }
+u128 operator&(u128 a, u128 b) { u128 r; r.w = a.w & b.w; return r; }
+u128 operator|(u128 a, u128 b) { u128 r; r.w = a.w | b.w; return r; }
+u128 operator^(u128 a, u128 b) { u128 r; r.w = a.w ^ b.w; return r; }
+u128 operator~(u128 a) { u128 r; r.w = ~a.w; return r; }
+u128 operator<<(u128 a, uint n) { u128 r; r.w = shlWords(a.w, n); return r; }
+u128 operator>>(u128 a, uint n) { u128 r; r.w = shrWords(a.w, n, 0u); return r; }
+bool operator==(u128 a, u128 b) { return all(a.w == b.w); }
+bool operator!=(u128 a, u128 b) { return any(a.w != b.w); }
+bool operator<(u128 a, u128 b) { return compareWords(a.w, b.w) < 0; }
+bool operator<=(u128 a, u128 b) { return compareWords(a.w, b.w) <= 0; }
+bool operator>(u128 a, u128 b) { return compareWords(a.w, b.w) > 0; }
+bool operator>=(u128 a, u128 b) { return compareWords(a.w, b.w) >= 0; }
+
+/// Nearest-below double of the value (the sum is rounded once per limb; exact up to 2^53).
+double u128_to_f64(u128 value) {
+    return ((double)value.w.w * 4294967296.0 + (double)value.w.z) * 18446744073709551616.0 +
+           ((double)value.w.y * 4294967296.0 + (double)value.w.x);
+}
+
+/// Truncates toward zero; negative and NaN give 0, too-large gives 2^128 - 1.
+u128 u128_from_f64(double value) {
+    u128 r;
+    if (!(value >= 1.0)) {
+        r.w = uint4(0u, 0u, 0u, 0u);
+        return r;
+    }
+    double two64 = (double)18446744073709551616.0;
+    if (value >= two64 * two64) { // 2^128
+        r.w = uint4(0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu);
+        return r;
+    }
+    double v = floor(value);
+    uint3 hiWords;
+    double scale = 79228162514264337593543950336.0; // 2^96
+    [ForceUnroll]
+    for (int i = 3; i >= 1; i--) {
+        double q = floor(v / scale);
+        r.w[i] = (uint)q;
+        v -= q * scale;
+        scale *= 2.3283064365386963e-10; // 2^-32
+    }
+    r.w[0] = (uint)v;
+    return r;
+}
+
+// ---- i128 (two's complement, same words as u128) ----
+
+u128 asU128(i128 a) { u128 r; r.w = a.w; return r; }
+i128 asI128(u128 a) { i128 r; r.w = a.w; return r; }
+
+i128 operator+(i128 a, i128 b) { return asI128(asU128(a) + asU128(b)); }
+i128 operator-(i128 a, i128 b) { return asI128(asU128(a) - asU128(b)); }
+i128 operator*(i128 a, i128 b) { return asI128(asU128(a) * asU128(b)); }
+i128 operator-(i128 a) { return asI128(-asU128(a)); }
+i128 operator&(i128 a, i128 b) { return asI128(asU128(a) & asU128(b)); }
+i128 operator|(i128 a, i128 b) { return asI128(asU128(a) | asU128(b)); }
+i128 operator^(i128 a, i128 b) { return asI128(asU128(a) ^ asU128(b)); }
+i128 operator~(i128 a) { return asI128(~asU128(a)); }
+i128 operator<<(i128 a, uint n) { return asI128(asU128(a) << n); }
+/// Arithmetic shift: the sign fills in from the left.
+i128 operator>>(i128 a, uint n) {
+    i128 r;
+    r.w = shrWords(a.w, n, (a.w.w & 0x80000000u) != 0u ? 0xFFFFFFFFu : 0u);
+    return r;
+}
+bool operator==(i128 a, i128 b) { return all(a.w == b.w); }
+bool operator!=(i128 a, i128 b) { return any(a.w != b.w); }
+
+/// Compares as signed: flipping the top bit turns the signed order into the unsigned one.
+int compareSigned(i128 a, i128 b) {
+    uint4 x = a.w;
+    uint4 y = b.w;
+    x.w ^= 0x80000000u;
+    y.w ^= 0x80000000u;
+    return compareWords(x, y);
+}
+bool operator<(i128 a, i128 b) { return compareSigned(a, b) < 0; }
+bool operator<=(i128 a, i128 b) { return compareSigned(a, b) <= 0; }
+bool operator>(i128 a, i128 b) { return compareSigned(a, b) > 0; }
+bool operator>=(i128 a, i128 b) { return compareSigned(a, b) >= 0; }
+
+double i128_to_f64(i128 value) {
+    if ((value.w.w & 0x80000000u) != 0u)
+        return -u128_to_f64(-asU128(value));
+    return u128_to_f64(asU128(value));
+}
+
+// ---- u256 / i256 ----
+
+u256 operator+(u256 a, u256 b) {
+    uint c;
+    u256 r;
+    r.lo = addWords(a.lo, b.lo, 0u, c);
+    uint c2;
+    r.hi = addWords(a.hi, b.hi, c, c2);
+    return r;
+}
+u256 operator-(u256 a, u256 b) {
+    uint c;
+    u256 r;
+    r.lo = subWords(a.lo, b.lo, 0u, c);
+    uint c2;
+    r.hi = subWords(a.hi, b.hi, c, c2);
+    return r;
+}
+u256 operator-(u256 a) { u256 z; z.lo = uint4(0u, 0u, 0u, 0u); z.hi = z.lo; return z - a; }
+u256 operator&(u256 a, u256 b) { u256 r; r.lo = a.lo & b.lo; r.hi = a.hi & b.hi; return r; }
+u256 operator|(u256 a, u256 b) { u256 r; r.lo = a.lo | b.lo; r.hi = a.hi | b.hi; return r; }
+u256 operator^(u256 a, u256 b) { u256 r; r.lo = a.lo ^ b.lo; r.hi = a.hi ^ b.hi; return r; }
+u256 operator~(u256 a) { u256 r; r.lo = ~a.lo; r.hi = ~a.hi; return r; }
+bool operator==(u256 a, u256 b) { return all(a.lo == b.lo) && all(a.hi == b.hi); }
+bool operator!=(u256 a, u256 b) { return !(a == b); }
+int compareU256(u256 a, u256 b) {
+    int h = compareWords(a.hi, b.hi);
+    return h != 0 ? h : compareWords(a.lo, b.lo);
+}
+bool operator<(u256 a, u256 b) { return compareU256(a, b) < 0; }
+bool operator<=(u256 a, u256 b) { return compareU256(a, b) <= 0; }
+bool operator>(u256 a, u256 b) { return compareU256(a, b) > 0; }
+bool operator>=(u256 a, u256 b) { return compareU256(a, b) >= 0; }
+
+i256 operator+(i256 a, i256 b) { i256 r; r.bits = a.bits + b.bits; return r; }
+i256 operator-(i256 a, i256 b) { i256 r; r.bits = a.bits - b.bits; return r; }
+i256 operator-(i256 a) { i256 r; r.bits = -a.bits; return r; }
+i256 operator&(i256 a, i256 b) { i256 r; r.bits = a.bits & b.bits; return r; }
+i256 operator|(i256 a, i256 b) { i256 r; r.bits = a.bits | b.bits; return r; }
+i256 operator^(i256 a, i256 b) { i256 r; r.bits = a.bits ^ b.bits; return r; }
+i256 operator~(i256 a) { i256 r; r.bits = ~a.bits; return r; }
+bool operator==(i256 a, i256 b) { return a.bits == b.bits; }
+bool operator!=(i256 a, i256 b) { return a.bits != b.bits; }
+int compareI256(i256 a, i256 b) {
+    u256 x = a.bits;
+    u256 y = b.bits;
+    x.hi.w ^= 0x80000000u;
+    y.hi.w ^= 0x80000000u;
+    return compareU256(x, y);
+}
+bool operator<(i256 a, i256 b) { return compareI256(a, b) < 0; }
+bool operator<=(i256 a, i256 b) { return compareI256(a, b) <= 0; }
+bool operator>(i256 a, i256 b) { return compareI256(a, b) > 0; }
+bool operator>=(i256 a, i256 b) { return compareI256(a, b) >= 0; }
+
+// -------------------------------------------------------------------------------------------------
+// f128 (double-double) arithmetic
+//
+// A value is `hi + lo` with |lo| <= half an ulp of `hi`, about 106 bits of precision (the host `f128`). Needs Float64 and a correct `fma`.
+// Do not compile shaders that use these with fast-math style options that reassociate: the error terms are exactly what that removes.
+// -------------------------------------------------------------------------------------------------
+
+f128 f128_pair(double hi, double lo) { f128 r; r.hi = hi; r.lo = lo; return r; }
+
+/// Exact sum of two doubles as {sum, error}.
+f128 twoSum(double a, double b) {
+    double s = a + b;
+    double v = s - a;
+    return f128_pair(s, (a - (s - v)) + (b - v));
+}
+
+/// Same, when |a| >= |b|.
+f128 quickTwoSum(double a, double b) {
+    double s = a + b;
+    return f128_pair(s, b - (s - a));
+}
+
+/// Exact product of two doubles as {product, error}.
+f128 twoProd(double a, double b) {
+    double p = a * b;
+    return f128_pair(p, fma(a, b, -p));
+}
+
+f128 operator-(f128 a) { return f128_pair(-a.hi, -a.lo); }
+
+f128 operator+(f128 a, f128 b) {
+    f128 s = twoSum(a.hi, b.hi);
+    f128 t = twoSum(a.lo, b.lo);
+    s.lo += t.hi;
+    s = quickTwoSum(s.hi, s.lo);
+    s.lo += t.lo;
+    return quickTwoSum(s.hi, s.lo);
+}
+
+f128 operator-(f128 a, f128 b) { return a + (-b); }
+
+f128 operator*(f128 a, f128 b) {
+    f128 p = twoProd(a.hi, b.hi);
+    p.lo += a.hi * b.lo + a.lo * b.hi;
+    return quickTwoSum(p.hi, p.lo);
+}
+
+f128 operator/(f128 a, f128 b) {
+    double q1 = a.hi / b.hi;
+    f128 r = a - f128_from(q1) * b;
+    double q2 = r.hi / b.hi;
+    r = r - f128_from(q2) * b;
+    double q3 = r.hi / b.hi;
+    f128 q = quickTwoSum(q1, q2);
+    return q + f128_from(q3);
+}
+
+bool operator==(f128 a, f128 b) { return a.hi == b.hi && a.lo == b.lo; }
+bool operator!=(f128 a, f128 b) { return !(a == b); }
+bool operator<(f128 a, f128 b) { return a.hi < b.hi || (a.hi == b.hi && a.lo < b.lo); }
+bool operator<=(f128 a, f128 b) { return a.hi < b.hi || (a.hi == b.hi && a.lo <= b.lo); }
+bool operator>(f128 a, f128 b) { return b < a; }
+bool operator>=(f128 a, f128 b) { return b <= a; }
+
+f128 abs(f128 a) { return a.hi < 0.0 ? -a : a; }
+
+f128 sqrt(f128 a) {
+    if (a.hi <= 0.0)
+        return f128_from(0.0);
+    double x = rsqrt(a.hi);
+    double ax = a.hi * x;
+    f128 diff = a - twoProd(ax, ax);
+    return twoSum(ax, diff.hi * (x * 0.5));
+}
+
+// A 256-bit float has no arithmetic of its own here: convert with `f256_to_f128`, compute, and widen the result with `f256_from`.
+
+// -------------------------------------------------------------------------------------------------
 // Small shared types
 // -------------------------------------------------------------------------------------------------
 

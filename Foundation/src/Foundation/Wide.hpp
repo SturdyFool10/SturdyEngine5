@@ -1210,13 +1210,8 @@ namespace SFT::Foundation {
         ///
         /// @return Returns `*this` so the operation can be chained.
         /// @note This function does not throw exceptions.
-        constexpr f256 &operator=(const f256 &other) noexcept {
-            x[0] = other.x[0];
-            x[1] = other.x[1];
-            x[2] = other.x[2];
-            x[3] = other.x[3];
-            return *this;
-        }
+        /// @note Defaulted, so `f256` is trivially copyable (it can be copied into a GPU buffer as bytes, see ShaderLayout.hpp).
+        constexpr f256 &operator=(const f256 &other) noexcept = default;
 
         /// Assigns a new value to this `f256`.
         ///
@@ -1224,13 +1219,7 @@ namespace SFT::Foundation {
         ///
         /// @return Returns `*this` so the operation can be chained.
         /// @note This function does not throw exceptions.
-        constexpr f256 &operator=(f256 &&other) noexcept {
-            x[0] = other.x[0];
-            x[1] = other.x[1];
-            x[2] = other.x[2];
-            x[3] = other.x[3];
-            return *this;
-        }
+        constexpr f256 &operator=(f256 &&other) noexcept = default;
 
         /// Converts the `f256` to `double`.
         ///

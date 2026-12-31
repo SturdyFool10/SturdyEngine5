@@ -147,15 +147,14 @@ if(APPLE AND STURDY_OS STREQUAL "MacOS" AND STURDY_ENABLE_METAL)
 endif()
 
 if(STURDY_ENABLE_WEBGPU AND NOT STURDY_OS STREQUAL "Web")
-    # WebGpuAdapter.cpp derives from dawn::platform::Platform/CachingInterface to wire up Dawn's own
-    # shader/pipeline disk cache. Dawn's own library is built with RTTI disabled (its own translation units
-    # define these classes' vtables without emitting typeinfo for them), so a derived class compiled with
-    # RTTI on -- the engine's default -- fails to link: its own emitted typeinfo needs to chain to the
-    # (never emitted) base class typeinfo. This file does not use dynamic_cast/typeid itself, so matching
-    # Dawn's -fno-rtti here has no effect beyond making the link succeed.
-    sturdy_module_twin(_sturdy_webgpu_adapter Core src/Core/WebGPU/RHI/WebGpuAdapter.cpp)
-    set_property(SOURCE src/Core/WebGPU/RHI/WebGpuAdapter.cpp "${_sturdy_webgpu_adapter}" APPEND PROPERTY
-        COMPILE_OPTIONS "$<$<CXX_COMPILER_ID:Clang,AppleClang,GNU>:-fno-rtti>$<$<CXX_COMPILER_ID:MSVC>:/GR->")
+    # The WebGPU backend wires up Dawn's own shader/pipeline disk cache with classes derived from
+    # dawn::platform::Platform/CachingInterface. Dawn is built without RTTI, so those classes must be too (a
+    # derived class compiled with RTTI fails to link: its typeinfo chains to the never emitted base typeinfo),
+    # but Core is built with RTTI, and in module mode a translation unit with RTTI off cannot import the
+    # modules. So the two classes live in their own plain library (DawnCache/), built with -fno-rtti and
+    # importing nothing from the engine; Core links it and sees only its plain header.
+    add_subdirectory(DawnCache)
+    target_link_libraries(Core PRIVATE CoreDawnCache)
 endif()
 
 sturdy_add_tests(Core EXCLUDE WebGpuResourceTest)

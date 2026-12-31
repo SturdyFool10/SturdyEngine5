@@ -5,13 +5,17 @@
 #include <Foundation/Cxx26.hpp>
 #include <Foundation/DynamicLibrary.hpp>
 #include <Foundation/Hash.hpp>
+#include <Foundation/Half.hpp>
 #include <Foundation/Wide.hpp>
 #include <Foundation/WideTraits.hpp>
+#include <Foundation/ShaderLayout.hpp>
 #include <Foundation/Constants.hpp>
 #include <Foundation/NumericConcepts.hpp>
 #include <Foundation/Math.hpp>
 #include <Foundation/Color.hpp>
 #include <Foundation/UString.hpp>
+#include <Foundation/UText.hpp>
+#include <Foundation/UFormat.hpp>
 #include <Foundation/Iter.hpp>
 #include <Foundation/ParIter.hpp>
 #include <Foundation/Embed.hpp>
@@ -35,6 +39,7 @@
 #include <Foundation/Version.hpp>
 
 using b8 [[maybe_unused]] = SFT::Foundation::b8;
+using f16 [[maybe_unused]] = SFT::Foundation::f16;
 using f32 [[maybe_unused]] = SFT::Foundation::f32;
 using f64 [[maybe_unused]] = SFT::Foundation::f64;
 using f128 [[maybe_unused]] = SFT::Foundation::f128;
