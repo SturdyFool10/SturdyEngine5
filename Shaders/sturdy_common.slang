@@ -50,32 +50,115 @@ bool b8_value(b8 value) { return value != (b8)0; }
 
 // Wide integers and floats: stored as little-endian 32-bit words (word 0 is the lowest), which is the byte layout of the host's
 // `u128`/`i128`/`u256`/`i256`, so a buffer can be shared as-is. `f128` and `f256` are the host's double-double / quad-double expansions
-// (`hi`+`lo`, `x[0..3]` from largest to smallest). Only storage and conversion are provided; arithmetic on them is not implemented in shaders.
+// (`hi`+`lo`, `x[0..3]` from largest to smallest). Arithmetic is below: 128/256-bit integers (+ - * shifts and comparisons), f128 and f256.
+
+// Each wide type has constructors and implicit conversions, so a value is written the way a built-in one is:
+//     u128 a = 5;                       u128 b = u128(0xFFFFFFFFu, 0u, 0u, 1u);   // words, least significant first
+//     f128 x = 1.5;                     f128 y = f128(hi, lo);                    // an exact pair of doubles
+//     f256 z = x;                       f256 w = f256(d0, d1, d2, d3);            // four doubles, largest first
+//     f128 tenth = f128_dec(1, -1);     f256 rate = f256_dec(125, -3);            // decimal: mantissa x 10^exponent
+// (`__implicit_conversion(cost)` is Slang's own modifier for a conversion that happens without a cast; the cost is what it weighs against the
+// built-in conversions, which stay cheaper so that existing overloads keep winning. Integer conversions sign-extend, as in C.)
 
 struct u128 {
     uint4 w;
+    __init() { w = uint4(0u, 0u, 0u, 0u); }
+    __init(uint4 words) { w = words; }
+    __init(uint w0, uint w1, uint w2, uint w3) { w = uint4(w0, w1, w2, w3); }
+    __implicit_conversion(450) __init(uint v) { w = uint4(v, 0u, 0u, 0u); }
+    __implicit_conversion(450) __init(int v) { uint ext = v < 0 ? 0xFFFFFFFFu : 0u; w = uint4((uint)v, ext, ext, ext); }
+    __implicit_conversion(450) __init(uint64_t v) { w = uint4((uint)(v & 0xFFFFFFFFu), (uint)(v >> 32), 0u, 0u); }
+    __implicit_conversion(450) __init(int64_t v) {
+        uint ext = v < 0 ? 0xFFFFFFFFu : 0u;
+        uint64_t u = (uint64_t)v;
+        w = uint4((uint)(u & 0xFFFFFFFFu), (uint)(u >> 32), ext, ext);
+    }
 };
 
 struct i128 {
     uint4 w;
+    __init() { w = uint4(0u, 0u, 0u, 0u); }
+    __init(uint4 words) { w = words; }
+    __init(uint w0, uint w1, uint w2, uint w3) { w = uint4(w0, w1, w2, w3); }
+    __implicit_conversion(450) __init(uint v) { w = uint4(v, 0u, 0u, 0u); }
+    __implicit_conversion(450) __init(int v) { uint ext = v < 0 ? 0xFFFFFFFFu : 0u; w = uint4((uint)v, ext, ext, ext); }
+    __implicit_conversion(450) __init(uint64_t v) { w = uint4((uint)(v & 0xFFFFFFFFu), (uint)(v >> 32), 0u, 0u); }
+    __implicit_conversion(450) __init(int64_t v) {
+        uint ext = v < 0 ? 0xFFFFFFFFu : 0u;
+        uint64_t u = (uint64_t)v;
+        w = uint4((uint)(u & 0xFFFFFFFFu), (uint)(u >> 32), ext, ext);
+    }
 };
 
 struct u256 {
     uint4 lo;
     uint4 hi;
+    __init() { lo = uint4(0u, 0u, 0u, 0u); hi = uint4(0u, 0u, 0u, 0u); }
+    __init(uint4 low_words, uint4 high_words) { lo = low_words; hi = high_words; }
+    __implicit_conversion(450) __init(u128 v) { lo = v.w; hi = uint4(0u, 0u, 0u, 0u); }
+    __implicit_conversion(450) __init(uint v) { lo = uint4(v, 0u, 0u, 0u); hi = uint4(0u, 0u, 0u, 0u); }
+    __implicit_conversion(450) __init(int v) {
+        uint ext = v < 0 ? 0xFFFFFFFFu : 0u;
+        lo = uint4((uint)v, ext, ext, ext);
+        hi = uint4(ext, ext, ext, ext);
+    }
+    __implicit_conversion(450) __init(uint64_t v) { lo = uint4((uint)(v & 0xFFFFFFFFu), (uint)(v >> 32), 0u, 0u); hi = uint4(0u, 0u, 0u, 0u); }
+    __implicit_conversion(450) __init(int64_t v) {
+        uint ext = v < 0 ? 0xFFFFFFFFu : 0u;
+        uint64_t u = (uint64_t)v;
+        lo = uint4((uint)(u & 0xFFFFFFFFu), (uint)(u >> 32), ext, ext);
+        hi = uint4(ext, ext, ext, ext);
+    }
 };
 
 struct i256 {
     u256 bits;
+    __init() { bits = u256(); }
+    __init(u256 raw_bits) { bits = raw_bits; }
+    __implicit_conversion(450) __init(i128 v) {
+        uint ext = (v.w.w & 0x80000000u) != 0u ? 0xFFFFFFFFu : 0u;
+        bits = u256(v.w, uint4(ext, ext, ext, ext));
+    }
+    __implicit_conversion(450) __init(int v) { bits = u256(v); }
+    __implicit_conversion(450) __init(uint v) { bits = u256(v); }
+    __implicit_conversion(450) __init(int64_t v) { bits = u256(v); }
+    __implicit_conversion(450) __init(uint64_t v) { bits = u256(v); }
 };
 
 struct f128 {
     double hi;
     double lo;
+    __init() { hi = 0.0; lo = 0.0; }
+    __init(double high, double low) { hi = high; lo = low; }
+    __implicit_conversion(450) __init(double v) { hi = v; lo = 0.0; }
+    __implicit_conversion(450) __init(float v) { hi = (double)v; lo = 0.0; }
+    __init(int v) { hi = (double)v; lo = 0.0; }
+    __init(uint v) { hi = (double)v; lo = 0.0; }
+    __init(int64_t v) {
+        hi = (double)v;
+        // |v - hi| is at most 2^10, so the difference is exact. A hi that rounded up to exactly 2^63 has no int64 value; there the base is
+        // INT64_MIN and the subtraction wraps (two's complement) to the correct small negative difference.
+        int64_t base = hi >= 9223372036854775808.0 ? (-9223372036854775807ll - 1) : (int64_t)hi;
+        lo = (double)(v - base);
+    }
+    __init(uint64_t v) {
+        hi = (double)v;
+        uint64_t base = hi >= 18446744073709551616.0 ? 0ull : (uint64_t)hi;
+        lo = (double)(int64_t)(v - base);
+    }
 };
 
 struct f256 {
     double x[4];
+    __init() { x[0] = 0.0; x[1] = 0.0; x[2] = 0.0; x[3] = 0.0; }
+    __init(double d0, double d1, double d2, double d3) { x[0] = d0; x[1] = d1; x[2] = d2; x[3] = d3; }
+    __implicit_conversion(450) __init(f128 v) { x[0] = v.hi; x[1] = v.lo; x[2] = 0.0; x[3] = 0.0; }
+    __implicit_conversion(450) __init(double v) { x[0] = v; x[1] = 0.0; x[2] = 0.0; x[3] = 0.0; }
+    __implicit_conversion(450) __init(float v) { x[0] = (double)v; x[1] = 0.0; x[2] = 0.0; x[3] = 0.0; }
+    __init(int v) { x[0] = (double)v; x[1] = 0.0; x[2] = 0.0; x[3] = 0.0; }
+    __init(uint v) { x[0] = (double)v; x[1] = 0.0; x[2] = 0.0; x[3] = 0.0; }
+    __init(int64_t v) { f128 t = f128(v); x[0] = t.hi; x[1] = t.lo; x[2] = 0.0; x[3] = 0.0; }
+    __init(uint64_t v) { f128 t = f128(v); x[0] = t.hi; x[1] = t.lo; x[2] = 0.0; x[3] = 0.0; }
 };
 
 u128 u128_from(uint64_t value) {
@@ -147,6 +230,428 @@ f128 f256_to_f128(f256 value) {
     r.lo = e - (r.hi - s);
     return r;
 }
+
+// -------------------------------------------------------------------------------------------------
+// Numeric constants
+//
+// Mathematical constants come in four precisions with the same name and a suffix: `SFT_PI` (float, f32), `SFT_PI_F64` (double), `SFT_PI_F128`
+// (the host's double-double: `f128(hi, lo)`) and `SFT_PI_F256` (the host's quad-double: `f256(d0, d1, d2, d3)`, largest first). Each is the constant rounded
+// correctly to that precision (computed to 140 digits, then split), so `f128_to_f64(SFT_PI_F128)` is `SFT_PI_F64`. The f64/f128/f256 ones need
+// Float64. Limits and sizes follow for every integer and float type, then physical constants, powers and units.
+// -------------------------------------------------------------------------------------------------
+
+// ---- mathematical constants (f32 / f64 / f128 / f256) ----
+
+// SFT_PI (float) is declared at the top of this file.
+static const double SFT_PI_F64 = 3.141592653589793lf;
+static const f128 SFT_PI_F128 = f128(3.141592653589793lf, 1.2246467991473532e-16lf);
+static const f256 SFT_PI_F256 = f256(3.141592653589793lf, 1.2246467991473532e-16lf, -2.9947698097183397e-33lf, 1.1124542208633653e-49lf);
+static const float SFT_TAU = 6.2831855;
+static const double SFT_TAU_F64 = 6.283185307179586lf;
+static const f128 SFT_TAU_F128 = f128(6.283185307179586lf, 2.4492935982947064e-16lf);
+static const f256 SFT_TAU_F256 = f256(6.283185307179586lf, 2.4492935982947064e-16lf, -5.989539619436679e-33lf, 2.2249084417267306e-49lf);
+// SFT_HALF_PI (float) is declared at the top of this file.
+static const double SFT_HALF_PI_F64 = 1.5707963267948966lf;
+static const f128 SFT_HALF_PI_F128 = f128(1.5707963267948966lf, 6.123233995736766e-17lf);
+static const f256 SFT_HALF_PI_F256 = f256(1.5707963267948966lf, 6.123233995736766e-17lf, -1.4973849048591698e-33lf, 5.562271104316826e-50lf);
+static const float SFT_THIRD_PI = 1.0471976;
+static const double SFT_THIRD_PI_F64 = 1.0471975511965979lf;
+static const f128 SFT_THIRD_PI_F128 = f128(1.0471975511965979lf, -1.072081766451091e-16lf);
+static const f256 SFT_THIRD_PI_F256 = f256(1.0471975511965979lf, -1.072081766451091e-16lf, -9.982566032394464e-34lf, -7.6956153601821505e-50lf);
+static const float SFT_QUARTER_PI = 0.7853982;
+static const double SFT_QUARTER_PI_F64 = 0.7853981633974483lf;
+static const f128 SFT_QUARTER_PI_F128 = f128(0.7853981633974483lf, 3.061616997868383e-17lf);
+static const f256 SFT_QUARTER_PI_F256 = f256(0.7853981633974483lf, 3.061616997868383e-17lf, -7.486924524295849e-34lf, 2.781135552158413e-50lf);
+static const float SFT_SIXTH_PI = 0.5235988;
+static const double SFT_SIXTH_PI_F64 = 0.5235987755982989lf;
+static const f128 SFT_SIXTH_PI_F128 = f128(0.5235987755982989lf, -5.360408832255455e-17lf);
+static const f256 SFT_SIXTH_PI_F256 = f256(0.5235987755982989lf, -5.360408832255455e-17lf, -4.991283016197232e-34lf, -3.8478076800910752e-50lf);
+static const float SFT_PI_SQUARED = 9.869604;
+static const double SFT_PI_SQUARED_F64 = 9.869604401089358lf;
+static const f128 SFT_PI_SQUARED_F128 = f128(9.869604401089358lf, 6.265295508739711e-16lf);
+static const f256 SFT_PI_SQUARED_F256 = f256(9.869604401089358lf, 6.265295508739711e-16lf, 3.730017701459809e-32lf, -1.3336037774250844e-48lf);
+// SFT_INV_PI (float) is declared at the top of this file.
+static const double SFT_INV_PI_F64 = 0.3183098861837907lf;
+static const f128 SFT_INV_PI_F128 = f128(0.3183098861837907lf, -1.9678676675182486e-17lf);
+static const f256 SFT_INV_PI_F256 = f256(0.3183098861837907lf, -1.9678676675182486e-17lf, -1.0721436282893004e-33lf, 8.053563926594112e-50lf);
+// SFT_INV_TWO_PI (float) is declared at the top of this file.
+static const double SFT_INV_TWO_PI_F64 = 0.15915494309189535lf;
+static const f128 SFT_INV_TWO_PI_F128 = f128(0.15915494309189535lf, -9.839338337591243e-18lf);
+static const f256 SFT_INV_TWO_PI_F256 = f256(0.15915494309189535lf, -9.839338337591243e-18lf, -5.360718141446502e-34lf, 4.026781963297056e-50lf);
+static const float SFT_TWO_OVER_PI = 0.63661975;
+static const double SFT_TWO_OVER_PI_F64 = 0.6366197723675814lf;
+static const f128 SFT_TWO_OVER_PI_F128 = f128(0.6366197723675814lf, -3.935735335036497e-17lf);
+static const f256 SFT_TWO_OVER_PI_F256 = f256(0.6366197723675814lf, -3.935735335036497e-17lf, -2.1442872565786008e-33lf, 1.6107127853188224e-49lf);
+static const float SFT_SQRT_PI = 1.7724539;
+static const double SFT_SQRT_PI_F64 = 1.772453850905516lf;
+static const f128 SFT_SQRT_PI_F128 = f128(1.772453850905516lf, -7.666586499825799e-17lf);
+static const f256 SFT_SQRT_PI_F256 = f256(1.772453850905516lf, -7.666586499825799e-17lf, -1.3058334907945429e-33lf, -2.6110142087827155e-50lf);
+static const float SFT_INV_SQRT_PI = 0.5641896;
+static const double SFT_INV_SQRT_PI_F64 = 0.5641895835477563lf;
+static const f128 SFT_INV_SQRT_PI_F128 = f128(0.5641895835477563lf, 7.66772980658294e-18lf);
+static const f256 SFT_INV_SQRT_PI_F256 = f256(0.5641895835477563lf, 7.66772980658294e-18lf, -2.382842298346843e-34lf, -1.0038973308276315e-50lf);
+static const float SFT_TWO_OVER_SQRT_PI = 1.1283792;
+static const double SFT_TWO_OVER_SQRT_PI_F64 = 1.1283791670955126lf;
+static const f128 SFT_TWO_OVER_SQRT_PI_F128 = f128(1.1283791670955126lf, 1.533545961316588e-17lf);
+static const f256 SFT_TWO_OVER_SQRT_PI_F256 = f256(1.1283791670955126lf, 1.533545961316588e-17lf, -4.765684596693686e-34lf, -2.007794661655263e-50lf);
+static const float SFT_SQRT_TWO_PI = 2.5066283;
+static const double SFT_SQRT_TWO_PI_F64 = 2.5066282746310007lf;
+static const f128 SFT_SQRT_TWO_PI_F128 = f128(2.5066282746310007lf, -1.8328579980459167e-16lf);
+static const f256 SFT_SQRT_TWO_PI_F256 = f256(2.5066282746310007lf, -1.8328579980459167e-16lf, -7.345337700682643e-33lf, 5.880128511846697e-50lf);
+static const float SFT_INV_SQRT_TWO_PI = 0.3989423;
+static const double SFT_INV_SQRT_TWO_PI_F64 = 0.3989422804014327lf;
+static const f128 SFT_INV_SQRT_TWO_PI_F128 = f128(0.3989422804014327lf, -2.49232720227773e-17lf);
+static const f256 SFT_INV_SQRT_TWO_PI_F256 = f256(0.3989422804014327lf, -2.49232720227773e-17lf, -3.424925447729621e-34lf, 3.080222938252878e-51lf);
+static const float SFT_LN_PI = 1.1447299;
+static const double SFT_LN_PI_F64 = 1.1447298858494002lf;
+static const f128 SFT_LN_PI_F128 = f128(1.1447298858494002lf, 1.0265951162707826e-17lf);
+static const f256 SFT_LN_PI_F256 = f256(1.1447298858494002lf, 1.0265951162707826e-17lf, -1.3722612652165766e-34lf, 1.054882475902641e-50lf);
+static const float SFT_DEG_TO_RAD = 0.017453292;
+static const double SFT_DEG_TO_RAD_F64 = 0.017453292519943295lf;
+static const f128 SFT_DEG_TO_RAD_F128 = f128(0.017453292519943295lf, 2.9486522708701687e-19lf);
+static const f256 SFT_DEG_TO_RAD_F256 = f256(0.017453292519943295lf, 2.9486522708701687e-19lf, -1.3427726813345382e-35lf, 1.4287195201881262e-52lf);
+static const float SFT_RAD_TO_DEG = 57.29578;
+static const double SFT_RAD_TO_DEG_F64 = 57.29577951308232lf;
+static const f128 SFT_RAD_TO_DEG_F128 = f128(57.29577951308232lf, -1.9878495670576283e-15lf);
+static const f256 SFT_RAD_TO_DEG_F256 = f256(57.29577951308232lf, -1.9878495670576283e-15lf, -1.6833394980391744e-31lf, -5.5659577936984464e-49lf);
+static const float SFT_E = 2.7182817;
+static const double SFT_E_F64 = 2.718281828459045lf;
+static const f128 SFT_E_F128 = f128(2.718281828459045lf, 1.4456468917292502e-16lf);
+static const f256 SFT_E_F256 = f256(2.718281828459045lf, 1.4456468917292502e-16lf, -2.1277171080381768e-33lf, 1.5156301598412191e-49lf);
+static const float SFT_INV_E = 0.36787945;
+static const double SFT_INV_E_F64 = 0.36787944117144233lf;
+static const f128 SFT_INV_E_F128 = f128(0.36787944117144233lf, -1.2428753672788363e-17lf);
+static const f256 SFT_INV_E_F256 = f256(0.36787944117144233lf, -1.2428753672788363e-17lf, -5.830044851072742e-34lf, -2.8267977849017436e-50lf);
+static const float SFT_E_SQUARED = 7.389056;
+static const double SFT_E_SQUARED_F64 = 7.38905609893065lf;
+static const f128 SFT_E_SQUARED_F128 = f128(7.38905609893065lf, -1.7971139497839148e-16lf);
+static const f256 SFT_E_SQUARED_F256 = f256(7.38905609893065lf, -1.7971139497839148e-16lf, 8.268430555139957e-33lf, -5.224368093147543e-49lf);
+static const float SFT_LN2 = 0.6931472;
+static const double SFT_LN2_F64 = 0.6931471805599453lf;
+static const f128 SFT_LN2_F128 = f128(0.6931471805599453lf, 2.3190468138462996e-17lf);
+static const f256 SFT_LN2_F256 = f256(0.6931471805599453lf, 2.3190468138462996e-17lf, 5.707708438416212e-34lf, -3.5824322106018114e-50lf);
+static const float SFT_LN10 = 2.3025851;
+static const double SFT_LN10_F64 = 2.302585092994046lf;
+static const f128 SFT_LN10_F128 = f128(2.302585092994046lf, -2.1707562233822494e-16lf);
+static const f256 SFT_LN10_F256 = f256(2.302585092994046lf, -2.1707562233822494e-16lf, -9.984262454465777e-33lf, -4.023357454450206e-49lf);
+static const float SFT_LOG2E = 1.442695;
+static const double SFT_LOG2E_F64 = 1.4426950408889634lf;
+static const f128 SFT_LOG2E_F128 = f128(1.4426950408889634lf, 2.0355273740931033e-17lf);
+static const f256 SFT_LOG2E_F256 = f256(1.4426950408889634lf, 2.0355273740931033e-17lf, -1.0614659956117258e-33lf, -1.3836716780181402e-50lf);
+static const float SFT_LOG10E = 0.4342945;
+static const double SFT_LOG10E_F64 = 0.4342944819032518lf;
+static const f128 SFT_LOG10E_F128 = f128(0.4342944819032518lf, 1.098319650216765e-17lf);
+static const f256 SFT_LOG10E_F256 = f256(0.4342944819032518lf, 1.098319650216765e-17lf, 3.717181233110959e-34lf, 7.734484346504299e-51lf);
+static const float SFT_LOG2_10 = 3.321928;
+static const double SFT_LOG2_10_F64 = 3.321928094887362lf;
+static const f128 SFT_LOG2_10_F128 = f128(3.321928094887362lf, 1.661617516973592e-16lf);
+static const f256 SFT_LOG2_10_F256 = f256(3.321928094887362lf, 1.661617516973592e-16lf, 1.2215512178458181e-32lf, 5.9551189702782496e-49lf);
+static const float SFT_LOG10_2 = 0.30103;
+static const double SFT_LOG10_2_F64 = 0.3010299956639812lf;
+static const f128 SFT_LOG10_2_F128 = f128(0.3010299956639812lf, -2.8037281277851704e-18lf);
+static const f256 SFT_LOG10_2_F256 = f256(0.3010299956639812lf, -2.8037281277851704e-18lf, 5.471948402314639e-35lf, 5.1051389831070925e-51lf);
+static const float SFT_SQRT2 = 1.4142135;
+static const double SFT_SQRT2_F64 = 1.4142135623730951lf;
+static const f128 SFT_SQRT2_F128 = f128(1.4142135623730951lf, -9.667293313452913e-17lf);
+static const f256 SFT_SQRT2_F256 = f256(1.4142135623730951lf, -9.667293313452913e-17lf, 4.1386753086994136e-33lf, 4.935546991468351e-50lf);
+static const float SFT_INV_SQRT2 = 0.70710677;
+static const double SFT_INV_SQRT2_F64 = 0.7071067811865476lf;
+static const f128 SFT_INV_SQRT2_F128 = f128(0.7071067811865476lf, -4.833646656726457e-17lf);
+static const f256 SFT_INV_SQRT2_F256 = f256(0.7071067811865476lf, -4.833646656726457e-17lf, 2.0693376543497068e-33lf, 2.4677734957341755e-50lf);
+static const float SFT_SQRT3 = 1.7320508;
+static const double SFT_SQRT3_F64 = 1.7320508075688772lf;
+static const f128 SFT_SQRT3_F128 = f128(1.7320508075688772lf, 1.0035084221806903e-16lf);
+static const f256 SFT_SQRT3_F256 = f256(1.7320508075688772lf, 1.0035084221806903e-16lf, -1.4959542475733896e-33lf, 5.306147563296169e-50lf);
+static const float SFT_INV_SQRT3 = 0.57735026;
+static const double SFT_INV_SQRT3_F64 = 0.5773502691896257lf;
+static const f128 SFT_INV_SQRT3_F128 = f128(0.5773502691896257lf, 3.3450280739356345e-17lf);
+static const f256 SFT_INV_SQRT3_F256 = f256(0.5773502691896257lf, 3.3450280739356345e-17lf, -2.552976689870848e-33lf, -1.5336978290157996e-49lf);
+static const float SFT_SQRT5 = 2.236068;
+static const double SFT_SQRT5_F64 = 2.23606797749979lf;
+static const f128 SFT_SQRT5_F128 = f128(2.23606797749979lf, -1.0864230407365012e-16lf);
+static const f256 SFT_SQRT5_F256 = f256(2.23606797749979lf, -1.0864230407365012e-16lf, 5.308650416763131e-33lf, -6.609983995004216e-50lf);
+static const float SFT_CBRT2 = 1.2599211;
+static const double SFT_CBRT2_F64 = 1.2599210498948732lf;
+static const f128 SFT_CBRT2_F128 = f128(1.2599210498948732lf, -2.589933375300507e-17lf);
+static const f256 SFT_CBRT2_F256 = f256(1.2599210498948732lf, -2.589933375300507e-17lf, 9.727808156156372e-34lf, 5.932267471174278e-50lf);
+static const float SFT_CBRT3 = 1.4422495;
+static const double SFT_CBRT3_F64 = 1.4422495703074083lf;
+static const f128 SFT_CBRT3_F128 = f128(1.4422495703074083lf, 8.054912676113687e-17lf);
+static const f256 SFT_CBRT3_F256 = f256(1.4422495703074083lf, 8.054912676113687e-17lf, -2.618247242901536e-33lf, -2.824357315193686e-50lf);
+static const float SFT_PHI = 1.618034;
+static const double SFT_PHI_F64 = 1.618033988749895lf;
+static const f128 SFT_PHI_F128 = f128(1.618033988749895lf, -5.432115203682506e-17lf);
+static const f256 SFT_PHI_F256 = f256(1.618033988749895lf, -5.432115203682506e-17lf, 2.6543252083815655e-33lf, -3.304991997502108e-50lf);
+static const float SFT_INV_PHI = 0.618034;
+static const double SFT_INV_PHI_F64 = 0.6180339887498949lf;
+static const f128 SFT_INV_PHI_F128 = f128(0.6180339887498949lf, -5.432115203682506e-17lf);
+static const f256 SFT_INV_PHI_F256 = f256(0.6180339887498949lf, -5.432115203682506e-17lf, 2.6543252083815655e-33lf, -3.304991997502108e-50lf);
+static const float SFT_SILVER_RATIO = 2.4142137;
+static const double SFT_SILVER_RATIO_F64 = 2.414213562373095lf;
+static const f128 SFT_SILVER_RATIO_F128 = f128(2.414213562373095lf, 1.2537167179050217e-16lf);
+static const f256 SFT_SILVER_RATIO_F256 = f256(2.414213562373095lf, 1.2537167179050217e-16lf, 4.1386753086994136e-33lf, 4.935546991468351e-50lf);
+static const float SFT_PLASTIC_NUMBER = 1.324718;
+static const double SFT_PLASTIC_NUMBER_F64 = 1.324717957244746lf;
+static const f128 SFT_PLASTIC_NUMBER_F128 = f128(1.324717957244746lf, -3.2304241313675826e-17lf);
+static const f256 SFT_PLASTIC_NUMBER_F256 = f256(1.324717957244746lf, -3.2304241313675826e-17lf, 2.311704227906357e-34lf, -8.071257363116441e-51lf);
+static const float SFT_GOLDEN_ANGLE = 2.3999631;
+static const double SFT_GOLDEN_ANGLE_F64 = 2.3999632297286535lf;
+static const f128 SFT_GOLDEN_ANGLE_F128 = f128(2.3999632297286535lf, -1.7986148318969644e-16lf);
+static const f256 SFT_GOLDEN_ANGLE_F256 = f256(2.3999632297286535lf, -1.7986148318969644e-16lf, 1.048200800813463e-32lf, -2.3783512340443562e-49lf);
+static const float SFT_R2_ALPHA1 = 0.7548777;
+static const double SFT_R2_ALPHA1_F64 = 0.7548776662466927lf;
+static const f128 SFT_R2_ALPHA1_F128 = f128(0.7548776662466927lf, 3.552187509647825e-17lf);
+static const f256 SFT_R2_ALPHA1_F256 = f256(0.7548776662466927lf, 3.552187509647825e-17lf, -1.647352089620258e-33lf, 6.6565687768311175e-50lf);
+static const float SFT_R2_ALPHA2 = 0.5698403;
+static const double SFT_R2_ALPHA2_F64 = 0.5698402909980532lf;
+static const f128 SFT_R2_ALPHA2_F128 = f128(0.5698402909980532lf, 4.3196186052361575e-17lf);
+static const f256 SFT_R2_ALPHA2_F256 = f256(0.5698402909980532lf, 4.3196186052361575e-17lf, 1.8785225124108937e-33lf, 1.0891525591522646e-50lf);
+static const float SFT_EULER_GAMMA = 0.5772157;
+static const double SFT_EULER_GAMMA_F64 = 0.5772156649015329lf;
+static const f128 SFT_EULER_GAMMA_F128 = f128(0.5772156649015329lf, -4.942915152430645e-18lf);
+static const f256 SFT_EULER_GAMMA_F256 = f256(0.5772156649015329lf, -4.942915152430645e-18lf, -2.322111740706957e-34lf, 1.7004947433810964e-50lf);
+static const float SFT_CATALAN = 0.9159656;
+static const double SFT_CATALAN_F64 = 0.915965594177219lf;
+static const f128 SFT_CATALAN_F128 = f128(0.915965594177219lf, 3.747558421514984e-18lf);
+static const f256 SFT_CATALAN_F256 = f256(0.915965594177219lf, 3.747558421514984e-18lf, -2.2812159066741463e-34lf, 4.7086394050266475e-51lf);
+static const float SFT_APERY = 1.2020569;
+static const double SFT_APERY_F64 = 1.2020569031595942lf;
+static const f128 SFT_APERY_F128 = f128(1.2020569031595942lf, 4.875891010379532e-17lf);
+static const f256 SFT_APERY_F256 = f256(1.2020569031595942lf, 4.875891010379532e-17lf, -2.985864108294299e-33lf, -3.0535799842450755e-50lf);
+static const float SFT_ONE_THIRD = 0.33333334;
+static const double SFT_ONE_THIRD_F64 = 0.3333333333333333lf;
+static const f128 SFT_ONE_THIRD_F128 = f128(0.3333333333333333lf, 1.850371707708594e-17lf);
+static const f256 SFT_ONE_THIRD_F256 = f256(0.3333333333333333lf, 1.850371707708594e-17lf, 1.0271626370065257e-33lf, 5.701898048196684e-50lf);
+static const float SFT_TWO_THIRDS = 0.6666667;
+static const double SFT_TWO_THIRDS_F64 = 0.6666666666666666lf;
+static const f128 SFT_TWO_THIRDS_F128 = f128(0.6666666666666666lf, 3.700743415417188e-17lf);
+static const f256 SFT_TWO_THIRDS_F256 = f256(0.6666666666666666lf, 3.700743415417188e-17lf, 2.0543252740130515e-33lf, 1.1403796096393367e-49lf);
+static const float SFT_ONE_SIXTH = 0.16666667;
+static const double SFT_ONE_SIXTH_F64 = 0.16666666666666666lf;
+static const f128 SFT_ONE_SIXTH_F128 = f128(0.16666666666666666lf, 9.25185853854297e-18lf);
+static const f256 SFT_ONE_SIXTH_F256 = f256(0.16666666666666666lf, 9.25185853854297e-18lf, 5.135813185032629e-34lf, 2.850949024098342e-50lf);
+
+// ---- float types: limits and layout ----
+// MANTISSA_BITS counts the hidden bit; DIGITS10 is the decimal digits that always survive a round trip; MAX_DIGITS10 the digits that always
+// reproduce the value. f16 limits are floats (the type itself needs the half feature). f128/f256 are the host's double-double and quad-double.
+
+static const float SFT_F16_MAX = 65504.0;
+static const float SFT_F16_MIN_NORMAL = 6.103515625e-05;      // 2^-14
+static const float SFT_F16_DENORM_MIN = 5.960464477539063e-08; // 2^-24
+static const float SFT_F16_EPSILON = 0.0009765625;            // 2^-10
+static const int SFT_F16_MANTISSA_BITS = 11;
+static const int SFT_F16_DIGITS10 = 3;
+static const int SFT_F16_MAX_DIGITS10 = 5;
+static const int SFT_F16_MIN_EXPONENT10 = -4;
+static const int SFT_F16_MAX_EXPONENT10 = 4;
+
+static const float SFT_F32_MAX = 3.4028234663852886e+38;
+static const float SFT_F32_MIN_NORMAL = 1.1754943508222875e-38;  // 2^-126
+static const float SFT_F32_DENORM_MIN = 1.401298464324817e-45;   // 2^-149
+static const float SFT_F32_EPSILON = 1.1920928955078125e-07;     // 2^-23
+static const int SFT_F32_MANTISSA_BITS = 24;
+static const int SFT_F32_DIGITS10 = 6;
+static const int SFT_F32_MAX_DIGITS10 = 9;
+static const int SFT_F32_MIN_EXPONENT10 = -37;
+static const int SFT_F32_MAX_EXPONENT10 = 38;
+
+static const double SFT_F64_MAX = 1.7976931348623157e+308lf;
+static const double SFT_F64_MIN_NORMAL = 2.2250738585072014e-308lf; // 2^-1022
+static const double SFT_F64_DENORM_MIN = 5e-324lf;                  // 2^-1074
+static const double SFT_F64_EPSILON = 2.220446049250313e-16lf;      // 2^-52
+static const int SFT_F64_MANTISSA_BITS = 53;
+static const int SFT_F64_DIGITS10 = 15;
+static const int SFT_F64_MAX_DIGITS10 = 17;
+static const int SFT_F64_MIN_EXPONENT10 = -307;
+static const int SFT_F64_MAX_EXPONENT10 = 308;
+
+static const f128 SFT_F128_MAX = f128(1.7976931348623157e+308lf, 9.979201547673599e+291lf);
+static const f128 SFT_F128_MIN_NORMAL = f128(2.0041683600089728e-292lf, 0.0lf);
+static const f128 SFT_F128_DENORM_MIN = f128(5e-324lf, 0.0lf);
+static const f128 SFT_F128_EPSILON = f128(4.930380657631324e-32lf, 0.0lf); // 2^-104
+static const int SFT_F128_MANTISSA_BITS = 106;
+static const int SFT_F128_DIGITS10 = 31;
+static const int SFT_F128_MAX_DIGITS10 = 33;
+static const int SFT_F128_MIN_EXPONENT10 = -291;
+static const int SFT_F128_MAX_EXPONENT10 = 308;
+
+static const f256 SFT_F256_MAX = f256(1.7976931348623157e+308lf, 9.979201547673599e+291lf, 5.539569662801113e+275lf, 3.0750788930784049e+259lf);
+static const f256 SFT_F256_MIN_NORMAL = f256(1.6259745436952323e-260lf, 0.0lf, 0.0lf, 0.0lf);
+static const f256 SFT_F256_DENORM_MIN = f256(5e-324lf, 0.0lf, 0.0lf, 0.0lf);
+static const f256 SFT_F256_EPSILON = f256(1.9446922743316068e-63lf, 0.0lf, 0.0lf, 0.0lf); // 2^-209
+static const int SFT_F256_MANTISSA_BITS = 212;
+static const int SFT_F256_DIGITS10 = 63;
+static const int SFT_F256_MAX_DIGITS10 = 66;
+static const int SFT_F256_MIN_EXPONENT10 = -259;
+static const int SFT_F256_MAX_EXPONENT10 = 308;
+
+// Infinity and NaN, from their bit patterns (a literal cannot spell them).
+static const float SFT_INF = asfloat(0x7F800000u);
+static const float SFT_NEG_INF = asfloat(0xFF800000u);
+static const float SFT_NAN = asfloat(0x7FC00000u);
+static const double SFT_INF_F64 = asdouble(0u, 0x7FF00000u);
+static const double SFT_NEG_INF_F64 = asdouble(0u, 0xFFF00000u);
+static const double SFT_NAN_F64 = asdouble(0u, 0x7FF80000u);
+
+// ---- integer types: limits and layout ----
+// Types of 32 bits or fewer are `int`/`uint`; 64-bit ones are `int64_t`/`uint64_t` (Int64); 128 and 256 bit ones are the word structs above,
+// words least significant first. `_BITS` is the width; `_DIGITS10` the decimal digits that always fit (`_MAX_DIGITS` all the digits of the max).
+
+static const int SFT_I8_MIN = -128;
+static const int SFT_I8_MAX = 127;
+static const uint SFT_U8_MAX = 255u;
+static const int SFT_I16_MIN = -32768;
+static const int SFT_I16_MAX = 32767;
+static const uint SFT_U16_MAX = 65535u;
+static const int SFT_I32_MIN = -2147483647 - 1;
+static const int SFT_I32_MAX = 2147483647;
+static const uint SFT_U32_MAX = 4294967295u;
+static const int64_t SFT_I64_MIN = -9223372036854775807ll - 1;
+static const int64_t SFT_I64_MAX = 9223372036854775807ll;
+static const uint64_t SFT_U64_MAX = 18446744073709551615ull;
+static const u128 SFT_U128_MAX = u128(uint4(0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu));
+static const i128 SFT_I128_MAX = i128(uint4(0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0x7FFFFFFFu));
+static const i128 SFT_I128_MIN = i128(uint4(0u, 0u, 0u, 0x80000000u));
+static const u256 SFT_U256_MAX = u256(uint4(0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu), uint4(0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu));
+static const i256 SFT_I256_MAX = i256(u256(uint4(0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu), uint4(0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0x7FFFFFFFu)));
+static const i256 SFT_I256_MIN = i256(u256(uint4(0u, 0u, 0u, 0u), uint4(0u, 0u, 0u, 0x80000000u)));
+static const u128 SFT_U128_ZERO = u128(uint4(0u, 0u, 0u, 0u));
+static const u128 SFT_U128_ONE = u128(uint4(1u, 0u, 0u, 0u));
+static const u256 SFT_U256_ZERO = u256(uint4(0u, 0u, 0u, 0u), uint4(0u, 0u, 0u, 0u));
+static const u256 SFT_U256_ONE = u256(uint4(1u, 0u, 0u, 0u), uint4(0u, 0u, 0u, 0u));
+
+static const int SFT_I8_BITS = 8;
+static const int SFT_I8_DIGITS10 = 2;
+static const int SFT_I8_MAX_DIGITS = 3;
+static const int SFT_U8_BITS = 8;
+static const int SFT_U8_DIGITS10 = 2;
+static const int SFT_U8_MAX_DIGITS = 3;
+static const int SFT_I16_BITS = 16;
+static const int SFT_I16_DIGITS10 = 4;
+static const int SFT_I16_MAX_DIGITS = 5;
+static const int SFT_U16_BITS = 16;
+static const int SFT_U16_DIGITS10 = 4;
+static const int SFT_U16_MAX_DIGITS = 5;
+static const int SFT_I32_BITS = 32;
+static const int SFT_I32_DIGITS10 = 9;
+static const int SFT_I32_MAX_DIGITS = 10;
+static const int SFT_U32_BITS = 32;
+static const int SFT_U32_DIGITS10 = 9;
+static const int SFT_U32_MAX_DIGITS = 10;
+static const int SFT_I64_BITS = 64;
+static const int SFT_I64_DIGITS10 = 18;
+static const int SFT_I64_MAX_DIGITS = 19;
+static const int SFT_U64_BITS = 64;
+static const int SFT_U64_DIGITS10 = 19;
+static const int SFT_U64_MAX_DIGITS = 20;
+static const int SFT_I128_BITS = 128;
+static const int SFT_I128_DIGITS10 = 38;
+static const int SFT_I128_MAX_DIGITS = 39;
+static const int SFT_U128_BITS = 128;
+static const int SFT_U128_DIGITS10 = 38;
+static const int SFT_U128_MAX_DIGITS = 39;
+static const int SFT_I256_BITS = 256;
+static const int SFT_I256_DIGITS10 = 76;
+static const int SFT_I256_MAX_DIGITS = 77;
+static const int SFT_U256_BITS = 256;
+static const int SFT_U256_DIGITS10 = 77;
+static const int SFT_U256_MAX_DIGITS = 78;
+
+// ---- physical constants (SI; the defined ones are exact, the measured ones CODATA 2018/2022 values) ----
+// Floats and doubles: `SFT_SPEED_OF_LIGHT` and `SFT_SPEED_OF_LIGHT_F64`.
+
+static const float SFT_SPEED_OF_LIGHT = 2.9979245e+08;  // m/s, exact
+static const double SFT_SPEED_OF_LIGHT_F64 = 299792458.0lf;
+static const float SFT_PLANCK = 6.62607e-34;  // J s, exact
+static const double SFT_PLANCK_F64 = 6.62607015e-34lf;
+static const float SFT_PLANCK_REDUCED = 1.0545718e-34;  // h / 2pi
+static const double SFT_PLANCK_REDUCED_F64 = 1.0545718176461565e-34lf;
+static const float SFT_BOLTZMANN = 1.380649e-23;  // J/K, exact
+static const double SFT_BOLTZMANN_F64 = 1.380649e-23lf;
+static const float SFT_AVOGADRO = 6.0221406e+23;  // 1/mol, exact
+static const double SFT_AVOGADRO_F64 = 6.02214076e+23lf;
+static const float SFT_ELEMENTARY_CHARGE = 1.6021766e-19;  // C, exact
+static const double SFT_ELEMENTARY_CHARGE_F64 = 1.602176634e-19lf;
+static const float SFT_GAS_CONSTANT = 8.314463;  // J/(mol K), exact (N_A k_B)
+static const double SFT_GAS_CONSTANT_F64 = 8.314462618153241lf;
+static const float SFT_STEFAN_BOLTZMANN = 5.6703744e-08;  // W/(m^2 K^4)
+static const double SFT_STEFAN_BOLTZMANN_F64 = 5.670374419184429e-08lf;
+static const float SFT_WIEN_DISPLACEMENT = 0.002897772;  // m K
+static const double SFT_WIEN_DISPLACEMENT_F64 = 0.002897771955lf;
+static const float SFT_GRAVITATIONAL_CONSTANT = 6.6743e-11;  // m^3/(kg s^2)
+static const double SFT_GRAVITATIONAL_CONSTANT_F64 = 6.6743e-11lf;
+static const float SFT_STANDARD_GRAVITY = 9.80665;  // m/s^2, exact
+static const double SFT_STANDARD_GRAVITY_F64 = 9.80665lf;
+static const float SFT_VACUUM_PERMITTIVITY = 8.854188e-12;  // F/m
+static const double SFT_VACUUM_PERMITTIVITY_F64 = 8.8541878128e-12lf;
+static const float SFT_VACUUM_PERMEABILITY = 1.256637e-06;  // N/A^2
+static const double SFT_VACUUM_PERMEABILITY_F64 = 1.25663706212e-06lf;
+static const float SFT_ELECTRON_MASS = 9.109383e-31;  // kg
+static const double SFT_ELECTRON_MASS_F64 = 9.1093837015e-31lf;
+static const float SFT_PROTON_MASS = 1.672622e-27;  // kg
+static const double SFT_PROTON_MASS_F64 = 1.67262192369e-27lf;
+static const float SFT_ATOMIC_MASS_UNIT = 1.6605391e-27;  // kg
+static const double SFT_ATOMIC_MASS_UNIT_F64 = 1.6605390666e-27lf;
+static const float SFT_FINE_STRUCTURE = 0.0072973524;  // dimensionless
+static const double SFT_FINE_STRUCTURE_F64 = 0.0072973525693lf;
+static const float SFT_ASTRONOMICAL_UNIT = 1.4959786e+11;  // m, exact
+static const double SFT_ASTRONOMICAL_UNIT_F64 = 149597870700.0lf;
+static const float SFT_EARTH_RADIUS_EQUATORIAL = 6378137.0;  // m, WGS 84
+static const double SFT_EARTH_RADIUS_EQUATORIAL_F64 = 6378137.0lf;
+static const float SFT_EARTH_RADIUS_POLAR = 6356752.5;  // m, WGS 84
+static const double SFT_EARTH_RADIUS_POLAR_F64 = 6356752.314245lf;
+static const float SFT_EARTH_RADIUS_MEAN = 6371009.0;  // m
+static const double SFT_EARTH_RADIUS_MEAN_F64 = 6371008.8lf;
+static const float SFT_EARTH_MASS = 5.9722e+24;  // kg
+static const double SFT_EARTH_MASS_F64 = 5.9722e+24lf;
+static const float SFT_SOLAR_RADIUS = 6.957e+08;  // m, nominal
+static const double SFT_SOLAR_RADIUS_F64 = 695700000.0lf;
+static const float SFT_SOLAR_LUMINOSITY = 3.828e+26;  // W, nominal
+static const double SFT_SOLAR_LUMINOSITY_F64 = 3.828e+26lf;
+static const float SFT_SOLAR_CONSTANT = 1361.0;  // W/m^2 at 1 AU, nominal
+static const double SFT_SOLAR_CONSTANT_F64 = 1361.0lf;
+static const float SFT_SPEED_OF_SOUND_AIR_20C = 343.0;  // m/s, dry air at 20 C
+static const double SFT_SPEED_OF_SOUND_AIR_20C_F64 = 343.0lf;
+
+// ---- powers, sizes, time ----
+
+static const uint SFT_BITS_PER_BYTE = 8u;
+static const uint SFT_KIB = 1024u;
+static const uint SFT_MIB = 1048576u;
+static const uint SFT_GIB = 1073741824u;
+static const uint64_t SFT_TIB = 1099511627776ull;
+static const uint64_t SFT_PIB = 1125899906842624ull;
+static const uint64_t SFT_EIB = 1152921504606846976ull;
+static const double SFT_KILO = 1e3lf;
+static const double SFT_MEGA = 1e6lf;
+static const double SFT_GIGA = 1e9lf;
+static const double SFT_TERA = 1e12lf;
+static const double SFT_PETA = 1e15lf;
+static const double SFT_EXA = 1e18lf;
+static const double SFT_ZETTA = 1e21lf;
+static const double SFT_YOTTA = 1e24lf;
+static const double SFT_RONNA = 1e27lf;
+static const double SFT_QUETTA = 1e30lf;
+static const double SFT_MILLI = 1e-3lf;
+static const double SFT_MICRO = 1e-6lf;
+static const double SFT_NANO = 1e-9lf;
+static const double SFT_PICO = 1e-12lf;
+static const double SFT_FEMTO = 1e-15lf;
+static const double SFT_ATTO = 1e-18lf;
+static const double SFT_ZEPTO = 1e-21lf;
+static const double SFT_YOCTO = 1e-24lf;
+static const double SFT_RONTO = 1e-27lf;
+static const double SFT_QUECTO = 1e-30lf;
+static const uint SFT_SECONDS_PER_MINUTE = 60u;
+static const uint SFT_SECONDS_PER_HOUR = 3600u;
+static const uint SFT_SECONDS_PER_DAY = 86400u;
+static const uint SFT_SECONDS_PER_WEEK = 604800u;
+static const uint SFT_SECONDS_PER_JULIAN_YEAR = 31557600u; // 365.25 days
+static const float SFT_MILLISECONDS_PER_SECOND = 1000.0;
+static const float SFT_DEGREES_PER_TURN = 360.0;
+static const float SFT_DEGREES_PER_STRAIGHT_ANGLE = 180.0;
+static const float SFT_ARCMINUTES_PER_DEGREE = 60.0;
+static const float SFT_ARCSECONDS_PER_DEGREE = 3600.0;
 
 // -------------------------------------------------------------------------------------------------
 // Half precision through plain 32-bit words
@@ -521,7 +1026,158 @@ f128 sqrt(f128 a) {
     return twoSum(ax, diff.hi * (x * 0.5));
 }
 
-// A 256-bit float has no arithmetic of its own here: convert with `f256_to_f128`, compute, and widen the result with `f256_from`.
+// -------------------------------------------------------------------------------------------------
+// f256 (quad-double) arithmetic
+//
+// A value is four doubles, largest first, that do not overlap: about 212 bits, 63 decimal digits (the host `f256`). Sums and products are built
+// from exact expansion arithmetic (Shewchuk's grow-expansion over `twoSum`/`twoProd`) and rounded to four dense components, so they are
+// correct to within a few units of the last component. Division is long division on the same. They cost a few hundred operations each: use them for
+// constants, reference values and error terms, not per-pixel work. Needs Float64 and a correct `fma`; do not compile with options that reassociate.
+// -------------------------------------------------------------------------------------------------
+
+/// Adds `b` exactly into the expansion `e[0..n)` (components of increasing size that do not overlap); returns the new length.
+int expansionGrow(inout double e[44], int n, double b) {
+    double q = b;
+    for (int i = 0; i < n; i++) {
+        f128 s = twoSum(q, e[i]);
+        e[i] = s.lo;
+        q = s.hi;
+    }
+    e[n] = q;
+    return n + 1;
+}
+
+/// Rounds the expansion to four dense components, largest first: each is the sum of what is left, taken out of the expansion exactly before the
+/// next is read (the expansion's own components can be sparse, a few bits each, so its four largest would hold far fewer than 212 bits).
+f256 expansionToF256(inout double e[44], int n) {
+    f256 r;
+    for (int k = 0; k < 4; k++) {
+        double s = 0.0;
+        for (int i = 0; i < n; i++)
+            s += e[i]; // smallest first
+        r.x[k] = s;
+        n = expansionGrow(e, n, -s);
+    }
+    return r;
+}
+
+f256 operator-(f256 a) { return f256(-a.x[0], -a.x[1], -a.x[2], -a.x[3]); }
+
+f256 operator+(f256 a, f256 b) {
+    double e[44];
+    int n = 0;
+    for (int i = 3; i >= 0; i--)
+        n = expansionGrow(e, n, a.x[i]);
+    for (int i = 3; i >= 0; i--)
+        n = expansionGrow(e, n, b.x[i]);
+    return expansionToF256(e, n);
+}
+
+f256 operator-(f256 a, f256 b) { return a + (-b); }
+
+/// `a * b` for a double `b`.
+f256 f256_mul_f64(f256 a, double b) {
+    double e[44];
+    int n = 0;
+    for (int i = 3; i >= 0; i--) {
+        f128 p = twoProd(a.x[i], b);
+        n = expansionGrow(e, n, p.lo);
+        n = expansionGrow(e, n, p.hi);
+    }
+    return expansionToF256(e, n);
+}
+
+f256 operator*(f256 a, f256 b) {
+    double e[44];
+    int n = 0;
+    // Products of components i and j are about 2^(-53 (i + j)) of the whole; those with i + j > 4 are below the last component and dropped.
+    for (int s = 4; s >= 0; s--) {
+        for (int i = 0; i <= s; i++) {
+            int j = s - i;
+            if (i > 3 || j > 3)
+                continue;
+            f128 p = twoProd(a.x[i], b.x[j]);
+            n = expansionGrow(e, n, p.lo);
+            n = expansionGrow(e, n, p.hi);
+        }
+    }
+    return expansionToF256(e, n);
+}
+
+f256 operator/(f256 a, f256 b) {
+    double q[5];
+    f256 r = a;
+    for (int i = 0; i < 5; i++) {
+        q[i] = r.x[0] / b.x[0];
+        r = r - f256_mul_f64(b, q[i]);
+    }
+    double e[44];
+    int n = 0;
+    for (int i = 4; i >= 0; i--)
+        n = expansionGrow(e, n, q[i]);
+    return expansionToF256(e, n);
+}
+
+bool operator==(f256 a, f256 b) { return (a - b).x[0] == 0.0; }
+bool operator!=(f256 a, f256 b) { return (a - b).x[0] != 0.0; }
+bool operator<(f256 a, f256 b) { return (a - b).x[0] < 0.0; }
+bool operator<=(f256 a, f256 b) { return (a - b).x[0] <= 0.0; }
+bool operator>(f256 a, f256 b) { return (a - b).x[0] > 0.0; }
+bool operator>=(f256 a, f256 b) { return (a - b).x[0] >= 0.0; }
+
+f256 abs(f256 a) { return a.x[0] < 0.0 ? -a : a; }
+
+f256 sqrt(f256 a) {
+    if (a.x[0] <= 0.0)
+        return f256(0.0);
+    f256 x = f256(sqrt(a.x[0]));
+    f256 half = f256(0.5);
+    for (int i = 0; i < 3; i++)
+        x = (x + a / x) * half; // Newton: 53 -> 106 -> 212 correct bits
+    return x;
+}
+
+// -------------------------------------------------------------------------------------------------
+// Decimal values
+//
+// A decimal number such as 0.1 is not a double, so `f128 tenth = 0.1;` holds the double nearest 0.1 and is wrong from the 17th digit. These build the
+// value from its digits instead: `f128_dec(mantissa, exponent)` is mantissa x 10^exponent, exact to the type's precision. `f128_dec(1, -1)` is 0.1,
+// `f256_dec(602214076, 15)` is 6.02214076e23. The mantissa is a 64-bit integer (18 digits); for a longer decimal, `tools/wide_literal.py` writes the
+// constructor form with every digit.
+// -------------------------------------------------------------------------------------------------
+
+/// 10^n for n >= 0 (exact up to 10^31 in f128, 10^91 in f256).
+f128 f128_pow10(int n) {
+    f128 result = f128(1.0);
+    f128 base = f128(10.0);
+    for (int e = n; e > 0; e >>= 1) {
+        if ((e & 1) != 0)
+            result = result * base;
+        base = base * base;
+    }
+    return result;
+}
+
+f256 f256_pow10(int n) {
+    f256 result = f256(1.0);
+    f256 base = f256(10.0);
+    for (int e = n; e > 0; e >>= 1) {
+        if ((e & 1) != 0)
+            result = result * base;
+        base = base * base;
+    }
+    return result;
+}
+
+f128 f128_dec(int64_t mantissa, int exponent10) {
+    f128 m = f128(mantissa);
+    return exponent10 >= 0 ? m * f128_pow10(exponent10) : m / f128_pow10(-exponent10);
+}
+
+f256 f256_dec(int64_t mantissa, int exponent10) {
+    f256 m = f256(mantissa);
+    return exponent10 >= 0 ? m * f256_pow10(exponent10) : m / f256_pow10(-exponent10);
+}
 
 // -------------------------------------------------------------------------------------------------
 // Small shared types
