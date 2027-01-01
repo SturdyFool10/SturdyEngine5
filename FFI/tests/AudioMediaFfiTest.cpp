@@ -102,6 +102,67 @@ int main() {
     float tiny[4];
     check(sturdy_audio_system_pull(system, 0, tiny, 4, 256) == STURDY_ERROR_BUFFER_TOO_SMALL && sturdy_audio_system_pull(system, 7, block.data(), static_cast<uint32_t>(block.size()), 16) == STURDY_ERROR_OUT_OF_RANGE,
           "a short buffer and a missing output are refused");
+    // ---- voice markers, loops and pitch; output and bus controls (ABI 0.65) -------------------------------------------------------------------------
+    {
+        SturdyVoiceInfo info{};
+        info.struct_size = sizeof(info);
+        check(sturdy_voice_get_info(voice, &info) == STURDY_OK && info.alive != STURDY_FALSE && info.volume == 1.0f && info.pitch == 1.0f && info.duration_seconds > 0.9, "voice info");
+        check(sturdy_voice_set_pitch_semitones(voice, 12.0f) == STURDY_OK && sturdy_voice_fade_pitch(voice, 1.0f, 0.1f) == STURDY_OK, "pitch in semitones and a pitch fade");
+        check(sturdy_voice_set_pitch_semitones(voice, NAN) == STURDY_ERROR_INVALID_ARGUMENT, "a NaN pitch is refused");
+
+        check(sturdy_voice_set_loop(voice, 0.0, 0.6, -1) == STURDY_OK && sturdy_voice_clear_loop(voice) == STURDY_OK, "a loop region is set and cleared");
+        check(sturdy_voice_set_loop(voice, 0.5, 0.2, -1) == STURDY_ERROR_INVALID_ARGUMENT, "an inverted loop is refused");
+
+        static int hits = 0;
+        uint32_t marker_id = 0;
+        check(sturdy_voice_add_marker(voice, "halfway", 0.6, STURDY_MARKER_ACTION_NONE, 0.0, STURDY_FALSE, -1, &marker_id) == STURDY_OK && marker_id != 0, "a marker is added");
+        check(sturdy_voice_add_marker(voice, "", 0.1, STURDY_MARKER_ACTION_NONE, 0.0, STURDY_FALSE, -1, nullptr) == STURDY_ERROR_INVALID_ARGUMENT, "an empty marker name is refused");
+        SturdyBool found = STURDY_FALSE;
+        double marker_seconds = 0.0;
+        check(sturdy_voice_marker_info(voice, "halfway", &found, &marker_seconds) == STURDY_OK && found != STURDY_FALSE && std::fabs(marker_seconds - 0.6) < 1e-6, "the marker is found where it was put");
+        check(sturdy_voice_marker_info(voice, "nowhere", &found, &marker_seconds) == STURDY_OK && found == STURDY_FALSE, "a missing marker is not found");
+        check(sturdy_voice_on_marker(voice, "halfway", [](const char *name, uint32_t, double, void *user) { if (std::string(name) == "halfway") ++*static_cast<int *>(user); }, &hits) == STURDY_OK,
+              "a marker callback is registered");
+        check(sturdy_voice_seek_to_marker(voice, "nowhere", &found) == STURDY_OK && found == STURDY_FALSE, "seeking to a missing marker reports it");
+        check(sturdy_audio_record_events(system, STURDY_TRUE) == STURDY_OK, "event recording starts");
+        uint32_t engine_id = 0;
+        check(sturdy_voice_engine_id(voice, &engine_id) == STURDY_OK && engine_id != 0, "the voice has an engine id");
+        check(sturdy_voice_seek(voice, 0.3) == STURDY_OK, "seek back before the marker");
+        for (int i = 0; i < 90; ++i) {
+            (void)sturdy_audio_system_update(system, 0.005f, nullptr, nullptr);
+            (void)sturdy_audio_system_pull(system, 0, block.data(), static_cast<uint32_t>(block.size()), 256);
+        }
+        check(hits >= 1, "playback crossing the marker calls the callback");
+        SturdyVoiceEvent events[64];
+        uint32_t event_count = 0, remaining = 0;
+        check(sturdy_audio_take_events(system, events, 64, &event_count, &remaining) == STURDY_OK && event_count > 0, "recorded events are taken");
+        bool saw_marker = false, saw_jump = false;
+        for (uint32_t i = 0; i < event_count; ++i) {
+            if (events[i].voice_id == engine_id && events[i].kind == STURDY_VOICE_EVENT_MARKER_HIT && events[i].marker_id == marker_id) saw_marker = true;
+            if (events[i].voice_id == engine_id && events[i].kind == STURDY_VOICE_EVENT_JUMPED) saw_jump = true;
+        }
+        check(saw_marker, "the marker hit is among the events");
+        check(saw_jump, "the seek shows up as a jump");
+        check(sturdy_audio_record_events(system, STURDY_FALSE) == STURDY_OK, "event recording stops");
+        check(sturdy_voice_remove_marker(voice, "halfway") == STURDY_OK, "the marker is removed");
+        check(sturdy_voice_jump_at_marker(voice, "gone", 0.0, 1, &found) == STURDY_OK && found == STURDY_FALSE, "a jump from a missing marker reports it");
+
+        double clock = 0.0;
+        check(sturdy_audio_clock_seconds(system, &clock) == STURDY_OK && clock > 0.1, "the audio clock advances as blocks are mixed");
+        check(sturdy_audio_set_output_volume(system, 0, 0.5f) == STURDY_OK && sturdy_audio_set_output_volume(system, 9, 0.5f) == STURDY_ERROR_OUT_OF_RANGE, "output volume, and a missing output");
+        check(sturdy_audio_set_output_volume(system, 0, -1.0f) == STURDY_ERROR_INVALID_ARGUMENT, "a negative output volume is refused");
+        check(sturdy_audio_set_output_volume(system, 0, 1.0f) == STURDY_OK, "output volume restored");
+
+        SturdyAudioBus music{}, speech{}, reverb{};
+        check(sturdy_audio_bus_create(system, 0, "music", nullptr, 1.0f, &music) == STURDY_OK && sturdy_audio_bus_create(system, 0, "speech", nullptr, 1.0f, &speech) == STURDY_OK, "two buses");
+        check(sturdy_audio_add_ducking(system, music, speech, -12.0f, -40.0f, 0.05f, 0.4f) == STURDY_OK, "music ducks under speech");
+        check(sturdy_audio_bus_create_reverb(system, 0, "hall", 1.8f, 1.0f, 0.3f, 1.0f, &reverb) == STURDY_OK && reverb.id != music.id, "a reverb bus");
+        check(sturdy_audio_bus_create_reverb(system, 0, "bad", 0.0f, 1.0f, 0.3f, 1.0f, &reverb) == STURDY_ERROR_INVALID_ARGUMENT, "a zero rt60 is refused");
+
+        std::vector<float> tap(512);
+        check(sturdy_audio_copy_output_tap(system, 0, tap.data(), static_cast<uint32_t>(tap.size())) == STURDY_OK && peak_of(tap) > 0.0f, "the output tap holds what was rendered");
+        check(sturdy_audio_copy_output_tap(system, 0, tap.data(), 9000) == STURDY_ERROR_OUT_OF_RANGE, "a tap longer than the buffer is refused");
+    }
     check(sturdy_voice_release(voice) == STURDY_OK || true, "the voice handle goes");
 
     // ---- acoustics driven by the system's own update: a wall between source and listener muffles the sound -------------------------------

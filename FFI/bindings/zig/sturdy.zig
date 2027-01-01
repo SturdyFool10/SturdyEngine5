@@ -8,7 +8,7 @@
 const std = @import("std");
 
 pub const ABI_VERSION_MAJOR: u32 = 0;
-pub const ABI_VERSION_MINOR: u32 = 62;
+pub const ABI_VERSION_MINOR: u32 = 66;
 
 /// The all-zero value of a C struct: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
 pub fn zero(comptime T: type) T {
@@ -68,6 +68,17 @@ pub const STURDY_AMBIENT_OCCLUSION_QUALITY_LOW: SturdyAmbientOcclusionQuality = 
 pub const STURDY_AMBIENT_OCCLUSION_QUALITY_MEDIUM: SturdyAmbientOcclusionQuality = 1;
 pub const STURDY_AMBIENT_OCCLUSION_QUALITY_HIGH: SturdyAmbientOcclusionQuality = 2;
 pub const STURDY_AMBIENT_OCCLUSION_QUALITY_ULTRA: SturdyAmbientOcclusionQuality = 3;
+
+pub const SturdyAnimInterpolation = i32;
+pub const STURDY_ANIM_INTERPOLATION_STEP: SturdyAnimInterpolation = 0;
+pub const STURDY_ANIM_INTERPOLATION_LINEAR: SturdyAnimInterpolation = 1;
+pub const STURDY_ANIM_INTERPOLATION_CUBIC_SPLINE: SturdyAnimInterpolation = 2;
+
+/// Which property of a joint a track animates.
+pub const SturdyAnimProperty = i32;
+pub const STURDY_ANIM_PROPERTY_TRANSLATION: SturdyAnimProperty = 0;
+pub const STURDY_ANIM_PROPERTY_ROTATION: SturdyAnimProperty = 1;
+pub const STURDY_ANIM_PROPERTY_SCALE: SturdyAnimProperty = 2;
 
 /// Optional parts of the build / machine, as a bit set from `sturdy_async_features`.
 pub const SturdyAsyncFeature = i32;
@@ -253,6 +264,11 @@ pub const STURDY_CHAR_CLASS_WHITESPACE: SturdyCharClass = 0;
 pub const STURDY_CHAR_CLASS_WORD: SturdyCharClass = 1;
 pub const STURDY_CHAR_CLASS_PUNCTUATION: SturdyCharClass = 2;
 
+pub const SturdyCjkPolicy = i32;
+pub const STURDY_CJK_POLICY_AUTO: SturdyCjkPolicy = 0;
+pub const STURDY_CJK_POLICY_PREFER_EMBEDDED: SturdyCjkPolicy = 1;
+pub const STURDY_CJK_POLICY_PREFER_SYSTEM: SturdyCjkPolicy = 2;
+
 /// Swapchain color space, including real display HDR transfer functions. Matches `RHI::ColorSpace`. `STURDY_COLOR_SPACE_DOLBY_VISION` is declared for completeness but not implemented by either backend yet; requesting it will not succeed.
 pub const SturdyColorSpace = i32;
 pub const STURDY_COLOR_SPACE_SRGB_NONLINEAR: SturdyColorSpace = 0;
@@ -309,6 +325,18 @@ pub const SturdyCpuCoreType = i32;
 pub const STURDY_CPU_CORE_UNKNOWN: SturdyCpuCoreType = 0;
 pub const STURDY_CPU_CORE_EFFICIENCY: SturdyCpuCoreType = 1;
 pub const STURDY_CPU_CORE_PERFORMANCE: SturdyCpuCoreType = 2;
+
+/// What happens to a request beyond `max_instances`.
+pub const SturdyCueLimit = i32;
+pub const STURDY_CUE_LIMIT_REJECT_NEW: SturdyCueLimit = 0;
+pub const STURDY_CUE_LIMIT_STOP_OLDEST: SturdyCueLimit = 1;
+
+/// How a cue picks which of its variations to play.
+pub const SturdyCueSelection = i32;
+pub const STURDY_CUE_RANDOM: SturdyCueSelection = 0;
+pub const STURDY_CUE_RANDOM_NO_REPEAT: SturdyCueSelection = 1;
+pub const STURDY_CUE_ROUND_ROBIN: SturdyCueSelection = 2;
+pub const STURDY_CUE_LAYERED: SturdyCueSelection = 3;
 
 pub const SturdyCullMode = i32;
 pub const STURDY_CULL_MODE_NONE: SturdyCullMode = 0;
@@ -393,6 +421,10 @@ pub const SturdyEditKind = i32;
 pub const STURDY_EDIT_STANDALONE: SturdyEditKind = 0;
 pub const STURDY_EDIT_TYPING: SturdyEditKind = 1;
 pub const STURDY_EDIT_DELETION: SturdyEditKind = 2;
+
+pub const SturdyEmojiPolicy = i32;
+pub const STURDY_EMOJI_POLICY_PREFER_EMBEDDED: SturdyEmojiPolicy = 0;
+pub const STURDY_EMOJI_POLICY_PREFER_SYSTEM: SturdyEmojiPolicy = 1;
 
 /// What the eyes are doing.
 pub const SturdyEyeState = i32;
@@ -653,6 +685,14 @@ pub const STURDY_GAMEPAD_TRIGGER_OUTCOME_SOFTWARE_ONLY: SturdyGamepadTriggerOutc
 pub const SturdyGamepadTriggerSide = i32;
 pub const STURDY_GAMEPAD_TRIGGER_LEFT: SturdyGamepadTriggerSide = 0;
 pub const STURDY_GAMEPAD_TRIGGER_RIGHT: SturdyGamepadTriggerSide = 1;
+
+/// Where a gaze provider stands.
+pub const SturdyGazeProviderStatus = i32;
+pub const STURDY_GAZE_PROVIDER_STOPPED: SturdyGazeProviderStatus = 0;
+pub const STURDY_GAZE_PROVIDER_STARTING: SturdyGazeProviderStatus = 1;
+pub const STURDY_GAZE_PROVIDER_RUNNING: SturdyGazeProviderStatus = 2;
+pub const STURDY_GAZE_PROVIDER_UNAVAILABLE: SturdyGazeProviderStatus = 3;
+pub const STURDY_GAZE_PROVIDER_FAILED: SturdyGazeProviderStatus = 4;
 
 /// What produced a gaze sample.
 pub const SturdyGazeSource = i32;
@@ -1024,6 +1064,14 @@ pub const STURDY_MAC_MATERIAL_CONTENT_BACKGROUND: SturdyMacMaterial = 11;
 pub const STURDY_MAC_MATERIAL_UNDER_WINDOW_BACKGROUND: SturdyMacMaterial = 12;
 pub const STURDY_MAC_MATERIAL_UNDER_PAGE_BACKGROUND: SturdyMacMaterial = 13;
 
+/// What playback does on reaching a marker.
+pub const SturdyMarkerAction = i32;
+pub const STURDY_MARKER_ACTION_NONE: SturdyMarkerAction = 0;
+pub const STURDY_MARKER_ACTION_JUMP: SturdyMarkerAction = 1;
+pub const STURDY_MARKER_ACTION_STOP: SturdyMarkerAction = 2;
+pub const STURDY_MARKER_ACTION_PAUSE: SturdyMarkerAction = 3;
+pub const STURDY_MARKER_ACTION_FADE_STOP: SturdyMarkerAction = 4;
+
 /// Where a buffer's backing memory lives.
 pub const SturdyMemoryLocation = i32;
 pub const STURDY_MEMORY_LOCATION_DEVICE_LOCAL: SturdyMemoryLocation = 0;
@@ -1053,6 +1101,12 @@ pub const SturdyMouseOrigin = i32;
 pub const STURDY_MOUSE_ORIGIN_HARDWARE: SturdyMouseOrigin = 0;
 pub const STURDY_MOUSE_ORIGIN_TOUCH: SturdyMouseOrigin = 1;
 pub const STURDY_MOUSE_ORIGIN_PEN: SturdyMouseOrigin = 2;
+
+/// When a transition or a stinger waits for the music's grid.
+pub const SturdyMusicQuantize = i32;
+pub const STURDY_MUSIC_QUANTIZE_IMMEDIATE: SturdyMusicQuantize = 0;
+pub const STURDY_MUSIC_QUANTIZE_NEXT_BEAT: SturdyMusicQuantize = 1;
+pub const STURDY_MUSIC_QUANTIZE_NEXT_BAR: SturdyMusicQuantize = 2;
 
 pub const SturdyNavDirection = i32;
 pub const STURDY_NAV_UP: SturdyNavDirection = 0;
@@ -1483,6 +1537,22 @@ pub const STURDY_TASKBAR_PROGRESS_NORMAL: SturdyTaskbarProgress = 2;
 pub const STURDY_TASKBAR_PROGRESS_PAUSED: SturdyTaskbarProgress = 3;
 pub const STURDY_TASKBAR_PROGRESS_ERROR: SturdyTaskbarProgress = 4;
 
+pub const SturdyText3dAlignment = i32;
+pub const STURDY_TEXT3D_ALIGN_START: SturdyText3dAlignment = 0;
+pub const STURDY_TEXT3D_ALIGN_CENTER: SturdyText3dAlignment = 1;
+pub const STURDY_TEXT3D_ALIGN_END: SturdyText3dAlignment = 2;
+
+pub const SturdyText3dAnchor = i32;
+pub const STURDY_TEXT3D_ANCHOR_BASELINE: SturdyText3dAnchor = 0;
+pub const STURDY_TEXT3D_ANCHOR_TOP: SturdyText3dAnchor = 1;
+pub const STURDY_TEXT3D_ANCHOR_MIDDLE: SturdyText3dAnchor = 2;
+pub const STURDY_TEXT3D_ANCHOR_BOTTOM: SturdyText3dAnchor = 3;
+
+pub const SturdyText3dRaster = i32;
+pub const STURDY_TEXT3D_RASTER_AUTO: SturdyText3dRaster = 0;
+pub const STURDY_TEXT3D_RASTER_SDF: SturdyText3dRaster = 1;
+pub const STURDY_TEXT3D_RASTER_MSDF: SturdyText3dRaster = 2;
+
 pub const SturdyTextCapitalization = i32;
 pub const STURDY_TEXT_CAPITALIZATION_NONE: SturdyTextCapitalization = 0;
 pub const STURDY_TEXT_CAPITALIZATION_SENTENCES: SturdyTextCapitalization = 1;
@@ -1753,6 +1823,38 @@ pub const STURDY_VERTEX_FORMAT_FLOAT16X4: SturdyVertexFormat = 17;
 pub const SturdyVertexStepMode = i32;
 pub const STURDY_VERTEX_STEP_MODE_VERTEX: SturdyVertexStepMode = 0;
 pub const STURDY_VERTEX_STEP_MODE_INSTANCE: SturdyVertexStepMode = 1;
+
+/// What happened to a voice.
+pub const SturdyVoiceEventKind = i32;
+pub const STURDY_VOICE_EVENT_STARTED: SturdyVoiceEventKind = 0;
+pub const STURDY_VOICE_EVENT_MARKER_HIT: SturdyVoiceEventKind = 1;
+pub const STURDY_VOICE_EVENT_JUMPED: SturdyVoiceEventKind = 2;
+pub const STURDY_VOICE_EVENT_LOOPED: SturdyVoiceEventKind = 3;
+pub const STURDY_VOICE_EVENT_PAUSED: SturdyVoiceEventKind = 4;
+pub const STURDY_VOICE_EVENT_FINISHED: SturdyVoiceEventKind = 5;
+
+pub const SturdyVrApplyMode = i32;
+pub const STURDY_VR_APPLY_NO_CHANGE: SturdyVrApplyMode = 0;
+pub const STURDY_VR_APPLY_IN_PLACE: SturdyVrApplyMode = 1;
+pub const STURDY_VR_APPLY_REBUILT: SturdyVrApplyMode = 2;
+
+pub const SturdyVrFoveationMode = i32;
+pub const STURDY_VR_FOVEATION_OFF: SturdyVrFoveationMode = 0;
+pub const STURDY_VR_FOVEATION_ENGINE: SturdyVrFoveationMode = 1;
+pub const STURDY_VR_FOVEATION_RUNTIME: SturdyVrFoveationMode = 2;
+
+/// What provides a hand's joints.
+pub const SturdyVrHandSource = i32;
+pub const STURDY_VR_HAND_SOURCE_UNKNOWN: SturdyVrHandSource = 0;
+pub const STURDY_VR_HAND_SOURCE_UNOBSTRUCTED: SturdyVrHandSource = 1;
+pub const STURDY_VR_HAND_SOURCE_CONTROLLER: SturdyVrHandSource = 2;
+
+pub const SturdyVrState = i32;
+pub const STURDY_VR_STATE_OFF: SturdyVrState = 0;
+pub const STURDY_VR_STATE_WAITING_FOR_RUNTIME: SturdyVrState = 1;
+pub const STURDY_VR_STATE_STARTING: SturdyVrState = 2;
+pub const STURDY_VR_STATE_RUNNING: SturdyVrState = 3;
+pub const STURDY_VR_STATE_REBUILDING: SturdyVrState = 4;
 
 /// Windows 11 `DWM_WINDOW_CORNER_PREFERENCE`.
 pub const SturdyWindowCornerPreference = i32;
@@ -2110,6 +2212,9 @@ pub const SturdyUpdateHook = ?*const fn (SturdyEngine, f64, ?*anyopaque) callcon
 /// Called inside `sturdy_render_target_render_view` to describe the view: fill the camera, lighting and render-graph settings of `frame` with the usual `sturdy_frame_*` setters. The frame starts as the standard pipeline with the camera viewport set to the target's size. Return false to skip rendering.
 pub const SturdyViewCallback = ?*const fn (SturdyEngine, [*c]const SturdyFrameInput, SturdyFrame, ?*anyopaque) callconv(.c) u8;
 
+/// Called when playback crosses a marker, from the thread that calls `sturdy_audio_system_update` / the engine's update. `marker` is valid only during the call.
+pub const SturdyVoiceMarkerCallback = ?*const fn ([*c]const u8, u32, f64, ?*anyopaque) callconv(.c) void;
+
 /// Called when beats resume after a stall; `seconds` is how long the stall lasted.
 pub const SturdyWatchdogRecoverCallback = ?*const fn (f64, ?*anyopaque) callconv(.c) void;
 
@@ -2418,6 +2523,46 @@ comptime {
     if (@offsetOf(SturdyAmbientOcclusionSettings, "reserved2") != 37) @compileError("SturdyAmbientOcclusionSettings.reserved2: offset differs from the C header");
 }
 
+pub const SturdyAnimClip = extern struct {
+    token: u64,
+};
+comptime {
+    if (@sizeOf(SturdyAnimClip) != 8 or @alignOf(SturdyAnimClip) != 8) @compileError("SturdyAnimClip: layout differs from the C header");
+    if (@offsetOf(SturdyAnimClip, "token") != 0) @compileError("SturdyAnimClip.token: offset differs from the C header");
+}
+
+pub const SturdyAnimGraph = extern struct {
+    token: u64,
+};
+comptime {
+    if (@sizeOf(SturdyAnimGraph) != 8 or @alignOf(SturdyAnimGraph) != 8) @compileError("SturdyAnimGraph: layout differs from the C header");
+    if (@offsetOf(SturdyAnimGraph, "token") != 0) @compileError("SturdyAnimGraph.token: offset differs from the C header");
+}
+
+pub const SturdyAnimGraphInstance = extern struct {
+    token: u64,
+};
+comptime {
+    if (@sizeOf(SturdyAnimGraphInstance) != 8 or @alignOf(SturdyAnimGraphInstance) != 8) @compileError("SturdyAnimGraphInstance: layout differs from the C header");
+    if (@offsetOf(SturdyAnimGraphInstance, "token") != 0) @compileError("SturdyAnimGraphInstance.token: offset differs from the C header");
+}
+
+pub const SturdyAnimMorphSet = extern struct {
+    token: u64,
+};
+comptime {
+    if (@sizeOf(SturdyAnimMorphSet) != 8 or @alignOf(SturdyAnimMorphSet) != 8) @compileError("SturdyAnimMorphSet: layout differs from the C header");
+    if (@offsetOf(SturdyAnimMorphSet, "token") != 0) @compileError("SturdyAnimMorphSet.token: offset differs from the C header");
+}
+
+pub const SturdyAnimSkeleton = extern struct {
+    token: u64,
+};
+comptime {
+    if (@sizeOf(SturdyAnimSkeleton) != 8 or @alignOf(SturdyAnimSkeleton) != 8) @compileError("SturdyAnimSkeleton: layout differs from the C header");
+    if (@offsetOf(SturdyAnimSkeleton, "token") != 0) @compileError("SturdyAnimSkeleton.token: offset differs from the C header");
+}
+
 /// Animation loaded from a file on its own (BVH mocap, or glTF/FBX with no mesh such as Mixamo downloads). Owned: valid until `sturdy_animation_set_release`.
 pub const SturdyAnimationSet = extern struct {
     token: u64,
@@ -2543,6 +2688,21 @@ comptime {
     if (@offsetOf(SturdyAudioAcousticsSettings, "doppler_factor") != 92) @compileError("SturdyAudioAcousticsSettings.doppler_factor: offset differs from the C header");
 }
 
+/// One band of an octave-band analysis.
+pub const SturdyAudioBandLevel = extern struct {
+    center_hz: f32,
+    low_hz: f32,
+    high_hz: f32,
+    level_db: f32,
+};
+comptime {
+    if (@sizeOf(SturdyAudioBandLevel) != 16 or @alignOf(SturdyAudioBandLevel) != 4) @compileError("SturdyAudioBandLevel: layout differs from the C header");
+    if (@offsetOf(SturdyAudioBandLevel, "center_hz") != 0) @compileError("SturdyAudioBandLevel.center_hz: offset differs from the C header");
+    if (@offsetOf(SturdyAudioBandLevel, "low_hz") != 4) @compileError("SturdyAudioBandLevel.low_hz: offset differs from the C header");
+    if (@offsetOf(SturdyAudioBandLevel, "high_hz") != 8) @compileError("SturdyAudioBandLevel.high_hz: offset differs from the C header");
+    if (@offsetOf(SturdyAudioBandLevel, "level_db") != 12) @compileError("SturdyAudioBandLevel.level_db: offset differs from the C header");
+}
+
 /// A mix bus: voices sent to it share its volume, mute, effects and meter, and it feeds its parent (ultimately its output's master). Typical use: one bus per call participant, one for music, one for effects. Buses live as long as the engine.
 pub const SturdyAudioBus = extern struct {
     id: u32,
@@ -2585,6 +2745,55 @@ comptime {
     if (@offsetOf(SturdyAudioConfig, "max_physical_voices") != 20) @compileError("SturdyAudioConfig.max_physical_voices: offset differs from the C header");
     if (@offsetOf(SturdyAudioConfig, "mix_threads") != 24) @compileError("SturdyAudioConfig.mix_threads: offset differs from the C header");
     if (@offsetOf(SturdyAudioConfig, "open_device") != 28) @compileError("SturdyAudioConfig.open_device: offset differs from the C header");
+}
+
+pub const SturdyAudioCue = extern struct {
+    token: u64,
+};
+comptime {
+    if (@sizeOf(SturdyAudioCue) != 8 or @alignOf(SturdyAudioCue) != 8) @compileError("SturdyAudioCue: layout differs from the C header");
+    if (@offsetOf(SturdyAudioCue, "token") != 0) @compileError("SturdyAudioCue.token: offset differs from the C header");
+}
+
+/// A sound effect with variations: which sounds, how they are chosen and varied, and how many may play at once. Initialise with `sturdy_audio_cue_options_init`.
+pub const SturdyAudioCueOptions = extern struct {
+    /// Set to `sizeof(SturdyAudioCueOptions)`.
+    struct_size: u32,
+    selection: i32,
+    volume: f32,
+    /// A random +-fraction of volume per play.
+    volume_variation: f32,
+    pitch: f32,
+    /// A random +-semitones per play.
+    pitch_variation_semitones: f32,
+    /// 0 for no limit.
+    max_instances: u32,
+    limit: i32,
+    /// Requests closer together than this are ignored.
+    cooldown_seconds: f32,
+    /// Placed in the world (true) or heard as recorded (false).
+    spatial: u8,
+};
+comptime {
+    if (@sizeOf(SturdyAudioCueOptions) != 40 or @alignOf(SturdyAudioCueOptions) != 4) @compileError("SturdyAudioCueOptions: layout differs from the C header");
+    if (@offsetOf(SturdyAudioCueOptions, "struct_size") != 0) @compileError("SturdyAudioCueOptions.struct_size: offset differs from the C header");
+    if (@offsetOf(SturdyAudioCueOptions, "selection") != 4) @compileError("SturdyAudioCueOptions.selection: offset differs from the C header");
+    if (@offsetOf(SturdyAudioCueOptions, "volume") != 8) @compileError("SturdyAudioCueOptions.volume: offset differs from the C header");
+    if (@offsetOf(SturdyAudioCueOptions, "volume_variation") != 12) @compileError("SturdyAudioCueOptions.volume_variation: offset differs from the C header");
+    if (@offsetOf(SturdyAudioCueOptions, "pitch") != 16) @compileError("SturdyAudioCueOptions.pitch: offset differs from the C header");
+    if (@offsetOf(SturdyAudioCueOptions, "pitch_variation_semitones") != 20) @compileError("SturdyAudioCueOptions.pitch_variation_semitones: offset differs from the C header");
+    if (@offsetOf(SturdyAudioCueOptions, "max_instances") != 24) @compileError("SturdyAudioCueOptions.max_instances: offset differs from the C header");
+    if (@offsetOf(SturdyAudioCueOptions, "limit") != 28) @compileError("SturdyAudioCueOptions.limit: offset differs from the C header");
+    if (@offsetOf(SturdyAudioCueOptions, "cooldown_seconds") != 32) @compileError("SturdyAudioCueOptions.cooldown_seconds: offset differs from the C header");
+    if (@offsetOf(SturdyAudioCueOptions, "spatial") != 36) @compileError("SturdyAudioCueOptions.spatial: offset differs from the C header");
+}
+
+pub const SturdyAudioCuePlayer = extern struct {
+    token: u64,
+};
+comptime {
+    if (@sizeOf(SturdyAudioCuePlayer) != 8 or @alignOf(SturdyAudioCuePlayer) != 8) @compileError("SturdyAudioCuePlayer: layout differs from the C header");
+    if (@offsetOf(SturdyAudioCuePlayer, "token") != 0) @compileError("SturdyAudioCuePlayer.token: offset differs from the C header");
 }
 
 /// How a game value becomes an audio value: piecewise through `points` (pairs of `x, y`, sorted by x), clamped at both ends.
@@ -2748,6 +2957,14 @@ comptime {
     if (@offsetOf(SturdyAudioMaterials, "token") != 0) @compileError("SturdyAudioMaterials.token: offset differs from the C header");
 }
 
+pub const SturdyAudioMusicPlayer = extern struct {
+    token: u64,
+};
+comptime {
+    if (@sizeOf(SturdyAudioMusicPlayer) != 8 or @alignOf(SturdyAudioMusicPlayer) != 8) @compileError("SturdyAudioMusicPlayer: layout differs from the C header");
+    if (@offsetOf(SturdyAudioMusicPlayer, "token") != 0) @compileError("SturdyAudioMusicPlayer.token: offset differs from the C header");
+}
+
 pub const SturdyAudioNetworkSink = extern struct {
     token: u64,
 };
@@ -2802,6 +3019,19 @@ pub const SturdyAudioPhysicalReverb = extern struct {
 comptime {
     if (@sizeOf(SturdyAudioPhysicalReverb) != 8 or @alignOf(SturdyAudioPhysicalReverb) != 8) @compileError("SturdyAudioPhysicalReverb: layout differs from the C header");
     if (@offsetOf(SturdyAudioPhysicalReverb, "token") != 0) @compileError("SturdyAudioPhysicalReverb.token: offset differs from the C header");
+}
+
+/// One frame of a pitch track.
+pub const SturdyAudioPitchFrame = extern struct {
+    seconds: f64,
+    frequency_hz: f32,
+    confidence: f32,
+};
+comptime {
+    if (@sizeOf(SturdyAudioPitchFrame) != 16 or @alignOf(SturdyAudioPitchFrame) != 8) @compileError("SturdyAudioPitchFrame: layout differs from the C header");
+    if (@offsetOf(SturdyAudioPitchFrame, "seconds") != 0) @compileError("SturdyAudioPitchFrame.seconds: offset differs from the C header");
+    if (@offsetOf(SturdyAudioPitchFrame, "frequency_hz") != 8) @compileError("SturdyAudioPitchFrame.frequency_hz: offset differs from the C header");
+    if (@offsetOf(SturdyAudioPitchFrame, "confidence") != 12) @compileError("SturdyAudioPitchFrame.confidence: offset differs from the C header");
 }
 
 pub const SturdyAudioRayHit = extern struct {
@@ -3087,6 +3317,17 @@ comptime {
     if (@offsetOf(SturdyAudioSpectralFeatures, "energy") != 28) @compileError("SturdyAudioSpectralFeatures.energy: offset differs from the C header");
 }
 
+/// A peak of a magnitude spectrum, its frequency interpolated between bins.
+pub const SturdyAudioSpectralPeak = extern struct {
+    frequency_hz: f32,
+    magnitude: f32,
+};
+comptime {
+    if (@sizeOf(SturdyAudioSpectralPeak) != 8 or @alignOf(SturdyAudioSpectralPeak) != 4) @compileError("SturdyAudioSpectralPeak: layout differs from the C header");
+    if (@offsetOf(SturdyAudioSpectralPeak, "frequency_hz") != 0) @compileError("SturdyAudioSpectralPeak.frequency_hz: offset differs from the C header");
+    if (@offsetOf(SturdyAudioSpectralPeak, "magnitude") != 4) @compileError("SturdyAudioSpectralPeak.magnitude: offset differs from the C header");
+}
+
 /// A live visualizer: push audio as it arrives, read smoothed log-spaced bars with peak hold.
 pub const SturdyAudioSpectrum = extern struct {
     token: u64,
@@ -3218,6 +3459,30 @@ comptime {
     if (@offsetOf(SturdyAudioSystemOptions, "output_channel_counts") != 56) @compileError("SturdyAudioSystemOptions.output_channel_counts: offset differs from the C header");
     if (@offsetOf(SturdyAudioSystemOptions, "device_names") != 64) @compileError("SturdyAudioSystemOptions.device_names: offset differs from the C header");
     if (@offsetOf(SturdyAudioSystemOptions, "hrtf_path") != 72) @compileError("SturdyAudioSystemOptions.hrtf_path: offset differs from the C header");
+}
+
+/// A tempo (and time signature) from `beat` on.
+pub const SturdyAudioTempoChange = extern struct {
+    beat: f64,
+    bpm: f64,
+    beats_per_bar: u32,
+    reserved: u32,
+};
+comptime {
+    if (@sizeOf(SturdyAudioTempoChange) != 24 or @alignOf(SturdyAudioTempoChange) != 8) @compileError("SturdyAudioTempoChange: layout differs from the C header");
+    if (@offsetOf(SturdyAudioTempoChange, "beat") != 0) @compileError("SturdyAudioTempoChange.beat: offset differs from the C header");
+    if (@offsetOf(SturdyAudioTempoChange, "bpm") != 8) @compileError("SturdyAudioTempoChange.bpm: offset differs from the C header");
+    if (@offsetOf(SturdyAudioTempoChange, "beats_per_bar") != 16) @compileError("SturdyAudioTempoChange.beats_per_bar: offset differs from the C header");
+    if (@offsetOf(SturdyAudioTempoChange, "reserved") != 20) @compileError("SturdyAudioTempoChange.reserved: offset differs from the C header");
+}
+
+/// Beats and bars over time, with tempo and time-signature changes.
+pub const SturdyAudioTempoMap = extern struct {
+    token: u64,
+};
+comptime {
+    if (@sizeOf(SturdyAudioTempoMap) != 8 or @alignOf(SturdyAudioTempoMap) != 8) @compileError("SturdyAudioTempoMap: layout differs from the C header");
+    if (@offsetOf(SturdyAudioTempoMap, "token") != 0) @compileError("SturdyAudioTempoMap.token: offset differs from the C header");
 }
 
 pub const SturdyAudioVoxelGrid = extern struct {
@@ -4761,6 +5026,84 @@ comptime {
     if (@offsetOf(SturdyFileFilter, "pattern") != 8) @compileError("SturdyFileFilter.pattern: offset differs from the C header");
 }
 
+/// A font the font manager should assemble: a role, preferred families, weight, slant, OpenType features and language.
+pub const SturdyFontRequest = extern struct {
+    struct_size: u32,
+    /// `ui`, `world`, `system-ui`, `sans-serif`, `serif`, `monospace`, `emoji`, `symbols`, `math` or `cjk`. NULL is `ui`.
+    role: [*c]const u8,
+    /// Tried before the role's own chain; generic names (`monospace`, `serif`) are accepted.
+    families: [*c]const [*c]const u8,
+    family_count: u32,
+    /// CSS weight; 0 is 400.
+    weight: u16,
+    italic: u8,
+    /// OpenType features, comma separated (`liga, -calt, ss01, cv05=2`). NULL for none.
+    features: [*c]const u8,
+    /// BCP 47 language (`ja`, `zh-Hant`); picks regional CJK fonts and `locl` forms. NULL for none.
+    language: [*c]const u8,
+    /// Leave the colour emoji font / the coverage fallbacks out of the stack.
+    no_emoji: u8,
+    no_fallbacks: u8,
+    /// Emoji families tried, in order, before the manager's emoji font (this stack only).
+    emoji_families: [*c]const [*c]const u8,
+    emoji_family_count: u32,
+    /// Families attached as fallbacks, in order, before the ones the engine picks by coverage.
+    fallback_families: [*c]const [*c]const u8,
+    fallback_family_count: u32,
+};
+comptime {
+    if (@sizeOf(SturdyFontRequest) != 88 or @alignOf(SturdyFontRequest) != 8) @compileError("SturdyFontRequest: layout differs from the C header");
+    if (@offsetOf(SturdyFontRequest, "struct_size") != 0) @compileError("SturdyFontRequest.struct_size: offset differs from the C header");
+    if (@offsetOf(SturdyFontRequest, "role") != 8) @compileError("SturdyFontRequest.role: offset differs from the C header");
+    if (@offsetOf(SturdyFontRequest, "families") != 16) @compileError("SturdyFontRequest.families: offset differs from the C header");
+    if (@offsetOf(SturdyFontRequest, "family_count") != 24) @compileError("SturdyFontRequest.family_count: offset differs from the C header");
+    if (@offsetOf(SturdyFontRequest, "weight") != 28) @compileError("SturdyFontRequest.weight: offset differs from the C header");
+    if (@offsetOf(SturdyFontRequest, "italic") != 30) @compileError("SturdyFontRequest.italic: offset differs from the C header");
+    if (@offsetOf(SturdyFontRequest, "features") != 32) @compileError("SturdyFontRequest.features: offset differs from the C header");
+    if (@offsetOf(SturdyFontRequest, "language") != 40) @compileError("SturdyFontRequest.language: offset differs from the C header");
+    if (@offsetOf(SturdyFontRequest, "no_emoji") != 48) @compileError("SturdyFontRequest.no_emoji: offset differs from the C header");
+    if (@offsetOf(SturdyFontRequest, "no_fallbacks") != 49) @compileError("SturdyFontRequest.no_fallbacks: offset differs from the C header");
+    if (@offsetOf(SturdyFontRequest, "emoji_families") != 56) @compileError("SturdyFontRequest.emoji_families: offset differs from the C header");
+    if (@offsetOf(SturdyFontRequest, "emoji_family_count") != 64) @compileError("SturdyFontRequest.emoji_family_count: offset differs from the C header");
+    if (@offsetOf(SturdyFontRequest, "fallback_families") != 72) @compileError("SturdyFontRequest.fallback_families: offset differs from the C header");
+    if (@offsetOf(SturdyFontRequest, "fallback_family_count") != 80) @compileError("SturdyFontRequest.fallback_family_count: offset differs from the C header");
+}
+
+pub const SturdyFontSettings = extern struct {
+    /// Set by `sturdy_font_settings_init`; checked by every function taking the struct.
+    struct_size: u32,
+    /// Replaces the bundled Maple Mono as the `ui` role when that family is installed or registered. NULL or empty keeps Maple.
+    default_ui_font_family: [*c]const u8,
+    /// The same for the `world` role. NULL or empty follows the UI font.
+    default_world_font_family: [*c]const u8,
+    /// The colour emoji family to use instead of the bundled one. NULL or empty keeps the bundled Noto Color Emoji.
+    emoji_font_family: [*c]const u8,
+    /// Scanned in addition to the system's and the application's own `Fonts` directories.
+    extra_search_directories: [*c]const [*c]const u8,
+    extra_search_directory_count: u32,
+    /// False limits the catalog to the bundled fonts, the application's `Fonts` directories and `extra_search_directories`.
+    use_system_fonts: u8,
+    /// A `SturdyCjkPolicy`.
+    cjk_policy: u32,
+    /// A `SturdyEmojiPolicy`.
+    emoji_policy: u32,
+    /// The regional Han form to prefer: 0 Simplified, 1 Traditional, 2 Japanese, 3 Korean; -1 reads the user's locale.
+    cjk_variant: i32,
+};
+comptime {
+    if (@sizeOf(SturdyFontSettings) != 64 or @alignOf(SturdyFontSettings) != 8) @compileError("SturdyFontSettings: layout differs from the C header");
+    if (@offsetOf(SturdyFontSettings, "struct_size") != 0) @compileError("SturdyFontSettings.struct_size: offset differs from the C header");
+    if (@offsetOf(SturdyFontSettings, "default_ui_font_family") != 8) @compileError("SturdyFontSettings.default_ui_font_family: offset differs from the C header");
+    if (@offsetOf(SturdyFontSettings, "default_world_font_family") != 16) @compileError("SturdyFontSettings.default_world_font_family: offset differs from the C header");
+    if (@offsetOf(SturdyFontSettings, "emoji_font_family") != 24) @compileError("SturdyFontSettings.emoji_font_family: offset differs from the C header");
+    if (@offsetOf(SturdyFontSettings, "extra_search_directories") != 32) @compileError("SturdyFontSettings.extra_search_directories: offset differs from the C header");
+    if (@offsetOf(SturdyFontSettings, "extra_search_directory_count") != 40) @compileError("SturdyFontSettings.extra_search_directory_count: offset differs from the C header");
+    if (@offsetOf(SturdyFontSettings, "use_system_fonts") != 44) @compileError("SturdyFontSettings.use_system_fonts: offset differs from the C header");
+    if (@offsetOf(SturdyFontSettings, "cjk_policy") != 48) @compileError("SturdyFontSettings.cjk_policy: offset differs from the C header");
+    if (@offsetOf(SturdyFontSettings, "emoji_policy") != 52) @compileError("SturdyFontSettings.emoji_policy: offset differs from the C header");
+    if (@offsetOf(SturdyFontSettings, "cjk_variant") != 56) @compileError("SturdyFontSettings.cjk_variant: offset differs from the C header");
+}
+
 /// What a device can do with a texture format.
 pub const SturdyFormatCapabilities = extern struct {
     sampled: u8,
@@ -5302,6 +5645,68 @@ comptime {
     if (@offsetOf(SturdyGamepadTriggerSample, "past_break") != 12) @compileError("SturdyGamepadTriggerSample.past_break: offset differs from the C header");
 }
 
+/// What a gaze source can report. Initialise with `struct_size` (or `sturdy_gaze_capabilities_init`).
+pub const SturdyGazeCapabilities = extern struct {
+    /// Set to `sizeof(SturdyGazeCapabilities)`.
+    struct_size: u32,
+    /// Nominal sample rate in hertz; 0 when unknown.
+    nominal_rate_hz: f32,
+    per_eye: u8,
+    eye_openness: u8,
+    pupil_diameter: u8,
+    /// Rays with a real origin rather than directions from the head's centre.
+    origin_3d: u8,
+    screen_point: u8,
+    convergence_distance: u8,
+    user_presence: u8,
+    reserved: u8,
+};
+comptime {
+    if (@sizeOf(SturdyGazeCapabilities) != 16 or @alignOf(SturdyGazeCapabilities) != 4) @compileError("SturdyGazeCapabilities: layout differs from the C header");
+    if (@offsetOf(SturdyGazeCapabilities, "struct_size") != 0) @compileError("SturdyGazeCapabilities.struct_size: offset differs from the C header");
+    if (@offsetOf(SturdyGazeCapabilities, "nominal_rate_hz") != 4) @compileError("SturdyGazeCapabilities.nominal_rate_hz: offset differs from the C header");
+    if (@offsetOf(SturdyGazeCapabilities, "per_eye") != 8) @compileError("SturdyGazeCapabilities.per_eye: offset differs from the C header");
+    if (@offsetOf(SturdyGazeCapabilities, "eye_openness") != 9) @compileError("SturdyGazeCapabilities.eye_openness: offset differs from the C header");
+    if (@offsetOf(SturdyGazeCapabilities, "pupil_diameter") != 10) @compileError("SturdyGazeCapabilities.pupil_diameter: offset differs from the C header");
+    if (@offsetOf(SturdyGazeCapabilities, "origin_3d") != 11) @compileError("SturdyGazeCapabilities.origin_3d: offset differs from the C header");
+    if (@offsetOf(SturdyGazeCapabilities, "screen_point") != 12) @compileError("SturdyGazeCapabilities.screen_point: offset differs from the C header");
+    if (@offsetOf(SturdyGazeCapabilities, "convergence_distance") != 13) @compileError("SturdyGazeCapabilities.convergence_distance: offset differs from the C header");
+    if (@offsetOf(SturdyGazeCapabilities, "user_presence") != 14) @compileError("SturdyGazeCapabilities.user_presence: offset differs from the C header");
+    if (@offsetOf(SturdyGazeCapabilities, "reserved") != 15) @compileError("SturdyGazeCapabilities.reserved: offset differs from the C header");
+}
+
+/// A flat display the user looks at, for converting gaze to pixels.
+pub const SturdyGazeDisplayGeometry = extern struct {
+    width_mm: f32,
+    height_mm: f32,
+    viewing_distance_mm: f32,
+    width_px: u32,
+    height_px: u32,
+};
+comptime {
+    if (@sizeOf(SturdyGazeDisplayGeometry) != 20 or @alignOf(SturdyGazeDisplayGeometry) != 4) @compileError("SturdyGazeDisplayGeometry: layout differs from the C header");
+    if (@offsetOf(SturdyGazeDisplayGeometry, "width_mm") != 0) @compileError("SturdyGazeDisplayGeometry.width_mm: offset differs from the C header");
+    if (@offsetOf(SturdyGazeDisplayGeometry, "height_mm") != 4) @compileError("SturdyGazeDisplayGeometry.height_mm: offset differs from the C header");
+    if (@offsetOf(SturdyGazeDisplayGeometry, "viewing_distance_mm") != 8) @compileError("SturdyGazeDisplayGeometry.viewing_distance_mm: offset differs from the C header");
+    if (@offsetOf(SturdyGazeDisplayGeometry, "width_px") != 12) @compileError("SturdyGazeDisplayGeometry.width_px: offset differs from the C header");
+    if (@offsetOf(SturdyGazeDisplayGeometry, "height_px") != 16) @compileError("SturdyGazeDisplayGeometry.height_px: offset differs from the C header");
+}
+
+/// A window's rectangle on the display, in pixels.
+pub const SturdyGazeDisplayRect = extern struct {
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+};
+comptime {
+    if (@sizeOf(SturdyGazeDisplayRect) != 16 or @alignOf(SturdyGazeDisplayRect) != 4) @compileError("SturdyGazeDisplayRect: layout differs from the C header");
+    if (@offsetOf(SturdyGazeDisplayRect, "x") != 0) @compileError("SturdyGazeDisplayRect.x: offset differs from the C header");
+    if (@offsetOf(SturdyGazeDisplayRect, "y") != 4) @compileError("SturdyGazeDisplayRect.y: offset differs from the C header");
+    if (@offsetOf(SturdyGazeDisplayRect, "width") != 8) @compileError("SturdyGazeDisplayRect.width: offset differs from the C header");
+    if (@offsetOf(SturdyGazeDisplayRect, "height") != 12) @compileError("SturdyGazeDisplayRect.height: offset differs from the C header");
+}
+
 /// One eye's ray, or the combined (cyclopean) gaze.
 pub const SturdyGazeEye = extern struct {
     /// Where the ray starts, in the sample's space, metres; zero for sources that report none.
@@ -5323,6 +5728,34 @@ comptime {
     if (@offsetOf(SturdyGazeEye, "pupil_diameter_mm") != 28) @compileError("SturdyGazeEye.pupil_diameter_mm: offset differs from the C header");
     if (@offsetOf(SturdyGazeEye, "valid") != 32) @compileError("SturdyGazeEye.valid: offset differs from the C header");
     if (@offsetOf(SturdyGazeEye, "reserved") != 33) @compileError("SturdyGazeEye.reserved: offset differs from the C header");
+}
+
+/// One registered provider and where it stands.
+pub const SturdyGazeProviderInfo = extern struct {
+    /// Set to `sizeof(SturdyGazeProviderInfo)`.
+    struct_size: u32,
+    id: u32,
+    kind: i32,
+    status: i32,
+    priority: i32,
+    /// Age of its newest sample at the last update, nanoseconds; negative when it never delivered.
+    age_ns: i64,
+    capabilities: SturdyGazeCapabilities,
+    /// It is the source the service is using now.
+    active: u8,
+    reserved: [3]u8,
+};
+comptime {
+    if (@sizeOf(SturdyGazeProviderInfo) != 56 or @alignOf(SturdyGazeProviderInfo) != 8) @compileError("SturdyGazeProviderInfo: layout differs from the C header");
+    if (@offsetOf(SturdyGazeProviderInfo, "struct_size") != 0) @compileError("SturdyGazeProviderInfo.struct_size: offset differs from the C header");
+    if (@offsetOf(SturdyGazeProviderInfo, "id") != 4) @compileError("SturdyGazeProviderInfo.id: offset differs from the C header");
+    if (@offsetOf(SturdyGazeProviderInfo, "kind") != 8) @compileError("SturdyGazeProviderInfo.kind: offset differs from the C header");
+    if (@offsetOf(SturdyGazeProviderInfo, "status") != 12) @compileError("SturdyGazeProviderInfo.status: offset differs from the C header");
+    if (@offsetOf(SturdyGazeProviderInfo, "priority") != 16) @compileError("SturdyGazeProviderInfo.priority: offset differs from the C header");
+    if (@offsetOf(SturdyGazeProviderInfo, "age_ns") != 24) @compileError("SturdyGazeProviderInfo.age_ns: offset differs from the C header");
+    if (@offsetOf(SturdyGazeProviderInfo, "capabilities") != 32) @compileError("SturdyGazeProviderInfo.capabilities: offset differs from the C header");
+    if (@offsetOf(SturdyGazeProviderInfo, "active") != 48) @compileError("SturdyGazeProviderInfo.active: offset differs from the C header");
+    if (@offsetOf(SturdyGazeProviderInfo, "reserved") != 49) @compileError("SturdyGazeProviderInfo.reserved: offset differs from the C header");
 }
 
 /// One gaze measurement. Initialise with `sturdy_gaze_sample_init`.
@@ -5369,6 +5802,40 @@ comptime {
     if (@offsetOf(SturdyGazeSample, "reserved") != 151) @compileError("SturdyGazeSample.reserved: offset differs from the C header");
 }
 
+/// The tuning of the process-wide gaze service.
+pub const SturdyGazeServiceConfig = extern struct {
+    /// Set to `sizeof(SturdyGazeServiceConfig)`.
+    struct_size: u32,
+    /// A provider whose newest sample is older than this is passed over for a lower-priority one, nanoseconds.
+    stale_after_ns: i64,
+    /// The One Euro filter on the direction and screen point.
+    min_cutoff_hz: f32,
+    beta: f32,
+    derivative_cutoff_hz: f32,
+    /// Velocity thresholds of the eye-state classifier, degrees per second.
+    saccade_enter_dps: f32,
+    saccade_exit_dps: f32,
+    fixation_enter_dps: f32,
+    fixation_exit_dps: f32,
+    /// Samples are filtered and classified; false passes them through untouched.
+    smooth: u8,
+    reserved: [3]u8,
+};
+comptime {
+    if (@sizeOf(SturdyGazeServiceConfig) != 48 or @alignOf(SturdyGazeServiceConfig) != 8) @compileError("SturdyGazeServiceConfig: layout differs from the C header");
+    if (@offsetOf(SturdyGazeServiceConfig, "struct_size") != 0) @compileError("SturdyGazeServiceConfig.struct_size: offset differs from the C header");
+    if (@offsetOf(SturdyGazeServiceConfig, "stale_after_ns") != 8) @compileError("SturdyGazeServiceConfig.stale_after_ns: offset differs from the C header");
+    if (@offsetOf(SturdyGazeServiceConfig, "min_cutoff_hz") != 16) @compileError("SturdyGazeServiceConfig.min_cutoff_hz: offset differs from the C header");
+    if (@offsetOf(SturdyGazeServiceConfig, "beta") != 20) @compileError("SturdyGazeServiceConfig.beta: offset differs from the C header");
+    if (@offsetOf(SturdyGazeServiceConfig, "derivative_cutoff_hz") != 24) @compileError("SturdyGazeServiceConfig.derivative_cutoff_hz: offset differs from the C header");
+    if (@offsetOf(SturdyGazeServiceConfig, "saccade_enter_dps") != 28) @compileError("SturdyGazeServiceConfig.saccade_enter_dps: offset differs from the C header");
+    if (@offsetOf(SturdyGazeServiceConfig, "saccade_exit_dps") != 32) @compileError("SturdyGazeServiceConfig.saccade_exit_dps: offset differs from the C header");
+    if (@offsetOf(SturdyGazeServiceConfig, "fixation_enter_dps") != 36) @compileError("SturdyGazeServiceConfig.fixation_enter_dps: offset differs from the C header");
+    if (@offsetOf(SturdyGazeServiceConfig, "fixation_exit_dps") != 40) @compileError("SturdyGazeServiceConfig.fixation_exit_dps: offset differs from the C header");
+    if (@offsetOf(SturdyGazeServiceConfig, "smooth") != 44) @compileError("SturdyGazeServiceConfig.smooth: offset differs from the C header");
+    if (@offsetOf(SturdyGazeServiceConfig, "reserved") != 45) @compileError("SturdyGazeServiceConfig.reserved: offset differs from the C header");
+}
+
 /// The gaze as the service last resolved it. Initialise with `struct_size`.
 pub const SturdyGazeState = extern struct {
     /// Set to `sizeof(SturdyGazeState)`.
@@ -5403,6 +5870,25 @@ comptime {
     if (@offsetOf(SturdyGazeState, "direction_rate") != 192) @compileError("SturdyGazeState.direction_rate: offset differs from the C header");
     if (@offsetOf(SturdyGazeState, "available") != 204) @compileError("SturdyGazeState.available: offset differs from the C header");
     if (@offsetOf(SturdyGazeState, "reserved") != 205) @compileError("SturdyGazeState.reserved: offset differs from the C header");
+}
+
+/// What one view sees: the tangents of its frustum edges and its size in pixels. The optics turn a pixel into a direction and back.
+pub const SturdyGazeViewOptics = extern struct {
+    tan_left: f32,
+    tan_right: f32,
+    tan_up: f32,
+    tan_down: f32,
+    width_px: u32,
+    height_px: u32,
+};
+comptime {
+    if (@sizeOf(SturdyGazeViewOptics) != 24 or @alignOf(SturdyGazeViewOptics) != 4) @compileError("SturdyGazeViewOptics: layout differs from the C header");
+    if (@offsetOf(SturdyGazeViewOptics, "tan_left") != 0) @compileError("SturdyGazeViewOptics.tan_left: offset differs from the C header");
+    if (@offsetOf(SturdyGazeViewOptics, "tan_right") != 4) @compileError("SturdyGazeViewOptics.tan_right: offset differs from the C header");
+    if (@offsetOf(SturdyGazeViewOptics, "tan_up") != 8) @compileError("SturdyGazeViewOptics.tan_up: offset differs from the C header");
+    if (@offsetOf(SturdyGazeViewOptics, "tan_down") != 12) @compileError("SturdyGazeViewOptics.tan_down: offset differs from the C header");
+    if (@offsetOf(SturdyGazeViewOptics, "width_px") != 16) @compileError("SturdyGazeViewOptics.width_px: offset differs from the C header");
+    if (@offsetOf(SturdyGazeViewOptics, "height_px") != 20) @compileError("SturdyGazeViewOptics.height_px: offset differs from the C header");
 }
 
 pub const SturdyGesture = extern struct {
@@ -6711,6 +7197,43 @@ comptime {
     if (@offsetOf(SturdyMultisampleState, "reserved") != 9) @compileError("SturdyMultisampleState.reserved: offset differs from the C header");
 }
 
+pub const SturdySound = extern struct {
+    token: u64,
+};
+comptime {
+    if (@sizeOf(SturdySound) != 8 or @alignOf(SturdySound) != 8) @compileError("SturdySound: layout differs from the C header");
+    if (@offsetOf(SturdySound, "token") != 0) @compileError("SturdySound.token: offset differs from the C header");
+}
+
+/// A piece of music: streamed from `path`, or a loaded `sound` (when `path` is null). Initialise with `sturdy_music_track_init`.
+pub const SturdyMusicTrack = extern struct {
+    /// Set to `sizeof(SturdyMusicTrack)`.
+    struct_size: u32,
+    name: [*c]const u8,
+    path: [*c]const u8,
+    sound: SturdySound,
+    /// Tempo, for quantised transitions; 0 for none. `tempo_map` (if its token is non-zero) overrides `bpm`, `beats_per_bar` and `first_beat_seconds`.
+    bpm: f64,
+    beats_per_bar: u32,
+    first_beat_seconds: f64,
+    tempo_map: SturdyAudioTempoMap,
+    loop: u8,
+    volume: f32,
+};
+comptime {
+    if (@sizeOf(SturdyMusicTrack) != 72 or @alignOf(SturdyMusicTrack) != 8) @compileError("SturdyMusicTrack: layout differs from the C header");
+    if (@offsetOf(SturdyMusicTrack, "struct_size") != 0) @compileError("SturdyMusicTrack.struct_size: offset differs from the C header");
+    if (@offsetOf(SturdyMusicTrack, "name") != 8) @compileError("SturdyMusicTrack.name: offset differs from the C header");
+    if (@offsetOf(SturdyMusicTrack, "path") != 16) @compileError("SturdyMusicTrack.path: offset differs from the C header");
+    if (@offsetOf(SturdyMusicTrack, "sound") != 24) @compileError("SturdyMusicTrack.sound: offset differs from the C header");
+    if (@offsetOf(SturdyMusicTrack, "bpm") != 32) @compileError("SturdyMusicTrack.bpm: offset differs from the C header");
+    if (@offsetOf(SturdyMusicTrack, "beats_per_bar") != 40) @compileError("SturdyMusicTrack.beats_per_bar: offset differs from the C header");
+    if (@offsetOf(SturdyMusicTrack, "first_beat_seconds") != 48) @compileError("SturdyMusicTrack.first_beat_seconds: offset differs from the C header");
+    if (@offsetOf(SturdyMusicTrack, "tempo_map") != 56) @compileError("SturdyMusicTrack.tempo_map: offset differs from the C header");
+    if (@offsetOf(SturdyMusicTrack, "loop") != 64) @compileError("SturdyMusicTrack.loop: offset differs from the C header");
+    if (@offsetOf(SturdyMusicTrack, "volume") != 68) @compileError("SturdyMusicTrack.volume: offset differs from the C header");
+}
+
 /// A running script: callbacks plus the pointer they work on. Every callback may be null (a no-op). Fill it in `SturdyScriptLanguage::load`, or pass it to `sturdy_script_module_create_native`. Callbacks must not unwind.
 pub const SturdyScriptInstance = extern struct {
     /// Set to `sizeof(SturdyScriptInstance)`.
@@ -7968,6 +8491,23 @@ comptime {
     if (@offsetOf(SturdyProcessOptions, "stdin_mode") != 48) @compileError("SturdyProcessOptions.stdin_mode: offset differs from the C header");
     if (@offsetOf(SturdyProcessOptions, "stdout_mode") != 52) @compileError("SturdyProcessOptions.stdout_mode: offset differs from the C header");
     if (@offsetOf(SturdyProcessOptions, "stderr_mode") != 56) @compileError("SturdyProcessOptions.stderr_mode: offset differs from the C header");
+}
+
+/// Counts from one `sturdy_engine_propagate_transforms`.
+pub const SturdyPropagationStats = extern struct {
+    roots: u32,
+    children: u32,
+    /// Children whose parent no longer exists; they now hang off the world.
+    orphans: u32,
+    /// Children that sat in a parent loop; they are placed relative to the world.
+    cycles: u32,
+};
+comptime {
+    if (@sizeOf(SturdyPropagationStats) != 16 or @alignOf(SturdyPropagationStats) != 4) @compileError("SturdyPropagationStats: layout differs from the C header");
+    if (@offsetOf(SturdyPropagationStats, "roots") != 0) @compileError("SturdyPropagationStats.roots: offset differs from the C header");
+    if (@offsetOf(SturdyPropagationStats, "children") != 4) @compileError("SturdyPropagationStats.children: offset differs from the C header");
+    if (@offsetOf(SturdyPropagationStats, "orphans") != 8) @compileError("SturdyPropagationStats.orphans: offset differs from the C header");
+    if (@offsetOf(SturdyPropagationStats, "cycles") != 12) @compileError("SturdyPropagationStats.cycles: offset differs from the C header");
 }
 
 /// One push-constant range within a pipeline layout.
@@ -9549,14 +10089,6 @@ comptime {
     if (@offsetOf(SturdyShapeParams, "reserved_tail") != 81) @compileError("SturdyShapeParams.reserved_tail: offset differs from the C header");
 }
 
-pub const SturdySound = extern struct {
-    token: u64,
-};
-comptime {
-    if (@sizeOf(SturdySound) != 8 or @alignOf(SturdySound) != 8) @compileError("SturdySound: layout differs from the C header");
-    if (@offsetOf(SturdySound, "token") != 0) @compileError("SturdySound.token: offset differs from the C header");
-}
-
 /// How `sturdy_scene_spawn` places and starts a scene.
 pub const SturdySpawnOptions = extern struct {
     /// Set to `sizeof(SturdySpawnOptions)`.
@@ -9727,6 +10259,96 @@ pub const SturdyTaskOutput = extern struct {
 comptime {
     if (@sizeOf(SturdyTaskOutput) != 8 or @alignOf(SturdyTaskOutput) != 8) @compileError("SturdyTaskOutput: layout differs from the C header");
     if (@offsetOf(SturdyTaskOutput, "internal") != 0) @compileError("SturdyTaskOutput.internal: offset differs from the C header");
+}
+
+/// A text in the 3D scene. 0 is invalid.
+pub const SturdyText3d = extern struct {
+    value: u32,
+};
+comptime {
+    if (@sizeOf(SturdyText3d) != 4 or @alignOf(SturdyText3d) != 4) @compileError("SturdyText3d: layout differs from the C header");
+    if (@offsetOf(SturdyText3d, "value") != 0) @compileError("SturdyText3d.value: offset differs from the C header");
+}
+
+pub const SturdyText3dLayout = extern struct {
+    /// Wrap lines at `max_width_em` ems when set.
+    has_max_width: u8,
+    max_width_em: f32,
+    /// A `SturdyText3dAlignment`.
+    alignment: u32,
+    /// A `SturdyText3dAnchor`.
+    anchor: u32,
+    /// Extra space between lines as a multiple of the font's own line height (0 = the font's).
+    line_spacing: f32,
+};
+comptime {
+    if (@sizeOf(SturdyText3dLayout) != 20 or @alignOf(SturdyText3dLayout) != 4) @compileError("SturdyText3dLayout: layout differs from the C header");
+    if (@offsetOf(SturdyText3dLayout, "has_max_width") != 0) @compileError("SturdyText3dLayout.has_max_width: offset differs from the C header");
+    if (@offsetOf(SturdyText3dLayout, "max_width_em") != 4) @compileError("SturdyText3dLayout.max_width_em: offset differs from the C header");
+    if (@offsetOf(SturdyText3dLayout, "alignment") != 8) @compileError("SturdyText3dLayout.alignment: offset differs from the C header");
+    if (@offsetOf(SturdyText3dLayout, "anchor") != 12) @compileError("SturdyText3dLayout.anchor: offset differs from the C header");
+    if (@offsetOf(SturdyText3dLayout, "line_spacing") != 16) @compileError("SturdyText3dLayout.line_spacing: offset differs from the C header");
+}
+
+pub const SturdyVec4 = extern struct {
+    x: f32,
+    y: f32,
+    z: f32,
+    w: f32,
+};
+comptime {
+    if (@sizeOf(SturdyVec4) != 16 or @alignOf(SturdyVec4) != 4) @compileError("SturdyVec4: layout differs from the C header");
+    if (@offsetOf(SturdyVec4, "x") != 0) @compileError("SturdyVec4.x: offset differs from the C header");
+    if (@offsetOf(SturdyVec4, "y") != 4) @compileError("SturdyVec4.y: offset differs from the C header");
+    if (@offsetOf(SturdyVec4, "z") != 8) @compileError("SturdyVec4.z: offset differs from the C header");
+    if (@offsetOf(SturdyVec4, "w") != 12) @compileError("SturdyVec4.w: offset differs from the C header");
+}
+
+pub const SturdyText3dDesc = extern struct {
+    struct_size: u32,
+    /// UTF-8, null-terminated.
+    text: [*c]const u8,
+    /// The font; NULL is the engine's UI font.
+    font: [*c]const SturdyFontRequest,
+    layout: SturdyText3dLayout,
+    /// Text space to world (16 floats, column-major); the anchor point lands on its translation. Text lies in its local xy plane, x the reading direction.
+    transform: SturdyMat4,
+    /// World units per em.
+    size: f32,
+    color: SturdyVec4,
+    /// Turn to face the camera.
+    billboard: u8,
+};
+comptime {
+    if (@sizeOf(SturdyText3dDesc) != 136 or @alignOf(SturdyText3dDesc) != 8) @compileError("SturdyText3dDesc: layout differs from the C header");
+    if (@offsetOf(SturdyText3dDesc, "struct_size") != 0) @compileError("SturdyText3dDesc.struct_size: offset differs from the C header");
+    if (@offsetOf(SturdyText3dDesc, "text") != 8) @compileError("SturdyText3dDesc.text: offset differs from the C header");
+    if (@offsetOf(SturdyText3dDesc, "font") != 16) @compileError("SturdyText3dDesc.font: offset differs from the C header");
+    if (@offsetOf(SturdyText3dDesc, "layout") != 24) @compileError("SturdyText3dDesc.layout: offset differs from the C header");
+    if (@offsetOf(SturdyText3dDesc, "transform") != 44) @compileError("SturdyText3dDesc.transform: offset differs from the C header");
+    if (@offsetOf(SturdyText3dDesc, "size") != 108) @compileError("SturdyText3dDesc.size: offset differs from the C header");
+    if (@offsetOf(SturdyText3dDesc, "color") != 112) @compileError("SturdyText3dDesc.color: offset differs from the C header");
+    if (@offsetOf(SturdyText3dDesc, "billboard") != 128) @compileError("SturdyText3dDesc.billboard: offset differs from the C header");
+}
+
+pub const SturdyText3dSettings = extern struct {
+    struct_size: u32,
+    /// Hide the parts of the text behind scene geometry.
+    depth_test: u8,
+    /// Glyph quads drawn per frame at most.
+    max_glyphs: u32,
+    /// A `SturdyText3dRaster`.
+    raster: u32,
+    /// Glyphs smaller than this on screen (em height in pixels) are not drawn.
+    min_em_px: f32,
+};
+comptime {
+    if (@sizeOf(SturdyText3dSettings) != 20 or @alignOf(SturdyText3dSettings) != 4) @compileError("SturdyText3dSettings: layout differs from the C header");
+    if (@offsetOf(SturdyText3dSettings, "struct_size") != 0) @compileError("SturdyText3dSettings.struct_size: offset differs from the C header");
+    if (@offsetOf(SturdyText3dSettings, "depth_test") != 4) @compileError("SturdyText3dSettings.depth_test: offset differs from the C header");
+    if (@offsetOf(SturdyText3dSettings, "max_glyphs") != 8) @compileError("SturdyText3dSettings.max_glyphs: offset differs from the C header");
+    if (@offsetOf(SturdyText3dSettings, "raster") != 12) @compileError("SturdyText3dSettings.raster: offset differs from the C header");
+    if (@offsetOf(SturdyText3dSettings, "min_em_px") != 16) @compileError("SturdyText3dSettings.min_em_px: offset differs from the C header");
 }
 
 /// One edit: replace `range` with `replacement` (`replacement_size` bytes of UTF-8, no terminator needed).
@@ -11130,20 +11752,6 @@ comptime {
     if (@offsetOf(SturdyUiTreeStats, "last_height") != 60) @compileError("SturdyUiTreeStats.last_height: offset differs from the C header");
 }
 
-pub const SturdyVec4 = extern struct {
-    x: f32,
-    y: f32,
-    z: f32,
-    w: f32,
-};
-comptime {
-    if (@sizeOf(SturdyVec4) != 16 or @alignOf(SturdyVec4) != 4) @compileError("SturdyVec4: layout differs from the C header");
-    if (@offsetOf(SturdyVec4, "x") != 0) @compileError("SturdyVec4.x: offset differs from the C header");
-    if (@offsetOf(SturdyVec4, "y") != 4) @compileError("SturdyVec4.y: offset differs from the C header");
-    if (@offsetOf(SturdyVec4, "z") != 8) @compileError("SturdyVec4.z: offset differs from the C header");
-    if (@offsetOf(SturdyVec4, "w") != 12) @compileError("SturdyVec4.w: offset differs from the C header");
-}
-
 /// One vertex of a custom mesh. Matches the engine's own vertex layout field for field.
 pub const SturdyVertex = extern struct {
     position: [3]f32,
@@ -11222,6 +11830,51 @@ comptime {
     if (@offsetOf(SturdyVoice, "token") != 0) @compileError("SturdyVoice.token: offset differs from the C header");
 }
 
+/// One voice event. `voice_id` is the engine's id for the voice (`sturdy_voice_engine_id`), not a handle.
+pub const SturdyVoiceEvent = extern struct {
+    voice_id: u32,
+    kind: i32,
+    /// For marker events, the id `sturdy_voice_add_marker` returned; otherwise 0.
+    marker_id: u32,
+    reserved: u32,
+    position_seconds: f64,
+};
+comptime {
+    if (@sizeOf(SturdyVoiceEvent) != 24 or @alignOf(SturdyVoiceEvent) != 8) @compileError("SturdyVoiceEvent: layout differs from the C header");
+    if (@offsetOf(SturdyVoiceEvent, "voice_id") != 0) @compileError("SturdyVoiceEvent.voice_id: offset differs from the C header");
+    if (@offsetOf(SturdyVoiceEvent, "kind") != 4) @compileError("SturdyVoiceEvent.kind: offset differs from the C header");
+    if (@offsetOf(SturdyVoiceEvent, "marker_id") != 8) @compileError("SturdyVoiceEvent.marker_id: offset differs from the C header");
+    if (@offsetOf(SturdyVoiceEvent, "reserved") != 12) @compileError("SturdyVoiceEvent.reserved: offset differs from the C header");
+    if (@offsetOf(SturdyVoiceEvent, "position_seconds") != 16) @compileError("SturdyVoiceEvent.position_seconds: offset differs from the C header");
+}
+
+/// A voice's state as of the last audio block. Set `struct_size` first.
+pub const SturdyVoiceInfo = extern struct {
+    /// Set to `sizeof(SturdyVoiceInfo)`.
+    struct_size: u32,
+    volume: f32,
+    pitch: f32,
+    position_seconds: f64,
+    duration_seconds: f64,
+    /// The voice still exists in the engine (a finished voice's handle is inert, not invalid).
+    alive: u8,
+    playing: u8,
+    paused: u8,
+    finished: u8,
+};
+comptime {
+    if (@sizeOf(SturdyVoiceInfo) != 40 or @alignOf(SturdyVoiceInfo) != 8) @compileError("SturdyVoiceInfo: layout differs from the C header");
+    if (@offsetOf(SturdyVoiceInfo, "struct_size") != 0) @compileError("SturdyVoiceInfo.struct_size: offset differs from the C header");
+    if (@offsetOf(SturdyVoiceInfo, "volume") != 4) @compileError("SturdyVoiceInfo.volume: offset differs from the C header");
+    if (@offsetOf(SturdyVoiceInfo, "pitch") != 8) @compileError("SturdyVoiceInfo.pitch: offset differs from the C header");
+    if (@offsetOf(SturdyVoiceInfo, "position_seconds") != 16) @compileError("SturdyVoiceInfo.position_seconds: offset differs from the C header");
+    if (@offsetOf(SturdyVoiceInfo, "duration_seconds") != 24) @compileError("SturdyVoiceInfo.duration_seconds: offset differs from the C header");
+    if (@offsetOf(SturdyVoiceInfo, "alive") != 32) @compileError("SturdyVoiceInfo.alive: offset differs from the C header");
+    if (@offsetOf(SturdyVoiceInfo, "playing") != 33) @compileError("SturdyVoiceInfo.playing: offset differs from the C header");
+    if (@offsetOf(SturdyVoiceInfo, "paused") != 34) @compileError("SturdyVoiceInfo.paused: offset differs from the C header");
+    if (@offsetOf(SturdyVoiceInfo, "finished") != 35) @compileError("SturdyVoiceInfo.finished: offset differs from the C header");
+}
+
 /// Froxel volumetric fog (since 0.32): height fog with optional wind-driven noise, lit by the sun (cascaded shadows), the ambient term and every clustered local light (spot/point shadows), so flashlight and lamp beams show in the air.
 pub const SturdyVolumetricFogSettings = extern struct {
     /// Set to `sizeof(SturdyVolumetricFogSettings)` by `sturdy_volumetric_fog_settings_init`.
@@ -11277,6 +11930,167 @@ comptime {
     if (@offsetOf(SturdyVolumetricFogSettings, "noise_strength") != 80) @compileError("SturdyVolumetricFogSettings.noise_strength: offset differs from the C header");
     if (@offsetOf(SturdyVolumetricFogSettings, "noise_scale") != 84) @compileError("SturdyVolumetricFogSettings.noise_scale: offset differs from the C header");
     if (@offsetOf(SturdyVolumetricFogSettings, "wind") != 88) @compileError("SturdyVolumetricFogSettings.wind: offset differs from the C header");
+}
+
+/// One eye: its pose and its field of view (OpenXR's signed angles in radians: `angle_left` and `angle_down` negative).
+pub const SturdyVrEyeView = extern struct {
+    position: [3]f32,
+    /// x, y, z, w.
+    orientation: [4]f32,
+    angle_left: f32,
+    angle_right: f32,
+    angle_up: f32,
+    angle_down: f32,
+};
+comptime {
+    if (@sizeOf(SturdyVrEyeView) != 44 or @alignOf(SturdyVrEyeView) != 4) @compileError("SturdyVrEyeView: layout differs from the C header");
+    if (@offsetOf(SturdyVrEyeView, "position") != 0) @compileError("SturdyVrEyeView.position: offset differs from the C header");
+    if (@offsetOf(SturdyVrEyeView, "orientation") != 12) @compileError("SturdyVrEyeView.orientation: offset differs from the C header");
+    if (@offsetOf(SturdyVrEyeView, "angle_left") != 28) @compileError("SturdyVrEyeView.angle_left: offset differs from the C header");
+    if (@offsetOf(SturdyVrEyeView, "angle_right") != 32) @compileError("SturdyVrEyeView.angle_right: offset differs from the C header");
+    if (@offsetOf(SturdyVrEyeView, "angle_up") != 36) @compileError("SturdyVrEyeView.angle_up: offset differs from the C header");
+    if (@offsetOf(SturdyVrEyeView, "angle_down") != 40) @compileError("SturdyVrEyeView.angle_down: offset differs from the C header");
+}
+
+/// One joint of a tracked hand.
+pub const SturdyVrHandJoint = extern struct {
+    position: [3]f32,
+    /// x, y, z, w.
+    orientation: [4]f32,
+    /// The joint's radius, metres.
+    radius: f32,
+    linear_velocity: [3]f32,
+    angular_velocity: [3]f32,
+    position_valid: u8,
+    orientation_valid: u8,
+    position_tracked: u8,
+    orientation_tracked: u8,
+    velocity_valid: u8,
+    reserved: [3]u8,
+};
+comptime {
+    if (@sizeOf(SturdyVrHandJoint) != 64 or @alignOf(SturdyVrHandJoint) != 4) @compileError("SturdyVrHandJoint: layout differs from the C header");
+    if (@offsetOf(SturdyVrHandJoint, "position") != 0) @compileError("SturdyVrHandJoint.position: offset differs from the C header");
+    if (@offsetOf(SturdyVrHandJoint, "orientation") != 12) @compileError("SturdyVrHandJoint.orientation: offset differs from the C header");
+    if (@offsetOf(SturdyVrHandJoint, "radius") != 28) @compileError("SturdyVrHandJoint.radius: offset differs from the C header");
+    if (@offsetOf(SturdyVrHandJoint, "linear_velocity") != 32) @compileError("SturdyVrHandJoint.linear_velocity: offset differs from the C header");
+    if (@offsetOf(SturdyVrHandJoint, "angular_velocity") != 44) @compileError("SturdyVrHandJoint.angular_velocity: offset differs from the C header");
+    if (@offsetOf(SturdyVrHandJoint, "position_valid") != 56) @compileError("SturdyVrHandJoint.position_valid: offset differs from the C header");
+    if (@offsetOf(SturdyVrHandJoint, "orientation_valid") != 57) @compileError("SturdyVrHandJoint.orientation_valid: offset differs from the C header");
+    if (@offsetOf(SturdyVrHandJoint, "position_tracked") != 58) @compileError("SturdyVrHandJoint.position_tracked: offset differs from the C header");
+    if (@offsetOf(SturdyVrHandJoint, "orientation_tracked") != 59) @compileError("SturdyVrHandJoint.orientation_tracked: offset differs from the C header");
+    if (@offsetOf(SturdyVrHandJoint, "velocity_valid") != 60) @compileError("SturdyVrHandJoint.velocity_valid: offset differs from the C header");
+    if (@offsetOf(SturdyVrHandJoint, "reserved") != 61) @compileError("SturdyVrHandJoint.reserved: offset differs from the C header");
+}
+
+/// One tracked hand.
+pub const SturdyVrHand = extern struct {
+    joints: [26]SturdyVrHandJoint,
+    source: i32,
+    /// False when the hand is untracked or hand tracking is off; the joints are then meaningless.
+    active: u8,
+    reserved: [3]u8,
+};
+comptime {
+    if (@sizeOf(SturdyVrHand) != 1672 or @alignOf(SturdyVrHand) != 4) @compileError("SturdyVrHand: layout differs from the C header");
+    if (@offsetOf(SturdyVrHand, "joints") != 0) @compileError("SturdyVrHand.joints: offset differs from the C header");
+    if (@offsetOf(SturdyVrHand, "source") != 1664) @compileError("SturdyVrHand.source: offset differs from the C header");
+    if (@offsetOf(SturdyVrHand, "active") != 1668) @compileError("SturdyVrHand.active: offset differs from the C header");
+    if (@offsetOf(SturdyVrHand, "reserved") != 1669) @compileError("SturdyVrHand.reserved: offset differs from the C header");
+}
+
+/// One VR frame as poses. Set `struct_size` before `sturdy_vr_begin_frame`.
+pub const SturdyVrFrame = extern struct {
+    /// Set to `sizeof(SturdyVrFrame)`.
+    struct_size: u32,
+    /// When the frame will be shown, on the runtime's clock, nanoseconds.
+    display_time_ns: i64,
+    /// False while the headset is not visible: skip drawing and still call `sturdy_vr_end_frame`.
+    should_render: u8,
+    /// The eye poses are trustworthy; false when tracking was lost this frame.
+    views_usable: u8,
+    view_count: u32,
+    /// The swapchain size per eye and the number of array layers (one per view).
+    width: u32,
+    height: u32,
+    array_layers: u32,
+    views: [4]SturdyVrEyeView,
+    /// Left, then right.
+    hands: [2]SturdyVrHand,
+};
+comptime {
+    if (@sizeOf(SturdyVrFrame) != 3560 or @alignOf(SturdyVrFrame) != 8) @compileError("SturdyVrFrame: layout differs from the C header");
+    if (@offsetOf(SturdyVrFrame, "struct_size") != 0) @compileError("SturdyVrFrame.struct_size: offset differs from the C header");
+    if (@offsetOf(SturdyVrFrame, "display_time_ns") != 8) @compileError("SturdyVrFrame.display_time_ns: offset differs from the C header");
+    if (@offsetOf(SturdyVrFrame, "should_render") != 16) @compileError("SturdyVrFrame.should_render: offset differs from the C header");
+    if (@offsetOf(SturdyVrFrame, "views_usable") != 17) @compileError("SturdyVrFrame.views_usable: offset differs from the C header");
+    if (@offsetOf(SturdyVrFrame, "view_count") != 20) @compileError("SturdyVrFrame.view_count: offset differs from the C header");
+    if (@offsetOf(SturdyVrFrame, "width") != 24) @compileError("SturdyVrFrame.width: offset differs from the C header");
+    if (@offsetOf(SturdyVrFrame, "height") != 28) @compileError("SturdyVrFrame.height: offset differs from the C header");
+    if (@offsetOf(SturdyVrFrame, "array_layers") != 32) @compileError("SturdyVrFrame.array_layers: offset differs from the C header");
+    if (@offsetOf(SturdyVrFrame, "views") != 36) @compileError("SturdyVrFrame.views: offset differs from the C header");
+    if (@offsetOf(SturdyVrFrame, "hands") != 212) @compileError("SturdyVrFrame.hands: offset differs from the C header");
+}
+
+/// VR as a live setting: none of it needs a restart. `cpu_level` / `gpu_level` are -1 for the runtime's default, else 0 power savings, 1 sustained low, 2 sustained high, 3 boost.
+pub const SturdyVrSettings = extern struct {
+    /// Set by `sturdy_vr_settings_init`.
+    struct_size: u32,
+    /// Turns VR on or off; with a headset present the engine moves its graphics device to one the OpenXR runtime takes part in creating.
+    enabled: u8,
+    /// NULL keeps "Sturdy application".
+    application_name: [*c]const u8,
+    /// Extension policy: fixed by OpenXR per instance, so a change rebuilds the instance (automatically, between frames).
+    enable_default_extensions: u8,
+    disabled_extensions: [*c]const [*c]const u8,
+    disabled_extension_count: u32,
+    opt_in_extensions: [*c]const [*c]const u8,
+    opt_in_extension_count: u32,
+    /// Everything below applies in place.
+    render_scale: f32,
+    submit_depth: u8,
+    /// 0 view, 1 local, 2 stage, 3 local floor.
+    reference_space: u32,
+    /// `XrEnvironmentBlendMode`: 1 opaque, 2 additive, 3 alpha blend.
+    blend_mode: u32,
+    cpu_level: i32,
+    gpu_level: i32,
+    /// A `SturdyVrFoveationMode`.
+    foveation: u32,
+    /// 0 none, 1 low, 2 medium, 3 high.
+    foveation_level: u32,
+    foveation_dynamic: u8,
+    foveation_eye_tracked: u8,
+    eye_gaze: u8,
+    track_left_hand: u8,
+    track_right_hand: u8,
+    /// 0 unobstructed, 1 conforming to the controller.
+    hand_motion_range: u32,
+};
+comptime {
+    if (@sizeOf(SturdyVrSettings) != 96 or @alignOf(SturdyVrSettings) != 8) @compileError("SturdyVrSettings: layout differs from the C header");
+    if (@offsetOf(SturdyVrSettings, "struct_size") != 0) @compileError("SturdyVrSettings.struct_size: offset differs from the C header");
+    if (@offsetOf(SturdyVrSettings, "enabled") != 4) @compileError("SturdyVrSettings.enabled: offset differs from the C header");
+    if (@offsetOf(SturdyVrSettings, "application_name") != 8) @compileError("SturdyVrSettings.application_name: offset differs from the C header");
+    if (@offsetOf(SturdyVrSettings, "enable_default_extensions") != 16) @compileError("SturdyVrSettings.enable_default_extensions: offset differs from the C header");
+    if (@offsetOf(SturdyVrSettings, "disabled_extensions") != 24) @compileError("SturdyVrSettings.disabled_extensions: offset differs from the C header");
+    if (@offsetOf(SturdyVrSettings, "disabled_extension_count") != 32) @compileError("SturdyVrSettings.disabled_extension_count: offset differs from the C header");
+    if (@offsetOf(SturdyVrSettings, "opt_in_extensions") != 40) @compileError("SturdyVrSettings.opt_in_extensions: offset differs from the C header");
+    if (@offsetOf(SturdyVrSettings, "opt_in_extension_count") != 48) @compileError("SturdyVrSettings.opt_in_extension_count: offset differs from the C header");
+    if (@offsetOf(SturdyVrSettings, "render_scale") != 52) @compileError("SturdyVrSettings.render_scale: offset differs from the C header");
+    if (@offsetOf(SturdyVrSettings, "submit_depth") != 56) @compileError("SturdyVrSettings.submit_depth: offset differs from the C header");
+    if (@offsetOf(SturdyVrSettings, "reference_space") != 60) @compileError("SturdyVrSettings.reference_space: offset differs from the C header");
+    if (@offsetOf(SturdyVrSettings, "blend_mode") != 64) @compileError("SturdyVrSettings.blend_mode: offset differs from the C header");
+    if (@offsetOf(SturdyVrSettings, "cpu_level") != 68) @compileError("SturdyVrSettings.cpu_level: offset differs from the C header");
+    if (@offsetOf(SturdyVrSettings, "gpu_level") != 72) @compileError("SturdyVrSettings.gpu_level: offset differs from the C header");
+    if (@offsetOf(SturdyVrSettings, "foveation") != 76) @compileError("SturdyVrSettings.foveation: offset differs from the C header");
+    if (@offsetOf(SturdyVrSettings, "foveation_level") != 80) @compileError("SturdyVrSettings.foveation_level: offset differs from the C header");
+    if (@offsetOf(SturdyVrSettings, "foveation_dynamic") != 84) @compileError("SturdyVrSettings.foveation_dynamic: offset differs from the C header");
+    if (@offsetOf(SturdyVrSettings, "foveation_eye_tracked") != 85) @compileError("SturdyVrSettings.foveation_eye_tracked: offset differs from the C header");
+    if (@offsetOf(SturdyVrSettings, "eye_gaze") != 86) @compileError("SturdyVrSettings.eye_gaze: offset differs from the C header");
+    if (@offsetOf(SturdyVrSettings, "track_left_hand") != 87) @compileError("SturdyVrSettings.track_left_hand: offset differs from the C header");
+    if (@offsetOf(SturdyVrSettings, "track_right_hand") != 88) @compileError("SturdyVrSettings.track_right_hand: offset differs from the C header");
+    if (@offsetOf(SturdyVrSettings, "hand_motion_range") != 92) @compileError("SturdyVrSettings.hand_motion_range: offset differs from the C header");
 }
 
 /// The engine's raw Vulkan objects.
@@ -11759,6 +12573,91 @@ pub extern fn sturdy_abi_version_major() u32;
 pub extern fn sturdy_abi_version_minor() u32;
 /// Fills `settings` with `struct_size` and engine defaults (High quality, denoiser on).
 pub extern fn sturdy_ambient_occlusion_settings_init(settings: [*c]SturdyAmbientOcclusionSettings) i32;
+/// Picks the right strategy (name remap for shared layouts, humanoid retarget for recognizable humanoids, else a best-effort remap).
+pub extern fn sturdy_anim_adapt_clip(clip: SturdyAnimClip, source: SturdyAnimSkeleton, target: SturdyAnimSkeleton, sample_rate: f32, out_clip: [*c]SturdyAnimClip) i32;
+/// `out = base` plus the difference of `additive` from `reference`, by `weight`.
+pub extern fn sturdy_anim_apply_additive(joint_count: u32, base: [*c]const f32, additive: [*c]const f32, reference: [*c]const f32, weight: f32, out: [*c]f32) i32;
+/// `out = lerp(a, b, weight)` joint by joint (rotations slerp).
+pub extern fn sturdy_anim_blend_poses(joint_count: u32, a: [*c]const f32, b: [*c]const f32, weight: f32, out: [*c]f32) i32;
+/// Adds a named event at `time` seconds.
+pub extern fn sturdy_anim_clip_add_event(clip: SturdyAnimClip, time: f32, name: [*c]const u8) i32;
+/// Adds a morph-weight track for the mesh node `target`: `weight_count` floats per key.
+pub extern fn sturdy_anim_clip_add_morph_track(clip: SturdyAnimClip, target: [*c]const u8, weight_count: u32, interpolation: i32, key_count: u32, times: [*c]const f32, values: [*c]const f32, value_count: u64) i32;
+/// An empty clip for a skeleton of `joint_count` joints.
+pub extern fn sturdy_anim_clip_create(name: [*c]const u8, joint_count: u32, out_clip: [*c]SturdyAnimClip) i32;
+pub extern fn sturdy_anim_clip_info(clip: SturdyAnimClip, out_duration: [*c]f32, out_joint_count: [*c]u32, out_event_count: [*c]u32) i32;
+pub extern fn sturdy_anim_clip_name(clip: SturdyAnimClip, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
+/// Sets the duration to the last key of any track.
+pub extern fn sturdy_anim_clip_recompute_duration(clip: SturdyAnimClip) i32;
+pub extern fn sturdy_anim_clip_release(clip: SturdyAnimClip) i32;
+/// Samples every joint at `time` into `out_pose`; joints without tracks take the skeleton's rest value.
+pub extern fn sturdy_anim_clip_sample(skeleton: SturdyAnimSkeleton, clip: SturdyAnimClip, time: f32, loop: u8, out_pose: [*c]f32, float_capacity: u64) i32;
+/// Samples morph weights of the track for `target` (empty: the first track); `out_count` gets the number of weights, and `out_weights` may be null to only ask.
+pub extern fn sturdy_anim_clip_sample_morph(clip: SturdyAnimClip, target: [*c]const u8, time: f32, out_weights: [*c]f32, capacity: u32, out_count: [*c]u32) i32;
+/// Sets one joint's track for one property: `key_count` times (strictly increasing, seconds) and `value_count` floats (components per key, times three for cubic spline). `joint_name` (may be null) lets the clip be rebound to another skeleton by name.
+pub extern fn sturdy_anim_clip_set_track(clip: SturdyAnimClip, joint_index: u32, joint_name: [*c]const u8, property: i32, interpolation: i32, key_count: u32, times: [*c]const f32, values: [*c]const f32, value_count: u64) i32;
+/// Wraps (`loop`) or clamps a time into the clip.
+pub extern fn sturdy_anim_clip_wrap_time(clip: SturdyAnimClip, time: f32, loop: u8, out_time: [*c]f32) i32;
+/// A character's running copy of a graph: its own parameters and playback state.
+pub extern fn sturdy_anim_graph_instance_create(graph: SturdyAnimGraph, skeleton: SturdyAnimSkeleton, out_instance: [*c]SturdyAnimGraphInstance) i32;
+pub extern fn sturdy_anim_graph_instance_event(instance: SturdyAnimGraphInstance, index: u32, name_buffer: [*c]u8, name_capacity: u64, out_name_length: [*c]u64, out_clip_time: [*c]f32) i32;
+/// Events the last update fired: `out_count` of them; event `index`'s name and clip time.
+pub extern fn sturdy_anim_graph_instance_event_count(instance: SturdyAnimGraphInstance, out_count: [*c]u32) i32;
+pub extern fn sturdy_anim_graph_instance_get_param(instance: SturdyAnimGraphInstance, name: [*c]const u8, out_value: [*c]f32) i32;
+pub extern fn sturdy_anim_graph_instance_release(instance: SturdyAnimGraphInstance) i32;
+/// Restarts every node at its entry state; parameters are kept.
+pub extern fn sturdy_anim_graph_instance_reset(instance: SturdyAnimGraphInstance) i32;
+/// Root motion the last update extracted: translation (three floats) and rotation (x y z w), in the root joint's parent space.
+pub extern fn sturdy_anim_graph_instance_root_motion(instance: SturdyAnimGraphInstance, out_translation: [*c]f32, out_rotation: [*c]f32) i32;
+pub extern fn sturdy_anim_graph_instance_set_bool(instance: SturdyAnimGraphInstance, name: [*c]const u8, value: u8) i32;
+pub extern fn sturdy_anim_graph_instance_set_float(instance: SturdyAnimGraphInstance, name: [*c]const u8, value: f32) i32;
+pub extern fn sturdy_anim_graph_instance_set_int(instance: SturdyAnimGraphInstance, name: [*c]const u8, value: i32) i32;
+/// The state the first state machine is in (or fading toward), and whether it is cross-fading.
+pub extern fn sturdy_anim_graph_instance_state(instance: SturdyAnimGraphInstance, buffer: [*c]u8, capacity: u64, out_length: [*c]u64, out_in_transition: [*c]u8) i32;
+pub extern fn sturdy_anim_graph_instance_trigger(instance: SturdyAnimGraphInstance, name: [*c]const u8) i32;
+/// Advances by `delta_seconds` and writes the pose (`joint_count` of the skeleton the instance was made with).
+pub extern fn sturdy_anim_graph_instance_update(instance: SturdyAnimGraphInstance, delta_seconds: f32, out_pose: [*c]f32, float_capacity: u64) i32;
+/// Loads an animation graph from its JSON document (nodes, state machines, layers, masks and root motion; see `Animation/GraphJson.hpp`). `clips` are looked up by name from the graph's clip nodes; layer masks need `skeleton`. On failure the reason is the last error.
+pub extern fn sturdy_anim_graph_load_json(json: [*c]const u8, clips: [*c]const SturdyAnimClip, clip_count: u32, skeleton: SturdyAnimSkeleton, out_graph: [*c]SturdyAnimGraph) i32;
+pub extern fn sturdy_anim_graph_release(graph: SturdyAnimGraph) i32;
+/// Guesses which joint plays each humanoid slot from bone names and hierarchy (Mixamo, Unreal, Biped, VRM, Rigify and plain conventions). `out_joints` is `STURDY_ANIM_HUMANOID_BONES` indices, `0xFFFFFFFF` for a missing slot; `out_usable` says the rig has a hips, both legs and both arms.
+pub extern fn sturdy_anim_guess_humanoid_map(skeleton: SturdyAnimSkeleton, out_joints: [*c]u32, out_usable: [*c]u8) i32;
+/// Parses a BioVision Hierarchy motion-capture file. `scale` 0 picks the unit from the skeleton's height; `z_up` converts a Z-up file. `out_frame_time` (may be null) receives the seconds per frame.
+pub extern fn sturdy_anim_load_bvh(text: [*c]const u8, scale: f32, z_up: u8, out_skeleton: [*c]SturdyAnimSkeleton, out_clip: [*c]SturdyAnimClip, out_frame_time: [*c]f32) i32;
+/// Each joint's model-space matrix for a local pose (`joint_count` matrices).
+pub extern fn sturdy_anim_local_to_model(skeleton: SturdyAnimSkeleton, pose: [*c]const f32, out_matrices: [*c]f32, float_capacity: u64) i32;
+/// One vertex after applying `weights` (`target_count` of them): position and normal in, position and normal out (three floats each).
+pub extern fn sturdy_anim_morph_apply(set: SturdyAnimMorphSet, vertex: u32, weights: [*c]const f32, position: [*c]f32, normal: [*c]f32) i32;
+/// Builds sparse morph targets from dense per-target deltas: `target_count` targets, each `vertex_count` position deltas (three floats) and, if `normal_deltas` is not null, as many normal deltas. `names` are UTF-8.
+pub extern fn sturdy_anim_morph_create(vertex_count: u32, target_count: u32, names: [*c]const [*c]const u8, position_deltas: [*c]const f32, normal_deltas: [*c]const f32, default_weights: [*c]const f32, out_set: [*c]SturdyAnimMorphSet) i32;
+pub extern fn sturdy_anim_morph_info(set: SturdyAnimMorphSet, out_vertex_count: [*c]u32, out_target_count: [*c]u32, out_entry_count: [*c]u64) i32;
+pub extern fn sturdy_anim_morph_release(set: SturdyAnimMorphSet) i32;
+/// The lower-case, prefix-stripped form of a bone name ("mixamorig:LeftArm" becomes "leftarm").
+pub extern fn sturdy_anim_normalize_joint_name(name: [*c]const u8, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
+/// Rebinds `clip` to `target` by joint name. The result is a new clip.
+pub extern fn sturdy_anim_remap_clip_by_name(clip: SturdyAnimClip, target: SturdyAnimSkeleton, out_clip: [*c]SturdyAnimClip) i32;
+/// Retargets `clip` (authored for `source`) onto `target` through humanoid maps (`STURDY_ANIM_HUMANOID_BONES` indices each). `sample_rate` is the baked rate (0 for 30); `hips_translation_scale` is negative to derive it from the rigs. A new clip results.
+pub extern fn sturdy_anim_retarget_clip(clip: SturdyAnimClip, source: SturdyAnimSkeleton, source_map: [*c]const u32, target: SturdyAnimSkeleton, target_map: [*c]const u32, sample_rate: f32, hips_translation_scale: f32, copy_matching_bones: u8, out_clip: [*c]SturdyAnimClip) i32;
+/// A skeleton of `joint_count` joints, parents first (`parents[i] < i`, or `0xFFFFFFFF` for a root). `names` are UTF-8. `rest_pose` is a pose; `inverse_bind` is `joint_count` matrices, or null for identity.
+pub extern fn sturdy_anim_skeleton_create(joint_count: u32, names: [*c]const [*c]const u8, parents: [*c]const u32, rest_pose: [*c]const f32, inverse_bind: [*c]const f32, out_skeleton: [*c]SturdyAnimSkeleton) i32;
+/// The joint called `name`; `out_index` is `0xFFFFFFFF` when there is none.
+pub extern fn sturdy_anim_skeleton_find_joint(skeleton: SturdyAnimSkeleton, name: [*c]const u8, out_index: [*c]u32) i32;
+pub extern fn sturdy_anim_skeleton_joint_count(skeleton: SturdyAnimSkeleton, out_count: [*c]u32) i32;
+pub extern fn sturdy_anim_skeleton_joint_name(skeleton: SturdyAnimSkeleton, index: u32, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
+pub extern fn sturdy_anim_skeleton_joint_parent(skeleton: SturdyAnimSkeleton, index: u32, out_parent: [*c]u32) i32;
+pub extern fn sturdy_anim_skeleton_release(skeleton: SturdyAnimSkeleton) i32;
+/// The rest pose, `joint_count * STURDY_ANIM_POSE_STRIDE` floats.
+pub extern fn sturdy_anim_skeleton_rest_pose(skeleton: SturdyAnimSkeleton, out_pose: [*c]f32, float_capacity: u64) i32;
+/// Each joint's skinning matrix (model matrix times inverse bind) for a local pose.
+pub extern fn sturdy_anim_skin_matrices(skeleton: SturdyAnimSkeleton, pose: [*c]const f32, out_matrices: [*c]f32, float_capacity: u64) i32;
+/// Linear-blend skins `count` vertices. `joints` is four joint indices per vertex, `weights` four weights; positions, normals and tangents are three floats each (normals and tangents may be null). Outputs have the same shape as the inputs they come from.
+pub extern fn sturdy_anim_skin_vertices(skin_matrices: [*c]const f32, matrix_count: u32, count: u32, joints: [*c]const u32, weights: [*c]const f32, positions: [*c]const f32, normals: [*c]const f32, tangents: [*c]const f32, out_positions: [*c]f32, out_normals: [*c]f32, out_tangents: [*c]f32) i32;
+/// FABRIK for a chain of `joint_count` joints, each the child of the one before; the first stays put.
+pub extern fn sturdy_anim_solve_chain(skeleton: SturdyAnimSkeleton, pose: [*c]f32, joints: [*c]const u32, joint_count: u32, target: [*c]const f32, weight: f32, iterations: u32, tolerance: f32, out_reached: [*c]u8) i32;
+/// Turns a joint so its local `forward_axis` (three floats, null for +Z) faces `target`, by at most `max_angle_degrees` from the animated direction.
+pub extern fn sturdy_anim_solve_look_at(skeleton: SturdyAnimSkeleton, pose: [*c]f32, joint: u32, forward_axis: [*c]const f32, target: [*c]const f32, weight: f32, max_angle_degrees: f32) i32;
+/// Bends a two-joint limb (leg, arm) so its tip reaches `target` (model space). `pole` (three floats, may be null) is the direction the middle joint bends toward. Edits `pose` in place; `out_reached` (may be null) tells whether the target was within reach.
+pub extern fn sturdy_anim_solve_two_bone(skeleton: SturdyAnimSkeleton, pose: [*c]f32, root: u32, mid: u32, tip: u32, target: [*c]const f32, pole: [*c]const f32, weight: f32, out_reached: [*c]u8) i32;
 /// Retargets every clip of the set onto the entity's skeleton (by bone name when the rigs match, through a humanoid mapping otherwise) and adds them to the entity so `sturdy_animation_play` can play them.
 pub extern fn sturdy_animation_adopt(engine: SturdyEngine, entity: SturdyEntity, set: SturdyAnimationSet, out_added: [*c]u32) i32;
 /// Returns how many clips the entity can play by name.
@@ -11854,14 +12753,24 @@ pub extern fn sturdy_async_wait(task: SturdyTask) i32;
 pub extern fn sturdy_async_worker_count(out_count: [*c]u32) i32;
 pub extern fn sturdy_audio_acoustics_configure(engine: SturdyEngine, settings: [*c]const SturdyAudioAcousticsSettings) i32;
 pub extern fn sturdy_audio_acoustics_settings_init(settings: [*c]SturdyAudioAcousticsSettings) i32;
+/// Lowers `target_bus` by `reduction_db` while `trigger_bus` is louder than `threshold_db`, easing in over `attack_seconds` and out over `release_seconds`.
+pub extern fn sturdy_audio_add_ducking(engine: SturdyEngine, target_bus: SturdyAudioBus, trigger_bus: SturdyAudioBus, reduction_db: f32, threshold_db: f32, attack_seconds: f32, release_seconds: f32) i32;
+/// The amplitude envelope (magnitude of the analytic signal) of mono samples: `count` floats.
+pub extern fn sturdy_audio_analytic_envelope(samples: [*c]const f32, count: u64, out: [*c]f32, capacity: u64) i32;
+/// Autocorrelation up to `max_lag` (0: all lags), optionally normalised so lag 0 is 1.
+pub extern fn sturdy_audio_autocorrelation(samples: [*c]const f32, count: u64, max_lag: u64, normalize: u8, out: [*c]f32, capacity: u64, out_count: [*c]u64) i32;
 /// Appends the effect to `bus`; the engine owns it from here and the handle is consumed.
 pub extern fn sturdy_audio_bus_add_effect(engine: SturdyEngine, bus: SturdyAudioBus, effect: SturdyAudioEffect) i32;
 /// Creates a bus on `output` feeding `parent` (null: the output's master). `volume` 1 is unity.
 pub extern fn sturdy_audio_bus_create(engine: SturdyEngine, output: u32, name: [*c]const u8, parent: [*c]const SturdyAudioBus, volume: f32, out_bus: [*c]SturdyAudioBus) i32;
+/// A bus that is a reverb (`rt60` seconds to decay, `size` and `damping` 0 to 1 shaping the room); voices send to it with an aux send.
+pub extern fn sturdy_audio_bus_create_reverb(engine: SturdyEngine, output: u32, name: [*c]const u8, rt60: f32, size: f32, damping: f32, volume: f32, out_bus: [*c]SturdyAudioBus) i32;
 /// Peak and RMS of the last mixed block of a bus (for level meters).
 pub extern fn sturdy_audio_bus_levels(engine: SturdyEngine, bus: SturdyAudioBus, out_peak: [*c]f32, out_rms: [*c]f32) i32;
 /// The master bus of `output` (0 is the primary output).
 pub extern fn sturdy_audio_bus_master(engine: SturdyEngine, output: u32, out_bus: [*c]SturdyAudioBus) i32;
+/// Sets one parameter of the `effect_index`-th effect on a bus, by the parameter's name.
+pub extern fn sturdy_audio_bus_set_effect_parameter(engine: SturdyEngine, bus: SturdyAudioBus, effect_index: u32, parameter: [*c]const u8, value: f32) i32;
 pub extern fn sturdy_audio_bus_set_muted(engine: SturdyEngine, bus: SturdyAudioBus, muted: u8) i32;
 pub extern fn sturdy_audio_bus_set_volume(engine: SturdyEngine, bus: SturdyAudioBus, volume: f32) i32;
 /// A microphone: device, channels, rate, layout, dropped samples and the source it feeds.
@@ -11877,6 +12786,28 @@ pub extern fn sturdy_audio_capture_read(capture: SturdyAudioCapture, out: [*c]f3
 pub extern fn sturdy_audio_capture_start(device_name: [*c]const u8, sample_rate: u32, channels: u32, out_capture: [*c]SturdyAudioCapture) i32;
 /// Closes the device. Voices playing the capture end.
 pub extern fn sturdy_audio_capture_stop(capture: SturdyAudioCapture) i32;
+/// Energy per pitch class (C, C#, ... B) per frame, each frame scaled to a peak of 1: `frames * 12` floats. `low_hz` / `high_hz` of 0 mean 55 / 5000 Hz.
+pub extern fn sturdy_audio_chromagram(samples: [*c]const f32, count: u64, sample_rate: u32, options: [*c]const SturdyAudioStftOptions, low_hz: f32, high_hz: f32, out: [*c]f32, capacity: u64, out_frames: [*c]u32) i32;
+/// The audio clock: seconds of audio mixed since the engine started.
+pub extern fn sturdy_audio_clock_seconds(engine: SturdyEngine, out_seconds: [*c]f64) i32;
+/// Copies the most recent `sample_count` (at most 8192) mono-mixed samples of an output to `out_samples`, for an oscilloscope or a spectrum display.
+pub extern fn sturdy_audio_copy_output_tap(engine: SturdyEngine, output: u32, out_samples: [*c]f32, sample_count: u32) i32;
+/// Full cross-correlation of `a` and `b` (`a_count + b_count - 1` values).
+pub extern fn sturdy_audio_cross_correlation(a: [*c]const f32, a_count: u64, b: [*c]const f32, b_count: u64, out: [*c]f32, capacity: u64, out_count: [*c]u64) i32;
+pub extern fn sturdy_audio_cue_active_instances(player: SturdyAudioCuePlayer, cue: SturdyAudioCue, out_count: [*c]u32) i32;
+/// Adds a variation: `weight` for random choice, `volume` a gain of its own. The cue keeps the sound alive.
+pub extern fn sturdy_audio_cue_add_variation(cue: SturdyAudioCue, sound: SturdySound, weight: f32, volume: f32) i32;
+pub extern fn sturdy_audio_cue_create(name: [*c]const u8, options: [*c]const SturdyAudioCueOptions, out_cue: [*c]SturdyAudioCue) i32;
+pub extern fn sturdy_audio_cue_options_init(options: [*c]SturdyAudioCueOptions) i32;
+/// Plays the cue. `options` (may be null) gives the position, volume and pitch scaling and delay of this play, and `bus` (may be null) where it is routed. `now_seconds` is any steady clock (`sturdy_audio_clock_seconds` will do), for the cooldown. `out_voice` (may be null) receives the first voice started; `out_played` is false when the cue refused (empty, cooling down or at its limit).
+pub extern fn sturdy_audio_cue_play(player: SturdyAudioCuePlayer, cue: SturdyAudioCue, now_seconds: f64, options: [*c]const SturdyPlayOptions, bus: [*c]const SturdyAudioBus, out_played: [*c]u8, out_voice: [*c]SturdyVoice) i32;
+/// A player that plays cues on one audio world. `seed` 0 is 1.
+pub extern fn sturdy_audio_cue_player_create(engine: SturdyEngine, seed: u64, out_player: [*c]SturdyAudioCuePlayer) i32;
+pub extern fn sturdy_audio_cue_player_release(player: SturdyAudioCuePlayer) i32;
+pub extern fn sturdy_audio_cue_release(cue: SturdyAudioCue) i32;
+pub extern fn sturdy_audio_cue_stop_all(player: SturdyAudioCuePlayer, cue: SturdyAudioCue, fade_seconds: f32) i32;
+/// Orthonormal DCT-II and its inverse: `count` floats each.
+pub extern fn sturdy_audio_dct2(samples: [*c]const f32, count: u64, out: [*c]f32, capacity: u64) i32;
 pub extern fn sturdy_audio_describe_json(engine: SturdyEngine, kind: i32, id: u32, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
 /// Onset times in seconds. Same copy convention as the other lists: `out_count` receives how many there are; at most `capacity` are written.
 pub extern fn sturdy_audio_detect_onsets(samples: [*c]const f32, count: u64, sample_rate: u32, out: [*c]f64, capacity: u64, out_count: [*c]u64) i32;
@@ -11917,10 +12848,15 @@ pub extern fn sturdy_audio_estimate_delay(a: [*c]const f32, a_count: u64, b: [*c
 pub extern fn sturdy_audio_estimate_pitch(samples: [*c]const f32, count: u64, sample_rate: u32, min_hz: f32, max_hz: f32, threshold: f32, out_frequency_hz: [*c]f32, out_confidence: [*c]f32) i32;
 /// Tempo in beats per minute between `min_bpm` and `max_bpm`, with a confidence 0..1.
 pub extern fn sturdy_audio_estimate_tempo(samples: [*c]const f32, count: u64, sample_rate: u32, min_bpm: f64, max_bpm: f64, out_bpm: [*c]f64, out_confidence: [*c]f32) i32;
+/// Convolution by FFT (`a_count + b_count - 1` values): reverbs, filters, impulse responses.
+pub extern fn sturdy_audio_fast_convolve(a: [*c]const f32, a_count: u64, b: [*c]const f32, b_count: u64, out: [*c]f32, capacity: u64, out_count: [*c]u64) i32;
 /// Real FFT of `n` (any length >= 2) samples to `n / 2 + 1` bins in `re` / `im` (unscaled), and back (scaled: the round trip is exact).
 pub extern fn sturdy_audio_fft_real(input: [*c]const f32, n: u32, re: [*c]f32, im: [*c]f32) i32;
+pub extern fn sturdy_audio_find_spectral_peaks(magnitudes: [*c]const f32, bins: u32, fft_size: u32, sample_rate: u32, max_peaks: u32, min_magnitude: f32, out: [*c]SturdyAudioSpectralPeak, capacity: u64, out_count: [*c]u64) i32;
 /// The formats this build can write and read: `{"encoders":[{"format":3,"name":"FLAC","extension":".flac"}...],"decoder_extensions":[...]}`.
 pub extern fn sturdy_audio_formats_json(buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
+/// Hertz to a (fractional) MIDI note number and back (A4 = 440 Hz = note 69).
+pub extern fn sturdy_audio_frequency_to_midi(hz: f32, out_note: [*c]f32) i32;
 pub extern fn sturdy_audio_graph_add_delay(graph: SturdyAudioGraph, channels: u32, max_seconds: f32, seconds: f32, feedback: f32, mix: f32, name: [*c]const u8, out_node: [*c]u32) i32;
 /// Lowers the signal on port 0 while the key on port 1 is above `threshold_db`, by up to `depth_db`.
 pub extern fn sturdy_audio_graph_add_ducker(graph: SturdyAudioGraph, channels: u32, threshold_db: f32, depth_db: f32, attack_ms: f32, release_ms: f32, name: [*c]const u8, out_node: [*c]u32) i32;
@@ -11952,6 +12888,7 @@ pub extern fn sturdy_audio_graph_disconnect(graph: SturdyAudioGraph, from: u32, 
 pub extern fn sturdy_audio_graph_release(graph: SturdyAudioGraph) i32;
 /// Sets a parameter by its `node.parameter` name; safe while the graph runs.
 pub extern fn sturdy_audio_graph_set_parameter(graph: SturdyAudioGraph, name: [*c]const u8, value: f32) i32;
+pub extern fn sturdy_audio_idct2(coefficients: [*c]const f32, count: u64, out: [*c]f32, capacity: u64) i32;
 pub extern fn sturdy_audio_ifft_real(re: [*c]const f32, im: [*c]const f32, n: u32, out: [*c]f32) i32;
 pub extern fn sturdy_audio_list_json(engine: SturdyEngine, kind: i32, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
 /// Makes `entity` the listener (the highest `priority` wins when several exist). The entity needs a world transform.
@@ -11971,11 +12908,18 @@ pub extern fn sturdy_audio_materials_create(with_defaults: u8, out_materials: [*
 /// `STURDY_ERROR_OUT_OF_RANGE` when there is no material of that name.
 pub extern fn sturdy_audio_materials_find(materials: SturdyAudioMaterials, name: [*c]const u8, out_id: [*c]u32) i32;
 pub extern fn sturdy_audio_materials_release(materials: SturdyAudioMaterials) i32;
+/// Mel-scale power spectrogram of mono samples: `frames * bands` floats, frame-major. `low_hz` / `high_hz` of 0 mean 0 Hz / Nyquist. `decibels` converts the power to decibels (floor -120).
+pub extern fn sturdy_audio_mel_spectrogram(samples: [*c]const f32, count: u64, sample_rate: u32, options: [*c]const SturdyAudioStftOptions, bands: u32, low_hz: f32, high_hz: f32, decibels: u8, out: [*c]f32, capacity: u64, out_frames: [*c]u32, out_bands: [*c]u32) i32;
+/// Mel-frequency cepstral coefficients per frame (`frames * coefficients` floats): the DCT-II of the log mel spectrogram in decibels.
+pub extern fn sturdy_audio_mfcc(samples: [*c]const f32, count: u64, sample_rate: u32, options: [*c]const SturdyAudioStftOptions, bands: u32, coefficients: u32, out: [*c]f32, capacity: u64, out_frames: [*c]u32, out_coefficients: [*c]u32) i32;
+pub extern fn sturdy_audio_midi_to_frequency(note: f32, out_hz: [*c]f32) i32;
 pub extern fn sturdy_audio_network_sink_describe_json(sink: SturdyAudioNetworkSink, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
 pub extern fn sturdy_audio_network_sink_sdp(sink: SturdyAudioNetworkSink, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
 /// Sends one of the engine's outputs (the layout you gave it: stereo, 5.1, 7.1.4, ...) onto the network as it is produced. Create the system with a second output (`SturdyAudioSystemOptions`) for this: the primary output belongs to the device, secondary outputs follow it.
 pub extern fn sturdy_audio_network_sink_start(engine: SturdyEngine, output: u32, host: [*c]const u8, port: u16, stream: [*c]const SturdyAudioRtpStream, out_sink: [*c]SturdyAudioNetworkSink) i32;
 pub extern fn sturdy_audio_network_sink_stop(sink: SturdyAudioNetworkSink) i32;
+/// Level per 1/`bands_per_octave`-octave band of one magnitude spectrum (`fft_size / 2 + 1` bins).
+pub extern fn sturdy_audio_octave_bands(magnitudes: [*c]const f32, bins: u32, fft_size: u32, sample_rate: u32, bands_per_octave: u32, low_hz: f32, high_hz: f32, out: [*c]SturdyAudioBandLevel, capacity: u64, out_count: [*c]u64) i32;
 pub extern fn sturdy_audio_parameters_bind_bus_effect(parameters: SturdyAudioParameters, id: u32, bus: SturdyAudioBus, effect_index: u32, effect_parameter: [*c]const u8, curve: [*c]const SturdyAudioCurve, smoothing_seconds: f32, out_binding: [*c]u32) i32;
 /// Each `bind_*` takes a time constant `smoothing_seconds` (0 follows at once) and returns a binding id for `sturdy_audio_parameters_unbind`.
 pub extern fn sturdy_audio_parameters_bind_bus_volume(parameters: SturdyAudioParameters, id: u32, bus: SturdyAudioBus, curve: [*c]const SturdyAudioCurve, smoothing_seconds: f32, out_binding: [*c]u32) i32;
@@ -12003,6 +12947,10 @@ pub extern fn sturdy_audio_patch_create(engine: SturdyEngine, json: [*c]const u8
 pub extern fn sturdy_audio_patch_create_with_sounds(engine: SturdyEngine, json: [*c]const u8, names: [*c]const [*c]const u8, sounds: [*c]const SturdySound, sound_count: u32, error_buffer: [*c]u8, capacity: u64, out_length: [*c]u64, out_source: [*c]SturdyAudioSource) i32;
 /// What a file is, without decoding it: codec, channels, sample rate, length, layout, tags, markers and loop region, as JSON.
 pub extern fn sturdy_audio_probe_json(path: [*c]const u8, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
+/// The real cepstrum: `count` floats.
+pub extern fn sturdy_audio_real_cepstrum(samples: [*c]const f32, count: u64, out: [*c]f32, capacity: u64) i32;
+/// Starts or stops keeping voice events for `sturdy_audio_take_events`: a host that polls instead of using callbacks. Off by default; turning it off drops what was waiting. Events are collected when the audio system updates (`sturdy_audio_system_update`, or the engine's update), and 4096 are kept at most.
+pub extern fn sturdy_audio_record_events(engine: SturdyEngine, enabled: u8) i32;
 pub extern fn sturdy_audio_recorder_describe_json(recorder: SturdyAudioRecorder, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
 pub extern fn sturdy_audio_recorder_pause(recorder: SturdyAudioRecorder, paused: u8) i32;
 pub extern fn sturdy_audio_recorder_release(recorder: SturdyAudioRecorder) i32;
@@ -12012,6 +12960,15 @@ pub extern fn sturdy_audio_recorder_start_stream(stream: SturdyAudioStream, path
 pub extern fn sturdy_audio_recorder_status(recorder: SturdyAudioRecorder, out_frames: [*c]u64, out_seconds: [*c]f64, out_failed: [*c]u8) i32;
 /// Writes what is buffered and finishes the file. Returns the encoder's error if the recording failed.
 pub extern fn sturdy_audio_recorder_stop(recorder: SturdyAudioRecorder) i32;
+/// Vertical bars for `count` values in 0..1 (a spectrum display).
+pub extern fn sturdy_audio_render_bars(values: [*c]const f32, count: u32, width: u32, height: u32, bar: u32, background: u32, gap: u32, out_rgba: [*c]u8, capacity: u64) i32;
+/// A goniometer (stereo phase scope), `size` pixels square, from matching left and right samples.
+pub extern fn sturdy_audio_render_goniometer(left: [*c]const f32, right: [*c]const f32, count: u64, size: u32, trace: u32, background: u32, out_rgba: [*c]u8, capacity: u64) i32;
+pub extern fn sturdy_audio_render_oscilloscope(samples: [*c]const f32, count: u64, width: u32, height: u32, trace: u32, background: u32, trigger: u8, out_rgba: [*c]u8, capacity: u64) i32;
+/// A spectrogram of the same kind of range as an image, coloured by `color_map` (0 grey, 1 viridis, 2 magma, 3 inferno, 4 heat, 5 ice); `scale` 0 linear, 1 log, 2 mel.
+pub extern fn sturdy_audio_render_spectrogram(sound: SturdySound, start_frame: u64, end_frame: u64, width: u32, height: u32, scale: u32, color_map: u32, db_floor: f32, db_ceiling: f32, out_rgba: [*c]u8, capacity: u64) i32;
+/// An RGBA image, `width * height * 4` bytes, top row first. Waveform of a sound's frames [start_frame, end_frame) (0, 0: all), drawn into `out_rgba` (`capacity` bytes; `STURDY_ERROR_BUFFER_TOO_SMALL` when short). Colours are 0xRRGGBBAA; 0 keeps the default of that colour. `stacked` gives each channel its own lane, otherwise they fold into one.
+pub extern fn sturdy_audio_render_waveform(sound: SturdySound, start_frame: u64, end_frame: u64, width: u32, height: u32, background: u32, wave: u32, stacked: u8, out_rgba: [*c]u8, capacity: u64) i32;
 /// Puts a physical reverb on `bus`: a convolution reverb whose response is the room the listener stands in, solved in the background and refreshed as the listener moves. Send sounds to the bus (`aux_bus`) to hear it. The engine owns the reverb; the handle is for reading its measurements.
 pub extern fn sturdy_audio_reverb_attach(engine: SturdyEngine, bus: SturdyAudioBus, scene: SturdyAudioVoxelScene, materials: SturdyAudioMaterials, settings: [*c]const SturdyAudioReverbSettings, out_reverb: [*c]SturdyAudioPhysicalReverb) i32;
 pub extern fn sturdy_audio_reverb_parameters(reverb: SturdyAudioPhysicalReverb, out_parameters: [*c]SturdyAudioRoomParameters, out_solves: [*c]u64, out_solving: [*c]u8) i32;
@@ -12053,6 +13010,8 @@ pub extern fn sturdy_audio_rtp_sender_sdp(sender: SturdyAudioRtpSender, buffer: 
 pub extern fn sturdy_audio_rtp_sender_stats(sender: SturdyAudioRtpSender, out_stats: [*c]SturdyAudioRtpStats) i32;
 pub extern fn sturdy_audio_rtp_sender_write(sender: SturdyAudioRtpSender, interleaved: [*c]const f32, frames: u64) i32;
 pub extern fn sturdy_audio_rtp_stream_init(stream: [*c]SturdyAudioRtpStream) i32;
+/// The master volume of an output (0 to 1 and beyond).
+pub extern fn sturdy_audio_set_output_volume(engine: SturdyEngine, output: u32, volume: f32) i32;
 /// Sends one engine output to `callback`. Output 0 is the primary output: the sink then drives the mix itself (real-time, or as fast as possible when `realtime` is false), so combine it with `open_device = false`.
 pub extern fn sturdy_audio_sink_start(engine: SturdyEngine, output: u32, callback: SturdyAudioSinkCallback, user_data: ?*anyopaque, block_frames: u32, realtime: u8, out_sink: [*c]SturdyAudioSink) i32;
 pub extern fn sturdy_audio_sink_stop(sink: SturdyAudioSink) i32;
@@ -12081,6 +13040,8 @@ pub extern fn sturdy_audio_spectrum_magnitudes(spectrum: SturdyAudioSpectrum, ou
 pub extern fn sturdy_audio_spectrum_push(spectrum: SturdyAudioSpectrum, samples: [*c]const f32, count: u64, out_spectra: [*c]u32) i32;
 pub extern fn sturdy_audio_spectrum_release(spectrum: SturdyAudioSpectrum) i32;
 pub extern fn sturdy_audio_stats(engine: SturdyEngine, out_stats: [*c]SturdyAudioStats) i32;
+/// Correlation of two channels: 1 for identical, 0 for unrelated, -1 for inverted (mono-compatibility).
+pub extern fn sturdy_audio_stereo_correlation(left: [*c]const f32, right: [*c]const f32, count: u64, out_correlation: [*c]f32) i32;
 pub extern fn sturdy_audio_stft_options_init(options: [*c]SturdyAudioStftOptions) i32;
 pub extern fn sturdy_audio_stream_buffered_seconds(stream: SturdyAudioStream, out_seconds: [*c]f64) i32;
 /// Marks the end of the stream; the voice finishes when it has drained.
@@ -12111,8 +13072,31 @@ pub extern fn sturdy_audio_system_pull(system: SturdyEngine, output: u32, out: [
 pub extern fn sturdy_audio_system_release(system: SturdyEngine) i32;
 /// One frame: sets the listener (`position[3]`, `rotation[4]` as a unit quaternion x y z w, both may be null for the origin and no rotation), hands the spatial voices to the acoustics provider, advances the physical reverbs, collects finished voices and runs callbacks. `delta_seconds` is the time since the last call. Call it regularly (every frame, or at least every 50 ms).
 pub extern fn sturdy_audio_system_update(system: SturdyEngine, delta_seconds: f32, position: [*c]const f32, rotation: [*c]const f32) i32;
+/// Moves up to `capacity` recorded events, oldest first, into `out_events`; `out_count` receives how many, `out_remaining` (may be null) how many are still waiting.
+pub extern fn sturdy_audio_take_events(engine: SturdyEngine, out_events: [*c]SturdyVoiceEvent, capacity: u32, out_count: [*c]u32, out_remaining: [*c]u32) i32;
+pub extern fn sturdy_audio_tempo_map_add(map: SturdyAudioTempoMap, change: [*c]const SturdyAudioTempoChange) i32;
+pub extern fn sturdy_audio_tempo_map_bar_at(map: SturdyAudioTempoMap, beat: f64, out_bar: [*c]u32) i32;
+pub extern fn sturdy_audio_tempo_map_bar_at_or_after(map: SturdyAudioTempoMap, beat: f64, out_beat: [*c]f64) i32;
+pub extern fn sturdy_audio_tempo_map_beat_at_or_after(map: SturdyAudioTempoMap, beat: f64, out_beat: [*c]f64) i32;
+pub extern fn sturdy_audio_tempo_map_beat_at_seconds(map: SturdyAudioTempoMap, seconds: f64, out_beat: [*c]f64) i32;
+/// The position of `beat` within its bar (0 on the downbeat), and the bar number (from 0) it falls in.
+pub extern fn sturdy_audio_tempo_map_beat_in_bar(map: SturdyAudioTempoMap, beat: f64, out_beat_in_bar: [*c]f64) i32;
+pub extern fn sturdy_audio_tempo_map_beats_per_bar_at(map: SturdyAudioTempoMap, beat: f64, out_beats_per_bar: [*c]u32) i32;
+pub extern fn sturdy_audio_tempo_map_bpm_at_beat(map: SturdyAudioTempoMap, beat: f64, out_bpm: [*c]f64) i32;
+/// A map of `count` changes (ascending beats, the first at beat 0).
+pub extern fn sturdy_audio_tempo_map_create(changes: [*c]const SturdyAudioTempoChange, count: u32, first_beat_seconds: f64, out_map: [*c]SturdyAudioTempoMap) i32;
+/// One steady tempo; beat 0 falls `first_beat_seconds` into the audio.
+pub extern fn sturdy_audio_tempo_map_create_constant(bpm: f64, beats_per_bar: u32, first_beat_seconds: f64, out_map: [*c]SturdyAudioTempoMap) i32;
+pub extern fn sturdy_audio_tempo_map_next_bar(map: SturdyAudioTempoMap, beat: f64, out_beat: [*c]f64) i32;
+/// The next beat or bar line after `beat`, and the first at or after it.
+pub extern fn sturdy_audio_tempo_map_next_beat(map: SturdyAudioTempoMap, beat: f64, out_beat: [*c]f64) i32;
+pub extern fn sturdy_audio_tempo_map_release(map: SturdyAudioTempoMap) i32;
+pub extern fn sturdy_audio_tempo_map_seconds_at_beat(map: SturdyAudioTempoMap, beat: f64, out_seconds: [*c]f64) i32;
+pub extern fn sturdy_audio_tempo_map_set_first_beat(map: SturdyAudioTempoMap, first_beat_seconds: f64) i32;
 /// Beat times in seconds for a tempo (0: estimate it first).
 pub extern fn sturdy_audio_track_beats(samples: [*c]const f32, count: u64, sample_rate: u32, bpm: f64, out: [*c]f64, capacity: u64, out_count: [*c]u64) i32;
+/// YIN pitch over a whole signal, one result per hop (frequency 0: no clear pitch).
+pub extern fn sturdy_audio_track_pitch(samples: [*c]const f32, count: u64, sample_rate: u32, window: u32, hop: u32, min_hz: f32, max_hz: f32, threshold: f32, out: [*c]SturdyAudioPitchFrame, capacity: u64, out_count: [*c]u64) i32;
 /// Converts a file to another format in constant memory, whatever its length. Tags, markers and the loop region of the source are carried over unless the options carry tags.
 pub extern fn sturdy_audio_transcode(input_path: [*c]const u8, output_path: [*c]const u8, options: [*c]const SturdyAudioEncodeOptions) i32;
 /// The grid's bounds in meters (`low[3]`, `high[3]`); `STURDY_ERROR_NOT_AVAILABLE` when it is empty.
@@ -12137,8 +13121,14 @@ pub extern fn sturdy_audio_voxel_scene_build(grid: SturdyAudioVoxelGrid, out_sce
 /// Nearest surface along `direction` (unit) within `max_distance`. `out_hit` is filled only when `*out_hit_found` is set.
 pub extern fn sturdy_audio_voxel_scene_raycast(scene: SturdyAudioVoxelScene, origin: [*c]const f32, direction: [*c]const f32, max_distance: f32, out_hit_found: [*c]u8, out_hit: [*c]SturdyAudioRayHit) i32;
 pub extern fn sturdy_audio_voxel_scene_release(scene: SturdyAudioVoxelScene) i32;
+/// Welch power spectral density: `out_frequencies` and `out_density` each get `out_count` floats (`segment / 2 + 1`). `window_type` is the `sturdy_audio_window` kind.
+pub extern fn sturdy_audio_welch_psd(samples: [*c]const f32, count: u64, sample_rate: u32, segment: u32, overlap: f32, window_type: u32, out_frequencies: [*c]f32, out_density: [*c]f32, capacity: u64, out_count: [*c]u64) i32;
 /// Window types: 0 rectangular, 1 Hann, 2 Hamming, 3 Blackman, 4 Blackman-Harris, 5 Nuttall, 6 flat-top, 7 Kaiser, 8 Gaussian, 9 Tukey, 10 sine.
 pub extern fn sturdy_audio_window(@"type": u32, size: u32, periodic: u8, parameter: f32, out: [*c]f32) i32;
+/// The numbers that describe a window: the amplitude a windowed sine reads at its bin, the mean of the squares, and the equivalent noise bandwidth in bins.
+pub extern fn sturdy_audio_window_properties(window_type: u32, size: u32, parameter: f32, out_coherent_gain: [*c]f32, out_power_gain: [*c]f32, out_noise_bandwidth_bins: [*c]f32) i32;
+/// Writes an RGBA image (as `sturdy_audio_render_*` makes) to a PNG file.
+pub extern fn sturdy_audio_write_png(path: [*c]const u8, rgba: [*c]const u8, width: u32, height: u32) i32;
 /// Fills `settings` with `struct_size` and engine defaults (disabled — auto exposure is opt-in).
 pub extern fn sturdy_auto_exposure_settings_init(settings: [*c]SturdyAutoExposureSettings) i32;
 /// A rendezvous of `parties` callers. Object "barrier"; `sturdy_barrier_wait` has number 1 for exactly one of them (the last to arrive).
@@ -12521,6 +13511,8 @@ pub extern fn sturdy_engine_next_device_change(engine: SturdyEngine, out_event: 
 /// Pops the oldest drag-and-drop step in arrival order. `STURDY_ERROR_NOT_AVAILABLE` when none is waiting. The data (file path or text) of the event is written into `data_buffer` (string-output convention; may be null with capacity 0 to skip it). When the buffer is too small the call fails with `STURDY_ERROR_BUFFER_TOO_SMALL`, `out_event->data_length` and `out_length` say how much is needed, and the event stays queued.
 pub extern fn sturdy_engine_next_drop_event(engine: SturdyEngine, out_event: [*c]SturdyDropEvent, data_buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
 pub extern fn sturdy_engine_present_timing_feedback(engine: SturdyEngine, surface: SturdySurface, out_feedback: [*c]SturdyPresentTimingFeedback) i32;
+/// Recomputes every `WorldTransform` driven by a `Transform` (parents first). `update` and render extraction already do this; call it after moving things outside a frame (editor tools, tests) to see the result immediately.
+pub extern fn sturdy_engine_propagate_transforms(engine: SturdyEngine, out_stats: [*c]SturdyPropagationStats) i32;
 pub extern fn sturdy_engine_remove_device_observer(engine: SturdyEngine, observer: u64) i32;
 /// Removes a hook; safe from inside the hook itself. `STURDY_ERROR_NOT_AVAILABLE` for an unknown id.
 pub extern fn sturdy_engine_remove_update_hook(engine: SturdyEngine, hook: u64) i32;
@@ -12566,12 +13558,42 @@ pub extern fn sturdy_file_sync(file: SturdyAsyncObject, data_only: u8, out_op: [
 /// Writes all of `data` at the cursor. Number: bytes written.
 pub extern fn sturdy_file_write(file: SturdyAsyncObject, data: [*c]const u8, size: u64, out_op: [*c]SturdyAsyncOp) i32;
 pub extern fn sturdy_file_write_at(file: SturdyAsyncObject, offset: u64, data: [*c]const u8, size: u64, out_op: [*c]SturdyAsyncOp) i32;
+/// The Han form in effect: 0 Simplified, 1 Traditional, 2 Japanese, 3 Korean.
+pub extern fn sturdy_font_cjk_variant(out_variant: [*c]u32) i32;
+/// Replaces the font manager's settings.
+pub extern fn sturdy_font_configure(settings: [*c]const SturdyFontSettings) i32;
+/// How many font families exist (bundled, registered and, unless disabled, the system's), sorted.
+pub extern fn sturdy_font_family_count(out_count: [*c]u32) i32;
+/// The name of family `index` (string-output convention).
+pub extern fn sturdy_font_family_name(index: u32, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
+/// Starts scanning the system's fonts on a background thread.
+pub extern fn sturdy_font_prewarm() i32;
+/// Adds a font held in memory. The bytes are copied and kept for the life of the process.
+pub extern fn sturdy_font_register_bytes(data: ?*const anyopaque, size: u64, out_added: [*c]u32) i32;
+/// Adds a font file, or every font in a directory, to the catalog. `out_added` (may be NULL) receives how many faces were added.
+pub extern fn sturdy_font_register_path(path: [*c]const u8, out_added: [*c]u32) i32;
+/// Fills `request` with the defaults (`ui` role, weight 400).
+pub extern fn sturdy_font_request_init(request: [*c]SturdyFontRequest) i32;
+/// The family a role resolves to for the given style (string-output convention); `out_found` is false when the role has no font here.
+pub extern fn sturdy_font_resolve_role(role: [*c]const u8, weight: u16, italic: u8, out_found: [*c]u8, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
+/// Overrides the families tried to cover a glyph group (`latin`, `han`, `thai`, `emoji`, ...).
+pub extern fn sturdy_font_set_group_families(group: [*c]const u8, families: [*c]const [*c]const u8, count: u32) i32;
+/// Overrides the families tried for a role ahead of its defaults, in order. `count` of 0 restores the defaults.
+pub extern fn sturdy_font_set_role_families(role: [*c]const u8, families: [*c]const [*c]const u8, count: u32) i32;
+/// Reads the current settings into `out_settings` (its strings are not returned; the three family fields are NULL). `out_settings->struct_size` must be set.
+pub extern fn sturdy_font_settings(out_settings: [*c]SturdyFontSettings) i32;
+/// Fills `settings` with the defaults (system fonts on, `Auto` CJK, bundled emoji first).
+pub extern fn sturdy_font_settings_init(settings: [*c]SturdyFontSettings) i32;
 /// Builds the per-tile shading-rate map of a view for a gaze. Each output byte is `(log2_width < < 2) | log2_height` for one tile, row-major with the top row first. `gaze_direction` is three floats in the view's own space (see `sturdy_gaze_direction_in_view`), or null for "no usable gaze" (a fixed profile centred on the view). `out_tiles_x`, `out_tiles_y` and `out_relative_cost` (mean of 1 / fragment area; 1 is full rate everywhere) are always written when not null; `out_texels` (capacity `texel_capacity` bytes, may be null to only query the size) receives the map, and `STURDY_ERROR_BUFFER_TOO_SMALL` says it did not fit.
 pub extern fn sturdy_foveation_build_rate_map(optics: [*c]const SturdyViewOptics, tile_width_px: u32, tile_height_px: u32, gaze_direction: [*c]const f32, eye_state: i32, angular_velocity_dps: f32, config: [*c]const SturdyFoveationConfig, out_texels: [*c]u8, texel_capacity: u64, out_tiles_x: [*c]u32, out_tiles_y: [*c]u32, out_relative_cost: [*c]f32) i32;
 /// Fills `config` with `struct_size` and the engine's defaults (three rings at 6, 18 and 35 degrees, up to 4x4 in the periphery).
 pub extern fn sturdy_foveation_config_init(config: [*c]SturdyFoveationConfig) i32;
+/// The finest coverage of several rate maps of one size: each tile takes the rate of the map that wants it shaded most finely. The maps lie back to back in `texels`, `map_count` of them, each `tiles_x * tiles_y` bytes; the result (`tiles_x * tiles_y` bytes) goes to `out_texels`, which has `texel_capacity` bytes (`STURDY_ERROR_BUFFER_TOO_SMALL` if not).
+pub extern fn sturdy_foveation_merge_finest(texels: [*c]const u8, map_count: u32, tiles_x: u32, tiles_y: u32, out_texels: [*c]u8, texel_capacity: u64) i32;
 /// Builds the foveation maps for every display of a headset from one gaze sample, projecting the gaze into each display separately through that display's own optics (an eye whose field of view is clipped on the nose side centres its fine region where the gaze lands in its own image). When `layered_rate_images` is false (the device has one shading-rate image for both eyes of a multiview pass) the maps are merged, finest rate winning, and `out_map_count` is 1. Maps are written back to back into `out_texels`, each `ceil(width_px / tile_width_px) * ceil(height_px / tile_height_px)` bytes in target order (the merged map is one such block for the first target). `fallback_distance_m` is the fixation distance assumed when the sample reports none (zero or less: direction only, which is right for an OpenXR eye gaze pose). A sample with no usable ray (invalid, or screen-space) gives each display the fixed profile centred on its view. `out_texels` may be null to only query `out_map_count` and `out_total_texels`; `STURDY_ERROR_BUFFER_TOO_SMALL` says it did not fit.
 pub extern fn sturdy_foveation_plan_views(targets: [*c]const SturdyFoveationTarget, target_count: u32, sample: [*c]const SturdyGazeSample, eye_state: i32, angular_velocity_dps: f32, config: [*c]const SturdyFoveationConfig, tile_width_px: u32, tile_height_px: u32, layered_rate_images: u8, fallback_distance_m: f32, out_texels: [*c]u8, texel_capacity: u64, out_map_count: [*c]u32, out_total_texels: [*c]u64) i32;
+/// The relative shading cost of one rate map (`tiles_x * tiles_y` bytes): the mean over tiles of 1 / fragment area, 1 being full rate everywhere.
+pub extern fn sturdy_foveation_relative_cost(texels: [*c]const u8, tiles_x: u32, tiles_y: u32, out_cost: [*c]f32) i32;
 /// Points the camera at a world-space target, keeping `+Y` as up.
 pub extern fn sturdy_frame_camera_look_at(frame: SturdyFrame, x: f32, y: f32, z: f32) i32;
 /// Connects `from_pin` of one node to `to_pin` of another in the same stage (an input takes one connection: disconnect it first).
@@ -12753,18 +13775,47 @@ pub extern fn sturdy_gamepad_take_events(events: [*c]SturdyGamepadEvent, capacit
 pub extern fn sturdy_gamepad_touchpad(id: u32, touchpad: u32, fingers: [*c]SturdyGamepadTouchFinger, capacity: u32, out_count: [*c]u32) i32;
 pub extern fn sturdy_gamepad_trigger_effect_init(effect: [*c]SturdyGamepadTriggerEffect) void;
 pub extern fn sturdy_gamepad_trigger_sample(effect: [*c]const SturdyGamepadTriggerEffect, pull: f32, time_seconds: f32, out_sample: [*c]SturdyGamepadTriggerSample) i32;
+pub extern fn sturdy_gaze_angle_between_deg(a: [*c]const f32, b: [*c]const f32, out_degrees: [*c]f32) i32;
+/// Fills `capabilities` with `struct_size` and nothing supported.
+pub extern fn sturdy_gaze_capabilities_init(capabilities: [*c]SturdyGazeCapabilities) i32;
+/// The unit view-space direction of `pixel` (x, y).
+pub extern fn sturdy_gaze_direction_from_pixel(optics: [*c]const SturdyGazeViewOptics, pixel: [*c]const f32, out_direction: [*c]f32) i32;
 /// A sample's gaze direction as seen from one view (an eye's, a camera's): the point the eyes converge on, expressed in that view's space. `space_to_view` is 16 floats, column-major, taking the sample's space to the view's; `fallback_distance_m` is used when the sample reports no convergence distance (2 is a good default). `out_direction` is three floats (a unit vector; (0, 0, -1) for an invalid sample).
 pub extern fn sturdy_gaze_direction_in_view(sample: [*c]const SturdyGazeSample, space_to_view: [*c]const f32, fallback_distance_m: f32, out_direction: [*c]f32) i32;
+pub extern fn sturdy_gaze_display_geometry_init(geometry: [*c]SturdyGazeDisplayGeometry) i32;
 /// Looks for Tobii's Stream Engine runtime and, if it is installed, registers the eye tracker on the flat display as the engine's display gaze source (below a headset's tracker, above one a host feeds in). The engine neither bundles nor links Tobii's SDK: the library is opened at run time, so a machine without it is an ordinary result, not an error. `library_path` names the library (null or empty tries `STURDY_TOBII_LIBRARY`, then the usual names); `display_id` is the display the tracker is mounted to (`SturdyGazeSample::display_id`); `field_of_use` is 1 for interactive use (2, analytical, needs a Tobii licence). `out_enabled` (may be null) tells whether a provider was registered; the reason it was not is written to the engine log.
 pub extern fn sturdy_gaze_enable_tobii(library_path: [*c]const u8, display_id: u32, field_of_use: i32, out_enabled: [*c]u8) i32;
 /// The current gaze. Fails with `STURDY_ERROR_UNSUPPORTED_STRUCT_SIZE` when `out_state->struct_size` is smaller than this engine's struct.
 pub extern fn sturdy_gaze_get_state(out_state: [*c]SturdyGazeState) i32;
+/// The engine clock in nanoseconds: what `SturdyGazeSample::timestamp_ns` and the service use.
+pub extern fn sturdy_gaze_now_ns(out_ns: [*c]i64) i32;
+pub extern fn sturdy_gaze_optics_from_display(display: [*c]const SturdyGazeDisplayGeometry, out_optics: [*c]SturdyGazeViewOptics) i32;
+/// The field of view as OpenXR's four signed angles in radians: `angle_left` and `angle_down` are negative, `angle_right` and `angle_up` positive.
+pub extern fn sturdy_gaze_optics_from_fov(angle_left: f32, angle_right: f32, angle_up: f32, angle_down: f32, width_px: u32, height_px: u32, out_optics: [*c]SturdyGazeViewOptics) i32;
+/// The pixel `direction` (x, y, z) lands on; `out_visible` false when it is behind the view.
+pub extern fn sturdy_gaze_pixel_from_direction(optics: [*c]const SturdyGazeViewOptics, direction: [*c]const f32, out_pixel: [*c]f32, out_visible: [*c]u8) i32;
+pub extern fn sturdy_gaze_pixel_in_window(pixel: [*c]const f32, window: [*c]const SturdyGazeDisplayRect, out_inside: [*c]u8) i32;
+pub extern fn sturdy_gaze_pixels_per_degree(optics: [*c]const SturdyGazeViewOptics, out_pixels_per_degree: [*c]f32) i32;
+/// Registers a provider of the host's own, fed by `sturdy_gaze_provider_submit`: a second tracker, a network bridge. `priority` ranks it against the others (the engine uses 30 for a headset, 20 for a display tracker, 10 for `sturdy_gaze_submit`'s shared provider, 0 for a simulation; higher wins). `kind` is what its samples report as their source. `out_id` receives the id to submit to and to remove.
+pub extern fn sturdy_gaze_provider_add(name: [*c]const u8, kind: i32, priority: i32, capabilities: [*c]const SturdyGazeCapabilities, out_id: [*c]u32) i32;
+/// The number of providers registered with the service (the engine's own headset and display trackers, the shared external one, and any added here).
+pub extern fn sturdy_gaze_provider_count(out_count: [*c]u32) i32;
+/// One provider, by position (0 to count - 1). The name goes to `name_buffer` by the usual output-string convention (`name_capacity` bytes including the terminator, `*out_name_length` the bytes needed including it); both may be null to skip it. `out_info->struct_size` must be set.
+pub extern fn sturdy_gaze_provider_info(index: u32, out_info: [*c]SturdyGazeProviderInfo, name_buffer: [*c]u8, name_capacity: u64, out_name_length: [*c]u64) i32;
+/// Stops and forgets a provider: one made by `sturdy_gaze_provider_add`, or one the engine registered itself. An unknown id is not an error.
+pub extern fn sturdy_gaze_provider_remove(id: u32) i32;
+/// Queues a sample on a provider made by `sturdy_gaze_provider_add`; `STURDY_ERROR_INVALID_HANDLE` for any other id.
+pub extern fn sturdy_gaze_provider_submit(id: u32, sample: [*c]const SturdyGazeSample) i32;
 /// Fills `sample` with `struct_size` and neutral defaults (looking straight ahead, full confidence, nothing valid).
 pub extern fn sturdy_gaze_sample_init(sample: [*c]SturdyGazeSample) i32;
+/// The configuration the service was created with. `out_config->struct_size` must be set.
+pub extern fn sturdy_gaze_service_config(out_config: [*c]SturdyGazeServiceConfig) i32;
 /// Feeds a measurement from a tracker the host owns; every consumer of gaze (including foveation) then sees it, ranked below the engine's own headset and display trackers and above a simulation. The measurement is smoothed and classified like any other.
 pub extern fn sturdy_gaze_submit(sample: [*c]const SturdyGazeSample) i32;
 /// A sample's combined ray in world space. `space_to_world` is 16 floats, column-major: the rig pose for a tracking-space sample, the head pose for a head-space one (ignored for a world-space one). `out_origin` and `out_direction` are three floats each; `out_ok` is false for a screen-space or invalid sample.
 pub extern fn sturdy_gaze_to_world(sample: [*c]const SturdyGazeSample, space_to_world: [*c]const f32, out_origin: [*c]f32, out_direction: [*c]f32, out_ok: [*c]u8) i32;
+/// A normalized screen point (0..1 over the display) as a pixel inside `window`.
+pub extern fn sturdy_gaze_window_pixel_from_screen_point(screen_point: [*c]const f32, display: [*c]const SturdyGazeDisplayGeometry, window: [*c]const SturdyGazeDisplayRect, out_pixel: [*c]f32) i32;
 pub extern fn sturdy_gesture_config_init(config: [*c]SturdyGestureConfig) void;
 /// Imports a glTF or GLB file, creating a model asset for every mesh it contains.
 ///
@@ -13038,6 +14089,29 @@ pub extern fn sturdy_module_request_unload(engine: SturdyEngine, name: [*c]const
 pub extern fn sturdy_module_take_failure(engine: SturdyEngine, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
 /// Fills `settings` with `struct_size` and engine defaults (disabled — motion blur is opt-in).
 pub extern fn sturdy_motion_blur_settings_init(settings: [*c]SturdyMotionBlurSettings) i32;
+/// The current track's position in beats, and the seconds until the grid point `quantize` names.
+pub extern fn sturdy_music_player_beat_position(player: SturdyAudioMusicPlayer, out_beat: [*c]f64) i32;
+/// A music player on `bus` (null: the primary master), crossfading and quantising between tracks.
+pub extern fn sturdy_music_player_create(engine: SturdyEngine, bus: [*c]const SturdyAudioBus, out_player: [*c]SturdyAudioMusicPlayer) i32;
+pub extern fn sturdy_music_player_current_name(player: SturdyAudioMusicPlayer, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
+/// The voice of the current track (release it when done); `STURDY_ERROR_NOT_AVAILABLE` when nothing plays.
+pub extern fn sturdy_music_player_current_voice(player: SturdyAudioMusicPlayer, out_voice: [*c]SturdyVoice) i32;
+pub extern fn sturdy_music_player_pause(player: SturdyAudioMusicPlayer) i32;
+/// Starts `track`, crossfading from the current one over `crossfade_seconds`, at the time `quantize` says. `out_started` is false when the track could not be opened.
+pub extern fn sturdy_music_player_play(player: SturdyAudioMusicPlayer, track: [*c]const SturdyMusicTrack, crossfade_seconds: f32, quantize: i32, out_started: [*c]u8) i32;
+/// A one-shot laid over the music on the grid. `out_voice` (may be null) receives its voice.
+pub extern fn sturdy_music_player_play_stinger(player: SturdyAudioMusicPlayer, stinger: SturdySound, quantize: i32, volume: f32, out_voice: [*c]SturdyVoice) i32;
+pub extern fn sturdy_music_player_playing(player: SturdyAudioMusicPlayer, out_playing: [*c]u8) i32;
+/// Plays `track` when the current one ends.
+pub extern fn sturdy_music_player_queue(player: SturdyAudioMusicPlayer, track: [*c]const SturdyMusicTrack, crossfade_seconds: f32) i32;
+pub extern fn sturdy_music_player_release(player: SturdyAudioMusicPlayer) i32;
+pub extern fn sturdy_music_player_resume(player: SturdyAudioMusicPlayer) i32;
+pub extern fn sturdy_music_player_seconds_to_next(player: SturdyAudioMusicPlayer, quantize: i32, out_seconds: [*c]f64) i32;
+pub extern fn sturdy_music_player_set_volume(player: SturdyAudioMusicPlayer, volume: f32, fade_seconds: f32) i32;
+pub extern fn sturdy_music_player_stop(player: SturdyAudioMusicPlayer, fade_seconds: f32) i32;
+/// Drives crossfades, queued tracks and scheduled starts; call once per frame.
+pub extern fn sturdy_music_player_update(player: SturdyAudioMusicPlayer) i32;
+pub extern fn sturdy_music_track_init(track: [*c]SturdyMusicTrack) i32;
 /// The default gateway's address ("" when it cannot be determined).
 pub extern fn sturdy_nat_default_gateway(buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
 /// Asks the router to forward a public port to this machine (PCP, NAT-PMP or UPnP IGD). Object "mapping". Number: granted lifetime in seconds (0: permanent — remove it yourself). Fields: external_host, external_port, method, gateway. Renew before half the lifetime.
@@ -13685,6 +14759,8 @@ pub extern fn sturdy_render_load_texture(engine: SturdyEngine, source: [*c]const
 pub extern fn sturdy_render_load_texture_from_memory(engine: SturdyEngine, encoded_bytes: [*c]const u8, encoded_size: u64, srgb: u8, out_texture: [*c]SturdyAsset) i32;
 /// Reports how much geometry a model asset holds.
 pub extern fn sturdy_render_model_info(engine: SturdyEngine, model: SturdyAsset, out_primitives: [*c]u32, out_vertices: [*c]u32, out_triangles: [*c]u32) i32;
+/// Forgets the temporal camera history kept for `surface` (for a camera cut or teleport). Only relevant to frames prepared with engine-managed camera history.
+pub extern fn sturdy_render_reset_camera_history(engine: SturdyEngine, surface: SturdySurface) i32;
 /// Makes an entity a directional light — the sun.
 ///
 /// Direction comes from the entity's transform, so it needs one. Replaces any directional light the entity already has.
@@ -14345,6 +15421,29 @@ pub extern fn sturdy_tcp_shutdown_write(connection: SturdyAsyncObject, out_op: [
 /// Upgrades an open, quiet connection to TLS in place (STARTTLS, after an HTTP CONNECT). Client or server role.
 pub extern fn sturdy_tcp_start_tls_client(connection: SturdyAsyncObject, host: [*c]const u8, tls: [*c]const SturdyTlsClientOptions, out_op: [*c]SturdyAsyncOp) i32;
 pub extern fn sturdy_tcp_start_tls_server(connection: SturdyAsyncObject, tls: [*c]const SturdyTlsServerOptions, out_op: [*c]SturdyAsyncOp) i32;
+/// Adds a text. Fails with `STURDY_ERROR_INVALID_ARGUMENT` (message in the last error) when its font or layout cannot be made.
+pub extern fn sturdy_text3d_add(engine: SturdyEngine, desc: [*c]const SturdyText3dDesc, out_text: [*c]SturdyText3d) i32;
+/// The size of the laid-out text block, in ems.
+pub extern fn sturdy_text3d_block_size(engine: SturdyEngine, text: SturdyText3d, out_width_em: [*c]f32, out_height_em: [*c]f32) i32;
+pub extern fn sturdy_text3d_clear(engine: SturdyEngine) i32;
+pub extern fn sturdy_text3d_count(engine: SturdyEngine, out_count: [*c]u64) i32;
+/// Fills `desc` with the defaults (empty text, UI font, identity transform, size 1, white).
+pub extern fn sturdy_text3d_desc_init(desc: [*c]SturdyText3dDesc) i32;
+pub extern fn sturdy_text3d_enabled(engine: SturdyEngine, out_enabled: [*c]u8) i32;
+pub extern fn sturdy_text3d_remove(engine: SturdyEngine, text: SturdyText3d) i32;
+pub extern fn sturdy_text3d_set_billboard(engine: SturdyEngine, text: SturdyText3d, billboard: u8) i32;
+pub extern fn sturdy_text3d_set_color(engine: SturdyEngine, text: SturdyText3d, color: SturdyVec4) i32;
+pub extern fn sturdy_text3d_set_enabled(engine: SturdyEngine, enabled: u8) i32;
+pub extern fn sturdy_text3d_set_font(engine: SturdyEngine, text: SturdyText3d, font: [*c]const SturdyFontRequest) i32;
+pub extern fn sturdy_text3d_set_layout(engine: SturdyEngine, text: SturdyText3d, layout: [*c]const SturdyText3dLayout) i32;
+pub extern fn sturdy_text3d_set_settings(engine: SturdyEngine, settings: [*c]const SturdyText3dSettings) i32;
+pub extern fn sturdy_text3d_set_size(engine: SturdyEngine, text: SturdyText3d, size: f32) i32;
+/// Changes that lay the text out again.
+pub extern fn sturdy_text3d_set_text(engine: SturdyEngine, text: SturdyText3d, utf8: [*c]const u8) i32;
+/// Cheap changes (no re-layout). Each fails with `STURDY_ERROR_INVALID_ARGUMENT` for a handle that does not exist or a non-finite value.
+pub extern fn sturdy_text3d_set_transform(engine: SturdyEngine, text: SturdyText3d, transform: SturdyMat4) i32;
+pub extern fn sturdy_text3d_settings(engine: SturdyEngine, out_settings: [*c]SturdyText3dSettings) i32;
+pub extern fn sturdy_text3d_settings_init(settings: [*c]SturdyText3dSettings) i32;
 pub extern fn sturdy_text_input_options_init(options: [*c]SturdyTextInputOptions) i32;
 pub extern fn sturdy_thread_pin_current(core_index: u32, out_pinned: [*c]u8) i32;
 /// Reads the time step for the current tick, after the time scale is applied.
@@ -14550,23 +15649,65 @@ pub extern fn sturdy_ui_tree_target(engine: SturdyEngine, entity: SturdyEntity, 
 pub extern fn sturdy_view_optics_from_display(width_mm: f32, height_mm: f32, viewing_distance_mm: f32, width_px: u32, height_px: u32, out_optics: [*c]SturdyViewOptics) i32;
 /// Optics of an HMD eye from OpenXR's field-of-view angles (radians) and the render-target size.
 pub extern fn sturdy_view_optics_from_fov(angle_left: f32, angle_right: f32, angle_up: f32, angle_down: f32, width_px: u32, height_px: u32, out_optics: [*c]SturdyViewOptics) i32;
+/// Puts a marker on `voice` at every `every_n`-th beat from `first_beat` to `last_beat`, named `prefix` followed by the beat number.
+pub extern fn sturdy_voice_add_beat_markers(voice: SturdyVoice, map: SturdyAudioTempoMap, first_beat: f64, last_beat: f64, every_n: u32, prefix: [*c]const u8) i32;
 /// Puts the effect on one voice (the handle is consumed): it processes that voice alone, before it is placed in the mix, on the voice's own channels. It starts with the next block. Use `sturdy_audio_effect_create` / `_create_custom` / `sturdy_audio_graph_as_effect` to make one.
 pub extern fn sturdy_voice_add_effect(engine: SturdyEngine, voice: SturdyVoice, effect: SturdyAudioEffect) i32;
+/// Adds a marker. `jump_seconds` matters for `STURDY_MARKER_ACTION_JUMP`; `seamless` makes the jump sample-accurate; `max_triggers` is how often it may fire (negative for always). `out_id` (may be null) receives its id.
+pub extern fn sturdy_voice_add_marker(voice: SturdyVoice, name: [*c]const u8, seconds: f64, action: i32, jump_seconds: f64, seamless: u8, max_triggers: i32, out_id: [*c]u32) i32;
+pub extern fn sturdy_voice_clear_loop(voice: SturdyVoice) i32;
 /// A voice by its handle (what `sturdy_sound_play` and friends returned).
 pub extern fn sturdy_voice_describe_json(engine: SturdyEngine, voice: SturdyVoice, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
+/// The engine's id for a voice (what `SturdyVoiceEvent::voice_id` carries).
+pub extern fn sturdy_voice_engine_id(voice: SturdyVoice, out_id: [*c]u32) i32;
+pub extern fn sturdy_voice_fade_pitch(voice: SturdyVoice, target: f32, seconds: f32) i32;
 pub extern fn sturdy_voice_fade_volume(voice: SturdyVoice, target: f32, seconds: f32) i32;
+pub extern fn sturdy_voice_get_info(voice: SturdyVoice, out_info: [*c]SturdyVoiceInfo) i32;
+/// Makes reaching `marker` jump to `target_seconds` (`max_triggers` times; negative for always); `out_found` is false when there is no such marker.
+pub extern fn sturdy_voice_jump_at_marker(voice: SturdyVoice, marker: [*c]const u8, target_seconds: f64, max_triggers: i32, out_found: [*c]u8) i32;
+/// Whether the marker exists and where it is.
+pub extern fn sturdy_voice_marker_info(voice: SturdyVoice, name: [*c]const u8, out_found: [*c]u8, out_seconds: [*c]f64) i32;
+/// Calls `callback` every time playback crosses the marker `name`. `user_data` must stay valid until the voice is released or finished.
+pub extern fn sturdy_voice_on_marker(voice: SturdyVoice, name: [*c]const u8, callback: SturdyVoiceMarkerCallback, user_data: ?*anyopaque) i32;
 pub extern fn sturdy_voice_pause(voice: SturdyVoice) i32;
 pub extern fn sturdy_voice_release(voice: SturdyVoice) i32;
+pub extern fn sturdy_voice_remove_marker(voice: SturdyVoice, name: [*c]const u8) i32;
 pub extern fn sturdy_voice_resume(voice: SturdyVoice) i32;
 pub extern fn sturdy_voice_seek(voice: SturdyVoice, seconds: f64) i32;
+/// Moves playback to a marker; `out_found` is false when there is no such marker.
+pub extern fn sturdy_voice_seek_to_marker(voice: SturdyVoice, name: [*c]const u8, out_found: [*c]u8) i32;
+/// Sets one parameter of the `effect_index`-th effect put on this voice (`sturdy_voice_add_effect`), by the effect's parameter position.
+pub extern fn sturdy_voice_set_effect_parameter(engine: SturdyEngine, voice: SturdyVoice, effect_index: u32, parameter: u32, value: f32) i32;
+/// Loops the region [`start_seconds`, `end_seconds`) `count` times (negative for forever).
+pub extern fn sturdy_voice_set_loop(voice: SturdyVoice, start_seconds: f64, end_seconds: f64, count: i32) i32;
 pub extern fn sturdy_voice_set_pitch(voice: SturdyVoice, pitch: f32) i32;
+/// Pitch as semitones from the source's own (12 is an octave up).
+pub extern fn sturdy_voice_set_pitch_semitones(voice: SturdyVoice, semitones: f32) i32;
 /// Moves a spatial voice; `velocity` (may be null) feeds Doppler shift.
 pub extern fn sturdy_voice_set_position(voice: SturdyVoice, position: [*c]const f32, velocity: [*c]const f32) i32;
 pub extern fn sturdy_voice_set_volume(voice: SturdyVoice, volume: f32) i32;
 pub extern fn sturdy_voice_state(voice: SturdyVoice, out_playing: [*c]u8, out_finished: [*c]u8, out_position_seconds: [*c]f64) i32;
 pub extern fn sturdy_voice_stop(voice: SturdyVoice, fade_seconds: f32) i32;
+pub extern fn sturdy_voice_stop_at_marker(voice: SturdyVoice, marker: [*c]const u8) i32;
 /// Fills `settings` with `struct_size` and engine defaults (disabled — fog is opt-in).
 pub extern fn sturdy_volumetric_fog_settings_init(settings: [*c]SturdyVolumetricFogSettings) i32;
+/// Starts a VR frame. `out_began` is false, with `STURDY_OK`, when VR is not running right now (off, waiting for a headset, rebuilding): there is nothing to end, so the loop just skips. `STURDY_ERROR_INVALID_ARGUMENT` for a frame already begun and not ended.
+pub extern fn sturdy_vr_begin_frame(engine: SturdyEngine, out_frame: [*c]SturdyVrFrame, out_began: [*c]u8) i32;
+/// How many OpenXR sessions and instances were created so far (both count rebuilds).
+pub extern fn sturdy_vr_counts(engine: SturdyEngine, out_sessions: [*c]u32, out_instances: [*c]u32) i32;
+/// The foveation in effect now (a `SturdyVrFoveationMode`), which may differ from the setting when the runtime lacks it.
+pub extern fn sturdy_vr_effective_foveation(engine: SturdyEngine, out_mode: [*c]u32) i32;
+/// Ends the frame begun by `sturdy_vr_begin_frame`, submitting the projection layer. `near_z` and `far_z` are the depth planes the frame was drawn with; `reverse_z` says depth was drawn reverse-Z.
+pub extern fn sturdy_vr_end_frame(engine: SturdyEngine, near_z: f32, far_z: f32, reverse_z: u8) i32;
+/// The current settings (the name and extension lists are not returned: those fields are NULL / 0).
+pub extern fn sturdy_vr_get_settings(engine: SturdyEngine, out_settings: [*c]SturdyVrSettings) i32;
+/// Applies `settings` to the running engine, creating the VR runtime on first use. `out_mode` (may be NULL) says how it applied; `changes` receives the changed setting names, one per line (string-output convention, may be NULL).
+pub extern fn sturdy_vr_set_settings(engine: SturdyEngine, settings: [*c]const SturdyVrSettings, out_mode: [*c]i32, changes: [*c]u8, changes_capacity: u64, out_changes_length: [*c]u64) i32;
+/// Fills `settings` with the defaults (VR off).
+pub extern fn sturdy_vr_settings_init(settings: [*c]SturdyVrSettings) i32;
+pub extern fn sturdy_vr_state(engine: SturdyEngine, out_state: [*c]i32) i32;
+/// A human-readable line about what VR is doing ("waiting for an OpenXR runtime", ...), string-output convention.
+pub extern fn sturdy_vr_status(engine: SturdyEngine, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
 pub extern fn sturdy_watch_close(watcher: SturdyAsyncObject) i32;
 /// The remaining events as a "stream" object; each item is `sturdy_frames_pack` of {kind as decimal text, path, old_path, "1"/"0" for is_directory}.
 pub extern fn sturdy_watch_events_stream(watcher: SturdyAsyncObject, out_stream: [*c]SturdyAsyncObject) i32;

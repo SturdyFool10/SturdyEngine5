@@ -5,6 +5,10 @@
 
 #include <cmath>
 #include <cstring>
+#include <memory>
+#include <string>
+#include <unordered_map>
+#include <vector>
 
 #include <glm/mat4x4.hpp>
 #include <glm/vec3.hpp>
@@ -17,6 +21,7 @@ namespace {
 
     namespace G = SFT::Gaze;
 
+    using SFT::Ffi::copy_string_out;
     using SFT::Ffi::guarded;
     using SFT::Ffi::set_error;
 
@@ -136,6 +141,23 @@ namespace {
     }
 
     [[nodiscard]] G::FoveationRing to_native(const SturdyFoveationRing &ring) noexcept { return G::FoveationRing{ring.radius_deg, ring.log2_width, ring.log2_height}; }
+
+    [[nodiscard]] SturdyBool to_bool(bool value) noexcept { return value ? STURDY_TRUE : STURDY_FALSE; }
+
+    /// The providers `sturdy_gaze_provider_add` created, by service id; a provider the engine registered itself is not in here.
+    [[nodiscard]] SFT::Async::Mutex<std::unordered_map<uint32_t, std::shared_ptr<G::PushProvider>>> &push_providers() {
+        static auto *providers = new SFT::Async::Mutex<std::unordered_map<uint32_t, std::shared_ptr<G::PushProvider>>>();
+        return *providers;
+    }
+
+    /// A rate map from `count` consecutive blocks of `tiles_x * tiles_y` texels.
+    [[nodiscard]] G::RateMap map_from(const uint8_t *texels, uint32_t tiles_x, uint32_t tiles_y) {
+        G::RateMap map;
+        map.tiles_x = tiles_x;
+        map.tiles_y = tiles_y;
+        map.texels.assign(texels, texels + static_cast<std::size_t>(tiles_x) * tiles_y);
+        return map;
+    }
 
 } // namespace
 
@@ -379,6 +401,165 @@ SturdyResult STURDY_ABI_CALL sturdy_foveation_plan_views(const SturdyFoveationTa
             std::memcpy(out_texels + offset, map.texels.data(), map.texels.size());
             offset += map.texels.size();
         }
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_gaze_capabilities_init(SturdyGazeCapabilities *capabilities) {
+    return guarded([&]() -> SturdyResult {
+        if (capabilities == nullptr) return invalid("capabilities must not be null");
+        std::memset(capabilities, 0, sizeof(*capabilities));
+        capabilities->struct_size = static_cast<uint32_t>(sizeof(SturdyGazeCapabilities));
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_gaze_now_ns(int64_t *out_ns) {
+    return guarded([&]() -> SturdyResult {
+        if (out_ns == nullptr) return invalid("out_ns must not be null");
+        *out_ns = G::Service::now_ns();
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_gaze_provider_count(uint32_t *out_count) {
+    return guarded([&]() -> SturdyResult {
+        if (out_count == nullptr) return invalid("out_count must not be null");
+        *out_count = static_cast<uint32_t>(G::global_service().providers().size());
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_gaze_provider_info(uint32_t index, SturdyGazeProviderInfo *out_info, char *name_buffer, uint64_t name_capacity,
+                                                       uint64_t *out_name_length) {
+    return guarded([&]() -> SturdyResult {
+        if (out_info == nullptr) return invalid("out_info must not be null");
+        if (out_info->struct_size < sizeof(SturdyGazeProviderInfo)) return set_error(STURDY_ERROR_UNSUPPORTED_STRUCT_SIZE, "out_info->struct_size is too small");
+        const std::vector<G::Service::ProviderInfo> rows = G::global_service().providers();
+        if (index >= rows.size()) return set_error(STURDY_ERROR_OUT_OF_RANGE, "provider index out of range");
+        const G::Service::ProviderInfo &row = rows[index];
+        std::memset(out_info, 0, sizeof(*out_info));
+        out_info->struct_size = static_cast<uint32_t>(sizeof(SturdyGazeProviderInfo));
+        out_info->id = row.id.value;
+        out_info->kind = static_cast<SturdyGazeSource>(row.kind);
+        out_info->status = static_cast<SturdyGazeProviderStatus>(row.status);
+        out_info->priority = row.priority;
+        out_info->age_ns = row.age_ns;
+        out_info->active = to_bool(row.active);
+        SturdyGazeCapabilities &caps = out_info->capabilities;
+        caps.struct_size = static_cast<uint32_t>(sizeof(SturdyGazeCapabilities));
+        caps.nominal_rate_hz = row.capabilities.nominal_rate_hz;
+        caps.per_eye = to_bool(row.capabilities.per_eye);
+        caps.eye_openness = to_bool(row.capabilities.eye_openness);
+        caps.pupil_diameter = to_bool(row.capabilities.pupil_diameter);
+        caps.origin_3d = to_bool(row.capabilities.origin_3d);
+        caps.screen_point = to_bool(row.capabilities.screen_point);
+        caps.convergence_distance = to_bool(row.capabilities.convergence_distance);
+        caps.user_presence = to_bool(row.capabilities.user_presence);
+        SFT::usize length = 0;
+        const SturdyResult result = copy_string_out(row.name, name_buffer, static_cast<SFT::usize>(name_capacity), &length);
+        if (out_name_length != nullptr) *out_name_length = length;
+        return result;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_gaze_service_config(SturdyGazeServiceConfig *out_config) {
+    return guarded([&]() -> SturdyResult {
+        if (out_config == nullptr) return invalid("out_config must not be null");
+        if (out_config->struct_size < sizeof(SturdyGazeServiceConfig)) return set_error(STURDY_ERROR_UNSUPPORTED_STRUCT_SIZE, "out_config->struct_size is too small");
+        const G::ServiceConfig &config = G::global_service().config();
+        std::memset(out_config, 0, sizeof(*out_config));
+        out_config->struct_size = static_cast<uint32_t>(sizeof(SturdyGazeServiceConfig));
+        out_config->stale_after_ns = config.stale_after_ns;
+        out_config->min_cutoff_hz = config.filter.min_cutoff_hz;
+        out_config->beta = config.filter.beta;
+        out_config->derivative_cutoff_hz = config.filter.derivative_cutoff_hz;
+        out_config->saccade_enter_dps = config.classifier.saccade_enter_dps;
+        out_config->saccade_exit_dps = config.classifier.saccade_exit_dps;
+        out_config->fixation_enter_dps = config.classifier.fixation_enter_dps;
+        out_config->fixation_exit_dps = config.classifier.fixation_exit_dps;
+        out_config->smooth = to_bool(config.smooth);
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_gaze_provider_add(const char *name, SturdyGazeSource kind, int32_t priority, const SturdyGazeCapabilities *capabilities,
+                                                      uint32_t *out_id) {
+    return guarded([&]() -> SturdyResult {
+        if (name == nullptr || capabilities == nullptr || out_id == nullptr) return invalid("name, capabilities and out_id must not be null");
+        if (capabilities->struct_size < sizeof(SturdyGazeCapabilities)) return set_error(STURDY_ERROR_UNSUPPORTED_STRUCT_SIZE, "capabilities->struct_size is too small");
+        if (static_cast<uint32_t>(kind) > static_cast<uint32_t>(STURDY_GAZE_SOURCE_EXTERNAL)) return invalid("unknown gaze source");
+        if (!std::isfinite(capabilities->nominal_rate_hz)) return invalid("nominal_rate_hz must be finite");
+        G::Capabilities native;
+        native.per_eye = capabilities->per_eye != STURDY_FALSE;
+        native.eye_openness = capabilities->eye_openness != STURDY_FALSE;
+        native.pupil_diameter = capabilities->pupil_diameter != STURDY_FALSE;
+        native.origin_3d = capabilities->origin_3d != STURDY_FALSE;
+        native.screen_point = capabilities->screen_point != STURDY_FALSE;
+        native.convergence_distance = capabilities->convergence_distance != STURDY_FALSE;
+        native.user_presence = capabilities->user_presence != STURDY_FALSE;
+        native.nominal_rate_hz = capabilities->nominal_rate_hz;
+        auto provider = std::make_shared<G::PushProvider>(std::string(name), static_cast<G::SourceKind>(kind), native);
+        const G::ProviderId id = G::global_service().add_provider(provider, priority);
+        if (!id.valid()) return set_error(STURDY_ERROR_INTERNAL, "the gaze service refused the provider");
+        (*push_providers().lock())[id.value] = std::move(provider);
+        *out_id = id.value;
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_gaze_provider_submit(uint32_t id, const SturdyGazeSample *sample) {
+    return guarded([&]() -> SturdyResult {
+        if (sample == nullptr) return invalid("sample must not be null");
+        if (sample->struct_size < sizeof(SturdyGazeSample)) return set_error(STURDY_ERROR_UNSUPPORTED_STRUCT_SIZE, "sample->struct_size is too small");
+        if (!finite_sample(*sample)) return invalid("a gaze sample must not contain NaN or infinity");
+        if (static_cast<uint32_t>(sample->space) > static_cast<uint32_t>(STURDY_GAZE_SPACE_WORLD)) return invalid("unknown gaze space");
+        std::shared_ptr<G::PushProvider> provider;
+        {
+            auto providers = push_providers().lock();
+            const auto found = providers->find(id);
+            if (found == providers->end()) return set_error(STURDY_ERROR_INVALID_HANDLE, "not a provider made by sturdy_gaze_provider_add");
+            provider = found->second;
+        }
+        provider->submit(to_native(*sample));
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_gaze_provider_remove(uint32_t id) {
+    return guarded([&]() -> SturdyResult {
+        (*push_providers().lock()).erase(id);
+        G::global_service().remove_provider(G::ProviderId{id});
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_foveation_merge_finest(const uint8_t *texels, uint32_t map_count, uint32_t tiles_x, uint32_t tiles_y, uint8_t *out_texels,
+                                                           uint64_t texel_capacity) {
+    return guarded([&]() -> SturdyResult {
+        if (texels == nullptr || out_texels == nullptr) return invalid("texels and out_texels must not be null");
+        if (map_count == 0 || map_count > 16 || tiles_x == 0 || tiles_y == 0) return invalid("map_count must be 1 to 16 and the size positive");
+        const std::uint64_t per_map = static_cast<std::uint64_t>(tiles_x) * tiles_y;
+        if (per_map > (1u << 26)) return invalid("the rate map is implausibly large");
+        if (texel_capacity < per_map) return set_error(STURDY_ERROR_BUFFER_TOO_SMALL, "out_texels is too small for the merged map");
+        std::vector<G::RateMap> maps;
+        for (uint32_t i = 0; i < map_count; ++i) {
+            maps.push_back(map_from(texels + per_map * i, tiles_x, tiles_y));
+        }
+        const G::RateMap merged = G::merge_finest(maps);
+        if (merged.texels.size() != per_map) return set_error(STURDY_ERROR_INTERNAL, "the maps could not be merged");
+        std::memcpy(out_texels, merged.texels.data(), merged.texels.size());
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_foveation_relative_cost(const uint8_t *texels, uint32_t tiles_x, uint32_t tiles_y, float *out_cost) {
+    return guarded([&]() -> SturdyResult {
+        if (out_cost == nullptr) return invalid("out_cost must not be null");
+        if ((texels == nullptr && tiles_x != 0 && tiles_y != 0) || (static_cast<std::uint64_t>(tiles_x) * tiles_y) > (1u << 26)) {
+            return invalid("texels must not be null and the map must be a plausible size");
+        }
+        *out_cost = G::relative_shading_cost(map_from(texels, tiles_x, tiles_y));
         return STURDY_OK;
     });
 }

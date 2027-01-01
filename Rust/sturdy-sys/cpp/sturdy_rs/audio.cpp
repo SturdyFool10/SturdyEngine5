@@ -1,6 +1,7 @@
 #include "sturdy_rs/audio.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <filesystem>
 #include <format>
@@ -396,6 +397,112 @@ namespace sturdy_rs::audio {
         }
     }
     void voice_set_paused(const SystemBox &system, std::uint64_t voice, bool paused) { system.engine->set_paused(static_cast<A::VoiceId>(voice), paused); }
+
+    void voice_seek(const SystemBox &system, std::uint64_t voice, double seconds) {
+        if (std::isfinite(seconds) && seconds >= 0.0) {
+            system.engine->seek(static_cast<A::VoiceId>(voice), seconds);
+        }
+    }
+    void voice_fade_volume(const SystemBox &system, std::uint64_t voice, float target, float seconds) {
+        if (std::isfinite(target) && std::isfinite(seconds)) {
+            system.engine->fade_volume(static_cast<A::VoiceId>(voice), std::max(target, 0.0f), std::max(seconds, 0.0f));
+        }
+    }
+    void voice_fade_pitch(const SystemBox &system, std::uint64_t voice, float target, float seconds) {
+        if (std::isfinite(target) && std::isfinite(seconds) && target > 0.0f) {
+            system.engine->fade_pitch(static_cast<A::VoiceId>(voice), target, std::max(seconds, 0.0f));
+        }
+    }
+    bool voice_set_loop(const SystemBox &system, std::uint64_t voice, double start_seconds, double end_seconds, std::int32_t count) {
+        if (!std::isfinite(start_seconds) || !std::isfinite(end_seconds) || start_seconds < 0.0 || end_seconds <= start_seconds) {
+            return false;
+        }
+        system.engine->set_loop(static_cast<A::VoiceId>(voice), A::LoopSpec{start_seconds, end_seconds, count});
+        return true;
+    }
+    void voice_clear_loop(const SystemBox &system, std::uint64_t voice) { system.engine->set_loop(static_cast<A::VoiceId>(voice), std::nullopt); }
+
+    std::uint32_t voice_add_marker(const SystemBox &system, std::uint64_t voice, const MarkerDesc &marker) {
+        if (!std::isfinite(marker.seconds) || !std::isfinite(marker.jump_seconds) || marker.seconds < 0.0 || marker.jump_seconds < 0.0 || marker.action > 4) {
+            return 0;
+        }
+        // The engine takes marker ids from the caller; they only have to differ within one voice, so one counter for the process will do.
+        static std::atomic<std::uint32_t> next_id{1};
+        A::MarkerSpec spec;
+        spec.id = next_id.fetch_add(1, std::memory_order_relaxed);
+        if (spec.id == 0) {
+            spec.id = next_id.fetch_add(1, std::memory_order_relaxed);
+        }
+        spec.seconds = marker.seconds;
+        spec.action = static_cast<A::MarkerAction>(marker.action);
+        spec.jump_seconds = marker.jump_seconds;
+        spec.seamless = marker.seamless;
+        spec.max_triggers = marker.max_triggers;
+        spec.fire_event = marker.fire_event;
+        system.engine->add_marker(static_cast<A::VoiceId>(voice), spec);
+        return spec.id;
+    }
+    void voice_remove_marker(const SystemBox &system, std::uint64_t voice, std::uint32_t marker_id) { system.engine->remove_marker(static_cast<A::VoiceId>(voice), marker_id); }
+    void voice_clear_markers(const SystemBox &system, std::uint64_t voice) { system.engine->clear_markers(static_cast<A::VoiceId>(voice)); }
+    void voice_reset_marker(const SystemBox &system, std::uint64_t voice, std::uint32_t marker_id, std::int32_t triggers) {
+        system.engine->reset_marker(static_cast<A::VoiceId>(voice), marker_id, triggers);
+    }
+    void voice_set_effect_parameter(const SystemBox &system, std::uint64_t voice, std::uint32_t effect_index, std::uint32_t parameter, float value) {
+        if (std::isfinite(value)) {
+            system.engine->set_voice_effect_parameter(static_cast<A::VoiceId>(voice), effect_index, parameter, value);
+        }
+    }
+
+    void record_voice_events(const SystemBox &system, bool enabled) { system.world->sounds()->record_events(enabled); }
+    rust::Vec<VoiceEventDesc> take_voice_events(const SystemBox &system, std::size_t max_count) {
+        std::vector<A::VoiceEvent> events;
+        system.world->sounds()->take_events(events, max_count);
+        rust::Vec<VoiceEventDesc> out;
+        for (const A::VoiceEvent &event : events) {
+            out.push_back(VoiceEventDesc{event.voice, static_cast<std::uint8_t>(event.kind), event.marker_id, event.position_seconds});
+        }
+        return out;
+    }
+
+    bool set_output_volume(const SystemBox &system, std::uint32_t output, float volume) {
+        if (output >= system.engine->output_count() || !std::isfinite(volume) || volume < 0.0f) {
+            return false;
+        }
+        system.engine->set_output_volume(output, volume);
+        return true;
+    }
+    void add_ducking(const SystemBox &system, std::uint32_t target_bus, std::uint32_t trigger_bus, float reduction_db, float threshold_db, float attack_seconds,
+                     float release_seconds) {
+        if (std::isfinite(reduction_db) && std::isfinite(threshold_db) && std::isfinite(attack_seconds) && std::isfinite(release_seconds) && attack_seconds >= 0.0f &&
+            release_seconds >= 0.0f) {
+            system.engine->add_ducking(target_bus, trigger_bus, reduction_db, threshold_db, attack_seconds, release_seconds);
+        }
+    }
+    std::uint32_t bus_create_reverb(const SystemBox &system, std::uint32_t output, rust::Str name, float rt60, float size, float damping, float volume) {
+        if (output >= system.engine->output_count() || !std::isfinite(rt60) || !std::isfinite(size) || !std::isfinite(damping) || !std::isfinite(volume) || !(rt60 > 0.0f)) {
+            return A::no_bus;
+        }
+        return system.engine->add_reverb_bus(output, ustring(name), rt60, size, damping, volume);
+    }
+    void bus_set_effect_parameter(const SystemBox &system, std::uint32_t bus, std::uint32_t effect_index, rust::Str parameter, float value) {
+        if (std::isfinite(value)) {
+            const std::string name{parameter.data(), parameter.size()};
+            system.engine->set_effect_parameter(bus, effect_index, SFT::ustr{name.c_str()}, value);
+        }
+    }
+    double clock_seconds(const SystemBox &system) { return system.engine->clock_seconds(); }
+    rust::Vec<float> output_tap(const SystemBox &system, std::uint32_t output, std::uint32_t count) {
+        rust::Vec<float> out;
+        if (output >= system.engine->output_count()) {
+            return out;
+        }
+        std::vector<float> samples(std::min<std::uint32_t>(count, 8192u));
+        system.engine->copy_output_tap(output, samples.data(), static_cast<std::uint32_t>(samples.size()));
+        for (const float sample : samples) {
+            out.push_back(sample);
+        }
+        return out;
+    }
 
     void set_listener(const SystemBox &system, std::array<float, 3> position, std::array<float, 4> rotation, std::array<float, 3> velocity) {
         A::ListenerState state;

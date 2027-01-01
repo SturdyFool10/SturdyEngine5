@@ -96,6 +96,16 @@ impl<'a> Engine<'a> {
         Diagnostics::new(self.view.as_mut())
     }
 
+    /// Debug lines and shapes drawn over the world for a number of seconds.
+    pub fn debug_draw(&mut self) -> crate::debug_draw::DebugDraw<'_> {
+        crate::debug_draw::DebugDraw::new(self.view.as_mut())
+    }
+
+    /// Text placed in the 3D scene.
+    pub fn text_3d(&mut self) -> crate::text3d::Text3d<'_> {
+        crate::text3d::Text3d::new(self.view.as_mut())
+    }
+
     /// The GPU the engine selected, once the renderer is initialized.
     pub fn gpu(&self) -> Option<GpuInfo> {
         let mut out = ffi::GpuDescription::default();

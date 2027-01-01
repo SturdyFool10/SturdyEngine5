@@ -18,7 +18,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public final class Sturdy {
     public static final int ABI_MAJOR = 0;
-    public static final int ABI_MINOR = 62;
+    public static final int ABI_MINOR = 66;
 
     private Sturdy() {}
 
@@ -97,6 +97,22 @@ public final class Sturdy {
         public static final int STURDY_AMBIENT_OCCLUSION_QUALITY_MEDIUM = 1;
         public static final int STURDY_AMBIENT_OCCLUSION_QUALITY_HIGH = 2;
         public static final int STURDY_AMBIENT_OCCLUSION_QUALITY_ULTRA = 3;
+    }
+
+    /** SturdyAnimInterpolation */
+    public static final class SturdyAnimInterpolation {
+        private SturdyAnimInterpolation() {}
+        public static final int STURDY_ANIM_INTERPOLATION_STEP = 0;
+        public static final int STURDY_ANIM_INTERPOLATION_LINEAR = 1;
+        public static final int STURDY_ANIM_INTERPOLATION_CUBIC_SPLINE = 2;
+    }
+
+    /** Which property of a joint a track animates. */
+    public static final class SturdyAnimProperty {
+        private SturdyAnimProperty() {}
+        public static final int STURDY_ANIM_PROPERTY_TRANSLATION = 0;
+        public static final int STURDY_ANIM_PROPERTY_ROTATION = 1;
+        public static final int STURDY_ANIM_PROPERTY_SCALE = 2;
     }
 
     /** Optional parts of the build / machine, as a bit set from `sturdy_async_features`. */
@@ -333,6 +349,14 @@ public final class Sturdy {
         public static final int STURDY_CHAR_CLASS_PUNCTUATION = 2;
     }
 
+    /** SturdyCjkPolicy */
+    public static final class SturdyCjkPolicy {
+        private SturdyCjkPolicy() {}
+        public static final int STURDY_CJK_POLICY_AUTO = 0;
+        public static final int STURDY_CJK_POLICY_PREFER_EMBEDDED = 1;
+        public static final int STURDY_CJK_POLICY_PREFER_SYSTEM = 2;
+    }
+
     /** Swapchain color space, including real display HDR transfer functions. Matches `RHI::ColorSpace`. `STURDY_COLOR_SPACE_DOLBY_VISION` is declared for completeness but not implemented by either backend yet; requesting it will not succeed. */
     public static final class SturdyColorSpace {
         private SturdyColorSpace() {}
@@ -400,6 +424,22 @@ public final class Sturdy {
         public static final int STURDY_CPU_CORE_UNKNOWN = 0;
         public static final int STURDY_CPU_CORE_EFFICIENCY = 1;
         public static final int STURDY_CPU_CORE_PERFORMANCE = 2;
+    }
+
+    /** What happens to a request beyond `max_instances`. */
+    public static final class SturdyCueLimit {
+        private SturdyCueLimit() {}
+        public static final int STURDY_CUE_LIMIT_REJECT_NEW = 0;
+        public static final int STURDY_CUE_LIMIT_STOP_OLDEST = 1;
+    }
+
+    /** How a cue picks which of its variations to play. */
+    public static final class SturdyCueSelection {
+        private SturdyCueSelection() {}
+        public static final int STURDY_CUE_RANDOM = 0;
+        public static final int STURDY_CUE_RANDOM_NO_REPEAT = 1;
+        public static final int STURDY_CUE_ROUND_ROBIN = 2;
+        public static final int STURDY_CUE_LAYERED = 3;
     }
 
     /** SturdyCullMode */
@@ -512,6 +552,13 @@ public final class Sturdy {
         public static final int STURDY_EDIT_STANDALONE = 0;
         public static final int STURDY_EDIT_TYPING = 1;
         public static final int STURDY_EDIT_DELETION = 2;
+    }
+
+    /** SturdyEmojiPolicy */
+    public static final class SturdyEmojiPolicy {
+        private SturdyEmojiPolicy() {}
+        public static final int STURDY_EMOJI_POLICY_PREFER_EMBEDDED = 0;
+        public static final int STURDY_EMOJI_POLICY_PREFER_SYSTEM = 1;
     }
 
     /** What the eyes are doing. */
@@ -838,6 +885,16 @@ public final class Sturdy {
         private SturdyGamepadTriggerSide() {}
         public static final int STURDY_GAMEPAD_TRIGGER_LEFT = 0;
         public static final int STURDY_GAMEPAD_TRIGGER_RIGHT = 1;
+    }
+
+    /** Where a gaze provider stands. */
+    public static final class SturdyGazeProviderStatus {
+        private SturdyGazeProviderStatus() {}
+        public static final int STURDY_GAZE_PROVIDER_STOPPED = 0;
+        public static final int STURDY_GAZE_PROVIDER_STARTING = 1;
+        public static final int STURDY_GAZE_PROVIDER_RUNNING = 2;
+        public static final int STURDY_GAZE_PROVIDER_UNAVAILABLE = 3;
+        public static final int STURDY_GAZE_PROVIDER_FAILED = 4;
     }
 
     /** What produced a gaze sample. */
@@ -1292,6 +1349,16 @@ public final class Sturdy {
         public static final int STURDY_MAC_MATERIAL_UNDER_PAGE_BACKGROUND = 13;
     }
 
+    /** What playback does on reaching a marker. */
+    public static final class SturdyMarkerAction {
+        private SturdyMarkerAction() {}
+        public static final int STURDY_MARKER_ACTION_NONE = 0;
+        public static final int STURDY_MARKER_ACTION_JUMP = 1;
+        public static final int STURDY_MARKER_ACTION_STOP = 2;
+        public static final int STURDY_MARKER_ACTION_PAUSE = 3;
+        public static final int STURDY_MARKER_ACTION_FADE_STOP = 4;
+    }
+
     /** Where a buffer's backing memory lives. */
     public static final class SturdyMemoryLocation {
         private SturdyMemoryLocation() {}
@@ -1332,6 +1399,14 @@ public final class Sturdy {
         public static final int STURDY_MOUSE_ORIGIN_HARDWARE = 0;
         public static final int STURDY_MOUSE_ORIGIN_TOUCH = 1;
         public static final int STURDY_MOUSE_ORIGIN_PEN = 2;
+    }
+
+    /** When a transition or a stinger waits for the music's grid. */
+    public static final class SturdyMusicQuantize {
+        private SturdyMusicQuantize() {}
+        public static final int STURDY_MUSIC_QUANTIZE_IMMEDIATE = 0;
+        public static final int STURDY_MUSIC_QUANTIZE_NEXT_BEAT = 1;
+        public static final int STURDY_MUSIC_QUANTIZE_NEXT_BAR = 2;
     }
 
     /** SturdyNavDirection */
@@ -1904,6 +1979,31 @@ public final class Sturdy {
         public static final int STURDY_TASKBAR_PROGRESS_ERROR = 4;
     }
 
+    /** SturdyText3dAlignment */
+    public static final class SturdyText3dAlignment {
+        private SturdyText3dAlignment() {}
+        public static final int STURDY_TEXT3D_ALIGN_START = 0;
+        public static final int STURDY_TEXT3D_ALIGN_CENTER = 1;
+        public static final int STURDY_TEXT3D_ALIGN_END = 2;
+    }
+
+    /** SturdyText3dAnchor */
+    public static final class SturdyText3dAnchor {
+        private SturdyText3dAnchor() {}
+        public static final int STURDY_TEXT3D_ANCHOR_BASELINE = 0;
+        public static final int STURDY_TEXT3D_ANCHOR_TOP = 1;
+        public static final int STURDY_TEXT3D_ANCHOR_MIDDLE = 2;
+        public static final int STURDY_TEXT3D_ANCHOR_BOTTOM = 3;
+    }
+
+    /** SturdyText3dRaster */
+    public static final class SturdyText3dRaster {
+        private SturdyText3dRaster() {}
+        public static final int STURDY_TEXT3D_RASTER_AUTO = 0;
+        public static final int STURDY_TEXT3D_RASTER_SDF = 1;
+        public static final int STURDY_TEXT3D_RASTER_MSDF = 2;
+    }
+
     /** SturdyTextCapitalization */
     public static final class SturdyTextCapitalization {
         private SturdyTextCapitalization() {}
@@ -2249,6 +2349,51 @@ public final class Sturdy {
         private SturdyVertexStepMode() {}
         public static final int STURDY_VERTEX_STEP_MODE_VERTEX = 0;
         public static final int STURDY_VERTEX_STEP_MODE_INSTANCE = 1;
+    }
+
+    /** What happened to a voice. */
+    public static final class SturdyVoiceEventKind {
+        private SturdyVoiceEventKind() {}
+        public static final int STURDY_VOICE_EVENT_STARTED = 0;
+        public static final int STURDY_VOICE_EVENT_MARKER_HIT = 1;
+        public static final int STURDY_VOICE_EVENT_JUMPED = 2;
+        public static final int STURDY_VOICE_EVENT_LOOPED = 3;
+        public static final int STURDY_VOICE_EVENT_PAUSED = 4;
+        public static final int STURDY_VOICE_EVENT_FINISHED = 5;
+    }
+
+    /** SturdyVrApplyMode */
+    public static final class SturdyVrApplyMode {
+        private SturdyVrApplyMode() {}
+        public static final int STURDY_VR_APPLY_NO_CHANGE = 0;
+        public static final int STURDY_VR_APPLY_IN_PLACE = 1;
+        public static final int STURDY_VR_APPLY_REBUILT = 2;
+    }
+
+    /** SturdyVrFoveationMode */
+    public static final class SturdyVrFoveationMode {
+        private SturdyVrFoveationMode() {}
+        public static final int STURDY_VR_FOVEATION_OFF = 0;
+        public static final int STURDY_VR_FOVEATION_ENGINE = 1;
+        public static final int STURDY_VR_FOVEATION_RUNTIME = 2;
+    }
+
+    /** What provides a hand's joints. */
+    public static final class SturdyVrHandSource {
+        private SturdyVrHandSource() {}
+        public static final int STURDY_VR_HAND_SOURCE_UNKNOWN = 0;
+        public static final int STURDY_VR_HAND_SOURCE_UNOBSTRUCTED = 1;
+        public static final int STURDY_VR_HAND_SOURCE_CONTROLLER = 2;
+    }
+
+    /** SturdyVrState */
+    public static final class SturdyVrState {
+        private SturdyVrState() {}
+        public static final int STURDY_VR_STATE_OFF = 0;
+        public static final int STURDY_VR_STATE_WAITING_FOR_RUNTIME = 1;
+        public static final int STURDY_VR_STATE_STARTING = 2;
+        public static final int STURDY_VR_STATE_RUNNING = 3;
+        public static final int STURDY_VR_STATE_REBUILDING = 4;
     }
 
     /** Windows 11 `DWM_WINDOW_CORNER_PREFERENCE`. */
@@ -2665,6 +2810,36 @@ public final class Sturdy {
     public static final long OFFSET_SturdyAmbientOcclusionSettings_reserved2 = 37L;
     public static final long SIZE_SturdyAmbientOcclusionSettings = 40L;
 
+    /** SturdyAnimClip (size 8, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyAnimClip = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("token")).withName("SturdyAnimClip");
+    public static final long OFFSET_SturdyAnimClip_token = 0L;
+    public static final long SIZE_SturdyAnimClip = 8L;
+
+    /** SturdyAnimGraph (size 8, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyAnimGraph = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("token")).withName("SturdyAnimGraph");
+    public static final long OFFSET_SturdyAnimGraph_token = 0L;
+    public static final long SIZE_SturdyAnimGraph = 8L;
+
+    /** SturdyAnimGraphInstance (size 8, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyAnimGraphInstance = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("token")).withName("SturdyAnimGraphInstance");
+    public static final long OFFSET_SturdyAnimGraphInstance_token = 0L;
+    public static final long SIZE_SturdyAnimGraphInstance = 8L;
+
+    /** SturdyAnimMorphSet (size 8, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyAnimMorphSet = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("token")).withName("SturdyAnimMorphSet");
+    public static final long OFFSET_SturdyAnimMorphSet_token = 0L;
+    public static final long SIZE_SturdyAnimMorphSet = 8L;
+
+    /** SturdyAnimSkeleton (size 8, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyAnimSkeleton = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("token")).withName("SturdyAnimSkeleton");
+    public static final long OFFSET_SturdyAnimSkeleton_token = 0L;
+    public static final long SIZE_SturdyAnimSkeleton = 8L;
+
     /** Animation loaded from a file on its own (BVH mocap, or glTF/FBX with no mesh such as Mixamo downloads). Owned: valid until `sturdy_animation_set_release`. (size 8, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyAnimationSet = MemoryLayout.structLayout(
             ValueLayout.JAVA_LONG.withName("token")).withName("SturdyAnimationSet");
@@ -2773,6 +2948,18 @@ public final class Sturdy {
     public static final long OFFSET_SturdyAudioAcousticsSettings_doppler_factor = 92L;
     public static final long SIZE_SturdyAudioAcousticsSettings = 96L;
 
+    /** One band of an octave-band analysis. (size 16, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyAudioBandLevel = MemoryLayout.structLayout(
+            ValueLayout.JAVA_FLOAT.withName("center_hz"),
+            ValueLayout.JAVA_FLOAT.withName("low_hz"),
+            ValueLayout.JAVA_FLOAT.withName("high_hz"),
+            ValueLayout.JAVA_FLOAT.withName("level_db")).withName("SturdyAudioBandLevel");
+    public static final long OFFSET_SturdyAudioBandLevel_center_hz = 0L;
+    public static final long OFFSET_SturdyAudioBandLevel_low_hz = 4L;
+    public static final long OFFSET_SturdyAudioBandLevel_high_hz = 8L;
+    public static final long OFFSET_SturdyAudioBandLevel_level_db = 12L;
+    public static final long SIZE_SturdyAudioBandLevel = 16L;
+
     /** A mix bus: voices sent to it share its volume, mute, effects and meter, and it feeds its parent (ultimately its output's master). Typical use: one bus per call participant, one for music, one for effects. Buses live as long as the engine. (size 4, alignment 4) */
     public static final MemoryLayout LAYOUT_SturdyAudioBus = MemoryLayout.structLayout(
             ValueLayout.JAVA_INT.withName("id")).withName("SturdyAudioBus");
@@ -2805,6 +2992,43 @@ public final class Sturdy {
     public static final long OFFSET_SturdyAudioConfig_mix_threads = 24L;
     public static final long OFFSET_SturdyAudioConfig_open_device = 28L;
     public static final long SIZE_SturdyAudioConfig = 32L;
+
+    /** SturdyAudioCue (size 8, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyAudioCue = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("token")).withName("SturdyAudioCue");
+    public static final long OFFSET_SturdyAudioCue_token = 0L;
+    public static final long SIZE_SturdyAudioCue = 8L;
+
+    /** A sound effect with variations: which sounds, how they are chosen and varied, and how many may play at once. Initialise with `sturdy_audio_cue_options_init`. (size 40, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyAudioCueOptions = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            ValueLayout.JAVA_INT.withName("selection"),
+            ValueLayout.JAVA_FLOAT.withName("volume"),
+            ValueLayout.JAVA_FLOAT.withName("volume_variation"),
+            ValueLayout.JAVA_FLOAT.withName("pitch"),
+            ValueLayout.JAVA_FLOAT.withName("pitch_variation_semitones"),
+            ValueLayout.JAVA_INT.withName("max_instances"),
+            ValueLayout.JAVA_INT.withName("limit"),
+            ValueLayout.JAVA_FLOAT.withName("cooldown_seconds"),
+            ValueLayout.JAVA_BYTE.withName("spatial"),
+            MemoryLayout.paddingLayout(3)).withName("SturdyAudioCueOptions");
+    public static final long OFFSET_SturdyAudioCueOptions_struct_size = 0L;
+    public static final long OFFSET_SturdyAudioCueOptions_selection = 4L;
+    public static final long OFFSET_SturdyAudioCueOptions_volume = 8L;
+    public static final long OFFSET_SturdyAudioCueOptions_volume_variation = 12L;
+    public static final long OFFSET_SturdyAudioCueOptions_pitch = 16L;
+    public static final long OFFSET_SturdyAudioCueOptions_pitch_variation_semitones = 20L;
+    public static final long OFFSET_SturdyAudioCueOptions_max_instances = 24L;
+    public static final long OFFSET_SturdyAudioCueOptions_limit = 28L;
+    public static final long OFFSET_SturdyAudioCueOptions_cooldown_seconds = 32L;
+    public static final long OFFSET_SturdyAudioCueOptions_spatial = 36L;
+    public static final long SIZE_SturdyAudioCueOptions = 40L;
+
+    /** SturdyAudioCuePlayer (size 8, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyAudioCuePlayer = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("token")).withName("SturdyAudioCuePlayer");
+    public static final long OFFSET_SturdyAudioCuePlayer_token = 0L;
+    public static final long SIZE_SturdyAudioCuePlayer = 8L;
 
     /** How a game value becomes an audio value: piecewise through `points` (pairs of `x, y`, sorted by x), clamped at both ends. (size 24, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyAudioCurve = MemoryLayout.structLayout(
@@ -2934,6 +3158,12 @@ public final class Sturdy {
     public static final long OFFSET_SturdyAudioMaterials_token = 0L;
     public static final long SIZE_SturdyAudioMaterials = 8L;
 
+    /** SturdyAudioMusicPlayer (size 8, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyAudioMusicPlayer = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("token")).withName("SturdyAudioMusicPlayer");
+    public static final long OFFSET_SturdyAudioMusicPlayer_token = 0L;
+    public static final long SIZE_SturdyAudioMusicPlayer = 8L;
+
     /** SturdyAudioNetworkSink (size 8, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyAudioNetworkSink = MemoryLayout.structLayout(
             ValueLayout.JAVA_LONG.withName("token")).withName("SturdyAudioNetworkSink");
@@ -2978,6 +3208,16 @@ public final class Sturdy {
             ValueLayout.JAVA_LONG.withName("token")).withName("SturdyAudioPhysicalReverb");
     public static final long OFFSET_SturdyAudioPhysicalReverb_token = 0L;
     public static final long SIZE_SturdyAudioPhysicalReverb = 8L;
+
+    /** One frame of a pitch track. (size 16, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyAudioPitchFrame = MemoryLayout.structLayout(
+            ValueLayout.JAVA_DOUBLE.withName("seconds"),
+            ValueLayout.JAVA_FLOAT.withName("frequency_hz"),
+            ValueLayout.JAVA_FLOAT.withName("confidence")).withName("SturdyAudioPitchFrame");
+    public static final long OFFSET_SturdyAudioPitchFrame_seconds = 0L;
+    public static final long OFFSET_SturdyAudioPitchFrame_frequency_hz = 8L;
+    public static final long OFFSET_SturdyAudioPitchFrame_confidence = 12L;
+    public static final long SIZE_SturdyAudioPitchFrame = 16L;
 
     /** SturdyAudioRayHit (size 20, alignment 4) */
     public static final MemoryLayout LAYOUT_SturdyAudioRayHit = MemoryLayout.structLayout(
@@ -3212,6 +3452,14 @@ public final class Sturdy {
     public static final long OFFSET_SturdyAudioSpectralFeatures_energy = 28L;
     public static final long SIZE_SturdyAudioSpectralFeatures = 32L;
 
+    /** A peak of a magnitude spectrum, its frequency interpolated between bins. (size 8, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyAudioSpectralPeak = MemoryLayout.structLayout(
+            ValueLayout.JAVA_FLOAT.withName("frequency_hz"),
+            ValueLayout.JAVA_FLOAT.withName("magnitude")).withName("SturdyAudioSpectralPeak");
+    public static final long OFFSET_SturdyAudioSpectralPeak_frequency_hz = 0L;
+    public static final long OFFSET_SturdyAudioSpectralPeak_magnitude = 4L;
+    public static final long SIZE_SturdyAudioSpectralPeak = 8L;
+
     /** A live visualizer: push audio as it arrives, read smoothed log-spaced bars with peak hold. (size 8, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyAudioSpectrum = MemoryLayout.structLayout(
             ValueLayout.JAVA_LONG.withName("token")).withName("SturdyAudioSpectrum");
@@ -3311,6 +3559,24 @@ public final class Sturdy {
     public static final long OFFSET_SturdyAudioSystemOptions_device_names = 64L;
     public static final long OFFSET_SturdyAudioSystemOptions_hrtf_path = 72L;
     public static final long SIZE_SturdyAudioSystemOptions = 80L;
+
+    /** A tempo (and time signature) from `beat` on. (size 24, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyAudioTempoChange = MemoryLayout.structLayout(
+            ValueLayout.JAVA_DOUBLE.withName("beat"),
+            ValueLayout.JAVA_DOUBLE.withName("bpm"),
+            ValueLayout.JAVA_INT.withName("beats_per_bar"),
+            ValueLayout.JAVA_INT.withName("reserved")).withName("SturdyAudioTempoChange");
+    public static final long OFFSET_SturdyAudioTempoChange_beat = 0L;
+    public static final long OFFSET_SturdyAudioTempoChange_bpm = 8L;
+    public static final long OFFSET_SturdyAudioTempoChange_beats_per_bar = 16L;
+    public static final long OFFSET_SturdyAudioTempoChange_reserved = 20L;
+    public static final long SIZE_SturdyAudioTempoChange = 24L;
+
+    /** Beats and bars over time, with tempo and time-signature changes. (size 8, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyAudioTempoMap = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("token")).withName("SturdyAudioTempoMap");
+    public static final long OFFSET_SturdyAudioTempoMap_token = 0L;
+    public static final long SIZE_SturdyAudioTempoMap = 8L;
 
     /** SturdyAudioVoxelGrid (size 8, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyAudioVoxelGrid = MemoryLayout.structLayout(
@@ -4538,6 +4804,70 @@ public final class Sturdy {
     public static final long OFFSET_SturdyFileFilter_pattern = 8L;
     public static final long SIZE_SturdyFileFilter = 16L;
 
+    /** A font the font manager should assemble: a role, preferred families, weight, slant, OpenType features and language. (size 88, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyFontRequest = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.ADDRESS.withName("role"),
+            ValueLayout.ADDRESS.withName("families"),
+            ValueLayout.JAVA_INT.withName("family_count"),
+            ValueLayout.JAVA_SHORT.withName("weight"),
+            ValueLayout.JAVA_BYTE.withName("italic"),
+            MemoryLayout.paddingLayout(1),
+            ValueLayout.ADDRESS.withName("features"),
+            ValueLayout.ADDRESS.withName("language"),
+            ValueLayout.JAVA_BYTE.withName("no_emoji"),
+            ValueLayout.JAVA_BYTE.withName("no_fallbacks"),
+            MemoryLayout.paddingLayout(6),
+            ValueLayout.ADDRESS.withName("emoji_families"),
+            ValueLayout.JAVA_INT.withName("emoji_family_count"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.ADDRESS.withName("fallback_families"),
+            ValueLayout.JAVA_INT.withName("fallback_family_count"),
+            MemoryLayout.paddingLayout(4)).withName("SturdyFontRequest");
+    public static final long OFFSET_SturdyFontRequest_struct_size = 0L;
+    public static final long OFFSET_SturdyFontRequest_role = 8L;
+    public static final long OFFSET_SturdyFontRequest_families = 16L;
+    public static final long OFFSET_SturdyFontRequest_family_count = 24L;
+    public static final long OFFSET_SturdyFontRequest_weight = 28L;
+    public static final long OFFSET_SturdyFontRequest_italic = 30L;
+    public static final long OFFSET_SturdyFontRequest_features = 32L;
+    public static final long OFFSET_SturdyFontRequest_language = 40L;
+    public static final long OFFSET_SturdyFontRequest_no_emoji = 48L;
+    public static final long OFFSET_SturdyFontRequest_no_fallbacks = 49L;
+    public static final long OFFSET_SturdyFontRequest_emoji_families = 56L;
+    public static final long OFFSET_SturdyFontRequest_emoji_family_count = 64L;
+    public static final long OFFSET_SturdyFontRequest_fallback_families = 72L;
+    public static final long OFFSET_SturdyFontRequest_fallback_family_count = 80L;
+    public static final long SIZE_SturdyFontRequest = 88L;
+
+    /** SturdyFontSettings (size 64, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyFontSettings = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.ADDRESS.withName("default_ui_font_family"),
+            ValueLayout.ADDRESS.withName("default_world_font_family"),
+            ValueLayout.ADDRESS.withName("emoji_font_family"),
+            ValueLayout.ADDRESS.withName("extra_search_directories"),
+            ValueLayout.JAVA_INT.withName("extra_search_directory_count"),
+            ValueLayout.JAVA_BYTE.withName("use_system_fonts"),
+            MemoryLayout.paddingLayout(3),
+            ValueLayout.JAVA_INT.withName("cjk_policy"),
+            ValueLayout.JAVA_INT.withName("emoji_policy"),
+            ValueLayout.JAVA_INT.withName("cjk_variant"),
+            MemoryLayout.paddingLayout(4)).withName("SturdyFontSettings");
+    public static final long OFFSET_SturdyFontSettings_struct_size = 0L;
+    public static final long OFFSET_SturdyFontSettings_default_ui_font_family = 8L;
+    public static final long OFFSET_SturdyFontSettings_default_world_font_family = 16L;
+    public static final long OFFSET_SturdyFontSettings_emoji_font_family = 24L;
+    public static final long OFFSET_SturdyFontSettings_extra_search_directories = 32L;
+    public static final long OFFSET_SturdyFontSettings_extra_search_directory_count = 40L;
+    public static final long OFFSET_SturdyFontSettings_use_system_fonts = 44L;
+    public static final long OFFSET_SturdyFontSettings_cjk_policy = 48L;
+    public static final long OFFSET_SturdyFontSettings_emoji_policy = 52L;
+    public static final long OFFSET_SturdyFontSettings_cjk_variant = 56L;
+    public static final long SIZE_SturdyFontSettings = 64L;
+
     /** What a device can do with a texture format. (size 12, alignment 4) */
     public static final MemoryLayout LAYOUT_SturdyFormatCapabilities = MemoryLayout.structLayout(
             ValueLayout.JAVA_BYTE.withName("sampled"),
@@ -4955,6 +5285,56 @@ public final class Sturdy {
     public static final long OFFSET_SturdyGamepadTriggerSample_past_break = 12L;
     public static final long SIZE_SturdyGamepadTriggerSample = 16L;
 
+    /** What a gaze source can report. Initialise with `struct_size` (or `sturdy_gaze_capabilities_init`). (size 16, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyGazeCapabilities = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            ValueLayout.JAVA_FLOAT.withName("nominal_rate_hz"),
+            ValueLayout.JAVA_BYTE.withName("per_eye"),
+            ValueLayout.JAVA_BYTE.withName("eye_openness"),
+            ValueLayout.JAVA_BYTE.withName("pupil_diameter"),
+            ValueLayout.JAVA_BYTE.withName("origin_3d"),
+            ValueLayout.JAVA_BYTE.withName("screen_point"),
+            ValueLayout.JAVA_BYTE.withName("convergence_distance"),
+            ValueLayout.JAVA_BYTE.withName("user_presence"),
+            ValueLayout.JAVA_BYTE.withName("reserved")).withName("SturdyGazeCapabilities");
+    public static final long OFFSET_SturdyGazeCapabilities_struct_size = 0L;
+    public static final long OFFSET_SturdyGazeCapabilities_nominal_rate_hz = 4L;
+    public static final long OFFSET_SturdyGazeCapabilities_per_eye = 8L;
+    public static final long OFFSET_SturdyGazeCapabilities_eye_openness = 9L;
+    public static final long OFFSET_SturdyGazeCapabilities_pupil_diameter = 10L;
+    public static final long OFFSET_SturdyGazeCapabilities_origin_3d = 11L;
+    public static final long OFFSET_SturdyGazeCapabilities_screen_point = 12L;
+    public static final long OFFSET_SturdyGazeCapabilities_convergence_distance = 13L;
+    public static final long OFFSET_SturdyGazeCapabilities_user_presence = 14L;
+    public static final long OFFSET_SturdyGazeCapabilities_reserved = 15L;
+    public static final long SIZE_SturdyGazeCapabilities = 16L;
+
+    /** A flat display the user looks at, for converting gaze to pixels. (size 20, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyGazeDisplayGeometry = MemoryLayout.structLayout(
+            ValueLayout.JAVA_FLOAT.withName("width_mm"),
+            ValueLayout.JAVA_FLOAT.withName("height_mm"),
+            ValueLayout.JAVA_FLOAT.withName("viewing_distance_mm"),
+            ValueLayout.JAVA_INT.withName("width_px"),
+            ValueLayout.JAVA_INT.withName("height_px")).withName("SturdyGazeDisplayGeometry");
+    public static final long OFFSET_SturdyGazeDisplayGeometry_width_mm = 0L;
+    public static final long OFFSET_SturdyGazeDisplayGeometry_height_mm = 4L;
+    public static final long OFFSET_SturdyGazeDisplayGeometry_viewing_distance_mm = 8L;
+    public static final long OFFSET_SturdyGazeDisplayGeometry_width_px = 12L;
+    public static final long OFFSET_SturdyGazeDisplayGeometry_height_px = 16L;
+    public static final long SIZE_SturdyGazeDisplayGeometry = 20L;
+
+    /** A window's rectangle on the display, in pixels. (size 16, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyGazeDisplayRect = MemoryLayout.structLayout(
+            ValueLayout.JAVA_FLOAT.withName("x"),
+            ValueLayout.JAVA_FLOAT.withName("y"),
+            ValueLayout.JAVA_FLOAT.withName("width"),
+            ValueLayout.JAVA_FLOAT.withName("height")).withName("SturdyGazeDisplayRect");
+    public static final long OFFSET_SturdyGazeDisplayRect_x = 0L;
+    public static final long OFFSET_SturdyGazeDisplayRect_y = 4L;
+    public static final long OFFSET_SturdyGazeDisplayRect_width = 8L;
+    public static final long OFFSET_SturdyGazeDisplayRect_height = 12L;
+    public static final long SIZE_SturdyGazeDisplayRect = 16L;
+
     /** One eye's ray, or the combined (cyclopean) gaze. (size 36, alignment 4) */
     public static final MemoryLayout LAYOUT_SturdyGazeEye = MemoryLayout.structLayout(
             MemoryLayout.sequenceLayout(3, ValueLayout.JAVA_FLOAT).withName("origin"),
@@ -4970,6 +5350,30 @@ public final class Sturdy {
     public static final long OFFSET_SturdyGazeEye_valid = 32L;
     public static final long OFFSET_SturdyGazeEye_reserved = 33L;
     public static final long SIZE_SturdyGazeEye = 36L;
+
+    /** One registered provider and where it stands. (size 56, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyGazeProviderInfo = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            ValueLayout.JAVA_INT.withName("id"),
+            ValueLayout.JAVA_INT.withName("kind"),
+            ValueLayout.JAVA_INT.withName("status"),
+            ValueLayout.JAVA_INT.withName("priority"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.JAVA_LONG.withName("age_ns"),
+            LAYOUT_SturdyGazeCapabilities.withName("capabilities"),
+            ValueLayout.JAVA_BYTE.withName("active"),
+            MemoryLayout.sequenceLayout(3, ValueLayout.JAVA_BYTE).withName("reserved"),
+            MemoryLayout.paddingLayout(4)).withName("SturdyGazeProviderInfo");
+    public static final long OFFSET_SturdyGazeProviderInfo_struct_size = 0L;
+    public static final long OFFSET_SturdyGazeProviderInfo_id = 4L;
+    public static final long OFFSET_SturdyGazeProviderInfo_kind = 8L;
+    public static final long OFFSET_SturdyGazeProviderInfo_status = 12L;
+    public static final long OFFSET_SturdyGazeProviderInfo_priority = 16L;
+    public static final long OFFSET_SturdyGazeProviderInfo_age_ns = 24L;
+    public static final long OFFSET_SturdyGazeProviderInfo_capabilities = 32L;
+    public static final long OFFSET_SturdyGazeProviderInfo_active = 48L;
+    public static final long OFFSET_SturdyGazeProviderInfo_reserved = 49L;
+    public static final long SIZE_SturdyGazeProviderInfo = 56L;
 
     /** One gaze measurement. Initialise with `sturdy_gaze_sample_init`. (size 152, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyGazeSample = MemoryLayout.structLayout(
@@ -5005,6 +5409,33 @@ public final class Sturdy {
     public static final long OFFSET_SturdyGazeSample_reserved = 151L;
     public static final long SIZE_SturdyGazeSample = 152L;
 
+    /** The tuning of the process-wide gaze service. (size 48, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyGazeServiceConfig = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.JAVA_LONG.withName("stale_after_ns"),
+            ValueLayout.JAVA_FLOAT.withName("min_cutoff_hz"),
+            ValueLayout.JAVA_FLOAT.withName("beta"),
+            ValueLayout.JAVA_FLOAT.withName("derivative_cutoff_hz"),
+            ValueLayout.JAVA_FLOAT.withName("saccade_enter_dps"),
+            ValueLayout.JAVA_FLOAT.withName("saccade_exit_dps"),
+            ValueLayout.JAVA_FLOAT.withName("fixation_enter_dps"),
+            ValueLayout.JAVA_FLOAT.withName("fixation_exit_dps"),
+            ValueLayout.JAVA_BYTE.withName("smooth"),
+            MemoryLayout.sequenceLayout(3, ValueLayout.JAVA_BYTE).withName("reserved")).withName("SturdyGazeServiceConfig");
+    public static final long OFFSET_SturdyGazeServiceConfig_struct_size = 0L;
+    public static final long OFFSET_SturdyGazeServiceConfig_stale_after_ns = 8L;
+    public static final long OFFSET_SturdyGazeServiceConfig_min_cutoff_hz = 16L;
+    public static final long OFFSET_SturdyGazeServiceConfig_beta = 20L;
+    public static final long OFFSET_SturdyGazeServiceConfig_derivative_cutoff_hz = 24L;
+    public static final long OFFSET_SturdyGazeServiceConfig_saccade_enter_dps = 28L;
+    public static final long OFFSET_SturdyGazeServiceConfig_saccade_exit_dps = 32L;
+    public static final long OFFSET_SturdyGazeServiceConfig_fixation_enter_dps = 36L;
+    public static final long OFFSET_SturdyGazeServiceConfig_fixation_exit_dps = 40L;
+    public static final long OFFSET_SturdyGazeServiceConfig_smooth = 44L;
+    public static final long OFFSET_SturdyGazeServiceConfig_reserved = 45L;
+    public static final long SIZE_SturdyGazeServiceConfig = 48L;
+
     /** The gaze as the service last resolved it. Initialise with `struct_size`. (size 208, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyGazeState = MemoryLayout.structLayout(
             ValueLayout.JAVA_INT.withName("struct_size"),
@@ -5030,6 +5461,22 @@ public final class Sturdy {
     public static final long OFFSET_SturdyGazeState_available = 204L;
     public static final long OFFSET_SturdyGazeState_reserved = 205L;
     public static final long SIZE_SturdyGazeState = 208L;
+
+    /** What one view sees: the tangents of its frustum edges and its size in pixels. The optics turn a pixel into a direction and back. (size 24, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyGazeViewOptics = MemoryLayout.structLayout(
+            ValueLayout.JAVA_FLOAT.withName("tan_left"),
+            ValueLayout.JAVA_FLOAT.withName("tan_right"),
+            ValueLayout.JAVA_FLOAT.withName("tan_up"),
+            ValueLayout.JAVA_FLOAT.withName("tan_down"),
+            ValueLayout.JAVA_INT.withName("width_px"),
+            ValueLayout.JAVA_INT.withName("height_px")).withName("SturdyGazeViewOptics");
+    public static final long OFFSET_SturdyGazeViewOptics_tan_left = 0L;
+    public static final long OFFSET_SturdyGazeViewOptics_tan_right = 4L;
+    public static final long OFFSET_SturdyGazeViewOptics_tan_up = 8L;
+    public static final long OFFSET_SturdyGazeViewOptics_tan_down = 12L;
+    public static final long OFFSET_SturdyGazeViewOptics_width_px = 16L;
+    public static final long OFFSET_SturdyGazeViewOptics_height_px = 20L;
+    public static final long SIZE_SturdyGazeViewOptics = 24L;
 
     /** SturdyGesture (size 52, alignment 4) */
     public static final MemoryLayout LAYOUT_SturdyGesture = MemoryLayout.structLayout(
@@ -6103,6 +6550,39 @@ public final class Sturdy {
     public static final long OFFSET_SturdyMultisampleState_reserved = 9L;
     public static final long SIZE_SturdyMultisampleState = 12L;
 
+    /** SturdySound (size 8, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdySound = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("token")).withName("SturdySound");
+    public static final long OFFSET_SturdySound_token = 0L;
+    public static final long SIZE_SturdySound = 8L;
+
+    /** A piece of music: streamed from `path`, or a loaded `sound` (when `path` is null). Initialise with `sturdy_music_track_init`. (size 72, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyMusicTrack = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.ADDRESS.withName("name"),
+            ValueLayout.ADDRESS.withName("path"),
+            LAYOUT_SturdySound.withName("sound"),
+            ValueLayout.JAVA_DOUBLE.withName("bpm"),
+            ValueLayout.JAVA_INT.withName("beats_per_bar"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.JAVA_DOUBLE.withName("first_beat_seconds"),
+            LAYOUT_SturdyAudioTempoMap.withName("tempo_map"),
+            ValueLayout.JAVA_BYTE.withName("loop"),
+            MemoryLayout.paddingLayout(3),
+            ValueLayout.JAVA_FLOAT.withName("volume")).withName("SturdyMusicTrack");
+    public static final long OFFSET_SturdyMusicTrack_struct_size = 0L;
+    public static final long OFFSET_SturdyMusicTrack_name = 8L;
+    public static final long OFFSET_SturdyMusicTrack_path = 16L;
+    public static final long OFFSET_SturdyMusicTrack_sound = 24L;
+    public static final long OFFSET_SturdyMusicTrack_bpm = 32L;
+    public static final long OFFSET_SturdyMusicTrack_beats_per_bar = 40L;
+    public static final long OFFSET_SturdyMusicTrack_first_beat_seconds = 48L;
+    public static final long OFFSET_SturdyMusicTrack_tempo_map = 56L;
+    public static final long OFFSET_SturdyMusicTrack_loop = 64L;
+    public static final long OFFSET_SturdyMusicTrack_volume = 68L;
+    public static final long SIZE_SturdyMusicTrack = 72L;
+
     /** A running script: callbacks plus the pointer they work on. Every callback may be null (a no-op). Fill it in `SturdyScriptLanguage::load`, or pass it to `sturdy_script_module_create_native`. Callbacks must not unwind. (size 112, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyScriptInstance = MemoryLayout.structLayout(
             ValueLayout.JAVA_INT.withName("struct_size"),
@@ -7153,6 +7633,18 @@ public final class Sturdy {
     public static final long OFFSET_SturdyProcessOptions_stdout_mode = 52L;
     public static final long OFFSET_SturdyProcessOptions_stderr_mode = 56L;
     public static final long SIZE_SturdyProcessOptions = 64L;
+
+    /** Counts from one `sturdy_engine_propagate_transforms`. (size 16, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyPropagationStats = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("roots"),
+            ValueLayout.JAVA_INT.withName("children"),
+            ValueLayout.JAVA_INT.withName("orphans"),
+            ValueLayout.JAVA_INT.withName("cycles")).withName("SturdyPropagationStats");
+    public static final long OFFSET_SturdyPropagationStats_roots = 0L;
+    public static final long OFFSET_SturdyPropagationStats_children = 4L;
+    public static final long OFFSET_SturdyPropagationStats_orphans = 8L;
+    public static final long OFFSET_SturdyPropagationStats_cycles = 12L;
+    public static final long SIZE_SturdyPropagationStats = 16L;
 
     /** One push-constant range within a pipeline layout. (size 20, alignment 4) */
     public static final MemoryLayout LAYOUT_SturdyPushConstantRange = MemoryLayout.structLayout(
@@ -8389,12 +8881,6 @@ public final class Sturdy {
     public static final long OFFSET_SturdyShapeParams_reserved_tail = 81L;
     public static final long SIZE_SturdyShapeParams = 84L;
 
-    /** SturdySound (size 8, alignment 8) */
-    public static final MemoryLayout LAYOUT_SturdySound = MemoryLayout.structLayout(
-            ValueLayout.JAVA_LONG.withName("token")).withName("SturdySound");
-    public static final long OFFSET_SturdySound_token = 0L;
-    public static final long SIZE_SturdySound = 8L;
-
     /** How `sturdy_scene_spawn` places and starts a scene. (size 88, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdySpawnOptions = MemoryLayout.structLayout(
             ValueLayout.JAVA_INT.withName("struct_size"),
@@ -8516,6 +9002,76 @@ public final class Sturdy {
             ValueLayout.ADDRESS.withName("internal")).withName("SturdyTaskOutput");
     public static final long OFFSET_SturdyTaskOutput_internal = 0L;
     public static final long SIZE_SturdyTaskOutput = 8L;
+
+    /** A text in the 3D scene. 0 is invalid. (size 4, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyText3d = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("value")).withName("SturdyText3d");
+    public static final long OFFSET_SturdyText3d_value = 0L;
+    public static final long SIZE_SturdyText3d = 4L;
+
+    /** SturdyText3dLayout (size 20, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyText3dLayout = MemoryLayout.structLayout(
+            ValueLayout.JAVA_BYTE.withName("has_max_width"),
+            MemoryLayout.paddingLayout(3),
+            ValueLayout.JAVA_FLOAT.withName("max_width_em"),
+            ValueLayout.JAVA_INT.withName("alignment"),
+            ValueLayout.JAVA_INT.withName("anchor"),
+            ValueLayout.JAVA_FLOAT.withName("line_spacing")).withName("SturdyText3dLayout");
+    public static final long OFFSET_SturdyText3dLayout_has_max_width = 0L;
+    public static final long OFFSET_SturdyText3dLayout_max_width_em = 4L;
+    public static final long OFFSET_SturdyText3dLayout_alignment = 8L;
+    public static final long OFFSET_SturdyText3dLayout_anchor = 12L;
+    public static final long OFFSET_SturdyText3dLayout_line_spacing = 16L;
+    public static final long SIZE_SturdyText3dLayout = 20L;
+
+    /** SturdyVec4 (size 16, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyVec4 = MemoryLayout.structLayout(
+            ValueLayout.JAVA_FLOAT.withName("x"),
+            ValueLayout.JAVA_FLOAT.withName("y"),
+            ValueLayout.JAVA_FLOAT.withName("z"),
+            ValueLayout.JAVA_FLOAT.withName("w")).withName("SturdyVec4");
+    public static final long OFFSET_SturdyVec4_x = 0L;
+    public static final long OFFSET_SturdyVec4_y = 4L;
+    public static final long OFFSET_SturdyVec4_z = 8L;
+    public static final long OFFSET_SturdyVec4_w = 12L;
+    public static final long SIZE_SturdyVec4 = 16L;
+
+    /** SturdyText3dDesc (size 136, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyText3dDesc = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.ADDRESS.withName("text"),
+            ValueLayout.ADDRESS.withName("font"),
+            LAYOUT_SturdyText3dLayout.withName("layout"),
+            LAYOUT_SturdyMat4.withName("transform"),
+            ValueLayout.JAVA_FLOAT.withName("size"),
+            LAYOUT_SturdyVec4.withName("color"),
+            ValueLayout.JAVA_BYTE.withName("billboard"),
+            MemoryLayout.paddingLayout(7)).withName("SturdyText3dDesc");
+    public static final long OFFSET_SturdyText3dDesc_struct_size = 0L;
+    public static final long OFFSET_SturdyText3dDesc_text = 8L;
+    public static final long OFFSET_SturdyText3dDesc_font = 16L;
+    public static final long OFFSET_SturdyText3dDesc_layout = 24L;
+    public static final long OFFSET_SturdyText3dDesc_transform = 44L;
+    public static final long OFFSET_SturdyText3dDesc_size = 108L;
+    public static final long OFFSET_SturdyText3dDesc_color = 112L;
+    public static final long OFFSET_SturdyText3dDesc_billboard = 128L;
+    public static final long SIZE_SturdyText3dDesc = 136L;
+
+    /** SturdyText3dSettings (size 20, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyText3dSettings = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            ValueLayout.JAVA_BYTE.withName("depth_test"),
+            MemoryLayout.paddingLayout(3),
+            ValueLayout.JAVA_INT.withName("max_glyphs"),
+            ValueLayout.JAVA_INT.withName("raster"),
+            ValueLayout.JAVA_FLOAT.withName("min_em_px")).withName("SturdyText3dSettings");
+    public static final long OFFSET_SturdyText3dSettings_struct_size = 0L;
+    public static final long OFFSET_SturdyText3dSettings_depth_test = 4L;
+    public static final long OFFSET_SturdyText3dSettings_max_glyphs = 8L;
+    public static final long OFFSET_SturdyText3dSettings_raster = 12L;
+    public static final long OFFSET_SturdyText3dSettings_min_em_px = 16L;
+    public static final long SIZE_SturdyText3dSettings = 20L;
 
     /** One edit: replace `range` with `replacement` (`replacement_size` bytes of UTF-8, no terminator needed). (size 32, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyTextEdit = MemoryLayout.structLayout(
@@ -9671,18 +10227,6 @@ public final class Sturdy {
     public static final long OFFSET_SturdyUiTreeStats_last_height = 60L;
     public static final long SIZE_SturdyUiTreeStats = 64L;
 
-    /** SturdyVec4 (size 16, alignment 4) */
-    public static final MemoryLayout LAYOUT_SturdyVec4 = MemoryLayout.structLayout(
-            ValueLayout.JAVA_FLOAT.withName("x"),
-            ValueLayout.JAVA_FLOAT.withName("y"),
-            ValueLayout.JAVA_FLOAT.withName("z"),
-            ValueLayout.JAVA_FLOAT.withName("w")).withName("SturdyVec4");
-    public static final long OFFSET_SturdyVec4_x = 0L;
-    public static final long OFFSET_SturdyVec4_y = 4L;
-    public static final long OFFSET_SturdyVec4_z = 8L;
-    public static final long OFFSET_SturdyVec4_w = 12L;
-    public static final long SIZE_SturdyVec4 = 16L;
-
     /** One vertex of a custom mesh. Matches the engine's own vertex layout field for field. (size 64, alignment 4) */
     public static final MemoryLayout LAYOUT_SturdyVertex = MemoryLayout.structLayout(
             MemoryLayout.sequenceLayout(3, ValueLayout.JAVA_FLOAT).withName("position"),
@@ -9747,6 +10291,44 @@ public final class Sturdy {
     public static final long OFFSET_SturdyVoice_token = 0L;
     public static final long SIZE_SturdyVoice = 8L;
 
+    /** One voice event. `voice_id` is the engine's id for the voice (`sturdy_voice_engine_id`), not a handle. (size 24, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyVoiceEvent = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("voice_id"),
+            ValueLayout.JAVA_INT.withName("kind"),
+            ValueLayout.JAVA_INT.withName("marker_id"),
+            ValueLayout.JAVA_INT.withName("reserved"),
+            ValueLayout.JAVA_DOUBLE.withName("position_seconds")).withName("SturdyVoiceEvent");
+    public static final long OFFSET_SturdyVoiceEvent_voice_id = 0L;
+    public static final long OFFSET_SturdyVoiceEvent_kind = 4L;
+    public static final long OFFSET_SturdyVoiceEvent_marker_id = 8L;
+    public static final long OFFSET_SturdyVoiceEvent_reserved = 12L;
+    public static final long OFFSET_SturdyVoiceEvent_position_seconds = 16L;
+    public static final long SIZE_SturdyVoiceEvent = 24L;
+
+    /** A voice's state as of the last audio block. Set `struct_size` first. (size 40, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyVoiceInfo = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            ValueLayout.JAVA_FLOAT.withName("volume"),
+            ValueLayout.JAVA_FLOAT.withName("pitch"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.JAVA_DOUBLE.withName("position_seconds"),
+            ValueLayout.JAVA_DOUBLE.withName("duration_seconds"),
+            ValueLayout.JAVA_BYTE.withName("alive"),
+            ValueLayout.JAVA_BYTE.withName("playing"),
+            ValueLayout.JAVA_BYTE.withName("paused"),
+            ValueLayout.JAVA_BYTE.withName("finished"),
+            MemoryLayout.paddingLayout(4)).withName("SturdyVoiceInfo");
+    public static final long OFFSET_SturdyVoiceInfo_struct_size = 0L;
+    public static final long OFFSET_SturdyVoiceInfo_volume = 4L;
+    public static final long OFFSET_SturdyVoiceInfo_pitch = 8L;
+    public static final long OFFSET_SturdyVoiceInfo_position_seconds = 16L;
+    public static final long OFFSET_SturdyVoiceInfo_duration_seconds = 24L;
+    public static final long OFFSET_SturdyVoiceInfo_alive = 32L;
+    public static final long OFFSET_SturdyVoiceInfo_playing = 33L;
+    public static final long OFFSET_SturdyVoiceInfo_paused = 34L;
+    public static final long OFFSET_SturdyVoiceInfo_finished = 35L;
+    public static final long SIZE_SturdyVoiceInfo = 40L;
+
     /** Froxel volumetric fog (since 0.32): height fog with optional wind-driven noise, lit by the sun (cascaded shadows), the ambient term and every clustered local light (spot/point shadows), so flashlight and lamp beams show in the air. (size 100, alignment 4) */
     public static final MemoryLayout LAYOUT_SturdyVolumetricFogSettings = MemoryLayout.structLayout(
             ValueLayout.JAVA_INT.withName("struct_size"),
@@ -9794,6 +10376,140 @@ public final class Sturdy {
     public static final long OFFSET_SturdyVolumetricFogSettings_noise_scale = 84L;
     public static final long OFFSET_SturdyVolumetricFogSettings_wind = 88L;
     public static final long SIZE_SturdyVolumetricFogSettings = 100L;
+
+    /** One eye: its pose and its field of view (OpenXR's signed angles in radians: `angle_left` and `angle_down` negative). (size 44, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyVrEyeView = MemoryLayout.structLayout(
+            MemoryLayout.sequenceLayout(3, ValueLayout.JAVA_FLOAT).withName("position"),
+            MemoryLayout.sequenceLayout(4, ValueLayout.JAVA_FLOAT).withName("orientation"),
+            ValueLayout.JAVA_FLOAT.withName("angle_left"),
+            ValueLayout.JAVA_FLOAT.withName("angle_right"),
+            ValueLayout.JAVA_FLOAT.withName("angle_up"),
+            ValueLayout.JAVA_FLOAT.withName("angle_down")).withName("SturdyVrEyeView");
+    public static final long OFFSET_SturdyVrEyeView_position = 0L;
+    public static final long OFFSET_SturdyVrEyeView_orientation = 12L;
+    public static final long OFFSET_SturdyVrEyeView_angle_left = 28L;
+    public static final long OFFSET_SturdyVrEyeView_angle_right = 32L;
+    public static final long OFFSET_SturdyVrEyeView_angle_up = 36L;
+    public static final long OFFSET_SturdyVrEyeView_angle_down = 40L;
+    public static final long SIZE_SturdyVrEyeView = 44L;
+
+    /** One joint of a tracked hand. (size 64, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyVrHandJoint = MemoryLayout.structLayout(
+            MemoryLayout.sequenceLayout(3, ValueLayout.JAVA_FLOAT).withName("position"),
+            MemoryLayout.sequenceLayout(4, ValueLayout.JAVA_FLOAT).withName("orientation"),
+            ValueLayout.JAVA_FLOAT.withName("radius"),
+            MemoryLayout.sequenceLayout(3, ValueLayout.JAVA_FLOAT).withName("linear_velocity"),
+            MemoryLayout.sequenceLayout(3, ValueLayout.JAVA_FLOAT).withName("angular_velocity"),
+            ValueLayout.JAVA_BYTE.withName("position_valid"),
+            ValueLayout.JAVA_BYTE.withName("orientation_valid"),
+            ValueLayout.JAVA_BYTE.withName("position_tracked"),
+            ValueLayout.JAVA_BYTE.withName("orientation_tracked"),
+            ValueLayout.JAVA_BYTE.withName("velocity_valid"),
+            MemoryLayout.sequenceLayout(3, ValueLayout.JAVA_BYTE).withName("reserved")).withName("SturdyVrHandJoint");
+    public static final long OFFSET_SturdyVrHandJoint_position = 0L;
+    public static final long OFFSET_SturdyVrHandJoint_orientation = 12L;
+    public static final long OFFSET_SturdyVrHandJoint_radius = 28L;
+    public static final long OFFSET_SturdyVrHandJoint_linear_velocity = 32L;
+    public static final long OFFSET_SturdyVrHandJoint_angular_velocity = 44L;
+    public static final long OFFSET_SturdyVrHandJoint_position_valid = 56L;
+    public static final long OFFSET_SturdyVrHandJoint_orientation_valid = 57L;
+    public static final long OFFSET_SturdyVrHandJoint_position_tracked = 58L;
+    public static final long OFFSET_SturdyVrHandJoint_orientation_tracked = 59L;
+    public static final long OFFSET_SturdyVrHandJoint_velocity_valid = 60L;
+    public static final long OFFSET_SturdyVrHandJoint_reserved = 61L;
+    public static final long SIZE_SturdyVrHandJoint = 64L;
+
+    /** One tracked hand. (size 1672, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyVrHand = MemoryLayout.structLayout(
+            MemoryLayout.sequenceLayout(26, LAYOUT_SturdyVrHandJoint).withName("joints"),
+            ValueLayout.JAVA_INT.withName("source"),
+            ValueLayout.JAVA_BYTE.withName("active"),
+            MemoryLayout.sequenceLayout(3, ValueLayout.JAVA_BYTE).withName("reserved")).withName("SturdyVrHand");
+    public static final long OFFSET_SturdyVrHand_joints = 0L;
+    public static final long OFFSET_SturdyVrHand_source = 1664L;
+    public static final long OFFSET_SturdyVrHand_active = 1668L;
+    public static final long OFFSET_SturdyVrHand_reserved = 1669L;
+    public static final long SIZE_SturdyVrHand = 1672L;
+
+    /** One VR frame as poses. Set `struct_size` before `sturdy_vr_begin_frame`. (size 3560, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyVrFrame = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.JAVA_LONG.withName("display_time_ns"),
+            ValueLayout.JAVA_BYTE.withName("should_render"),
+            ValueLayout.JAVA_BYTE.withName("views_usable"),
+            MemoryLayout.paddingLayout(2),
+            ValueLayout.JAVA_INT.withName("view_count"),
+            ValueLayout.JAVA_INT.withName("width"),
+            ValueLayout.JAVA_INT.withName("height"),
+            ValueLayout.JAVA_INT.withName("array_layers"),
+            MemoryLayout.sequenceLayout(4, LAYOUT_SturdyVrEyeView).withName("views"),
+            MemoryLayout.sequenceLayout(2, LAYOUT_SturdyVrHand).withName("hands"),
+            MemoryLayout.paddingLayout(4)).withName("SturdyVrFrame");
+    public static final long OFFSET_SturdyVrFrame_struct_size = 0L;
+    public static final long OFFSET_SturdyVrFrame_display_time_ns = 8L;
+    public static final long OFFSET_SturdyVrFrame_should_render = 16L;
+    public static final long OFFSET_SturdyVrFrame_views_usable = 17L;
+    public static final long OFFSET_SturdyVrFrame_view_count = 20L;
+    public static final long OFFSET_SturdyVrFrame_width = 24L;
+    public static final long OFFSET_SturdyVrFrame_height = 28L;
+    public static final long OFFSET_SturdyVrFrame_array_layers = 32L;
+    public static final long OFFSET_SturdyVrFrame_views = 36L;
+    public static final long OFFSET_SturdyVrFrame_hands = 212L;
+    public static final long SIZE_SturdyVrFrame = 3560L;
+
+    /** VR as a live setting: none of it needs a restart. `cpu_level` / `gpu_level` are -1 for the runtime's default, else 0 power savings, 1 sustained low, 2 sustained high, 3 boost. (size 96, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyVrSettings = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            ValueLayout.JAVA_BYTE.withName("enabled"),
+            MemoryLayout.paddingLayout(3),
+            ValueLayout.ADDRESS.withName("application_name"),
+            ValueLayout.JAVA_BYTE.withName("enable_default_extensions"),
+            MemoryLayout.paddingLayout(7),
+            ValueLayout.ADDRESS.withName("disabled_extensions"),
+            ValueLayout.JAVA_INT.withName("disabled_extension_count"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.ADDRESS.withName("opt_in_extensions"),
+            ValueLayout.JAVA_INT.withName("opt_in_extension_count"),
+            ValueLayout.JAVA_FLOAT.withName("render_scale"),
+            ValueLayout.JAVA_BYTE.withName("submit_depth"),
+            MemoryLayout.paddingLayout(3),
+            ValueLayout.JAVA_INT.withName("reference_space"),
+            ValueLayout.JAVA_INT.withName("blend_mode"),
+            ValueLayout.JAVA_INT.withName("cpu_level"),
+            ValueLayout.JAVA_INT.withName("gpu_level"),
+            ValueLayout.JAVA_INT.withName("foveation"),
+            ValueLayout.JAVA_INT.withName("foveation_level"),
+            ValueLayout.JAVA_BYTE.withName("foveation_dynamic"),
+            ValueLayout.JAVA_BYTE.withName("foveation_eye_tracked"),
+            ValueLayout.JAVA_BYTE.withName("eye_gaze"),
+            ValueLayout.JAVA_BYTE.withName("track_left_hand"),
+            ValueLayout.JAVA_BYTE.withName("track_right_hand"),
+            MemoryLayout.paddingLayout(3),
+            ValueLayout.JAVA_INT.withName("hand_motion_range")).withName("SturdyVrSettings");
+    public static final long OFFSET_SturdyVrSettings_struct_size = 0L;
+    public static final long OFFSET_SturdyVrSettings_enabled = 4L;
+    public static final long OFFSET_SturdyVrSettings_application_name = 8L;
+    public static final long OFFSET_SturdyVrSettings_enable_default_extensions = 16L;
+    public static final long OFFSET_SturdyVrSettings_disabled_extensions = 24L;
+    public static final long OFFSET_SturdyVrSettings_disabled_extension_count = 32L;
+    public static final long OFFSET_SturdyVrSettings_opt_in_extensions = 40L;
+    public static final long OFFSET_SturdyVrSettings_opt_in_extension_count = 48L;
+    public static final long OFFSET_SturdyVrSettings_render_scale = 52L;
+    public static final long OFFSET_SturdyVrSettings_submit_depth = 56L;
+    public static final long OFFSET_SturdyVrSettings_reference_space = 60L;
+    public static final long OFFSET_SturdyVrSettings_blend_mode = 64L;
+    public static final long OFFSET_SturdyVrSettings_cpu_level = 68L;
+    public static final long OFFSET_SturdyVrSettings_gpu_level = 72L;
+    public static final long OFFSET_SturdyVrSettings_foveation = 76L;
+    public static final long OFFSET_SturdyVrSettings_foveation_level = 80L;
+    public static final long OFFSET_SturdyVrSettings_foveation_dynamic = 84L;
+    public static final long OFFSET_SturdyVrSettings_foveation_eye_tracked = 85L;
+    public static final long OFFSET_SturdyVrSettings_eye_gaze = 86L;
+    public static final long OFFSET_SturdyVrSettings_track_left_hand = 87L;
+    public static final long OFFSET_SturdyVrSettings_track_right_hand = 88L;
+    public static final long OFFSET_SturdyVrSettings_hand_motion_range = 92L;
+    public static final long SIZE_SturdyVrSettings = 96L;
 
     /** The engine's raw Vulkan objects. (size 40, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyVulkanHandles = MemoryLayout.structLayout(
@@ -10242,6 +10958,7 @@ public final class Sturdy {
     public static final FunctionDescriptor DESCRIPTOR_SturdyUiTreeDirtyCheck = FunctionDescriptor.of(ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS);
     public static final FunctionDescriptor DESCRIPTOR_SturdyUpdateHook = FunctionDescriptor.ofVoid(LAYOUT_SturdyEngine, ValueLayout.JAVA_DOUBLE, ValueLayout.ADDRESS);
     public static final FunctionDescriptor DESCRIPTOR_SturdyViewCallback = FunctionDescriptor.of(ValueLayout.JAVA_BYTE, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, LAYOUT_SturdyFrame, ValueLayout.ADDRESS);
+    public static final FunctionDescriptor DESCRIPTOR_SturdyVoiceMarkerCallback = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_DOUBLE, ValueLayout.ADDRESS);
     public static final FunctionDescriptor DESCRIPTOR_SturdyWatchdogRecoverCallback = FunctionDescriptor.ofVoid(ValueLayout.JAVA_DOUBLE, ValueLayout.ADDRESS);
     public static final FunctionDescriptor DESCRIPTOR_SturdyWatchdogStallCallback = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.JAVA_DOUBLE, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS);
     public static final FunctionDescriptor DESCRIPTOR_SturdyWebSocketFn = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, LAYOUT_SturdyAsyncObject, ValueLayout.ADDRESS);
@@ -10320,6 +11037,295 @@ public final class Sturdy {
     public static int sturdy_ambient_occlusion_settings_init(MemorySegment settings) throws Throwable {
         MethodHandle h = handle("sturdy_ambient_occlusion_settings_init", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
         return (int) h.invokeExact(settings);
+    }
+
+    // Picks the right strategy (name remap for shared layouts, humanoid retarget for recognizable humanoids, else a best-effort remap).
+    public static int sturdy_anim_adapt_clip(MemorySegment clip, MemorySegment source, MemorySegment target, float sample_rate, MemorySegment out_clip) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_adapt_clip", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimClip, LAYOUT_SturdyAnimSkeleton, LAYOUT_SturdyAnimSkeleton, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(clip, source, target, sample_rate, out_clip);
+    }
+
+    // `out = base` plus the difference of `additive` from `reference`, by `weight`.
+    public static int sturdy_anim_apply_additive(int joint_count, MemorySegment base, MemorySegment additive, MemorySegment reference, float weight, MemorySegment out) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_apply_additive", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(joint_count, base, additive, reference, weight, out);
+    }
+
+    // `out = lerp(a, b, weight)` joint by joint (rotations slerp).
+    public static int sturdy_anim_blend_poses(int joint_count, MemorySegment a, MemorySegment b, float weight, MemorySegment out) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_blend_poses", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(joint_count, a, b, weight, out);
+    }
+
+    // Adds a named event at `time` seconds.
+    public static int sturdy_anim_clip_add_event(MemorySegment clip, float time, MemorySegment name) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_clip_add_event", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimClip, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(clip, time, name);
+    }
+
+    // Adds a morph-weight track for the mesh node `target`: `weight_count` floats per key.
+    public static int sturdy_anim_clip_add_morph_track(MemorySegment clip, MemorySegment target, int weight_count, int interpolation, int key_count, MemorySegment times, MemorySegment values, long value_count) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_clip_add_morph_track", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimClip, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
+        return (int) h.invokeExact(clip, target, weight_count, interpolation, key_count, times, values, value_count);
+    }
+
+    // An empty clip for a skeleton of `joint_count` joints.
+    public static int sturdy_anim_clip_create(MemorySegment name, int joint_count, MemorySegment out_clip) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_clip_create", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(name, joint_count, out_clip);
+    }
+
+    public static int sturdy_anim_clip_info(MemorySegment clip, MemorySegment out_duration, MemorySegment out_joint_count, MemorySegment out_event_count) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_clip_info", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimClip, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(clip, out_duration, out_joint_count, out_event_count);
+    }
+
+    public static int sturdy_anim_clip_name(MemorySegment clip, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_clip_name", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimClip, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(clip, buffer, capacity, out_length);
+    }
+
+    // Sets the duration to the last key of any track.
+    public static int sturdy_anim_clip_recompute_duration(MemorySegment clip) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_clip_recompute_duration", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimClip));
+        return (int) h.invokeExact(clip);
+    }
+
+    public static int sturdy_anim_clip_release(MemorySegment clip) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_clip_release", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimClip));
+        return (int) h.invokeExact(clip);
+    }
+
+    // Samples every joint at `time` into `out_pose`; joints without tracks take the skeleton's rest value.
+    public static int sturdy_anim_clip_sample(MemorySegment skeleton, MemorySegment clip, float time, byte loop, MemorySegment out_pose, long float_capacity) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_clip_sample", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimSkeleton, LAYOUT_SturdyAnimClip, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
+        return (int) h.invokeExact(skeleton, clip, time, loop, out_pose, float_capacity);
+    }
+
+    // Samples morph weights of the track for `target` (empty: the first track); `out_count` gets the number of weights, and `out_weights` may be null to only ask.
+    public static int sturdy_anim_clip_sample_morph(MemorySegment clip, MemorySegment target, float time, MemorySegment out_weights, int capacity, MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_clip_sample_morph", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimClip, ValueLayout.ADDRESS, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(clip, target, time, out_weights, capacity, out_count);
+    }
+
+    // Sets one joint's track for one property: `key_count` times (strictly increasing, seconds) and `value_count` floats (components per key, times three for cubic spline). `joint_name` (may be null) lets the clip be rebound to another skeleton by name.
+    public static int sturdy_anim_clip_set_track(MemorySegment clip, int joint_index, MemorySegment joint_name, int property, int interpolation, int key_count, MemorySegment times, MemorySegment values, long value_count) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_clip_set_track", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimClip, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
+        return (int) h.invokeExact(clip, joint_index, joint_name, property, interpolation, key_count, times, values, value_count);
+    }
+
+    // Wraps (`loop`) or clamps a time into the clip.
+    public static int sturdy_anim_clip_wrap_time(MemorySegment clip, float time, byte loop, MemorySegment out_time) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_clip_wrap_time", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimClip, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(clip, time, loop, out_time);
+    }
+
+    // A character's running copy of a graph: its own parameters and playback state.
+    public static int sturdy_anim_graph_instance_create(MemorySegment graph, MemorySegment skeleton, MemorySegment out_instance) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_graph_instance_create", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimGraph, LAYOUT_SturdyAnimSkeleton, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(graph, skeleton, out_instance);
+    }
+
+    public static int sturdy_anim_graph_instance_event(MemorySegment instance, int index, MemorySegment name_buffer, long name_capacity, MemorySegment out_name_length, MemorySegment out_clip_time) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_graph_instance_event", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimGraphInstance, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(instance, index, name_buffer, name_capacity, out_name_length, out_clip_time);
+    }
+
+    // Events the last update fired: `out_count` of them; event `index`'s name and clip time.
+    public static int sturdy_anim_graph_instance_event_count(MemorySegment instance, MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_graph_instance_event_count", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimGraphInstance, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(instance, out_count);
+    }
+
+    public static int sturdy_anim_graph_instance_get_param(MemorySegment instance, MemorySegment name, MemorySegment out_value) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_graph_instance_get_param", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimGraphInstance, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(instance, name, out_value);
+    }
+
+    public static int sturdy_anim_graph_instance_release(MemorySegment instance) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_graph_instance_release", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimGraphInstance));
+        return (int) h.invokeExact(instance);
+    }
+
+    // Restarts every node at its entry state; parameters are kept.
+    public static int sturdy_anim_graph_instance_reset(MemorySegment instance) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_graph_instance_reset", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimGraphInstance));
+        return (int) h.invokeExact(instance);
+    }
+
+    // Root motion the last update extracted: translation (three floats) and rotation (x y z w), in the root joint's parent space.
+    public static int sturdy_anim_graph_instance_root_motion(MemorySegment instance, MemorySegment out_translation, MemorySegment out_rotation) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_graph_instance_root_motion", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimGraphInstance, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(instance, out_translation, out_rotation);
+    }
+
+    public static int sturdy_anim_graph_instance_set_bool(MemorySegment instance, MemorySegment name, byte value) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_graph_instance_set_bool", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimGraphInstance, ValueLayout.ADDRESS, ValueLayout.JAVA_BYTE));
+        return (int) h.invokeExact(instance, name, value);
+    }
+
+    public static int sturdy_anim_graph_instance_set_float(MemorySegment instance, MemorySegment name, float value) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_graph_instance_set_float", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimGraphInstance, ValueLayout.ADDRESS, ValueLayout.JAVA_FLOAT));
+        return (int) h.invokeExact(instance, name, value);
+    }
+
+    public static int sturdy_anim_graph_instance_set_int(MemorySegment instance, MemorySegment name, int value) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_graph_instance_set_int", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimGraphInstance, ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
+        return (int) h.invokeExact(instance, name, value);
+    }
+
+    // The state the first state machine is in (or fading toward), and whether it is cross-fading.
+    public static int sturdy_anim_graph_instance_state(MemorySegment instance, MemorySegment buffer, long capacity, MemorySegment out_length, MemorySegment out_in_transition) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_graph_instance_state", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimGraphInstance, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(instance, buffer, capacity, out_length, out_in_transition);
+    }
+
+    public static int sturdy_anim_graph_instance_trigger(MemorySegment instance, MemorySegment name) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_graph_instance_trigger", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimGraphInstance, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(instance, name);
+    }
+
+    // Advances by `delta_seconds` and writes the pose (`joint_count` of the skeleton the instance was made with).
+    public static int sturdy_anim_graph_instance_update(MemorySegment instance, float delta_seconds, MemorySegment out_pose, long float_capacity) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_graph_instance_update", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimGraphInstance, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
+        return (int) h.invokeExact(instance, delta_seconds, out_pose, float_capacity);
+    }
+
+    // Loads an animation graph from its JSON document (nodes, state machines, layers, masks and root motion; see `Animation/GraphJson.hpp`). `clips` are looked up by name from the graph's clip nodes; layer masks need `skeleton`. On failure the reason is the last error.
+    public static int sturdy_anim_graph_load_json(MemorySegment json, MemorySegment clips, int clip_count, MemorySegment skeleton, MemorySegment out_graph) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_graph_load_json", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, LAYOUT_SturdyAnimSkeleton, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(json, clips, clip_count, skeleton, out_graph);
+    }
+
+    public static int sturdy_anim_graph_release(MemorySegment graph) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_graph_release", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimGraph));
+        return (int) h.invokeExact(graph);
+    }
+
+    // Guesses which joint plays each humanoid slot from bone names and hierarchy (Mixamo, Unreal, Biped, VRM, Rigify and plain conventions). `out_joints` is `STURDY_ANIM_HUMANOID_BONES` indices, `0xFFFFFFFF` for a missing slot; `out_usable` says the rig has a hips, both legs and both arms.
+    public static int sturdy_anim_guess_humanoid_map(MemorySegment skeleton, MemorySegment out_joints, MemorySegment out_usable) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_guess_humanoid_map", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimSkeleton, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(skeleton, out_joints, out_usable);
+    }
+
+    // Parses a BioVision Hierarchy motion-capture file. `scale` 0 picks the unit from the skeleton's height; `z_up` converts a Z-up file. `out_frame_time` (may be null) receives the seconds per frame.
+    public static int sturdy_anim_load_bvh(MemorySegment text, float scale, byte z_up, MemorySegment out_skeleton, MemorySegment out_clip, MemorySegment out_frame_time) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_load_bvh", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(text, scale, z_up, out_skeleton, out_clip, out_frame_time);
+    }
+
+    // Each joint's model-space matrix for a local pose (`joint_count` matrices).
+    public static int sturdy_anim_local_to_model(MemorySegment skeleton, MemorySegment pose, MemorySegment out_matrices, long float_capacity) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_local_to_model", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimSkeleton, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
+        return (int) h.invokeExact(skeleton, pose, out_matrices, float_capacity);
+    }
+
+    // One vertex after applying `weights` (`target_count` of them): position and normal in, position and normal out (three floats each).
+    public static int sturdy_anim_morph_apply(MemorySegment set, int vertex, MemorySegment weights, MemorySegment position, MemorySegment normal) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_morph_apply", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimMorphSet, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(set, vertex, weights, position, normal);
+    }
+
+    // Builds sparse morph targets from dense per-target deltas: `target_count` targets, each `vertex_count` position deltas (three floats) and, if `normal_deltas` is not null, as many normal deltas. `names` are UTF-8.
+    public static int sturdy_anim_morph_create(int vertex_count, int target_count, MemorySegment names, MemorySegment position_deltas, MemorySegment normal_deltas, MemorySegment default_weights, MemorySegment out_set) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_morph_create", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(vertex_count, target_count, names, position_deltas, normal_deltas, default_weights, out_set);
+    }
+
+    public static int sturdy_anim_morph_info(MemorySegment set, MemorySegment out_vertex_count, MemorySegment out_target_count, MemorySegment out_entry_count) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_morph_info", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimMorphSet, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(set, out_vertex_count, out_target_count, out_entry_count);
+    }
+
+    public static int sturdy_anim_morph_release(MemorySegment set) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_morph_release", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimMorphSet));
+        return (int) h.invokeExact(set);
+    }
+
+    // The lower-case, prefix-stripped form of a bone name ("mixamorig:LeftArm" becomes "leftarm").
+    public static int sturdy_anim_normalize_joint_name(MemorySegment name, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_normalize_joint_name", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(name, buffer, capacity, out_length);
+    }
+
+    // Rebinds `clip` to `target` by joint name. The result is a new clip.
+    public static int sturdy_anim_remap_clip_by_name(MemorySegment clip, MemorySegment target, MemorySegment out_clip) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_remap_clip_by_name", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimClip, LAYOUT_SturdyAnimSkeleton, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(clip, target, out_clip);
+    }
+
+    // Retargets `clip` (authored for `source`) onto `target` through humanoid maps (`STURDY_ANIM_HUMANOID_BONES` indices each). `sample_rate` is the baked rate (0 for 30); `hips_translation_scale` is negative to derive it from the rigs. A new clip results.
+    public static int sturdy_anim_retarget_clip(MemorySegment clip, MemorySegment source, MemorySegment source_map, MemorySegment target, MemorySegment target_map, float sample_rate, float hips_translation_scale, byte copy_matching_bones, MemorySegment out_clip) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_retarget_clip", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimClip, LAYOUT_SturdyAnimSkeleton, ValueLayout.ADDRESS, LAYOUT_SturdyAnimSkeleton, ValueLayout.ADDRESS, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(clip, source, source_map, target, target_map, sample_rate, hips_translation_scale, copy_matching_bones, out_clip);
+    }
+
+    // A skeleton of `joint_count` joints, parents first (`parents[i] < i`, or `0xFFFFFFFF` for a root). `names` are UTF-8. `rest_pose` is a pose; `inverse_bind` is `joint_count` matrices, or null for identity.
+    public static int sturdy_anim_skeleton_create(int joint_count, MemorySegment names, MemorySegment parents, MemorySegment rest_pose, MemorySegment inverse_bind, MemorySegment out_skeleton) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_skeleton_create", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(joint_count, names, parents, rest_pose, inverse_bind, out_skeleton);
+    }
+
+    // The joint called `name`; `out_index` is `0xFFFFFFFF` when there is none.
+    public static int sturdy_anim_skeleton_find_joint(MemorySegment skeleton, MemorySegment name, MemorySegment out_index) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_skeleton_find_joint", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimSkeleton, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(skeleton, name, out_index);
+    }
+
+    public static int sturdy_anim_skeleton_joint_count(MemorySegment skeleton, MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_skeleton_joint_count", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimSkeleton, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(skeleton, out_count);
+    }
+
+    public static int sturdy_anim_skeleton_joint_name(MemorySegment skeleton, int index, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_skeleton_joint_name", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimSkeleton, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(skeleton, index, buffer, capacity, out_length);
+    }
+
+    public static int sturdy_anim_skeleton_joint_parent(MemorySegment skeleton, int index, MemorySegment out_parent) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_skeleton_joint_parent", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimSkeleton, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(skeleton, index, out_parent);
+    }
+
+    public static int sturdy_anim_skeleton_release(MemorySegment skeleton) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_skeleton_release", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimSkeleton));
+        return (int) h.invokeExact(skeleton);
+    }
+
+    // The rest pose, `joint_count * STURDY_ANIM_POSE_STRIDE` floats.
+    public static int sturdy_anim_skeleton_rest_pose(MemorySegment skeleton, MemorySegment out_pose, long float_capacity) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_skeleton_rest_pose", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimSkeleton, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
+        return (int) h.invokeExact(skeleton, out_pose, float_capacity);
+    }
+
+    // Each joint's skinning matrix (model matrix times inverse bind) for a local pose.
+    public static int sturdy_anim_skin_matrices(MemorySegment skeleton, MemorySegment pose, MemorySegment out_matrices, long float_capacity) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_skin_matrices", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimSkeleton, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
+        return (int) h.invokeExact(skeleton, pose, out_matrices, float_capacity);
+    }
+
+    // Linear-blend skins `count` vertices. `joints` is four joint indices per vertex, `weights` four weights; positions, normals and tangents are three floats each (normals and tangents may be null). Outputs have the same shape as the inputs they come from.
+    public static int sturdy_anim_skin_vertices(MemorySegment skin_matrices, int matrix_count, int count, MemorySegment joints, MemorySegment weights, MemorySegment positions, MemorySegment normals, MemorySegment tangents, MemorySegment out_positions, MemorySegment out_normals, MemorySegment out_tangents) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_skin_vertices", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(skin_matrices, matrix_count, count, joints, weights, positions, normals, tangents, out_positions, out_normals, out_tangents);
+    }
+
+    // FABRIK for a chain of `joint_count` joints, each the child of the one before; the first stays put.
+    public static int sturdy_anim_solve_chain(MemorySegment skeleton, MemorySegment pose, MemorySegment joints, int joint_count, MemorySegment target, float weight, int iterations, float tolerance, MemorySegment out_reached) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_solve_chain", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimSkeleton, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_INT, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(skeleton, pose, joints, joint_count, target, weight, iterations, tolerance, out_reached);
+    }
+
+    // Turns a joint so its local `forward_axis` (three floats, null for +Z) faces `target`, by at most `max_angle_degrees` from the animated direction.
+    public static int sturdy_anim_solve_look_at(MemorySegment skeleton, MemorySegment pose, int joint, MemorySegment forward_axis, MemorySegment target, float weight, float max_angle_degrees) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_solve_look_at", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimSkeleton, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT));
+        return (int) h.invokeExact(skeleton, pose, joint, forward_axis, target, weight, max_angle_degrees);
+    }
+
+    // Bends a two-joint limb (leg, arm) so its tip reaches `target` (model space). `pole` (three floats, may be null) is the direction the middle joint bends toward. Edits `pose` in place; `out_reached` (may be null) tells whether the target was within reach.
+    public static int sturdy_anim_solve_two_bone(MemorySegment skeleton, MemorySegment pose, int root, int mid, int tip, MemorySegment target, MemorySegment pole, float weight, MemorySegment out_reached) throws Throwable {
+        MethodHandle h = handle("sturdy_anim_solve_two_bone", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAnimSkeleton, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(skeleton, pose, root, mid, tip, target, pole, weight, out_reached);
     }
 
     // Retargets every clip of the set onto the entity's skeleton (by bone name when the rigs match, through a humanoid mapping otherwise) and adds them to the entity so `sturdy_animation_play` can play them.
@@ -10589,6 +11595,24 @@ public final class Sturdy {
         return (int) h.invokeExact(settings);
     }
 
+    // Lowers `target_bus` by `reduction_db` while `trigger_bus` is louder than `threshold_db`, easing in over `attack_seconds` and out over `release_seconds`.
+    public static int sturdy_audio_add_ducking(MemorySegment engine, MemorySegment target_bus, MemorySegment trigger_bus, float reduction_db, float threshold_db, float attack_seconds, float release_seconds) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_add_ducking", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyAudioBus, LAYOUT_SturdyAudioBus, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT));
+        return (int) h.invokeExact(engine, target_bus, trigger_bus, reduction_db, threshold_db, attack_seconds, release_seconds);
+    }
+
+    // The amplitude envelope (magnitude of the analytic signal) of mono samples: `count` floats.
+    public static int sturdy_audio_analytic_envelope(MemorySegment samples, long count, MemorySegment out, long capacity) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_analytic_envelope", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
+        return (int) h.invokeExact(samples, count, out, capacity);
+    }
+
+    // Autocorrelation up to `max_lag` (0: all lags), optionally normalised so lag 0 is 1.
+    public static int sturdy_audio_autocorrelation(MemorySegment samples, long count, long max_lag, byte normalize, MemorySegment out, long capacity, MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_autocorrelation", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.JAVA_LONG, ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(samples, count, max_lag, normalize, out, capacity, out_count);
+    }
+
     // Appends the effect to `bus`; the engine owns it from here and the handle is consumed.
     public static int sturdy_audio_bus_add_effect(MemorySegment engine, MemorySegment bus, MemorySegment effect) throws Throwable {
         MethodHandle h = handle("sturdy_audio_bus_add_effect", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyAudioBus, LAYOUT_SturdyAudioEffect));
@@ -10601,6 +11625,12 @@ public final class Sturdy {
         return (int) h.invokeExact(engine, output, name, parent, volume, out_bus);
     }
 
+    // A bus that is a reverb (`rt60` seconds to decay, `size` and `damping` 0 to 1 shaping the room); voices send to it with an aux send.
+    public static int sturdy_audio_bus_create_reverb(MemorySegment engine, int output, MemorySegment name, float rt60, float size, float damping, float volume, MemorySegment out_bus) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_bus_create_reverb", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, output, name, rt60, size, damping, volume, out_bus);
+    }
+
     // Peak and RMS of the last mixed block of a bus (for level meters).
     public static int sturdy_audio_bus_levels(MemorySegment engine, MemorySegment bus, MemorySegment out_peak, MemorySegment out_rms) throws Throwable {
         MethodHandle h = handle("sturdy_audio_bus_levels", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyAudioBus, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
@@ -10611,6 +11641,12 @@ public final class Sturdy {
     public static int sturdy_audio_bus_master(MemorySegment engine, int output, MemorySegment out_bus) throws Throwable {
         MethodHandle h = handle("sturdy_audio_bus_master", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
         return (int) h.invokeExact(engine, output, out_bus);
+    }
+
+    // Sets one parameter of the `effect_index`-th effect on a bus, by the parameter's name.
+    public static int sturdy_audio_bus_set_effect_parameter(MemorySegment engine, MemorySegment bus, int effect_index, MemorySegment parameter, float value) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_bus_set_effect_parameter", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyAudioBus, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_FLOAT));
+        return (int) h.invokeExact(engine, bus, effect_index, parameter, value);
     }
 
     public static int sturdy_audio_bus_set_muted(MemorySegment engine, MemorySegment bus, byte muted) throws Throwable {
@@ -10662,6 +11698,84 @@ public final class Sturdy {
     public static int sturdy_audio_capture_stop(MemorySegment capture) throws Throwable {
         MethodHandle h = handle("sturdy_audio_capture_stop", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioCapture));
         return (int) h.invokeExact(capture);
+    }
+
+    // Energy per pitch class (C, C#, ... B) per frame, each frame scaled to a peak of 1: `frames * 12` floats. `low_hz` / `high_hz` of 0 mean 55 / 5000 Hz.
+    public static int sturdy_audio_chromagram(MemorySegment samples, long count, int sample_rate, MemorySegment options, float low_hz, float high_hz, MemorySegment out, long capacity, MemorySegment out_frames) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_chromagram", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(samples, count, sample_rate, options, low_hz, high_hz, out, capacity, out_frames);
+    }
+
+    // The audio clock: seconds of audio mixed since the engine started.
+    public static int sturdy_audio_clock_seconds(MemorySegment engine, MemorySegment out_seconds) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_clock_seconds", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out_seconds);
+    }
+
+    // Copies the most recent `sample_count` (at most 8192) mono-mixed samples of an output to `out_samples`, for an oscilloscope or a spectrum display.
+    public static int sturdy_audio_copy_output_tap(MemorySegment engine, int output, MemorySegment out_samples, int sample_count) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_copy_output_tap", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
+        return (int) h.invokeExact(engine, output, out_samples, sample_count);
+    }
+
+    // Full cross-correlation of `a` and `b` (`a_count + b_count - 1` values).
+    public static int sturdy_audio_cross_correlation(MemorySegment a, long a_count, MemorySegment b, long b_count, MemorySegment out, long capacity, MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_cross_correlation", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(a, a_count, b, b_count, out, capacity, out_count);
+    }
+
+    public static int sturdy_audio_cue_active_instances(MemorySegment player, MemorySegment cue, MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_cue_active_instances", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioCuePlayer, LAYOUT_SturdyAudioCue, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(player, cue, out_count);
+    }
+
+    // Adds a variation: `weight` for random choice, `volume` a gain of its own. The cue keeps the sound alive.
+    public static int sturdy_audio_cue_add_variation(MemorySegment cue, MemorySegment sound, float weight, float volume) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_cue_add_variation", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioCue, LAYOUT_SturdySound, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT));
+        return (int) h.invokeExact(cue, sound, weight, volume);
+    }
+
+    public static int sturdy_audio_cue_create(MemorySegment name, MemorySegment options, MemorySegment out_cue) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_cue_create", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(name, options, out_cue);
+    }
+
+    public static int sturdy_audio_cue_options_init(MemorySegment options) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_cue_options_init", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(options);
+    }
+
+    // Plays the cue. `options` (may be null) gives the position, volume and pitch scaling and delay of this play, and `bus` (may be null) where it is routed. `now_seconds` is any steady clock (`sturdy_audio_clock_seconds` will do), for the cooldown. `out_voice` (may be null) receives the first voice started; `out_played` is false when the cue refused (empty, cooling down or at its limit).
+    public static int sturdy_audio_cue_play(MemorySegment player, MemorySegment cue, double now_seconds, MemorySegment options, MemorySegment bus, MemorySegment out_played, MemorySegment out_voice) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_cue_play", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioCuePlayer, LAYOUT_SturdyAudioCue, ValueLayout.JAVA_DOUBLE, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(player, cue, now_seconds, options, bus, out_played, out_voice);
+    }
+
+    // A player that plays cues on one audio world. `seed` 0 is 1.
+    public static int sturdy_audio_cue_player_create(MemorySegment engine, long seed, MemorySegment out_player) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_cue_player_create", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, seed, out_player);
+    }
+
+    public static int sturdy_audio_cue_player_release(MemorySegment player) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_cue_player_release", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioCuePlayer));
+        return (int) h.invokeExact(player);
+    }
+
+    public static int sturdy_audio_cue_release(MemorySegment cue) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_cue_release", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioCue));
+        return (int) h.invokeExact(cue);
+    }
+
+    public static int sturdy_audio_cue_stop_all(MemorySegment player, MemorySegment cue, float fade_seconds) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_cue_stop_all", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioCuePlayer, LAYOUT_SturdyAudioCue, ValueLayout.JAVA_FLOAT));
+        return (int) h.invokeExact(player, cue, fade_seconds);
+    }
+
+    // Orthonormal DCT-II and its inverse: `count` floats each.
+    public static int sturdy_audio_dct2(MemorySegment samples, long count, MemorySegment out, long capacity) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_dct2", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
+        return (int) h.invokeExact(samples, count, out, capacity);
     }
 
     public static int sturdy_audio_describe_json(MemorySegment engine, int kind, int id, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
@@ -10792,16 +11906,33 @@ public final class Sturdy {
         return (int) h.invokeExact(samples, count, sample_rate, min_bpm, max_bpm, out_bpm, out_confidence);
     }
 
+    // Convolution by FFT (`a_count + b_count - 1` values): reverbs, filters, impulse responses.
+    public static int sturdy_audio_fast_convolve(MemorySegment a, long a_count, MemorySegment b, long b_count, MemorySegment out, long capacity, MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_fast_convolve", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(a, a_count, b, b_count, out, capacity, out_count);
+    }
+
     // Real FFT of `n` (any length >= 2) samples to `n / 2 + 1` bins in `re` / `im` (unscaled), and back (scaled: the round trip is exact).
     public static int sturdy_audio_fft_real(MemorySegment input, int n, MemorySegment re, MemorySegment im) throws Throwable {
         MethodHandle h = handle("sturdy_audio_fft_real", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
         return (int) h.invokeExact(input, n, re, im);
     }
 
+    public static int sturdy_audio_find_spectral_peaks(MemorySegment magnitudes, int bins, int fft_size, int sample_rate, int max_peaks, float min_magnitude, MemorySegment out, long capacity, MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_find_spectral_peaks", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(magnitudes, bins, fft_size, sample_rate, max_peaks, min_magnitude, out, capacity, out_count);
+    }
+
     // The formats this build can write and read: `{"encoders":[{"format":3,"name":"FLAC","extension":".flac"}...],"decoder_extensions":[...]}`.
     public static int sturdy_audio_formats_json(MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
         MethodHandle h = handle("sturdy_audio_formats_json", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
         return (int) h.invokeExact(buffer, capacity, out_length);
+    }
+
+    // Hertz to a (fractional) MIDI note number and back (A4 = 440 Hz = note 69).
+    public static int sturdy_audio_frequency_to_midi(float hz, MemorySegment out_note) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_frequency_to_midi", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(hz, out_note);
     }
 
     public static int sturdy_audio_graph_add_delay(MemorySegment graph, int channels, float max_seconds, float seconds, float feedback, float mix, MemorySegment name, MemorySegment out_node) throws Throwable {
@@ -10911,6 +12042,11 @@ public final class Sturdy {
         return (int) h.invokeExact(graph, name, value);
     }
 
+    public static int sturdy_audio_idct2(MemorySegment coefficients, long count, MemorySegment out, long capacity) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_idct2", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
+        return (int) h.invokeExact(coefficients, count, out, capacity);
+    }
+
     public static int sturdy_audio_ifft_real(MemorySegment re, MemorySegment im, int n, MemorySegment out) throws Throwable {
         MethodHandle h = handle("sturdy_audio_ifft_real", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
         return (int) h.invokeExact(re, im, n, out);
@@ -10982,6 +12118,23 @@ public final class Sturdy {
         return (int) h.invokeExact(materials);
     }
 
+    // Mel-scale power spectrogram of mono samples: `frames * bands` floats, frame-major. `low_hz` / `high_hz` of 0 mean 0 Hz / Nyquist. `decibels` converts the power to decibels (floor -120).
+    public static int sturdy_audio_mel_spectrogram(MemorySegment samples, long count, int sample_rate, MemorySegment options, int bands, float low_hz, float high_hz, byte decibels, MemorySegment out, long capacity, MemorySegment out_frames, MemorySegment out_bands) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_mel_spectrogram", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(samples, count, sample_rate, options, bands, low_hz, high_hz, decibels, out, capacity, out_frames, out_bands);
+    }
+
+    // Mel-frequency cepstral coefficients per frame (`frames * coefficients` floats): the DCT-II of the log mel spectrogram in decibels.
+    public static int sturdy_audio_mfcc(MemorySegment samples, long count, int sample_rate, MemorySegment options, int bands, int coefficients, MemorySegment out, long capacity, MemorySegment out_frames, MemorySegment out_coefficients) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_mfcc", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(samples, count, sample_rate, options, bands, coefficients, out, capacity, out_frames, out_coefficients);
+    }
+
+    public static int sturdy_audio_midi_to_frequency(float note, MemorySegment out_hz) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_midi_to_frequency", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(note, out_hz);
+    }
+
     public static int sturdy_audio_network_sink_describe_json(MemorySegment sink, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
         MethodHandle h = handle("sturdy_audio_network_sink_describe_json", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioNetworkSink, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
         return (int) h.invokeExact(sink, buffer, capacity, out_length);
@@ -11001,6 +12154,12 @@ public final class Sturdy {
     public static int sturdy_audio_network_sink_stop(MemorySegment sink) throws Throwable {
         MethodHandle h = handle("sturdy_audio_network_sink_stop", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioNetworkSink));
         return (int) h.invokeExact(sink);
+    }
+
+    // Level per 1/`bands_per_octave`-octave band of one magnitude spectrum (`fft_size / 2 + 1` bins).
+    public static int sturdy_audio_octave_bands(MemorySegment magnitudes, int bins, int fft_size, int sample_rate, int bands_per_octave, float low_hz, float high_hz, MemorySegment out, long capacity, MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_octave_bands", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(magnitudes, bins, fft_size, sample_rate, bands_per_octave, low_hz, high_hz, out, capacity, out_count);
     }
 
     public static int sturdy_audio_parameters_bind_bus_effect(MemorySegment parameters, int id, MemorySegment bus, int effect_index, MemorySegment effect_parameter, MemorySegment curve, float smoothing_seconds, MemorySegment out_binding) throws Throwable {
@@ -11102,6 +12261,18 @@ public final class Sturdy {
         return (int) h.invokeExact(path, buffer, capacity, out_length);
     }
 
+    // The real cepstrum: `count` floats.
+    public static int sturdy_audio_real_cepstrum(MemorySegment samples, long count, MemorySegment out, long capacity) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_real_cepstrum", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
+        return (int) h.invokeExact(samples, count, out, capacity);
+    }
+
+    // Starts or stops keeping voice events for `sturdy_audio_take_events`: a host that polls instead of using callbacks. Off by default; turning it off drops what was waiting. Events are collected when the audio system updates (`sturdy_audio_system_update`, or the engine's update), and 4096 are kept at most.
+    public static int sturdy_audio_record_events(MemorySegment engine, byte enabled) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_record_events", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_BYTE));
+        return (int) h.invokeExact(engine, enabled);
+    }
+
     public static int sturdy_audio_recorder_describe_json(MemorySegment recorder, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
         MethodHandle h = handle("sturdy_audio_recorder_describe_json", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioRecorder, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
         return (int) h.invokeExact(recorder, buffer, capacity, out_length);
@@ -11137,6 +12308,35 @@ public final class Sturdy {
     public static int sturdy_audio_recorder_stop(MemorySegment recorder) throws Throwable {
         MethodHandle h = handle("sturdy_audio_recorder_stop", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioRecorder));
         return (int) h.invokeExact(recorder);
+    }
+
+    // Vertical bars for `count` values in 0..1 (a spectrum display).
+    public static int sturdy_audio_render_bars(MemorySegment values, int count, int width, int height, int bar, int background, int gap, MemorySegment out_rgba, long capacity) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_render_bars", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
+        return (int) h.invokeExact(values, count, width, height, bar, background, gap, out_rgba, capacity);
+    }
+
+    // A goniometer (stereo phase scope), `size` pixels square, from matching left and right samples.
+    public static int sturdy_audio_render_goniometer(MemorySegment left, MemorySegment right, long count, int size, int trace, int background, MemorySegment out_rgba, long capacity) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_render_goniometer", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
+        return (int) h.invokeExact(left, right, count, size, trace, background, out_rgba, capacity);
+    }
+
+    public static int sturdy_audio_render_oscilloscope(MemorySegment samples, long count, int width, int height, int trace, int background, byte trigger, MemorySegment out_rgba, long capacity) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_render_oscilloscope", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
+        return (int) h.invokeExact(samples, count, width, height, trace, background, trigger, out_rgba, capacity);
+    }
+
+    // A spectrogram of the same kind of range as an image, coloured by `color_map` (0 grey, 1 viridis, 2 magma, 3 inferno, 4 heat, 5 ice); `scale` 0 linear, 1 log, 2 mel.
+    public static int sturdy_audio_render_spectrogram(MemorySegment sound, long start_frame, long end_frame, int width, int height, int scale, int color_map, float db_floor, float db_ceiling, MemorySegment out_rgba, long capacity) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_render_spectrogram", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdySound, ValueLayout.JAVA_LONG, ValueLayout.JAVA_LONG, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
+        return (int) h.invokeExact(sound, start_frame, end_frame, width, height, scale, color_map, db_floor, db_ceiling, out_rgba, capacity);
+    }
+
+    // An RGBA image, `width * height * 4` bytes, top row first. Waveform of a sound's frames [start_frame, end_frame) (0, 0: all), drawn into `out_rgba` (`capacity` bytes; `STURDY_ERROR_BUFFER_TOO_SMALL` when short). Colours are 0xRRGGBBAA; 0 keeps the default of that colour. `stacked` gives each channel its own lane, otherwise they fold into one.
+    public static int sturdy_audio_render_waveform(MemorySegment sound, long start_frame, long end_frame, int width, int height, int background, int wave, byte stacked, MemorySegment out_rgba, long capacity) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_render_waveform", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdySound, ValueLayout.JAVA_LONG, ValueLayout.JAVA_LONG, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
+        return (int) h.invokeExact(sound, start_frame, end_frame, width, height, background, wave, stacked, out_rgba, capacity);
     }
 
     // Puts a physical reverb on `bus`: a convolution reverb whose response is the room the listener stands in, solved in the background and refreshed as the listener moves. Send sounds to the bus (`aux_bus`) to hear it. The engine owns the reverb; the handle is for reading its measurements.
@@ -11292,6 +12492,12 @@ public final class Sturdy {
         return (int) h.invokeExact(stream);
     }
 
+    // The master volume of an output (0 to 1 and beyond).
+    public static int sturdy_audio_set_output_volume(MemorySegment engine, int output, float volume) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_set_output_volume", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.JAVA_FLOAT));
+        return (int) h.invokeExact(engine, output, volume);
+    }
+
     // Sends one engine output to `callback`. Output 0 is the primary output: the sink then drives the mix itself (real-time, or as fast as possible when `realtime` is false), so combine it with `open_device = false`.
     public static int sturdy_audio_sink_start(MemorySegment engine, int output, MemorySegment callback, MemorySegment user_data, int block_frames, byte realtime, MemorySegment out_sink) throws Throwable {
         MethodHandle h = handle("sturdy_audio_sink_start", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS));
@@ -11386,6 +12592,12 @@ public final class Sturdy {
     public static int sturdy_audio_stats(MemorySegment engine, MemorySegment out_stats) throws Throwable {
         MethodHandle h = handle("sturdy_audio_stats", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
         return (int) h.invokeExact(engine, out_stats);
+    }
+
+    // Correlation of two channels: 1 for identical, 0 for unrelated, -1 for inverted (mono-compatibility).
+    public static int sturdy_audio_stereo_correlation(MemorySegment left, MemorySegment right, long count, MemorySegment out_correlation) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_stereo_correlation", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(left, right, count, out_correlation);
     }
 
     public static int sturdy_audio_stft_options_init(MemorySegment options) throws Throwable {
@@ -11490,10 +12702,101 @@ public final class Sturdy {
         return (int) h.invokeExact(system, delta_seconds, position, rotation);
     }
 
+    // Moves up to `capacity` recorded events, oldest first, into `out_events`; `out_count` receives how many, `out_remaining` (may be null) how many are still waiting.
+    public static int sturdy_audio_take_events(MemorySegment engine, MemorySegment out_events, int capacity, MemorySegment out_count, MemorySegment out_remaining) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_take_events", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out_events, capacity, out_count, out_remaining);
+    }
+
+    public static int sturdy_audio_tempo_map_add(MemorySegment map, MemorySegment change) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_tempo_map_add", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioTempoMap, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(map, change);
+    }
+
+    public static int sturdy_audio_tempo_map_bar_at(MemorySegment map, double beat, MemorySegment out_bar) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_tempo_map_bar_at", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioTempoMap, ValueLayout.JAVA_DOUBLE, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(map, beat, out_bar);
+    }
+
+    public static int sturdy_audio_tempo_map_bar_at_or_after(MemorySegment map, double beat, MemorySegment out_beat) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_tempo_map_bar_at_or_after", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioTempoMap, ValueLayout.JAVA_DOUBLE, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(map, beat, out_beat);
+    }
+
+    public static int sturdy_audio_tempo_map_beat_at_or_after(MemorySegment map, double beat, MemorySegment out_beat) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_tempo_map_beat_at_or_after", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioTempoMap, ValueLayout.JAVA_DOUBLE, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(map, beat, out_beat);
+    }
+
+    public static int sturdy_audio_tempo_map_beat_at_seconds(MemorySegment map, double seconds, MemorySegment out_beat) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_tempo_map_beat_at_seconds", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioTempoMap, ValueLayout.JAVA_DOUBLE, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(map, seconds, out_beat);
+    }
+
+    // The position of `beat` within its bar (0 on the downbeat), and the bar number (from 0) it falls in.
+    public static int sturdy_audio_tempo_map_beat_in_bar(MemorySegment map, double beat, MemorySegment out_beat_in_bar) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_tempo_map_beat_in_bar", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioTempoMap, ValueLayout.JAVA_DOUBLE, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(map, beat, out_beat_in_bar);
+    }
+
+    public static int sturdy_audio_tempo_map_beats_per_bar_at(MemorySegment map, double beat, MemorySegment out_beats_per_bar) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_tempo_map_beats_per_bar_at", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioTempoMap, ValueLayout.JAVA_DOUBLE, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(map, beat, out_beats_per_bar);
+    }
+
+    public static int sturdy_audio_tempo_map_bpm_at_beat(MemorySegment map, double beat, MemorySegment out_bpm) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_tempo_map_bpm_at_beat", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioTempoMap, ValueLayout.JAVA_DOUBLE, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(map, beat, out_bpm);
+    }
+
+    // A map of `count` changes (ascending beats, the first at beat 0).
+    public static int sturdy_audio_tempo_map_create(MemorySegment changes, int count, double first_beat_seconds, MemorySegment out_map) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_tempo_map_create", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_DOUBLE, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(changes, count, first_beat_seconds, out_map);
+    }
+
+    // One steady tempo; beat 0 falls `first_beat_seconds` into the audio.
+    public static int sturdy_audio_tempo_map_create_constant(double bpm, int beats_per_bar, double first_beat_seconds, MemorySegment out_map) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_tempo_map_create_constant", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_DOUBLE, ValueLayout.JAVA_INT, ValueLayout.JAVA_DOUBLE, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(bpm, beats_per_bar, first_beat_seconds, out_map);
+    }
+
+    public static int sturdy_audio_tempo_map_next_bar(MemorySegment map, double beat, MemorySegment out_beat) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_tempo_map_next_bar", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioTempoMap, ValueLayout.JAVA_DOUBLE, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(map, beat, out_beat);
+    }
+
+    // The next beat or bar line after `beat`, and the first at or after it.
+    public static int sturdy_audio_tempo_map_next_beat(MemorySegment map, double beat, MemorySegment out_beat) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_tempo_map_next_beat", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioTempoMap, ValueLayout.JAVA_DOUBLE, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(map, beat, out_beat);
+    }
+
+    public static int sturdy_audio_tempo_map_release(MemorySegment map) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_tempo_map_release", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioTempoMap));
+        return (int) h.invokeExact(map);
+    }
+
+    public static int sturdy_audio_tempo_map_seconds_at_beat(MemorySegment map, double beat, MemorySegment out_seconds) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_tempo_map_seconds_at_beat", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioTempoMap, ValueLayout.JAVA_DOUBLE, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(map, beat, out_seconds);
+    }
+
+    public static int sturdy_audio_tempo_map_set_first_beat(MemorySegment map, double first_beat_seconds) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_tempo_map_set_first_beat", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioTempoMap, ValueLayout.JAVA_DOUBLE));
+        return (int) h.invokeExact(map, first_beat_seconds);
+    }
+
     // Beat times in seconds for a tempo (0: estimate it first).
     public static int sturdy_audio_track_beats(MemorySegment samples, long count, int sample_rate, double bpm, MemorySegment out, long capacity, MemorySegment out_count) throws Throwable {
         MethodHandle h = handle("sturdy_audio_track_beats", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.JAVA_INT, ValueLayout.JAVA_DOUBLE, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
         return (int) h.invokeExact(samples, count, sample_rate, bpm, out, capacity, out_count);
+    }
+
+    // YIN pitch over a whole signal, one result per hop (frequency 0: no clear pitch).
+    public static int sturdy_audio_track_pitch(MemorySegment samples, long count, int sample_rate, int window, int hop, float min_hz, float max_hz, float threshold, MemorySegment out, long capacity, MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_track_pitch", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(samples, count, sample_rate, window, hop, min_hz, max_hz, threshold, out, capacity, out_count);
     }
 
     // Converts a file to another format in constant memory, whatever its length. Tags, markers and the loop region of the source are carried over unless the options carry tags.
@@ -11580,10 +12883,28 @@ public final class Sturdy {
         return (int) h.invokeExact(scene);
     }
 
+    // Welch power spectral density: `out_frequencies` and `out_density` each get `out_count` floats (`segment / 2 + 1`). `window_type` is the `sturdy_audio_window` kind.
+    public static int sturdy_audio_welch_psd(MemorySegment samples, long count, int sample_rate, int segment, float overlap, int window_type, MemorySegment out_frequencies, MemorySegment out_density, long capacity, MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_welch_psd", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(samples, count, sample_rate, segment, overlap, window_type, out_frequencies, out_density, capacity, out_count);
+    }
+
     // Window types: 0 rectangular, 1 Hann, 2 Hamming, 3 Blackman, 4 Blackman-Harris, 5 Nuttall, 6 flat-top, 7 Kaiser, 8 Gaussian, 9 Tukey, 10 sine.
     public static int sturdy_audio_window(int type, int size, byte periodic, float parameter, MemorySegment out) throws Throwable {
         MethodHandle h = handle("sturdy_audio_window", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_BYTE, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS));
         return (int) h.invokeExact(type, size, periodic, parameter, out);
+    }
+
+    // The numbers that describe a window: the amplitude a windowed sine reads at its bin, the mean of the squares, and the equivalent noise bandwidth in bins.
+    public static int sturdy_audio_window_properties(int window_type, int size, float parameter, MemorySegment out_coherent_gain, MemorySegment out_power_gain, MemorySegment out_noise_bandwidth_bins) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_window_properties", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(window_type, size, parameter, out_coherent_gain, out_power_gain, out_noise_bandwidth_bins);
+    }
+
+    // Writes an RGBA image (as `sturdy_audio_render_*` makes) to a PNG file.
+    public static int sturdy_audio_write_png(MemorySegment path, MemorySegment rgba, int width, int height) throws Throwable {
+        MethodHandle h = handle("sturdy_audio_write_png", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT));
+        return (int) h.invokeExact(path, rgba, width, height);
     }
 
     // Fills `settings` with `struct_size` and engine defaults (disabled — auto exposure is opt-in).
@@ -12804,6 +14125,12 @@ public final class Sturdy {
         return (int) h.invokeExact(engine, surface, out_feedback);
     }
 
+    // Recomputes every `WorldTransform` driven by a `Transform` (parents first). `update` and render extraction already do this; call it after moving things outside a frame (editor tools, tests) to see the result immediately.
+    public static int sturdy_engine_propagate_transforms(MemorySegment engine, MemorySegment out_stats) throws Throwable {
+        MethodHandle h = handle("sturdy_engine_propagate_transforms", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out_stats);
+    }
+
     public static int sturdy_engine_remove_device_observer(MemorySegment engine, long observer) throws Throwable {
         MethodHandle h = handle("sturdy_engine_remove_device_observer", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_LONG));
         return (int) h.invokeExact(engine, observer);
@@ -12953,6 +14280,84 @@ public final class Sturdy {
         return (int) h.invokeExact(file, offset, data, size, out_op);
     }
 
+    // The Han form in effect: 0 Simplified, 1 Traditional, 2 Japanese, 3 Korean.
+    public static int sturdy_font_cjk_variant(MemorySegment out_variant) throws Throwable {
+        MethodHandle h = handle("sturdy_font_cjk_variant", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(out_variant);
+    }
+
+    // Replaces the font manager's settings.
+    public static int sturdy_font_configure(MemorySegment settings) throws Throwable {
+        MethodHandle h = handle("sturdy_font_configure", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(settings);
+    }
+
+    // How many font families exist (bundled, registered and, unless disabled, the system's), sorted.
+    public static int sturdy_font_family_count(MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_font_family_count", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(out_count);
+    }
+
+    // The name of family `index` (string-output convention).
+    public static int sturdy_font_family_name(int index, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_font_family_name", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(index, buffer, capacity, out_length);
+    }
+
+    // Starts scanning the system's fonts on a background thread.
+    public static int sturdy_font_prewarm() throws Throwable {
+        MethodHandle h = handle("sturdy_font_prewarm", FunctionDescriptor.of(ValueLayout.JAVA_INT));
+        return (int) h.invokeExact();
+    }
+
+    // Adds a font held in memory. The bytes are copied and kept for the life of the process.
+    public static int sturdy_font_register_bytes(MemorySegment data, long size, MemorySegment out_added) throws Throwable {
+        MethodHandle h = handle("sturdy_font_register_bytes", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(data, size, out_added);
+    }
+
+    // Adds a font file, or every font in a directory, to the catalog. `out_added` (may be NULL) receives how many faces were added.
+    public static int sturdy_font_register_path(MemorySegment path, MemorySegment out_added) throws Throwable {
+        MethodHandle h = handle("sturdy_font_register_path", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(path, out_added);
+    }
+
+    // Fills `request` with the defaults (`ui` role, weight 400).
+    public static int sturdy_font_request_init(MemorySegment request) throws Throwable {
+        MethodHandle h = handle("sturdy_font_request_init", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(request);
+    }
+
+    // The family a role resolves to for the given style (string-output convention); `out_found` is false when the role has no font here.
+    public static int sturdy_font_resolve_role(MemorySegment role, short weight, byte italic, MemorySegment out_found, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_font_resolve_role", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_SHORT, ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(role, weight, italic, out_found, buffer, capacity, out_length);
+    }
+
+    // Overrides the families tried to cover a glyph group (`latin`, `han`, `thai`, `emoji`, ...).
+    public static int sturdy_font_set_group_families(MemorySegment group, MemorySegment families, int count) throws Throwable {
+        MethodHandle h = handle("sturdy_font_set_group_families", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
+        return (int) h.invokeExact(group, families, count);
+    }
+
+    // Overrides the families tried for a role ahead of its defaults, in order. `count` of 0 restores the defaults.
+    public static int sturdy_font_set_role_families(MemorySegment role, MemorySegment families, int count) throws Throwable {
+        MethodHandle h = handle("sturdy_font_set_role_families", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
+        return (int) h.invokeExact(role, families, count);
+    }
+
+    // Reads the current settings into `out_settings` (its strings are not returned; the three family fields are NULL). `out_settings->struct_size` must be set.
+    public static int sturdy_font_settings(MemorySegment out_settings) throws Throwable {
+        MethodHandle h = handle("sturdy_font_settings", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(out_settings);
+    }
+
+    // Fills `settings` with the defaults (system fonts on, `Auto` CJK, bundled emoji first).
+    public static int sturdy_font_settings_init(MemorySegment settings) throws Throwable {
+        MethodHandle h = handle("sturdy_font_settings_init", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(settings);
+    }
+
     // Builds the per-tile shading-rate map of a view for a gaze. Each output byte is `(log2_width < < 2) | log2_height` for one tile, row-major with the top row first. `gaze_direction` is three floats in the view's own space (see `sturdy_gaze_direction_in_view`), or null for "no usable gaze" (a fixed profile centred on the view). `out_tiles_x`, `out_tiles_y` and `out_relative_cost` (mean of 1 / fragment area; 1 is full rate everywhere) are always written when not null; `out_texels` (capacity `texel_capacity` bytes, may be null to only query the size) receives the map, and `STURDY_ERROR_BUFFER_TOO_SMALL` says it did not fit.
     public static int sturdy_foveation_build_rate_map(MemorySegment optics, int tile_width_px, int tile_height_px, MemorySegment gaze_direction, int eye_state, float angular_velocity_dps, MemorySegment config, MemorySegment out_texels, long texel_capacity, MemorySegment out_tiles_x, MemorySegment out_tiles_y, MemorySegment out_relative_cost) throws Throwable {
         MethodHandle h = handle("sturdy_foveation_build_rate_map", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
@@ -12965,10 +14370,22 @@ public final class Sturdy {
         return (int) h.invokeExact(config);
     }
 
+    // The finest coverage of several rate maps of one size: each tile takes the rate of the map that wants it shaded most finely. The maps lie back to back in `texels`, `map_count` of them, each `tiles_x * tiles_y` bytes; the result (`tiles_x * tiles_y` bytes) goes to `out_texels`, which has `texel_capacity` bytes (`STURDY_ERROR_BUFFER_TOO_SMALL` if not).
+    public static int sturdy_foveation_merge_finest(MemorySegment texels, int map_count, int tiles_x, int tiles_y, MemorySegment out_texels, long texel_capacity) throws Throwable {
+        MethodHandle h = handle("sturdy_foveation_merge_finest", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
+        return (int) h.invokeExact(texels, map_count, tiles_x, tiles_y, out_texels, texel_capacity);
+    }
+
     // Builds the foveation maps for every display of a headset from one gaze sample, projecting the gaze into each display separately through that display's own optics (an eye whose field of view is clipped on the nose side centres its fine region where the gaze lands in its own image). When `layered_rate_images` is false (the device has one shading-rate image for both eyes of a multiview pass) the maps are merged, finest rate winning, and `out_map_count` is 1. Maps are written back to back into `out_texels`, each `ceil(width_px / tile_width_px) * ceil(height_px / tile_height_px)` bytes in target order (the merged map is one such block for the first target). `fallback_distance_m` is the fixation distance assumed when the sample reports none (zero or less: direction only, which is right for an OpenXR eye gaze pose). A sample with no usable ray (invalid, or screen-space) gives each display the fixed profile centred on its view. `out_texels` may be null to only query `out_map_count` and `out_total_texels`; `STURDY_ERROR_BUFFER_TOO_SMALL` says it did not fit.
     public static int sturdy_foveation_plan_views(MemorySegment targets, int target_count, MemorySegment sample, int eye_state, float angular_velocity_dps, MemorySegment config, int tile_width_px, int tile_height_px, byte layered_rate_images, float fallback_distance_m, MemorySegment out_texels, long texel_capacity, MemorySegment out_map_count, MemorySegment out_total_texels) throws Throwable {
         MethodHandle h = handle("sturdy_foveation_plan_views", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_BYTE, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
         return (int) h.invokeExact(targets, target_count, sample, eye_state, angular_velocity_dps, config, tile_width_px, tile_height_px, layered_rate_images, fallback_distance_m, out_texels, texel_capacity, out_map_count, out_total_texels);
+    }
+
+    // The relative shading cost of one rate map (`tiles_x * tiles_y` bytes): the mean over tiles of 1 / fragment area, 1 being full rate everywhere.
+    public static int sturdy_foveation_relative_cost(MemorySegment texels, int tiles_x, int tiles_y, MemorySegment out_cost) throws Throwable {
+        MethodHandle h = handle("sturdy_foveation_relative_cost", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(texels, tiles_x, tiles_y, out_cost);
     }
 
     // Points the camera at a world-space target, keeping `+Y` as up.
@@ -13568,10 +14985,32 @@ public final class Sturdy {
         return (int) h.invokeExact(effect, pull, time_seconds, out_sample);
     }
 
+    public static int sturdy_gaze_angle_between_deg(MemorySegment a, MemorySegment b, MemorySegment out_degrees) throws Throwable {
+        MethodHandle h = handle("sturdy_gaze_angle_between_deg", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(a, b, out_degrees);
+    }
+
+    // Fills `capabilities` with `struct_size` and nothing supported.
+    public static int sturdy_gaze_capabilities_init(MemorySegment capabilities) throws Throwable {
+        MethodHandle h = handle("sturdy_gaze_capabilities_init", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(capabilities);
+    }
+
+    // The unit view-space direction of `pixel` (x, y).
+    public static int sturdy_gaze_direction_from_pixel(MemorySegment optics, MemorySegment pixel, MemorySegment out_direction) throws Throwable {
+        MethodHandle h = handle("sturdy_gaze_direction_from_pixel", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(optics, pixel, out_direction);
+    }
+
     // A sample's gaze direction as seen from one view (an eye's, a camera's): the point the eyes converge on, expressed in that view's space. `space_to_view` is 16 floats, column-major, taking the sample's space to the view's; `fallback_distance_m` is used when the sample reports no convergence distance (2 is a good default). `out_direction` is three floats (a unit vector; (0, 0, -1) for an invalid sample).
     public static int sturdy_gaze_direction_in_view(MemorySegment sample, MemorySegment space_to_view, float fallback_distance_m, MemorySegment out_direction) throws Throwable {
         MethodHandle h = handle("sturdy_gaze_direction_in_view", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS));
         return (int) h.invokeExact(sample, space_to_view, fallback_distance_m, out_direction);
+    }
+
+    public static int sturdy_gaze_display_geometry_init(MemorySegment geometry) throws Throwable {
+        MethodHandle h = handle("sturdy_gaze_display_geometry_init", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(geometry);
     }
 
     // Looks for Tobii's Stream Engine runtime and, if it is installed, registers the eye tracker on the flat display as the engine's display gaze source (below a headset's tracker, above one a host feeds in). The engine neither bundles nor links Tobii's SDK: the library is opened at run time, so a machine without it is an ordinary result, not an error. `library_path` names the library (null or empty tries `STURDY_TOBII_LIBRARY`, then the usual names); `display_id` is the display the tracker is mounted to (`SturdyGazeSample::display_id`); `field_of_use` is 1 for interactive use (2, analytical, needs a Tobii licence). `out_enabled` (may be null) tells whether a provider was registered; the reason it was not is written to the engine log.
@@ -13586,10 +15025,79 @@ public final class Sturdy {
         return (int) h.invokeExact(out_state);
     }
 
+    // The engine clock in nanoseconds: what `SturdyGazeSample::timestamp_ns` and the service use.
+    public static int sturdy_gaze_now_ns(MemorySegment out_ns) throws Throwable {
+        MethodHandle h = handle("sturdy_gaze_now_ns", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(out_ns);
+    }
+
+    public static int sturdy_gaze_optics_from_display(MemorySegment display, MemorySegment out_optics) throws Throwable {
+        MethodHandle h = handle("sturdy_gaze_optics_from_display", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(display, out_optics);
+    }
+
+    // The field of view as OpenXR's four signed angles in radians: `angle_left` and `angle_down` are negative, `angle_right` and `angle_up` positive.
+    public static int sturdy_gaze_optics_from_fov(float angle_left, float angle_right, float angle_up, float angle_down, int width_px, int height_px, MemorySegment out_optics) throws Throwable {
+        MethodHandle h = handle("sturdy_gaze_optics_from_fov", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(angle_left, angle_right, angle_up, angle_down, width_px, height_px, out_optics);
+    }
+
+    // The pixel `direction` (x, y, z) lands on; `out_visible` false when it is behind the view.
+    public static int sturdy_gaze_pixel_from_direction(MemorySegment optics, MemorySegment direction, MemorySegment out_pixel, MemorySegment out_visible) throws Throwable {
+        MethodHandle h = handle("sturdy_gaze_pixel_from_direction", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(optics, direction, out_pixel, out_visible);
+    }
+
+    public static int sturdy_gaze_pixel_in_window(MemorySegment pixel, MemorySegment window, MemorySegment out_inside) throws Throwable {
+        MethodHandle h = handle("sturdy_gaze_pixel_in_window", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(pixel, window, out_inside);
+    }
+
+    public static int sturdy_gaze_pixels_per_degree(MemorySegment optics, MemorySegment out_pixels_per_degree) throws Throwable {
+        MethodHandle h = handle("sturdy_gaze_pixels_per_degree", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(optics, out_pixels_per_degree);
+    }
+
+    // Registers a provider of the host's own, fed by `sturdy_gaze_provider_submit`: a second tracker, a network bridge. `priority` ranks it against the others (the engine uses 30 for a headset, 20 for a display tracker, 10 for `sturdy_gaze_submit`'s shared provider, 0 for a simulation; higher wins). `kind` is what its samples report as their source. `out_id` receives the id to submit to and to remove.
+    public static int sturdy_gaze_provider_add(MemorySegment name, int kind, int priority, MemorySegment capabilities, MemorySegment out_id) throws Throwable {
+        MethodHandle h = handle("sturdy_gaze_provider_add", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(name, kind, priority, capabilities, out_id);
+    }
+
+    // The number of providers registered with the service (the engine's own headset and display trackers, the shared external one, and any added here).
+    public static int sturdy_gaze_provider_count(MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_gaze_provider_count", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(out_count);
+    }
+
+    // One provider, by position (0 to count - 1). The name goes to `name_buffer` by the usual output-string convention (`name_capacity` bytes including the terminator, `*out_name_length` the bytes needed including it); both may be null to skip it. `out_info->struct_size` must be set.
+    public static int sturdy_gaze_provider_info(int index, MemorySegment out_info, MemorySegment name_buffer, long name_capacity, MemorySegment out_name_length) throws Throwable {
+        MethodHandle h = handle("sturdy_gaze_provider_info", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(index, out_info, name_buffer, name_capacity, out_name_length);
+    }
+
+    // Stops and forgets a provider: one made by `sturdy_gaze_provider_add`, or one the engine registered itself. An unknown id is not an error.
+    public static int sturdy_gaze_provider_remove(int id) throws Throwable {
+        MethodHandle h = handle("sturdy_gaze_provider_remove", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT));
+        return (int) h.invokeExact(id);
+    }
+
+    // Queues a sample on a provider made by `sturdy_gaze_provider_add`; `STURDY_ERROR_INVALID_HANDLE` for any other id.
+    public static int sturdy_gaze_provider_submit(int id, MemorySegment sample) throws Throwable {
+        MethodHandle h = handle("sturdy_gaze_provider_submit", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(id, sample);
+    }
+
     // Fills `sample` with `struct_size` and neutral defaults (looking straight ahead, full confidence, nothing valid).
     public static int sturdy_gaze_sample_init(MemorySegment sample) throws Throwable {
         MethodHandle h = handle("sturdy_gaze_sample_init", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
         return (int) h.invokeExact(sample);
+    }
+
+    // The configuration the service was created with. `out_config->struct_size` must be set.
+    public static int sturdy_gaze_service_config(MemorySegment out_config) throws Throwable {
+        MethodHandle h = handle("sturdy_gaze_service_config", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(out_config);
     }
 
     // Feeds a measurement from a tracker the host owns; every consumer of gaze (including foveation) then sees it, ranked below the engine's own headset and display trackers and above a simulation. The measurement is smoothed and classified like any other.
@@ -13602,6 +15110,12 @@ public final class Sturdy {
     public static int sturdy_gaze_to_world(MemorySegment sample, MemorySegment space_to_world, MemorySegment out_origin, MemorySegment out_direction, MemorySegment out_ok) throws Throwable {
         MethodHandle h = handle("sturdy_gaze_to_world", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
         return (int) h.invokeExact(sample, space_to_world, out_origin, out_direction, out_ok);
+    }
+
+    // A normalized screen point (0..1 over the display) as a pixel inside `window`.
+    public static int sturdy_gaze_window_pixel_from_screen_point(MemorySegment screen_point, MemorySegment display, MemorySegment window, MemorySegment out_pixel) throws Throwable {
+        MethodHandle h = handle("sturdy_gaze_window_pixel_from_screen_point", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(screen_point, display, window, out_pixel);
     }
 
     public static void sturdy_gesture_config_init(MemorySegment config) throws Throwable {
@@ -14491,6 +16005,93 @@ public final class Sturdy {
     public static int sturdy_motion_blur_settings_init(MemorySegment settings) throws Throwable {
         MethodHandle h = handle("sturdy_motion_blur_settings_init", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
         return (int) h.invokeExact(settings);
+    }
+
+    // The current track's position in beats, and the seconds until the grid point `quantize` names.
+    public static int sturdy_music_player_beat_position(MemorySegment player, MemorySegment out_beat) throws Throwable {
+        MethodHandle h = handle("sturdy_music_player_beat_position", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioMusicPlayer, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(player, out_beat);
+    }
+
+    // A music player on `bus` (null: the primary master), crossfading and quantising between tracks.
+    public static int sturdy_music_player_create(MemorySegment engine, MemorySegment bus, MemorySegment out_player) throws Throwable {
+        MethodHandle h = handle("sturdy_music_player_create", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, bus, out_player);
+    }
+
+    public static int sturdy_music_player_current_name(MemorySegment player, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_music_player_current_name", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioMusicPlayer, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(player, buffer, capacity, out_length);
+    }
+
+    // The voice of the current track (release it when done); `STURDY_ERROR_NOT_AVAILABLE` when nothing plays.
+    public static int sturdy_music_player_current_voice(MemorySegment player, MemorySegment out_voice) throws Throwable {
+        MethodHandle h = handle("sturdy_music_player_current_voice", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioMusicPlayer, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(player, out_voice);
+    }
+
+    public static int sturdy_music_player_pause(MemorySegment player) throws Throwable {
+        MethodHandle h = handle("sturdy_music_player_pause", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioMusicPlayer));
+        return (int) h.invokeExact(player);
+    }
+
+    // Starts `track`, crossfading from the current one over `crossfade_seconds`, at the time `quantize` says. `out_started` is false when the track could not be opened.
+    public static int sturdy_music_player_play(MemorySegment player, MemorySegment track, float crossfade_seconds, int quantize, MemorySegment out_started) throws Throwable {
+        MethodHandle h = handle("sturdy_music_player_play", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioMusicPlayer, ValueLayout.ADDRESS, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(player, track, crossfade_seconds, quantize, out_started);
+    }
+
+    // A one-shot laid over the music on the grid. `out_voice` (may be null) receives its voice.
+    public static int sturdy_music_player_play_stinger(MemorySegment player, MemorySegment stinger, int quantize, float volume, MemorySegment out_voice) throws Throwable {
+        MethodHandle h = handle("sturdy_music_player_play_stinger", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioMusicPlayer, LAYOUT_SturdySound, ValueLayout.JAVA_INT, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(player, stinger, quantize, volume, out_voice);
+    }
+
+    public static int sturdy_music_player_playing(MemorySegment player, MemorySegment out_playing) throws Throwable {
+        MethodHandle h = handle("sturdy_music_player_playing", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioMusicPlayer, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(player, out_playing);
+    }
+
+    // Plays `track` when the current one ends.
+    public static int sturdy_music_player_queue(MemorySegment player, MemorySegment track, float crossfade_seconds) throws Throwable {
+        MethodHandle h = handle("sturdy_music_player_queue", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioMusicPlayer, ValueLayout.ADDRESS, ValueLayout.JAVA_FLOAT));
+        return (int) h.invokeExact(player, track, crossfade_seconds);
+    }
+
+    public static int sturdy_music_player_release(MemorySegment player) throws Throwable {
+        MethodHandle h = handle("sturdy_music_player_release", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioMusicPlayer));
+        return (int) h.invokeExact(player);
+    }
+
+    public static int sturdy_music_player_resume(MemorySegment player) throws Throwable {
+        MethodHandle h = handle("sturdy_music_player_resume", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioMusicPlayer));
+        return (int) h.invokeExact(player);
+    }
+
+    public static int sturdy_music_player_seconds_to_next(MemorySegment player, int quantize, MemorySegment out_seconds) throws Throwable {
+        MethodHandle h = handle("sturdy_music_player_seconds_to_next", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioMusicPlayer, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(player, quantize, out_seconds);
+    }
+
+    public static int sturdy_music_player_set_volume(MemorySegment player, float volume, float fade_seconds) throws Throwable {
+        MethodHandle h = handle("sturdy_music_player_set_volume", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioMusicPlayer, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT));
+        return (int) h.invokeExact(player, volume, fade_seconds);
+    }
+
+    public static int sturdy_music_player_stop(MemorySegment player, float fade_seconds) throws Throwable {
+        MethodHandle h = handle("sturdy_music_player_stop", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioMusicPlayer, ValueLayout.JAVA_FLOAT));
+        return (int) h.invokeExact(player, fade_seconds);
+    }
+
+    // Drives crossfades, queued tracks and scheduled starts; call once per frame.
+    public static int sturdy_music_player_update(MemorySegment player) throws Throwable {
+        MethodHandle h = handle("sturdy_music_player_update", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAudioMusicPlayer));
+        return (int) h.invokeExact(player);
+    }
+
+    public static int sturdy_music_track_init(MemorySegment track) throws Throwable {
+        MethodHandle h = handle("sturdy_music_track_init", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(track);
     }
 
     // The default gateway's address ("" when it cannot be determined).
@@ -16636,6 +18237,12 @@ public final class Sturdy {
         return (int) h.invokeExact(engine, model, out_primitives, out_vertices, out_triangles);
     }
 
+    // Forgets the temporal camera history kept for `surface` (for a camera cut or teleport). Only relevant to frames prepared with engine-managed camera history.
+    public static int sturdy_render_reset_camera_history(MemorySegment engine, MemorySegment surface) throws Throwable {
+        MethodHandle h = handle("sturdy_render_reset_camera_history", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdySurface));
+        return (int) h.invokeExact(engine, surface);
+    }
+
     // Makes an entity a directional light — the sun.
     //
     // Direction comes from the entity's transform, so it needs one. Replaces any directional light the entity already has.
@@ -18756,6 +20363,101 @@ public final class Sturdy {
         return (int) h.invokeExact(connection, tls, out_op);
     }
 
+    // Adds a text. Fails with `STURDY_ERROR_INVALID_ARGUMENT` (message in the last error) when its font or layout cannot be made.
+    public static int sturdy_text3d_add(MemorySegment engine, MemorySegment desc, MemorySegment out_text) throws Throwable {
+        MethodHandle h = handle("sturdy_text3d_add", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, desc, out_text);
+    }
+
+    // The size of the laid-out text block, in ems.
+    public static int sturdy_text3d_block_size(MemorySegment engine, MemorySegment text, MemorySegment out_width_em, MemorySegment out_height_em) throws Throwable {
+        MethodHandle h = handle("sturdy_text3d_block_size", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyText3d, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, text, out_width_em, out_height_em);
+    }
+
+    public static int sturdy_text3d_clear(MemorySegment engine) throws Throwable {
+        MethodHandle h = handle("sturdy_text3d_clear", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine));
+        return (int) h.invokeExact(engine);
+    }
+
+    public static int sturdy_text3d_count(MemorySegment engine, MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_text3d_count", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out_count);
+    }
+
+    // Fills `desc` with the defaults (empty text, UI font, identity transform, size 1, white).
+    public static int sturdy_text3d_desc_init(MemorySegment desc) throws Throwable {
+        MethodHandle h = handle("sturdy_text3d_desc_init", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(desc);
+    }
+
+    public static int sturdy_text3d_enabled(MemorySegment engine, MemorySegment out_enabled) throws Throwable {
+        MethodHandle h = handle("sturdy_text3d_enabled", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out_enabled);
+    }
+
+    public static int sturdy_text3d_remove(MemorySegment engine, MemorySegment text) throws Throwable {
+        MethodHandle h = handle("sturdy_text3d_remove", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyText3d));
+        return (int) h.invokeExact(engine, text);
+    }
+
+    public static int sturdy_text3d_set_billboard(MemorySegment engine, MemorySegment text, byte billboard) throws Throwable {
+        MethodHandle h = handle("sturdy_text3d_set_billboard", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyText3d, ValueLayout.JAVA_BYTE));
+        return (int) h.invokeExact(engine, text, billboard);
+    }
+
+    public static int sturdy_text3d_set_color(MemorySegment engine, MemorySegment text, MemorySegment color) throws Throwable {
+        MethodHandle h = handle("sturdy_text3d_set_color", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyText3d, LAYOUT_SturdyVec4));
+        return (int) h.invokeExact(engine, text, color);
+    }
+
+    public static int sturdy_text3d_set_enabled(MemorySegment engine, byte enabled) throws Throwable {
+        MethodHandle h = handle("sturdy_text3d_set_enabled", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_BYTE));
+        return (int) h.invokeExact(engine, enabled);
+    }
+
+    public static int sturdy_text3d_set_font(MemorySegment engine, MemorySegment text, MemorySegment font) throws Throwable {
+        MethodHandle h = handle("sturdy_text3d_set_font", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyText3d, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, text, font);
+    }
+
+    public static int sturdy_text3d_set_layout(MemorySegment engine, MemorySegment text, MemorySegment layout) throws Throwable {
+        MethodHandle h = handle("sturdy_text3d_set_layout", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyText3d, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, text, layout);
+    }
+
+    public static int sturdy_text3d_set_settings(MemorySegment engine, MemorySegment settings) throws Throwable {
+        MethodHandle h = handle("sturdy_text3d_set_settings", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, settings);
+    }
+
+    public static int sturdy_text3d_set_size(MemorySegment engine, MemorySegment text, float size) throws Throwable {
+        MethodHandle h = handle("sturdy_text3d_set_size", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyText3d, ValueLayout.JAVA_FLOAT));
+        return (int) h.invokeExact(engine, text, size);
+    }
+
+    // Changes that lay the text out again.
+    public static int sturdy_text3d_set_text(MemorySegment engine, MemorySegment text, MemorySegment utf8) throws Throwable {
+        MethodHandle h = handle("sturdy_text3d_set_text", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyText3d, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, text, utf8);
+    }
+
+    // Cheap changes (no re-layout). Each fails with `STURDY_ERROR_INVALID_ARGUMENT` for a handle that does not exist or a non-finite value.
+    public static int sturdy_text3d_set_transform(MemorySegment engine, MemorySegment text, MemorySegment transform) throws Throwable {
+        MethodHandle h = handle("sturdy_text3d_set_transform", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyText3d, LAYOUT_SturdyMat4));
+        return (int) h.invokeExact(engine, text, transform);
+    }
+
+    public static int sturdy_text3d_settings(MemorySegment engine, MemorySegment out_settings) throws Throwable {
+        MethodHandle h = handle("sturdy_text3d_settings", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out_settings);
+    }
+
+    public static int sturdy_text3d_settings_init(MemorySegment settings) throws Throwable {
+        MethodHandle h = handle("sturdy_text3d_settings_init", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(settings);
+    }
+
     public static int sturdy_text_input_options_init(MemorySegment options) throws Throwable {
         MethodHandle h = handle("sturdy_text_input_options_init", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
         return (int) h.invokeExact(options);
@@ -19409,10 +21111,27 @@ public final class Sturdy {
         return (int) h.invokeExact(angle_left, angle_right, angle_up, angle_down, width_px, height_px, out_optics);
     }
 
+    // Puts a marker on `voice` at every `every_n`-th beat from `first_beat` to `last_beat`, named `prefix` followed by the beat number.
+    public static int sturdy_voice_add_beat_markers(MemorySegment voice, MemorySegment map, double first_beat, double last_beat, int every_n, MemorySegment prefix) throws Throwable {
+        MethodHandle h = handle("sturdy_voice_add_beat_markers", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyVoice, LAYOUT_SturdyAudioTempoMap, ValueLayout.JAVA_DOUBLE, ValueLayout.JAVA_DOUBLE, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(voice, map, first_beat, last_beat, every_n, prefix);
+    }
+
     // Puts the effect on one voice (the handle is consumed): it processes that voice alone, before it is placed in the mix, on the voice's own channels. It starts with the next block. Use `sturdy_audio_effect_create` / `_create_custom` / `sturdy_audio_graph_as_effect` to make one.
     public static int sturdy_voice_add_effect(MemorySegment engine, MemorySegment voice, MemorySegment effect) throws Throwable {
         MethodHandle h = handle("sturdy_voice_add_effect", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyVoice, LAYOUT_SturdyAudioEffect));
         return (int) h.invokeExact(engine, voice, effect);
+    }
+
+    // Adds a marker. `jump_seconds` matters for `STURDY_MARKER_ACTION_JUMP`; `seamless` makes the jump sample-accurate; `max_triggers` is how often it may fire (negative for always). `out_id` (may be null) receives its id.
+    public static int sturdy_voice_add_marker(MemorySegment voice, MemorySegment name, double seconds, int action, double jump_seconds, byte seamless, int max_triggers, MemorySegment out_id) throws Throwable {
+        MethodHandle h = handle("sturdy_voice_add_marker", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyVoice, ValueLayout.ADDRESS, ValueLayout.JAVA_DOUBLE, ValueLayout.JAVA_INT, ValueLayout.JAVA_DOUBLE, ValueLayout.JAVA_BYTE, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(voice, name, seconds, action, jump_seconds, seamless, max_triggers, out_id);
+    }
+
+    public static int sturdy_voice_clear_loop(MemorySegment voice) throws Throwable {
+        MethodHandle h = handle("sturdy_voice_clear_loop", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyVoice));
+        return (int) h.invokeExact(voice);
     }
 
     // A voice by its handle (what `sturdy_sound_play` and friends returned).
@@ -19421,9 +21140,43 @@ public final class Sturdy {
         return (int) h.invokeExact(engine, voice, buffer, capacity, out_length);
     }
 
+    // The engine's id for a voice (what `SturdyVoiceEvent::voice_id` carries).
+    public static int sturdy_voice_engine_id(MemorySegment voice, MemorySegment out_id) throws Throwable {
+        MethodHandle h = handle("sturdy_voice_engine_id", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyVoice, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(voice, out_id);
+    }
+
+    public static int sturdy_voice_fade_pitch(MemorySegment voice, float target, float seconds) throws Throwable {
+        MethodHandle h = handle("sturdy_voice_fade_pitch", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyVoice, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT));
+        return (int) h.invokeExact(voice, target, seconds);
+    }
+
     public static int sturdy_voice_fade_volume(MemorySegment voice, float target, float seconds) throws Throwable {
         MethodHandle h = handle("sturdy_voice_fade_volume", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyVoice, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT));
         return (int) h.invokeExact(voice, target, seconds);
+    }
+
+    public static int sturdy_voice_get_info(MemorySegment voice, MemorySegment out_info) throws Throwable {
+        MethodHandle h = handle("sturdy_voice_get_info", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyVoice, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(voice, out_info);
+    }
+
+    // Makes reaching `marker` jump to `target_seconds` (`max_triggers` times; negative for always); `out_found` is false when there is no such marker.
+    public static int sturdy_voice_jump_at_marker(MemorySegment voice, MemorySegment marker, double target_seconds, int max_triggers, MemorySegment out_found) throws Throwable {
+        MethodHandle h = handle("sturdy_voice_jump_at_marker", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyVoice, ValueLayout.ADDRESS, ValueLayout.JAVA_DOUBLE, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(voice, marker, target_seconds, max_triggers, out_found);
+    }
+
+    // Whether the marker exists and where it is.
+    public static int sturdy_voice_marker_info(MemorySegment voice, MemorySegment name, MemorySegment out_found, MemorySegment out_seconds) throws Throwable {
+        MethodHandle h = handle("sturdy_voice_marker_info", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyVoice, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(voice, name, out_found, out_seconds);
+    }
+
+    // Calls `callback` every time playback crosses the marker `name`. `user_data` must stay valid until the voice is released or finished.
+    public static int sturdy_voice_on_marker(MemorySegment voice, MemorySegment name, MemorySegment callback, MemorySegment user_data) throws Throwable {
+        MethodHandle h = handle("sturdy_voice_on_marker", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyVoice, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(voice, name, callback, user_data);
     }
 
     public static int sturdy_voice_pause(MemorySegment voice) throws Throwable {
@@ -19436,6 +21189,11 @@ public final class Sturdy {
         return (int) h.invokeExact(voice);
     }
 
+    public static int sturdy_voice_remove_marker(MemorySegment voice, MemorySegment name) throws Throwable {
+        MethodHandle h = handle("sturdy_voice_remove_marker", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyVoice, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(voice, name);
+    }
+
     public static int sturdy_voice_resume(MemorySegment voice) throws Throwable {
         MethodHandle h = handle("sturdy_voice_resume", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyVoice));
         return (int) h.invokeExact(voice);
@@ -19446,9 +21204,33 @@ public final class Sturdy {
         return (int) h.invokeExact(voice, seconds);
     }
 
+    // Moves playback to a marker; `out_found` is false when there is no such marker.
+    public static int sturdy_voice_seek_to_marker(MemorySegment voice, MemorySegment name, MemorySegment out_found) throws Throwable {
+        MethodHandle h = handle("sturdy_voice_seek_to_marker", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyVoice, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(voice, name, out_found);
+    }
+
+    // Sets one parameter of the `effect_index`-th effect put on this voice (`sturdy_voice_add_effect`), by the effect's parameter position.
+    public static int sturdy_voice_set_effect_parameter(MemorySegment engine, MemorySegment voice, int effect_index, int parameter, float value) throws Throwable {
+        MethodHandle h = handle("sturdy_voice_set_effect_parameter", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdyVoice, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_FLOAT));
+        return (int) h.invokeExact(engine, voice, effect_index, parameter, value);
+    }
+
+    // Loops the region [`start_seconds`, `end_seconds`) `count` times (negative for forever).
+    public static int sturdy_voice_set_loop(MemorySegment voice, double start_seconds, double end_seconds, int count) throws Throwable {
+        MethodHandle h = handle("sturdy_voice_set_loop", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyVoice, ValueLayout.JAVA_DOUBLE, ValueLayout.JAVA_DOUBLE, ValueLayout.JAVA_INT));
+        return (int) h.invokeExact(voice, start_seconds, end_seconds, count);
+    }
+
     public static int sturdy_voice_set_pitch(MemorySegment voice, float pitch) throws Throwable {
         MethodHandle h = handle("sturdy_voice_set_pitch", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyVoice, ValueLayout.JAVA_FLOAT));
         return (int) h.invokeExact(voice, pitch);
+    }
+
+    // Pitch as semitones from the source's own (12 is an octave up).
+    public static int sturdy_voice_set_pitch_semitones(MemorySegment voice, float semitones) throws Throwable {
+        MethodHandle h = handle("sturdy_voice_set_pitch_semitones", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyVoice, ValueLayout.JAVA_FLOAT));
+        return (int) h.invokeExact(voice, semitones);
     }
 
     // Moves a spatial voice; `velocity` (may be null) feeds Doppler shift.
@@ -19472,10 +21254,68 @@ public final class Sturdy {
         return (int) h.invokeExact(voice, fade_seconds);
     }
 
+    public static int sturdy_voice_stop_at_marker(MemorySegment voice, MemorySegment marker) throws Throwable {
+        MethodHandle h = handle("sturdy_voice_stop_at_marker", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyVoice, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(voice, marker);
+    }
+
     // Fills `settings` with `struct_size` and engine defaults (disabled — fog is opt-in).
     public static int sturdy_volumetric_fog_settings_init(MemorySegment settings) throws Throwable {
         MethodHandle h = handle("sturdy_volumetric_fog_settings_init", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
         return (int) h.invokeExact(settings);
+    }
+
+    // Starts a VR frame. `out_began` is false, with `STURDY_OK`, when VR is not running right now (off, waiting for a headset, rebuilding): there is nothing to end, so the loop just skips. `STURDY_ERROR_INVALID_ARGUMENT` for a frame already begun and not ended.
+    public static int sturdy_vr_begin_frame(MemorySegment engine, MemorySegment out_frame, MemorySegment out_began) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_begin_frame", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out_frame, out_began);
+    }
+
+    // How many OpenXR sessions and instances were created so far (both count rebuilds).
+    public static int sturdy_vr_counts(MemorySegment engine, MemorySegment out_sessions, MemorySegment out_instances) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_counts", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out_sessions, out_instances);
+    }
+
+    // The foveation in effect now (a `SturdyVrFoveationMode`), which may differ from the setting when the runtime lacks it.
+    public static int sturdy_vr_effective_foveation(MemorySegment engine, MemorySegment out_mode) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_effective_foveation", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out_mode);
+    }
+
+    // Ends the frame begun by `sturdy_vr_begin_frame`, submitting the projection layer. `near_z` and `far_z` are the depth planes the frame was drawn with; `reverse_z` says depth was drawn reverse-Z.
+    public static int sturdy_vr_end_frame(MemorySegment engine, float near_z, float far_z, byte reverse_z) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_end_frame", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_BYTE));
+        return (int) h.invokeExact(engine, near_z, far_z, reverse_z);
+    }
+
+    // The current settings (the name and extension lists are not returned: those fields are NULL / 0).
+    public static int sturdy_vr_get_settings(MemorySegment engine, MemorySegment out_settings) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_get_settings", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out_settings);
+    }
+
+    // Applies `settings` to the running engine, creating the VR runtime on first use. `out_mode` (may be NULL) says how it applied; `changes` receives the changed setting names, one per line (string-output convention, may be NULL).
+    public static int sturdy_vr_set_settings(MemorySegment engine, MemorySegment settings, MemorySegment out_mode, MemorySegment changes, long changes_capacity, MemorySegment out_changes_length) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_set_settings", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, settings, out_mode, changes, changes_capacity, out_changes_length);
+    }
+
+    // Fills `settings` with the defaults (VR off).
+    public static int sturdy_vr_settings_init(MemorySegment settings) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_settings_init", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(settings);
+    }
+
+    public static int sturdy_vr_state(MemorySegment engine, MemorySegment out_state) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_state", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out_state);
+    }
+
+    // A human-readable line about what VR is doing ("waiting for an OpenXR runtime", ...), string-output convention.
+    public static int sturdy_vr_status(MemorySegment engine, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_status", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, buffer, capacity, out_length);
     }
 
     public static int sturdy_watch_close(MemorySegment watcher) throws Throwable {

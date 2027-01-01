@@ -153,6 +153,17 @@ namespace SFT::Ffi {
         NodeRecord = 55,
         /// Also owned: controller navigation of the screen UI, until `sturdy_ui_navigation_destroy`.
         UiNavigation = 56,
+        /// Also owned (standalone animation library): each lives until its release call.
+        AnimSkeleton = 57,
+        AnimClip = 58,
+        AnimMorphSet = 59,
+        AnimGraph = 60,
+        AnimGraphInstance = 61,
+        /// Also owned (audio tools): a tempo map, a music player, a sound cue and the player that plays cues. Each lives until its release call.
+        AudioTempoMap = 62,
+        AudioMusicPlayer = 63,
+        AudioCue = 64,
+        AudioCuePlayer = 65,
     };
 
     /// Mints a token referring to `pointer`, valid until `revoke_handle`.

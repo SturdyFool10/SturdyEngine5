@@ -190,7 +190,7 @@ impl Bus {
 
 /// A playing sound. It keeps playing if dropped; call [`Audio::stop`] to end it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Voice(u64);
+pub struct Voice(pub(crate) u64);
 
 /// How a stream is played.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -789,6 +789,209 @@ impl Sound {
 /// A node of a [`Graph`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct NodeId(u32);
+
+// ---- voice markers, loops, events and engine-level mixing ----------------------------------------------------------------------------------
+
+/// A marker on a voice, by the id [`Audio::add_marker`] returned.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct MarkerId(u32);
+
+/// What playback does on reaching a marker.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum MarkerAction {
+    /// Just report it as a [`VoiceEventKind::MarkerHit`].
+    #[default]
+    Report,
+    /// Continue from `jump_seconds`.
+    Jump { jump_seconds: f64 },
+    /// End the voice here.
+    Stop,
+    /// Pause the voice here.
+    Pause,
+    /// Fade the voice out and end it.
+    FadeStop,
+}
+
+/// A named point in a voice's timeline.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Marker {
+    pub seconds: f64,
+    pub action: MarkerAction,
+    /// Make a jump sample-accurate.
+    pub seamless: bool,
+    /// How often it may fire; `None` for always.
+    pub max_triggers: Option<u32>,
+    /// Report each crossing as a [`VoiceEventKind::MarkerHit`].
+    pub fire_event: bool,
+}
+
+impl Marker {
+    /// A marker at `seconds` that only reports.
+    pub fn at(seconds: f64) -> Self {
+        Self { seconds, action: MarkerAction::Report, seamless: false, max_triggers: None, fire_event: true }
+    }
+}
+
+/// What happened to a voice.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VoiceEventKind {
+    /// A scheduled voice began sounding.
+    Started,
+    /// Playback crossed a marker.
+    MarkerHit,
+    /// A jump marker or a seek moved playback.
+    Jumped,
+    /// A loop region wrapped.
+    Looped,
+    /// A pause marker paused the voice.
+    Paused,
+    /// The voice ended (source exhausted, a stop marker, or stopped).
+    Finished,
+}
+
+/// One event from [`Audio::take_voice_events`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct VoiceEvent {
+    pub voice: Voice,
+    pub kind: VoiceEventKind,
+    /// For [`VoiceEventKind::MarkerHit`], the marker; `None` otherwise.
+    pub marker: Option<MarkerId>,
+    pub position_seconds: f64,
+}
+
+impl Audio {
+    /// Moves playback of a voice to `seconds`.
+    pub fn seek(&self, voice: Voice, seconds: f64) {
+        ffi::voice_seek(&self.0, voice.0, seconds);
+    }
+
+    /// Eases the voice's volume to `target` over `seconds`.
+    pub fn fade_volume(&self, voice: Voice, target: f32, seconds: f32) {
+        ffi::voice_fade_volume(&self.0, voice.0, target, seconds);
+    }
+
+    /// Eases the voice's pitch (a ratio, 1 is the source's own) to `target` over `seconds`.
+    pub fn fade_pitch(&self, voice: Voice, target: f32, seconds: f32) {
+        ffi::voice_fade_pitch(&self.0, voice.0, target, seconds);
+    }
+
+    /// Pitch as semitones from the source's own (12 is an octave up).
+    pub fn set_pitch_semitones(&self, voice: Voice, semitones: f32) {
+        if semitones.is_finite() {
+            ffi::voice_set_pitch(&self.0, voice.0, (semitones / 12.0).exp2());
+        }
+    }
+
+    /// Loops the region from `start_seconds` to `end_seconds`, `count` times (`None` for forever). False when the region is empty or not finite.
+    pub fn set_loop(&self, voice: Voice, start_seconds: f64, end_seconds: f64, count: Option<u32>) -> bool {
+        ffi::voice_set_loop(&self.0, voice.0, start_seconds, end_seconds, count.map_or(-1, |n| n.min(i32::MAX as u32) as i32))
+    }
+
+    pub fn clear_loop(&self, voice: Voice) {
+        ffi::voice_clear_loop(&self.0, voice.0);
+    }
+
+    /// Adds a marker to a voice. `None` when a time is negative or not finite.
+    pub fn add_marker(&self, voice: Voice, marker: &Marker) -> Option<MarkerId> {
+        let (action, jump_seconds) = match marker.action {
+            MarkerAction::Report => (0, 0.0),
+            MarkerAction::Jump { jump_seconds } => (1, jump_seconds),
+            MarkerAction::Stop => (2, 0.0),
+            MarkerAction::Pause => (3, 0.0),
+            MarkerAction::FadeStop => (4, 0.0),
+        };
+        let id = ffi::voice_add_marker(
+            &self.0,
+            voice.0,
+            &ffi::MarkerDesc {
+                seconds: marker.seconds,
+                action,
+                jump_seconds,
+                seamless: marker.seamless,
+                max_triggers: marker.max_triggers.map_or(-1, |n| n.min(i32::MAX as u32) as i32),
+                fire_event: marker.fire_event,
+            },
+        );
+        (id != 0).then_some(MarkerId(id))
+    }
+
+    pub fn remove_marker(&self, voice: Voice, marker: MarkerId) {
+        ffi::voice_remove_marker(&self.0, voice.0, marker.0);
+    }
+
+    pub fn clear_markers(&self, voice: Voice) {
+        ffi::voice_clear_markers(&self.0, voice.0);
+    }
+
+    /// Lets a marker that used up its triggers fire again, `triggers` more times (`None` for always).
+    pub fn reset_marker(&self, voice: Voice, marker: MarkerId, triggers: Option<u32>) {
+        ffi::voice_reset_marker(&self.0, voice.0, marker.0, triggers.map_or(-1, |n| n.min(i32::MAX as u32) as i32));
+    }
+
+    /// Sets one parameter of the `effect_index`-th effect put on a voice, by the parameter's position.
+    pub fn set_voice_effect_parameter(&self, voice: Voice, effect_index: u32, parameter: u32, value: f32) {
+        ffi::voice_set_effect_parameter(&self.0, voice.0, effect_index, parameter, value);
+    }
+
+    /// Starts or stops keeping voice events for [`take_voice_events`](Self::take_voice_events); off by default. Events are gathered by
+    /// [`update`](Self::update); at most 4096 wait, the oldest dropped first.
+    pub fn record_voice_events(&self, enabled: bool) {
+        ffi::record_voice_events(&self.0, enabled);
+    }
+
+    /// Up to `max_count` recorded voice events, oldest first.
+    pub fn take_voice_events(&self, max_count: usize) -> Vec<VoiceEvent> {
+        ffi::take_voice_events(&self.0, max_count)
+            .into_iter()
+            .map(|raw| VoiceEvent {
+                voice: Voice(raw.voice),
+                kind: match raw.kind {
+                    0 => VoiceEventKind::Started,
+                    1 => VoiceEventKind::MarkerHit,
+                    2 => VoiceEventKind::Jumped,
+                    3 => VoiceEventKind::Looped,
+                    4 => VoiceEventKind::Paused,
+                    _ => VoiceEventKind::Finished,
+                },
+                marker: (raw.kind == 1 && raw.marker_id != 0).then_some(MarkerId(raw.marker_id)),
+                position_seconds: raw.position_seconds,
+            })
+            .collect()
+    }
+
+    /// The master volume of an output. False for a missing output or a negative or non-finite volume.
+    pub fn set_output_volume(&self, output: u32, volume: f32) -> bool {
+        ffi::set_output_volume(&self.0, output, volume)
+    }
+
+    /// Lowers `target` by `reduction_db` (a positive number of decibels) while `trigger` is louder than `threshold_db`, easing in over `attack_seconds`
+    /// and out over `release_seconds`.
+    pub fn add_ducking(&self, target: Bus, trigger: Bus, reduction_db: f32, threshold_db: f32, attack_seconds: f32, release_seconds: f32) {
+        ffi::add_ducking(&self.0, target.0, trigger.0, reduction_db, threshold_db, attack_seconds, release_seconds);
+    }
+
+    /// A bus that is a reverb: `rt60` seconds to decay, `size` and `damping` (0 to 1) shaping the room. `None` when the numbers are not usable or there
+    /// are no buses left.
+    pub fn create_reverb_bus(&self, output: u32, name: &str, rt60: f32, size: f32, damping: f32, volume: f32) -> Option<Bus> {
+        let id = ffi::bus_create_reverb(&self.0, output, name, rt60, size, damping, volume);
+        (id != u32::MAX).then_some(Bus(id))
+    }
+
+    /// Sets one parameter of the `effect_index`-th effect on a bus, by the parameter's name.
+    pub fn set_bus_effect_parameter(&self, bus: Bus, effect_index: u32, parameter: &str, value: f32) {
+        ffi::bus_set_effect_parameter(&self.0, bus.0, effect_index, parameter, value);
+    }
+
+    /// The audio clock: seconds of audio mixed so far.
+    pub fn clock_seconds(&self) -> f64 {
+        ffi::clock_seconds(&self.0)
+    }
+
+    /// The most recent `count` (at most 8192) mono-mixed samples of an output, for an oscilloscope or a spectrum display.
+    pub fn output_tap(&self, output: u32, count: u32) -> Vec<f32> {
+        ffi::output_tap(&self.0, output, count)
+    }
+}
 
 impl Audio {
     /// Appends an effect to a bus; the engine owns it from here. `false` if the bus does not exist.

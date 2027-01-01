@@ -115,7 +115,7 @@ typedef uint8_t SturdyBool;
 /// changes when declarations are appended. Check it at load time with
 /// `sturdy_abi_version_major()` / `sturdy_abi_version_minor()` before calling anything else.
 #define STURDY_ABI_VERSION_MAJOR 0u
-#define STURDY_ABI_VERSION_MINOR 62u
+#define STURDY_ABI_VERSION_MINOR 66u
 
 // ---------------------------------------------------------------------------------------------
 // Results
@@ -15495,6 +15495,1048 @@ typedef struct SturdyReflectionFootprint {
 /// Measures `object` (which must point at an instance of `type`, see `sturdy_reflection_type_size`) by walking its reflected fields. A type
 /// registered through the builder has no native walker: it reports its size and `opaque_values` of 1.
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_reflection_footprint(SturdyReflectionId type, const void *object, SturdyReflectionFootprint *out_footprint);
+
+// ---------------------------------------------------------------------------------------------
+// Fonts and text in the 3D scene (appended in ABI 0.63)
+// ---------------------------------------------------------------------------------------------
+//
+// The font manager (`SFT::Text::FontManager`) is process-wide and needs no engine: configure it before the first text is drawn. Colour emoji come
+// from the bundled Noto Color Emoji unless `emoji_font_family` (or `sturdy_font_set_role_families("emoji", ...)`) names another, so they look the same on
+// every machine. Settings apply to fonts built afterwards; a UI font already registered keeps its stack until it is registered again.
+
+typedef enum SturdyCjkPolicy {
+    /// The bundled Maple CN first for a Simplified/unknown locale, the platform's regional font first for the others.
+    STURDY_CJK_POLICY_AUTO = 0,
+    /// Always the bundled font first: identical output on every machine.
+    STURDY_CJK_POLICY_PREFER_EMBEDDED = 1,
+    /// The platform's fonts first; the bundled one only when none is installed.
+    STURDY_CJK_POLICY_PREFER_SYSTEM = 2,
+} SturdyCjkPolicy;
+
+typedef enum SturdyEmojiPolicy {
+    /// The bundled Noto Color Emoji first; the platform's font is the fallback.
+    STURDY_EMOJI_POLICY_PREFER_EMBEDDED = 0,
+    /// The platform's emoji font first; the bundled one only when none is installed.
+    STURDY_EMOJI_POLICY_PREFER_SYSTEM = 1,
+} SturdyEmojiPolicy;
+
+typedef struct SturdyFontSettings {
+    /// Set by `sturdy_font_settings_init`; checked by every function taking the struct.
+    uint32_t struct_size;
+    /// Replaces the bundled Maple Mono as the `ui` role when that family is installed or registered. NULL or empty keeps Maple.
+    const char *default_ui_font_family;
+    /// The same for the `world` role. NULL or empty follows the UI font.
+    const char *default_world_font_family;
+    /// The colour emoji family to use instead of the bundled one. NULL or empty keeps the bundled Noto Color Emoji.
+    const char *emoji_font_family;
+    /// Scanned in addition to the system's and the application's own `Fonts` directories.
+    const char *const *extra_search_directories;
+    uint32_t extra_search_directory_count;
+    /// False limits the catalog to the bundled fonts, the application's `Fonts` directories and `extra_search_directories`.
+    SturdyBool use_system_fonts;
+    /// A `SturdyCjkPolicy`.
+    uint32_t cjk_policy;
+    /// A `SturdyEmojiPolicy`.
+    uint32_t emoji_policy;
+    /// The regional Han form to prefer: 0 Simplified, 1 Traditional, 2 Japanese, 3 Korean; -1 reads the user's locale.
+    int32_t cjk_variant;
+} SturdyFontSettings;
+
+/// A font the font manager should assemble: a role, preferred families, weight, slant, OpenType features and language.
+typedef struct SturdyFontRequest {
+    uint32_t struct_size;
+    /// `ui`, `world`, `system-ui`, `sans-serif`, `serif`, `monospace`, `emoji`, `symbols`, `math` or `cjk`. NULL is `ui`.
+    const char *role;
+    /// Tried before the role's own chain; generic names (`monospace`, `serif`) are accepted.
+    const char *const *families;
+    uint32_t family_count;
+    /// CSS weight; 0 is 400.
+    uint16_t weight;
+    SturdyBool italic;
+    /// OpenType features, comma separated (`liga, -calt, ss01, cv05=2`). NULL for none.
+    const char *features;
+    /// BCP 47 language (`ja`, `zh-Hant`); picks regional CJK fonts and `locl` forms. NULL for none.
+    const char *language;
+    /// Leave the colour emoji font / the coverage fallbacks out of the stack.
+    SturdyBool no_emoji;
+    SturdyBool no_fallbacks;
+    /// Emoji families tried, in order, before the manager's emoji font (this stack only).
+    const char *const *emoji_families;
+    uint32_t emoji_family_count;
+    /// Families attached as fallbacks, in order, before the ones the engine picks by coverage.
+    const char *const *fallback_families;
+    uint32_t fallback_family_count;
+} SturdyFontRequest;
+
+/// Fills `settings` with the defaults (system fonts on, `Auto` CJK, bundled emoji first).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_font_settings_init(SturdyFontSettings *settings);
+/// Replaces the font manager's settings.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_font_configure(const SturdyFontSettings *settings);
+/// Reads the current settings into `out_settings` (its strings are not returned; the three family fields are NULL). `out_settings->struct_size` must be set.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_font_settings(SturdyFontSettings *out_settings);
+/// Fills `request` with the defaults (`ui` role, weight 400).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_font_request_init(SturdyFontRequest *request);
+/// Overrides the families tried for a role ahead of its defaults, in order. `count` of 0 restores the defaults.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_font_set_role_families(const char *role, const char *const *families, uint32_t count);
+/// Overrides the families tried to cover a glyph group (`latin`, `han`, `thai`, `emoji`, ...).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_font_set_group_families(const char *group, const char *const *families, uint32_t count);
+/// Adds a font file, or every font in a directory, to the catalog. `out_added` (may be NULL) receives how many faces were added.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_font_register_path(const char *path, uint32_t *out_added);
+/// Adds a font held in memory. The bytes are copied and kept for the life of the process.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_font_register_bytes(const void *data, uint64_t size, uint32_t *out_added);
+/// Starts scanning the system's fonts on a background thread.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_font_prewarm(void);
+/// How many font families exist (bundled, registered and, unless disabled, the system's), sorted.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_font_family_count(uint32_t *out_count);
+/// The name of family `index` (string-output convention).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_font_family_name(uint32_t index, char *buffer, uint64_t capacity, uint64_t *out_length);
+/// The family a role resolves to for the given style (string-output convention); `out_found` is false when the role has no font here.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_font_resolve_role(const char *role, uint16_t weight, SturdyBool italic, SturdyBool *out_found, char *buffer,
+                                                                 uint64_t capacity, uint64_t *out_length);
+/// The Han form in effect: 0 Simplified, 1 Traditional, 2 Japanese, 3 Korean.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_font_cjk_variant(uint32_t *out_variant);
+
+/// A text in the 3D scene. 0 is invalid.
+typedef struct SturdyText3d {
+    uint32_t value;
+} SturdyText3d;
+
+typedef enum SturdyText3dAlignment {
+    STURDY_TEXT3D_ALIGN_START = 0,
+    STURDY_TEXT3D_ALIGN_CENTER = 1,
+    STURDY_TEXT3D_ALIGN_END = 2,
+} SturdyText3dAlignment;
+
+typedef enum SturdyText3dAnchor {
+    /// Left end of the first line's baseline (centred or right-aligned text is anchored at its centre or right end instead).
+    STURDY_TEXT3D_ANCHOR_BASELINE = 0,
+    STURDY_TEXT3D_ANCHOR_TOP = 1,
+    STURDY_TEXT3D_ANCHOR_MIDDLE = 2,
+    STURDY_TEXT3D_ANCHOR_BOTTOM = 3,
+} SturdyText3dAnchor;
+
+typedef enum SturdyText3dRaster {
+    /// Picked per glyph, per frame, from its on-screen size.
+    STURDY_TEXT3D_RASTER_AUTO = 0,
+    STURDY_TEXT3D_RASTER_SDF = 1,
+    STURDY_TEXT3D_RASTER_MSDF = 2,
+} SturdyText3dRaster;
+
+typedef struct SturdyText3dLayout {
+    /// Wrap lines at `max_width_em` ems when set.
+    SturdyBool has_max_width;
+    float max_width_em;
+    /// A `SturdyText3dAlignment`.
+    uint32_t alignment;
+    /// A `SturdyText3dAnchor`.
+    uint32_t anchor;
+    /// Extra space between lines as a multiple of the font's own line height (0 = the font's).
+    float line_spacing;
+} SturdyText3dLayout;
+
+typedef struct SturdyText3dDesc {
+    uint32_t struct_size;
+    /// UTF-8, null-terminated.
+    const char *text;
+    /// The font; NULL is the engine's UI font.
+    const SturdyFontRequest *font;
+    SturdyText3dLayout layout;
+    /// Text space to world (16 floats, column-major); the anchor point lands on its translation. Text lies in its local xy plane, x the reading direction.
+    SturdyMat4 transform;
+    /// World units per em.
+    float size;
+    SturdyVec4 color;
+    /// Turn to face the camera.
+    SturdyBool billboard;
+} SturdyText3dDesc;
+
+typedef struct SturdyText3dSettings {
+    uint32_t struct_size;
+    /// Hide the parts of the text behind scene geometry.
+    SturdyBool depth_test;
+    /// Glyph quads drawn per frame at most.
+    uint32_t max_glyphs;
+    /// A `SturdyText3dRaster`.
+    uint32_t raster;
+    /// Glyphs smaller than this on screen (em height in pixels) are not drawn.
+    float min_em_px;
+} SturdyText3dSettings;
+
+/// Fills `desc` with the defaults (empty text, UI font, identity transform, size 1, white).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_text3d_desc_init(SturdyText3dDesc *desc);
+/// Adds a text. Fails with `STURDY_ERROR_INVALID_ARGUMENT` (message in the last error) when its font or layout cannot be made.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_text3d_add(SturdyEngine engine, const SturdyText3dDesc *desc, SturdyText3d *out_text);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_text3d_remove(SturdyEngine engine, SturdyText3d text);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_text3d_clear(SturdyEngine engine);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_text3d_count(SturdyEngine engine, uint64_t *out_count);
+/// Cheap changes (no re-layout). Each fails with `STURDY_ERROR_INVALID_ARGUMENT` for a handle that does not exist or a non-finite value.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_text3d_set_transform(SturdyEngine engine, SturdyText3d text, SturdyMat4 transform);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_text3d_set_color(SturdyEngine engine, SturdyText3d text, SturdyVec4 color);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_text3d_set_size(SturdyEngine engine, SturdyText3d text, float size);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_text3d_set_billboard(SturdyEngine engine, SturdyText3d text, SturdyBool billboard);
+/// Changes that lay the text out again.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_text3d_set_text(SturdyEngine engine, SturdyText3d text, const char *utf8);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_text3d_set_font(SturdyEngine engine, SturdyText3d text, const SturdyFontRequest *font);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_text3d_set_layout(SturdyEngine engine, SturdyText3d text, const SturdyText3dLayout *layout);
+/// The size of the laid-out text block, in ems.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_text3d_block_size(SturdyEngine engine, SturdyText3d text, float *out_width_em, float *out_height_em);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_text3d_set_enabled(SturdyEngine engine, SturdyBool enabled);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_text3d_enabled(SturdyEngine engine, SturdyBool *out_enabled);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_text3d_settings_init(SturdyText3dSettings *settings);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_text3d_set_settings(SturdyEngine engine, const SturdyText3dSettings *settings);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_text3d_settings(SturdyEngine engine, SturdyText3dSettings *out_settings);
+
+// ---------------------------------------------------------------------------------------------
+// Engine control, VR settings and gaze optics (appended in ABI 0.64)
+// ---------------------------------------------------------------------------------------------
+
+/// Counts from one `sturdy_engine_propagate_transforms`.
+typedef struct SturdyPropagationStats {
+    uint32_t roots;
+    uint32_t children;
+    /// Children whose parent no longer exists; they now hang off the world.
+    uint32_t orphans;
+    /// Children that sat in a parent loop; they are placed relative to the world.
+    uint32_t cycles;
+} SturdyPropagationStats;
+
+/// Recomputes every `WorldTransform` driven by a `Transform` (parents first). `update` and render extraction already do this; call it after moving things
+/// outside a frame (editor tools, tests) to see the result immediately.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_engine_propagate_transforms(SturdyEngine engine, SturdyPropagationStats *out_stats);
+/// Forgets the temporal camera history kept for `surface` (for a camera cut or teleport). Only relevant to frames prepared with engine-managed camera history.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_render_reset_camera_history(SturdyEngine engine, SturdySurface surface);
+
+typedef enum SturdyVrState {
+    STURDY_VR_STATE_OFF = 0,
+    STURDY_VR_STATE_WAITING_FOR_RUNTIME = 1,
+    STURDY_VR_STATE_STARTING = 2,
+    STURDY_VR_STATE_RUNNING = 3,
+    STURDY_VR_STATE_REBUILDING = 4,
+} SturdyVrState;
+
+typedef enum SturdyVrFoveationMode {
+    STURDY_VR_FOVEATION_OFF = 0,
+    /// The engine shades the periphery coarsely itself.
+    STURDY_VR_FOVEATION_ENGINE = 1,
+    /// The OpenXR runtime does.
+    STURDY_VR_FOVEATION_RUNTIME = 2,
+} SturdyVrFoveationMode;
+
+typedef enum SturdyVrApplyMode {
+    STURDY_VR_APPLY_NO_CHANGE = 0,
+    STURDY_VR_APPLY_IN_PLACE = 1,
+    /// The session (or, for extension changes, the instance) was rebuilt between frames.
+    STURDY_VR_APPLY_REBUILT = 2,
+} SturdyVrApplyMode;
+
+/// VR as a live setting: none of it needs a restart. `cpu_level` / `gpu_level` are -1 for the runtime's default, else 0 power savings, 1 sustained low,
+/// 2 sustained high, 3 boost.
+typedef struct SturdyVrSettings {
+    /// Set by `sturdy_vr_settings_init`.
+    uint32_t struct_size;
+    /// Turns VR on or off; with a headset present the engine moves its graphics device to one the OpenXR runtime takes part in creating.
+    SturdyBool enabled;
+    /// NULL keeps "Sturdy application".
+    const char *application_name;
+    /// Extension policy: fixed by OpenXR per instance, so a change rebuilds the instance (automatically, between frames).
+    SturdyBool enable_default_extensions;
+    const char *const *disabled_extensions;
+    uint32_t disabled_extension_count;
+    const char *const *opt_in_extensions;
+    uint32_t opt_in_extension_count;
+    /// Everything below applies in place.
+    float render_scale;
+    SturdyBool submit_depth;
+    /// 0 view, 1 local, 2 stage, 3 local floor.
+    uint32_t reference_space;
+    /// `XrEnvironmentBlendMode`: 1 opaque, 2 additive, 3 alpha blend.
+    uint32_t blend_mode;
+    int32_t cpu_level;
+    int32_t gpu_level;
+    /// A `SturdyVrFoveationMode`.
+    uint32_t foveation;
+    /// 0 none, 1 low, 2 medium, 3 high.
+    uint32_t foveation_level;
+    SturdyBool foveation_dynamic;
+    SturdyBool foveation_eye_tracked;
+    SturdyBool eye_gaze;
+    SturdyBool track_left_hand;
+    SturdyBool track_right_hand;
+    /// 0 unobstructed, 1 conforming to the controller.
+    uint32_t hand_motion_range;
+} SturdyVrSettings;
+
+/// Fills `settings` with the defaults (VR off).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_settings_init(SturdyVrSettings *settings);
+/// Applies `settings` to the running engine, creating the VR runtime on first use. `out_mode` (may be NULL) says how it applied; `changes` receives the changed
+/// setting names, one per line (string-output convention, may be NULL).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_set_settings(SturdyEngine engine, const SturdyVrSettings *settings, SturdyVrApplyMode *out_mode, char *changes,
+                                                               uint64_t changes_capacity, uint64_t *out_changes_length);
+/// The current settings (the name and extension lists are not returned: those fields are NULL / 0).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_get_settings(SturdyEngine engine, SturdyVrSettings *out_settings);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_state(SturdyEngine engine, SturdyVrState *out_state);
+/// A human-readable line about what VR is doing ("waiting for an OpenXR runtime", ...), string-output convention.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_status(SturdyEngine engine, char *buffer, uint64_t capacity, uint64_t *out_length);
+/// The foveation in effect now (a `SturdyVrFoveationMode`), which may differ from the setting when the runtime lacks it.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_effective_foveation(SturdyEngine engine, uint32_t *out_mode);
+/// How many OpenXR sessions and instances were created so far (both count rebuilds).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_counts(SturdyEngine engine, uint32_t *out_sessions, uint32_t *out_instances);
+
+/// What one view sees: the tangents of its frustum edges and its size in pixels. The optics turn a pixel into a direction and back.
+typedef struct SturdyGazeViewOptics {
+    float tan_left;
+    float tan_right;
+    float tan_up;
+    float tan_down;
+    uint32_t width_px;
+    uint32_t height_px;
+} SturdyGazeViewOptics;
+
+/// A flat display the user looks at, for converting gaze to pixels.
+typedef struct SturdyGazeDisplayGeometry {
+    float width_mm;
+    float height_mm;
+    float viewing_distance_mm;
+    uint32_t width_px;
+    uint32_t height_px;
+} SturdyGazeDisplayGeometry;
+
+/// A window's rectangle on the display, in pixels.
+typedef struct SturdyGazeDisplayRect {
+    float x;
+    float y;
+    float width;
+    float height;
+} SturdyGazeDisplayRect;
+
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gaze_display_geometry_init(SturdyGazeDisplayGeometry *geometry);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gaze_optics_from_display(const SturdyGazeDisplayGeometry *display, SturdyGazeViewOptics *out_optics);
+/// The field of view as OpenXR's four signed angles in radians: `angle_left` and `angle_down` are negative, `angle_right` and `angle_up` positive.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gaze_optics_from_fov(float angle_left, float angle_right, float angle_up, float angle_down, uint32_t width_px,
+                                                                    uint32_t height_px, SturdyGazeViewOptics *out_optics);
+/// The unit view-space direction of `pixel` (x, y).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gaze_direction_from_pixel(const SturdyGazeViewOptics *optics, const float *pixel, float *out_direction);
+/// The pixel `direction` (x, y, z) lands on; `out_visible` false when it is behind the view.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gaze_pixel_from_direction(const SturdyGazeViewOptics *optics, const float *direction, float *out_pixel,
+                                                                         SturdyBool *out_visible);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gaze_angle_between_deg(const float *a, const float *b, float *out_degrees);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gaze_pixels_per_degree(const SturdyGazeViewOptics *optics, float *out_pixels_per_degree);
+/// A normalized screen point (0..1 over the display) as a pixel inside `window`.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gaze_window_pixel_from_screen_point(const float *screen_point, const SturdyGazeDisplayGeometry *display,
+                                                                                   const SturdyGazeDisplayRect *window, float *out_pixel);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gaze_pixel_in_window(const float *pixel, const SturdyGazeDisplayRect *window, SturdyBool *out_inside);
+
+// ---------------------------------------------------------------------------------------------
+// Gaze service management and rate-map helpers (appended in ABI 0.65)
+//
+// The providers behind the gaze service, its tuning, providers a host registers itself, and the last two foveation helpers (`merge_finest`, the relative shading
+// cost of a map). None of it needs an engine handle.
+// ---------------------------------------------------------------------------------------------
+
+/// Where a gaze provider stands.
+typedef enum SturdyGazeProviderStatus {
+    STURDY_GAZE_PROVIDER_STOPPED = 0,
+    STURDY_GAZE_PROVIDER_STARTING = 1,
+    STURDY_GAZE_PROVIDER_RUNNING = 2,
+    /// The device or extension is not here; will not recover without a change in setup.
+    STURDY_GAZE_PROVIDER_UNAVAILABLE = 3,
+    /// Was running and failed; the service may restart it.
+    STURDY_GAZE_PROVIDER_FAILED = 4,
+    STURDY_GAZE_PROVIDER_FORCE_U32 = 0x7fffffff
+} SturdyGazeProviderStatus;
+
+/// What a gaze source can report. Initialise with `struct_size` (or `sturdy_gaze_capabilities_init`).
+typedef struct SturdyGazeCapabilities {
+    /// Set to `sizeof(SturdyGazeCapabilities)`.
+    uint32_t struct_size;
+    /// Nominal sample rate in hertz; 0 when unknown.
+    float nominal_rate_hz;
+    SturdyBool per_eye;
+    SturdyBool eye_openness;
+    SturdyBool pupil_diameter;
+    /// Rays with a real origin rather than directions from the head's centre.
+    SturdyBool origin_3d;
+    SturdyBool screen_point;
+    SturdyBool convergence_distance;
+    SturdyBool user_presence;
+    uint8_t reserved;
+} SturdyGazeCapabilities;
+
+/// One registered provider and where it stands.
+typedef struct SturdyGazeProviderInfo {
+    /// Set to `sizeof(SturdyGazeProviderInfo)`.
+    uint32_t struct_size;
+    uint32_t id;
+    SturdyGazeSource kind;
+    SturdyGazeProviderStatus status;
+    int32_t priority;
+    /// Age of its newest sample at the last update, nanoseconds; negative when it never delivered.
+    int64_t age_ns;
+    SturdyGazeCapabilities capabilities;
+    /// It is the source the service is using now.
+    SturdyBool active;
+    uint8_t reserved[3];
+} SturdyGazeProviderInfo;
+
+/// The tuning of the process-wide gaze service.
+typedef struct SturdyGazeServiceConfig {
+    /// Set to `sizeof(SturdyGazeServiceConfig)`.
+    uint32_t struct_size;
+    /// A provider whose newest sample is older than this is passed over for a lower-priority one, nanoseconds.
+    int64_t stale_after_ns;
+    /// The One Euro filter on the direction and screen point.
+    float min_cutoff_hz;
+    float beta;
+    float derivative_cutoff_hz;
+    /// Velocity thresholds of the eye-state classifier, degrees per second.
+    float saccade_enter_dps;
+    float saccade_exit_dps;
+    float fixation_enter_dps;
+    float fixation_exit_dps;
+    /// Samples are filtered and classified; false passes them through untouched.
+    SturdyBool smooth;
+    uint8_t reserved[3];
+} SturdyGazeServiceConfig;
+
+/// Fills `capabilities` with `struct_size` and nothing supported.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gaze_capabilities_init(SturdyGazeCapabilities *capabilities);
+
+/// The engine clock in nanoseconds: what `SturdyGazeSample::timestamp_ns` and the service use.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gaze_now_ns(int64_t *out_ns);
+
+/// The number of providers registered with the service (the engine's own headset and display trackers, the shared external one, and any added here).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gaze_provider_count(uint32_t *out_count);
+
+/// One provider, by position (0 to count - 1). The name goes to `name_buffer` by the usual output-string convention (`name_capacity` bytes including the
+/// terminator, `*out_name_length` the bytes needed including it); both may be null to skip it. `out_info->struct_size` must be set.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gaze_provider_info(uint32_t index, SturdyGazeProviderInfo *out_info, char *name_buffer, uint64_t name_capacity,
+                                                                  uint64_t *out_name_length);
+
+/// The configuration the service was created with. `out_config->struct_size` must be set.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gaze_service_config(SturdyGazeServiceConfig *out_config);
+
+/// Registers a provider of the host's own, fed by `sturdy_gaze_provider_submit`: a second tracker, a network bridge. `priority` ranks it against the others (the engine
+/// uses 30 for a headset, 20 for a display tracker, 10 for `sturdy_gaze_submit`'s shared provider, 0 for a simulation; higher wins). `kind` is what its samples
+/// report as their source. `out_id` receives the id to submit to and to remove.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gaze_provider_add(const char *name, SturdyGazeSource kind, int32_t priority, const SturdyGazeCapabilities *capabilities,
+                                                                 uint32_t *out_id);
+
+/// Queues a sample on a provider made by `sturdy_gaze_provider_add`; `STURDY_ERROR_INVALID_HANDLE` for any other id.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gaze_provider_submit(uint32_t id, const SturdyGazeSample *sample);
+
+/// Stops and forgets a provider: one made by `sturdy_gaze_provider_add`, or one the engine registered itself. An unknown id is not an error.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_gaze_provider_remove(uint32_t id);
+
+/// The finest coverage of several rate maps of one size: each tile takes the rate of the map that wants it shaded most finely. The maps lie back to back in `texels`,
+/// `map_count` of them, each `tiles_x * tiles_y` bytes; the result (`tiles_x * tiles_y` bytes) goes to `out_texels`, which has `texel_capacity` bytes
+/// (`STURDY_ERROR_BUFFER_TOO_SMALL` if not).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_foveation_merge_finest(const uint8_t *texels, uint32_t map_count, uint32_t tiles_x, uint32_t tiles_y, uint8_t *out_texels,
+                                                                      uint64_t texel_capacity);
+
+/// The relative shading cost of one rate map (`tiles_x * tiles_y` bytes): the mean over tiles of 1 / fragment area, 1 being full rate everywhere.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_foveation_relative_cost(const uint8_t *texels, uint32_t tiles_x, uint32_t tiles_y, float *out_cost);
+
+// ---------------------------------------------------------------------------------------------
+// VR frame loop: eye views and tracked hands (appended in ABI 0.65)
+//
+// `Engine::vr()`'s frame loop as poses: where each eye is and what it sees, and the tracked hands. Positions are metres and orientations are quaternions (x, y, z, w) in
+// the reference space of `SturdyVrSettings::reference_space`, with OpenXR's axes (+X right, +Y up, -Z forward). The native swapchain images a frame carries are not exposed:
+// the engine's renderer does not draw into them yet (see plans/vr-support.md). Call `sturdy_vr_begin_frame` and `sturdy_vr_end_frame` from the thread that updates the
+// engine.
+// ---------------------------------------------------------------------------------------------
+
+/// The most views a headset reports (two for stereo, four for a quad-view headset).
+#define STURDY_VR_MAX_VIEWS 4u
+/// Joints in a tracked hand (`XR_EXT_hand_tracking`'s set, palm first, then the wrist and the thumb, index, middle, ring and little fingers).
+#define STURDY_VR_HAND_JOINTS 26u
+
+/// One eye: its pose and its field of view (OpenXR's signed angles in radians: `angle_left` and `angle_down` negative).
+typedef struct SturdyVrEyeView {
+    float position[3];
+    /// x, y, z, w.
+    float orientation[4];
+    float angle_left;
+    float angle_right;
+    float angle_up;
+    float angle_down;
+} SturdyVrEyeView;
+
+/// One joint of a tracked hand.
+typedef struct SturdyVrHandJoint {
+    float position[3];
+    /// x, y, z, w.
+    float orientation[4];
+    /// The joint's radius, metres.
+    float radius;
+    float linear_velocity[3];
+    float angular_velocity[3];
+    SturdyBool position_valid;
+    SturdyBool orientation_valid;
+    SturdyBool position_tracked;
+    SturdyBool orientation_tracked;
+    SturdyBool velocity_valid;
+    uint8_t reserved[3];
+} SturdyVrHandJoint;
+
+/// What provides a hand's joints.
+typedef enum SturdyVrHandSource {
+    STURDY_VR_HAND_SOURCE_UNKNOWN = 0,
+    /// The hand itself, seen by cameras.
+    STURDY_VR_HAND_SOURCE_UNOBSTRUCTED = 1,
+    /// The hand inferred from a held controller.
+    STURDY_VR_HAND_SOURCE_CONTROLLER = 2,
+    STURDY_VR_HAND_SOURCE_FORCE_U32 = 0x7fffffff
+} SturdyVrHandSource;
+
+/// One tracked hand.
+typedef struct SturdyVrHand {
+    SturdyVrHandJoint joints[STURDY_VR_HAND_JOINTS];
+    SturdyVrHandSource source;
+    /// False when the hand is untracked or hand tracking is off; the joints are then meaningless.
+    SturdyBool active;
+    uint8_t reserved[3];
+} SturdyVrHand;
+
+/// One VR frame as poses. Set `struct_size` before `sturdy_vr_begin_frame`.
+typedef struct SturdyVrFrame {
+    /// Set to `sizeof(SturdyVrFrame)`.
+    uint32_t struct_size;
+    /// When the frame will be shown, on the runtime's clock, nanoseconds.
+    int64_t display_time_ns;
+    /// False while the headset is not visible: skip drawing and still call `sturdy_vr_end_frame`.
+    SturdyBool should_render;
+    /// The eye poses are trustworthy; false when tracking was lost this frame.
+    SturdyBool views_usable;
+    uint32_t view_count;
+    /// The swapchain size per eye and the number of array layers (one per view).
+    uint32_t width;
+    uint32_t height;
+    uint32_t array_layers;
+    SturdyVrEyeView views[STURDY_VR_MAX_VIEWS];
+    /// Left, then right.
+    SturdyVrHand hands[2];
+} SturdyVrFrame;
+
+/// Starts a VR frame. `out_began` is false, with `STURDY_OK`, when VR is not running right now (off, waiting for a headset, rebuilding): there is nothing to end, so the loop
+/// just skips. `STURDY_ERROR_INVALID_ARGUMENT` for a frame already begun and not ended.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_begin_frame(SturdyEngine engine, SturdyVrFrame *out_frame, SturdyBool *out_began);
+
+// ---------------------------------------------------------------------------------------------
+// Audio voices: markers, loops, pitch, and engine-level mixing controls (appended in ABI 0.65)
+//
+// What `SoundHandle` and `AudioEngine` offer beyond the basics above. A marker is a named point in a voice's timeline that can just report, jump, stop or pause playback;
+// a loop repeats a region. Names are UTF-8 and unique per voice.
+// ---------------------------------------------------------------------------------------------
+
+/// What playback does on reaching a marker.
+typedef enum SturdyMarkerAction {
+    /// Just report it (`sturdy_voice_on_marker`).
+    STURDY_MARKER_ACTION_NONE = 0,
+    /// Continue from the marker's `jump_seconds`.
+    STURDY_MARKER_ACTION_JUMP = 1,
+    /// End the voice here.
+    STURDY_MARKER_ACTION_STOP = 2,
+    /// Pause the voice here.
+    STURDY_MARKER_ACTION_PAUSE = 3,
+    /// Fade the voice out and end it.
+    STURDY_MARKER_ACTION_FADE_STOP = 4,
+    STURDY_MARKER_ACTION_FORCE_U32 = 0x7fffffff
+} SturdyMarkerAction;
+
+/// A voice's state as of the last audio block. Set `struct_size` first.
+typedef struct SturdyVoiceInfo {
+    /// Set to `sizeof(SturdyVoiceInfo)`.
+    uint32_t struct_size;
+    float volume;
+    float pitch;
+    double position_seconds;
+    double duration_seconds;
+    /// The voice still exists in the engine (a finished voice's handle is inert, not invalid).
+    SturdyBool alive;
+    SturdyBool playing;
+    SturdyBool paused;
+    SturdyBool finished;
+} SturdyVoiceInfo;
+
+/// Called when playback crosses a marker, from the thread that calls `sturdy_audio_system_update` / the engine's update. `marker` is valid only during the call.
+typedef void (STURDY_ABI_CALL *SturdyVoiceMarkerCallback)(const char *marker, uint32_t marker_id, double seconds, void *user_data);
+
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_voice_get_info(SturdyVoice voice, SturdyVoiceInfo *out_info);
+/// Pitch as semitones from the source's own (12 is an octave up).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_voice_set_pitch_semitones(SturdyVoice voice, float semitones);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_voice_fade_pitch(SturdyVoice voice, float target, float seconds);
+/// Loops the region [`start_seconds`, `end_seconds`) `count` times (negative for forever).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_voice_set_loop(SturdyVoice voice, double start_seconds, double end_seconds, int32_t count);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_voice_clear_loop(SturdyVoice voice);
+/// Adds a marker. `jump_seconds` matters for `STURDY_MARKER_ACTION_JUMP`; `seamless` makes the jump sample-accurate; `max_triggers` is how often it may fire (negative
+/// for always). `out_id` (may be null) receives its id.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_voice_add_marker(SturdyVoice voice, const char *name, double seconds, SturdyMarkerAction action, double jump_seconds,
+                                                                SturdyBool seamless, int32_t max_triggers, uint32_t *out_id);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_voice_remove_marker(SturdyVoice voice, const char *name);
+/// Moves playback to a marker; `out_found` is false when there is no such marker.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_voice_seek_to_marker(SturdyVoice voice, const char *name, SturdyBool *out_found);
+/// Makes reaching `marker` jump to `target_seconds` (`max_triggers` times; negative for always); `out_found` is false when there is no such marker.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_voice_jump_at_marker(SturdyVoice voice, const char *marker, double target_seconds, int32_t max_triggers,
+                                                                    SturdyBool *out_found);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_voice_stop_at_marker(SturdyVoice voice, const char *marker);
+/// Whether the marker exists and where it is.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_voice_marker_info(SturdyVoice voice, const char *name, SturdyBool *out_found, double *out_seconds);
+/// Calls `callback` every time playback crosses the marker `name`. `user_data` must stay valid until the voice is released or finished.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_voice_on_marker(SturdyVoice voice, const char *name, SturdyVoiceMarkerCallback callback, void *user_data);
+/// Sets one parameter of the `effect_index`-th effect put on this voice (`sturdy_voice_add_effect`), by the effect's parameter position.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_voice_set_effect_parameter(SturdyEngine engine, SturdyVoice voice, uint32_t effect_index, uint32_t parameter, float value);
+
+/// What happened to a voice.
+typedef enum SturdyVoiceEventKind {
+    /// A scheduled voice began sounding.
+    STURDY_VOICE_EVENT_STARTED = 0,
+    /// Playback crossed a marker (`marker_id`).
+    STURDY_VOICE_EVENT_MARKER_HIT = 1,
+    /// A jump marker or a seek moved playback.
+    STURDY_VOICE_EVENT_JUMPED = 2,
+    /// A loop region wrapped.
+    STURDY_VOICE_EVENT_LOOPED = 3,
+    /// A pause marker paused the voice.
+    STURDY_VOICE_EVENT_PAUSED = 4,
+    /// The voice ended (source exhausted, a stop marker, or stopped).
+    STURDY_VOICE_EVENT_FINISHED = 5,
+    STURDY_VOICE_EVENT_FORCE_U32 = 0x7fffffff
+} SturdyVoiceEventKind;
+
+/// One voice event. `voice_id` is the engine's id for the voice (`sturdy_voice_engine_id`), not a handle.
+typedef struct SturdyVoiceEvent {
+    uint32_t voice_id;
+    SturdyVoiceEventKind kind;
+    /// For marker events, the id `sturdy_voice_add_marker` returned; otherwise 0.
+    uint32_t marker_id;
+    uint32_t reserved;
+    double position_seconds;
+} SturdyVoiceEvent;
+
+/// The engine's id for a voice (what `SturdyVoiceEvent::voice_id` carries).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_voice_engine_id(SturdyVoice voice, uint32_t *out_id);
+/// Starts or stops keeping voice events for `sturdy_audio_take_events`: a host that polls instead of using callbacks. Off by default; turning it off drops what was
+/// waiting. Events are collected when the audio system updates (`sturdy_audio_system_update`, or the engine's update), and 4096 are kept at most.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_record_events(SturdyEngine engine, SturdyBool enabled);
+/// Moves up to `capacity` recorded events, oldest first, into `out_events`; `out_count` receives how many, `out_remaining` (may be null) how many are still waiting.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_take_events(SturdyEngine engine, SturdyVoiceEvent *out_events, uint32_t capacity, uint32_t *out_count,
+                                                                 uint32_t *out_remaining);
+
+/// The master volume of an output (0 to 1 and beyond).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_set_output_volume(SturdyEngine engine, uint32_t output, float volume);
+/// Lowers `target_bus` by `reduction_db` while `trigger_bus` is louder than `threshold_db`, easing in over `attack_seconds` and out over `release_seconds`.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_add_ducking(SturdyEngine engine, SturdyAudioBus target_bus, SturdyAudioBus trigger_bus, float reduction_db,
+                                                                 float threshold_db, float attack_seconds, float release_seconds);
+/// A bus that is a reverb (`rt60` seconds to decay, `size` and `damping` 0 to 1 shaping the room); voices send to it with an aux send.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_bus_create_reverb(SturdyEngine engine, uint32_t output, const char *name, float rt60, float size, float damping,
+                                                                       float volume, SturdyAudioBus *out_bus);
+/// Sets one parameter of the `effect_index`-th effect on a bus, by the parameter's name.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_bus_set_effect_parameter(SturdyEngine engine, SturdyAudioBus bus, uint32_t effect_index, const char *parameter,
+                                                                              float value);
+/// The audio clock: seconds of audio mixed since the engine started.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_clock_seconds(SturdyEngine engine, double *out_seconds);
+/// Copies the most recent `sample_count` (at most 8192) mono-mixed samples of an output to `out_samples`, for an oscilloscope or a spectrum display.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_copy_output_tap(SturdyEngine engine, uint32_t output, float *out_samples, uint32_t sample_count);
+
+/// Ends the frame begun by `sturdy_vr_begin_frame`, submitting the projection layer. `near_z` and `far_z` are the depth planes the frame was drawn with; `reverse_z` says
+/// depth was drawn reverse-Z.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_end_frame(SturdyEngine engine, float near_z, float far_z, SturdyBool reverse_z);
+
+// ---------------------------------------------------------------------------------------------
+// Standalone animation library (appended in ABI 0.66)
+//
+// The animation package without an engine or an entity: skeletons, clips, poses, skinning, inverse kinematics, retargeting, morph targets and animation graphs, for tools,
+// servers, offline baking and custom renderers. (`sturdy_animation_*` above drives animation on entities.)
+//
+// A *pose* is `joint_count * 10` floats, one joint after another: translation x y z, rotation quaternion x y z w, scale x y z. Matrices are 16 floats, column-major.
+// Every handle lives until its `_release` call; a graph instance keeps what it needs alive by itself.
+// ---------------------------------------------------------------------------------------------
+
+/// Floats per joint in a pose.
+#define STURDY_ANIM_POSE_STRIDE 10u
+
+typedef struct SturdyAnimSkeleton { uint64_t token; } SturdyAnimSkeleton;
+typedef struct SturdyAnimClip { uint64_t token; } SturdyAnimClip;
+typedef struct SturdyAnimMorphSet { uint64_t token; } SturdyAnimMorphSet;
+typedef struct SturdyAnimGraph { uint64_t token; } SturdyAnimGraph;
+typedef struct SturdyAnimGraphInstance { uint64_t token; } SturdyAnimGraphInstance;
+
+/// Which property of a joint a track animates.
+typedef enum SturdyAnimProperty {
+    /// Three floats per key.
+    STURDY_ANIM_PROPERTY_TRANSLATION = 0,
+    /// Four floats per key (x y z w).
+    STURDY_ANIM_PROPERTY_ROTATION = 1,
+    /// Three floats per key.
+    STURDY_ANIM_PROPERTY_SCALE = 2,
+    STURDY_ANIM_PROPERTY_FORCE_U32 = 0x7fffffff
+} SturdyAnimProperty;
+
+typedef enum SturdyAnimInterpolation {
+    STURDY_ANIM_INTERPOLATION_STEP = 0,
+    STURDY_ANIM_INTERPOLATION_LINEAR = 1,
+    /// glTF layout: per key, an in-tangent, the value and an out-tangent (three times the components).
+    STURDY_ANIM_INTERPOLATION_CUBIC_SPLINE = 2,
+    STURDY_ANIM_INTERPOLATION_FORCE_U32 = 0x7fffffff
+} SturdyAnimInterpolation;
+
+/// A skeleton of `joint_count` joints, parents first (`parents[i] < i`, or `0xFFFFFFFF` for a root). `names` are UTF-8. `rest_pose` is a pose; `inverse_bind` is
+/// `joint_count` matrices, or null for identity.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_skeleton_create(uint32_t joint_count, const char *const *names, const uint32_t *parents, const float *rest_pose,
+                                                                    const float *inverse_bind, SturdyAnimSkeleton *out_skeleton);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_skeleton_release(SturdyAnimSkeleton skeleton);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_skeleton_joint_count(SturdyAnimSkeleton skeleton, uint32_t *out_count);
+/// The joint called `name`; `out_index` is `0xFFFFFFFF` when there is none.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_skeleton_find_joint(SturdyAnimSkeleton skeleton, const char *name, uint32_t *out_index);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_skeleton_joint_name(SturdyAnimSkeleton skeleton, uint32_t index, char *buffer, uint64_t capacity,
+                                                                        uint64_t *out_length);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_skeleton_joint_parent(SturdyAnimSkeleton skeleton, uint32_t index, uint32_t *out_parent);
+/// The rest pose, `joint_count * STURDY_ANIM_POSE_STRIDE` floats.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_skeleton_rest_pose(SturdyAnimSkeleton skeleton, float *out_pose, uint64_t float_capacity);
+/// Each joint's model-space matrix for a local pose (`joint_count` matrices).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_local_to_model(SturdyAnimSkeleton skeleton, const float *pose, float *out_matrices, uint64_t float_capacity);
+/// Each joint's skinning matrix (model matrix times inverse bind) for a local pose.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_skin_matrices(SturdyAnimSkeleton skeleton, const float *pose, float *out_matrices, uint64_t float_capacity);
+/// `out = lerp(a, b, weight)` joint by joint (rotations slerp).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_blend_poses(uint32_t joint_count, const float *a, const float *b, float weight, float *out);
+/// `out = base` plus the difference of `additive` from `reference`, by `weight`.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_apply_additive(uint32_t joint_count, const float *base, const float *additive, const float *reference, float weight,
+                                                                   float *out);
+
+/// An empty clip for a skeleton of `joint_count` joints.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_clip_create(const char *name, uint32_t joint_count, SturdyAnimClip *out_clip);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_clip_release(SturdyAnimClip clip);
+/// Sets one joint's track for one property: `key_count` times (strictly increasing, seconds) and `value_count` floats (components per key, times three for cubic spline).
+/// `joint_name` (may be null) lets the clip be rebound to another skeleton by name.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_clip_set_track(SturdyAnimClip clip, uint32_t joint_index, const char *joint_name, SturdyAnimProperty property,
+                                                                   SturdyAnimInterpolation interpolation, uint32_t key_count, const float *times, const float *values,
+                                                                   uint64_t value_count);
+/// Adds a named event at `time` seconds.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_clip_add_event(SturdyAnimClip clip, float time, const char *name);
+/// Adds a morph-weight track for the mesh node `target`: `weight_count` floats per key.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_clip_add_morph_track(SturdyAnimClip clip, const char *target, uint32_t weight_count,
+                                                                         SturdyAnimInterpolation interpolation, uint32_t key_count, const float *times, const float *values,
+                                                                         uint64_t value_count);
+/// Sets the duration to the last key of any track.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_clip_recompute_duration(SturdyAnimClip clip);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_clip_info(SturdyAnimClip clip, float *out_duration, uint32_t *out_joint_count, uint32_t *out_event_count);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_clip_name(SturdyAnimClip clip, char *buffer, uint64_t capacity, uint64_t *out_length);
+/// Wraps (`loop`) or clamps a time into the clip.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_clip_wrap_time(SturdyAnimClip clip, float time, SturdyBool loop, float *out_time);
+/// Samples every joint at `time` into `out_pose`; joints without tracks take the skeleton's rest value.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_clip_sample(SturdyAnimSkeleton skeleton, SturdyAnimClip clip, float time, SturdyBool loop, float *out_pose,
+                                                                uint64_t float_capacity);
+/// Samples morph weights of the track for `target` (empty: the first track); `out_count` gets the number of weights, and `out_weights` may be null to only ask.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_clip_sample_morph(SturdyAnimClip clip, const char *target, float time, float *out_weights, uint32_t capacity,
+                                                                      uint32_t *out_count);
+
+/// Parses a BioVision Hierarchy motion-capture file. `scale` 0 picks the unit from the skeleton's height; `z_up` converts a Z-up file. `out_frame_time` (may be null)
+/// receives the seconds per frame.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_load_bvh(const char *text, float scale, SturdyBool z_up, SturdyAnimSkeleton *out_skeleton, SturdyAnimClip *out_clip,
+                                                             float *out_frame_time);
+
+/// Bends a two-joint limb (leg, arm) so its tip reaches `target` (model space). `pole` (three floats, may be null) is the direction the middle joint bends toward.
+/// Edits `pose` in place; `out_reached` (may be null) tells whether the target was within reach.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_solve_two_bone(SturdyAnimSkeleton skeleton, float *pose, uint32_t root, uint32_t mid, uint32_t tip, const float *target,
+                                                                   const float *pole, float weight, SturdyBool *out_reached);
+/// Turns a joint so its local `forward_axis` (three floats, null for +Z) faces `target`, by at most `max_angle_degrees` from the animated direction.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_solve_look_at(SturdyAnimSkeleton skeleton, float *pose, uint32_t joint, const float *forward_axis, const float *target,
+                                                                  float weight, float max_angle_degrees);
+/// FABRIK for a chain of `joint_count` joints, each the child of the one before; the first stays put.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_solve_chain(SturdyAnimSkeleton skeleton, float *pose, const uint32_t *joints, uint32_t joint_count, const float *target,
+                                                                float weight, uint32_t iterations, float tolerance, SturdyBool *out_reached);
+
+/// Number of humanoid slots (hips, spine, chest, upper chest, neck, head, shoulders, arms, hands, legs, feet, toes: left before right).
+#define STURDY_ANIM_HUMANOID_BONES 22u
+/// Guesses which joint plays each humanoid slot from bone names and hierarchy (Mixamo, Unreal, Biped, VRM, Rigify and plain conventions). `out_joints` is
+/// `STURDY_ANIM_HUMANOID_BONES` indices, `0xFFFFFFFF` for a missing slot; `out_usable` says the rig has a hips, both legs and both arms.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_guess_humanoid_map(SturdyAnimSkeleton skeleton, uint32_t *out_joints, SturdyBool *out_usable);
+/// The lower-case, prefix-stripped form of a bone name ("mixamorig:LeftArm" becomes "leftarm").
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_normalize_joint_name(const char *name, char *buffer, uint64_t capacity, uint64_t *out_length);
+/// Rebinds `clip` to `target` by joint name. The result is a new clip.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_remap_clip_by_name(SturdyAnimClip clip, SturdyAnimSkeleton target, SturdyAnimClip *out_clip);
+/// Retargets `clip` (authored for `source`) onto `target` through humanoid maps (`STURDY_ANIM_HUMANOID_BONES` indices each). `sample_rate` is the baked rate (0 for 30);
+/// `hips_translation_scale` is negative to derive it from the rigs. A new clip results.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_retarget_clip(SturdyAnimClip clip, SturdyAnimSkeleton source, const uint32_t *source_map, SturdyAnimSkeleton target,
+                                                                  const uint32_t *target_map, float sample_rate, float hips_translation_scale, SturdyBool copy_matching_bones,
+                                                                  SturdyAnimClip *out_clip);
+/// Picks the right strategy (name remap for shared layouts, humanoid retarget for recognizable humanoids, else a best-effort remap).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_adapt_clip(SturdyAnimClip clip, SturdyAnimSkeleton source, SturdyAnimSkeleton target, float sample_rate,
+                                                               SturdyAnimClip *out_clip);
+
+/// Linear-blend skins `count` vertices. `joints` is four joint indices per vertex, `weights` four weights; positions, normals and tangents are three floats each
+/// (normals and tangents may be null). Outputs have the same shape as the inputs they come from.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_skin_vertices(const float *skin_matrices, uint32_t matrix_count, uint32_t count, const uint32_t *joints, const float *weights,
+                                                                  const float *positions, const float *normals, const float *tangents, float *out_positions,
+                                                                  float *out_normals, float *out_tangents);
+
+/// Builds sparse morph targets from dense per-target deltas: `target_count` targets, each `vertex_count` position deltas (three floats) and, if `normal_deltas` is not
+/// null, as many normal deltas. `names` are UTF-8.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_morph_create(uint32_t vertex_count, uint32_t target_count, const char *const *names, const float *position_deltas,
+                                                                 const float *normal_deltas, const float *default_weights, SturdyAnimMorphSet *out_set);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_morph_release(SturdyAnimMorphSet set);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_morph_info(SturdyAnimMorphSet set, uint32_t *out_vertex_count, uint32_t *out_target_count, uint64_t *out_entry_count);
+/// One vertex after applying `weights` (`target_count` of them): position and normal in, position and normal out (three floats each).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_morph_apply(SturdyAnimMorphSet set, uint32_t vertex, const float *weights, float *position, float *normal);
+
+/// Loads an animation graph from its JSON document (nodes, state machines, layers, masks and root motion; see `Animation/GraphJson.hpp`). `clips` are looked up by
+/// name from the graph's clip nodes; layer masks need `skeleton`. On failure the reason is the last error.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_graph_load_json(const char *json, const SturdyAnimClip *clips, uint32_t clip_count, SturdyAnimSkeleton skeleton,
+                                                                    SturdyAnimGraph *out_graph);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_graph_release(SturdyAnimGraph graph);
+/// A character's running copy of a graph: its own parameters and playback state.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_graph_instance_create(SturdyAnimGraph graph, SturdyAnimSkeleton skeleton, SturdyAnimGraphInstance *out_instance);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_graph_instance_release(SturdyAnimGraphInstance instance);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_graph_instance_set_float(SturdyAnimGraphInstance instance, const char *name, float value);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_graph_instance_set_bool(SturdyAnimGraphInstance instance, const char *name, SturdyBool value);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_graph_instance_set_int(SturdyAnimGraphInstance instance, const char *name, int32_t value);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_graph_instance_trigger(SturdyAnimGraphInstance instance, const char *name);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_graph_instance_get_param(SturdyAnimGraphInstance instance, const char *name, float *out_value);
+/// Advances by `delta_seconds` and writes the pose (`joint_count` of the skeleton the instance was made with).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_graph_instance_update(SturdyAnimGraphInstance instance, float delta_seconds, float *out_pose, uint64_t float_capacity);
+/// Events the last update fired: `out_count` of them; event `index`'s name and clip time.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_graph_instance_event_count(SturdyAnimGraphInstance instance, uint32_t *out_count);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_graph_instance_event(SturdyAnimGraphInstance instance, uint32_t index, char *name_buffer, uint64_t name_capacity,
+                                                                         uint64_t *out_name_length, float *out_clip_time);
+/// Root motion the last update extracted: translation (three floats) and rotation (x y z w), in the root joint's parent space.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_graph_instance_root_motion(SturdyAnimGraphInstance instance, float *out_translation, float *out_rotation);
+/// The state the first state machine is in (or fading toward), and whether it is cross-fading.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_graph_instance_state(SturdyAnimGraphInstance instance, char *buffer, uint64_t capacity, uint64_t *out_length,
+                                                                         SturdyBool *out_in_transition);
+/// Restarts every node at its entry state; parameters are kept.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_anim_graph_instance_reset(SturdyAnimGraphInstance instance);
+
+// ---------------------------------------------------------------------------------------------
+// Audio tools: signal analysis, tempo maps, music, cues and waveform images (appended in ABI 0.66)
+//
+// Lists are copied out by the usual convention: `out_count` receives how many there are, and at most `capacity` are written (`STURDY_ERROR_BUFFER_TOO_SMALL` when the
+// list did not fit; pass a null output to only learn the size). Analysis works on mono float samples; mix or pick a channel first.
+// ---------------------------------------------------------------------------------------------
+
+/// Mel-scale power spectrogram of mono samples: `frames * bands` floats, frame-major. `low_hz` / `high_hz` of 0 mean 0 Hz / Nyquist. `decibels` converts the power to
+/// decibels (floor -120).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_mel_spectrogram(const float *samples, uint64_t count, uint32_t sample_rate, const SturdyAudioStftOptions *options,
+                                                                     uint32_t bands, float low_hz, float high_hz, SturdyBool decibels, float *out, uint64_t capacity,
+                                                                     uint32_t *out_frames, uint32_t *out_bands);
+/// Mel-frequency cepstral coefficients per frame (`frames * coefficients` floats): the DCT-II of the log mel spectrogram in decibels.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_mfcc(const float *samples, uint64_t count, uint32_t sample_rate, const SturdyAudioStftOptions *options, uint32_t bands,
+                                                          uint32_t coefficients, float *out, uint64_t capacity, uint32_t *out_frames, uint32_t *out_coefficients);
+/// Energy per pitch class (C, C#, ... B) per frame, each frame scaled to a peak of 1: `frames * 12` floats. `low_hz` / `high_hz` of 0 mean 55 / 5000 Hz.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_chromagram(const float *samples, uint64_t count, uint32_t sample_rate, const SturdyAudioStftOptions *options, float low_hz,
+                                                                float high_hz, float *out, uint64_t capacity, uint32_t *out_frames);
+
+/// One band of an octave-band analysis.
+typedef struct SturdyAudioBandLevel {
+    float center_hz;
+    float low_hz;
+    float high_hz;
+    float level_db;
+} SturdyAudioBandLevel;
+/// Level per 1/`bands_per_octave`-octave band of one magnitude spectrum (`fft_size / 2 + 1` bins).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_octave_bands(const float *magnitudes, uint32_t bins, uint32_t fft_size, uint32_t sample_rate, uint32_t bands_per_octave,
+                                                                  float low_hz, float high_hz, SturdyAudioBandLevel *out, uint64_t capacity, uint64_t *out_count);
+
+/// A peak of a magnitude spectrum, its frequency interpolated between bins.
+typedef struct SturdyAudioSpectralPeak {
+    float frequency_hz;
+    float magnitude;
+} SturdyAudioSpectralPeak;
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_find_spectral_peaks(const float *magnitudes, uint32_t bins, uint32_t fft_size, uint32_t sample_rate, uint32_t max_peaks,
+                                                                         float min_magnitude, SturdyAudioSpectralPeak *out, uint64_t capacity, uint64_t *out_count);
+/// Welch power spectral density: `out_frequencies` and `out_density` each get `out_count` floats (`segment / 2 + 1`). `window_type` is the `sturdy_audio_window` kind.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_welch_psd(const float *samples, uint64_t count, uint32_t sample_rate, uint32_t segment, float overlap,
+                                                               uint32_t window_type, float *out_frequencies, float *out_density, uint64_t capacity, uint64_t *out_count);
+/// Autocorrelation up to `max_lag` (0: all lags), optionally normalised so lag 0 is 1.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_autocorrelation(const float *samples, uint64_t count, uint64_t max_lag, SturdyBool normalize, float *out,
+                                                                     uint64_t capacity, uint64_t *out_count);
+/// Full cross-correlation of `a` and `b` (`a_count + b_count - 1` values).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_cross_correlation(const float *a, uint64_t a_count, const float *b, uint64_t b_count, float *out, uint64_t capacity,
+                                                                       uint64_t *out_count);
+/// Convolution by FFT (`a_count + b_count - 1` values): reverbs, filters, impulse responses.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_fast_convolve(const float *a, uint64_t a_count, const float *b, uint64_t b_count, float *out, uint64_t capacity,
+                                                                   uint64_t *out_count);
+/// The amplitude envelope (magnitude of the analytic signal) of mono samples: `count` floats.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_analytic_envelope(const float *samples, uint64_t count, float *out, uint64_t capacity);
+/// The real cepstrum: `count` floats.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_real_cepstrum(const float *samples, uint64_t count, float *out, uint64_t capacity);
+/// Orthonormal DCT-II and its inverse: `count` floats each.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_dct2(const float *samples, uint64_t count, float *out, uint64_t capacity);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_idct2(const float *coefficients, uint64_t count, float *out, uint64_t capacity);
+
+/// One frame of a pitch track.
+typedef struct SturdyAudioPitchFrame {
+    double seconds;
+    float frequency_hz;
+    float confidence;
+} SturdyAudioPitchFrame;
+/// YIN pitch over a whole signal, one result per hop (frequency 0: no clear pitch).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_track_pitch(const float *samples, uint64_t count, uint32_t sample_rate, uint32_t window, uint32_t hop, float min_hz,
+                                                                 float max_hz, float threshold, SturdyAudioPitchFrame *out, uint64_t capacity, uint64_t *out_count);
+/// Hertz to a (fractional) MIDI note number and back (A4 = 440 Hz = note 69).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_frequency_to_midi(float hz, float *out_note);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_midi_to_frequency(float note, float *out_hz);
+/// The numbers that describe a window: the amplitude a windowed sine reads at its bin, the mean of the squares, and the equivalent noise bandwidth in bins.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_window_properties(uint32_t window_type, uint32_t size, float parameter, float *out_coherent_gain, float *out_power_gain,
+                                                                       float *out_noise_bandwidth_bins);
+
+/// Beats and bars over time, with tempo and time-signature changes.
+typedef struct SturdyAudioTempoMap { uint64_t token; } SturdyAudioTempoMap;
+/// A tempo (and time signature) from `beat` on.
+typedef struct SturdyAudioTempoChange {
+    double beat;
+    double bpm;
+    uint32_t beats_per_bar;
+    uint32_t reserved;
+} SturdyAudioTempoChange;
+/// One steady tempo; beat 0 falls `first_beat_seconds` into the audio.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_tempo_map_create_constant(double bpm, uint32_t beats_per_bar, double first_beat_seconds, SturdyAudioTempoMap *out_map);
+/// A map of `count` changes (ascending beats, the first at beat 0).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_tempo_map_create(const SturdyAudioTempoChange *changes, uint32_t count, double first_beat_seconds,
+                                                                      SturdyAudioTempoMap *out_map);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_tempo_map_release(SturdyAudioTempoMap map);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_tempo_map_add(SturdyAudioTempoMap map, const SturdyAudioTempoChange *change);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_tempo_map_set_first_beat(SturdyAudioTempoMap map, double first_beat_seconds);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_tempo_map_seconds_at_beat(SturdyAudioTempoMap map, double beat, double *out_seconds);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_tempo_map_beat_at_seconds(SturdyAudioTempoMap map, double seconds, double *out_beat);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_tempo_map_bpm_at_beat(SturdyAudioTempoMap map, double beat, double *out_bpm);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_tempo_map_beats_per_bar_at(SturdyAudioTempoMap map, double beat, uint32_t *out_beats_per_bar);
+/// The next beat or bar line after `beat`, and the first at or after it.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_tempo_map_next_beat(SturdyAudioTempoMap map, double beat, double *out_beat);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_tempo_map_next_bar(SturdyAudioTempoMap map, double beat, double *out_beat);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_tempo_map_beat_at_or_after(SturdyAudioTempoMap map, double beat, double *out_beat);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_tempo_map_bar_at_or_after(SturdyAudioTempoMap map, double beat, double *out_beat);
+/// The position of `beat` within its bar (0 on the downbeat), and the bar number (from 0) it falls in.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_tempo_map_beat_in_bar(SturdyAudioTempoMap map, double beat, double *out_beat_in_bar);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_tempo_map_bar_at(SturdyAudioTempoMap map, double beat, uint32_t *out_bar);
+/// Puts a marker on `voice` at every `every_n`-th beat from `first_beat` to `last_beat`, named `prefix` followed by the beat number.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_voice_add_beat_markers(SturdyVoice voice, SturdyAudioTempoMap map, double first_beat, double last_beat, uint32_t every_n,
+                                                                      const char *prefix);
+
+/// When a transition or a stinger waits for the music's grid.
+typedef enum SturdyMusicQuantize {
+    STURDY_MUSIC_QUANTIZE_IMMEDIATE = 0,
+    STURDY_MUSIC_QUANTIZE_NEXT_BEAT = 1,
+    STURDY_MUSIC_QUANTIZE_NEXT_BAR = 2,
+    STURDY_MUSIC_QUANTIZE_FORCE_U32 = 0x7fffffff
+} SturdyMusicQuantize;
+
+/// A piece of music: streamed from `path`, or a loaded `sound` (when `path` is null). Initialise with `sturdy_music_track_init`.
+typedef struct SturdyMusicTrack {
+    /// Set to `sizeof(SturdyMusicTrack)`.
+    uint32_t struct_size;
+    const char *name;
+    const char *path;
+    SturdySound sound;
+    /// Tempo, for quantised transitions; 0 for none. `tempo_map` (if its token is non-zero) overrides `bpm`, `beats_per_bar` and `first_beat_seconds`.
+    double bpm;
+    uint32_t beats_per_bar;
+    double first_beat_seconds;
+    SturdyAudioTempoMap tempo_map;
+    SturdyBool loop;
+    float volume;
+} SturdyMusicTrack;
+typedef struct SturdyAudioMusicPlayer { uint64_t token; } SturdyAudioMusicPlayer;
+
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_music_track_init(SturdyMusicTrack *track);
+/// A music player on `bus` (null: the primary master), crossfading and quantising between tracks.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_music_player_create(SturdyEngine engine, const SturdyAudioBus *bus, SturdyAudioMusicPlayer *out_player);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_music_player_release(SturdyAudioMusicPlayer player);
+/// Starts `track`, crossfading from the current one over `crossfade_seconds`, at the time `quantize` says. `out_started` is false when the track could not be opened.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_music_player_play(SturdyAudioMusicPlayer player, const SturdyMusicTrack *track, float crossfade_seconds,
+                                                                 SturdyMusicQuantize quantize, SturdyBool *out_started);
+/// Plays `track` when the current one ends.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_music_player_queue(SturdyAudioMusicPlayer player, const SturdyMusicTrack *track, float crossfade_seconds);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_music_player_stop(SturdyAudioMusicPlayer player, float fade_seconds);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_music_player_pause(SturdyAudioMusicPlayer player);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_music_player_resume(SturdyAudioMusicPlayer player);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_music_player_set_volume(SturdyAudioMusicPlayer player, float volume, float fade_seconds);
+/// A one-shot laid over the music on the grid. `out_voice` (may be null) receives its voice.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_music_player_play_stinger(SturdyAudioMusicPlayer player, SturdySound stinger, SturdyMusicQuantize quantize, float volume,
+                                                                         SturdyVoice *out_voice);
+/// Drives crossfades, queued tracks and scheduled starts; call once per frame.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_music_player_update(SturdyAudioMusicPlayer player);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_music_player_playing(SturdyAudioMusicPlayer player, SturdyBool *out_playing);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_music_player_current_name(SturdyAudioMusicPlayer player, char *buffer, uint64_t capacity, uint64_t *out_length);
+/// The voice of the current track (release it when done); `STURDY_ERROR_NOT_AVAILABLE` when nothing plays.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_music_player_current_voice(SturdyAudioMusicPlayer player, SturdyVoice *out_voice);
+/// The current track's position in beats, and the seconds until the grid point `quantize` names.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_music_player_beat_position(SturdyAudioMusicPlayer player, double *out_beat);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_music_player_seconds_to_next(SturdyAudioMusicPlayer player, SturdyMusicQuantize quantize, double *out_seconds);
+
+/// How a cue picks which of its variations to play.
+typedef enum SturdyCueSelection {
+    STURDY_CUE_RANDOM = 0,
+    /// Weighted random, never the same twice in a row.
+    STURDY_CUE_RANDOM_NO_REPEAT = 1,
+    STURDY_CUE_ROUND_ROBIN = 2,
+    /// All of them at once (a gunshot: crack, body and tail).
+    STURDY_CUE_LAYERED = 3,
+    STURDY_CUE_SELECTION_FORCE_U32 = 0x7fffffff
+} SturdyCueSelection;
+/// What happens to a request beyond `max_instances`.
+typedef enum SturdyCueLimit {
+    STURDY_CUE_LIMIT_REJECT_NEW = 0,
+    STURDY_CUE_LIMIT_STOP_OLDEST = 1,
+    STURDY_CUE_LIMIT_FORCE_U32 = 0x7fffffff
+} SturdyCueLimit;
+/// A sound effect with variations: which sounds, how they are chosen and varied, and how many may play at once. Initialise with `sturdy_audio_cue_options_init`.
+typedef struct SturdyAudioCueOptions {
+    /// Set to `sizeof(SturdyAudioCueOptions)`.
+    uint32_t struct_size;
+    SturdyCueSelection selection;
+    float volume;
+    /// A random +-fraction of volume per play.
+    float volume_variation;
+    float pitch;
+    /// A random +-semitones per play.
+    float pitch_variation_semitones;
+    /// 0 for no limit.
+    uint32_t max_instances;
+    SturdyCueLimit limit;
+    /// Requests closer together than this are ignored.
+    float cooldown_seconds;
+    /// Placed in the world (true) or heard as recorded (false).
+    SturdyBool spatial;
+} SturdyAudioCueOptions;
+typedef struct SturdyAudioCue { uint64_t token; } SturdyAudioCue;
+typedef struct SturdyAudioCuePlayer { uint64_t token; } SturdyAudioCuePlayer;
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_cue_options_init(SturdyAudioCueOptions *options);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_cue_create(const char *name, const SturdyAudioCueOptions *options, SturdyAudioCue *out_cue);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_cue_release(SturdyAudioCue cue);
+/// Adds a variation: `weight` for random choice, `volume` a gain of its own. The cue keeps the sound alive.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_cue_add_variation(SturdyAudioCue cue, SturdySound sound, float weight, float volume);
+/// A player that plays cues on one audio world. `seed` 0 is 1.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_cue_player_create(SturdyEngine engine, uint64_t seed, SturdyAudioCuePlayer *out_player);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_cue_player_release(SturdyAudioCuePlayer player);
+/// Plays the cue. `options` (may be null) gives the position, volume and pitch scaling and delay of this play, and `bus` (may be null) where it is routed. `now_seconds`
+/// is any steady clock (`sturdy_audio_clock_seconds` will do), for the cooldown. `out_voice` (may be null) receives the first voice started; `out_played` is false when the
+/// cue refused (empty, cooling down or at its limit).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_cue_play(SturdyAudioCuePlayer player, SturdyAudioCue cue, double now_seconds, const SturdyPlayOptions *options,
+                                                              const SturdyAudioBus *bus, SturdyBool *out_played, SturdyVoice *out_voice);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_cue_active_instances(SturdyAudioCuePlayer player, SturdyAudioCue cue, uint32_t *out_count);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_cue_stop_all(SturdyAudioCuePlayer player, SturdyAudioCue cue, float fade_seconds);
+
+/// An RGBA image, `width * height * 4` bytes, top row first.
+/// Waveform of a sound's frames [start_frame, end_frame) (0, 0: all), drawn into `out_rgba` (`capacity` bytes; `STURDY_ERROR_BUFFER_TOO_SMALL` when short). Colours are
+/// 0xRRGGBBAA; 0 keeps the default of that colour. `stacked` gives each channel its own lane, otherwise they fold into one.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_render_waveform(SturdySound sound, uint64_t start_frame, uint64_t end_frame, uint32_t width, uint32_t height,
+                                                                     uint32_t background, uint32_t wave, SturdyBool stacked, uint8_t *out_rgba, uint64_t capacity);
+/// A spectrogram of the same kind of range as an image, coloured by `color_map` (0 grey, 1 viridis, 2 magma, 3 inferno, 4 heat, 5 ice); `scale` 0 linear, 1 log, 2 mel.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_render_spectrogram(SturdySound sound, uint64_t start_frame, uint64_t end_frame, uint32_t width, uint32_t height,
+                                                                        uint32_t scale, uint32_t color_map, float db_floor, float db_ceiling, uint8_t *out_rgba,
+                                                                        uint64_t capacity);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_render_oscilloscope(const float *samples, uint64_t count, uint32_t width, uint32_t height, uint32_t trace,
+                                                                         uint32_t background, SturdyBool trigger, uint8_t *out_rgba, uint64_t capacity);
+/// A goniometer (stereo phase scope), `size` pixels square, from matching left and right samples.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_render_goniometer(const float *left, const float *right, uint64_t count, uint32_t size, uint32_t trace,
+                                                                       uint32_t background, uint8_t *out_rgba, uint64_t capacity);
+/// Vertical bars for `count` values in 0..1 (a spectrum display).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_render_bars(const float *values, uint32_t count, uint32_t width, uint32_t height, uint32_t bar, uint32_t background,
+                                                                 uint32_t gap, uint8_t *out_rgba, uint64_t capacity);
+/// Correlation of two channels: 1 for identical, 0 for unrelated, -1 for inverted (mono-compatibility).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_stereo_correlation(const float *left, const float *right, uint64_t count, float *out_correlation);
+/// Writes an RGBA image (as `sturdy_audio_render_*` makes) to a PNG file.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_write_png(const char *path, const uint8_t *rgba, uint32_t width, uint32_t height);
 
 #ifdef __cplusplus
 } // extern "C"

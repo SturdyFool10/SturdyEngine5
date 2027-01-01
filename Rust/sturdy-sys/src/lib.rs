@@ -10,14 +10,19 @@
 //! `ecs::ffi`, for why the override matters).
 
 pub mod acoustics;
+pub mod animation;
 pub mod app;
 pub mod assets;
 pub mod audio;
+pub mod audio_tools;
 pub mod camera;
 pub mod color;
 pub mod compute;
 pub mod device;
+pub mod debug_draw;
 pub mod diagnostics;
+pub mod engine_control;
+pub mod gaze;
 pub mod input_events;
 pub mod media;
 pub mod ecs;
@@ -32,6 +37,7 @@ pub mod rhi_util;
 pub mod schedule;
 pub mod shader_compiler;
 pub mod text;
+pub mod text3d;
 pub mod text_render;
 pub mod version;
 pub mod ui;

@@ -522,6 +522,10 @@ namespace sturdy_rs::ui {
 
     } // namespace
 
+    std::optional<SFT::Text::StackRequest> ui_stack_request(const FontSpecDesc &spec, std::string &error) {
+        return make_stack_request(spec, error);
+    }
+
     void ui_set_draw_hook(rust::Box<UiDrawHandle> hook) {
         g_draw_hook.emplace(std::move(hook));
     }

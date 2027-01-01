@@ -530,6 +530,263 @@ SturdyResult STURDY_ABI_CALL sturdy_voice_state(SturdyVoice voice, SturdyBool *o
     });
 }
 
+SturdyResult STURDY_ABI_CALL sturdy_voice_get_info(SturdyVoice voice, SturdyVoiceInfo *out_info) {
+    if (out_info == nullptr) {
+        return set_error(STURDY_ERROR_INVALID_ARGUMENT, "out_info must not be null");
+    }
+    if (out_info->struct_size < sizeof(SturdyVoiceInfo)) {
+        return set_error(STURDY_ERROR_UNSUPPORTED_STRUCT_SIZE, "out_info->struct_size is too small");
+    }
+    return with_voice(voice, [&](const SFT::Audio::SoundHandle &h) {
+        SturdyVoiceInfo info{};
+        info.struct_size = static_cast<uint32_t>(sizeof(SturdyVoiceInfo));
+        info.volume = h.volume();
+        info.pitch = h.pitch();
+        info.position_seconds = h.position_seconds();
+        info.duration_seconds = h.duration_seconds();
+        info.alive = h.alive() ? STURDY_TRUE : STURDY_FALSE;
+        info.playing = h.playing() ? STURDY_TRUE : STURDY_FALSE;
+        info.paused = h.paused() ? STURDY_TRUE : STURDY_FALSE;
+        info.finished = h.finished() ? STURDY_TRUE : STURDY_FALSE;
+        *out_info = info;
+    });
+}
+SturdyResult STURDY_ABI_CALL sturdy_voice_set_pitch_semitones(SturdyVoice voice, float semitones) {
+    if (!std::isfinite(semitones)) {
+        return set_error(STURDY_ERROR_INVALID_ARGUMENT, "semitones must be finite");
+    }
+    return with_voice(voice, [&](const SFT::Audio::SoundHandle &h) { h.set_pitch_semitones(semitones); });
+}
+SturdyResult STURDY_ABI_CALL sturdy_voice_fade_pitch(SturdyVoice voice, float target, float seconds) {
+    return with_voice(voice, [&](const SFT::Audio::SoundHandle &h) { h.fade_pitch(target, seconds); });
+}
+SturdyResult STURDY_ABI_CALL sturdy_voice_set_loop(SturdyVoice voice, double start_seconds, double end_seconds, int32_t count) {
+    if (!std::isfinite(start_seconds) || !std::isfinite(end_seconds) || start_seconds < 0.0 || end_seconds <= start_seconds) {
+        return set_error(STURDY_ERROR_INVALID_ARGUMENT, "the loop needs finite times with 0 <= start_seconds < end_seconds");
+    }
+    return with_voice(voice, [&](const SFT::Audio::SoundHandle &h) { h.set_loop(start_seconds, end_seconds, count); });
+}
+SturdyResult STURDY_ABI_CALL sturdy_voice_clear_loop(SturdyVoice voice) {
+    return with_voice(voice, [&](const SFT::Audio::SoundHandle &h) { h.clear_loop(); });
+}
+SturdyResult STURDY_ABI_CALL sturdy_voice_add_marker(SturdyVoice voice, const char *name, double seconds, SturdyMarkerAction action, double jump_seconds,
+                                                     SturdyBool seamless, int32_t max_triggers, uint32_t *out_id) {
+    if (name == nullptr || *name == '\0') {
+        return set_error(STURDY_ERROR_INVALID_ARGUMENT, "name must be a non-empty string");
+    }
+    if (!std::isfinite(seconds) || !std::isfinite(jump_seconds) || seconds < 0.0 || jump_seconds < 0.0) {
+        return set_error(STURDY_ERROR_INVALID_ARGUMENT, "marker times must be finite and not negative");
+    }
+    if (static_cast<uint32_t>(action) > static_cast<uint32_t>(STURDY_MARKER_ACTION_FADE_STOP)) {
+        return set_error(STURDY_ERROR_INVALID_ARGUMENT, "unknown marker action");
+    }
+    return with_voice(voice, [&](const SFT::Audio::SoundHandle &h) {
+        const uint32_t id = h.add_marker(SFT::UString::from_c_str(name), seconds, static_cast<SFT::Audio::MarkerAction>(action), jump_seconds, seamless != 0, max_triggers);
+        if (out_id != nullptr) *out_id = id;
+    });
+}
+SturdyResult STURDY_ABI_CALL sturdy_voice_remove_marker(SturdyVoice voice, const char *name) {
+    if (name == nullptr) {
+        return set_error(STURDY_ERROR_INVALID_ARGUMENT, "name must not be null");
+    }
+    return with_voice(voice, [&](const SFT::Audio::SoundHandle &h) { h.remove_marker(SFT::ustr{name}); });
+}
+SturdyResult STURDY_ABI_CALL sturdy_voice_seek_to_marker(SturdyVoice voice, const char *name, SturdyBool *out_found) {
+    if (name == nullptr) {
+        return set_error(STURDY_ERROR_INVALID_ARGUMENT, "name must not be null");
+    }
+    return with_voice(voice, [&](const SFT::Audio::SoundHandle &h) {
+        const bool found = h.seek_to_marker(SFT::ustr{name});
+        if (out_found != nullptr) *out_found = found ? STURDY_TRUE : STURDY_FALSE;
+    });
+}
+SturdyResult STURDY_ABI_CALL sturdy_voice_jump_at_marker(SturdyVoice voice, const char *marker, double target_seconds, int32_t max_triggers, SturdyBool *out_found) {
+    if (marker == nullptr || !std::isfinite(target_seconds) || target_seconds < 0.0) {
+        return set_error(STURDY_ERROR_INVALID_ARGUMENT, "marker must not be null and target_seconds must be finite and not negative");
+    }
+    return with_voice(voice, [&](const SFT::Audio::SoundHandle &h) {
+        const bool found = h.jump_at_marker(SFT::ustr{marker}, target_seconds, max_triggers);
+        if (out_found != nullptr) *out_found = found ? STURDY_TRUE : STURDY_FALSE;
+    });
+}
+SturdyResult STURDY_ABI_CALL sturdy_voice_stop_at_marker(SturdyVoice voice, const char *marker) {
+    if (marker == nullptr) {
+        return set_error(STURDY_ERROR_INVALID_ARGUMENT, "marker must not be null");
+    }
+    return with_voice(voice, [&](const SFT::Audio::SoundHandle &h) { h.stop_at_marker(SFT::ustr{marker}); });
+}
+SturdyResult STURDY_ABI_CALL sturdy_voice_marker_info(SturdyVoice voice, const char *name, SturdyBool *out_found, double *out_seconds) {
+    if (name == nullptr) {
+        return set_error(STURDY_ERROR_INVALID_ARGUMENT, "name must not be null");
+    }
+    return with_voice(voice, [&](const SFT::Audio::SoundHandle &h) {
+        const bool found = h.has_marker(SFT::ustr{name});
+        if (out_found != nullptr) *out_found = found ? STURDY_TRUE : STURDY_FALSE;
+        if (out_seconds != nullptr) *out_seconds = found ? h.marker_seconds(SFT::ustr{name}) : 0.0;
+    });
+}
+SturdyResult STURDY_ABI_CALL sturdy_voice_on_marker(SturdyVoice voice, const char *name, SturdyVoiceMarkerCallback callback, void *user_data) {
+    if (name == nullptr || callback == nullptr) {
+        return set_error(STURDY_ERROR_INVALID_ARGUMENT, "name and callback must not be null");
+    }
+    return with_voice(voice, [&](const SFT::Audio::SoundHandle &h) {
+        h.on_marker(SFT::UString::from_c_str(name), [callback, user_data](const SFT::Audio::MarkerHit &hit) {
+            const std::string marker = hit.name.cpp_string();
+            callback(marker.c_str(), hit.id, hit.seconds, user_data);
+        });
+    });
+}
+SturdyResult STURDY_ABI_CALL sturdy_voice_set_effect_parameter(SturdyEngine engine, SturdyVoice voice, uint32_t effect_index, uint32_t parameter, float value) {
+    return guarded([&]() -> SturdyResult {
+        SFT::Engine::AudioWorld *audio = nullptr;
+        if (const SturdyResult result = resolve_audio(engine, &audio); result != STURDY_OK) {
+            return result;
+        }
+        VoiceBox *box = nullptr;
+        if (const SturdyResult result = g_voices.get(voice.token, &box); result != STURDY_OK) {
+            return result;
+        }
+        audio->engine()->set_voice_effect_parameter(box->handle.voice(), effect_index, parameter, value);
+        return STURDY_OK;
+    });
+}
+SturdyResult STURDY_ABI_CALL sturdy_voice_engine_id(SturdyVoice voice, uint32_t *out_id) {
+    if (out_id == nullptr) {
+        return set_error(STURDY_ERROR_INVALID_ARGUMENT, "out_id must not be null");
+    }
+    return with_voice(voice, [&](const SFT::Audio::SoundHandle &h) { *out_id = h.voice(); });
+}
+SturdyResult STURDY_ABI_CALL sturdy_audio_record_events(SturdyEngine engine, SturdyBool enabled) {
+    return guarded([&]() -> SturdyResult {
+        SFT::Engine::AudioWorld *audio = nullptr;
+        if (const SturdyResult result = resolve_audio(engine, &audio); result != STURDY_OK) {
+            return result;
+        }
+        audio->sounds()->record_events(enabled != STURDY_FALSE);
+        return STURDY_OK;
+    });
+}
+SturdyResult STURDY_ABI_CALL sturdy_audio_take_events(SturdyEngine engine, SturdyVoiceEvent *out_events, uint32_t capacity, uint32_t *out_count, uint32_t *out_remaining) {
+    return guarded([&]() -> SturdyResult {
+        if (out_count == nullptr || (out_events == nullptr && capacity != 0)) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "out_count must not be null, and out_events not when capacity is not zero");
+        }
+        SFT::Engine::AudioWorld *audio = nullptr;
+        if (const SturdyResult result = resolve_audio(engine, &audio); result != STURDY_OK) {
+            return result;
+        }
+        std::vector<SFT::Audio::VoiceEvent> events;
+        audio->sounds()->take_events(events, capacity);
+        for (std::size_t i = 0; i < events.size(); ++i) {
+            out_events[i] = SturdyVoiceEvent{events[i].voice, static_cast<SturdyVoiceEventKind>(events[i].kind), events[i].marker_id, 0, events[i].position_seconds};
+        }
+        *out_count = static_cast<uint32_t>(events.size());
+        if (out_remaining != nullptr) *out_remaining = static_cast<uint32_t>(audio->sounds()->recorded_event_count());
+        return STURDY_OK;
+    });
+}
+SturdyResult STURDY_ABI_CALL sturdy_audio_set_output_volume(SturdyEngine engine, uint32_t output, float volume) {
+    return guarded([&]() -> SturdyResult {
+        SFT::Engine::AudioWorld *audio = nullptr;
+        if (const SturdyResult result = resolve_audio(engine, &audio); result != STURDY_OK) {
+            return result;
+        }
+        if (output >= audio->engine()->output_count()) {
+            return set_error(STURDY_ERROR_OUT_OF_RANGE, "no such audio output");
+        }
+        if (!std::isfinite(volume) || volume < 0.0f) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "volume must be finite and not negative");
+        }
+        audio->engine()->set_output_volume(output, volume);
+        return STURDY_OK;
+    });
+}
+SturdyResult STURDY_ABI_CALL sturdy_audio_add_ducking(SturdyEngine engine, SturdyAudioBus target_bus, SturdyAudioBus trigger_bus, float reduction_db, float threshold_db,
+                                                      float attack_seconds, float release_seconds) {
+    return guarded([&]() -> SturdyResult {
+        SFT::Engine::AudioWorld *audio = nullptr;
+        if (const SturdyResult result = resolve_audio(engine, &audio); result != STURDY_OK) {
+            return result;
+        }
+        if (!std::isfinite(reduction_db) || !std::isfinite(threshold_db) || !std::isfinite(attack_seconds) || !std::isfinite(release_seconds) || attack_seconds < 0.0f ||
+            release_seconds < 0.0f) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "the ducking numbers must be finite and the times not negative");
+        }
+        audio->engine()->add_ducking(target_bus.id, trigger_bus.id, reduction_db, threshold_db, attack_seconds, release_seconds);
+        return STURDY_OK;
+    });
+}
+SturdyResult STURDY_ABI_CALL sturdy_audio_bus_create_reverb(SturdyEngine engine, uint32_t output, const char *name, float rt60, float size, float damping, float volume,
+                                                            SturdyAudioBus *out_bus) {
+    return guarded([&]() -> SturdyResult {
+        if (out_bus == nullptr) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "out_bus must not be null");
+        }
+        if (!std::isfinite(rt60) || !std::isfinite(size) || !std::isfinite(damping) || !std::isfinite(volume) || !(rt60 > 0.0f)) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "the reverb numbers must be finite and rt60 positive");
+        }
+        SFT::Engine::AudioWorld *audio = nullptr;
+        if (const SturdyResult result = resolve_audio(engine, &audio); result != STURDY_OK) {
+            return result;
+        }
+        if (output >= audio->engine()->output_count()) {
+            return set_error(STURDY_ERROR_OUT_OF_RANGE, "no such audio output");
+        }
+        const SFT::Audio::BusId id =
+            audio->engine()->add_reverb_bus(output, SFT::UString::from_c_str(name != nullptr ? name : "reverb"), rt60, size, damping, volume);
+        if (id == SFT::Audio::no_bus) {
+            return set_error(STURDY_ERROR_OUT_OF_RANGE, "the reverb bus could not be created (too many buses)");
+        }
+        out_bus->id = id;
+        return STURDY_OK;
+    });
+}
+SturdyResult STURDY_ABI_CALL sturdy_audio_bus_set_effect_parameter(SturdyEngine engine, SturdyAudioBus bus, uint32_t effect_index, const char *parameter, float value) {
+    return guarded([&]() -> SturdyResult {
+        if (parameter == nullptr || !std::isfinite(value)) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "parameter must not be null and value must be finite");
+        }
+        SFT::Engine::AudioWorld *audio = nullptr;
+        if (const SturdyResult result = resolve_audio(engine, &audio); result != STURDY_OK) {
+            return result;
+        }
+        audio->engine()->set_effect_parameter(bus.id, effect_index, SFT::ustr{parameter}, value);
+        return STURDY_OK;
+    });
+}
+SturdyResult STURDY_ABI_CALL sturdy_audio_clock_seconds(SturdyEngine engine, double *out_seconds) {
+    return guarded([&]() -> SturdyResult {
+        if (out_seconds == nullptr) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "out_seconds must not be null");
+        }
+        SFT::Engine::AudioWorld *audio = nullptr;
+        if (const SturdyResult result = resolve_audio(engine, &audio); result != STURDY_OK) {
+            return result;
+        }
+        *out_seconds = audio->engine()->clock_seconds();
+        return STURDY_OK;
+    });
+}
+SturdyResult STURDY_ABI_CALL sturdy_audio_copy_output_tap(SturdyEngine engine, uint32_t output, float *out_samples, uint32_t sample_count) {
+    return guarded([&]() -> SturdyResult {
+        if (out_samples == nullptr && sample_count != 0) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "out_samples must not be null");
+        }
+        if (sample_count > 8192) {
+            return set_error(STURDY_ERROR_OUT_OF_RANGE, "the tap holds at most 8192 samples");
+        }
+        SFT::Engine::AudioWorld *audio = nullptr;
+        if (const SturdyResult result = resolve_audio(engine, &audio); result != STURDY_OK) {
+            return result;
+        }
+        if (output >= audio->engine()->output_count()) {
+            return set_error(STURDY_ERROR_OUT_OF_RANGE, "no such audio output");
+        }
+        audio->engine()->copy_output_tap(output, out_samples, sample_count);
+        return STURDY_OK;
+    });
+}
+
 SturdyResult STURDY_ABI_CALL sturdy_audio_source_attach(SturdyEngine engine, SturdyEntity entity, SturdySound sound, SturdyAudioAttachment attachment,
                                                         const float offset[3], const SturdyPlayOptions *options) {
     return guarded([&]() -> SturdyResult {
@@ -2726,6 +2983,17 @@ namespace SFT::Ffi::audio_internal {
 
     SturdyAudioStream new_stream(std::shared_ptr<SFT::Audio::LiveSource> source) {
         return SturdyAudioStream{g_streams.add(std::make_unique<StreamBox>(StreamBox{std::move(source)}))};
+    }
+
+    SturdyVoice new_voice(SFT::Audio::SoundHandle handle) {
+        return SturdyVoice{g_voices.add(std::make_unique<VoiceBox>(VoiceBox{std::move(handle)}))};
+    }
+
+    SturdyResult voice(SturdyVoice handle, SFT::Audio::SoundHandle *out) noexcept {
+        VoiceBox *box = nullptr;
+        if (const SturdyResult result = g_voices.get(handle.token, &box); result != STURDY_OK) return result;
+        *out = box->handle;
+        return STURDY_OK;
     }
 
     SturdyResult capture(SturdyAudioCapture handle, SFT::Audio::CaptureDevice **out) noexcept {

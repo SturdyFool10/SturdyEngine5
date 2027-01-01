@@ -13,7 +13,7 @@ import glob
 import os
 import sys
 
-ABI_VERSION = (0, 62)
+ABI_VERSION = (0, 66)
 """The ABI version this binding was generated from; `load()` refuses a library that cannot satisfy it."""
 
 
@@ -71,6 +71,17 @@ class SturdyAmbientOcclusionQuality(enum.IntEnum):
     STURDY_AMBIENT_OCCLUSION_QUALITY_MEDIUM = 1
     STURDY_AMBIENT_OCCLUSION_QUALITY_HIGH = 2
     STURDY_AMBIENT_OCCLUSION_QUALITY_ULTRA = 3
+
+class SturdyAnimInterpolation(enum.IntEnum):
+    STURDY_ANIM_INTERPOLATION_STEP = 0
+    STURDY_ANIM_INTERPOLATION_LINEAR = 1
+    STURDY_ANIM_INTERPOLATION_CUBIC_SPLINE = 2
+
+class SturdyAnimProperty(enum.IntEnum):
+    """Which property of a joint a track animates."""
+    STURDY_ANIM_PROPERTY_TRANSLATION = 0
+    STURDY_ANIM_PROPERTY_ROTATION = 1
+    STURDY_ANIM_PROPERTY_SCALE = 2
 
 class SturdyAsyncFeature(enum.IntEnum):
     """Optional parts of the build / machine, as a bit set from `sturdy_async_features`."""
@@ -254,6 +265,11 @@ class SturdyCharClass(enum.IntEnum):
     STURDY_CHAR_CLASS_WORD = 1
     STURDY_CHAR_CLASS_PUNCTUATION = 2
 
+class SturdyCjkPolicy(enum.IntEnum):
+    STURDY_CJK_POLICY_AUTO = 0
+    STURDY_CJK_POLICY_PREFER_EMBEDDED = 1
+    STURDY_CJK_POLICY_PREFER_SYSTEM = 2
+
 class SturdyColorSpace(enum.IntEnum):
     """Swapchain color space, including real display HDR transfer functions. Matches `RHI::ColorSpace`. `STURDY_COLOR_SPACE_DOLBY_VISION` is declared for completeness but not implemented by either backend yet; requesting it will not succeed."""
     STURDY_COLOR_SPACE_SRGB_NONLINEAR = 0
@@ -310,6 +326,18 @@ class SturdyCpuCoreType(enum.IntEnum):
     STURDY_CPU_CORE_UNKNOWN = 0
     STURDY_CPU_CORE_EFFICIENCY = 1
     STURDY_CPU_CORE_PERFORMANCE = 2
+
+class SturdyCueLimit(enum.IntEnum):
+    """What happens to a request beyond `max_instances`."""
+    STURDY_CUE_LIMIT_REJECT_NEW = 0
+    STURDY_CUE_LIMIT_STOP_OLDEST = 1
+
+class SturdyCueSelection(enum.IntEnum):
+    """How a cue picks which of its variations to play."""
+    STURDY_CUE_RANDOM = 0
+    STURDY_CUE_RANDOM_NO_REPEAT = 1
+    STURDY_CUE_ROUND_ROBIN = 2
+    STURDY_CUE_LAYERED = 3
 
 class SturdyCullMode(enum.IntEnum):
     STURDY_CULL_MODE_NONE = 0
@@ -394,6 +422,10 @@ class SturdyEditKind(enum.IntEnum):
     STURDY_EDIT_STANDALONE = 0
     STURDY_EDIT_TYPING = 1
     STURDY_EDIT_DELETION = 2
+
+class SturdyEmojiPolicy(enum.IntEnum):
+    STURDY_EMOJI_POLICY_PREFER_EMBEDDED = 0
+    STURDY_EMOJI_POLICY_PREFER_SYSTEM = 1
 
 class SturdyEyeState(enum.IntEnum):
     """What the eyes are doing."""
@@ -652,6 +684,14 @@ class SturdyGamepadTriggerOutcome(enum.IntEnum):
 class SturdyGamepadTriggerSide(enum.IntEnum):
     STURDY_GAMEPAD_TRIGGER_LEFT = 0
     STURDY_GAMEPAD_TRIGGER_RIGHT = 1
+
+class SturdyGazeProviderStatus(enum.IntEnum):
+    """Where a gaze provider stands."""
+    STURDY_GAZE_PROVIDER_STOPPED = 0
+    STURDY_GAZE_PROVIDER_STARTING = 1
+    STURDY_GAZE_PROVIDER_RUNNING = 2
+    STURDY_GAZE_PROVIDER_UNAVAILABLE = 3
+    STURDY_GAZE_PROVIDER_FAILED = 4
 
 class SturdyGazeSource(enum.IntEnum):
     """What produced a gaze sample."""
@@ -1023,6 +1063,14 @@ class SturdyMacMaterial(enum.IntEnum):
     STURDY_MAC_MATERIAL_UNDER_WINDOW_BACKGROUND = 12
     STURDY_MAC_MATERIAL_UNDER_PAGE_BACKGROUND = 13
 
+class SturdyMarkerAction(enum.IntEnum):
+    """What playback does on reaching a marker."""
+    STURDY_MARKER_ACTION_NONE = 0
+    STURDY_MARKER_ACTION_JUMP = 1
+    STURDY_MARKER_ACTION_STOP = 2
+    STURDY_MARKER_ACTION_PAUSE = 3
+    STURDY_MARKER_ACTION_FADE_STOP = 4
+
 class SturdyMemoryLocation(enum.IntEnum):
     """Where a buffer's backing memory lives."""
     STURDY_MEMORY_LOCATION_DEVICE_LOCAL = 0
@@ -1052,6 +1100,12 @@ class SturdyMouseOrigin(enum.IntEnum):
     STURDY_MOUSE_ORIGIN_HARDWARE = 0
     STURDY_MOUSE_ORIGIN_TOUCH = 1
     STURDY_MOUSE_ORIGIN_PEN = 2
+
+class SturdyMusicQuantize(enum.IntEnum):
+    """When a transition or a stinger waits for the music's grid."""
+    STURDY_MUSIC_QUANTIZE_IMMEDIATE = 0
+    STURDY_MUSIC_QUANTIZE_NEXT_BEAT = 1
+    STURDY_MUSIC_QUANTIZE_NEXT_BAR = 2
 
 class SturdyNavDirection(enum.IntEnum):
     STURDY_NAV_UP = 0
@@ -1478,6 +1532,22 @@ class SturdyTaskbarProgress(enum.IntEnum):
     STURDY_TASKBAR_PROGRESS_PAUSED = 3
     STURDY_TASKBAR_PROGRESS_ERROR = 4
 
+class SturdyText3dAlignment(enum.IntEnum):
+    STURDY_TEXT3D_ALIGN_START = 0
+    STURDY_TEXT3D_ALIGN_CENTER = 1
+    STURDY_TEXT3D_ALIGN_END = 2
+
+class SturdyText3dAnchor(enum.IntEnum):
+    STURDY_TEXT3D_ANCHOR_BASELINE = 0
+    STURDY_TEXT3D_ANCHOR_TOP = 1
+    STURDY_TEXT3D_ANCHOR_MIDDLE = 2
+    STURDY_TEXT3D_ANCHOR_BOTTOM = 3
+
+class SturdyText3dRaster(enum.IntEnum):
+    STURDY_TEXT3D_RASTER_AUTO = 0
+    STURDY_TEXT3D_RASTER_SDF = 1
+    STURDY_TEXT3D_RASTER_MSDF = 2
+
 class SturdyTextCapitalization(enum.IntEnum):
     STURDY_TEXT_CAPITALIZATION_NONE = 0
     STURDY_TEXT_CAPITALIZATION_SENTENCES = 1
@@ -1749,6 +1819,38 @@ class SturdyVertexStepMode(enum.IntEnum):
     STURDY_VERTEX_STEP_MODE_VERTEX = 0
     STURDY_VERTEX_STEP_MODE_INSTANCE = 1
 
+class SturdyVoiceEventKind(enum.IntEnum):
+    """What happened to a voice."""
+    STURDY_VOICE_EVENT_STARTED = 0
+    STURDY_VOICE_EVENT_MARKER_HIT = 1
+    STURDY_VOICE_EVENT_JUMPED = 2
+    STURDY_VOICE_EVENT_LOOPED = 3
+    STURDY_VOICE_EVENT_PAUSED = 4
+    STURDY_VOICE_EVENT_FINISHED = 5
+
+class SturdyVrApplyMode(enum.IntEnum):
+    STURDY_VR_APPLY_NO_CHANGE = 0
+    STURDY_VR_APPLY_IN_PLACE = 1
+    STURDY_VR_APPLY_REBUILT = 2
+
+class SturdyVrFoveationMode(enum.IntEnum):
+    STURDY_VR_FOVEATION_OFF = 0
+    STURDY_VR_FOVEATION_ENGINE = 1
+    STURDY_VR_FOVEATION_RUNTIME = 2
+
+class SturdyVrHandSource(enum.IntEnum):
+    """What provides a hand's joints."""
+    STURDY_VR_HAND_SOURCE_UNKNOWN = 0
+    STURDY_VR_HAND_SOURCE_UNOBSTRUCTED = 1
+    STURDY_VR_HAND_SOURCE_CONTROLLER = 2
+
+class SturdyVrState(enum.IntEnum):
+    STURDY_VR_STATE_OFF = 0
+    STURDY_VR_STATE_WAITING_FOR_RUNTIME = 1
+    STURDY_VR_STATE_STARTING = 2
+    STURDY_VR_STATE_RUNNING = 3
+    STURDY_VR_STATE_REBUILDING = 4
+
 class SturdyWindowCornerPreference(enum.IntEnum):
     """Windows 11 `DWM_WINDOW_CORNER_PREFERENCE`."""
     STURDY_WINDOW_CORNER_DEFAULT = 0
@@ -1936,6 +2038,16 @@ class SturdyAdapterInfo(ctypes.Structure):
     """Numeric identity of the adapter the engine selected."""
 class SturdyAmbientOcclusionSettings(ctypes.Structure):
     pass
+class SturdyAnimClip(ctypes.Structure):
+    pass
+class SturdyAnimGraph(ctypes.Structure):
+    pass
+class SturdyAnimGraphInstance(ctypes.Structure):
+    pass
+class SturdyAnimMorphSet(ctypes.Structure):
+    pass
+class SturdyAnimSkeleton(ctypes.Structure):
+    pass
 class SturdyAnimationSet(ctypes.Structure):
     """Animation loaded from a file on its own (BVH mocap, or glTF/FBX with no mesh such as Mixamo downloads). Owned: valid until `sturdy_animation_set_release`."""
 class SturdyAntiAliasingSettings(ctypes.Structure):
@@ -1950,11 +2062,19 @@ class SturdyAsyncOp(ctypes.Structure):
     """A pending or finished operation. Owned until `sturdy_op_release`."""
 class SturdyAudioAcousticsSettings(ctypes.Structure):
     """How the raytraced acoustics behave (all of `RaycastAcousticsSettings`). Get the defaults with `sturdy_audio_acoustics_settings_init`, change what you want, and apply with `sturdy_audio_acoustics_configure` (needs acoustics enabled with `sturdy_audio_enable_acoustics`)."""
+class SturdyAudioBandLevel(ctypes.Structure):
+    """One band of an octave-band analysis."""
 class SturdyAudioBus(ctypes.Structure):
     """A mix bus: voices sent to it share its volume, mute, effects and meter, and it feeds its parent (ultimately its output's master). Typical use: one bus per call participant, one for music, one for effects. Buses live as long as the engine."""
 class SturdyAudioCapture(ctypes.Structure):
     pass
 class SturdyAudioConfig(ctypes.Structure):
+    pass
+class SturdyAudioCue(ctypes.Structure):
+    pass
+class SturdyAudioCueOptions(ctypes.Structure):
+    """A sound effect with variations: which sounds, how they are chosen and varied, and how many may play at once. Initialise with `sturdy_audio_cue_options_init`."""
+class SturdyAudioCuePlayer(ctypes.Structure):
     pass
 class SturdyAudioCurve(ctypes.Structure):
     """How a game value becomes an audio value: piecewise through `points` (pairs of `x, y`, sorted by x), clamped at both ends."""
@@ -1974,6 +2094,8 @@ class SturdyAudioLoudnessMeter(ctypes.Structure):
     pass
 class SturdyAudioMaterials(ctypes.Structure):
     pass
+class SturdyAudioMusicPlayer(ctypes.Structure):
+    pass
 class SturdyAudioNetworkSink(ctypes.Structure):
     pass
 class SturdyAudioParameterDesc(ctypes.Structure):
@@ -1984,6 +2106,8 @@ class SturdyAudioPeak(ctypes.Structure):
     """What one column of a waveform view shows: the lowest and highest sample and the RMS level."""
 class SturdyAudioPhysicalReverb(ctypes.Structure):
     pass
+class SturdyAudioPitchFrame(ctypes.Structure):
+    """One frame of a pitch track."""
 class SturdyAudioRayHit(ctypes.Structure):
     pass
 class SturdyAudioRecorder(ctypes.Structure):
@@ -2014,6 +2138,8 @@ class SturdyAudioSourceCallbacks(ctypes.Structure):
     pass
 class SturdyAudioSpectralFeatures(ctypes.Structure):
     pass
+class SturdyAudioSpectralPeak(ctypes.Structure):
+    """A peak of a magnitude spectrum, its frequency interpolated between bins."""
 class SturdyAudioSpectrum(ctypes.Structure):
     """A live visualizer: push audio as it arrives, read smoothed log-spaced bars with peak hold."""
 class SturdyAudioStats(ctypes.Structure):
@@ -2028,6 +2154,10 @@ class SturdyAudioStreamStats(ctypes.Structure):
     """Health of a stream, for diagnostics and adaptive bitrate decisions."""
 class SturdyAudioSystemOptions(ctypes.Structure):
     """A standalone audio system: the same backend as the engine's (the mixer, devices, sounds, voices, buses, effects, graphs, acoustics, physical reverbs, recorders and network), with no engine, window or ECS behind it, for audio tools, servers, voice-chat clients and anything that wants the audio stack alone. It is returned as an audio-only `SturdyEngine` handle: every `sturdy_audio_*`, `sturdy_sound_*`, `sturdy_voice_*` and acoustics function accepts it exactly as it accepts the engine's; the functions that need entities (`sturdy_audio_source_attach`, `sturdy_audio_listener_attach`) refuse it. Drive it once per frame with `sturdy_audio_system_update`."""
+class SturdyAudioTempoChange(ctypes.Structure):
+    """A tempo (and time signature) from `beat` on."""
+class SturdyAudioTempoMap(ctypes.Structure):
+    """Beats and bars over time, with tempo and time-signature changes."""
 class SturdyAudioVoxelGrid(ctypes.Structure):
     pass
 class SturdyAudioVoxelScene(ctypes.Structure):
@@ -2176,6 +2306,10 @@ class SturdyFileDialogOptions(ctypes.Structure):
     pass
 class SturdyFileFilter(ctypes.Structure):
     pass
+class SturdyFontRequest(ctypes.Structure):
+    """A font the font manager should assemble: a role, preferred families, weight, slant, OpenType features and language."""
+class SturdyFontSettings(ctypes.Structure):
+    pass
 class SturdyFormatCapabilities(ctypes.Structure):
     """What a device can do with a texture format."""
 class SturdyFoveationConfig(ctypes.Structure):
@@ -2218,12 +2352,24 @@ class SturdyGamepadTriggerEffect(ctypes.Structure):
     """A trigger feel. Positions are 0 (released) to 1 (fully pulled), strengths and amplitudes 0 to 1, frequencies in Hz; they are rounded to what the hardware can do (ten positions and eight strengths on a DualSense). Start from `sturdy_gamepad_trigger_effect_init`."""
 class SturdyGamepadTriggerSample(ctypes.Structure):
     """What an effect feels like at one pull (0..1) and time (seconds since it started), computed in software: the same on every pad."""
+class SturdyGazeCapabilities(ctypes.Structure):
+    """What a gaze source can report. Initialise with `struct_size` (or `sturdy_gaze_capabilities_init`)."""
+class SturdyGazeDisplayGeometry(ctypes.Structure):
+    """A flat display the user looks at, for converting gaze to pixels."""
+class SturdyGazeDisplayRect(ctypes.Structure):
+    """A window's rectangle on the display, in pixels."""
 class SturdyGazeEye(ctypes.Structure):
     """One eye's ray, or the combined (cyclopean) gaze."""
+class SturdyGazeProviderInfo(ctypes.Structure):
+    """One registered provider and where it stands."""
 class SturdyGazeSample(ctypes.Structure):
     """One gaze measurement. Initialise with `sturdy_gaze_sample_init`."""
+class SturdyGazeServiceConfig(ctypes.Structure):
+    """The tuning of the process-wide gaze service."""
 class SturdyGazeState(ctypes.Structure):
     """The gaze as the service last resolved it. Initialise with `struct_size`."""
+class SturdyGazeViewOptics(ctypes.Structure):
+    """What one view sees: the tangents of its frustum edges and its size in pixels. The optics turn a pixel into a direction and back."""
 class SturdyGesture(ctypes.Structure):
     pass
 class SturdyGestureConfig(ctypes.Structure):
@@ -2316,6 +2462,8 @@ class SturdyMotionBlurSettings(ctypes.Structure):
     pass
 class SturdyMultisampleState(ctypes.Structure):
     """Multisample fixed-function state."""
+class SturdyMusicTrack(ctypes.Structure):
+    """A piece of music: streamed from `path`, or a loaded `sound` (when `path` is null). Initialise with `sturdy_music_track_init`."""
 class SturdyNativeScriptDesc(ctypes.Structure):
     """A script built from callbacks directly (no language adapter): the way compiled languages write scripts."""
 class SturdyNodeBuffer(ctypes.Structure):
@@ -2440,6 +2588,8 @@ class SturdyPresentationSettings(ctypes.Structure):
     """A surface's presentation policy. Mirrors `Core::PresentationSettings` field-for-field."""
 class SturdyProcessOptions(ctypes.Structure):
     pass
+class SturdyPropagationStats(ctypes.Structure):
+    """Counts from one `sturdy_engine_propagate_transforms`."""
 class SturdyPushConstantRange(ctypes.Structure):
     """One push-constant range within a pipeline layout."""
 class SturdyQuat(ctypes.Structure):
@@ -2620,6 +2770,14 @@ class SturdyTaskInput(ctypes.Structure):
     """What the previous stage of an execution chain produced."""
 class SturdyTaskOutput(ctypes.Structure):
     """Where a task's result is written from inside its callback (copied immediately)."""
+class SturdyText3d(ctypes.Structure):
+    """A text in the 3D scene. 0 is invalid."""
+class SturdyText3dDesc(ctypes.Structure):
+    pass
+class SturdyText3dLayout(ctypes.Structure):
+    pass
+class SturdyText3dSettings(ctypes.Structure):
+    pass
 class SturdyTextEdit(ctypes.Structure):
     """One edit: replace `range` with `replacement` (`replacement_size` bytes of UTF-8, no terminator needed)."""
 class SturdyTextInputArea(ctypes.Structure):
@@ -2738,8 +2896,22 @@ class SturdyViewport(ctypes.Structure):
     """Floating-point viewport, top-left origin. See `RHI::Viewport`'s engine-side documentation for the clip-space convention this maps into — it is identical on every backend from a shader's point of view, so nothing here needs backend-specific handling."""
 class SturdyVoice(ctypes.Structure):
     pass
+class SturdyVoiceEvent(ctypes.Structure):
+    """One voice event. `voice_id` is the engine's id for the voice (`sturdy_voice_engine_id`), not a handle."""
+class SturdyVoiceInfo(ctypes.Structure):
+    """A voice's state as of the last audio block. Set `struct_size` first."""
 class SturdyVolumetricFogSettings(ctypes.Structure):
     """Froxel volumetric fog (since 0.32): height fog with optional wind-driven noise, lit by the sun (cascaded shadows), the ambient term and every clustered local light (spot/point shadows), so flashlight and lamp beams show in the air."""
+class SturdyVrEyeView(ctypes.Structure):
+    """One eye: its pose and its field of view (OpenXR's signed angles in radians: `angle_left` and `angle_down` negative)."""
+class SturdyVrFrame(ctypes.Structure):
+    """One VR frame as poses. Set `struct_size` before `sturdy_vr_begin_frame`."""
+class SturdyVrHand(ctypes.Structure):
+    """One tracked hand."""
+class SturdyVrHandJoint(ctypes.Structure):
+    """One joint of a tracked hand."""
+class SturdyVrSettings(ctypes.Structure):
+    """VR as a live setting: none of it needs a restart. `cpu_level` / `gpu_level` are -1 for the runtime's default, else 0 power savings, 1 sustained low, 2 sustained high, 3 boost."""
 class SturdyVulkanHandles(ctypes.Structure):
     """The engine's raw Vulkan objects."""
 class SturdyWatchOptions(ctypes.Structure):
@@ -2842,6 +3014,7 @@ SturdyUiTreeBuilder = ctypes.CFUNCTYPE(None, SturdyEngine, ctypes.POINTER(Sturdy
 SturdyUiTreeDirtyCheck = ctypes.CFUNCTYPE(ctypes.c_uint8, ctypes.c_void_p)
 SturdyUpdateHook = ctypes.CFUNCTYPE(None, SturdyEngine, ctypes.c_double, ctypes.c_void_p)
 SturdyViewCallback = ctypes.CFUNCTYPE(ctypes.c_uint8, SturdyEngine, ctypes.POINTER(SturdyFrameInput), SturdyFrame, ctypes.c_void_p)
+SturdyVoiceMarkerCallback = ctypes.CFUNCTYPE(None, ctypes.c_char_p, ctypes.c_uint32, ctypes.c_double, ctypes.c_void_p)
 SturdyWatchdogRecoverCallback = ctypes.CFUNCTYPE(None, ctypes.c_double, ctypes.c_void_p)
 SturdyWatchdogStallCallback = ctypes.CFUNCTYPE(None, ctypes.c_char_p, ctypes.c_double, ctypes.c_uint64, ctypes.c_void_p)
 SturdyWebSocketFn = ctypes.CFUNCTYPE(None, ctypes.c_void_p, SturdyAsyncObject, ctypes.POINTER(SturdyHttpRequest))
@@ -3007,6 +3180,21 @@ SturdyAmbientOcclusionSettings._fields_ = [
     ('denoise', ctypes.c_uint8),
     ('reserved2', (ctypes.c_uint8 * 3)),
 ]
+SturdyAnimClip._fields_ = [
+    ('token', ctypes.c_uint64),
+]
+SturdyAnimGraph._fields_ = [
+    ('token', ctypes.c_uint64),
+]
+SturdyAnimGraphInstance._fields_ = [
+    ('token', ctypes.c_uint64),
+]
+SturdyAnimMorphSet._fields_ = [
+    ('token', ctypes.c_uint64),
+]
+SturdyAnimSkeleton._fields_ = [
+    ('token', ctypes.c_uint64),
+]
 SturdyAnimationSet._fields_ = [
     ('token', ctypes.c_uint64),
 ]
@@ -3058,6 +3246,12 @@ SturdyAudioAcousticsSettings._fields_ = [
     ('doppler_mode', ctypes.c_uint32),
     ('doppler_factor', ctypes.c_float),
 ]
+SturdyAudioBandLevel._fields_ = [
+    ('center_hz', ctypes.c_float),
+    ('low_hz', ctypes.c_float),
+    ('high_hz', ctypes.c_float),
+    ('level_db', ctypes.c_float),
+]
 SturdyAudioBus._fields_ = [
     ('id', ctypes.c_uint32),
 ]
@@ -3073,6 +3267,24 @@ SturdyAudioConfig._fields_ = [
     ('max_physical_voices', ctypes.c_uint32),
     ('mix_threads', ctypes.c_uint32),
     ('open_device', ctypes.c_uint8),
+]
+SturdyAudioCue._fields_ = [
+    ('token', ctypes.c_uint64),
+]
+SturdyAudioCueOptions._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('selection', ctypes.c_int32),
+    ('volume', ctypes.c_float),
+    ('volume_variation', ctypes.c_float),
+    ('pitch', ctypes.c_float),
+    ('pitch_variation_semitones', ctypes.c_float),
+    ('max_instances', ctypes.c_uint32),
+    ('limit', ctypes.c_int32),
+    ('cooldown_seconds', ctypes.c_float),
+    ('spatial', ctypes.c_uint8),
+]
+SturdyAudioCuePlayer._fields_ = [
+    ('token', ctypes.c_uint64),
 ]
 SturdyAudioCurve._fields_ = [
     ('struct_size', ctypes.c_uint32),
@@ -3135,6 +3347,9 @@ SturdyAudioLoudnessMeter._fields_ = [
 SturdyAudioMaterials._fields_ = [
     ('token', ctypes.c_uint64),
 ]
+SturdyAudioMusicPlayer._fields_ = [
+    ('token', ctypes.c_uint64),
+]
 SturdyAudioNetworkSink._fields_ = [
     ('token', ctypes.c_uint64),
 ]
@@ -3156,6 +3371,11 @@ SturdyAudioPeak._fields_ = [
 ]
 SturdyAudioPhysicalReverb._fields_ = [
     ('token', ctypes.c_uint64),
+]
+SturdyAudioPitchFrame._fields_ = [
+    ('seconds', ctypes.c_double),
+    ('frequency_hz', ctypes.c_float),
+    ('confidence', ctypes.c_float),
 ]
 SturdyAudioRayHit._fields_ = [
     ('distance', ctypes.c_float),
@@ -3271,6 +3491,10 @@ SturdyAudioSpectralFeatures._fields_ = [
     ('slope', ctypes.c_float),
     ('energy', ctypes.c_float),
 ]
+SturdyAudioSpectralPeak._fields_ = [
+    ('frequency_hz', ctypes.c_float),
+    ('magnitude', ctypes.c_float),
+]
 SturdyAudioSpectrum._fields_ = [
     ('token', ctypes.c_uint64),
 ]
@@ -3318,6 +3542,15 @@ SturdyAudioSystemOptions._fields_ = [
     ('output_channel_counts', ctypes.POINTER(ctypes.c_uint32)),
     ('device_names', ctypes.POINTER(ctypes.c_char_p)),
     ('hrtf_path', ctypes.c_char_p),
+]
+SturdyAudioTempoChange._fields_ = [
+    ('beat', ctypes.c_double),
+    ('bpm', ctypes.c_double),
+    ('beats_per_bar', ctypes.c_uint32),
+    ('reserved', ctypes.c_uint32),
+]
+SturdyAudioTempoMap._fields_ = [
+    ('token', ctypes.c_uint64),
 ]
 SturdyAudioVoxelGrid._fields_ = [
     ('token', ctypes.c_uint64),
@@ -3920,6 +4153,34 @@ SturdyFileFilter._fields_ = [
     ('name', ctypes.c_char_p),
     ('pattern', ctypes.c_char_p),
 ]
+SturdyFontRequest._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('role', ctypes.c_char_p),
+    ('families', ctypes.POINTER(ctypes.c_char_p)),
+    ('family_count', ctypes.c_uint32),
+    ('weight', ctypes.c_uint16),
+    ('italic', ctypes.c_uint8),
+    ('features', ctypes.c_char_p),
+    ('language', ctypes.c_char_p),
+    ('no_emoji', ctypes.c_uint8),
+    ('no_fallbacks', ctypes.c_uint8),
+    ('emoji_families', ctypes.POINTER(ctypes.c_char_p)),
+    ('emoji_family_count', ctypes.c_uint32),
+    ('fallback_families', ctypes.POINTER(ctypes.c_char_p)),
+    ('fallback_family_count', ctypes.c_uint32),
+]
+SturdyFontSettings._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('default_ui_font_family', ctypes.c_char_p),
+    ('default_world_font_family', ctypes.c_char_p),
+    ('emoji_font_family', ctypes.c_char_p),
+    ('extra_search_directories', ctypes.POINTER(ctypes.c_char_p)),
+    ('extra_search_directory_count', ctypes.c_uint32),
+    ('use_system_fonts', ctypes.c_uint8),
+    ('cjk_policy', ctypes.c_uint32),
+    ('emoji_policy', ctypes.c_uint32),
+    ('cjk_variant', ctypes.c_int32),
+]
 SturdyFormatCapabilities._fields_ = [
     ('sampled', ctypes.c_uint8),
     ('filterable', ctypes.c_uint8),
@@ -4123,12 +4384,48 @@ SturdyGamepadTriggerSample._fields_ = [
     ('vibration_hz', ctypes.c_float),
     ('past_break', ctypes.c_uint8),
 ]
+SturdyGazeCapabilities._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('nominal_rate_hz', ctypes.c_float),
+    ('per_eye', ctypes.c_uint8),
+    ('eye_openness', ctypes.c_uint8),
+    ('pupil_diameter', ctypes.c_uint8),
+    ('origin_3d', ctypes.c_uint8),
+    ('screen_point', ctypes.c_uint8),
+    ('convergence_distance', ctypes.c_uint8),
+    ('user_presence', ctypes.c_uint8),
+    ('reserved', ctypes.c_uint8),
+]
+SturdyGazeDisplayGeometry._fields_ = [
+    ('width_mm', ctypes.c_float),
+    ('height_mm', ctypes.c_float),
+    ('viewing_distance_mm', ctypes.c_float),
+    ('width_px', ctypes.c_uint32),
+    ('height_px', ctypes.c_uint32),
+]
+SturdyGazeDisplayRect._fields_ = [
+    ('x', ctypes.c_float),
+    ('y', ctypes.c_float),
+    ('width', ctypes.c_float),
+    ('height', ctypes.c_float),
+]
 SturdyGazeEye._fields_ = [
     ('origin', (ctypes.c_float * 3)),
     ('direction', (ctypes.c_float * 3)),
     ('openness', ctypes.c_float),
     ('pupil_diameter_mm', ctypes.c_float),
     ('valid', ctypes.c_uint8),
+    ('reserved', (ctypes.c_uint8 * 3)),
+]
+SturdyGazeProviderInfo._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('id', ctypes.c_uint32),
+    ('kind', ctypes.c_int32),
+    ('status', ctypes.c_int32),
+    ('priority', ctypes.c_int32),
+    ('age_ns', ctypes.c_int64),
+    ('capabilities', SturdyGazeCapabilities),
+    ('active', ctypes.c_uint8),
     ('reserved', (ctypes.c_uint8 * 3)),
 ]
 SturdyGazeSample._fields_ = [
@@ -4148,6 +4445,19 @@ SturdyGazeSample._fields_ = [
     ('blink', ctypes.c_uint8),
     ('reserved', ctypes.c_uint8),
 ]
+SturdyGazeServiceConfig._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('stale_after_ns', ctypes.c_int64),
+    ('min_cutoff_hz', ctypes.c_float),
+    ('beta', ctypes.c_float),
+    ('derivative_cutoff_hz', ctypes.c_float),
+    ('saccade_enter_dps', ctypes.c_float),
+    ('saccade_exit_dps', ctypes.c_float),
+    ('fixation_enter_dps', ctypes.c_float),
+    ('fixation_exit_dps', ctypes.c_float),
+    ('smooth', ctypes.c_uint8),
+    ('reserved', (ctypes.c_uint8 * 3)),
+]
 SturdyGazeState._fields_ = [
     ('struct_size', ctypes.c_uint32),
     ('eye_state', ctypes.c_int32),
@@ -4160,6 +4470,14 @@ SturdyGazeState._fields_ = [
     ('direction_rate', (ctypes.c_float * 3)),
     ('available', ctypes.c_uint8),
     ('reserved', (ctypes.c_uint8 * 3)),
+]
+SturdyGazeViewOptics._fields_ = [
+    ('tan_left', ctypes.c_float),
+    ('tan_right', ctypes.c_float),
+    ('tan_up', ctypes.c_float),
+    ('tan_down', ctypes.c_float),
+    ('width_px', ctypes.c_uint32),
+    ('height_px', ctypes.c_uint32),
 ]
 SturdyGesture._fields_ = [
     ('kind', ctypes.c_int32),
@@ -4672,6 +4990,21 @@ SturdyMultisampleState._fields_ = [
     ('alpha_to_coverage_enable', ctypes.c_uint8),
     ('reserved', (ctypes.c_uint8 * 3)),
 ]
+SturdySound._fields_ = [
+    ('token', ctypes.c_uint64),
+]
+SturdyMusicTrack._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('name', ctypes.c_char_p),
+    ('path', ctypes.c_char_p),
+    ('sound', SturdySound),
+    ('bpm', ctypes.c_double),
+    ('beats_per_bar', ctypes.c_uint32),
+    ('first_beat_seconds', ctypes.c_double),
+    ('tempo_map', SturdyAudioTempoMap),
+    ('loop', ctypes.c_uint8),
+    ('volume', ctypes.c_float),
+]
 SturdyScriptInstance._fields_ = [
     ('struct_size', ctypes.c_uint32),
     ('reserved', ctypes.c_uint32),
@@ -5169,6 +5502,12 @@ SturdyProcessOptions._fields_ = [
     ('stdin_mode', ctypes.c_uint32),
     ('stdout_mode', ctypes.c_uint32),
     ('stderr_mode', ctypes.c_uint32),
+]
+SturdyPropagationStats._fields_ = [
+    ('roots', ctypes.c_uint32),
+    ('children', ctypes.c_uint32),
+    ('orphans', ctypes.c_uint32),
+    ('cycles', ctypes.c_uint32),
 ]
 SturdyPushConstantRange._fields_ = [
     ('stages', ctypes.c_uint32),
@@ -5772,9 +6111,6 @@ SturdyShapeParams._fields_ = [
     ('capped', ctypes.c_uint8),
     ('reserved_tail', (ctypes.c_uint8 * 3)),
 ]
-SturdySound._fields_ = [
-    ('token', ctypes.c_uint64),
-]
 SturdySpawnOptions._fields_ = [
     ('struct_size', ctypes.c_uint32),
     ('auto_play', ctypes.c_uint8),
@@ -5833,6 +6169,39 @@ SturdyTaskInput._fields_ = [
 ]
 SturdyTaskOutput._fields_ = [
     ('internal', ctypes.c_void_p),
+]
+SturdyText3d._fields_ = [
+    ('value', ctypes.c_uint32),
+]
+SturdyText3dLayout._fields_ = [
+    ('has_max_width', ctypes.c_uint8),
+    ('max_width_em', ctypes.c_float),
+    ('alignment', ctypes.c_uint32),
+    ('anchor', ctypes.c_uint32),
+    ('line_spacing', ctypes.c_float),
+]
+SturdyVec4._fields_ = [
+    ('x', ctypes.c_float),
+    ('y', ctypes.c_float),
+    ('z', ctypes.c_float),
+    ('w', ctypes.c_float),
+]
+SturdyText3dDesc._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('text', ctypes.c_char_p),
+    ('font', ctypes.POINTER(SturdyFontRequest)),
+    ('layout', SturdyText3dLayout),
+    ('transform', SturdyMat4),
+    ('size', ctypes.c_float),
+    ('color', SturdyVec4),
+    ('billboard', ctypes.c_uint8),
+]
+SturdyText3dSettings._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('depth_test', ctypes.c_uint8),
+    ('max_glyphs', ctypes.c_uint32),
+    ('raster', ctypes.c_uint32),
+    ('min_em_px', ctypes.c_float),
 ]
 SturdyTextEdit._fields_ = [
     ('range', SturdyByteRange),
@@ -6382,12 +6751,6 @@ SturdyUiTreeStats._fields_ = [
     ('last_width', ctypes.c_float),
     ('last_height', ctypes.c_float),
 ]
-SturdyVec4._fields_ = [
-    ('x', ctypes.c_float),
-    ('y', ctypes.c_float),
-    ('z', ctypes.c_float),
-    ('w', ctypes.c_float),
-]
 SturdyVertex._fields_ = [
     ('position', (ctypes.c_float * 3)),
     ('normal', (ctypes.c_float * 3)),
@@ -6419,6 +6782,24 @@ SturdyViewport._fields_ = [
 SturdyVoice._fields_ = [
     ('token', ctypes.c_uint64),
 ]
+SturdyVoiceEvent._fields_ = [
+    ('voice_id', ctypes.c_uint32),
+    ('kind', ctypes.c_int32),
+    ('marker_id', ctypes.c_uint32),
+    ('reserved', ctypes.c_uint32),
+    ('position_seconds', ctypes.c_double),
+]
+SturdyVoiceInfo._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('volume', ctypes.c_float),
+    ('pitch', ctypes.c_float),
+    ('position_seconds', ctypes.c_double),
+    ('duration_seconds', ctypes.c_double),
+    ('alive', ctypes.c_uint8),
+    ('playing', ctypes.c_uint8),
+    ('paused', ctypes.c_uint8),
+    ('finished', ctypes.c_uint8),
+]
 SturdyVolumetricFogSettings._fields_ = [
     ('struct_size', ctypes.c_uint32),
     ('enabled', ctypes.c_uint8),
@@ -6442,6 +6823,69 @@ SturdyVolumetricFogSettings._fields_ = [
     ('noise_strength', ctypes.c_float),
     ('noise_scale', ctypes.c_float),
     ('wind', (ctypes.c_float * 3)),
+]
+SturdyVrEyeView._fields_ = [
+    ('position', (ctypes.c_float * 3)),
+    ('orientation', (ctypes.c_float * 4)),
+    ('angle_left', ctypes.c_float),
+    ('angle_right', ctypes.c_float),
+    ('angle_up', ctypes.c_float),
+    ('angle_down', ctypes.c_float),
+]
+SturdyVrHandJoint._fields_ = [
+    ('position', (ctypes.c_float * 3)),
+    ('orientation', (ctypes.c_float * 4)),
+    ('radius', ctypes.c_float),
+    ('linear_velocity', (ctypes.c_float * 3)),
+    ('angular_velocity', (ctypes.c_float * 3)),
+    ('position_valid', ctypes.c_uint8),
+    ('orientation_valid', ctypes.c_uint8),
+    ('position_tracked', ctypes.c_uint8),
+    ('orientation_tracked', ctypes.c_uint8),
+    ('velocity_valid', ctypes.c_uint8),
+    ('reserved', (ctypes.c_uint8 * 3)),
+]
+SturdyVrHand._fields_ = [
+    ('joints', (SturdyVrHandJoint * 26)),
+    ('source', ctypes.c_int32),
+    ('active', ctypes.c_uint8),
+    ('reserved', (ctypes.c_uint8 * 3)),
+]
+SturdyVrFrame._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('display_time_ns', ctypes.c_int64),
+    ('should_render', ctypes.c_uint8),
+    ('views_usable', ctypes.c_uint8),
+    ('view_count', ctypes.c_uint32),
+    ('width', ctypes.c_uint32),
+    ('height', ctypes.c_uint32),
+    ('array_layers', ctypes.c_uint32),
+    ('views', (SturdyVrEyeView * 4)),
+    ('hands', (SturdyVrHand * 2)),
+]
+SturdyVrSettings._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('enabled', ctypes.c_uint8),
+    ('application_name', ctypes.c_char_p),
+    ('enable_default_extensions', ctypes.c_uint8),
+    ('disabled_extensions', ctypes.POINTER(ctypes.c_char_p)),
+    ('disabled_extension_count', ctypes.c_uint32),
+    ('opt_in_extensions', ctypes.POINTER(ctypes.c_char_p)),
+    ('opt_in_extension_count', ctypes.c_uint32),
+    ('render_scale', ctypes.c_float),
+    ('submit_depth', ctypes.c_uint8),
+    ('reference_space', ctypes.c_uint32),
+    ('blend_mode', ctypes.c_uint32),
+    ('cpu_level', ctypes.c_int32),
+    ('gpu_level', ctypes.c_int32),
+    ('foveation', ctypes.c_uint32),
+    ('foveation_level', ctypes.c_uint32),
+    ('foveation_dynamic', ctypes.c_uint8),
+    ('foveation_eye_tracked', ctypes.c_uint8),
+    ('eye_gaze', ctypes.c_uint8),
+    ('track_left_hand', ctypes.c_uint8),
+    ('track_right_hand', ctypes.c_uint8),
+    ('hand_motion_range', ctypes.c_uint32),
 ]
 SturdyVulkanHandles._fields_ = [
     ('struct_size', ctypes.c_uint32),
@@ -6628,6 +7072,57 @@ _FUNCTIONS = {
     'sturdy_abi_version_major': (ctypes.c_uint32, ()),
     'sturdy_abi_version_minor': (ctypes.c_uint32, ()),
     'sturdy_ambient_occlusion_settings_init': (ctypes.c_int32, (ctypes.POINTER(SturdyAmbientOcclusionSettings),)),
+    'sturdy_anim_adapt_clip': (ctypes.c_int32, (SturdyAnimClip, SturdyAnimSkeleton, SturdyAnimSkeleton, ctypes.c_float, ctypes.POINTER(SturdyAnimClip))),
+    'sturdy_anim_apply_additive': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.c_float, ctypes.POINTER(ctypes.c_float))),
+    'sturdy_anim_blend_poses': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.c_float, ctypes.POINTER(ctypes.c_float))),
+    'sturdy_anim_clip_add_event': (ctypes.c_int32, (SturdyAnimClip, ctypes.c_float, ctypes.c_char_p)),
+    'sturdy_anim_clip_add_morph_track': (ctypes.c_int32, (SturdyAnimClip, ctypes.c_char_p, ctypes.c_uint32, ctypes.c_int32, ctypes.c_uint32, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.c_uint64)),
+    'sturdy_anim_clip_create': (ctypes.c_int32, (ctypes.c_char_p, ctypes.c_uint32, ctypes.POINTER(SturdyAnimClip))),
+    'sturdy_anim_clip_info': (ctypes.c_int32, (SturdyAnimClip, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_anim_clip_name': (ctypes.c_int32, (SturdyAnimClip, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_anim_clip_recompute_duration': (ctypes.c_int32, (SturdyAnimClip,)),
+    'sturdy_anim_clip_release': (ctypes.c_int32, (SturdyAnimClip,)),
+    'sturdy_anim_clip_sample': (ctypes.c_int32, (SturdyAnimSkeleton, SturdyAnimClip, ctypes.c_float, ctypes.c_uint8, ctypes.POINTER(ctypes.c_float), ctypes.c_uint64)),
+    'sturdy_anim_clip_sample_morph': (ctypes.c_int32, (SturdyAnimClip, ctypes.c_char_p, ctypes.c_float, ctypes.POINTER(ctypes.c_float), ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_anim_clip_set_track': (ctypes.c_int32, (SturdyAnimClip, ctypes.c_uint32, ctypes.c_char_p, ctypes.c_int32, ctypes.c_int32, ctypes.c_uint32, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.c_uint64)),
+    'sturdy_anim_clip_wrap_time': (ctypes.c_int32, (SturdyAnimClip, ctypes.c_float, ctypes.c_uint8, ctypes.POINTER(ctypes.c_float))),
+    'sturdy_anim_graph_instance_create': (ctypes.c_int32, (SturdyAnimGraph, SturdyAnimSkeleton, ctypes.POINTER(SturdyAnimGraphInstance))),
+    'sturdy_anim_graph_instance_event': (ctypes.c_int32, (SturdyAnimGraphInstance, ctypes.c_uint32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64), ctypes.POINTER(ctypes.c_float))),
+    'sturdy_anim_graph_instance_event_count': (ctypes.c_int32, (SturdyAnimGraphInstance, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_anim_graph_instance_get_param': (ctypes.c_int32, (SturdyAnimGraphInstance, ctypes.c_char_p, ctypes.POINTER(ctypes.c_float))),
+    'sturdy_anim_graph_instance_release': (ctypes.c_int32, (SturdyAnimGraphInstance,)),
+    'sturdy_anim_graph_instance_reset': (ctypes.c_int32, (SturdyAnimGraphInstance,)),
+    'sturdy_anim_graph_instance_root_motion': (ctypes.c_int32, (SturdyAnimGraphInstance, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float))),
+    'sturdy_anim_graph_instance_set_bool': (ctypes.c_int32, (SturdyAnimGraphInstance, ctypes.c_char_p, ctypes.c_uint8)),
+    'sturdy_anim_graph_instance_set_float': (ctypes.c_int32, (SturdyAnimGraphInstance, ctypes.c_char_p, ctypes.c_float)),
+    'sturdy_anim_graph_instance_set_int': (ctypes.c_int32, (SturdyAnimGraphInstance, ctypes.c_char_p, ctypes.c_int32)),
+    'sturdy_anim_graph_instance_state': (ctypes.c_int32, (SturdyAnimGraphInstance, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64), ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_anim_graph_instance_trigger': (ctypes.c_int32, (SturdyAnimGraphInstance, ctypes.c_char_p)),
+    'sturdy_anim_graph_instance_update': (ctypes.c_int32, (SturdyAnimGraphInstance, ctypes.c_float, ctypes.POINTER(ctypes.c_float), ctypes.c_uint64)),
+    'sturdy_anim_graph_load_json': (ctypes.c_int32, (ctypes.c_char_p, ctypes.POINTER(SturdyAnimClip), ctypes.c_uint32, SturdyAnimSkeleton, ctypes.POINTER(SturdyAnimGraph))),
+    'sturdy_anim_graph_release': (ctypes.c_int32, (SturdyAnimGraph,)),
+    'sturdy_anim_guess_humanoid_map': (ctypes.c_int32, (SturdyAnimSkeleton, ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_anim_load_bvh': (ctypes.c_int32, (ctypes.c_char_p, ctypes.c_float, ctypes.c_uint8, ctypes.POINTER(SturdyAnimSkeleton), ctypes.POINTER(SturdyAnimClip), ctypes.POINTER(ctypes.c_float))),
+    'sturdy_anim_local_to_model': (ctypes.c_int32, (SturdyAnimSkeleton, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.c_uint64)),
+    'sturdy_anim_morph_apply': (ctypes.c_int32, (SturdyAnimMorphSet, ctypes.c_uint32, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float))),
+    'sturdy_anim_morph_create': (ctypes.c_int32, (ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(ctypes.c_char_p), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(SturdyAnimMorphSet))),
+    'sturdy_anim_morph_info': (ctypes.c_int32, (SturdyAnimMorphSet, ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_anim_morph_release': (ctypes.c_int32, (SturdyAnimMorphSet,)),
+    'sturdy_anim_normalize_joint_name': (ctypes.c_int32, (ctypes.c_char_p, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_anim_remap_clip_by_name': (ctypes.c_int32, (SturdyAnimClip, SturdyAnimSkeleton, ctypes.POINTER(SturdyAnimClip))),
+    'sturdy_anim_retarget_clip': (ctypes.c_int32, (SturdyAnimClip, SturdyAnimSkeleton, ctypes.POINTER(ctypes.c_uint32), SturdyAnimSkeleton, ctypes.POINTER(ctypes.c_uint32), ctypes.c_float, ctypes.c_float, ctypes.c_uint8, ctypes.POINTER(SturdyAnimClip))),
+    'sturdy_anim_skeleton_create': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(ctypes.c_char_p), ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(SturdyAnimSkeleton))),
+    'sturdy_anim_skeleton_find_joint': (ctypes.c_int32, (SturdyAnimSkeleton, ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_anim_skeleton_joint_count': (ctypes.c_int32, (SturdyAnimSkeleton, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_anim_skeleton_joint_name': (ctypes.c_int32, (SturdyAnimSkeleton, ctypes.c_uint32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_anim_skeleton_joint_parent': (ctypes.c_int32, (SturdyAnimSkeleton, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_anim_skeleton_release': (ctypes.c_int32, (SturdyAnimSkeleton,)),
+    'sturdy_anim_skeleton_rest_pose': (ctypes.c_int32, (SturdyAnimSkeleton, ctypes.POINTER(ctypes.c_float), ctypes.c_uint64)),
+    'sturdy_anim_skin_matrices': (ctypes.c_int32, (SturdyAnimSkeleton, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.c_uint64)),
+    'sturdy_anim_skin_vertices': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float))),
+    'sturdy_anim_solve_chain': (ctypes.c_int32, (SturdyAnimSkeleton, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_uint32), ctypes.c_uint32, ctypes.POINTER(ctypes.c_float), ctypes.c_float, ctypes.c_uint32, ctypes.c_float, ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_anim_solve_look_at': (ctypes.c_int32, (SturdyAnimSkeleton, ctypes.POINTER(ctypes.c_float), ctypes.c_uint32, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.c_float, ctypes.c_float)),
+    'sturdy_anim_solve_two_bone': (ctypes.c_int32, (SturdyAnimSkeleton, ctypes.POINTER(ctypes.c_float), ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.c_float, ctypes.POINTER(ctypes.c_uint8))),
     'sturdy_animation_adopt': (ctypes.c_int32, (SturdyEngine, SturdyEntity, SturdyAnimationSet, ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_animation_clip_count': (ctypes.c_int32, (SturdyEngine, SturdyEntity, ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_animation_clip_name': (ctypes.c_int32, (SturdyEngine, SturdyEntity, ctypes.c_uint32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
@@ -6671,10 +7166,15 @@ _FUNCTIONS = {
     'sturdy_async_worker_count': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_uint32),)),
     'sturdy_audio_acoustics_configure': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyAudioAcousticsSettings))),
     'sturdy_audio_acoustics_settings_init': (ctypes.c_int32, (ctypes.POINTER(SturdyAudioAcousticsSettings),)),
+    'sturdy_audio_add_ducking': (ctypes.c_int32, (SturdyEngine, SturdyAudioBus, SturdyAudioBus, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float)),
+    'sturdy_audio_analytic_envelope': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.POINTER(ctypes.c_float), ctypes.c_uint64)),
+    'sturdy_audio_autocorrelation': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.c_uint64, ctypes.c_uint8, ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_audio_bus_add_effect': (ctypes.c_int32, (SturdyEngine, SturdyAudioBus, SturdyAudioEffect)),
     'sturdy_audio_bus_create': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.c_char_p, ctypes.POINTER(SturdyAudioBus), ctypes.c_float, ctypes.POINTER(SturdyAudioBus))),
+    'sturdy_audio_bus_create_reverb': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.c_char_p, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.POINTER(SturdyAudioBus))),
     'sturdy_audio_bus_levels': (ctypes.c_int32, (SturdyEngine, SturdyAudioBus, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float))),
     'sturdy_audio_bus_master': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.POINTER(SturdyAudioBus))),
+    'sturdy_audio_bus_set_effect_parameter': (ctypes.c_int32, (SturdyEngine, SturdyAudioBus, ctypes.c_uint32, ctypes.c_char_p, ctypes.c_float)),
     'sturdy_audio_bus_set_muted': (ctypes.c_int32, (SturdyEngine, SturdyAudioBus, ctypes.c_uint8)),
     'sturdy_audio_bus_set_volume': (ctypes.c_int32, (SturdyEngine, SturdyAudioBus, ctypes.c_float)),
     'sturdy_audio_capture_describe_json': (ctypes.c_int32, (SturdyAudioCapture, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
@@ -6684,6 +7184,20 @@ _FUNCTIONS = {
     'sturdy_audio_capture_read': (ctypes.c_int32, (SturdyAudioCapture, ctypes.POINTER(ctypes.c_float), ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_audio_capture_start': (ctypes.c_int32, (ctypes.c_char_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(SturdyAudioCapture))),
     'sturdy_audio_capture_stop': (ctypes.c_int32, (SturdyAudioCapture,)),
+    'sturdy_audio_chromagram': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.c_uint32, ctypes.POINTER(SturdyAudioStftOptions), ctypes.c_float, ctypes.c_float, ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_audio_clock_seconds': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_double))),
+    'sturdy_audio_copy_output_tap': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.POINTER(ctypes.c_float), ctypes.c_uint32)),
+    'sturdy_audio_cross_correlation': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_audio_cue_active_instances': (ctypes.c_int32, (SturdyAudioCuePlayer, SturdyAudioCue, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_audio_cue_add_variation': (ctypes.c_int32, (SturdyAudioCue, SturdySound, ctypes.c_float, ctypes.c_float)),
+    'sturdy_audio_cue_create': (ctypes.c_int32, (ctypes.c_char_p, ctypes.POINTER(SturdyAudioCueOptions), ctypes.POINTER(SturdyAudioCue))),
+    'sturdy_audio_cue_options_init': (ctypes.c_int32, (ctypes.POINTER(SturdyAudioCueOptions),)),
+    'sturdy_audio_cue_play': (ctypes.c_int32, (SturdyAudioCuePlayer, SturdyAudioCue, ctypes.c_double, ctypes.POINTER(SturdyPlayOptions), ctypes.POINTER(SturdyAudioBus), ctypes.POINTER(ctypes.c_uint8), ctypes.POINTER(SturdyVoice))),
+    'sturdy_audio_cue_player_create': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint64, ctypes.POINTER(SturdyAudioCuePlayer))),
+    'sturdy_audio_cue_player_release': (ctypes.c_int32, (SturdyAudioCuePlayer,)),
+    'sturdy_audio_cue_release': (ctypes.c_int32, (SturdyAudioCue,)),
+    'sturdy_audio_cue_stop_all': (ctypes.c_int32, (SturdyAudioCuePlayer, SturdyAudioCue, ctypes.c_float)),
+    'sturdy_audio_dct2': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.POINTER(ctypes.c_float), ctypes.c_uint64)),
     'sturdy_audio_describe_json': (ctypes.c_int32, (SturdyEngine, ctypes.c_int32, ctypes.c_uint32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_audio_detect_onsets': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.c_uint32, ctypes.POINTER(ctypes.c_double), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_audio_device_describe_json': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
@@ -6706,8 +7220,11 @@ _FUNCTIONS = {
     'sturdy_audio_estimate_delay': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.c_uint32, ctypes.c_double, ctypes.POINTER(ctypes.c_double), ctypes.POINTER(ctypes.c_float))),
     'sturdy_audio_estimate_pitch': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.c_uint32, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float))),
     'sturdy_audio_estimate_tempo': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.c_uint32, ctypes.c_double, ctypes.c_double, ctypes.POINTER(ctypes.c_double), ctypes.POINTER(ctypes.c_float))),
+    'sturdy_audio_fast_convolve': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_audio_fft_real': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.c_uint32, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float))),
+    'sturdy_audio_find_spectral_peaks': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_float, ctypes.POINTER(SturdyAudioSpectralPeak), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_audio_formats_json': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_audio_frequency_to_midi': (ctypes.c_int32, (ctypes.c_float, ctypes.POINTER(ctypes.c_float))),
     'sturdy_audio_graph_add_delay': (ctypes.c_int32, (SturdyAudioGraph, ctypes.c_uint32, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_audio_graph_add_ducker': (ctypes.c_int32, (SturdyAudioGraph, ctypes.c_uint32, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_audio_graph_add_effect': (ctypes.c_int32, (SturdyAudioGraph, SturdyAudioEffect, ctypes.c_uint32, ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint32))),
@@ -6727,6 +7244,7 @@ _FUNCTIONS = {
     'sturdy_audio_graph_disconnect': (ctypes.c_int32, (SturdyAudioGraph, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32)),
     'sturdy_audio_graph_release': (ctypes.c_int32, (SturdyAudioGraph,)),
     'sturdy_audio_graph_set_parameter': (ctypes.c_int32, (SturdyAudioGraph, ctypes.c_char_p, ctypes.c_float)),
+    'sturdy_audio_idct2': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.POINTER(ctypes.c_float), ctypes.c_uint64)),
     'sturdy_audio_ifft_real': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.c_uint32, ctypes.POINTER(ctypes.c_float))),
     'sturdy_audio_list_json': (ctypes.c_int32, (SturdyEngine, ctypes.c_int32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_audio_listener_attach': (ctypes.c_int32, (SturdyEngine, SturdyEntity, ctypes.c_float)),
@@ -6740,10 +7258,14 @@ _FUNCTIONS = {
     'sturdy_audio_materials_create': (ctypes.c_int32, (ctypes.c_uint8, ctypes.POINTER(SturdyAudioMaterials))),
     'sturdy_audio_materials_find': (ctypes.c_int32, (SturdyAudioMaterials, ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_audio_materials_release': (ctypes.c_int32, (SturdyAudioMaterials,)),
+    'sturdy_audio_mel_spectrogram': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.c_uint32, ctypes.POINTER(SturdyAudioStftOptions), ctypes.c_uint32, ctypes.c_float, ctypes.c_float, ctypes.c_uint8, ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_audio_mfcc': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.c_uint32, ctypes.POINTER(SturdyAudioStftOptions), ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_audio_midi_to_frequency': (ctypes.c_int32, (ctypes.c_float, ctypes.POINTER(ctypes.c_float))),
     'sturdy_audio_network_sink_describe_json': (ctypes.c_int32, (SturdyAudioNetworkSink, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_audio_network_sink_sdp': (ctypes.c_int32, (SturdyAudioNetworkSink, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_audio_network_sink_start': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.c_char_p, ctypes.c_uint16, ctypes.POINTER(SturdyAudioRtpStream), ctypes.POINTER(SturdyAudioNetworkSink))),
     'sturdy_audio_network_sink_stop': (ctypes.c_int32, (SturdyAudioNetworkSink,)),
+    'sturdy_audio_octave_bands': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_float, ctypes.c_float, ctypes.POINTER(SturdyAudioBandLevel), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_audio_parameters_bind_bus_effect': (ctypes.c_int32, (SturdyAudioParameters, ctypes.c_uint32, SturdyAudioBus, ctypes.c_uint32, ctypes.c_char_p, ctypes.POINTER(SturdyAudioCurve), ctypes.c_float, ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_audio_parameters_bind_bus_volume': (ctypes.c_int32, (SturdyAudioParameters, ctypes.c_uint32, SturdyAudioBus, ctypes.POINTER(SturdyAudioCurve), ctypes.c_float, ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_audio_parameters_bind_callback': (ctypes.c_int32, (SturdyAudioParameters, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(SturdyAudioCurve), ctypes.c_float, ctypes.POINTER(ctypes.c_uint32))),
@@ -6762,6 +7284,8 @@ _FUNCTIONS = {
     'sturdy_audio_patch_create': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64), ctypes.POINTER(SturdyAudioSource))),
     'sturdy_audio_patch_create_with_sounds': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.POINTER(ctypes.c_char_p), ctypes.POINTER(SturdySound), ctypes.c_uint32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64), ctypes.POINTER(SturdyAudioSource))),
     'sturdy_audio_probe_json': (ctypes.c_int32, (ctypes.c_char_p, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_audio_real_cepstrum': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.POINTER(ctypes.c_float), ctypes.c_uint64)),
+    'sturdy_audio_record_events': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint8)),
     'sturdy_audio_recorder_describe_json': (ctypes.c_int32, (SturdyAudioRecorder, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_audio_recorder_pause': (ctypes.c_int32, (SturdyAudioRecorder, ctypes.c_uint8)),
     'sturdy_audio_recorder_release': (ctypes.c_int32, (SturdyAudioRecorder,)),
@@ -6769,6 +7293,11 @@ _FUNCTIONS = {
     'sturdy_audio_recorder_start_stream': (ctypes.c_int32, (SturdyAudioStream, ctypes.c_char_p, ctypes.POINTER(SturdyAudioEncodeOptions), ctypes.POINTER(SturdyAudioRecorder))),
     'sturdy_audio_recorder_status': (ctypes.c_int32, (SturdyAudioRecorder, ctypes.POINTER(ctypes.c_uint64), ctypes.POINTER(ctypes.c_double), ctypes.POINTER(ctypes.c_uint8))),
     'sturdy_audio_recorder_stop': (ctypes.c_int32, (SturdyAudioRecorder,)),
+    'sturdy_audio_render_bars': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64)),
+    'sturdy_audio_render_goniometer': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64)),
+    'sturdy_audio_render_oscilloscope': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint8, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64)),
+    'sturdy_audio_render_spectrogram': (ctypes.c_int32, (SturdySound, ctypes.c_uint64, ctypes.c_uint64, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_float, ctypes.c_float, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64)),
+    'sturdy_audio_render_waveform': (ctypes.c_int32, (SturdySound, ctypes.c_uint64, ctypes.c_uint64, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint8, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64)),
     'sturdy_audio_reverb_attach': (ctypes.c_int32, (SturdyEngine, SturdyAudioBus, SturdyAudioVoxelScene, SturdyAudioMaterials, ctypes.POINTER(SturdyAudioReverbSettings), ctypes.POINTER(SturdyAudioPhysicalReverb))),
     'sturdy_audio_reverb_parameters': (ctypes.c_int32, (SturdyAudioPhysicalReverb, ctypes.POINTER(SturdyAudioRoomParameters), ctypes.POINTER(ctypes.c_uint64), ctypes.POINTER(ctypes.c_uint8))),
     'sturdy_audio_reverb_release': (ctypes.c_int32, (SturdyEngine, SturdyAudioPhysicalReverb)),
@@ -6797,6 +7326,7 @@ _FUNCTIONS = {
     'sturdy_audio_rtp_sender_stats': (ctypes.c_int32, (SturdyAudioRtpSender, ctypes.POINTER(SturdyAudioRtpStats))),
     'sturdy_audio_rtp_sender_write': (ctypes.c_int32, (SturdyAudioRtpSender, ctypes.POINTER(ctypes.c_float), ctypes.c_uint64)),
     'sturdy_audio_rtp_stream_init': (ctypes.c_int32, (ctypes.POINTER(SturdyAudioRtpStream),)),
+    'sturdy_audio_set_output_volume': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.c_float)),
     'sturdy_audio_sink_start': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint8, ctypes.POINTER(SturdyAudioSink))),
     'sturdy_audio_sink_stop': (ctypes.c_int32, (SturdyAudioSink,)),
     'sturdy_audio_source_attach': (ctypes.c_int32, (SturdyEngine, SturdyEntity, SturdySound, ctypes.c_int32, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(SturdyPlayOptions))),
@@ -6814,6 +7344,7 @@ _FUNCTIONS = {
     'sturdy_audio_spectrum_push': (ctypes.c_int32, (SturdyAudioSpectrum, ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_audio_spectrum_release': (ctypes.c_int32, (SturdyAudioSpectrum,)),
     'sturdy_audio_stats': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyAudioStats))),
+    'sturdy_audio_stereo_correlation': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.POINTER(ctypes.c_float))),
     'sturdy_audio_stft_options_init': (ctypes.c_int32, (ctypes.POINTER(SturdyAudioStftOptions),)),
     'sturdy_audio_stream_buffered_seconds': (ctypes.c_int32, (SturdyAudioStream, ctypes.POINTER(ctypes.c_double))),
     'sturdy_audio_stream_close': (ctypes.c_int32, (SturdyAudioStream,)),
@@ -6832,7 +7363,24 @@ _FUNCTIONS = {
     'sturdy_audio_system_pull': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.POINTER(ctypes.c_float), ctypes.c_uint32, ctypes.c_uint32)),
     'sturdy_audio_system_release': (ctypes.c_int32, (SturdyEngine,)),
     'sturdy_audio_system_update': (ctypes.c_int32, (SturdyEngine, ctypes.c_float, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float))),
+    'sturdy_audio_take_events': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyVoiceEvent), ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_audio_tempo_map_add': (ctypes.c_int32, (SturdyAudioTempoMap, ctypes.POINTER(SturdyAudioTempoChange))),
+    'sturdy_audio_tempo_map_bar_at': (ctypes.c_int32, (SturdyAudioTempoMap, ctypes.c_double, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_audio_tempo_map_bar_at_or_after': (ctypes.c_int32, (SturdyAudioTempoMap, ctypes.c_double, ctypes.POINTER(ctypes.c_double))),
+    'sturdy_audio_tempo_map_beat_at_or_after': (ctypes.c_int32, (SturdyAudioTempoMap, ctypes.c_double, ctypes.POINTER(ctypes.c_double))),
+    'sturdy_audio_tempo_map_beat_at_seconds': (ctypes.c_int32, (SturdyAudioTempoMap, ctypes.c_double, ctypes.POINTER(ctypes.c_double))),
+    'sturdy_audio_tempo_map_beat_in_bar': (ctypes.c_int32, (SturdyAudioTempoMap, ctypes.c_double, ctypes.POINTER(ctypes.c_double))),
+    'sturdy_audio_tempo_map_beats_per_bar_at': (ctypes.c_int32, (SturdyAudioTempoMap, ctypes.c_double, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_audio_tempo_map_bpm_at_beat': (ctypes.c_int32, (SturdyAudioTempoMap, ctypes.c_double, ctypes.POINTER(ctypes.c_double))),
+    'sturdy_audio_tempo_map_create': (ctypes.c_int32, (ctypes.POINTER(SturdyAudioTempoChange), ctypes.c_uint32, ctypes.c_double, ctypes.POINTER(SturdyAudioTempoMap))),
+    'sturdy_audio_tempo_map_create_constant': (ctypes.c_int32, (ctypes.c_double, ctypes.c_uint32, ctypes.c_double, ctypes.POINTER(SturdyAudioTempoMap))),
+    'sturdy_audio_tempo_map_next_bar': (ctypes.c_int32, (SturdyAudioTempoMap, ctypes.c_double, ctypes.POINTER(ctypes.c_double))),
+    'sturdy_audio_tempo_map_next_beat': (ctypes.c_int32, (SturdyAudioTempoMap, ctypes.c_double, ctypes.POINTER(ctypes.c_double))),
+    'sturdy_audio_tempo_map_release': (ctypes.c_int32, (SturdyAudioTempoMap,)),
+    'sturdy_audio_tempo_map_seconds_at_beat': (ctypes.c_int32, (SturdyAudioTempoMap, ctypes.c_double, ctypes.POINTER(ctypes.c_double))),
+    'sturdy_audio_tempo_map_set_first_beat': (ctypes.c_int32, (SturdyAudioTempoMap, ctypes.c_double)),
     'sturdy_audio_track_beats': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.c_uint32, ctypes.c_double, ctypes.POINTER(ctypes.c_double), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_audio_track_pitch': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.POINTER(SturdyAudioPitchFrame), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_audio_transcode': (ctypes.c_int32, (ctypes.c_char_p, ctypes.c_char_p, ctypes.POINTER(SturdyAudioEncodeOptions))),
     'sturdy_audio_voxel_grid_bounds': (ctypes.c_int32, (SturdyAudioVoxelGrid, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float))),
     'sturdy_audio_voxel_grid_count': (ctypes.c_int32, (SturdyAudioVoxelGrid, ctypes.POINTER(ctypes.c_uint64))),
@@ -6848,7 +7396,10 @@ _FUNCTIONS = {
     'sturdy_audio_voxel_scene_build': (ctypes.c_int32, (SturdyAudioVoxelGrid, ctypes.POINTER(SturdyAudioVoxelScene))),
     'sturdy_audio_voxel_scene_raycast': (ctypes.c_int32, (SturdyAudioVoxelScene, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.c_float, ctypes.POINTER(ctypes.c_uint8), ctypes.POINTER(SturdyAudioRayHit))),
     'sturdy_audio_voxel_scene_release': (ctypes.c_int32, (SturdyAudioVoxelScene,)),
+    'sturdy_audio_welch_psd': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_float, ctypes.c_uint32, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_audio_window': (ctypes.c_int32, (ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint8, ctypes.c_float, ctypes.POINTER(ctypes.c_float))),
+    'sturdy_audio_window_properties': (ctypes.c_int32, (ctypes.c_uint32, ctypes.c_uint32, ctypes.c_float, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float))),
+    'sturdy_audio_write_png': (ctypes.c_int32, (ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint32, ctypes.c_uint32)),
     'sturdy_auto_exposure_settings_init': (ctypes.c_int32, (ctypes.POINTER(SturdyAutoExposureSettings),)),
     'sturdy_barrier_create': (ctypes.c_int32, (ctypes.c_uint64, ctypes.POINTER(SturdyAsyncObject))),
     'sturdy_barrier_wait': (ctypes.c_int32, (SturdyAsyncObject, ctypes.POINTER(SturdyAsyncOp))),
@@ -7058,6 +7609,7 @@ _FUNCTIONS = {
     'sturdy_engine_next_device_change': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyDeviceChangeEvent))),
     'sturdy_engine_next_drop_event': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyDropEvent), ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_engine_present_timing_feedback': (ctypes.c_int32, (SturdyEngine, SturdySurface, ctypes.POINTER(SturdyPresentTimingFeedback))),
+    'sturdy_engine_propagate_transforms': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyPropagationStats))),
     'sturdy_engine_remove_device_observer': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint64)),
     'sturdy_engine_remove_update_hook': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint64)),
     'sturdy_engine_render_health': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyRenderHealth))),
@@ -7084,9 +7636,24 @@ _FUNCTIONS = {
     'sturdy_file_sync': (ctypes.c_int32, (SturdyAsyncObject, ctypes.c_uint8, ctypes.POINTER(SturdyAsyncOp))),
     'sturdy_file_write': (ctypes.c_int32, (SturdyAsyncObject, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64, ctypes.POINTER(SturdyAsyncOp))),
     'sturdy_file_write_at': (ctypes.c_int32, (SturdyAsyncObject, ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64, ctypes.POINTER(SturdyAsyncOp))),
+    'sturdy_font_cjk_variant': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_uint32),)),
+    'sturdy_font_configure': (ctypes.c_int32, (ctypes.POINTER(SturdyFontSettings),)),
+    'sturdy_font_family_count': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_uint32),)),
+    'sturdy_font_family_name': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_font_prewarm': (ctypes.c_int32, ()),
+    'sturdy_font_register_bytes': (ctypes.c_int32, (ctypes.c_void_p, ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_font_register_path': (ctypes.c_int32, (ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_font_request_init': (ctypes.c_int32, (ctypes.POINTER(SturdyFontRequest),)),
+    'sturdy_font_resolve_role': (ctypes.c_int32, (ctypes.c_char_p, ctypes.c_uint16, ctypes.c_uint8, ctypes.POINTER(ctypes.c_uint8), ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_font_set_group_families': (ctypes.c_int32, (ctypes.c_char_p, ctypes.POINTER(ctypes.c_char_p), ctypes.c_uint32)),
+    'sturdy_font_set_role_families': (ctypes.c_int32, (ctypes.c_char_p, ctypes.POINTER(ctypes.c_char_p), ctypes.c_uint32)),
+    'sturdy_font_settings': (ctypes.c_int32, (ctypes.POINTER(SturdyFontSettings),)),
+    'sturdy_font_settings_init': (ctypes.c_int32, (ctypes.POINTER(SturdyFontSettings),)),
     'sturdy_foveation_build_rate_map': (ctypes.c_int32, (ctypes.POINTER(SturdyViewOptics), ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(ctypes.c_float), ctypes.c_int32, ctypes.c_float, ctypes.POINTER(SturdyFoveationConfig), ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_float))),
     'sturdy_foveation_config_init': (ctypes.c_int32, (ctypes.POINTER(SturdyFoveationConfig),)),
+    'sturdy_foveation_merge_finest': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64)),
     'sturdy_foveation_plan_views': (ctypes.c_int32, (ctypes.POINTER(SturdyFoveationTarget), ctypes.c_uint32, ctypes.POINTER(SturdyGazeSample), ctypes.c_int32, ctypes.c_float, ctypes.POINTER(SturdyFoveationConfig), ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint8, ctypes.c_float, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_foveation_relative_cost': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(ctypes.c_float))),
     'sturdy_frame_camera_look_at': (ctypes.c_int32, (SturdyFrame, ctypes.c_float, ctypes.c_float, ctypes.c_float)),
     'sturdy_frame_graph_connect': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p)),
     'sturdy_frame_graph_describe_json': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
@@ -7191,12 +7758,29 @@ _FUNCTIONS = {
     'sturdy_gamepad_touchpad': (ctypes.c_int32, (ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(SturdyGamepadTouchFinger), ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_gamepad_trigger_effect_init': (None, (ctypes.POINTER(SturdyGamepadTriggerEffect),)),
     'sturdy_gamepad_trigger_sample': (ctypes.c_int32, (ctypes.POINTER(SturdyGamepadTriggerEffect), ctypes.c_float, ctypes.c_float, ctypes.POINTER(SturdyGamepadTriggerSample))),
+    'sturdy_gaze_angle_between_deg': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float))),
+    'sturdy_gaze_capabilities_init': (ctypes.c_int32, (ctypes.POINTER(SturdyGazeCapabilities),)),
+    'sturdy_gaze_direction_from_pixel': (ctypes.c_int32, (ctypes.POINTER(SturdyGazeViewOptics), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float))),
     'sturdy_gaze_direction_in_view': (ctypes.c_int32, (ctypes.POINTER(SturdyGazeSample), ctypes.POINTER(ctypes.c_float), ctypes.c_float, ctypes.POINTER(ctypes.c_float))),
+    'sturdy_gaze_display_geometry_init': (ctypes.c_int32, (ctypes.POINTER(SturdyGazeDisplayGeometry),)),
     'sturdy_gaze_enable_tobii': (ctypes.c_int32, (ctypes.c_char_p, ctypes.c_uint32, ctypes.c_int32, ctypes.POINTER(ctypes.c_uint8))),
     'sturdy_gaze_get_state': (ctypes.c_int32, (ctypes.POINTER(SturdyGazeState),)),
+    'sturdy_gaze_now_ns': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_int64),)),
+    'sturdy_gaze_optics_from_display': (ctypes.c_int32, (ctypes.POINTER(SturdyGazeDisplayGeometry), ctypes.POINTER(SturdyGazeViewOptics))),
+    'sturdy_gaze_optics_from_fov': (ctypes.c_int32, (ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(SturdyGazeViewOptics))),
+    'sturdy_gaze_pixel_from_direction': (ctypes.c_int32, (ctypes.POINTER(SturdyGazeViewOptics), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_gaze_pixel_in_window': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.POINTER(SturdyGazeDisplayRect), ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_gaze_pixels_per_degree': (ctypes.c_int32, (ctypes.POINTER(SturdyGazeViewOptics), ctypes.POINTER(ctypes.c_float))),
+    'sturdy_gaze_provider_add': (ctypes.c_int32, (ctypes.c_char_p, ctypes.c_int32, ctypes.c_int32, ctypes.POINTER(SturdyGazeCapabilities), ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_gaze_provider_count': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_uint32),)),
+    'sturdy_gaze_provider_info': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(SturdyGazeProviderInfo), ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_gaze_provider_remove': (ctypes.c_int32, (ctypes.c_uint32,)),
+    'sturdy_gaze_provider_submit': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(SturdyGazeSample))),
     'sturdy_gaze_sample_init': (ctypes.c_int32, (ctypes.POINTER(SturdyGazeSample),)),
+    'sturdy_gaze_service_config': (ctypes.c_int32, (ctypes.POINTER(SturdyGazeServiceConfig),)),
     'sturdy_gaze_submit': (ctypes.c_int32, (ctypes.POINTER(SturdyGazeSample),)),
     'sturdy_gaze_to_world': (ctypes.c_int32, (ctypes.POINTER(SturdyGazeSample), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_gaze_window_pixel_from_screen_point': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_float), ctypes.POINTER(SturdyGazeDisplayGeometry), ctypes.POINTER(SturdyGazeDisplayRect), ctypes.POINTER(ctypes.c_float))),
     'sturdy_gesture_config_init': (None, (ctypes.POINTER(SturdyGestureConfig),)),
     'sturdy_gltf_import': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, SturdyAsset, ctypes.POINTER(SturdyGltfScene))),
     'sturdy_gltf_instance_at': (ctypes.c_int32, (SturdyGltfScene, ctypes.c_uint32, ctypes.POINTER(SturdyGltfInstance))),
@@ -7351,6 +7935,22 @@ _FUNCTIONS = {
     'sturdy_module_request_unload': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p)),
     'sturdy_module_take_failure': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_motion_blur_settings_init': (ctypes.c_int32, (ctypes.POINTER(SturdyMotionBlurSettings),)),
+    'sturdy_music_player_beat_position': (ctypes.c_int32, (SturdyAudioMusicPlayer, ctypes.POINTER(ctypes.c_double))),
+    'sturdy_music_player_create': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyAudioBus), ctypes.POINTER(SturdyAudioMusicPlayer))),
+    'sturdy_music_player_current_name': (ctypes.c_int32, (SturdyAudioMusicPlayer, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_music_player_current_voice': (ctypes.c_int32, (SturdyAudioMusicPlayer, ctypes.POINTER(SturdyVoice))),
+    'sturdy_music_player_pause': (ctypes.c_int32, (SturdyAudioMusicPlayer,)),
+    'sturdy_music_player_play': (ctypes.c_int32, (SturdyAudioMusicPlayer, ctypes.POINTER(SturdyMusicTrack), ctypes.c_float, ctypes.c_int32, ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_music_player_play_stinger': (ctypes.c_int32, (SturdyAudioMusicPlayer, SturdySound, ctypes.c_int32, ctypes.c_float, ctypes.POINTER(SturdyVoice))),
+    'sturdy_music_player_playing': (ctypes.c_int32, (SturdyAudioMusicPlayer, ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_music_player_queue': (ctypes.c_int32, (SturdyAudioMusicPlayer, ctypes.POINTER(SturdyMusicTrack), ctypes.c_float)),
+    'sturdy_music_player_release': (ctypes.c_int32, (SturdyAudioMusicPlayer,)),
+    'sturdy_music_player_resume': (ctypes.c_int32, (SturdyAudioMusicPlayer,)),
+    'sturdy_music_player_seconds_to_next': (ctypes.c_int32, (SturdyAudioMusicPlayer, ctypes.c_int32, ctypes.POINTER(ctypes.c_double))),
+    'sturdy_music_player_set_volume': (ctypes.c_int32, (SturdyAudioMusicPlayer, ctypes.c_float, ctypes.c_float)),
+    'sturdy_music_player_stop': (ctypes.c_int32, (SturdyAudioMusicPlayer, ctypes.c_float)),
+    'sturdy_music_player_update': (ctypes.c_int32, (SturdyAudioMusicPlayer,)),
+    'sturdy_music_track_init': (ctypes.c_int32, (ctypes.POINTER(SturdyMusicTrack),)),
     'sturdy_nat_default_gateway': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_nat_map_port': (ctypes.c_int32, (ctypes.c_uint8, ctypes.c_uint16, ctypes.POINTER(SturdyPortMapOptions), ctypes.POINTER(SturdyAsyncOp))),
     'sturdy_nat_punch_hole': (ctypes.c_int32, (SturdyAsyncObject, ctypes.POINTER(ctypes.c_char_p), ctypes.c_uint32, ctypes.c_char_p, ctypes.c_int64, ctypes.POINTER(SturdyAsyncOp))),
@@ -7725,6 +8325,7 @@ _FUNCTIONS = {
     'sturdy_render_load_texture': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.c_uint8, ctypes.POINTER(SturdyAsset))),
     'sturdy_render_load_texture_from_memory': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64, ctypes.c_uint8, ctypes.POINTER(SturdyAsset))),
     'sturdy_render_model_info': (ctypes.c_int32, (SturdyEngine, SturdyAsset, ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_render_reset_camera_history': (ctypes.c_int32, (SturdyEngine, SturdySurface)),
     'sturdy_render_set_directional_light': (ctypes.c_int32, (SturdyEngine, SturdyEntity, ctypes.POINTER(ctypes.c_float), ctypes.c_float, ctypes.c_uint8)),
     'sturdy_render_set_light_direction': (ctypes.c_int32, (SturdyEngine, SturdyEntity, ctypes.c_float, ctypes.c_float, ctypes.c_float)),
     'sturdy_render_set_model': (ctypes.c_int32, (SturdyEngine, SturdyEntity, SturdyAsset, ctypes.c_uint8)),
@@ -8090,6 +8691,24 @@ _FUNCTIONS = {
     'sturdy_tcp_shutdown_write': (ctypes.c_int32, (SturdyAsyncObject, ctypes.POINTER(SturdyAsyncOp))),
     'sturdy_tcp_start_tls_client': (ctypes.c_int32, (SturdyAsyncObject, ctypes.c_char_p, ctypes.POINTER(SturdyTlsClientOptions), ctypes.POINTER(SturdyAsyncOp))),
     'sturdy_tcp_start_tls_server': (ctypes.c_int32, (SturdyAsyncObject, ctypes.POINTER(SturdyTlsServerOptions), ctypes.POINTER(SturdyAsyncOp))),
+    'sturdy_text3d_add': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyText3dDesc), ctypes.POINTER(SturdyText3d))),
+    'sturdy_text3d_block_size': (ctypes.c_int32, (SturdyEngine, SturdyText3d, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float))),
+    'sturdy_text3d_clear': (ctypes.c_int32, (SturdyEngine,)),
+    'sturdy_text3d_count': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_text3d_desc_init': (ctypes.c_int32, (ctypes.POINTER(SturdyText3dDesc),)),
+    'sturdy_text3d_enabled': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_text3d_remove': (ctypes.c_int32, (SturdyEngine, SturdyText3d)),
+    'sturdy_text3d_set_billboard': (ctypes.c_int32, (SturdyEngine, SturdyText3d, ctypes.c_uint8)),
+    'sturdy_text3d_set_color': (ctypes.c_int32, (SturdyEngine, SturdyText3d, SturdyVec4)),
+    'sturdy_text3d_set_enabled': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint8)),
+    'sturdy_text3d_set_font': (ctypes.c_int32, (SturdyEngine, SturdyText3d, ctypes.POINTER(SturdyFontRequest))),
+    'sturdy_text3d_set_layout': (ctypes.c_int32, (SturdyEngine, SturdyText3d, ctypes.POINTER(SturdyText3dLayout))),
+    'sturdy_text3d_set_settings': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyText3dSettings))),
+    'sturdy_text3d_set_size': (ctypes.c_int32, (SturdyEngine, SturdyText3d, ctypes.c_float)),
+    'sturdy_text3d_set_text': (ctypes.c_int32, (SturdyEngine, SturdyText3d, ctypes.c_char_p)),
+    'sturdy_text3d_set_transform': (ctypes.c_int32, (SturdyEngine, SturdyText3d, SturdyMat4)),
+    'sturdy_text3d_settings': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyText3dSettings))),
+    'sturdy_text3d_settings_init': (ctypes.c_int32, (ctypes.POINTER(SturdyText3dSettings),)),
     'sturdy_text_input_options_init': (ctypes.c_int32, (ctypes.POINTER(SturdyTextInputOptions),)),
     'sturdy_thread_pin_current': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint8))),
     'sturdy_time_delta_seconds': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_double))),
@@ -8202,19 +8821,43 @@ _FUNCTIONS = {
     'sturdy_ui_tree_target': (ctypes.c_int32, (SturdyEngine, SturdyEntity, ctypes.POINTER(SturdyUiTreeTarget))),
     'sturdy_view_optics_from_display': (ctypes.c_int32, (ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(SturdyViewOptics))),
     'sturdy_view_optics_from_fov': (ctypes.c_int32, (ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(SturdyViewOptics))),
+    'sturdy_voice_add_beat_markers': (ctypes.c_int32, (SturdyVoice, SturdyAudioTempoMap, ctypes.c_double, ctypes.c_double, ctypes.c_uint32, ctypes.c_char_p)),
     'sturdy_voice_add_effect': (ctypes.c_int32, (SturdyEngine, SturdyVoice, SturdyAudioEffect)),
+    'sturdy_voice_add_marker': (ctypes.c_int32, (SturdyVoice, ctypes.c_char_p, ctypes.c_double, ctypes.c_int32, ctypes.c_double, ctypes.c_uint8, ctypes.c_int32, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_voice_clear_loop': (ctypes.c_int32, (SturdyVoice,)),
     'sturdy_voice_describe_json': (ctypes.c_int32, (SturdyEngine, SturdyVoice, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_voice_engine_id': (ctypes.c_int32, (SturdyVoice, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_voice_fade_pitch': (ctypes.c_int32, (SturdyVoice, ctypes.c_float, ctypes.c_float)),
     'sturdy_voice_fade_volume': (ctypes.c_int32, (SturdyVoice, ctypes.c_float, ctypes.c_float)),
+    'sturdy_voice_get_info': (ctypes.c_int32, (SturdyVoice, ctypes.POINTER(SturdyVoiceInfo))),
+    'sturdy_voice_jump_at_marker': (ctypes.c_int32, (SturdyVoice, ctypes.c_char_p, ctypes.c_double, ctypes.c_int32, ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_voice_marker_info': (ctypes.c_int32, (SturdyVoice, ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint8), ctypes.POINTER(ctypes.c_double))),
+    'sturdy_voice_on_marker': (ctypes.c_int32, (SturdyVoice, ctypes.c_char_p, ctypes.c_void_p, ctypes.c_void_p)),
     'sturdy_voice_pause': (ctypes.c_int32, (SturdyVoice,)),
     'sturdy_voice_release': (ctypes.c_int32, (SturdyVoice,)),
+    'sturdy_voice_remove_marker': (ctypes.c_int32, (SturdyVoice, ctypes.c_char_p)),
     'sturdy_voice_resume': (ctypes.c_int32, (SturdyVoice,)),
     'sturdy_voice_seek': (ctypes.c_int32, (SturdyVoice, ctypes.c_double)),
+    'sturdy_voice_seek_to_marker': (ctypes.c_int32, (SturdyVoice, ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_voice_set_effect_parameter': (ctypes.c_int32, (SturdyEngine, SturdyVoice, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_float)),
+    'sturdy_voice_set_loop': (ctypes.c_int32, (SturdyVoice, ctypes.c_double, ctypes.c_double, ctypes.c_int32)),
     'sturdy_voice_set_pitch': (ctypes.c_int32, (SturdyVoice, ctypes.c_float)),
+    'sturdy_voice_set_pitch_semitones': (ctypes.c_int32, (SturdyVoice, ctypes.c_float)),
     'sturdy_voice_set_position': (ctypes.c_int32, (SturdyVoice, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float))),
     'sturdy_voice_set_volume': (ctypes.c_int32, (SturdyVoice, ctypes.c_float)),
     'sturdy_voice_state': (ctypes.c_int32, (SturdyVoice, ctypes.POINTER(ctypes.c_uint8), ctypes.POINTER(ctypes.c_uint8), ctypes.POINTER(ctypes.c_double))),
     'sturdy_voice_stop': (ctypes.c_int32, (SturdyVoice, ctypes.c_float)),
+    'sturdy_voice_stop_at_marker': (ctypes.c_int32, (SturdyVoice, ctypes.c_char_p)),
     'sturdy_volumetric_fog_settings_init': (ctypes.c_int32, (ctypes.POINTER(SturdyVolumetricFogSettings),)),
+    'sturdy_vr_begin_frame': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyVrFrame), ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_vr_counts': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_vr_effective_foveation': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_vr_end_frame': (ctypes.c_int32, (SturdyEngine, ctypes.c_float, ctypes.c_float, ctypes.c_uint8)),
+    'sturdy_vr_get_settings': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyVrSettings))),
+    'sturdy_vr_set_settings': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyVrSettings), ctypes.POINTER(ctypes.c_int32), ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_vr_settings_init': (ctypes.c_int32, (ctypes.POINTER(SturdyVrSettings),)),
+    'sturdy_vr_state': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_int32))),
+    'sturdy_vr_status': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_watch_close': (ctypes.c_int32, (SturdyAsyncObject,)),
     'sturdy_watch_events_stream': (ctypes.c_int32, (SturdyAsyncObject, ctypes.POINTER(SturdyAsyncObject))),
     'sturdy_watch_next': (ctypes.c_int32, (SturdyAsyncObject, ctypes.POINTER(SturdyAsyncOp))),
@@ -8343,6 +8986,40 @@ _DOCS = {
     'sturdy_abi_version_major': 'Major component of the ABI version this library implements.',
     'sturdy_abi_version_minor': 'Minor component of the ABI version this library implements.',
     'sturdy_ambient_occlusion_settings_init': 'Fills `settings` with `struct_size` and engine defaults (High quality, denoiser on).',
+    'sturdy_anim_adapt_clip': 'Picks the right strategy (name remap for shared layouts, humanoid retarget for recognizable humanoids, else a best-effort remap).',
+    'sturdy_anim_apply_additive': '`out = base` plus the difference of `additive` from `reference`, by `weight`.',
+    'sturdy_anim_blend_poses': '`out = lerp(a, b, weight)` joint by joint (rotations slerp).',
+    'sturdy_anim_clip_add_event': 'Adds a named event at `time` seconds.',
+    'sturdy_anim_clip_add_morph_track': 'Adds a morph-weight track for the mesh node `target`: `weight_count` floats per key.',
+    'sturdy_anim_clip_create': 'An empty clip for a skeleton of `joint_count` joints.',
+    'sturdy_anim_clip_recompute_duration': 'Sets the duration to the last key of any track.',
+    'sturdy_anim_clip_sample': "Samples every joint at `time` into `out_pose`; joints without tracks take the skeleton's rest value.",
+    'sturdy_anim_clip_sample_morph': 'Samples morph weights of the track for `target` (empty: the first track); `out_count` gets the number of weights, and `out_weights` may be null to only ask.',
+    'sturdy_anim_clip_set_track': "Sets one joint's track for one property: `key_count` times (strictly increasing, seconds) and `value_count` floats (components per key, times three for cubic spline). `joint_name` (may be null) lets the clip be rebound to another skeleton by name.",
+    'sturdy_anim_clip_wrap_time': 'Wraps (`loop`) or clamps a time into the clip.',
+    'sturdy_anim_graph_instance_create': "A character's running copy of a graph: its own parameters and playback state.",
+    'sturdy_anim_graph_instance_event_count': "Events the last update fired: `out_count` of them; event `index`'s name and clip time.",
+    'sturdy_anim_graph_instance_reset': 'Restarts every node at its entry state; parameters are kept.',
+    'sturdy_anim_graph_instance_root_motion': "Root motion the last update extracted: translation (three floats) and rotation (x y z w), in the root joint's parent space.",
+    'sturdy_anim_graph_instance_state': 'The state the first state machine is in (or fading toward), and whether it is cross-fading.',
+    'sturdy_anim_graph_instance_update': 'Advances by `delta_seconds` and writes the pose (`joint_count` of the skeleton the instance was made with).',
+    'sturdy_anim_graph_load_json': "Loads an animation graph from its JSON document (nodes, state machines, layers, masks and root motion; see `Animation/GraphJson.hpp`). `clips` are looked up by name from the graph's clip nodes; layer masks need `skeleton`. On failure the reason is the last error.",
+    'sturdy_anim_guess_humanoid_map': 'Guesses which joint plays each humanoid slot from bone names and hierarchy (Mixamo, Unreal, Biped, VRM, Rigify and plain conventions). `out_joints` is `STURDY_ANIM_HUMANOID_BONES` indices, `0xFFFFFFFF` for a missing slot; `out_usable` says the rig has a hips, both legs and both arms.',
+    'sturdy_anim_load_bvh': "Parses a BioVision Hierarchy motion-capture file. `scale` 0 picks the unit from the skeleton's height; `z_up` converts a Z-up file. `out_frame_time` (may be null) receives the seconds per frame.",
+    'sturdy_anim_local_to_model': "Each joint's model-space matrix for a local pose (`joint_count` matrices).",
+    'sturdy_anim_morph_apply': 'One vertex after applying `weights` (`target_count` of them): position and normal in, position and normal out (three floats each).',
+    'sturdy_anim_morph_create': 'Builds sparse morph targets from dense per-target deltas: `target_count` targets, each `vertex_count` position deltas (three floats) and, if `normal_deltas` is not null, as many normal deltas. `names` are UTF-8.',
+    'sturdy_anim_normalize_joint_name': 'The lower-case, prefix-stripped form of a bone name ("mixamorig:LeftArm" becomes "leftarm").',
+    'sturdy_anim_remap_clip_by_name': 'Rebinds `clip` to `target` by joint name. The result is a new clip.',
+    'sturdy_anim_retarget_clip': 'Retargets `clip` (authored for `source`) onto `target` through humanoid maps (`STURDY_ANIM_HUMANOID_BONES` indices each). `sample_rate` is the baked rate (0 for 30); `hips_translation_scale` is negative to derive it from the rigs. A new clip results.',
+    'sturdy_anim_skeleton_create': 'A skeleton of `joint_count` joints, parents first (`parents[i] < i`, or `0xFFFFFFFF` for a root). `names` are UTF-8. `rest_pose` is a pose; `inverse_bind` is `joint_count` matrices, or null for identity.',
+    'sturdy_anim_skeleton_find_joint': 'The joint called `name`; `out_index` is `0xFFFFFFFF` when there is none.',
+    'sturdy_anim_skeleton_rest_pose': 'The rest pose, `joint_count * STURDY_ANIM_POSE_STRIDE` floats.',
+    'sturdy_anim_skin_matrices': "Each joint's skinning matrix (model matrix times inverse bind) for a local pose.",
+    'sturdy_anim_skin_vertices': 'Linear-blend skins `count` vertices. `joints` is four joint indices per vertex, `weights` four weights; positions, normals and tangents are three floats each (normals and tangents may be null). Outputs have the same shape as the inputs they come from.',
+    'sturdy_anim_solve_chain': 'FABRIK for a chain of `joint_count` joints, each the child of the one before; the first stays put.',
+    'sturdy_anim_solve_look_at': 'Turns a joint so its local `forward_axis` (three floats, null for +Z) faces `target`, by at most `max_angle_degrees` from the animated direction.',
+    'sturdy_anim_solve_two_bone': 'Bends a two-joint limb (leg, arm) so its tip reaches `target` (model space). `pole` (three floats, may be null) is the direction the middle joint bends toward. Edits `pose` in place; `out_reached` (may be null) tells whether the target was within reach.',
     'sturdy_animation_adopt': "Retargets every clip of the set onto the entity's skeleton (by bone name when the rigs match, through a humanoid mapping otherwise) and adds them to the entity so `sturdy_animation_play` can play them.",
     'sturdy_animation_clip_count': 'Returns how many clips the entity can play by name.',
     'sturdy_animation_clip_name': "Reads the name of the entity's clip `index`. See the string-output convention above.",
@@ -8379,16 +9056,29 @@ _DOCS = {
     'sturdy_async_spawn': 'Runs `task` on a background thread.\n\nStarts the scheduler if it is not already running.',
     'sturdy_async_wait': 'Blocks until a task finishes.\n\nReports `STURDY_ERROR_BUSY` when called from a scheduler worker thread. Waiting there can deadlock — the task you are waiting for may be queued behind you on the very pool you are occupying — so it is refused rather than risked.',
     'sturdy_async_worker_count': 'Returns how many worker threads the scheduler has.\n\nZero when it is not running. Useful for sizing your own work splitting to the machine.',
+    'sturdy_audio_add_ducking': 'Lowers `target_bus` by `reduction_db` while `trigger_bus` is louder than `threshold_db`, easing in over `attack_seconds` and out over `release_seconds`.',
+    'sturdy_audio_analytic_envelope': 'The amplitude envelope (magnitude of the analytic signal) of mono samples: `count` floats.',
+    'sturdy_audio_autocorrelation': 'Autocorrelation up to `max_lag` (0: all lags), optionally normalised so lag 0 is 1.',
     'sturdy_audio_bus_add_effect': 'Appends the effect to `bus`; the engine owns it from here and the handle is consumed.',
     'sturdy_audio_bus_create': "Creates a bus on `output` feeding `parent` (null: the output's master). `volume` 1 is unity.",
+    'sturdy_audio_bus_create_reverb': 'A bus that is a reverb (`rt60` seconds to decay, `size` and `damping` 0 to 1 shaping the room); voices send to it with an aux send.',
     'sturdy_audio_bus_levels': 'Peak and RMS of the last mixed block of a bus (for level meters).',
     'sturdy_audio_bus_master': 'The master bus of `output` (0 is the primary output).',
+    'sturdy_audio_bus_set_effect_parameter': "Sets one parameter of the `effect_index`-th effect on a bus, by the parameter's name.",
     'sturdy_audio_capture_describe_json': 'A microphone: device, channels, rate, layout, dropped samples and the source it feeds.',
     'sturdy_audio_capture_peak': 'Highest absolute sample of a channel since the last call (for level meters).',
     'sturdy_audio_capture_play': 'Plays the capture through the engine (voice chat monitoring, effects chains).',
     'sturdy_audio_capture_read': 'Reads up to `frames` interleaved float frames the microphone has captured since the last read (the first call starts a private copy of the stream, so playing the capture and reading it do not take audio from one another). `out_frames` receives how many were written; call it from one thread, at least as often as the device fills its buffer, to encode or send what was captured.',
     'sturdy_audio_capture_start': 'Opens a microphone or audio interface at any channel count it offers. `device_name` null or empty selects the default input. The capture is playable and readable through the stream it exposes.',
     'sturdy_audio_capture_stop': 'Closes the device. Voices playing the capture end.',
+    'sturdy_audio_chromagram': 'Energy per pitch class (C, C#, ... B) per frame, each frame scaled to a peak of 1: `frames * 12` floats. `low_hz` / `high_hz` of 0 mean 55 / 5000 Hz.',
+    'sturdy_audio_clock_seconds': 'The audio clock: seconds of audio mixed since the engine started.',
+    'sturdy_audio_copy_output_tap': 'Copies the most recent `sample_count` (at most 8192) mono-mixed samples of an output to `out_samples`, for an oscilloscope or a spectrum display.',
+    'sturdy_audio_cross_correlation': 'Full cross-correlation of `a` and `b` (`a_count + b_count - 1` values).',
+    'sturdy_audio_cue_add_variation': 'Adds a variation: `weight` for random choice, `volume` a gain of its own. The cue keeps the sound alive.',
+    'sturdy_audio_cue_play': 'Plays the cue. `options` (may be null) gives the position, volume and pitch scaling and delay of this play, and `bus` (may be null) where it is routed. `now_seconds` is any steady clock (`sturdy_audio_clock_seconds` will do), for the cooldown. `out_voice` (may be null) receives the first voice started; `out_played` is false when the cue refused (empty, cooling down or at its limit).',
+    'sturdy_audio_cue_player_create': 'A player that plays cues on one audio world. `seed` 0 is 1.',
+    'sturdy_audio_dct2': 'Orthonormal DCT-II and its inverse: `count` floats each.',
     'sturdy_audio_detect_onsets': 'Onset times in seconds. Same copy convention as the other lists: `out_count` receives how many there are; at most `capacity` are written.',
     'sturdy_audio_device_describe_json': 'The playback devices of an audio system (backend name, device count, latency, whether it fell back to silence), as JSON.',
     'sturdy_audio_devices_json': 'The playback (`capture` false) or capture devices on this machine, as a JSON array of `{name, is_default, max_channels, sample_rates}`.',
@@ -8407,8 +9097,10 @@ _DOCS = {
     'sturdy_audio_estimate_delay': 'How much later `b` is than `a` (negative: earlier), by GCC-PHAT: for microphone arrays, echo and latency measurement. `max_delay_seconds` 0 searches all.',
     'sturdy_audio_estimate_pitch': 'YIN fundamental frequency of one frame (a few periods of the lowest pitch wanted). Frequency 0 means no clear pitch.',
     'sturdy_audio_estimate_tempo': 'Tempo in beats per minute between `min_bpm` and `max_bpm`, with a confidence 0..1.',
+    'sturdy_audio_fast_convolve': 'Convolution by FFT (`a_count + b_count - 1` values): reverbs, filters, impulse responses.',
     'sturdy_audio_fft_real': 'Real FFT of `n` (any length >= 2) samples to `n / 2 + 1` bins in `re` / `im` (unscaled), and back (scaled: the round trip is exact).',
     'sturdy_audio_formats_json': 'The formats this build can write and read: `{"encoders":[{"format":3,"name":"FLAC","extension":".flac"}...],"decoder_extensions":[...]}`.',
+    'sturdy_audio_frequency_to_midi': 'Hertz to a (fractional) MIDI note number and back (A4 = 440 Hz = note 69).',
     'sturdy_audio_graph_add_ducker': 'Lowers the signal on port 0 while the key on port 1 is above `threshold_db`, by up to `depth_db`.',
     'sturdy_audio_graph_add_effect': "Adds an effect (the handle is consumed) working on `channels` channels. A null/empty name uses the effect's own.",
     'sturdy_audio_graph_add_feedback': 'A one-block delay: the way back around a loop (the only place a graph may feed back on itself).',
@@ -8427,7 +9119,10 @@ _DOCS = {
     'sturdy_audio_materials_add': 'Adds (or replaces, by name) a material. `absorption[3]`: fraction of incident energy absorbed per band; `transmission[3]`: fraction of amplitude passing through one surface per band; `scattering`: 0 mirror ... 1 fully diffuse. All in 0..1.',
     'sturdy_audio_materials_create': 'A table of acoustic materials. With `with_defaults` it starts with concrete, brick, wood, glass, drywall, carpet, metal, fabric and foliage (ids 0..8 in that order); otherwise it is empty. Frequency bands everywhere are: below 250 Hz, 250 Hz - 4 kHz, above 4 kHz.',
     'sturdy_audio_materials_find': '`STURDY_ERROR_OUT_OF_RANGE` when there is no material of that name.',
+    'sturdy_audio_mel_spectrogram': 'Mel-scale power spectrogram of mono samples: `frames * bands` floats, frame-major. `low_hz` / `high_hz` of 0 mean 0 Hz / Nyquist. `decibels` converts the power to decibels (floor -120).',
+    'sturdy_audio_mfcc': 'Mel-frequency cepstral coefficients per frame (`frames * coefficients` floats): the DCT-II of the log mel spectrogram in decibels.',
     'sturdy_audio_network_sink_start': "Sends one of the engine's outputs (the layout you gave it: stereo, 5.1, 7.1.4, ...) onto the network as it is produced. Create the system with a second output (`SturdyAudioSystemOptions`) for this: the primary output belongs to the device, secondary outputs follow it.",
+    'sturdy_audio_octave_bands': 'Level per 1/`bands_per_octave`-octave band of one magnitude spectrum (`fft_size / 2 + 1` bins).',
     'sturdy_audio_parameters_bind_bus_volume': 'Each `bind_*` takes a time constant `smoothing_seconds` (0 follows at once) and returns a binding id for `sturdy_audio_parameters_unbind`.',
     'sturdy_audio_parameters_create': 'Game-state parameters: named values the game sets, mapped through curves onto buses, effects, voices, graphs and callbacks. Release before disabling audio.',
     'sturdy_audio_parameters_define': 'Defines (or finds) a parameter; values are clamped to [minimum, maximum].',
@@ -8437,8 +9132,14 @@ _DOCS = {
     'sturdy_audio_patch_create': "A synthesis patch described as JSON (the same format as `load_patch_json`; `//` comments are allowed), as a source at the engine's rate. Node types: constant, param, oscillator, noise (white/pink/brown), envelope, envelope_ar, envelope_segments, filter, add, multiply, mix, scale, saturate, delay, midi_to_hz, lfo, random, sample_hold, slew, waveshape (clip, fold, tanh, sine, chebyshev3, asymmetric, crush, rectify), resonator_bank, waveguide (string, tube), modal, granular, math, clamp. A mistake is reported (with the node's id) in `error_buffer` and `STURDY_ERROR_INVALID_ARGUMENT` is returned. The patch's `param` nodes are its live controls: `sturdy_audio_source_set_parameter`.",
     'sturdy_audio_patch_create_with_sounds': '`sturdy_audio_patch_create` with sounds a `granular` node can name: `sounds[i]` is found as `names[i]`.',
     'sturdy_audio_probe_json': 'What a file is, without decoding it: codec, channels, sample rate, length, layout, tags, markers and loop region, as JSON.',
+    'sturdy_audio_real_cepstrum': 'The real cepstrum: `count` floats.',
+    'sturdy_audio_record_events': "Starts or stops keeping voice events for `sturdy_audio_take_events`: a host that polls instead of using callbacks. Off by default; turning it off drops what was waiting. Events are collected when the audio system updates (`sturdy_audio_system_update`, or the engine's update), and 4096 are kept at most.",
     'sturdy_audio_recorder_start_capture': 'Records a microphone, or a stream you feed, to a file on a worker thread, in any format and channel count. The recorder keeps taking audio until stopped. `..._start_stream` records what is pushed into a stream (use it for decoded call audio or a bus tap).',
     'sturdy_audio_recorder_stop': "Writes what is buffered and finishes the file. Returns the encoder's error if the recording failed.",
+    'sturdy_audio_render_bars': 'Vertical bars for `count` values in 0..1 (a spectrum display).',
+    'sturdy_audio_render_goniometer': 'A goniometer (stereo phase scope), `size` pixels square, from matching left and right samples.',
+    'sturdy_audio_render_spectrogram': 'A spectrogram of the same kind of range as an image, coloured by `color_map` (0 grey, 1 viridis, 2 magma, 3 inferno, 4 heat, 5 ice); `scale` 0 linear, 1 log, 2 mel.',
+    'sturdy_audio_render_waveform': "An RGBA image, `width * height * 4` bytes, top row first. Waveform of a sound's frames [start_frame, end_frame) (0, 0: all), drawn into `out_rgba` (`capacity` bytes; `STURDY_ERROR_BUFFER_TOO_SMALL` when short). Colours are 0xRRGGBBAA; 0 keeps the default of that colour. `stacked` gives each channel its own lane, otherwise they fold into one.",
     'sturdy_audio_reverb_attach': 'Puts a physical reverb on `bus`: a convolution reverb whose response is the room the listener stands in, solved in the background and refreshed as the listener moves. Send sounds to the bus (`aux_bus`) to hear it. The engine owns the reverb; the handle is for reading its measurements.',
     'sturdy_audio_reverb_release': 'Stops updating the reverb (the effect stays on its bus with the last response) and drops the handle.',
     'sturdy_audio_reverb_set_scene': 'Replaces the geometry (the level changed); the room is solved again at the next frame.',
@@ -8452,6 +9153,7 @@ _DOCS = {
     'sturdy_audio_rtp_receiver_stream': 'The received audio as a stream handle (shared with the receiver; release it independently).',
     'sturdy_audio_rtp_sender_create': "Sends audio to `host:port` as it is written (a microphone, the engine's output, a file). `local_port` 0 picks one; `paced` holds writes back to the stream's natural rate (for sending a file faster than real time).",
     'sturdy_audio_rtp_sender_sdp': 'The session description a receiver needs to join this stream.',
+    'sturdy_audio_set_output_volume': 'The master volume of an output (0 to 1 and beyond).',
     'sturdy_audio_sink_start': 'Sends one engine output to `callback`. Output 0 is the primary output: the sink then drives the mix itself (real-time, or as fast as possible when `realtime` is false), so combine it with `open_device = false`.',
     'sturdy_audio_source_attach': "Gives an entity a sound source that follows it (the engine's audio systems keep it positioned).",
     'sturdy_audio_source_create_custom': 'A generator of your own (a synthesizer, a network feed, a decoder you run yourself). Different sample rates are converted.',
@@ -8463,6 +9165,7 @@ _DOCS = {
     'sturdy_audio_spectrum_bars': '`count` bars between `low_hz` and `high_hz`, each 0..1 on a decibel scale from `floor_db` to 0; `peaks` (may be null) receives the held peak markers.',
     'sturdy_audio_spectrum_magnitudes': 'The latest magnitude spectrum (`fft_size / 2 + 1` bins), and its features.',
     'sturdy_audio_spectrum_push': 'Adds mono samples; `out_spectra` (may be null) receives how many new spectra were computed.',
+    'sturdy_audio_stereo_correlation': 'Correlation of two channels: 1 for identical, 0 for unrelated, -1 for inverted (mono-compatibility).',
     'sturdy_audio_stream_close': 'Marks the end of the stream; the voice finishes when it has drained.',
     'sturdy_audio_stream_create': 'A source you feed yourself: voice chat, a video soundtrack, procedural audio. Interleaved float frames in, any channel count up to 256; sample-rate differences and clock drift are corrected on playback.',
     'sturdy_audio_stream_create_ex': '`sturdy_audio_stream_create` with prefill, latency cap, drift control and an explicit channel layout.',
@@ -8475,7 +9178,13 @@ _DOCS = {
     'sturdy_audio_system_pull': 'Renders `frames` frames of an output into `out` (`capacity` floats, `frames * channels` needed): for systems with no device. Fails when a device is pulling the output.',
     'sturdy_audio_system_release': 'Stops the devices and frees the system (every handle made from it expires).',
     'sturdy_audio_system_update': 'One frame: sets the listener (`position[3]`, `rotation[4]` as a unit quaternion x y z w, both may be null for the origin and no rotation), hands the spatial voices to the acoustics provider, advances the physical reverbs, collects finished voices and runs callbacks. `delta_seconds` is the time since the last call. Call it regularly (every frame, or at least every 50 ms).',
+    'sturdy_audio_take_events': 'Moves up to `capacity` recorded events, oldest first, into `out_events`; `out_count` receives how many, `out_remaining` (may be null) how many are still waiting.',
+    'sturdy_audio_tempo_map_beat_in_bar': 'The position of `beat` within its bar (0 on the downbeat), and the bar number (from 0) it falls in.',
+    'sturdy_audio_tempo_map_create': 'A map of `count` changes (ascending beats, the first at beat 0).',
+    'sturdy_audio_tempo_map_create_constant': 'One steady tempo; beat 0 falls `first_beat_seconds` into the audio.',
+    'sturdy_audio_tempo_map_next_beat': 'The next beat or bar line after `beat`, and the first at or after it.',
     'sturdy_audio_track_beats': 'Beat times in seconds for a tempo (0: estimate it first).',
+    'sturdy_audio_track_pitch': 'YIN pitch over a whole signal, one result per hop (frequency 0: no clear pitch).',
     'sturdy_audio_transcode': 'Converts a file to another format in constant memory, whatever its length. Tags, markers and the loop region of the source are carried over unless the options carry tags.',
     'sturdy_audio_voxel_grid_bounds': "The grid's bounds in meters (`low[3]`, `high[3]`); `STURDY_ERROR_NOT_AVAILABLE` when it is empty.",
     'sturdy_audio_voxel_grid_create': 'A sparse grid of cubes `voxel_size` meters wide whose lowest corner is at `origin + coordinate * voxel_size`. `origin` may be null (zero).',
@@ -8485,7 +9194,10 @@ _DOCS = {
     'sturdy_audio_voxel_grid_voxelize_mesh': 'Voxelizes a triangle mesh: every voxel a triangle touches gets `material`. `positions` is `vertex_count` x 3 floats, `indices` three per triangle. `transform` (column-major 4x4, may be null for identity) places the mesh in the world. With `keep_existing` voxels that already hold a material keep it. `out_added` (may be null) receives the number of voxels newly filled.',
     'sturdy_audio_voxel_scene_build': "Builds the bounding-volume hierarchy over a grid's voxels (neighbours of one material merged into boxes). A snapshot: later edits to the grid do not change it.",
     'sturdy_audio_voxel_scene_raycast': 'Nearest surface along `direction` (unit) within `max_distance`. `out_hit` is filled only when `*out_hit_found` is set.',
+    'sturdy_audio_welch_psd': 'Welch power spectral density: `out_frequencies` and `out_density` each get `out_count` floats (`segment / 2 + 1`). `window_type` is the `sturdy_audio_window` kind.',
     'sturdy_audio_window': 'Window types: 0 rectangular, 1 Hann, 2 Hamming, 3 Blackman, 4 Blackman-Harris, 5 Nuttall, 6 flat-top, 7 Kaiser, 8 Gaussian, 9 Tukey, 10 sine.',
+    'sturdy_audio_window_properties': 'The numbers that describe a window: the amplitude a windowed sine reads at its bin, the mean of the squares, and the equivalent noise bandwidth in bins.',
+    'sturdy_audio_write_png': 'Writes an RGBA image (as `sturdy_audio_render_*` makes) to a PNG file.',
     'sturdy_auto_exposure_settings_init': 'Fills `settings` with `struct_size` and engine defaults (disabled — auto exposure is opt-in).',
     'sturdy_barrier_create': 'A rendezvous of `parties` callers. Object "barrier"; `sturdy_barrier_wait` has number 1 for exactly one of them (the last to arrive).',
     'sturdy_bloom_settings_init': 'Fills `settings` with `struct_size` and engine defaults.',
@@ -8619,6 +9331,7 @@ _DOCS = {
     'sturdy_engine_mouse_position': 'Reads the cursor position in window coordinates.',
     'sturdy_engine_next_device_change': 'Pops the oldest device change (switch, rollback, automatic device-loss recovery) in order. `STURDY_ERROR_NOT_AVAILABLE` when none is waiting.',
     'sturdy_engine_next_drop_event': 'Pops the oldest drag-and-drop step in arrival order. `STURDY_ERROR_NOT_AVAILABLE` when none is waiting. The data (file path or text) of the event is written into `data_buffer` (string-output convention; may be null with capacity 0 to skip it). When the buffer is too small the call fails with `STURDY_ERROR_BUFFER_TOO_SMALL`, `out_event->data_length` and `out_length` say how much is needed, and the event stays queued.',
+    'sturdy_engine_propagate_transforms': 'Recomputes every `WorldTransform` driven by a `Transform` (parents first). `update` and render extraction already do this; call it after moving things outside a frame (editor tools, tests) to see the result immediately.',
     'sturdy_engine_remove_update_hook': 'Removes a hook; safe from inside the hook itself. `STURDY_ERROR_NOT_AVAILABLE` for an unknown id.',
     'sturdy_engine_render_health_last_error': 'Message of the most recent frame failure (string-output convention); empty until one happens.',
     'sturdy_engine_request_redraw': 'Renders a frame as soon as possible (`STURDY_FRAME_MODE_ON_DEMAND`; a no-op in continuous mode).',
@@ -8638,9 +9351,24 @@ _DOCS = {
     'sturdy_file_size': 'Number: the size in bytes.',
     'sturdy_file_sync': 'Flushes to stable storage (fsync, or fdatasync when `data_only`).',
     'sturdy_file_write': 'Writes all of `data` at the cursor. Number: bytes written.',
+    'sturdy_font_cjk_variant': 'The Han form in effect: 0 Simplified, 1 Traditional, 2 Japanese, 3 Korean.',
+    'sturdy_font_configure': "Replaces the font manager's settings.",
+    'sturdy_font_family_count': "How many font families exist (bundled, registered and, unless disabled, the system's), sorted.",
+    'sturdy_font_family_name': 'The name of family `index` (string-output convention).',
+    'sturdy_font_prewarm': "Starts scanning the system's fonts on a background thread.",
+    'sturdy_font_register_bytes': 'Adds a font held in memory. The bytes are copied and kept for the life of the process.',
+    'sturdy_font_register_path': 'Adds a font file, or every font in a directory, to the catalog. `out_added` (may be NULL) receives how many faces were added.',
+    'sturdy_font_request_init': 'Fills `request` with the defaults (`ui` role, weight 400).',
+    'sturdy_font_resolve_role': 'The family a role resolves to for the given style (string-output convention); `out_found` is false when the role has no font here.',
+    'sturdy_font_set_group_families': 'Overrides the families tried to cover a glyph group (`latin`, `han`, `thai`, `emoji`, ...).',
+    'sturdy_font_set_role_families': 'Overrides the families tried for a role ahead of its defaults, in order. `count` of 0 restores the defaults.',
+    'sturdy_font_settings': 'Reads the current settings into `out_settings` (its strings are not returned; the three family fields are NULL). `out_settings->struct_size` must be set.',
+    'sturdy_font_settings_init': 'Fills `settings` with the defaults (system fonts on, `Auto` CJK, bundled emoji first).',
     'sturdy_foveation_build_rate_map': 'Builds the per-tile shading-rate map of a view for a gaze. Each output byte is `(log2_width < < 2) | log2_height` for one tile, row-major with the top row first. `gaze_direction` is three floats in the view\'s own space (see `sturdy_gaze_direction_in_view`), or null for "no usable gaze" (a fixed profile centred on the view). `out_tiles_x`, `out_tiles_y` and `out_relative_cost` (mean of 1 / fragment area; 1 is full rate everywhere) are always written when not null; `out_texels` (capacity `texel_capacity` bytes, may be null to only query the size) receives the map, and `STURDY_ERROR_BUFFER_TOO_SMALL` says it did not fit.',
     'sturdy_foveation_config_init': "Fills `config` with `struct_size` and the engine's defaults (three rings at 6, 18 and 35 degrees, up to 4x4 in the periphery).",
+    'sturdy_foveation_merge_finest': 'The finest coverage of several rate maps of one size: each tile takes the rate of the map that wants it shaded most finely. The maps lie back to back in `texels`, `map_count` of them, each `tiles_x * tiles_y` bytes; the result (`tiles_x * tiles_y` bytes) goes to `out_texels`, which has `texel_capacity` bytes (`STURDY_ERROR_BUFFER_TOO_SMALL` if not).',
     'sturdy_foveation_plan_views': "Builds the foveation maps for every display of a headset from one gaze sample, projecting the gaze into each display separately through that display's own optics (an eye whose field of view is clipped on the nose side centres its fine region where the gaze lands in its own image). When `layered_rate_images` is false (the device has one shading-rate image for both eyes of a multiview pass) the maps are merged, finest rate winning, and `out_map_count` is 1. Maps are written back to back into `out_texels`, each `ceil(width_px / tile_width_px) * ceil(height_px / tile_height_px)` bytes in target order (the merged map is one such block for the first target). `fallback_distance_m` is the fixation distance assumed when the sample reports none (zero or less: direction only, which is right for an OpenXR eye gaze pose). A sample with no usable ray (invalid, or screen-space) gives each display the fixed profile centred on its view. `out_texels` may be null to only query `out_map_count` and `out_total_texels`; `STURDY_ERROR_BUFFER_TOO_SMALL` says it did not fit.",
+    'sturdy_foveation_relative_cost': 'The relative shading cost of one rate map (`tiles_x * tiles_y` bytes): the mean over tiles of 1 / fragment area, 1 being full rate everywhere.',
     'sturdy_frame_camera_look_at': 'Points the camera at a world-space target, keeping `+Y` as up.',
     'sturdy_frame_graph_connect': 'Connects `from_pin` of one node to `to_pin` of another in the same stage (an input takes one connection: disconnect it first).',
     'sturdy_frame_graph_describe_json': '`{installed, scene: <graph >, post: <graph >}`, each graph as in `sturdy_render_graph_describe_json` plus a `stage` field.',
@@ -8716,12 +9444,24 @@ _DOCS = {
     'sturdy_gamepad_set_trigger_effect': "Sets a trigger's feel on any pad and says how it was done. Pads without adaptive triggers are driven each frame from the trigger's pull (the engine does it while gamepads are enabled), so a game calls this on whatever is plugged in. Only an unknown pad fails.",
     'sturdy_gamepad_state': 'The current state of a mapped gamepad (`STURDY_ERROR_NOT_AVAILABLE` for an unknown or unmapped device).',
     'sturdy_gamepad_take_events': 'Devices connected or disconnected since the last call: writes up to `capacity` events and sets `*out_count`.',
+    'sturdy_gaze_capabilities_init': 'Fills `capabilities` with `struct_size` and nothing supported.',
+    'sturdy_gaze_direction_from_pixel': 'The unit view-space direction of `pixel` (x, y).',
     'sturdy_gaze_direction_in_view': "A sample's gaze direction as seen from one view (an eye's, a camera's): the point the eyes converge on, expressed in that view's space. `space_to_view` is 16 floats, column-major, taking the sample's space to the view's; `fallback_distance_m` is used when the sample reports no convergence distance (2 is a good default). `out_direction` is three floats (a unit vector; (0, 0, -1) for an invalid sample).",
     'sturdy_gaze_enable_tobii': "Looks for Tobii's Stream Engine runtime and, if it is installed, registers the eye tracker on the flat display as the engine's display gaze source (below a headset's tracker, above one a host feeds in). The engine neither bundles nor links Tobii's SDK: the library is opened at run time, so a machine without it is an ordinary result, not an error. `library_path` names the library (null or empty tries `STURDY_TOBII_LIBRARY`, then the usual names); `display_id` is the display the tracker is mounted to (`SturdyGazeSample::display_id`); `field_of_use` is 1 for interactive use (2, analytical, needs a Tobii licence). `out_enabled` (may be null) tells whether a provider was registered; the reason it was not is written to the engine log.",
     'sturdy_gaze_get_state': "The current gaze. Fails with `STURDY_ERROR_UNSUPPORTED_STRUCT_SIZE` when `out_state->struct_size` is smaller than this engine's struct.",
+    'sturdy_gaze_now_ns': 'The engine clock in nanoseconds: what `SturdyGazeSample::timestamp_ns` and the service use.',
+    'sturdy_gaze_optics_from_fov': "The field of view as OpenXR's four signed angles in radians: `angle_left` and `angle_down` are negative, `angle_right` and `angle_up` positive.",
+    'sturdy_gaze_pixel_from_direction': 'The pixel `direction` (x, y, z) lands on; `out_visible` false when it is behind the view.',
+    'sturdy_gaze_provider_add': "Registers a provider of the host's own, fed by `sturdy_gaze_provider_submit`: a second tracker, a network bridge. `priority` ranks it against the others (the engine uses 30 for a headset, 20 for a display tracker, 10 for `sturdy_gaze_submit`'s shared provider, 0 for a simulation; higher wins). `kind` is what its samples report as their source. `out_id` receives the id to submit to and to remove.",
+    'sturdy_gaze_provider_count': "The number of providers registered with the service (the engine's own headset and display trackers, the shared external one, and any added here).",
+    'sturdy_gaze_provider_info': 'One provider, by position (0 to count - 1). The name goes to `name_buffer` by the usual output-string convention (`name_capacity` bytes including the terminator, `*out_name_length` the bytes needed including it); both may be null to skip it. `out_info->struct_size` must be set.',
+    'sturdy_gaze_provider_remove': 'Stops and forgets a provider: one made by `sturdy_gaze_provider_add`, or one the engine registered itself. An unknown id is not an error.',
+    'sturdy_gaze_provider_submit': 'Queues a sample on a provider made by `sturdy_gaze_provider_add`; `STURDY_ERROR_INVALID_HANDLE` for any other id.',
     'sturdy_gaze_sample_init': 'Fills `sample` with `struct_size` and neutral defaults (looking straight ahead, full confidence, nothing valid).',
+    'sturdy_gaze_service_config': 'The configuration the service was created with. `out_config->struct_size` must be set.',
     'sturdy_gaze_submit': "Feeds a measurement from a tracker the host owns; every consumer of gaze (including foveation) then sees it, ranked below the engine's own headset and display trackers and above a simulation. The measurement is smoothed and classified like any other.",
     'sturdy_gaze_to_world': "A sample's combined ray in world space. `space_to_world` is 16 floats, column-major: the rig pose for a tracking-space sample, the head pose for a head-space one (ignored for a world-space one). `out_origin` and `out_direction` are three floats each; `out_ok` is false for a screen-space or invalid sample.",
+    'sturdy_gaze_window_pixel_from_screen_point': 'A normalized screen point (0..1 over the display) as a pixel inside `window`.',
     'sturdy_gltf_import': 'Imports a glTF or GLB file, creating a model asset for every mesh it contains.\n\nImporting does not put anything in the world — it produces assets and a description of how the file arranged them. Call `sturdy_gltf_spawn_all` to reproduce that arrangement, or walk the instances yourself if you want to filter or re-place them.',
     'sturdy_gltf_instance_at': 'Reads the node instance at `index`.',
     'sturdy_gltf_instance_count': 'Returns how many node instances the scene places.',
@@ -8831,6 +9571,13 @@ _DOCS = {
     'sturdy_module_request_unload': 'Unloads a module: its `on_shutdown` runs, what it registered is removed, and it is destroyed. Refused when another module names it in `after`. Returns `STURDY_ERROR_NOT_AVAILABLE` when the game was not started with `sturdy_runtime_run_modules`.',
     'sturdy_module_take_failure': 'Takes the oldest message of a live change that failed, copying it out (see the string-output convention above); it is removed only when the copy succeeded, so a too-small buffer can be retried.',
     'sturdy_motion_blur_settings_init': 'Fills `settings` with `struct_size` and engine defaults (disabled — motion blur is opt-in).',
+    'sturdy_music_player_beat_position': "The current track's position in beats, and the seconds until the grid point `quantize` names.",
+    'sturdy_music_player_create': 'A music player on `bus` (null: the primary master), crossfading and quantising between tracks.',
+    'sturdy_music_player_current_voice': 'The voice of the current track (release it when done); `STURDY_ERROR_NOT_AVAILABLE` when nothing plays.',
+    'sturdy_music_player_play': 'Starts `track`, crossfading from the current one over `crossfade_seconds`, at the time `quantize` says. `out_started` is false when the track could not be opened.',
+    'sturdy_music_player_play_stinger': 'A one-shot laid over the music on the grid. `out_voice` (may be null) receives its voice.',
+    'sturdy_music_player_queue': 'Plays `track` when the current one ends.',
+    'sturdy_music_player_update': 'Drives crossfades, queued tracks and scheduled starts; call once per frame.',
     'sturdy_nat_default_gateway': 'The default gateway\'s address ("" when it cannot be determined).',
     'sturdy_nat_map_port': 'Asks the router to forward a public port to this machine (PCP, NAT-PMP or UPnP IGD). Object "mapping". Number: granted lifetime in seconds (0: permanent — remove it yourself). Fields: external_host, external_port, method, gateway. Renew before half the lifetime.',
     'sturdy_nat_punch_hole': 'UDP hole punching: both peers call this at once with the other\'s candidate addresses ("host:port") and a shared secret. Text/number: the candidate that answered; keep using the same socket afterwards. Fails with `STURDY_IO_TIMED_OUT` (typical of symmetric NATs: use a relay).',
@@ -9098,6 +9845,7 @@ _DOCS = {
     'sturdy_render_load_texture': 'Loads a texture from an encoded image file (PNG, JPEG, and the rest the engine decodes).',
     'sturdy_render_load_texture_from_memory': 'Decodes a texture from an in-memory encoded image (PNG, JPEG, and the rest the engine decodes) — the same decoder `sturdy_render_load_texture` uses, without requiring the bytes to already be a file on disk. For an image downloaded, generated, or packaged some other way.',
     'sturdy_render_model_info': 'Reports how much geometry a model asset holds.',
+    'sturdy_render_reset_camera_history': 'Forgets the temporal camera history kept for `surface` (for a camera cut or teleport). Only relevant to frames prepared with engine-managed camera history.',
     'sturdy_render_set_directional_light': "Makes an entity a directional light — the sun.\n\nDirection comes from the entity's transform, so it needs one. Replaces any directional light the entity already has.",
     'sturdy_render_set_light_direction': "Reads back an entity's world transform.\n\nWrites the entity's `WorldTransform` rotation, leaving no translation. Lights are the only renderable whose transform is read as a direction rather than a placement, and the axis it is taken from is an engine-internal convention, so this exists rather than asking a caller to construct the matrix. Use `sturdy_render_set_transform` when a light also needs a position.",
     'sturdy_render_set_model': 'Makes an entity draw a model.\n\nThe entity also needs a transform to be drawn. Replaces any model the entity already has.',
@@ -9363,6 +10111,11 @@ _DOCS = {
     'sturdy_tcp_set_nodelay': 'Socket options; each finishes once applied (a failure is reported on the op).',
     'sturdy_tcp_shutdown_write': 'Half-close: tells the peer no more data is coming while reads continue.',
     'sturdy_tcp_start_tls_client': 'Upgrades an open, quiet connection to TLS in place (STARTTLS, after an HTTP CONNECT). Client or server role.',
+    'sturdy_text3d_add': 'Adds a text. Fails with `STURDY_ERROR_INVALID_ARGUMENT` (message in the last error) when its font or layout cannot be made.',
+    'sturdy_text3d_block_size': 'The size of the laid-out text block, in ems.',
+    'sturdy_text3d_desc_init': 'Fills `desc` with the defaults (empty text, UI font, identity transform, size 1, white).',
+    'sturdy_text3d_set_text': 'Changes that lay the text out again.',
+    'sturdy_text3d_set_transform': 'Cheap changes (no re-layout). Each fails with `STURDY_ERROR_INVALID_ARGUMENT` for a handle that does not exist or a non-finite value.',
     'sturdy_time_delta_seconds': "Reads the time step for the current tick, after the time scale is applied.\n\nThis is the value gameplay should integrate against. It differs from `SturdyFrameInput`'s `delta_seconds`, which is raw per-surface frame time and ignores the scale entirely.",
     'sturdy_time_scale': 'Reads the current time scale. 1.0 is real time, 0.0 is fully paused.',
     'sturdy_time_set_scale': 'Sets the time scale.',
@@ -9440,10 +10193,28 @@ _DOCS = {
     'sturdy_ui_tree_spawn': 'Spawns an entity whose only component is the tree. `STURDY_ERROR_INVALID_ARGUMENT` for a null builder. Not callable from inside a builder.',
     'sturdy_view_optics_from_display': 'Optics of a flat display seen straight on. All lengths in millimetres.',
     'sturdy_view_optics_from_fov': "Optics of an HMD eye from OpenXR's field-of-view angles (radians) and the render-target size.",
+    'sturdy_voice_add_beat_markers': 'Puts a marker on `voice` at every `every_n`-th beat from `first_beat` to `last_beat`, named `prefix` followed by the beat number.',
     'sturdy_voice_add_effect': "Puts the effect on one voice (the handle is consumed): it processes that voice alone, before it is placed in the mix, on the voice's own channels. It starts with the next block. Use `sturdy_audio_effect_create` / `_create_custom` / `sturdy_audio_graph_as_effect` to make one.",
+    'sturdy_voice_add_marker': 'Adds a marker. `jump_seconds` matters for `STURDY_MARKER_ACTION_JUMP`; `seamless` makes the jump sample-accurate; `max_triggers` is how often it may fire (negative for always). `out_id` (may be null) receives its id.',
     'sturdy_voice_describe_json': 'A voice by its handle (what `sturdy_sound_play` and friends returned).',
+    'sturdy_voice_engine_id': "The engine's id for a voice (what `SturdyVoiceEvent::voice_id` carries).",
+    'sturdy_voice_jump_at_marker': 'Makes reaching `marker` jump to `target_seconds` (`max_triggers` times; negative for always); `out_found` is false when there is no such marker.',
+    'sturdy_voice_marker_info': 'Whether the marker exists and where it is.',
+    'sturdy_voice_on_marker': 'Calls `callback` every time playback crosses the marker `name`. `user_data` must stay valid until the voice is released or finished.',
+    'sturdy_voice_seek_to_marker': 'Moves playback to a marker; `out_found` is false when there is no such marker.',
+    'sturdy_voice_set_effect_parameter': "Sets one parameter of the `effect_index`-th effect put on this voice (`sturdy_voice_add_effect`), by the effect's parameter position.",
+    'sturdy_voice_set_loop': 'Loops the region [`start_seconds`, `end_seconds`) `count` times (negative for forever).',
+    'sturdy_voice_set_pitch_semitones': "Pitch as semitones from the source's own (12 is an octave up).",
     'sturdy_voice_set_position': 'Moves a spatial voice; `velocity` (may be null) feeds Doppler shift.',
     'sturdy_volumetric_fog_settings_init': 'Fills `settings` with `struct_size` and engine defaults (disabled — fog is opt-in).',
+    'sturdy_vr_begin_frame': 'Starts a VR frame. `out_began` is false, with `STURDY_OK`, when VR is not running right now (off, waiting for a headset, rebuilding): there is nothing to end, so the loop just skips. `STURDY_ERROR_INVALID_ARGUMENT` for a frame already begun and not ended.',
+    'sturdy_vr_counts': 'How many OpenXR sessions and instances were created so far (both count rebuilds).',
+    'sturdy_vr_effective_foveation': 'The foveation in effect now (a `SturdyVrFoveationMode`), which may differ from the setting when the runtime lacks it.',
+    'sturdy_vr_end_frame': 'Ends the frame begun by `sturdy_vr_begin_frame`, submitting the projection layer. `near_z` and `far_z` are the depth planes the frame was drawn with; `reverse_z` says depth was drawn reverse-Z.',
+    'sturdy_vr_get_settings': 'The current settings (the name and extension lists are not returned: those fields are NULL / 0).',
+    'sturdy_vr_set_settings': 'Applies `settings` to the running engine, creating the VR runtime on first use. `out_mode` (may be NULL) says how it applied; `changes` receives the changed setting names, one per line (string-output convention, may be NULL).',
+    'sturdy_vr_settings_init': 'Fills `settings` with the defaults (VR off).',
+    'sturdy_vr_status': 'A human-readable line about what VR is doing ("waiting for an OpenXR runtime", ...), string-output convention.',
     'sturdy_watch_events_stream': 'The remaining events as a "stream" object; each item is `sturdy_frames_pack` of {kind as decimal text, path, old_path, "1"/"0" for is_directory}.',
     'sturdy_watch_next': 'Next change. Number: 0 created, 1 modified, 2 removed, 3 renamed, 4 overflow (rescan). Text: path. Fields: old_path, is_directory.',
     'sturdy_watch_path': 'Watches a path for changes (inotify on Linux, polling elsewhere). Object "watcher". `options` may be null.',

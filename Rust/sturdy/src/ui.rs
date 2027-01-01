@@ -686,6 +686,31 @@ impl<'a> Ui<'a> {
         ffi::ui_unregister_font(self.view.as_mut(), font_id);
     }
 
+    /// Registers, or replaces live, UI font `font_id` from the font manager. See [`Engine::register_ui_font_role`].
+    pub fn register_font_role(&mut self, font_id: u16, request: &FontRequest) -> Result<RegisteredFont, String> {
+        self.engine().register_ui_font_role(font_id, request)
+    }
+
+    /// A UI font id for one run of text, the same id for the same request. See [`Engine::ui_font`].
+    pub fn font(&mut self, request: &FontRequest) -> Result<UiFont, String> {
+        self.engine().ui_font(request)
+    }
+
+    /// Registers the regular, bold, italic and bold-italic faces of a family under `base_id..base_id + 4`. See [`Engine::register_ui_font_family`].
+    pub fn register_font_family(&mut self, base_id: u16, request: &FontRequest) -> Result<FontFamilyIds, String> {
+        self.engine().register_ui_font_family(base_id, request)
+    }
+
+    /// [`Ui::register_font_family`] with a weight per face. See [`Engine::register_ui_font_family_weighted`].
+    pub fn register_font_family_weighted(&mut self, base_id: u16, request: &FontRequest, weights: &FontFamilyWeights) -> Result<FontFamilyIds, String> {
+        self.engine().register_ui_font_family_weighted(base_id, request, weights)
+    }
+
+    /// Gives the embedded default UI font a colour emoji font and a fallback. See [`Engine::set_default_ui_font_fallbacks`].
+    pub fn set_default_font_fallbacks(&mut self, emoji: Option<&'static [u8]>, fallback: Option<&'static [u8]>) -> Result<(), String> {
+        self.engine().set_default_ui_font_fallbacks(emoji, fallback)
+    }
+
     /// Opens a new element as a child of whichever element is currently open (the layout root, if
     /// none is). The returned [`ElementScope`] closes it again when dropped -- nest by keeping the
     /// scope alive across the calls that build its children.

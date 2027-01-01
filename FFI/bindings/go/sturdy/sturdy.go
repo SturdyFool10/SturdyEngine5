@@ -21,7 +21,7 @@ import "C"
 import "unsafe"
 
 const ABIVersionMajor uint32 = 0
-const ABIVersionMinor uint32 = 62
+const ABIVersionMinor uint32 = 66
 
 // Matches `RHI::AccelerationStructureCopyMode`.
 type AccelerationStructureCopyMode int32
@@ -93,6 +93,21 @@ const (
 	STURDY_AMBIENT_OCCLUSION_QUALITY_MEDIUM AmbientOcclusionQuality = 1
 	STURDY_AMBIENT_OCCLUSION_QUALITY_HIGH AmbientOcclusionQuality = 2
 	STURDY_AMBIENT_OCCLUSION_QUALITY_ULTRA AmbientOcclusionQuality = 3
+)
+
+type AnimInterpolation int32
+const (
+	STURDY_ANIM_INTERPOLATION_STEP AnimInterpolation = 0
+	STURDY_ANIM_INTERPOLATION_LINEAR AnimInterpolation = 1
+	STURDY_ANIM_INTERPOLATION_CUBIC_SPLINE AnimInterpolation = 2
+)
+
+// Which property of a joint a track animates.
+type AnimProperty int32
+const (
+	STURDY_ANIM_PROPERTY_TRANSLATION AnimProperty = 0
+	STURDY_ANIM_PROPERTY_ROTATION AnimProperty = 1
+	STURDY_ANIM_PROPERTY_SCALE AnimProperty = 2
 )
 
 // Optional parts of the build / machine, as a bit set from `sturdy_async_features`.
@@ -319,6 +334,13 @@ const (
 	STURDY_CHAR_CLASS_PUNCTUATION CharClass = 2
 )
 
+type CjkPolicy int32
+const (
+	STURDY_CJK_POLICY_AUTO CjkPolicy = 0
+	STURDY_CJK_POLICY_PREFER_EMBEDDED CjkPolicy = 1
+	STURDY_CJK_POLICY_PREFER_SYSTEM CjkPolicy = 2
+)
+
 // Swapchain color space, including real display HDR transfer functions. Matches `RHI::ColorSpace`. `STURDY_COLOR_SPACE_DOLBY_VISION` is declared for completeness but not implemented by either backend yet; requesting it will not succeed.
 type ColorSpace int32
 const (
@@ -384,6 +406,22 @@ const (
 	STURDY_CPU_CORE_UNKNOWN CpuCoreType = 0
 	STURDY_CPU_CORE_EFFICIENCY CpuCoreType = 1
 	STURDY_CPU_CORE_PERFORMANCE CpuCoreType = 2
+)
+
+// What happens to a request beyond `max_instances`.
+type CueLimit int32
+const (
+	STURDY_CUE_LIMIT_REJECT_NEW CueLimit = 0
+	STURDY_CUE_LIMIT_STOP_OLDEST CueLimit = 1
+)
+
+// How a cue picks which of its variations to play.
+type CueSelection int32
+const (
+	STURDY_CUE_RANDOM CueSelection = 0
+	STURDY_CUE_RANDOM_NO_REPEAT CueSelection = 1
+	STURDY_CUE_ROUND_ROBIN CueSelection = 2
+	STURDY_CUE_LAYERED CueSelection = 3
 )
 
 type CullMode int32
@@ -488,6 +526,12 @@ const (
 	STURDY_EDIT_STANDALONE EditKind = 0
 	STURDY_EDIT_TYPING EditKind = 1
 	STURDY_EDIT_DELETION EditKind = 2
+)
+
+type EmojiPolicy int32
+const (
+	STURDY_EMOJI_POLICY_PREFER_EMBEDDED EmojiPolicy = 0
+	STURDY_EMOJI_POLICY_PREFER_SYSTEM EmojiPolicy = 1
 )
 
 // What the eyes are doing.
@@ -802,6 +846,16 @@ type GamepadTriggerSide int32
 const (
 	STURDY_GAMEPAD_TRIGGER_LEFT GamepadTriggerSide = 0
 	STURDY_GAMEPAD_TRIGGER_RIGHT GamepadTriggerSide = 1
+)
+
+// Where a gaze provider stands.
+type GazeProviderStatus int32
+const (
+	STURDY_GAZE_PROVIDER_STOPPED GazeProviderStatus = 0
+	STURDY_GAZE_PROVIDER_STARTING GazeProviderStatus = 1
+	STURDY_GAZE_PROVIDER_RUNNING GazeProviderStatus = 2
+	STURDY_GAZE_PROVIDER_UNAVAILABLE GazeProviderStatus = 3
+	STURDY_GAZE_PROVIDER_FAILED GazeProviderStatus = 4
 )
 
 // What produced a gaze sample.
@@ -1244,6 +1298,16 @@ const (
 	STURDY_MAC_MATERIAL_UNDER_PAGE_BACKGROUND MacMaterial = 13
 )
 
+// What playback does on reaching a marker.
+type MarkerAction int32
+const (
+	STURDY_MARKER_ACTION_NONE MarkerAction = 0
+	STURDY_MARKER_ACTION_JUMP MarkerAction = 1
+	STURDY_MARKER_ACTION_STOP MarkerAction = 2
+	STURDY_MARKER_ACTION_PAUSE MarkerAction = 3
+	STURDY_MARKER_ACTION_FADE_STOP MarkerAction = 4
+)
+
 // Where a buffer's backing memory lives.
 type MemoryLocation int32
 const (
@@ -1282,6 +1346,14 @@ const (
 	STURDY_MOUSE_ORIGIN_HARDWARE MouseOrigin = 0
 	STURDY_MOUSE_ORIGIN_TOUCH MouseOrigin = 1
 	STURDY_MOUSE_ORIGIN_PEN MouseOrigin = 2
+)
+
+// When a transition or a stinger waits for the music's grid.
+type MusicQuantize int32
+const (
+	STURDY_MUSIC_QUANTIZE_IMMEDIATE MusicQuantize = 0
+	STURDY_MUSIC_QUANTIZE_NEXT_BEAT MusicQuantize = 1
+	STURDY_MUSIC_QUANTIZE_NEXT_BAR MusicQuantize = 2
 )
 
 type NavDirection int32
@@ -1825,6 +1897,28 @@ const (
 	STURDY_TASKBAR_PROGRESS_ERROR TaskbarProgress = 4
 )
 
+type Text3dAlignment int32
+const (
+	STURDY_TEXT3D_ALIGN_START Text3dAlignment = 0
+	STURDY_TEXT3D_ALIGN_CENTER Text3dAlignment = 1
+	STURDY_TEXT3D_ALIGN_END Text3dAlignment = 2
+)
+
+type Text3dAnchor int32
+const (
+	STURDY_TEXT3D_ANCHOR_BASELINE Text3dAnchor = 0
+	STURDY_TEXT3D_ANCHOR_TOP Text3dAnchor = 1
+	STURDY_TEXT3D_ANCHOR_MIDDLE Text3dAnchor = 2
+	STURDY_TEXT3D_ANCHOR_BOTTOM Text3dAnchor = 3
+)
+
+type Text3dRaster int32
+const (
+	STURDY_TEXT3D_RASTER_AUTO Text3dRaster = 0
+	STURDY_TEXT3D_RASTER_SDF Text3dRaster = 1
+	STURDY_TEXT3D_RASTER_MSDF Text3dRaster = 2
+)
+
 type TextCapitalization int32
 const (
 	STURDY_TEXT_CAPITALIZATION_NONE TextCapitalization = 0
@@ -2160,6 +2254,48 @@ type VertexStepMode int32
 const (
 	STURDY_VERTEX_STEP_MODE_VERTEX VertexStepMode = 0
 	STURDY_VERTEX_STEP_MODE_INSTANCE VertexStepMode = 1
+)
+
+// What happened to a voice.
+type VoiceEventKind int32
+const (
+	STURDY_VOICE_EVENT_STARTED VoiceEventKind = 0
+	STURDY_VOICE_EVENT_MARKER_HIT VoiceEventKind = 1
+	STURDY_VOICE_EVENT_JUMPED VoiceEventKind = 2
+	STURDY_VOICE_EVENT_LOOPED VoiceEventKind = 3
+	STURDY_VOICE_EVENT_PAUSED VoiceEventKind = 4
+	STURDY_VOICE_EVENT_FINISHED VoiceEventKind = 5
+)
+
+type VrApplyMode int32
+const (
+	STURDY_VR_APPLY_NO_CHANGE VrApplyMode = 0
+	STURDY_VR_APPLY_IN_PLACE VrApplyMode = 1
+	STURDY_VR_APPLY_REBUILT VrApplyMode = 2
+)
+
+type VrFoveationMode int32
+const (
+	STURDY_VR_FOVEATION_OFF VrFoveationMode = 0
+	STURDY_VR_FOVEATION_ENGINE VrFoveationMode = 1
+	STURDY_VR_FOVEATION_RUNTIME VrFoveationMode = 2
+)
+
+// What provides a hand's joints.
+type VrHandSource int32
+const (
+	STURDY_VR_HAND_SOURCE_UNKNOWN VrHandSource = 0
+	STURDY_VR_HAND_SOURCE_UNOBSTRUCTED VrHandSource = 1
+	STURDY_VR_HAND_SOURCE_CONTROLLER VrHandSource = 2
+)
+
+type VrState int32
+const (
+	STURDY_VR_STATE_OFF VrState = 0
+	STURDY_VR_STATE_WAITING_FOR_RUNTIME VrState = 1
+	STURDY_VR_STATE_STARTING VrState = 2
+	STURDY_VR_STATE_RUNNING VrState = 3
+	STURDY_VR_STATE_REBUILDING VrState = 4
 )
 
 // Windows 11 `DWM_WINDOW_CORNER_PREFERENCE`.
@@ -2600,6 +2736,10 @@ type UpdateHook = unsafe.Pointer
 // C signature: uint8_t (*SturdyViewCallback)(engine SturdyEngine, input const SturdyFrameInput *, frame SturdyFrame, user void *)
 type ViewCallback = unsafe.Pointer
 
+// Called when playback crosses a marker, from the thread that calls `sturdy_audio_system_update` / the engine's update. `marker` is valid only during the call.
+// C signature: void (*SturdyVoiceMarkerCallback)(marker const char *, marker_id uint32_t, seconds double, user_data void *)
+type VoiceMarkerCallback = unsafe.Pointer
+
 // Called when beats resume after a stall; `seconds` is how long the stall lasted.
 // C signature: void (*SturdyWatchdogRecoverCallback)(seconds double, user_data void *)
 type WatchdogRecoverCallback = unsafe.Pointer
@@ -2978,6 +3118,46 @@ var _ [unsafe.Offsetof(C.SturdyAmbientOcclusionSettings{}.denoise) - unsafe.Offs
 var _ [unsafe.Offsetof(AmbientOcclusionSettings{}.Reserved2) - unsafe.Offsetof(C.SturdyAmbientOcclusionSettings{}.reserved2)]byte
 var _ [unsafe.Offsetof(C.SturdyAmbientOcclusionSettings{}.reserved2) - unsafe.Offsetof(AmbientOcclusionSettings{}.Reserved2)]byte
 
+type AnimClip struct {
+	Token uint64
+}
+var _ [unsafe.Sizeof(AnimClip{}) - uintptr(C.sizeof_SturdyAnimClip)]byte
+var _ [uintptr(C.sizeof_SturdyAnimClip) - unsafe.Sizeof(AnimClip{})]byte
+var _ [unsafe.Offsetof(AnimClip{}.Token) - unsafe.Offsetof(C.SturdyAnimClip{}.token)]byte
+var _ [unsafe.Offsetof(C.SturdyAnimClip{}.token) - unsafe.Offsetof(AnimClip{}.Token)]byte
+
+type AnimGraph struct {
+	Token uint64
+}
+var _ [unsafe.Sizeof(AnimGraph{}) - uintptr(C.sizeof_SturdyAnimGraph)]byte
+var _ [uintptr(C.sizeof_SturdyAnimGraph) - unsafe.Sizeof(AnimGraph{})]byte
+var _ [unsafe.Offsetof(AnimGraph{}.Token) - unsafe.Offsetof(C.SturdyAnimGraph{}.token)]byte
+var _ [unsafe.Offsetof(C.SturdyAnimGraph{}.token) - unsafe.Offsetof(AnimGraph{}.Token)]byte
+
+type AnimGraphInstance struct {
+	Token uint64
+}
+var _ [unsafe.Sizeof(AnimGraphInstance{}) - uintptr(C.sizeof_SturdyAnimGraphInstance)]byte
+var _ [uintptr(C.sizeof_SturdyAnimGraphInstance) - unsafe.Sizeof(AnimGraphInstance{})]byte
+var _ [unsafe.Offsetof(AnimGraphInstance{}.Token) - unsafe.Offsetof(C.SturdyAnimGraphInstance{}.token)]byte
+var _ [unsafe.Offsetof(C.SturdyAnimGraphInstance{}.token) - unsafe.Offsetof(AnimGraphInstance{}.Token)]byte
+
+type AnimMorphSet struct {
+	Token uint64
+}
+var _ [unsafe.Sizeof(AnimMorphSet{}) - uintptr(C.sizeof_SturdyAnimMorphSet)]byte
+var _ [uintptr(C.sizeof_SturdyAnimMorphSet) - unsafe.Sizeof(AnimMorphSet{})]byte
+var _ [unsafe.Offsetof(AnimMorphSet{}.Token) - unsafe.Offsetof(C.SturdyAnimMorphSet{}.token)]byte
+var _ [unsafe.Offsetof(C.SturdyAnimMorphSet{}.token) - unsafe.Offsetof(AnimMorphSet{}.Token)]byte
+
+type AnimSkeleton struct {
+	Token uint64
+}
+var _ [unsafe.Sizeof(AnimSkeleton{}) - uintptr(C.sizeof_SturdyAnimSkeleton)]byte
+var _ [uintptr(C.sizeof_SturdyAnimSkeleton) - unsafe.Sizeof(AnimSkeleton{})]byte
+var _ [unsafe.Offsetof(AnimSkeleton{}.Token) - unsafe.Offsetof(C.SturdyAnimSkeleton{}.token)]byte
+var _ [unsafe.Offsetof(C.SturdyAnimSkeleton{}.token) - unsafe.Offsetof(AnimSkeleton{}.Token)]byte
+
 // Animation loaded from a file on its own (BVH mocap, or glTF/FBX with no mesh such as Mixamo downloads). Owned: valid until `sturdy_animation_set_release`.
 type AnimationSet struct {
 	Token uint64
@@ -3133,6 +3313,24 @@ var _ [unsafe.Offsetof(C.SturdyAudioAcousticsSettings{}.doppler_mode) - unsafe.O
 var _ [unsafe.Offsetof(AudioAcousticsSettings{}.DopplerFactor) - unsafe.Offsetof(C.SturdyAudioAcousticsSettings{}.doppler_factor)]byte
 var _ [unsafe.Offsetof(C.SturdyAudioAcousticsSettings{}.doppler_factor) - unsafe.Offsetof(AudioAcousticsSettings{}.DopplerFactor)]byte
 
+// One band of an octave-band analysis.
+type AudioBandLevel struct {
+	CenterHz float32
+	LowHz float32
+	HighHz float32
+	LevelDb float32
+}
+var _ [unsafe.Sizeof(AudioBandLevel{}) - uintptr(C.sizeof_SturdyAudioBandLevel)]byte
+var _ [uintptr(C.sizeof_SturdyAudioBandLevel) - unsafe.Sizeof(AudioBandLevel{})]byte
+var _ [unsafe.Offsetof(AudioBandLevel{}.CenterHz) - unsafe.Offsetof(C.SturdyAudioBandLevel{}.center_hz)]byte
+var _ [unsafe.Offsetof(C.SturdyAudioBandLevel{}.center_hz) - unsafe.Offsetof(AudioBandLevel{}.CenterHz)]byte
+var _ [unsafe.Offsetof(AudioBandLevel{}.LowHz) - unsafe.Offsetof(C.SturdyAudioBandLevel{}.low_hz)]byte
+var _ [unsafe.Offsetof(C.SturdyAudioBandLevel{}.low_hz) - unsafe.Offsetof(AudioBandLevel{}.LowHz)]byte
+var _ [unsafe.Offsetof(AudioBandLevel{}.HighHz) - unsafe.Offsetof(C.SturdyAudioBandLevel{}.high_hz)]byte
+var _ [unsafe.Offsetof(C.SturdyAudioBandLevel{}.high_hz) - unsafe.Offsetof(AudioBandLevel{}.HighHz)]byte
+var _ [unsafe.Offsetof(AudioBandLevel{}.LevelDb) - unsafe.Offsetof(C.SturdyAudioBandLevel{}.level_db)]byte
+var _ [unsafe.Offsetof(C.SturdyAudioBandLevel{}.level_db) - unsafe.Offsetof(AudioBandLevel{}.LevelDb)]byte
+
 // A mix bus: voices sent to it share its volume, mute, effects and meter, and it feeds its parent (ultimately its output's master). Typical use: one bus per call participant, one for music, one for effects. Buses live as long as the engine.
 type AudioBus struct {
 	Id uint32
@@ -3183,6 +3381,64 @@ var _ [unsafe.Offsetof(AudioConfig{}.MixThreads) - unsafe.Offsetof(C.SturdyAudio
 var _ [unsafe.Offsetof(C.SturdyAudioConfig{}.mix_threads) - unsafe.Offsetof(AudioConfig{}.MixThreads)]byte
 var _ [unsafe.Offsetof(AudioConfig{}.OpenDevice) - unsafe.Offsetof(C.SturdyAudioConfig{}.open_device)]byte
 var _ [unsafe.Offsetof(C.SturdyAudioConfig{}.open_device) - unsafe.Offsetof(AudioConfig{}.OpenDevice)]byte
+
+type AudioCue struct {
+	Token uint64
+}
+var _ [unsafe.Sizeof(AudioCue{}) - uintptr(C.sizeof_SturdyAudioCue)]byte
+var _ [uintptr(C.sizeof_SturdyAudioCue) - unsafe.Sizeof(AudioCue{})]byte
+var _ [unsafe.Offsetof(AudioCue{}.Token) - unsafe.Offsetof(C.SturdyAudioCue{}.token)]byte
+var _ [unsafe.Offsetof(C.SturdyAudioCue{}.token) - unsafe.Offsetof(AudioCue{}.Token)]byte
+
+// A sound effect with variations: which sounds, how they are chosen and varied, and how many may play at once. Initialise with `sturdy_audio_cue_options_init`.
+type AudioCueOptions struct {
+	// Set to `sizeof(SturdyAudioCueOptions)`.
+	StructSize uint32
+	Selection CueSelection
+	Volume float32
+	// A random +-fraction of volume per play.
+	VolumeVariation float32
+	Pitch float32
+	// A random +-semitones per play.
+	PitchVariationSemitones float32
+	// 0 for no limit.
+	MaxInstances uint32
+	Limit CueLimit
+	// Requests closer together than this are ignored.
+	CooldownSeconds float32
+	// Placed in the world (true) or heard as recorded (false).
+	Spatial uint8
+}
+var _ [unsafe.Sizeof(AudioCueOptions{}) - uintptr(C.sizeof_SturdyAudioCueOptions)]byte
+var _ [uintptr(C.sizeof_SturdyAudioCueOptions) - unsafe.Sizeof(AudioCueOptions{})]byte
+var _ [unsafe.Offsetof(AudioCueOptions{}.StructSize) - unsafe.Offsetof(C.SturdyAudioCueOptions{}.struct_size)]byte
+var _ [unsafe.Offsetof(C.SturdyAudioCueOptions{}.struct_size) - unsafe.Offsetof(AudioCueOptions{}.StructSize)]byte
+var _ [unsafe.Offsetof(AudioCueOptions{}.Selection) - unsafe.Offsetof(C.SturdyAudioCueOptions{}.selection)]byte
+var _ [unsafe.Offsetof(C.SturdyAudioCueOptions{}.selection) - unsafe.Offsetof(AudioCueOptions{}.Selection)]byte
+var _ [unsafe.Offsetof(AudioCueOptions{}.Volume) - unsafe.Offsetof(C.SturdyAudioCueOptions{}.volume)]byte
+var _ [unsafe.Offsetof(C.SturdyAudioCueOptions{}.volume) - unsafe.Offsetof(AudioCueOptions{}.Volume)]byte
+var _ [unsafe.Offsetof(AudioCueOptions{}.VolumeVariation) - unsafe.Offsetof(C.SturdyAudioCueOptions{}.volume_variation)]byte
+var _ [unsafe.Offsetof(C.SturdyAudioCueOptions{}.volume_variation) - unsafe.Offsetof(AudioCueOptions{}.VolumeVariation)]byte
+var _ [unsafe.Offsetof(AudioCueOptions{}.Pitch) - unsafe.Offsetof(C.SturdyAudioCueOptions{}.pitch)]byte
+var _ [unsafe.Offsetof(C.SturdyAudioCueOptions{}.pitch) - unsafe.Offsetof(AudioCueOptions{}.Pitch)]byte
+var _ [unsafe.Offsetof(AudioCueOptions{}.PitchVariationSemitones) - unsafe.Offsetof(C.SturdyAudioCueOptions{}.pitch_variation_semitones)]byte
+var _ [unsafe.Offsetof(C.SturdyAudioCueOptions{}.pitch_variation_semitones) - unsafe.Offsetof(AudioCueOptions{}.PitchVariationSemitones)]byte
+var _ [unsafe.Offsetof(AudioCueOptions{}.MaxInstances) - unsafe.Offsetof(C.SturdyAudioCueOptions{}.max_instances)]byte
+var _ [unsafe.Offsetof(C.SturdyAudioCueOptions{}.max_instances) - unsafe.Offsetof(AudioCueOptions{}.MaxInstances)]byte
+var _ [unsafe.Offsetof(AudioCueOptions{}.Limit) - unsafe.Offsetof(C.SturdyAudioCueOptions{}.limit)]byte
+var _ [unsafe.Offsetof(C.SturdyAudioCueOptions{}.limit) - unsafe.Offsetof(AudioCueOptions{}.Limit)]byte
+var _ [unsafe.Offsetof(AudioCueOptions{}.CooldownSeconds) - unsafe.Offsetof(C.SturdyAudioCueOptions{}.cooldown_seconds)]byte
+var _ [unsafe.Offsetof(C.SturdyAudioCueOptions{}.cooldown_seconds) - unsafe.Offsetof(AudioCueOptions{}.CooldownSeconds)]byte
+var _ [unsafe.Offsetof(AudioCueOptions{}.Spatial) - unsafe.Offsetof(C.SturdyAudioCueOptions{}.spatial)]byte
+var _ [unsafe.Offsetof(C.SturdyAudioCueOptions{}.spatial) - unsafe.Offsetof(AudioCueOptions{}.Spatial)]byte
+
+type AudioCuePlayer struct {
+	Token uint64
+}
+var _ [unsafe.Sizeof(AudioCuePlayer{}) - uintptr(C.sizeof_SturdyAudioCuePlayer)]byte
+var _ [uintptr(C.sizeof_SturdyAudioCuePlayer) - unsafe.Sizeof(AudioCuePlayer{})]byte
+var _ [unsafe.Offsetof(AudioCuePlayer{}.Token) - unsafe.Offsetof(C.SturdyAudioCuePlayer{}.token)]byte
+var _ [unsafe.Offsetof(C.SturdyAudioCuePlayer{}.token) - unsafe.Offsetof(AudioCuePlayer{}.Token)]byte
 
 // How a game value becomes an audio value: piecewise through `points` (pairs of `x, y`, sorted by x), clamped at both ends.
 type AudioCurve struct {
@@ -3379,6 +3635,14 @@ var _ [uintptr(C.sizeof_SturdyAudioMaterials) - unsafe.Sizeof(AudioMaterials{})]
 var _ [unsafe.Offsetof(AudioMaterials{}.Token) - unsafe.Offsetof(C.SturdyAudioMaterials{}.token)]byte
 var _ [unsafe.Offsetof(C.SturdyAudioMaterials{}.token) - unsafe.Offsetof(AudioMaterials{}.Token)]byte
 
+type AudioMusicPlayer struct {
+	Token uint64
+}
+var _ [unsafe.Sizeof(AudioMusicPlayer{}) - uintptr(C.sizeof_SturdyAudioMusicPlayer)]byte
+var _ [uintptr(C.sizeof_SturdyAudioMusicPlayer) - unsafe.Sizeof(AudioMusicPlayer{})]byte
+var _ [unsafe.Offsetof(AudioMusicPlayer{}.Token) - unsafe.Offsetof(C.SturdyAudioMusicPlayer{}.token)]byte
+var _ [unsafe.Offsetof(C.SturdyAudioMusicPlayer{}.token) - unsafe.Offsetof(AudioMusicPlayer{}.Token)]byte
+
 type AudioNetworkSink struct {
 	Token uint64
 }
@@ -3441,6 +3705,21 @@ var _ [unsafe.Sizeof(AudioPhysicalReverb{}) - uintptr(C.sizeof_SturdyAudioPhysic
 var _ [uintptr(C.sizeof_SturdyAudioPhysicalReverb) - unsafe.Sizeof(AudioPhysicalReverb{})]byte
 var _ [unsafe.Offsetof(AudioPhysicalReverb{}.Token) - unsafe.Offsetof(C.SturdyAudioPhysicalReverb{}.token)]byte
 var _ [unsafe.Offsetof(C.SturdyAudioPhysicalReverb{}.token) - unsafe.Offsetof(AudioPhysicalReverb{}.Token)]byte
+
+// One frame of a pitch track.
+type AudioPitchFrame struct {
+	Seconds float64
+	FrequencyHz float32
+	Confidence float32
+}
+var _ [unsafe.Sizeof(AudioPitchFrame{}) - uintptr(C.sizeof_SturdyAudioPitchFrame)]byte
+var _ [uintptr(C.sizeof_SturdyAudioPitchFrame) - unsafe.Sizeof(AudioPitchFrame{})]byte
+var _ [unsafe.Offsetof(AudioPitchFrame{}.Seconds) - unsafe.Offsetof(C.SturdyAudioPitchFrame{}.seconds)]byte
+var _ [unsafe.Offsetof(C.SturdyAudioPitchFrame{}.seconds) - unsafe.Offsetof(AudioPitchFrame{}.Seconds)]byte
+var _ [unsafe.Offsetof(AudioPitchFrame{}.FrequencyHz) - unsafe.Offsetof(C.SturdyAudioPitchFrame{}.frequency_hz)]byte
+var _ [unsafe.Offsetof(C.SturdyAudioPitchFrame{}.frequency_hz) - unsafe.Offsetof(AudioPitchFrame{}.FrequencyHz)]byte
+var _ [unsafe.Offsetof(AudioPitchFrame{}.Confidence) - unsafe.Offsetof(C.SturdyAudioPitchFrame{}.confidence)]byte
+var _ [unsafe.Offsetof(C.SturdyAudioPitchFrame{}.confidence) - unsafe.Offsetof(AudioPitchFrame{}.Confidence)]byte
 
 type AudioRayHit struct {
 	Distance float32
@@ -3794,6 +4073,18 @@ var _ [unsafe.Offsetof(C.SturdyAudioSpectralFeatures{}.slope) - unsafe.Offsetof(
 var _ [unsafe.Offsetof(AudioSpectralFeatures{}.Energy) - unsafe.Offsetof(C.SturdyAudioSpectralFeatures{}.energy)]byte
 var _ [unsafe.Offsetof(C.SturdyAudioSpectralFeatures{}.energy) - unsafe.Offsetof(AudioSpectralFeatures{}.Energy)]byte
 
+// A peak of a magnitude spectrum, its frequency interpolated between bins.
+type AudioSpectralPeak struct {
+	FrequencyHz float32
+	Magnitude float32
+}
+var _ [unsafe.Sizeof(AudioSpectralPeak{}) - uintptr(C.sizeof_SturdyAudioSpectralPeak)]byte
+var _ [uintptr(C.sizeof_SturdyAudioSpectralPeak) - unsafe.Sizeof(AudioSpectralPeak{})]byte
+var _ [unsafe.Offsetof(AudioSpectralPeak{}.FrequencyHz) - unsafe.Offsetof(C.SturdyAudioSpectralPeak{}.frequency_hz)]byte
+var _ [unsafe.Offsetof(C.SturdyAudioSpectralPeak{}.frequency_hz) - unsafe.Offsetof(AudioSpectralPeak{}.FrequencyHz)]byte
+var _ [unsafe.Offsetof(AudioSpectralPeak{}.Magnitude) - unsafe.Offsetof(C.SturdyAudioSpectralPeak{}.magnitude)]byte
+var _ [unsafe.Offsetof(C.SturdyAudioSpectralPeak{}.magnitude) - unsafe.Offsetof(AudioSpectralPeak{}.Magnitude)]byte
+
 // A live visualizer: push audio as it arrives, read smoothed log-spaced bars with peak hold.
 type AudioSpectrum struct {
 	Token uint64
@@ -3953,6 +4244,33 @@ var _ [unsafe.Offsetof(AudioSystemOptions{}.DeviceNames) - unsafe.Offsetof(C.Stu
 var _ [unsafe.Offsetof(C.SturdyAudioSystemOptions{}.device_names) - unsafe.Offsetof(AudioSystemOptions{}.DeviceNames)]byte
 var _ [unsafe.Offsetof(AudioSystemOptions{}.HrtfPath) - unsafe.Offsetof(C.SturdyAudioSystemOptions{}.hrtf_path)]byte
 var _ [unsafe.Offsetof(C.SturdyAudioSystemOptions{}.hrtf_path) - unsafe.Offsetof(AudioSystemOptions{}.HrtfPath)]byte
+
+// A tempo (and time signature) from `beat` on.
+type AudioTempoChange struct {
+	Beat float64
+	Bpm float64
+	BeatsPerBar uint32
+	Reserved uint32
+}
+var _ [unsafe.Sizeof(AudioTempoChange{}) - uintptr(C.sizeof_SturdyAudioTempoChange)]byte
+var _ [uintptr(C.sizeof_SturdyAudioTempoChange) - unsafe.Sizeof(AudioTempoChange{})]byte
+var _ [unsafe.Offsetof(AudioTempoChange{}.Beat) - unsafe.Offsetof(C.SturdyAudioTempoChange{}.beat)]byte
+var _ [unsafe.Offsetof(C.SturdyAudioTempoChange{}.beat) - unsafe.Offsetof(AudioTempoChange{}.Beat)]byte
+var _ [unsafe.Offsetof(AudioTempoChange{}.Bpm) - unsafe.Offsetof(C.SturdyAudioTempoChange{}.bpm)]byte
+var _ [unsafe.Offsetof(C.SturdyAudioTempoChange{}.bpm) - unsafe.Offsetof(AudioTempoChange{}.Bpm)]byte
+var _ [unsafe.Offsetof(AudioTempoChange{}.BeatsPerBar) - unsafe.Offsetof(C.SturdyAudioTempoChange{}.beats_per_bar)]byte
+var _ [unsafe.Offsetof(C.SturdyAudioTempoChange{}.beats_per_bar) - unsafe.Offsetof(AudioTempoChange{}.BeatsPerBar)]byte
+var _ [unsafe.Offsetof(AudioTempoChange{}.Reserved) - unsafe.Offsetof(C.SturdyAudioTempoChange{}.reserved)]byte
+var _ [unsafe.Offsetof(C.SturdyAudioTempoChange{}.reserved) - unsafe.Offsetof(AudioTempoChange{}.Reserved)]byte
+
+// Beats and bars over time, with tempo and time-signature changes.
+type AudioTempoMap struct {
+	Token uint64
+}
+var _ [unsafe.Sizeof(AudioTempoMap{}) - uintptr(C.sizeof_SturdyAudioTempoMap)]byte
+var _ [uintptr(C.sizeof_SturdyAudioTempoMap) - unsafe.Sizeof(AudioTempoMap{})]byte
+var _ [unsafe.Offsetof(AudioTempoMap{}.Token) - unsafe.Offsetof(C.SturdyAudioTempoMap{}.token)]byte
+var _ [unsafe.Offsetof(C.SturdyAudioTempoMap{}.token) - unsafe.Offsetof(AudioTempoMap{}.Token)]byte
 
 type AudioVoxelGrid struct {
 	Token uint64
@@ -5856,6 +6174,106 @@ var _ [unsafe.Offsetof(C.SturdyFileFilter{}.name) - unsafe.Offsetof(FileFilter{}
 var _ [unsafe.Offsetof(FileFilter{}.Pattern) - unsafe.Offsetof(C.SturdyFileFilter{}.pattern)]byte
 var _ [unsafe.Offsetof(C.SturdyFileFilter{}.pattern) - unsafe.Offsetof(FileFilter{}.Pattern)]byte
 
+// A font the font manager should assemble: a role, preferred families, weight, slant, OpenType features and language.
+type FontRequest struct {
+	StructSize uint32
+	// `ui`, `world`, `system-ui`, `sans-serif`, `serif`, `monospace`, `emoji`, `symbols`, `math` or `cjk`. NULL is `ui`.
+	Role *byte
+	// Tried before the role's own chain; generic names (`monospace`, `serif`) are accepted.
+	Families **byte
+	FamilyCount uint32
+	// CSS weight; 0 is 400.
+	Weight uint16
+	Italic uint8
+	// OpenType features, comma separated (`liga, -calt, ss01, cv05=2`). NULL for none.
+	Features *byte
+	// BCP 47 language (`ja`, `zh-Hant`); picks regional CJK fonts and `locl` forms. NULL for none.
+	Language *byte
+	// Leave the colour emoji font / the coverage fallbacks out of the stack.
+	NoEmoji uint8
+	NoFallbacks uint8
+	// Emoji families tried, in order, before the manager's emoji font (this stack only).
+	EmojiFamilies **byte
+	EmojiFamilyCount uint32
+	// Families attached as fallbacks, in order, before the ones the engine picks by coverage.
+	FallbackFamilies **byte
+	FallbackFamilyCount uint32
+}
+var _ [unsafe.Sizeof(FontRequest{}) - uintptr(C.sizeof_SturdyFontRequest)]byte
+var _ [uintptr(C.sizeof_SturdyFontRequest) - unsafe.Sizeof(FontRequest{})]byte
+var _ [unsafe.Offsetof(FontRequest{}.StructSize) - unsafe.Offsetof(C.SturdyFontRequest{}.struct_size)]byte
+var _ [unsafe.Offsetof(C.SturdyFontRequest{}.struct_size) - unsafe.Offsetof(FontRequest{}.StructSize)]byte
+var _ [unsafe.Offsetof(FontRequest{}.Role) - unsafe.Offsetof(C.SturdyFontRequest{}.role)]byte
+var _ [unsafe.Offsetof(C.SturdyFontRequest{}.role) - unsafe.Offsetof(FontRequest{}.Role)]byte
+var _ [unsafe.Offsetof(FontRequest{}.Families) - unsafe.Offsetof(C.SturdyFontRequest{}.families)]byte
+var _ [unsafe.Offsetof(C.SturdyFontRequest{}.families) - unsafe.Offsetof(FontRequest{}.Families)]byte
+var _ [unsafe.Offsetof(FontRequest{}.FamilyCount) - unsafe.Offsetof(C.SturdyFontRequest{}.family_count)]byte
+var _ [unsafe.Offsetof(C.SturdyFontRequest{}.family_count) - unsafe.Offsetof(FontRequest{}.FamilyCount)]byte
+var _ [unsafe.Offsetof(FontRequest{}.Weight) - unsafe.Offsetof(C.SturdyFontRequest{}.weight)]byte
+var _ [unsafe.Offsetof(C.SturdyFontRequest{}.weight) - unsafe.Offsetof(FontRequest{}.Weight)]byte
+var _ [unsafe.Offsetof(FontRequest{}.Italic) - unsafe.Offsetof(C.SturdyFontRequest{}.italic)]byte
+var _ [unsafe.Offsetof(C.SturdyFontRequest{}.italic) - unsafe.Offsetof(FontRequest{}.Italic)]byte
+var _ [unsafe.Offsetof(FontRequest{}.Features) - unsafe.Offsetof(C.SturdyFontRequest{}.features)]byte
+var _ [unsafe.Offsetof(C.SturdyFontRequest{}.features) - unsafe.Offsetof(FontRequest{}.Features)]byte
+var _ [unsafe.Offsetof(FontRequest{}.Language) - unsafe.Offsetof(C.SturdyFontRequest{}.language)]byte
+var _ [unsafe.Offsetof(C.SturdyFontRequest{}.language) - unsafe.Offsetof(FontRequest{}.Language)]byte
+var _ [unsafe.Offsetof(FontRequest{}.NoEmoji) - unsafe.Offsetof(C.SturdyFontRequest{}.no_emoji)]byte
+var _ [unsafe.Offsetof(C.SturdyFontRequest{}.no_emoji) - unsafe.Offsetof(FontRequest{}.NoEmoji)]byte
+var _ [unsafe.Offsetof(FontRequest{}.NoFallbacks) - unsafe.Offsetof(C.SturdyFontRequest{}.no_fallbacks)]byte
+var _ [unsafe.Offsetof(C.SturdyFontRequest{}.no_fallbacks) - unsafe.Offsetof(FontRequest{}.NoFallbacks)]byte
+var _ [unsafe.Offsetof(FontRequest{}.EmojiFamilies) - unsafe.Offsetof(C.SturdyFontRequest{}.emoji_families)]byte
+var _ [unsafe.Offsetof(C.SturdyFontRequest{}.emoji_families) - unsafe.Offsetof(FontRequest{}.EmojiFamilies)]byte
+var _ [unsafe.Offsetof(FontRequest{}.EmojiFamilyCount) - unsafe.Offsetof(C.SturdyFontRequest{}.emoji_family_count)]byte
+var _ [unsafe.Offsetof(C.SturdyFontRequest{}.emoji_family_count) - unsafe.Offsetof(FontRequest{}.EmojiFamilyCount)]byte
+var _ [unsafe.Offsetof(FontRequest{}.FallbackFamilies) - unsafe.Offsetof(C.SturdyFontRequest{}.fallback_families)]byte
+var _ [unsafe.Offsetof(C.SturdyFontRequest{}.fallback_families) - unsafe.Offsetof(FontRequest{}.FallbackFamilies)]byte
+var _ [unsafe.Offsetof(FontRequest{}.FallbackFamilyCount) - unsafe.Offsetof(C.SturdyFontRequest{}.fallback_family_count)]byte
+var _ [unsafe.Offsetof(C.SturdyFontRequest{}.fallback_family_count) - unsafe.Offsetof(FontRequest{}.FallbackFamilyCount)]byte
+
+type FontSettings struct {
+	// Set by `sturdy_font_settings_init`; checked by every function taking the struct.
+	StructSize uint32
+	// Replaces the bundled Maple Mono as the `ui` role when that family is installed or registered. NULL or empty keeps Maple.
+	DefaultUiFontFamily *byte
+	// The same for the `world` role. NULL or empty follows the UI font.
+	DefaultWorldFontFamily *byte
+	// The colour emoji family to use instead of the bundled one. NULL or empty keeps the bundled Noto Color Emoji.
+	EmojiFontFamily *byte
+	// Scanned in addition to the system's and the application's own `Fonts` directories.
+	ExtraSearchDirectories **byte
+	ExtraSearchDirectoryCount uint32
+	// False limits the catalog to the bundled fonts, the application's `Fonts` directories and `extra_search_directories`.
+	UseSystemFonts uint8
+	// A `SturdyCjkPolicy`.
+	CjkPolicy uint32
+	// A `SturdyEmojiPolicy`.
+	EmojiPolicy uint32
+	// The regional Han form to prefer: 0 Simplified, 1 Traditional, 2 Japanese, 3 Korean; -1 reads the user's locale.
+	CjkVariant int32
+}
+var _ [unsafe.Sizeof(FontSettings{}) - uintptr(C.sizeof_SturdyFontSettings)]byte
+var _ [uintptr(C.sizeof_SturdyFontSettings) - unsafe.Sizeof(FontSettings{})]byte
+var _ [unsafe.Offsetof(FontSettings{}.StructSize) - unsafe.Offsetof(C.SturdyFontSettings{}.struct_size)]byte
+var _ [unsafe.Offsetof(C.SturdyFontSettings{}.struct_size) - unsafe.Offsetof(FontSettings{}.StructSize)]byte
+var _ [unsafe.Offsetof(FontSettings{}.DefaultUiFontFamily) - unsafe.Offsetof(C.SturdyFontSettings{}.default_ui_font_family)]byte
+var _ [unsafe.Offsetof(C.SturdyFontSettings{}.default_ui_font_family) - unsafe.Offsetof(FontSettings{}.DefaultUiFontFamily)]byte
+var _ [unsafe.Offsetof(FontSettings{}.DefaultWorldFontFamily) - unsafe.Offsetof(C.SturdyFontSettings{}.default_world_font_family)]byte
+var _ [unsafe.Offsetof(C.SturdyFontSettings{}.default_world_font_family) - unsafe.Offsetof(FontSettings{}.DefaultWorldFontFamily)]byte
+var _ [unsafe.Offsetof(FontSettings{}.EmojiFontFamily) - unsafe.Offsetof(C.SturdyFontSettings{}.emoji_font_family)]byte
+var _ [unsafe.Offsetof(C.SturdyFontSettings{}.emoji_font_family) - unsafe.Offsetof(FontSettings{}.EmojiFontFamily)]byte
+var _ [unsafe.Offsetof(FontSettings{}.ExtraSearchDirectories) - unsafe.Offsetof(C.SturdyFontSettings{}.extra_search_directories)]byte
+var _ [unsafe.Offsetof(C.SturdyFontSettings{}.extra_search_directories) - unsafe.Offsetof(FontSettings{}.ExtraSearchDirectories)]byte
+var _ [unsafe.Offsetof(FontSettings{}.ExtraSearchDirectoryCount) - unsafe.Offsetof(C.SturdyFontSettings{}.extra_search_directory_count)]byte
+var _ [unsafe.Offsetof(C.SturdyFontSettings{}.extra_search_directory_count) - unsafe.Offsetof(FontSettings{}.ExtraSearchDirectoryCount)]byte
+var _ [unsafe.Offsetof(FontSettings{}.UseSystemFonts) - unsafe.Offsetof(C.SturdyFontSettings{}.use_system_fonts)]byte
+var _ [unsafe.Offsetof(C.SturdyFontSettings{}.use_system_fonts) - unsafe.Offsetof(FontSettings{}.UseSystemFonts)]byte
+var _ [unsafe.Offsetof(FontSettings{}.CjkPolicy) - unsafe.Offsetof(C.SturdyFontSettings{}.cjk_policy)]byte
+var _ [unsafe.Offsetof(C.SturdyFontSettings{}.cjk_policy) - unsafe.Offsetof(FontSettings{}.CjkPolicy)]byte
+var _ [unsafe.Offsetof(FontSettings{}.EmojiPolicy) - unsafe.Offsetof(C.SturdyFontSettings{}.emoji_policy)]byte
+var _ [unsafe.Offsetof(C.SturdyFontSettings{}.emoji_policy) - unsafe.Offsetof(FontSettings{}.EmojiPolicy)]byte
+var _ [unsafe.Offsetof(FontSettings{}.CjkVariant) - unsafe.Offsetof(C.SturdyFontSettings{}.cjk_variant)]byte
+var _ [unsafe.Offsetof(C.SturdyFontSettings{}.cjk_variant) - unsafe.Offsetof(FontSettings{}.CjkVariant)]byte
+
 // What a device can do with a texture format.
 type FormatCapabilities struct {
 	Sampled uint8
@@ -6534,6 +6952,84 @@ var _ [unsafe.Offsetof(C.SturdyGamepadTriggerSample{}.vibration_hz) - unsafe.Off
 var _ [unsafe.Offsetof(GamepadTriggerSample{}.PastBreak) - unsafe.Offsetof(C.SturdyGamepadTriggerSample{}.past_break)]byte
 var _ [unsafe.Offsetof(C.SturdyGamepadTriggerSample{}.past_break) - unsafe.Offsetof(GamepadTriggerSample{}.PastBreak)]byte
 
+// What a gaze source can report. Initialise with `struct_size` (or `sturdy_gaze_capabilities_init`).
+type GazeCapabilities struct {
+	// Set to `sizeof(SturdyGazeCapabilities)`.
+	StructSize uint32
+	// Nominal sample rate in hertz; 0 when unknown.
+	NominalRateHz float32
+	PerEye uint8
+	EyeOpenness uint8
+	PupilDiameter uint8
+	// Rays with a real origin rather than directions from the head's centre.
+	Origin3d uint8
+	ScreenPoint uint8
+	ConvergenceDistance uint8
+	UserPresence uint8
+	Reserved uint8
+}
+var _ [unsafe.Sizeof(GazeCapabilities{}) - uintptr(C.sizeof_SturdyGazeCapabilities)]byte
+var _ [uintptr(C.sizeof_SturdyGazeCapabilities) - unsafe.Sizeof(GazeCapabilities{})]byte
+var _ [unsafe.Offsetof(GazeCapabilities{}.StructSize) - unsafe.Offsetof(C.SturdyGazeCapabilities{}.struct_size)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeCapabilities{}.struct_size) - unsafe.Offsetof(GazeCapabilities{}.StructSize)]byte
+var _ [unsafe.Offsetof(GazeCapabilities{}.NominalRateHz) - unsafe.Offsetof(C.SturdyGazeCapabilities{}.nominal_rate_hz)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeCapabilities{}.nominal_rate_hz) - unsafe.Offsetof(GazeCapabilities{}.NominalRateHz)]byte
+var _ [unsafe.Offsetof(GazeCapabilities{}.PerEye) - unsafe.Offsetof(C.SturdyGazeCapabilities{}.per_eye)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeCapabilities{}.per_eye) - unsafe.Offsetof(GazeCapabilities{}.PerEye)]byte
+var _ [unsafe.Offsetof(GazeCapabilities{}.EyeOpenness) - unsafe.Offsetof(C.SturdyGazeCapabilities{}.eye_openness)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeCapabilities{}.eye_openness) - unsafe.Offsetof(GazeCapabilities{}.EyeOpenness)]byte
+var _ [unsafe.Offsetof(GazeCapabilities{}.PupilDiameter) - unsafe.Offsetof(C.SturdyGazeCapabilities{}.pupil_diameter)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeCapabilities{}.pupil_diameter) - unsafe.Offsetof(GazeCapabilities{}.PupilDiameter)]byte
+var _ [unsafe.Offsetof(GazeCapabilities{}.Origin3d) - unsafe.Offsetof(C.SturdyGazeCapabilities{}.origin_3d)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeCapabilities{}.origin_3d) - unsafe.Offsetof(GazeCapabilities{}.Origin3d)]byte
+var _ [unsafe.Offsetof(GazeCapabilities{}.ScreenPoint) - unsafe.Offsetof(C.SturdyGazeCapabilities{}.screen_point)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeCapabilities{}.screen_point) - unsafe.Offsetof(GazeCapabilities{}.ScreenPoint)]byte
+var _ [unsafe.Offsetof(GazeCapabilities{}.ConvergenceDistance) - unsafe.Offsetof(C.SturdyGazeCapabilities{}.convergence_distance)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeCapabilities{}.convergence_distance) - unsafe.Offsetof(GazeCapabilities{}.ConvergenceDistance)]byte
+var _ [unsafe.Offsetof(GazeCapabilities{}.UserPresence) - unsafe.Offsetof(C.SturdyGazeCapabilities{}.user_presence)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeCapabilities{}.user_presence) - unsafe.Offsetof(GazeCapabilities{}.UserPresence)]byte
+var _ [unsafe.Offsetof(GazeCapabilities{}.Reserved) - unsafe.Offsetof(C.SturdyGazeCapabilities{}.reserved)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeCapabilities{}.reserved) - unsafe.Offsetof(GazeCapabilities{}.Reserved)]byte
+
+// A flat display the user looks at, for converting gaze to pixels.
+type GazeDisplayGeometry struct {
+	WidthMm float32
+	HeightMm float32
+	ViewingDistanceMm float32
+	WidthPx uint32
+	HeightPx uint32
+}
+var _ [unsafe.Sizeof(GazeDisplayGeometry{}) - uintptr(C.sizeof_SturdyGazeDisplayGeometry)]byte
+var _ [uintptr(C.sizeof_SturdyGazeDisplayGeometry) - unsafe.Sizeof(GazeDisplayGeometry{})]byte
+var _ [unsafe.Offsetof(GazeDisplayGeometry{}.WidthMm) - unsafe.Offsetof(C.SturdyGazeDisplayGeometry{}.width_mm)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeDisplayGeometry{}.width_mm) - unsafe.Offsetof(GazeDisplayGeometry{}.WidthMm)]byte
+var _ [unsafe.Offsetof(GazeDisplayGeometry{}.HeightMm) - unsafe.Offsetof(C.SturdyGazeDisplayGeometry{}.height_mm)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeDisplayGeometry{}.height_mm) - unsafe.Offsetof(GazeDisplayGeometry{}.HeightMm)]byte
+var _ [unsafe.Offsetof(GazeDisplayGeometry{}.ViewingDistanceMm) - unsafe.Offsetof(C.SturdyGazeDisplayGeometry{}.viewing_distance_mm)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeDisplayGeometry{}.viewing_distance_mm) - unsafe.Offsetof(GazeDisplayGeometry{}.ViewingDistanceMm)]byte
+var _ [unsafe.Offsetof(GazeDisplayGeometry{}.WidthPx) - unsafe.Offsetof(C.SturdyGazeDisplayGeometry{}.width_px)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeDisplayGeometry{}.width_px) - unsafe.Offsetof(GazeDisplayGeometry{}.WidthPx)]byte
+var _ [unsafe.Offsetof(GazeDisplayGeometry{}.HeightPx) - unsafe.Offsetof(C.SturdyGazeDisplayGeometry{}.height_px)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeDisplayGeometry{}.height_px) - unsafe.Offsetof(GazeDisplayGeometry{}.HeightPx)]byte
+
+// A window's rectangle on the display, in pixels.
+type GazeDisplayRect struct {
+	X float32
+	Y float32
+	Width float32
+	Height float32
+}
+var _ [unsafe.Sizeof(GazeDisplayRect{}) - uintptr(C.sizeof_SturdyGazeDisplayRect)]byte
+var _ [uintptr(C.sizeof_SturdyGazeDisplayRect) - unsafe.Sizeof(GazeDisplayRect{})]byte
+var _ [unsafe.Offsetof(GazeDisplayRect{}.X) - unsafe.Offsetof(C.SturdyGazeDisplayRect{}.x)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeDisplayRect{}.x) - unsafe.Offsetof(GazeDisplayRect{}.X)]byte
+var _ [unsafe.Offsetof(GazeDisplayRect{}.Y) - unsafe.Offsetof(C.SturdyGazeDisplayRect{}.y)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeDisplayRect{}.y) - unsafe.Offsetof(GazeDisplayRect{}.Y)]byte
+var _ [unsafe.Offsetof(GazeDisplayRect{}.Width) - unsafe.Offsetof(C.SturdyGazeDisplayRect{}.width)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeDisplayRect{}.width) - unsafe.Offsetof(GazeDisplayRect{}.Width)]byte
+var _ [unsafe.Offsetof(GazeDisplayRect{}.Height) - unsafe.Offsetof(C.SturdyGazeDisplayRect{}.height)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeDisplayRect{}.height) - unsafe.Offsetof(GazeDisplayRect{}.Height)]byte
+
 // One eye's ray, or the combined (cyclopean) gaze.
 type GazeEye struct {
 	// Where the ray starts, in the sample's space, metres; zero for sources that report none.
@@ -6561,6 +7057,42 @@ var _ [unsafe.Offsetof(GazeEye{}.Valid) - unsafe.Offsetof(C.SturdyGazeEye{}.vali
 var _ [unsafe.Offsetof(C.SturdyGazeEye{}.valid) - unsafe.Offsetof(GazeEye{}.Valid)]byte
 var _ [unsafe.Offsetof(GazeEye{}.Reserved) - unsafe.Offsetof(C.SturdyGazeEye{}.reserved)]byte
 var _ [unsafe.Offsetof(C.SturdyGazeEye{}.reserved) - unsafe.Offsetof(GazeEye{}.Reserved)]byte
+
+// One registered provider and where it stands.
+type GazeProviderInfo struct {
+	// Set to `sizeof(SturdyGazeProviderInfo)`.
+	StructSize uint32
+	Id uint32
+	Kind GazeSource
+	Status GazeProviderStatus
+	Priority int32
+	// Age of its newest sample at the last update, nanoseconds; negative when it never delivered.
+	AgeNs int64
+	Capabilities GazeCapabilities
+	// It is the source the service is using now.
+	Active uint8
+	Reserved [3]uint8
+}
+var _ [unsafe.Sizeof(GazeProviderInfo{}) - uintptr(C.sizeof_SturdyGazeProviderInfo)]byte
+var _ [uintptr(C.sizeof_SturdyGazeProviderInfo) - unsafe.Sizeof(GazeProviderInfo{})]byte
+var _ [unsafe.Offsetof(GazeProviderInfo{}.StructSize) - unsafe.Offsetof(C.SturdyGazeProviderInfo{}.struct_size)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeProviderInfo{}.struct_size) - unsafe.Offsetof(GazeProviderInfo{}.StructSize)]byte
+var _ [unsafe.Offsetof(GazeProviderInfo{}.Id) - unsafe.Offsetof(C.SturdyGazeProviderInfo{}.id)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeProviderInfo{}.id) - unsafe.Offsetof(GazeProviderInfo{}.Id)]byte
+var _ [unsafe.Offsetof(GazeProviderInfo{}.Kind) - unsafe.Offsetof(C.SturdyGazeProviderInfo{}.kind)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeProviderInfo{}.kind) - unsafe.Offsetof(GazeProviderInfo{}.Kind)]byte
+var _ [unsafe.Offsetof(GazeProviderInfo{}.Status) - unsafe.Offsetof(C.SturdyGazeProviderInfo{}.status)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeProviderInfo{}.status) - unsafe.Offsetof(GazeProviderInfo{}.Status)]byte
+var _ [unsafe.Offsetof(GazeProviderInfo{}.Priority) - unsafe.Offsetof(C.SturdyGazeProviderInfo{}.priority)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeProviderInfo{}.priority) - unsafe.Offsetof(GazeProviderInfo{}.Priority)]byte
+var _ [unsafe.Offsetof(GazeProviderInfo{}.AgeNs) - unsafe.Offsetof(C.SturdyGazeProviderInfo{}.age_ns)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeProviderInfo{}.age_ns) - unsafe.Offsetof(GazeProviderInfo{}.AgeNs)]byte
+var _ [unsafe.Offsetof(GazeProviderInfo{}.Capabilities) - unsafe.Offsetof(C.SturdyGazeProviderInfo{}.capabilities)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeProviderInfo{}.capabilities) - unsafe.Offsetof(GazeProviderInfo{}.Capabilities)]byte
+var _ [unsafe.Offsetof(GazeProviderInfo{}.Active) - unsafe.Offsetof(C.SturdyGazeProviderInfo{}.active)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeProviderInfo{}.active) - unsafe.Offsetof(GazeProviderInfo{}.Active)]byte
+var _ [unsafe.Offsetof(GazeProviderInfo{}.Reserved) - unsafe.Offsetof(C.SturdyGazeProviderInfo{}.reserved)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeProviderInfo{}.reserved) - unsafe.Offsetof(GazeProviderInfo{}.Reserved)]byte
 
 // One gaze measurement. Initialise with `sturdy_gaze_sample_init`.
 type GazeSample struct {
@@ -6620,6 +7152,50 @@ var _ [unsafe.Offsetof(C.SturdyGazeSample{}.blink) - unsafe.Offsetof(GazeSample{
 var _ [unsafe.Offsetof(GazeSample{}.Reserved) - unsafe.Offsetof(C.SturdyGazeSample{}.reserved)]byte
 var _ [unsafe.Offsetof(C.SturdyGazeSample{}.reserved) - unsafe.Offsetof(GazeSample{}.Reserved)]byte
 
+// The tuning of the process-wide gaze service.
+type GazeServiceConfig struct {
+	// Set to `sizeof(SturdyGazeServiceConfig)`.
+	StructSize uint32
+	// A provider whose newest sample is older than this is passed over for a lower-priority one, nanoseconds.
+	StaleAfterNs int64
+	// The One Euro filter on the direction and screen point.
+	MinCutoffHz float32
+	Beta float32
+	DerivativeCutoffHz float32
+	// Velocity thresholds of the eye-state classifier, degrees per second.
+	SaccadeEnterDps float32
+	SaccadeExitDps float32
+	FixationEnterDps float32
+	FixationExitDps float32
+	// Samples are filtered and classified; false passes them through untouched.
+	Smooth uint8
+	Reserved [3]uint8
+}
+var _ [unsafe.Sizeof(GazeServiceConfig{}) - uintptr(C.sizeof_SturdyGazeServiceConfig)]byte
+var _ [uintptr(C.sizeof_SturdyGazeServiceConfig) - unsafe.Sizeof(GazeServiceConfig{})]byte
+var _ [unsafe.Offsetof(GazeServiceConfig{}.StructSize) - unsafe.Offsetof(C.SturdyGazeServiceConfig{}.struct_size)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeServiceConfig{}.struct_size) - unsafe.Offsetof(GazeServiceConfig{}.StructSize)]byte
+var _ [unsafe.Offsetof(GazeServiceConfig{}.StaleAfterNs) - unsafe.Offsetof(C.SturdyGazeServiceConfig{}.stale_after_ns)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeServiceConfig{}.stale_after_ns) - unsafe.Offsetof(GazeServiceConfig{}.StaleAfterNs)]byte
+var _ [unsafe.Offsetof(GazeServiceConfig{}.MinCutoffHz) - unsafe.Offsetof(C.SturdyGazeServiceConfig{}.min_cutoff_hz)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeServiceConfig{}.min_cutoff_hz) - unsafe.Offsetof(GazeServiceConfig{}.MinCutoffHz)]byte
+var _ [unsafe.Offsetof(GazeServiceConfig{}.Beta) - unsafe.Offsetof(C.SturdyGazeServiceConfig{}.beta)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeServiceConfig{}.beta) - unsafe.Offsetof(GazeServiceConfig{}.Beta)]byte
+var _ [unsafe.Offsetof(GazeServiceConfig{}.DerivativeCutoffHz) - unsafe.Offsetof(C.SturdyGazeServiceConfig{}.derivative_cutoff_hz)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeServiceConfig{}.derivative_cutoff_hz) - unsafe.Offsetof(GazeServiceConfig{}.DerivativeCutoffHz)]byte
+var _ [unsafe.Offsetof(GazeServiceConfig{}.SaccadeEnterDps) - unsafe.Offsetof(C.SturdyGazeServiceConfig{}.saccade_enter_dps)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeServiceConfig{}.saccade_enter_dps) - unsafe.Offsetof(GazeServiceConfig{}.SaccadeEnterDps)]byte
+var _ [unsafe.Offsetof(GazeServiceConfig{}.SaccadeExitDps) - unsafe.Offsetof(C.SturdyGazeServiceConfig{}.saccade_exit_dps)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeServiceConfig{}.saccade_exit_dps) - unsafe.Offsetof(GazeServiceConfig{}.SaccadeExitDps)]byte
+var _ [unsafe.Offsetof(GazeServiceConfig{}.FixationEnterDps) - unsafe.Offsetof(C.SturdyGazeServiceConfig{}.fixation_enter_dps)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeServiceConfig{}.fixation_enter_dps) - unsafe.Offsetof(GazeServiceConfig{}.FixationEnterDps)]byte
+var _ [unsafe.Offsetof(GazeServiceConfig{}.FixationExitDps) - unsafe.Offsetof(C.SturdyGazeServiceConfig{}.fixation_exit_dps)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeServiceConfig{}.fixation_exit_dps) - unsafe.Offsetof(GazeServiceConfig{}.FixationExitDps)]byte
+var _ [unsafe.Offsetof(GazeServiceConfig{}.Smooth) - unsafe.Offsetof(C.SturdyGazeServiceConfig{}.smooth)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeServiceConfig{}.smooth) - unsafe.Offsetof(GazeServiceConfig{}.Smooth)]byte
+var _ [unsafe.Offsetof(GazeServiceConfig{}.Reserved) - unsafe.Offsetof(C.SturdyGazeServiceConfig{}.reserved)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeServiceConfig{}.reserved) - unsafe.Offsetof(GazeServiceConfig{}.Reserved)]byte
+
 // The gaze as the service last resolved it. Initialise with `struct_size`.
 type GazeState struct {
 	// Set to `sizeof(SturdyGazeState)`.
@@ -6665,6 +7241,30 @@ var _ [unsafe.Offsetof(GazeState{}.Available) - unsafe.Offsetof(C.SturdyGazeStat
 var _ [unsafe.Offsetof(C.SturdyGazeState{}.available) - unsafe.Offsetof(GazeState{}.Available)]byte
 var _ [unsafe.Offsetof(GazeState{}.Reserved) - unsafe.Offsetof(C.SturdyGazeState{}.reserved)]byte
 var _ [unsafe.Offsetof(C.SturdyGazeState{}.reserved) - unsafe.Offsetof(GazeState{}.Reserved)]byte
+
+// What one view sees: the tangents of its frustum edges and its size in pixels. The optics turn a pixel into a direction and back.
+type GazeViewOptics struct {
+	TanLeft float32
+	TanRight float32
+	TanUp float32
+	TanDown float32
+	WidthPx uint32
+	HeightPx uint32
+}
+var _ [unsafe.Sizeof(GazeViewOptics{}) - uintptr(C.sizeof_SturdyGazeViewOptics)]byte
+var _ [uintptr(C.sizeof_SturdyGazeViewOptics) - unsafe.Sizeof(GazeViewOptics{})]byte
+var _ [unsafe.Offsetof(GazeViewOptics{}.TanLeft) - unsafe.Offsetof(C.SturdyGazeViewOptics{}.tan_left)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeViewOptics{}.tan_left) - unsafe.Offsetof(GazeViewOptics{}.TanLeft)]byte
+var _ [unsafe.Offsetof(GazeViewOptics{}.TanRight) - unsafe.Offsetof(C.SturdyGazeViewOptics{}.tan_right)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeViewOptics{}.tan_right) - unsafe.Offsetof(GazeViewOptics{}.TanRight)]byte
+var _ [unsafe.Offsetof(GazeViewOptics{}.TanUp) - unsafe.Offsetof(C.SturdyGazeViewOptics{}.tan_up)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeViewOptics{}.tan_up) - unsafe.Offsetof(GazeViewOptics{}.TanUp)]byte
+var _ [unsafe.Offsetof(GazeViewOptics{}.TanDown) - unsafe.Offsetof(C.SturdyGazeViewOptics{}.tan_down)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeViewOptics{}.tan_down) - unsafe.Offsetof(GazeViewOptics{}.TanDown)]byte
+var _ [unsafe.Offsetof(GazeViewOptics{}.WidthPx) - unsafe.Offsetof(C.SturdyGazeViewOptics{}.width_px)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeViewOptics{}.width_px) - unsafe.Offsetof(GazeViewOptics{}.WidthPx)]byte
+var _ [unsafe.Offsetof(GazeViewOptics{}.HeightPx) - unsafe.Offsetof(C.SturdyGazeViewOptics{}.height_px)]byte
+var _ [unsafe.Offsetof(C.SturdyGazeViewOptics{}.height_px) - unsafe.Offsetof(GazeViewOptics{}.HeightPx)]byte
 
 type Gesture struct {
 	Kind GestureKind
@@ -8339,6 +8939,52 @@ var _ [unsafe.Offsetof(C.SturdyMultisampleState{}.alpha_to_coverage_enable) - un
 var _ [unsafe.Offsetof(MultisampleState{}.Reserved) - unsafe.Offsetof(C.SturdyMultisampleState{}.reserved)]byte
 var _ [unsafe.Offsetof(C.SturdyMultisampleState{}.reserved) - unsafe.Offsetof(MultisampleState{}.Reserved)]byte
 
+type Sound struct {
+	Token uint64
+}
+var _ [unsafe.Sizeof(Sound{}) - uintptr(C.sizeof_SturdySound)]byte
+var _ [uintptr(C.sizeof_SturdySound) - unsafe.Sizeof(Sound{})]byte
+var _ [unsafe.Offsetof(Sound{}.Token) - unsafe.Offsetof(C.SturdySound{}.token)]byte
+var _ [unsafe.Offsetof(C.SturdySound{}.token) - unsafe.Offsetof(Sound{}.Token)]byte
+
+// A piece of music: streamed from `path`, or a loaded `sound` (when `path` is null). Initialise with `sturdy_music_track_init`.
+type MusicTrack struct {
+	// Set to `sizeof(SturdyMusicTrack)`.
+	StructSize uint32
+	Name *byte
+	Path *byte
+	Sound Sound
+	// Tempo, for quantised transitions; 0 for none. `tempo_map` (if its token is non-zero) overrides `bpm`, `beats_per_bar` and `first_beat_seconds`.
+	Bpm float64
+	BeatsPerBar uint32
+	FirstBeatSeconds float64
+	TempoMap AudioTempoMap
+	Loop uint8
+	Volume float32
+}
+var _ [unsafe.Sizeof(MusicTrack{}) - uintptr(C.sizeof_SturdyMusicTrack)]byte
+var _ [uintptr(C.sizeof_SturdyMusicTrack) - unsafe.Sizeof(MusicTrack{})]byte
+var _ [unsafe.Offsetof(MusicTrack{}.StructSize) - unsafe.Offsetof(C.SturdyMusicTrack{}.struct_size)]byte
+var _ [unsafe.Offsetof(C.SturdyMusicTrack{}.struct_size) - unsafe.Offsetof(MusicTrack{}.StructSize)]byte
+var _ [unsafe.Offsetof(MusicTrack{}.Name) - unsafe.Offsetof(C.SturdyMusicTrack{}.name)]byte
+var _ [unsafe.Offsetof(C.SturdyMusicTrack{}.name) - unsafe.Offsetof(MusicTrack{}.Name)]byte
+var _ [unsafe.Offsetof(MusicTrack{}.Path) - unsafe.Offsetof(C.SturdyMusicTrack{}.path)]byte
+var _ [unsafe.Offsetof(C.SturdyMusicTrack{}.path) - unsafe.Offsetof(MusicTrack{}.Path)]byte
+var _ [unsafe.Offsetof(MusicTrack{}.Sound) - unsafe.Offsetof(C.SturdyMusicTrack{}.sound)]byte
+var _ [unsafe.Offsetof(C.SturdyMusicTrack{}.sound) - unsafe.Offsetof(MusicTrack{}.Sound)]byte
+var _ [unsafe.Offsetof(MusicTrack{}.Bpm) - unsafe.Offsetof(C.SturdyMusicTrack{}.bpm)]byte
+var _ [unsafe.Offsetof(C.SturdyMusicTrack{}.bpm) - unsafe.Offsetof(MusicTrack{}.Bpm)]byte
+var _ [unsafe.Offsetof(MusicTrack{}.BeatsPerBar) - unsafe.Offsetof(C.SturdyMusicTrack{}.beats_per_bar)]byte
+var _ [unsafe.Offsetof(C.SturdyMusicTrack{}.beats_per_bar) - unsafe.Offsetof(MusicTrack{}.BeatsPerBar)]byte
+var _ [unsafe.Offsetof(MusicTrack{}.FirstBeatSeconds) - unsafe.Offsetof(C.SturdyMusicTrack{}.first_beat_seconds)]byte
+var _ [unsafe.Offsetof(C.SturdyMusicTrack{}.first_beat_seconds) - unsafe.Offsetof(MusicTrack{}.FirstBeatSeconds)]byte
+var _ [unsafe.Offsetof(MusicTrack{}.TempoMap) - unsafe.Offsetof(C.SturdyMusicTrack{}.tempo_map)]byte
+var _ [unsafe.Offsetof(C.SturdyMusicTrack{}.tempo_map) - unsafe.Offsetof(MusicTrack{}.TempoMap)]byte
+var _ [unsafe.Offsetof(MusicTrack{}.Loop) - unsafe.Offsetof(C.SturdyMusicTrack{}.loop)]byte
+var _ [unsafe.Offsetof(C.SturdyMusicTrack{}.loop) - unsafe.Offsetof(MusicTrack{}.Loop)]byte
+var _ [unsafe.Offsetof(MusicTrack{}.Volume) - unsafe.Offsetof(C.SturdyMusicTrack{}.volume)]byte
+var _ [unsafe.Offsetof(C.SturdyMusicTrack{}.volume) - unsafe.Offsetof(MusicTrack{}.Volume)]byte
+
 // A running script: callbacks plus the pointer they work on. Every callback may be null (a no-op). Fill it in `SturdyScriptLanguage::load`, or pass it to `sturdy_script_module_create_native`. Callbacks must not unwind.
 type ScriptInstance struct {
 	// Set to `sizeof(SturdyScriptInstance)`.
@@ -9909,6 +10555,26 @@ var _ [unsafe.Offsetof(ProcessOptions{}.StdoutMode) - unsafe.Offsetof(C.SturdyPr
 var _ [unsafe.Offsetof(C.SturdyProcessOptions{}.stdout_mode) - unsafe.Offsetof(ProcessOptions{}.StdoutMode)]byte
 var _ [unsafe.Offsetof(ProcessOptions{}.StderrMode) - unsafe.Offsetof(C.SturdyProcessOptions{}.stderr_mode)]byte
 var _ [unsafe.Offsetof(C.SturdyProcessOptions{}.stderr_mode) - unsafe.Offsetof(ProcessOptions{}.StderrMode)]byte
+
+// Counts from one `sturdy_engine_propagate_transforms`.
+type PropagationStats struct {
+	Roots uint32
+	Children uint32
+	// Children whose parent no longer exists; they now hang off the world.
+	Orphans uint32
+	// Children that sat in a parent loop; they are placed relative to the world.
+	Cycles uint32
+}
+var _ [unsafe.Sizeof(PropagationStats{}) - uintptr(C.sizeof_SturdyPropagationStats)]byte
+var _ [uintptr(C.sizeof_SturdyPropagationStats) - unsafe.Sizeof(PropagationStats{})]byte
+var _ [unsafe.Offsetof(PropagationStats{}.Roots) - unsafe.Offsetof(C.SturdyPropagationStats{}.roots)]byte
+var _ [unsafe.Offsetof(C.SturdyPropagationStats{}.roots) - unsafe.Offsetof(PropagationStats{}.Roots)]byte
+var _ [unsafe.Offsetof(PropagationStats{}.Children) - unsafe.Offsetof(C.SturdyPropagationStats{}.children)]byte
+var _ [unsafe.Offsetof(C.SturdyPropagationStats{}.children) - unsafe.Offsetof(PropagationStats{}.Children)]byte
+var _ [unsafe.Offsetof(PropagationStats{}.Orphans) - unsafe.Offsetof(C.SturdyPropagationStats{}.orphans)]byte
+var _ [unsafe.Offsetof(C.SturdyPropagationStats{}.orphans) - unsafe.Offsetof(PropagationStats{}.Orphans)]byte
+var _ [unsafe.Offsetof(PropagationStats{}.Cycles) - unsafe.Offsetof(C.SturdyPropagationStats{}.cycles)]byte
+var _ [unsafe.Offsetof(C.SturdyPropagationStats{}.cycles) - unsafe.Offsetof(PropagationStats{}.Cycles)]byte
 
 // One push-constant range within a pipeline layout.
 type PushConstantRange struct {
@@ -11872,14 +12538,6 @@ var _ [unsafe.Offsetof(C.SturdyShapeParams{}.capped) - unsafe.Offsetof(ShapePara
 var _ [unsafe.Offsetof(ShapeParams{}.ReservedTail) - unsafe.Offsetof(C.SturdyShapeParams{}.reserved_tail)]byte
 var _ [unsafe.Offsetof(C.SturdyShapeParams{}.reserved_tail) - unsafe.Offsetof(ShapeParams{}.ReservedTail)]byte
 
-type Sound struct {
-	Token uint64
-}
-var _ [unsafe.Sizeof(Sound{}) - uintptr(C.sizeof_SturdySound)]byte
-var _ [uintptr(C.sizeof_SturdySound) - unsafe.Sizeof(Sound{})]byte
-var _ [unsafe.Offsetof(Sound{}.Token) - unsafe.Offsetof(C.SturdySound{}.token)]byte
-var _ [unsafe.Offsetof(C.SturdySound{}.token) - unsafe.Offsetof(Sound{}.Token)]byte
-
 // How `sturdy_scene_spawn` places and starts a scene.
 type SpawnOptions struct {
 	// Set to `sizeof(SturdySpawnOptions)`.
@@ -12077,6 +12735,114 @@ var _ [unsafe.Sizeof(TaskOutput{}) - uintptr(C.sizeof_SturdyTaskOutput)]byte
 var _ [uintptr(C.sizeof_SturdyTaskOutput) - unsafe.Sizeof(TaskOutput{})]byte
 var _ [unsafe.Offsetof(TaskOutput{}.Internal) - unsafe.Offsetof(C.SturdyTaskOutput{}.internal)]byte
 var _ [unsafe.Offsetof(C.SturdyTaskOutput{}.internal) - unsafe.Offsetof(TaskOutput{}.Internal)]byte
+
+// A text in the 3D scene. 0 is invalid.
+type Text3d struct {
+	Value uint32
+}
+var _ [unsafe.Sizeof(Text3d{}) - uintptr(C.sizeof_SturdyText3d)]byte
+var _ [uintptr(C.sizeof_SturdyText3d) - unsafe.Sizeof(Text3d{})]byte
+var _ [unsafe.Offsetof(Text3d{}.Value) - unsafe.Offsetof(C.SturdyText3d{}.value)]byte
+var _ [unsafe.Offsetof(C.SturdyText3d{}.value) - unsafe.Offsetof(Text3d{}.Value)]byte
+
+type Text3dLayout struct {
+	// Wrap lines at `max_width_em` ems when set.
+	HasMaxWidth uint8
+	MaxWidthEm float32
+	// A `SturdyText3dAlignment`.
+	Alignment uint32
+	// A `SturdyText3dAnchor`.
+	Anchor uint32
+	// Extra space between lines as a multiple of the font's own line height (0 = the font's).
+	LineSpacing float32
+}
+var _ [unsafe.Sizeof(Text3dLayout{}) - uintptr(C.sizeof_SturdyText3dLayout)]byte
+var _ [uintptr(C.sizeof_SturdyText3dLayout) - unsafe.Sizeof(Text3dLayout{})]byte
+var _ [unsafe.Offsetof(Text3dLayout{}.HasMaxWidth) - unsafe.Offsetof(C.SturdyText3dLayout{}.has_max_width)]byte
+var _ [unsafe.Offsetof(C.SturdyText3dLayout{}.has_max_width) - unsafe.Offsetof(Text3dLayout{}.HasMaxWidth)]byte
+var _ [unsafe.Offsetof(Text3dLayout{}.MaxWidthEm) - unsafe.Offsetof(C.SturdyText3dLayout{}.max_width_em)]byte
+var _ [unsafe.Offsetof(C.SturdyText3dLayout{}.max_width_em) - unsafe.Offsetof(Text3dLayout{}.MaxWidthEm)]byte
+var _ [unsafe.Offsetof(Text3dLayout{}.Alignment) - unsafe.Offsetof(C.SturdyText3dLayout{}.alignment)]byte
+var _ [unsafe.Offsetof(C.SturdyText3dLayout{}.alignment) - unsafe.Offsetof(Text3dLayout{}.Alignment)]byte
+var _ [unsafe.Offsetof(Text3dLayout{}.Anchor) - unsafe.Offsetof(C.SturdyText3dLayout{}.anchor)]byte
+var _ [unsafe.Offsetof(C.SturdyText3dLayout{}.anchor) - unsafe.Offsetof(Text3dLayout{}.Anchor)]byte
+var _ [unsafe.Offsetof(Text3dLayout{}.LineSpacing) - unsafe.Offsetof(C.SturdyText3dLayout{}.line_spacing)]byte
+var _ [unsafe.Offsetof(C.SturdyText3dLayout{}.line_spacing) - unsafe.Offsetof(Text3dLayout{}.LineSpacing)]byte
+
+type Vec4 struct {
+	X float32
+	Y float32
+	Z float32
+	W float32
+}
+var _ [unsafe.Sizeof(Vec4{}) - uintptr(C.sizeof_SturdyVec4)]byte
+var _ [uintptr(C.sizeof_SturdyVec4) - unsafe.Sizeof(Vec4{})]byte
+var _ [unsafe.Offsetof(Vec4{}.X) - unsafe.Offsetof(C.SturdyVec4{}.x)]byte
+var _ [unsafe.Offsetof(C.SturdyVec4{}.x) - unsafe.Offsetof(Vec4{}.X)]byte
+var _ [unsafe.Offsetof(Vec4{}.Y) - unsafe.Offsetof(C.SturdyVec4{}.y)]byte
+var _ [unsafe.Offsetof(C.SturdyVec4{}.y) - unsafe.Offsetof(Vec4{}.Y)]byte
+var _ [unsafe.Offsetof(Vec4{}.Z) - unsafe.Offsetof(C.SturdyVec4{}.z)]byte
+var _ [unsafe.Offsetof(C.SturdyVec4{}.z) - unsafe.Offsetof(Vec4{}.Z)]byte
+var _ [unsafe.Offsetof(Vec4{}.W) - unsafe.Offsetof(C.SturdyVec4{}.w)]byte
+var _ [unsafe.Offsetof(C.SturdyVec4{}.w) - unsafe.Offsetof(Vec4{}.W)]byte
+
+type Text3dDesc struct {
+	StructSize uint32
+	// UTF-8, null-terminated.
+	Text *byte
+	// The font; NULL is the engine's UI font.
+	Font *FontRequest
+	Layout Text3dLayout
+	// Text space to world (16 floats, column-major); the anchor point lands on its translation. Text lies in its local xy plane, x the reading direction.
+	Transform Mat4
+	// World units per em.
+	Size float32
+	Color Vec4
+	// Turn to face the camera.
+	Billboard uint8
+}
+var _ [unsafe.Sizeof(Text3dDesc{}) - uintptr(C.sizeof_SturdyText3dDesc)]byte
+var _ [uintptr(C.sizeof_SturdyText3dDesc) - unsafe.Sizeof(Text3dDesc{})]byte
+var _ [unsafe.Offsetof(Text3dDesc{}.StructSize) - unsafe.Offsetof(C.SturdyText3dDesc{}.struct_size)]byte
+var _ [unsafe.Offsetof(C.SturdyText3dDesc{}.struct_size) - unsafe.Offsetof(Text3dDesc{}.StructSize)]byte
+var _ [unsafe.Offsetof(Text3dDesc{}.Text) - unsafe.Offsetof(C.SturdyText3dDesc{}.text)]byte
+var _ [unsafe.Offsetof(C.SturdyText3dDesc{}.text) - unsafe.Offsetof(Text3dDesc{}.Text)]byte
+var _ [unsafe.Offsetof(Text3dDesc{}.Font) - unsafe.Offsetof(C.SturdyText3dDesc{}.font)]byte
+var _ [unsafe.Offsetof(C.SturdyText3dDesc{}.font) - unsafe.Offsetof(Text3dDesc{}.Font)]byte
+var _ [unsafe.Offsetof(Text3dDesc{}.Layout) - unsafe.Offsetof(C.SturdyText3dDesc{}.layout)]byte
+var _ [unsafe.Offsetof(C.SturdyText3dDesc{}.layout) - unsafe.Offsetof(Text3dDesc{}.Layout)]byte
+var _ [unsafe.Offsetof(Text3dDesc{}.Transform) - unsafe.Offsetof(C.SturdyText3dDesc{}.transform)]byte
+var _ [unsafe.Offsetof(C.SturdyText3dDesc{}.transform) - unsafe.Offsetof(Text3dDesc{}.Transform)]byte
+var _ [unsafe.Offsetof(Text3dDesc{}.Size) - unsafe.Offsetof(C.SturdyText3dDesc{}.size)]byte
+var _ [unsafe.Offsetof(C.SturdyText3dDesc{}.size) - unsafe.Offsetof(Text3dDesc{}.Size)]byte
+var _ [unsafe.Offsetof(Text3dDesc{}.Color) - unsafe.Offsetof(C.SturdyText3dDesc{}.color)]byte
+var _ [unsafe.Offsetof(C.SturdyText3dDesc{}.color) - unsafe.Offsetof(Text3dDesc{}.Color)]byte
+var _ [unsafe.Offsetof(Text3dDesc{}.Billboard) - unsafe.Offsetof(C.SturdyText3dDesc{}.billboard)]byte
+var _ [unsafe.Offsetof(C.SturdyText3dDesc{}.billboard) - unsafe.Offsetof(Text3dDesc{}.Billboard)]byte
+
+type Text3dSettings struct {
+	StructSize uint32
+	// Hide the parts of the text behind scene geometry.
+	DepthTest uint8
+	// Glyph quads drawn per frame at most.
+	MaxGlyphs uint32
+	// A `SturdyText3dRaster`.
+	Raster uint32
+	// Glyphs smaller than this on screen (em height in pixels) are not drawn.
+	MinEmPx float32
+}
+var _ [unsafe.Sizeof(Text3dSettings{}) - uintptr(C.sizeof_SturdyText3dSettings)]byte
+var _ [uintptr(C.sizeof_SturdyText3dSettings) - unsafe.Sizeof(Text3dSettings{})]byte
+var _ [unsafe.Offsetof(Text3dSettings{}.StructSize) - unsafe.Offsetof(C.SturdyText3dSettings{}.struct_size)]byte
+var _ [unsafe.Offsetof(C.SturdyText3dSettings{}.struct_size) - unsafe.Offsetof(Text3dSettings{}.StructSize)]byte
+var _ [unsafe.Offsetof(Text3dSettings{}.DepthTest) - unsafe.Offsetof(C.SturdyText3dSettings{}.depth_test)]byte
+var _ [unsafe.Offsetof(C.SturdyText3dSettings{}.depth_test) - unsafe.Offsetof(Text3dSettings{}.DepthTest)]byte
+var _ [unsafe.Offsetof(Text3dSettings{}.MaxGlyphs) - unsafe.Offsetof(C.SturdyText3dSettings{}.max_glyphs)]byte
+var _ [unsafe.Offsetof(C.SturdyText3dSettings{}.max_glyphs) - unsafe.Offsetof(Text3dSettings{}.MaxGlyphs)]byte
+var _ [unsafe.Offsetof(Text3dSettings{}.Raster) - unsafe.Offsetof(C.SturdyText3dSettings{}.raster)]byte
+var _ [unsafe.Offsetof(C.SturdyText3dSettings{}.raster) - unsafe.Offsetof(Text3dSettings{}.Raster)]byte
+var _ [unsafe.Offsetof(Text3dSettings{}.MinEmPx) - unsafe.Offsetof(C.SturdyText3dSettings{}.min_em_px)]byte
+var _ [unsafe.Offsetof(C.SturdyText3dSettings{}.min_em_px) - unsafe.Offsetof(Text3dSettings{}.MinEmPx)]byte
 
 // One edit: replace `range` with `replacement` (`replacement_size` bytes of UTF-8, no terminator needed).
 type TextEdit struct {
@@ -13883,23 +14649,6 @@ var _ [unsafe.Offsetof(C.SturdyUiTreeStats{}.last_width) - unsafe.Offsetof(UiTre
 var _ [unsafe.Offsetof(UiTreeStats{}.LastHeight) - unsafe.Offsetof(C.SturdyUiTreeStats{}.last_height)]byte
 var _ [unsafe.Offsetof(C.SturdyUiTreeStats{}.last_height) - unsafe.Offsetof(UiTreeStats{}.LastHeight)]byte
 
-type Vec4 struct {
-	X float32
-	Y float32
-	Z float32
-	W float32
-}
-var _ [unsafe.Sizeof(Vec4{}) - uintptr(C.sizeof_SturdyVec4)]byte
-var _ [uintptr(C.sizeof_SturdyVec4) - unsafe.Sizeof(Vec4{})]byte
-var _ [unsafe.Offsetof(Vec4{}.X) - unsafe.Offsetof(C.SturdyVec4{}.x)]byte
-var _ [unsafe.Offsetof(C.SturdyVec4{}.x) - unsafe.Offsetof(Vec4{}.X)]byte
-var _ [unsafe.Offsetof(Vec4{}.Y) - unsafe.Offsetof(C.SturdyVec4{}.y)]byte
-var _ [unsafe.Offsetof(C.SturdyVec4{}.y) - unsafe.Offsetof(Vec4{}.Y)]byte
-var _ [unsafe.Offsetof(Vec4{}.Z) - unsafe.Offsetof(C.SturdyVec4{}.z)]byte
-var _ [unsafe.Offsetof(C.SturdyVec4{}.z) - unsafe.Offsetof(Vec4{}.Z)]byte
-var _ [unsafe.Offsetof(Vec4{}.W) - unsafe.Offsetof(C.SturdyVec4{}.w)]byte
-var _ [unsafe.Offsetof(C.SturdyVec4{}.w) - unsafe.Offsetof(Vec4{}.W)]byte
-
 // One vertex of a custom mesh. Matches the engine's own vertex layout field for field.
 type Vertex struct {
 	Position [3]float32
@@ -13994,6 +14743,63 @@ var _ [uintptr(C.sizeof_SturdyVoice) - unsafe.Sizeof(Voice{})]byte
 var _ [unsafe.Offsetof(Voice{}.Token) - unsafe.Offsetof(C.SturdyVoice{}.token)]byte
 var _ [unsafe.Offsetof(C.SturdyVoice{}.token) - unsafe.Offsetof(Voice{}.Token)]byte
 
+// One voice event. `voice_id` is the engine's id for the voice (`sturdy_voice_engine_id`), not a handle.
+type VoiceEvent struct {
+	VoiceId uint32
+	Kind VoiceEventKind
+	// For marker events, the id `sturdy_voice_add_marker` returned; otherwise 0.
+	MarkerId uint32
+	Reserved uint32
+	PositionSeconds float64
+}
+var _ [unsafe.Sizeof(VoiceEvent{}) - uintptr(C.sizeof_SturdyVoiceEvent)]byte
+var _ [uintptr(C.sizeof_SturdyVoiceEvent) - unsafe.Sizeof(VoiceEvent{})]byte
+var _ [unsafe.Offsetof(VoiceEvent{}.VoiceId) - unsafe.Offsetof(C.SturdyVoiceEvent{}.voice_id)]byte
+var _ [unsafe.Offsetof(C.SturdyVoiceEvent{}.voice_id) - unsafe.Offsetof(VoiceEvent{}.VoiceId)]byte
+var _ [unsafe.Offsetof(VoiceEvent{}.Kind) - unsafe.Offsetof(C.SturdyVoiceEvent{}.kind)]byte
+var _ [unsafe.Offsetof(C.SturdyVoiceEvent{}.kind) - unsafe.Offsetof(VoiceEvent{}.Kind)]byte
+var _ [unsafe.Offsetof(VoiceEvent{}.MarkerId) - unsafe.Offsetof(C.SturdyVoiceEvent{}.marker_id)]byte
+var _ [unsafe.Offsetof(C.SturdyVoiceEvent{}.marker_id) - unsafe.Offsetof(VoiceEvent{}.MarkerId)]byte
+var _ [unsafe.Offsetof(VoiceEvent{}.Reserved) - unsafe.Offsetof(C.SturdyVoiceEvent{}.reserved)]byte
+var _ [unsafe.Offsetof(C.SturdyVoiceEvent{}.reserved) - unsafe.Offsetof(VoiceEvent{}.Reserved)]byte
+var _ [unsafe.Offsetof(VoiceEvent{}.PositionSeconds) - unsafe.Offsetof(C.SturdyVoiceEvent{}.position_seconds)]byte
+var _ [unsafe.Offsetof(C.SturdyVoiceEvent{}.position_seconds) - unsafe.Offsetof(VoiceEvent{}.PositionSeconds)]byte
+
+// A voice's state as of the last audio block. Set `struct_size` first.
+type VoiceInfo struct {
+	// Set to `sizeof(SturdyVoiceInfo)`.
+	StructSize uint32
+	Volume float32
+	Pitch float32
+	PositionSeconds float64
+	DurationSeconds float64
+	// The voice still exists in the engine (a finished voice's handle is inert, not invalid).
+	Alive uint8
+	Playing uint8
+	Paused uint8
+	Finished uint8
+}
+var _ [unsafe.Sizeof(VoiceInfo{}) - uintptr(C.sizeof_SturdyVoiceInfo)]byte
+var _ [uintptr(C.sizeof_SturdyVoiceInfo) - unsafe.Sizeof(VoiceInfo{})]byte
+var _ [unsafe.Offsetof(VoiceInfo{}.StructSize) - unsafe.Offsetof(C.SturdyVoiceInfo{}.struct_size)]byte
+var _ [unsafe.Offsetof(C.SturdyVoiceInfo{}.struct_size) - unsafe.Offsetof(VoiceInfo{}.StructSize)]byte
+var _ [unsafe.Offsetof(VoiceInfo{}.Volume) - unsafe.Offsetof(C.SturdyVoiceInfo{}.volume)]byte
+var _ [unsafe.Offsetof(C.SturdyVoiceInfo{}.volume) - unsafe.Offsetof(VoiceInfo{}.Volume)]byte
+var _ [unsafe.Offsetof(VoiceInfo{}.Pitch) - unsafe.Offsetof(C.SturdyVoiceInfo{}.pitch)]byte
+var _ [unsafe.Offsetof(C.SturdyVoiceInfo{}.pitch) - unsafe.Offsetof(VoiceInfo{}.Pitch)]byte
+var _ [unsafe.Offsetof(VoiceInfo{}.PositionSeconds) - unsafe.Offsetof(C.SturdyVoiceInfo{}.position_seconds)]byte
+var _ [unsafe.Offsetof(C.SturdyVoiceInfo{}.position_seconds) - unsafe.Offsetof(VoiceInfo{}.PositionSeconds)]byte
+var _ [unsafe.Offsetof(VoiceInfo{}.DurationSeconds) - unsafe.Offsetof(C.SturdyVoiceInfo{}.duration_seconds)]byte
+var _ [unsafe.Offsetof(C.SturdyVoiceInfo{}.duration_seconds) - unsafe.Offsetof(VoiceInfo{}.DurationSeconds)]byte
+var _ [unsafe.Offsetof(VoiceInfo{}.Alive) - unsafe.Offsetof(C.SturdyVoiceInfo{}.alive)]byte
+var _ [unsafe.Offsetof(C.SturdyVoiceInfo{}.alive) - unsafe.Offsetof(VoiceInfo{}.Alive)]byte
+var _ [unsafe.Offsetof(VoiceInfo{}.Playing) - unsafe.Offsetof(C.SturdyVoiceInfo{}.playing)]byte
+var _ [unsafe.Offsetof(C.SturdyVoiceInfo{}.playing) - unsafe.Offsetof(VoiceInfo{}.Playing)]byte
+var _ [unsafe.Offsetof(VoiceInfo{}.Paused) - unsafe.Offsetof(C.SturdyVoiceInfo{}.paused)]byte
+var _ [unsafe.Offsetof(C.SturdyVoiceInfo{}.paused) - unsafe.Offsetof(VoiceInfo{}.Paused)]byte
+var _ [unsafe.Offsetof(VoiceInfo{}.Finished) - unsafe.Offsetof(C.SturdyVoiceInfo{}.finished)]byte
+var _ [unsafe.Offsetof(C.SturdyVoiceInfo{}.finished) - unsafe.Offsetof(VoiceInfo{}.Finished)]byte
+
 // Froxel volumetric fog (since 0.32): height fog with optional wind-driven noise, lit by the sun (cascaded shadows), the ambient term and every clustered local light (spot/point shadows), so flashlight and lamp beams show in the air.
 type VolumetricFogSettings struct {
 	// Set to `sizeof(SturdyVolumetricFogSettings)` by `sturdy_volumetric_fog_settings_init`.
@@ -14071,6 +14877,215 @@ var _ [unsafe.Offsetof(VolumetricFogSettings{}.NoiseScale) - unsafe.Offsetof(C.S
 var _ [unsafe.Offsetof(C.SturdyVolumetricFogSettings{}.noise_scale) - unsafe.Offsetof(VolumetricFogSettings{}.NoiseScale)]byte
 var _ [unsafe.Offsetof(VolumetricFogSettings{}.Wind) - unsafe.Offsetof(C.SturdyVolumetricFogSettings{}.wind)]byte
 var _ [unsafe.Offsetof(C.SturdyVolumetricFogSettings{}.wind) - unsafe.Offsetof(VolumetricFogSettings{}.Wind)]byte
+
+// One eye: its pose and its field of view (OpenXR's signed angles in radians: `angle_left` and `angle_down` negative).
+type VrEyeView struct {
+	Position [3]float32
+	// x, y, z, w.
+	Orientation [4]float32
+	AngleLeft float32
+	AngleRight float32
+	AngleUp float32
+	AngleDown float32
+}
+var _ [unsafe.Sizeof(VrEyeView{}) - uintptr(C.sizeof_SturdyVrEyeView)]byte
+var _ [uintptr(C.sizeof_SturdyVrEyeView) - unsafe.Sizeof(VrEyeView{})]byte
+var _ [unsafe.Offsetof(VrEyeView{}.Position) - unsafe.Offsetof(C.SturdyVrEyeView{}.position)]byte
+var _ [unsafe.Offsetof(C.SturdyVrEyeView{}.position) - unsafe.Offsetof(VrEyeView{}.Position)]byte
+var _ [unsafe.Offsetof(VrEyeView{}.Orientation) - unsafe.Offsetof(C.SturdyVrEyeView{}.orientation)]byte
+var _ [unsafe.Offsetof(C.SturdyVrEyeView{}.orientation) - unsafe.Offsetof(VrEyeView{}.Orientation)]byte
+var _ [unsafe.Offsetof(VrEyeView{}.AngleLeft) - unsafe.Offsetof(C.SturdyVrEyeView{}.angle_left)]byte
+var _ [unsafe.Offsetof(C.SturdyVrEyeView{}.angle_left) - unsafe.Offsetof(VrEyeView{}.AngleLeft)]byte
+var _ [unsafe.Offsetof(VrEyeView{}.AngleRight) - unsafe.Offsetof(C.SturdyVrEyeView{}.angle_right)]byte
+var _ [unsafe.Offsetof(C.SturdyVrEyeView{}.angle_right) - unsafe.Offsetof(VrEyeView{}.AngleRight)]byte
+var _ [unsafe.Offsetof(VrEyeView{}.AngleUp) - unsafe.Offsetof(C.SturdyVrEyeView{}.angle_up)]byte
+var _ [unsafe.Offsetof(C.SturdyVrEyeView{}.angle_up) - unsafe.Offsetof(VrEyeView{}.AngleUp)]byte
+var _ [unsafe.Offsetof(VrEyeView{}.AngleDown) - unsafe.Offsetof(C.SturdyVrEyeView{}.angle_down)]byte
+var _ [unsafe.Offsetof(C.SturdyVrEyeView{}.angle_down) - unsafe.Offsetof(VrEyeView{}.AngleDown)]byte
+
+// One joint of a tracked hand.
+type VrHandJoint struct {
+	Position [3]float32
+	// x, y, z, w.
+	Orientation [4]float32
+	// The joint's radius, metres.
+	Radius float32
+	LinearVelocity [3]float32
+	AngularVelocity [3]float32
+	PositionValid uint8
+	OrientationValid uint8
+	PositionTracked uint8
+	OrientationTracked uint8
+	VelocityValid uint8
+	Reserved [3]uint8
+}
+var _ [unsafe.Sizeof(VrHandJoint{}) - uintptr(C.sizeof_SturdyVrHandJoint)]byte
+var _ [uintptr(C.sizeof_SturdyVrHandJoint) - unsafe.Sizeof(VrHandJoint{})]byte
+var _ [unsafe.Offsetof(VrHandJoint{}.Position) - unsafe.Offsetof(C.SturdyVrHandJoint{}.position)]byte
+var _ [unsafe.Offsetof(C.SturdyVrHandJoint{}.position) - unsafe.Offsetof(VrHandJoint{}.Position)]byte
+var _ [unsafe.Offsetof(VrHandJoint{}.Orientation) - unsafe.Offsetof(C.SturdyVrHandJoint{}.orientation)]byte
+var _ [unsafe.Offsetof(C.SturdyVrHandJoint{}.orientation) - unsafe.Offsetof(VrHandJoint{}.Orientation)]byte
+var _ [unsafe.Offsetof(VrHandJoint{}.Radius) - unsafe.Offsetof(C.SturdyVrHandJoint{}.radius)]byte
+var _ [unsafe.Offsetof(C.SturdyVrHandJoint{}.radius) - unsafe.Offsetof(VrHandJoint{}.Radius)]byte
+var _ [unsafe.Offsetof(VrHandJoint{}.LinearVelocity) - unsafe.Offsetof(C.SturdyVrHandJoint{}.linear_velocity)]byte
+var _ [unsafe.Offsetof(C.SturdyVrHandJoint{}.linear_velocity) - unsafe.Offsetof(VrHandJoint{}.LinearVelocity)]byte
+var _ [unsafe.Offsetof(VrHandJoint{}.AngularVelocity) - unsafe.Offsetof(C.SturdyVrHandJoint{}.angular_velocity)]byte
+var _ [unsafe.Offsetof(C.SturdyVrHandJoint{}.angular_velocity) - unsafe.Offsetof(VrHandJoint{}.AngularVelocity)]byte
+var _ [unsafe.Offsetof(VrHandJoint{}.PositionValid) - unsafe.Offsetof(C.SturdyVrHandJoint{}.position_valid)]byte
+var _ [unsafe.Offsetof(C.SturdyVrHandJoint{}.position_valid) - unsafe.Offsetof(VrHandJoint{}.PositionValid)]byte
+var _ [unsafe.Offsetof(VrHandJoint{}.OrientationValid) - unsafe.Offsetof(C.SturdyVrHandJoint{}.orientation_valid)]byte
+var _ [unsafe.Offsetof(C.SturdyVrHandJoint{}.orientation_valid) - unsafe.Offsetof(VrHandJoint{}.OrientationValid)]byte
+var _ [unsafe.Offsetof(VrHandJoint{}.PositionTracked) - unsafe.Offsetof(C.SturdyVrHandJoint{}.position_tracked)]byte
+var _ [unsafe.Offsetof(C.SturdyVrHandJoint{}.position_tracked) - unsafe.Offsetof(VrHandJoint{}.PositionTracked)]byte
+var _ [unsafe.Offsetof(VrHandJoint{}.OrientationTracked) - unsafe.Offsetof(C.SturdyVrHandJoint{}.orientation_tracked)]byte
+var _ [unsafe.Offsetof(C.SturdyVrHandJoint{}.orientation_tracked) - unsafe.Offsetof(VrHandJoint{}.OrientationTracked)]byte
+var _ [unsafe.Offsetof(VrHandJoint{}.VelocityValid) - unsafe.Offsetof(C.SturdyVrHandJoint{}.velocity_valid)]byte
+var _ [unsafe.Offsetof(C.SturdyVrHandJoint{}.velocity_valid) - unsafe.Offsetof(VrHandJoint{}.VelocityValid)]byte
+var _ [unsafe.Offsetof(VrHandJoint{}.Reserved) - unsafe.Offsetof(C.SturdyVrHandJoint{}.reserved)]byte
+var _ [unsafe.Offsetof(C.SturdyVrHandJoint{}.reserved) - unsafe.Offsetof(VrHandJoint{}.Reserved)]byte
+
+// One tracked hand.
+type VrHand struct {
+	Joints [26]VrHandJoint
+	Source VrHandSource
+	// False when the hand is untracked or hand tracking is off; the joints are then meaningless.
+	Active uint8
+	Reserved [3]uint8
+}
+var _ [unsafe.Sizeof(VrHand{}) - uintptr(C.sizeof_SturdyVrHand)]byte
+var _ [uintptr(C.sizeof_SturdyVrHand) - unsafe.Sizeof(VrHand{})]byte
+var _ [unsafe.Offsetof(VrHand{}.Joints) - unsafe.Offsetof(C.SturdyVrHand{}.joints)]byte
+var _ [unsafe.Offsetof(C.SturdyVrHand{}.joints) - unsafe.Offsetof(VrHand{}.Joints)]byte
+var _ [unsafe.Offsetof(VrHand{}.Source) - unsafe.Offsetof(C.SturdyVrHand{}.source)]byte
+var _ [unsafe.Offsetof(C.SturdyVrHand{}.source) - unsafe.Offsetof(VrHand{}.Source)]byte
+var _ [unsafe.Offsetof(VrHand{}.Active) - unsafe.Offsetof(C.SturdyVrHand{}.active)]byte
+var _ [unsafe.Offsetof(C.SturdyVrHand{}.active) - unsafe.Offsetof(VrHand{}.Active)]byte
+var _ [unsafe.Offsetof(VrHand{}.Reserved) - unsafe.Offsetof(C.SturdyVrHand{}.reserved)]byte
+var _ [unsafe.Offsetof(C.SturdyVrHand{}.reserved) - unsafe.Offsetof(VrHand{}.Reserved)]byte
+
+// One VR frame as poses. Set `struct_size` before `sturdy_vr_begin_frame`.
+type VrFrame struct {
+	// Set to `sizeof(SturdyVrFrame)`.
+	StructSize uint32
+	// When the frame will be shown, on the runtime's clock, nanoseconds.
+	DisplayTimeNs int64
+	// False while the headset is not visible: skip drawing and still call `sturdy_vr_end_frame`.
+	ShouldRender uint8
+	// The eye poses are trustworthy; false when tracking was lost this frame.
+	ViewsUsable uint8
+	ViewCount uint32
+	// The swapchain size per eye and the number of array layers (one per view).
+	Width uint32
+	Height uint32
+	ArrayLayers uint32
+	Views [4]VrEyeView
+	// Left, then right.
+	Hands [2]VrHand
+}
+var _ [unsafe.Sizeof(VrFrame{}) - uintptr(C.sizeof_SturdyVrFrame)]byte
+var _ [uintptr(C.sizeof_SturdyVrFrame) - unsafe.Sizeof(VrFrame{})]byte
+var _ [unsafe.Offsetof(VrFrame{}.StructSize) - unsafe.Offsetof(C.SturdyVrFrame{}.struct_size)]byte
+var _ [unsafe.Offsetof(C.SturdyVrFrame{}.struct_size) - unsafe.Offsetof(VrFrame{}.StructSize)]byte
+var _ [unsafe.Offsetof(VrFrame{}.DisplayTimeNs) - unsafe.Offsetof(C.SturdyVrFrame{}.display_time_ns)]byte
+var _ [unsafe.Offsetof(C.SturdyVrFrame{}.display_time_ns) - unsafe.Offsetof(VrFrame{}.DisplayTimeNs)]byte
+var _ [unsafe.Offsetof(VrFrame{}.ShouldRender) - unsafe.Offsetof(C.SturdyVrFrame{}.should_render)]byte
+var _ [unsafe.Offsetof(C.SturdyVrFrame{}.should_render) - unsafe.Offsetof(VrFrame{}.ShouldRender)]byte
+var _ [unsafe.Offsetof(VrFrame{}.ViewsUsable) - unsafe.Offsetof(C.SturdyVrFrame{}.views_usable)]byte
+var _ [unsafe.Offsetof(C.SturdyVrFrame{}.views_usable) - unsafe.Offsetof(VrFrame{}.ViewsUsable)]byte
+var _ [unsafe.Offsetof(VrFrame{}.ViewCount) - unsafe.Offsetof(C.SturdyVrFrame{}.view_count)]byte
+var _ [unsafe.Offsetof(C.SturdyVrFrame{}.view_count) - unsafe.Offsetof(VrFrame{}.ViewCount)]byte
+var _ [unsafe.Offsetof(VrFrame{}.Width) - unsafe.Offsetof(C.SturdyVrFrame{}.width)]byte
+var _ [unsafe.Offsetof(C.SturdyVrFrame{}.width) - unsafe.Offsetof(VrFrame{}.Width)]byte
+var _ [unsafe.Offsetof(VrFrame{}.Height) - unsafe.Offsetof(C.SturdyVrFrame{}.height)]byte
+var _ [unsafe.Offsetof(C.SturdyVrFrame{}.height) - unsafe.Offsetof(VrFrame{}.Height)]byte
+var _ [unsafe.Offsetof(VrFrame{}.ArrayLayers) - unsafe.Offsetof(C.SturdyVrFrame{}.array_layers)]byte
+var _ [unsafe.Offsetof(C.SturdyVrFrame{}.array_layers) - unsafe.Offsetof(VrFrame{}.ArrayLayers)]byte
+var _ [unsafe.Offsetof(VrFrame{}.Views) - unsafe.Offsetof(C.SturdyVrFrame{}.views)]byte
+var _ [unsafe.Offsetof(C.SturdyVrFrame{}.views) - unsafe.Offsetof(VrFrame{}.Views)]byte
+var _ [unsafe.Offsetof(VrFrame{}.Hands) - unsafe.Offsetof(C.SturdyVrFrame{}.hands)]byte
+var _ [unsafe.Offsetof(C.SturdyVrFrame{}.hands) - unsafe.Offsetof(VrFrame{}.Hands)]byte
+
+// VR as a live setting: none of it needs a restart. `cpu_level` / `gpu_level` are -1 for the runtime's default, else 0 power savings, 1 sustained low, 2 sustained high, 3 boost.
+type VrSettings struct {
+	// Set by `sturdy_vr_settings_init`.
+	StructSize uint32
+	// Turns VR on or off; with a headset present the engine moves its graphics device to one the OpenXR runtime takes part in creating.
+	Enabled uint8
+	// NULL keeps "Sturdy application".
+	ApplicationName *byte
+	// Extension policy: fixed by OpenXR per instance, so a change rebuilds the instance (automatically, between frames).
+	EnableDefaultExtensions uint8
+	DisabledExtensions **byte
+	DisabledExtensionCount uint32
+	OptInExtensions **byte
+	OptInExtensionCount uint32
+	// Everything below applies in place.
+	RenderScale float32
+	SubmitDepth uint8
+	// 0 view, 1 local, 2 stage, 3 local floor.
+	ReferenceSpace uint32
+	// `XrEnvironmentBlendMode`: 1 opaque, 2 additive, 3 alpha blend.
+	BlendMode uint32
+	CpuLevel int32
+	GpuLevel int32
+	// A `SturdyVrFoveationMode`.
+	Foveation uint32
+	// 0 none, 1 low, 2 medium, 3 high.
+	FoveationLevel uint32
+	FoveationDynamic uint8
+	FoveationEyeTracked uint8
+	EyeGaze uint8
+	TrackLeftHand uint8
+	TrackRightHand uint8
+	// 0 unobstructed, 1 conforming to the controller.
+	HandMotionRange uint32
+}
+var _ [unsafe.Sizeof(VrSettings{}) - uintptr(C.sizeof_SturdyVrSettings)]byte
+var _ [uintptr(C.sizeof_SturdyVrSettings) - unsafe.Sizeof(VrSettings{})]byte
+var _ [unsafe.Offsetof(VrSettings{}.StructSize) - unsafe.Offsetof(C.SturdyVrSettings{}.struct_size)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSettings{}.struct_size) - unsafe.Offsetof(VrSettings{}.StructSize)]byte
+var _ [unsafe.Offsetof(VrSettings{}.Enabled) - unsafe.Offsetof(C.SturdyVrSettings{}.enabled)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSettings{}.enabled) - unsafe.Offsetof(VrSettings{}.Enabled)]byte
+var _ [unsafe.Offsetof(VrSettings{}.ApplicationName) - unsafe.Offsetof(C.SturdyVrSettings{}.application_name)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSettings{}.application_name) - unsafe.Offsetof(VrSettings{}.ApplicationName)]byte
+var _ [unsafe.Offsetof(VrSettings{}.EnableDefaultExtensions) - unsafe.Offsetof(C.SturdyVrSettings{}.enable_default_extensions)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSettings{}.enable_default_extensions) - unsafe.Offsetof(VrSettings{}.EnableDefaultExtensions)]byte
+var _ [unsafe.Offsetof(VrSettings{}.DisabledExtensions) - unsafe.Offsetof(C.SturdyVrSettings{}.disabled_extensions)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSettings{}.disabled_extensions) - unsafe.Offsetof(VrSettings{}.DisabledExtensions)]byte
+var _ [unsafe.Offsetof(VrSettings{}.DisabledExtensionCount) - unsafe.Offsetof(C.SturdyVrSettings{}.disabled_extension_count)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSettings{}.disabled_extension_count) - unsafe.Offsetof(VrSettings{}.DisabledExtensionCount)]byte
+var _ [unsafe.Offsetof(VrSettings{}.OptInExtensions) - unsafe.Offsetof(C.SturdyVrSettings{}.opt_in_extensions)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSettings{}.opt_in_extensions) - unsafe.Offsetof(VrSettings{}.OptInExtensions)]byte
+var _ [unsafe.Offsetof(VrSettings{}.OptInExtensionCount) - unsafe.Offsetof(C.SturdyVrSettings{}.opt_in_extension_count)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSettings{}.opt_in_extension_count) - unsafe.Offsetof(VrSettings{}.OptInExtensionCount)]byte
+var _ [unsafe.Offsetof(VrSettings{}.RenderScale) - unsafe.Offsetof(C.SturdyVrSettings{}.render_scale)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSettings{}.render_scale) - unsafe.Offsetof(VrSettings{}.RenderScale)]byte
+var _ [unsafe.Offsetof(VrSettings{}.SubmitDepth) - unsafe.Offsetof(C.SturdyVrSettings{}.submit_depth)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSettings{}.submit_depth) - unsafe.Offsetof(VrSettings{}.SubmitDepth)]byte
+var _ [unsafe.Offsetof(VrSettings{}.ReferenceSpace) - unsafe.Offsetof(C.SturdyVrSettings{}.reference_space)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSettings{}.reference_space) - unsafe.Offsetof(VrSettings{}.ReferenceSpace)]byte
+var _ [unsafe.Offsetof(VrSettings{}.BlendMode) - unsafe.Offsetof(C.SturdyVrSettings{}.blend_mode)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSettings{}.blend_mode) - unsafe.Offsetof(VrSettings{}.BlendMode)]byte
+var _ [unsafe.Offsetof(VrSettings{}.CpuLevel) - unsafe.Offsetof(C.SturdyVrSettings{}.cpu_level)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSettings{}.cpu_level) - unsafe.Offsetof(VrSettings{}.CpuLevel)]byte
+var _ [unsafe.Offsetof(VrSettings{}.GpuLevel) - unsafe.Offsetof(C.SturdyVrSettings{}.gpu_level)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSettings{}.gpu_level) - unsafe.Offsetof(VrSettings{}.GpuLevel)]byte
+var _ [unsafe.Offsetof(VrSettings{}.Foveation) - unsafe.Offsetof(C.SturdyVrSettings{}.foveation)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSettings{}.foveation) - unsafe.Offsetof(VrSettings{}.Foveation)]byte
+var _ [unsafe.Offsetof(VrSettings{}.FoveationLevel) - unsafe.Offsetof(C.SturdyVrSettings{}.foveation_level)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSettings{}.foveation_level) - unsafe.Offsetof(VrSettings{}.FoveationLevel)]byte
+var _ [unsafe.Offsetof(VrSettings{}.FoveationDynamic) - unsafe.Offsetof(C.SturdyVrSettings{}.foveation_dynamic)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSettings{}.foveation_dynamic) - unsafe.Offsetof(VrSettings{}.FoveationDynamic)]byte
+var _ [unsafe.Offsetof(VrSettings{}.FoveationEyeTracked) - unsafe.Offsetof(C.SturdyVrSettings{}.foveation_eye_tracked)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSettings{}.foveation_eye_tracked) - unsafe.Offsetof(VrSettings{}.FoveationEyeTracked)]byte
+var _ [unsafe.Offsetof(VrSettings{}.EyeGaze) - unsafe.Offsetof(C.SturdyVrSettings{}.eye_gaze)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSettings{}.eye_gaze) - unsafe.Offsetof(VrSettings{}.EyeGaze)]byte
+var _ [unsafe.Offsetof(VrSettings{}.TrackLeftHand) - unsafe.Offsetof(C.SturdyVrSettings{}.track_left_hand)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSettings{}.track_left_hand) - unsafe.Offsetof(VrSettings{}.TrackLeftHand)]byte
+var _ [unsafe.Offsetof(VrSettings{}.TrackRightHand) - unsafe.Offsetof(C.SturdyVrSettings{}.track_right_hand)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSettings{}.track_right_hand) - unsafe.Offsetof(VrSettings{}.TrackRightHand)]byte
+var _ [unsafe.Offsetof(VrSettings{}.HandMotionRange) - unsafe.Offsetof(C.SturdyVrSettings{}.hand_motion_range)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSettings{}.hand_motion_range) - unsafe.Offsetof(VrSettings{}.HandMotionRange)]byte
 
 // The engine's raw Vulkan objects.
 //
@@ -14697,6 +15712,346 @@ func AmbientOcclusionSettingsInit(settings *AmbientOcclusionSettings) Result {
 	return Result(C.sturdy_ambient_occlusion_settings_init((*C.SturdyAmbientOcclusionSettings)(unsafe.Pointer(settings))))
 }
 
+// Picks the right strategy (name remap for shared layouts, humanoid retarget for recognizable humanoids, else a best-effort remap).
+//
+// C function: sturdy_anim_adapt_clip
+func AnimAdaptClip(clip AnimClip, source AnimSkeleton, target AnimSkeleton, sample_rate float32, out_clip *AnimClip) Result {
+	return Result(C.sturdy_anim_adapt_clip(*(*C.SturdyAnimClip)(unsafe.Pointer(&clip)), *(*C.SturdyAnimSkeleton)(unsafe.Pointer(&source)), *(*C.SturdyAnimSkeleton)(unsafe.Pointer(&target)), C.float(sample_rate), (*C.SturdyAnimClip)(unsafe.Pointer(out_clip))))
+}
+
+// `out = base` plus the difference of `additive` from `reference`, by `weight`.
+//
+// C function: sturdy_anim_apply_additive
+func AnimApplyAdditive(joint_count uint32, base *float32, additive *float32, reference *float32, weight float32, out *float32) Result {
+	return Result(C.sturdy_anim_apply_additive(C.uint32_t(joint_count), (*C.float)(unsafe.Pointer(base)), (*C.float)(unsafe.Pointer(additive)), (*C.float)(unsafe.Pointer(reference)), C.float(weight), (*C.float)(unsafe.Pointer(out))))
+}
+
+// `out = lerp(a, b, weight)` joint by joint (rotations slerp).
+//
+// C function: sturdy_anim_blend_poses
+func AnimBlendPoses(joint_count uint32, a *float32, b *float32, weight float32, out *float32) Result {
+	return Result(C.sturdy_anim_blend_poses(C.uint32_t(joint_count), (*C.float)(unsafe.Pointer(a)), (*C.float)(unsafe.Pointer(b)), C.float(weight), (*C.float)(unsafe.Pointer(out))))
+}
+
+// Adds a named event at `time` seconds.
+//
+// C function: sturdy_anim_clip_add_event
+func AnimClipAddEvent(clip AnimClip, time float32, name *byte) Result {
+	return Result(C.sturdy_anim_clip_add_event(*(*C.SturdyAnimClip)(unsafe.Pointer(&clip)), C.float(time), (*C.char)(unsafe.Pointer(name))))
+}
+
+// Adds a morph-weight track for the mesh node `target`: `weight_count` floats per key.
+//
+// C function: sturdy_anim_clip_add_morph_track
+func AnimClipAddMorphTrack(clip AnimClip, target *byte, weight_count uint32, interpolation AnimInterpolation, key_count uint32, times *float32, values *float32, value_count uint64) Result {
+	return Result(C.sturdy_anim_clip_add_morph_track(*(*C.SturdyAnimClip)(unsafe.Pointer(&clip)), (*C.char)(unsafe.Pointer(target)), C.uint32_t(weight_count), C.SturdyAnimInterpolation(interpolation), C.uint32_t(key_count), (*C.float)(unsafe.Pointer(times)), (*C.float)(unsafe.Pointer(values)), C.uint64_t(value_count)))
+}
+
+// An empty clip for a skeleton of `joint_count` joints.
+//
+// C function: sturdy_anim_clip_create
+func AnimClipCreate(name *byte, joint_count uint32, out_clip *AnimClip) Result {
+	return Result(C.sturdy_anim_clip_create((*C.char)(unsafe.Pointer(name)), C.uint32_t(joint_count), (*C.SturdyAnimClip)(unsafe.Pointer(out_clip))))
+}
+
+//
+// C function: sturdy_anim_clip_info
+func AnimClipInfo(clip AnimClip, out_duration *float32, out_joint_count *uint32, out_event_count *uint32) Result {
+	return Result(C.sturdy_anim_clip_info(*(*C.SturdyAnimClip)(unsafe.Pointer(&clip)), (*C.float)(unsafe.Pointer(out_duration)), (*C.uint32_t)(unsafe.Pointer(out_joint_count)), (*C.uint32_t)(unsafe.Pointer(out_event_count))))
+}
+
+//
+// C function: sturdy_anim_clip_name
+func AnimClipName(clip AnimClip, buffer *byte, capacity uint64, out_length *uint64) Result {
+	return Result(C.sturdy_anim_clip_name(*(*C.SturdyAnimClip)(unsafe.Pointer(&clip)), (*C.char)(unsafe.Pointer(buffer)), C.uint64_t(capacity), (*C.uint64_t)(unsafe.Pointer(out_length))))
+}
+
+// Sets the duration to the last key of any track.
+//
+// C function: sturdy_anim_clip_recompute_duration
+func AnimClipRecomputeDuration(clip AnimClip) Result {
+	return Result(C.sturdy_anim_clip_recompute_duration(*(*C.SturdyAnimClip)(unsafe.Pointer(&clip))))
+}
+
+//
+// C function: sturdy_anim_clip_release
+func AnimClipRelease(clip AnimClip) Result {
+	return Result(C.sturdy_anim_clip_release(*(*C.SturdyAnimClip)(unsafe.Pointer(&clip))))
+}
+
+// Samples every joint at `time` into `out_pose`; joints without tracks take the skeleton's rest value.
+//
+// C function: sturdy_anim_clip_sample
+func AnimClipSample(skeleton AnimSkeleton, clip AnimClip, time float32, loop uint8, out_pose *float32, float_capacity uint64) Result {
+	return Result(C.sturdy_anim_clip_sample(*(*C.SturdyAnimSkeleton)(unsafe.Pointer(&skeleton)), *(*C.SturdyAnimClip)(unsafe.Pointer(&clip)), C.float(time), C.uint8_t(loop), (*C.float)(unsafe.Pointer(out_pose)), C.uint64_t(float_capacity)))
+}
+
+// Samples morph weights of the track for `target` (empty: the first track); `out_count` gets the number of weights, and `out_weights` may be null to only ask.
+//
+// C function: sturdy_anim_clip_sample_morph
+func AnimClipSampleMorph(clip AnimClip, target *byte, time float32, out_weights *float32, capacity uint32, out_count *uint32) Result {
+	return Result(C.sturdy_anim_clip_sample_morph(*(*C.SturdyAnimClip)(unsafe.Pointer(&clip)), (*C.char)(unsafe.Pointer(target)), C.float(time), (*C.float)(unsafe.Pointer(out_weights)), C.uint32_t(capacity), (*C.uint32_t)(unsafe.Pointer(out_count))))
+}
+
+// Sets one joint's track for one property: `key_count` times (strictly increasing, seconds) and `value_count` floats (components per key, times three for cubic spline). `joint_name` (may be null) lets the clip be rebound to another skeleton by name.
+//
+// C function: sturdy_anim_clip_set_track
+func AnimClipSetTrack(clip AnimClip, joint_index uint32, joint_name *byte, property AnimProperty, interpolation AnimInterpolation, key_count uint32, times *float32, values *float32, value_count uint64) Result {
+	return Result(C.sturdy_anim_clip_set_track(*(*C.SturdyAnimClip)(unsafe.Pointer(&clip)), C.uint32_t(joint_index), (*C.char)(unsafe.Pointer(joint_name)), C.SturdyAnimProperty(property), C.SturdyAnimInterpolation(interpolation), C.uint32_t(key_count), (*C.float)(unsafe.Pointer(times)), (*C.float)(unsafe.Pointer(values)), C.uint64_t(value_count)))
+}
+
+// Wraps (`loop`) or clamps a time into the clip.
+//
+// C function: sturdy_anim_clip_wrap_time
+func AnimClipWrapTime(clip AnimClip, time float32, loop uint8, out_time *float32) Result {
+	return Result(C.sturdy_anim_clip_wrap_time(*(*C.SturdyAnimClip)(unsafe.Pointer(&clip)), C.float(time), C.uint8_t(loop), (*C.float)(unsafe.Pointer(out_time))))
+}
+
+// A character's running copy of a graph: its own parameters and playback state.
+//
+// C function: sturdy_anim_graph_instance_create
+func AnimGraphInstanceCreate(graph AnimGraph, skeleton AnimSkeleton, out_instance *AnimGraphInstance) Result {
+	return Result(C.sturdy_anim_graph_instance_create(*(*C.SturdyAnimGraph)(unsafe.Pointer(&graph)), *(*C.SturdyAnimSkeleton)(unsafe.Pointer(&skeleton)), (*C.SturdyAnimGraphInstance)(unsafe.Pointer(out_instance))))
+}
+
+//
+// C function: sturdy_anim_graph_instance_event
+func AnimGraphInstanceEvent(instance AnimGraphInstance, index uint32, name_buffer *byte, name_capacity uint64, out_name_length *uint64, out_clip_time *float32) Result {
+	return Result(C.sturdy_anim_graph_instance_event(*(*C.SturdyAnimGraphInstance)(unsafe.Pointer(&instance)), C.uint32_t(index), (*C.char)(unsafe.Pointer(name_buffer)), C.uint64_t(name_capacity), (*C.uint64_t)(unsafe.Pointer(out_name_length)), (*C.float)(unsafe.Pointer(out_clip_time))))
+}
+
+// Events the last update fired: `out_count` of them; event `index`'s name and clip time.
+//
+// C function: sturdy_anim_graph_instance_event_count
+func AnimGraphInstanceEventCount(instance AnimGraphInstance, out_count *uint32) Result {
+	return Result(C.sturdy_anim_graph_instance_event_count(*(*C.SturdyAnimGraphInstance)(unsafe.Pointer(&instance)), (*C.uint32_t)(unsafe.Pointer(out_count))))
+}
+
+//
+// C function: sturdy_anim_graph_instance_get_param
+func AnimGraphInstanceGetParam(instance AnimGraphInstance, name *byte, out_value *float32) Result {
+	return Result(C.sturdy_anim_graph_instance_get_param(*(*C.SturdyAnimGraphInstance)(unsafe.Pointer(&instance)), (*C.char)(unsafe.Pointer(name)), (*C.float)(unsafe.Pointer(out_value))))
+}
+
+//
+// C function: sturdy_anim_graph_instance_release
+func AnimGraphInstanceRelease(instance AnimGraphInstance) Result {
+	return Result(C.sturdy_anim_graph_instance_release(*(*C.SturdyAnimGraphInstance)(unsafe.Pointer(&instance))))
+}
+
+// Restarts every node at its entry state; parameters are kept.
+//
+// C function: sturdy_anim_graph_instance_reset
+func AnimGraphInstanceReset(instance AnimGraphInstance) Result {
+	return Result(C.sturdy_anim_graph_instance_reset(*(*C.SturdyAnimGraphInstance)(unsafe.Pointer(&instance))))
+}
+
+// Root motion the last update extracted: translation (three floats) and rotation (x y z w), in the root joint's parent space.
+//
+// C function: sturdy_anim_graph_instance_root_motion
+func AnimGraphInstanceRootMotion(instance AnimGraphInstance, out_translation *float32, out_rotation *float32) Result {
+	return Result(C.sturdy_anim_graph_instance_root_motion(*(*C.SturdyAnimGraphInstance)(unsafe.Pointer(&instance)), (*C.float)(unsafe.Pointer(out_translation)), (*C.float)(unsafe.Pointer(out_rotation))))
+}
+
+//
+// C function: sturdy_anim_graph_instance_set_bool
+func AnimGraphInstanceSetBool(instance AnimGraphInstance, name *byte, value uint8) Result {
+	return Result(C.sturdy_anim_graph_instance_set_bool(*(*C.SturdyAnimGraphInstance)(unsafe.Pointer(&instance)), (*C.char)(unsafe.Pointer(name)), C.uint8_t(value)))
+}
+
+//
+// C function: sturdy_anim_graph_instance_set_float
+func AnimGraphInstanceSetFloat(instance AnimGraphInstance, name *byte, value float32) Result {
+	return Result(C.sturdy_anim_graph_instance_set_float(*(*C.SturdyAnimGraphInstance)(unsafe.Pointer(&instance)), (*C.char)(unsafe.Pointer(name)), C.float(value)))
+}
+
+//
+// C function: sturdy_anim_graph_instance_set_int
+func AnimGraphInstanceSetInt(instance AnimGraphInstance, name *byte, value int32) Result {
+	return Result(C.sturdy_anim_graph_instance_set_int(*(*C.SturdyAnimGraphInstance)(unsafe.Pointer(&instance)), (*C.char)(unsafe.Pointer(name)), C.int32_t(value)))
+}
+
+// The state the first state machine is in (or fading toward), and whether it is cross-fading.
+//
+// C function: sturdy_anim_graph_instance_state
+func AnimGraphInstanceState(instance AnimGraphInstance, buffer *byte, capacity uint64, out_length *uint64, out_in_transition *uint8) Result {
+	return Result(C.sturdy_anim_graph_instance_state(*(*C.SturdyAnimGraphInstance)(unsafe.Pointer(&instance)), (*C.char)(unsafe.Pointer(buffer)), C.uint64_t(capacity), (*C.uint64_t)(unsafe.Pointer(out_length)), (*C.uint8_t)(unsafe.Pointer(out_in_transition))))
+}
+
+//
+// C function: sturdy_anim_graph_instance_trigger
+func AnimGraphInstanceTrigger(instance AnimGraphInstance, name *byte) Result {
+	return Result(C.sturdy_anim_graph_instance_trigger(*(*C.SturdyAnimGraphInstance)(unsafe.Pointer(&instance)), (*C.char)(unsafe.Pointer(name))))
+}
+
+// Advances by `delta_seconds` and writes the pose (`joint_count` of the skeleton the instance was made with).
+//
+// C function: sturdy_anim_graph_instance_update
+func AnimGraphInstanceUpdate(instance AnimGraphInstance, delta_seconds float32, out_pose *float32, float_capacity uint64) Result {
+	return Result(C.sturdy_anim_graph_instance_update(*(*C.SturdyAnimGraphInstance)(unsafe.Pointer(&instance)), C.float(delta_seconds), (*C.float)(unsafe.Pointer(out_pose)), C.uint64_t(float_capacity)))
+}
+
+// Loads an animation graph from its JSON document (nodes, state machines, layers, masks and root motion; see `Animation/GraphJson.hpp`). `clips` are looked up by name from the graph's clip nodes; layer masks need `skeleton`. On failure the reason is the last error.
+//
+// C function: sturdy_anim_graph_load_json
+func AnimGraphLoadJson(json *byte, clips *AnimClip, clip_count uint32, skeleton AnimSkeleton, out_graph *AnimGraph) Result {
+	return Result(C.sturdy_anim_graph_load_json((*C.char)(unsafe.Pointer(json)), (*C.SturdyAnimClip)(unsafe.Pointer(clips)), C.uint32_t(clip_count), *(*C.SturdyAnimSkeleton)(unsafe.Pointer(&skeleton)), (*C.SturdyAnimGraph)(unsafe.Pointer(out_graph))))
+}
+
+//
+// C function: sturdy_anim_graph_release
+func AnimGraphRelease(graph AnimGraph) Result {
+	return Result(C.sturdy_anim_graph_release(*(*C.SturdyAnimGraph)(unsafe.Pointer(&graph))))
+}
+
+// Guesses which joint plays each humanoid slot from bone names and hierarchy (Mixamo, Unreal, Biped, VRM, Rigify and plain conventions). `out_joints` is `STURDY_ANIM_HUMANOID_BONES` indices, `0xFFFFFFFF` for a missing slot; `out_usable` says the rig has a hips, both legs and both arms.
+//
+// C function: sturdy_anim_guess_humanoid_map
+func AnimGuessHumanoidMap(skeleton AnimSkeleton, out_joints *uint32, out_usable *uint8) Result {
+	return Result(C.sturdy_anim_guess_humanoid_map(*(*C.SturdyAnimSkeleton)(unsafe.Pointer(&skeleton)), (*C.uint32_t)(unsafe.Pointer(out_joints)), (*C.uint8_t)(unsafe.Pointer(out_usable))))
+}
+
+// Parses a BioVision Hierarchy motion-capture file. `scale` 0 picks the unit from the skeleton's height; `z_up` converts a Z-up file. `out_frame_time` (may be null) receives the seconds per frame.
+//
+// C function: sturdy_anim_load_bvh
+func AnimLoadBvh(text *byte, scale float32, z_up uint8, out_skeleton *AnimSkeleton, out_clip *AnimClip, out_frame_time *float32) Result {
+	return Result(C.sturdy_anim_load_bvh((*C.char)(unsafe.Pointer(text)), C.float(scale), C.uint8_t(z_up), (*C.SturdyAnimSkeleton)(unsafe.Pointer(out_skeleton)), (*C.SturdyAnimClip)(unsafe.Pointer(out_clip)), (*C.float)(unsafe.Pointer(out_frame_time))))
+}
+
+// Each joint's model-space matrix for a local pose (`joint_count` matrices).
+//
+// C function: sturdy_anim_local_to_model
+func AnimLocalToModel(skeleton AnimSkeleton, pose *float32, out_matrices *float32, float_capacity uint64) Result {
+	return Result(C.sturdy_anim_local_to_model(*(*C.SturdyAnimSkeleton)(unsafe.Pointer(&skeleton)), (*C.float)(unsafe.Pointer(pose)), (*C.float)(unsafe.Pointer(out_matrices)), C.uint64_t(float_capacity)))
+}
+
+// One vertex after applying `weights` (`target_count` of them): position and normal in, position and normal out (three floats each).
+//
+// C function: sturdy_anim_morph_apply
+func AnimMorphApply(set AnimMorphSet, vertex uint32, weights *float32, position *float32, normal *float32) Result {
+	return Result(C.sturdy_anim_morph_apply(*(*C.SturdyAnimMorphSet)(unsafe.Pointer(&set)), C.uint32_t(vertex), (*C.float)(unsafe.Pointer(weights)), (*C.float)(unsafe.Pointer(position)), (*C.float)(unsafe.Pointer(normal))))
+}
+
+// Builds sparse morph targets from dense per-target deltas: `target_count` targets, each `vertex_count` position deltas (three floats) and, if `normal_deltas` is not null, as many normal deltas. `names` are UTF-8.
+//
+// C function: sturdy_anim_morph_create
+func AnimMorphCreate(vertex_count uint32, target_count uint32, names **byte, position_deltas *float32, normal_deltas *float32, default_weights *float32, out_set *AnimMorphSet) Result {
+	return Result(C.sturdy_anim_morph_create(C.uint32_t(vertex_count), C.uint32_t(target_count), (**C.char)(unsafe.Pointer(names)), (*C.float)(unsafe.Pointer(position_deltas)), (*C.float)(unsafe.Pointer(normal_deltas)), (*C.float)(unsafe.Pointer(default_weights)), (*C.SturdyAnimMorphSet)(unsafe.Pointer(out_set))))
+}
+
+//
+// C function: sturdy_anim_morph_info
+func AnimMorphInfo(set AnimMorphSet, out_vertex_count *uint32, out_target_count *uint32, out_entry_count *uint64) Result {
+	return Result(C.sturdy_anim_morph_info(*(*C.SturdyAnimMorphSet)(unsafe.Pointer(&set)), (*C.uint32_t)(unsafe.Pointer(out_vertex_count)), (*C.uint32_t)(unsafe.Pointer(out_target_count)), (*C.uint64_t)(unsafe.Pointer(out_entry_count))))
+}
+
+//
+// C function: sturdy_anim_morph_release
+func AnimMorphRelease(set AnimMorphSet) Result {
+	return Result(C.sturdy_anim_morph_release(*(*C.SturdyAnimMorphSet)(unsafe.Pointer(&set))))
+}
+
+// The lower-case, prefix-stripped form of a bone name ("mixamorig:LeftArm" becomes "leftarm").
+//
+// C function: sturdy_anim_normalize_joint_name
+func AnimNormalizeJointName(name *byte, buffer *byte, capacity uint64, out_length *uint64) Result {
+	return Result(C.sturdy_anim_normalize_joint_name((*C.char)(unsafe.Pointer(name)), (*C.char)(unsafe.Pointer(buffer)), C.uint64_t(capacity), (*C.uint64_t)(unsafe.Pointer(out_length))))
+}
+
+// Rebinds `clip` to `target` by joint name. The result is a new clip.
+//
+// C function: sturdy_anim_remap_clip_by_name
+func AnimRemapClipByName(clip AnimClip, target AnimSkeleton, out_clip *AnimClip) Result {
+	return Result(C.sturdy_anim_remap_clip_by_name(*(*C.SturdyAnimClip)(unsafe.Pointer(&clip)), *(*C.SturdyAnimSkeleton)(unsafe.Pointer(&target)), (*C.SturdyAnimClip)(unsafe.Pointer(out_clip))))
+}
+
+// Retargets `clip` (authored for `source`) onto `target` through humanoid maps (`STURDY_ANIM_HUMANOID_BONES` indices each). `sample_rate` is the baked rate (0 for 30); `hips_translation_scale` is negative to derive it from the rigs. A new clip results.
+//
+// C function: sturdy_anim_retarget_clip
+func AnimRetargetClip(clip AnimClip, source AnimSkeleton, source_map *uint32, target AnimSkeleton, target_map *uint32, sample_rate float32, hips_translation_scale float32, copy_matching_bones uint8, out_clip *AnimClip) Result {
+	return Result(C.sturdy_anim_retarget_clip(*(*C.SturdyAnimClip)(unsafe.Pointer(&clip)), *(*C.SturdyAnimSkeleton)(unsafe.Pointer(&source)), (*C.uint32_t)(unsafe.Pointer(source_map)), *(*C.SturdyAnimSkeleton)(unsafe.Pointer(&target)), (*C.uint32_t)(unsafe.Pointer(target_map)), C.float(sample_rate), C.float(hips_translation_scale), C.uint8_t(copy_matching_bones), (*C.SturdyAnimClip)(unsafe.Pointer(out_clip))))
+}
+
+// A skeleton of `joint_count` joints, parents first (`parents[i] < i`, or `0xFFFFFFFF` for a root). `names` are UTF-8. `rest_pose` is a pose; `inverse_bind` is `joint_count` matrices, or null for identity.
+//
+// C function: sturdy_anim_skeleton_create
+func AnimSkeletonCreate(joint_count uint32, names **byte, parents *uint32, rest_pose *float32, inverse_bind *float32, out_skeleton *AnimSkeleton) Result {
+	return Result(C.sturdy_anim_skeleton_create(C.uint32_t(joint_count), (**C.char)(unsafe.Pointer(names)), (*C.uint32_t)(unsafe.Pointer(parents)), (*C.float)(unsafe.Pointer(rest_pose)), (*C.float)(unsafe.Pointer(inverse_bind)), (*C.SturdyAnimSkeleton)(unsafe.Pointer(out_skeleton))))
+}
+
+// The joint called `name`; `out_index` is `0xFFFFFFFF` when there is none.
+//
+// C function: sturdy_anim_skeleton_find_joint
+func AnimSkeletonFindJoint(skeleton AnimSkeleton, name *byte, out_index *uint32) Result {
+	return Result(C.sturdy_anim_skeleton_find_joint(*(*C.SturdyAnimSkeleton)(unsafe.Pointer(&skeleton)), (*C.char)(unsafe.Pointer(name)), (*C.uint32_t)(unsafe.Pointer(out_index))))
+}
+
+//
+// C function: sturdy_anim_skeleton_joint_count
+func AnimSkeletonJointCount(skeleton AnimSkeleton, out_count *uint32) Result {
+	return Result(C.sturdy_anim_skeleton_joint_count(*(*C.SturdyAnimSkeleton)(unsafe.Pointer(&skeleton)), (*C.uint32_t)(unsafe.Pointer(out_count))))
+}
+
+//
+// C function: sturdy_anim_skeleton_joint_name
+func AnimSkeletonJointName(skeleton AnimSkeleton, index uint32, buffer *byte, capacity uint64, out_length *uint64) Result {
+	return Result(C.sturdy_anim_skeleton_joint_name(*(*C.SturdyAnimSkeleton)(unsafe.Pointer(&skeleton)), C.uint32_t(index), (*C.char)(unsafe.Pointer(buffer)), C.uint64_t(capacity), (*C.uint64_t)(unsafe.Pointer(out_length))))
+}
+
+//
+// C function: sturdy_anim_skeleton_joint_parent
+func AnimSkeletonJointParent(skeleton AnimSkeleton, index uint32, out_parent *uint32) Result {
+	return Result(C.sturdy_anim_skeleton_joint_parent(*(*C.SturdyAnimSkeleton)(unsafe.Pointer(&skeleton)), C.uint32_t(index), (*C.uint32_t)(unsafe.Pointer(out_parent))))
+}
+
+//
+// C function: sturdy_anim_skeleton_release
+func AnimSkeletonRelease(skeleton AnimSkeleton) Result {
+	return Result(C.sturdy_anim_skeleton_release(*(*C.SturdyAnimSkeleton)(unsafe.Pointer(&skeleton))))
+}
+
+// The rest pose, `joint_count * STURDY_ANIM_POSE_STRIDE` floats.
+//
+// C function: sturdy_anim_skeleton_rest_pose
+func AnimSkeletonRestPose(skeleton AnimSkeleton, out_pose *float32, float_capacity uint64) Result {
+	return Result(C.sturdy_anim_skeleton_rest_pose(*(*C.SturdyAnimSkeleton)(unsafe.Pointer(&skeleton)), (*C.float)(unsafe.Pointer(out_pose)), C.uint64_t(float_capacity)))
+}
+
+// Each joint's skinning matrix (model matrix times inverse bind) for a local pose.
+//
+// C function: sturdy_anim_skin_matrices
+func AnimSkinMatrices(skeleton AnimSkeleton, pose *float32, out_matrices *float32, float_capacity uint64) Result {
+	return Result(C.sturdy_anim_skin_matrices(*(*C.SturdyAnimSkeleton)(unsafe.Pointer(&skeleton)), (*C.float)(unsafe.Pointer(pose)), (*C.float)(unsafe.Pointer(out_matrices)), C.uint64_t(float_capacity)))
+}
+
+// Linear-blend skins `count` vertices. `joints` is four joint indices per vertex, `weights` four weights; positions, normals and tangents are three floats each (normals and tangents may be null). Outputs have the same shape as the inputs they come from.
+//
+// C function: sturdy_anim_skin_vertices
+func AnimSkinVertices(skin_matrices *float32, matrix_count uint32, count uint32, joints *uint32, weights *float32, positions *float32, normals *float32, tangents *float32, out_positions *float32, out_normals *float32, out_tangents *float32) Result {
+	return Result(C.sturdy_anim_skin_vertices((*C.float)(unsafe.Pointer(skin_matrices)), C.uint32_t(matrix_count), C.uint32_t(count), (*C.uint32_t)(unsafe.Pointer(joints)), (*C.float)(unsafe.Pointer(weights)), (*C.float)(unsafe.Pointer(positions)), (*C.float)(unsafe.Pointer(normals)), (*C.float)(unsafe.Pointer(tangents)), (*C.float)(unsafe.Pointer(out_positions)), (*C.float)(unsafe.Pointer(out_normals)), (*C.float)(unsafe.Pointer(out_tangents))))
+}
+
+// FABRIK for a chain of `joint_count` joints, each the child of the one before; the first stays put.
+//
+// C function: sturdy_anim_solve_chain
+func AnimSolveChain(skeleton AnimSkeleton, pose *float32, joints *uint32, joint_count uint32, target *float32, weight float32, iterations uint32, tolerance float32, out_reached *uint8) Result {
+	return Result(C.sturdy_anim_solve_chain(*(*C.SturdyAnimSkeleton)(unsafe.Pointer(&skeleton)), (*C.float)(unsafe.Pointer(pose)), (*C.uint32_t)(unsafe.Pointer(joints)), C.uint32_t(joint_count), (*C.float)(unsafe.Pointer(target)), C.float(weight), C.uint32_t(iterations), C.float(tolerance), (*C.uint8_t)(unsafe.Pointer(out_reached))))
+}
+
+// Turns a joint so its local `forward_axis` (three floats, null for +Z) faces `target`, by at most `max_angle_degrees` from the animated direction.
+//
+// C function: sturdy_anim_solve_look_at
+func AnimSolveLookAt(skeleton AnimSkeleton, pose *float32, joint uint32, forward_axis *float32, target *float32, weight float32, max_angle_degrees float32) Result {
+	return Result(C.sturdy_anim_solve_look_at(*(*C.SturdyAnimSkeleton)(unsafe.Pointer(&skeleton)), (*C.float)(unsafe.Pointer(pose)), C.uint32_t(joint), (*C.float)(unsafe.Pointer(forward_axis)), (*C.float)(unsafe.Pointer(target)), C.float(weight), C.float(max_angle_degrees)))
+}
+
+// Bends a two-joint limb (leg, arm) so its tip reaches `target` (model space). `pole` (three floats, may be null) is the direction the middle joint bends toward. Edits `pose` in place; `out_reached` (may be null) tells whether the target was within reach.
+//
+// C function: sturdy_anim_solve_two_bone
+func AnimSolveTwoBone(skeleton AnimSkeleton, pose *float32, root uint32, mid uint32, tip uint32, target *float32, pole *float32, weight float32, out_reached *uint8) Result {
+	return Result(C.sturdy_anim_solve_two_bone(*(*C.SturdyAnimSkeleton)(unsafe.Pointer(&skeleton)), (*C.float)(unsafe.Pointer(pose)), C.uint32_t(root), C.uint32_t(mid), C.uint32_t(tip), (*C.float)(unsafe.Pointer(target)), (*C.float)(unsafe.Pointer(pole)), C.float(weight), (*C.uint8_t)(unsafe.Pointer(out_reached))))
+}
+
 // Retargets every clip of the set onto the entity's skeleton (by bone name when the rigs match, through a humanoid mapping otherwise) and adds them to the entity so `sturdy_animation_play` can play them.
 //
 // C function: sturdy_animation_adopt
@@ -15007,6 +16362,27 @@ func AudioAcousticsSettingsInit(settings *AudioAcousticsSettings) Result {
 	return Result(C.sturdy_audio_acoustics_settings_init((*C.SturdyAudioAcousticsSettings)(unsafe.Pointer(settings))))
 }
 
+// Lowers `target_bus` by `reduction_db` while `trigger_bus` is louder than `threshold_db`, easing in over `attack_seconds` and out over `release_seconds`.
+//
+// C function: sturdy_audio_add_ducking
+func AudioAddDucking(engine Engine, target_bus AudioBus, trigger_bus AudioBus, reduction_db float32, threshold_db float32, attack_seconds float32, release_seconds float32) Result {
+	return Result(C.sturdy_audio_add_ducking(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), *(*C.SturdyAudioBus)(unsafe.Pointer(&target_bus)), *(*C.SturdyAudioBus)(unsafe.Pointer(&trigger_bus)), C.float(reduction_db), C.float(threshold_db), C.float(attack_seconds), C.float(release_seconds)))
+}
+
+// The amplitude envelope (magnitude of the analytic signal) of mono samples: `count` floats.
+//
+// C function: sturdy_audio_analytic_envelope
+func AudioAnalyticEnvelope(samples *float32, count uint64, out *float32, capacity uint64) Result {
+	return Result(C.sturdy_audio_analytic_envelope((*C.float)(unsafe.Pointer(samples)), C.uint64_t(count), (*C.float)(unsafe.Pointer(out)), C.uint64_t(capacity)))
+}
+
+// Autocorrelation up to `max_lag` (0: all lags), optionally normalised so lag 0 is 1.
+//
+// C function: sturdy_audio_autocorrelation
+func AudioAutocorrelation(samples *float32, count uint64, max_lag uint64, normalize uint8, out *float32, capacity uint64, out_count *uint64) Result {
+	return Result(C.sturdy_audio_autocorrelation((*C.float)(unsafe.Pointer(samples)), C.uint64_t(count), C.uint64_t(max_lag), C.uint8_t(normalize), (*C.float)(unsafe.Pointer(out)), C.uint64_t(capacity), (*C.uint64_t)(unsafe.Pointer(out_count))))
+}
+
 // Appends the effect to `bus`; the engine owns it from here and the handle is consumed.
 //
 // C function: sturdy_audio_bus_add_effect
@@ -15021,6 +16397,13 @@ func AudioBusCreate(engine Engine, output uint32, name *byte, parent *AudioBus, 
 	return Result(C.sturdy_audio_bus_create(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(output), (*C.char)(unsafe.Pointer(name)), (*C.SturdyAudioBus)(unsafe.Pointer(parent)), C.float(volume), (*C.SturdyAudioBus)(unsafe.Pointer(out_bus))))
 }
 
+// A bus that is a reverb (`rt60` seconds to decay, `size` and `damping` 0 to 1 shaping the room); voices send to it with an aux send.
+//
+// C function: sturdy_audio_bus_create_reverb
+func AudioBusCreateReverb(engine Engine, output uint32, name *byte, rt60 float32, size float32, damping float32, volume float32, out_bus *AudioBus) Result {
+	return Result(C.sturdy_audio_bus_create_reverb(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(output), (*C.char)(unsafe.Pointer(name)), C.float(rt60), C.float(size), C.float(damping), C.float(volume), (*C.SturdyAudioBus)(unsafe.Pointer(out_bus))))
+}
+
 // Peak and RMS of the last mixed block of a bus (for level meters).
 //
 // C function: sturdy_audio_bus_levels
@@ -15033,6 +16416,13 @@ func AudioBusLevels(engine Engine, bus AudioBus, out_peak *float32, out_rms *flo
 // C function: sturdy_audio_bus_master
 func AudioBusMaster(engine Engine, output uint32, out_bus *AudioBus) Result {
 	return Result(C.sturdy_audio_bus_master(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(output), (*C.SturdyAudioBus)(unsafe.Pointer(out_bus))))
+}
+
+// Sets one parameter of the `effect_index`-th effect on a bus, by the parameter's name.
+//
+// C function: sturdy_audio_bus_set_effect_parameter
+func AudioBusSetEffectParameter(engine Engine, bus AudioBus, effect_index uint32, parameter *byte, value float32) Result {
+	return Result(C.sturdy_audio_bus_set_effect_parameter(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), *(*C.SturdyAudioBus)(unsafe.Pointer(&bus)), C.uint32_t(effect_index), (*C.char)(unsafe.Pointer(parameter)), C.float(value)))
 }
 
 //
@@ -15093,6 +16483,98 @@ func AudioCaptureStart(device_name *byte, sample_rate uint32, channels uint32, o
 // C function: sturdy_audio_capture_stop
 func AudioCaptureStop(capture AudioCapture) Result {
 	return Result(C.sturdy_audio_capture_stop(*(*C.SturdyAudioCapture)(unsafe.Pointer(&capture))))
+}
+
+// Energy per pitch class (C, C#, ... B) per frame, each frame scaled to a peak of 1: `frames * 12` floats. `low_hz` / `high_hz` of 0 mean 55 / 5000 Hz.
+//
+// C function: sturdy_audio_chromagram
+func AudioChromagram(samples *float32, count uint64, sample_rate uint32, options *AudioStftOptions, low_hz float32, high_hz float32, out *float32, capacity uint64, out_frames *uint32) Result {
+	return Result(C.sturdy_audio_chromagram((*C.float)(unsafe.Pointer(samples)), C.uint64_t(count), C.uint32_t(sample_rate), (*C.SturdyAudioStftOptions)(unsafe.Pointer(options)), C.float(low_hz), C.float(high_hz), (*C.float)(unsafe.Pointer(out)), C.uint64_t(capacity), (*C.uint32_t)(unsafe.Pointer(out_frames))))
+}
+
+// The audio clock: seconds of audio mixed since the engine started.
+//
+// C function: sturdy_audio_clock_seconds
+func AudioClockSeconds(engine Engine, out_seconds *float64) Result {
+	return Result(C.sturdy_audio_clock_seconds(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.double)(unsafe.Pointer(out_seconds))))
+}
+
+// Copies the most recent `sample_count` (at most 8192) mono-mixed samples of an output to `out_samples`, for an oscilloscope or a spectrum display.
+//
+// C function: sturdy_audio_copy_output_tap
+func AudioCopyOutputTap(engine Engine, output uint32, out_samples *float32, sample_count uint32) Result {
+	return Result(C.sturdy_audio_copy_output_tap(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(output), (*C.float)(unsafe.Pointer(out_samples)), C.uint32_t(sample_count)))
+}
+
+// Full cross-correlation of `a` and `b` (`a_count + b_count - 1` values).
+//
+// C function: sturdy_audio_cross_correlation
+func AudioCrossCorrelation(a *float32, a_count uint64, b *float32, b_count uint64, out *float32, capacity uint64, out_count *uint64) Result {
+	return Result(C.sturdy_audio_cross_correlation((*C.float)(unsafe.Pointer(a)), C.uint64_t(a_count), (*C.float)(unsafe.Pointer(b)), C.uint64_t(b_count), (*C.float)(unsafe.Pointer(out)), C.uint64_t(capacity), (*C.uint64_t)(unsafe.Pointer(out_count))))
+}
+
+//
+// C function: sturdy_audio_cue_active_instances
+func AudioCueActiveInstances(player AudioCuePlayer, cue AudioCue, out_count *uint32) Result {
+	return Result(C.sturdy_audio_cue_active_instances(*(*C.SturdyAudioCuePlayer)(unsafe.Pointer(&player)), *(*C.SturdyAudioCue)(unsafe.Pointer(&cue)), (*C.uint32_t)(unsafe.Pointer(out_count))))
+}
+
+// Adds a variation: `weight` for random choice, `volume` a gain of its own. The cue keeps the sound alive.
+//
+// C function: sturdy_audio_cue_add_variation
+func AudioCueAddVariation(cue AudioCue, sound Sound, weight float32, volume float32) Result {
+	return Result(C.sturdy_audio_cue_add_variation(*(*C.SturdyAudioCue)(unsafe.Pointer(&cue)), *(*C.SturdySound)(unsafe.Pointer(&sound)), C.float(weight), C.float(volume)))
+}
+
+//
+// C function: sturdy_audio_cue_create
+func AudioCueCreate(name *byte, options *AudioCueOptions, out_cue *AudioCue) Result {
+	return Result(C.sturdy_audio_cue_create((*C.char)(unsafe.Pointer(name)), (*C.SturdyAudioCueOptions)(unsafe.Pointer(options)), (*C.SturdyAudioCue)(unsafe.Pointer(out_cue))))
+}
+
+//
+// C function: sturdy_audio_cue_options_init
+func AudioCueOptionsInit(options *AudioCueOptions) Result {
+	return Result(C.sturdy_audio_cue_options_init((*C.SturdyAudioCueOptions)(unsafe.Pointer(options))))
+}
+
+// Plays the cue. `options` (may be null) gives the position, volume and pitch scaling and delay of this play, and `bus` (may be null) where it is routed. `now_seconds` is any steady clock (`sturdy_audio_clock_seconds` will do), for the cooldown. `out_voice` (may be null) receives the first voice started; `out_played` is false when the cue refused (empty, cooling down or at its limit).
+//
+// C function: sturdy_audio_cue_play
+func AudioCuePlay(player AudioCuePlayer, cue AudioCue, now_seconds float64, options *PlayOptions, bus *AudioBus, out_played *uint8, out_voice *Voice) Result {
+	return Result(C.sturdy_audio_cue_play(*(*C.SturdyAudioCuePlayer)(unsafe.Pointer(&player)), *(*C.SturdyAudioCue)(unsafe.Pointer(&cue)), C.double(now_seconds), (*C.SturdyPlayOptions)(unsafe.Pointer(options)), (*C.SturdyAudioBus)(unsafe.Pointer(bus)), (*C.uint8_t)(unsafe.Pointer(out_played)), (*C.SturdyVoice)(unsafe.Pointer(out_voice))))
+}
+
+// A player that plays cues on one audio world. `seed` 0 is 1.
+//
+// C function: sturdy_audio_cue_player_create
+func AudioCuePlayerCreate(engine Engine, seed uint64, out_player *AudioCuePlayer) Result {
+	return Result(C.sturdy_audio_cue_player_create(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint64_t(seed), (*C.SturdyAudioCuePlayer)(unsafe.Pointer(out_player))))
+}
+
+//
+// C function: sturdy_audio_cue_player_release
+func AudioCuePlayerRelease(player AudioCuePlayer) Result {
+	return Result(C.sturdy_audio_cue_player_release(*(*C.SturdyAudioCuePlayer)(unsafe.Pointer(&player))))
+}
+
+//
+// C function: sturdy_audio_cue_release
+func AudioCueRelease(cue AudioCue) Result {
+	return Result(C.sturdy_audio_cue_release(*(*C.SturdyAudioCue)(unsafe.Pointer(&cue))))
+}
+
+//
+// C function: sturdy_audio_cue_stop_all
+func AudioCueStopAll(player AudioCuePlayer, cue AudioCue, fade_seconds float32) Result {
+	return Result(C.sturdy_audio_cue_stop_all(*(*C.SturdyAudioCuePlayer)(unsafe.Pointer(&player)), *(*C.SturdyAudioCue)(unsafe.Pointer(&cue)), C.float(fade_seconds)))
+}
+
+// Orthonormal DCT-II and its inverse: `count` floats each.
+//
+// C function: sturdy_audio_dct2
+func AudioDct2(samples *float32, count uint64, out *float32, capacity uint64) Result {
+	return Result(C.sturdy_audio_dct2((*C.float)(unsafe.Pointer(samples)), C.uint64_t(count), (*C.float)(unsafe.Pointer(out)), C.uint64_t(capacity)))
 }
 
 //
@@ -15245,6 +16727,13 @@ func AudioEstimateTempo(samples *float32, count uint64, sample_rate uint32, min_
 	return Result(C.sturdy_audio_estimate_tempo((*C.float)(unsafe.Pointer(samples)), C.uint64_t(count), C.uint32_t(sample_rate), C.double(min_bpm), C.double(max_bpm), (*C.double)(unsafe.Pointer(out_bpm)), (*C.float)(unsafe.Pointer(out_confidence))))
 }
 
+// Convolution by FFT (`a_count + b_count - 1` values): reverbs, filters, impulse responses.
+//
+// C function: sturdy_audio_fast_convolve
+func AudioFastConvolve(a *float32, a_count uint64, b *float32, b_count uint64, out *float32, capacity uint64, out_count *uint64) Result {
+	return Result(C.sturdy_audio_fast_convolve((*C.float)(unsafe.Pointer(a)), C.uint64_t(a_count), (*C.float)(unsafe.Pointer(b)), C.uint64_t(b_count), (*C.float)(unsafe.Pointer(out)), C.uint64_t(capacity), (*C.uint64_t)(unsafe.Pointer(out_count))))
+}
+
 // Real FFT of `n` (any length >= 2) samples to `n / 2 + 1` bins in `re` / `im` (unscaled), and back (scaled: the round trip is exact).
 //
 // C function: sturdy_audio_fft_real
@@ -15252,11 +16741,24 @@ func AudioFftReal(input *float32, n uint32, re *float32, im *float32) Result {
 	return Result(C.sturdy_audio_fft_real((*C.float)(unsafe.Pointer(input)), C.uint32_t(n), (*C.float)(unsafe.Pointer(re)), (*C.float)(unsafe.Pointer(im))))
 }
 
+//
+// C function: sturdy_audio_find_spectral_peaks
+func AudioFindSpectralPeaks(magnitudes *float32, bins uint32, fft_size uint32, sample_rate uint32, max_peaks uint32, min_magnitude float32, out *AudioSpectralPeak, capacity uint64, out_count *uint64) Result {
+	return Result(C.sturdy_audio_find_spectral_peaks((*C.float)(unsafe.Pointer(magnitudes)), C.uint32_t(bins), C.uint32_t(fft_size), C.uint32_t(sample_rate), C.uint32_t(max_peaks), C.float(min_magnitude), (*C.SturdyAudioSpectralPeak)(unsafe.Pointer(out)), C.uint64_t(capacity), (*C.uint64_t)(unsafe.Pointer(out_count))))
+}
+
 // The formats this build can write and read: `{"encoders":[{"format":3,"name":"FLAC","extension":".flac"}...],"decoder_extensions":[...]}`.
 //
 // C function: sturdy_audio_formats_json
 func AudioFormatsJson(buffer *byte, capacity uint64, out_length *uint64) Result {
 	return Result(C.sturdy_audio_formats_json((*C.char)(unsafe.Pointer(buffer)), C.size_t(capacity), (*C.size_t)(unsafe.Pointer(out_length))))
+}
+
+// Hertz to a (fractional) MIDI note number and back (A4 = 440 Hz = note 69).
+//
+// C function: sturdy_audio_frequency_to_midi
+func AudioFrequencyToMidi(hz float32, out_note *float32) Result {
+	return Result(C.sturdy_audio_frequency_to_midi(C.float(hz), (*C.float)(unsafe.Pointer(out_note))))
 }
 
 //
@@ -15386,6 +16888,12 @@ func AudioGraphSetParameter(graph AudioGraph, name *byte, value float32) Result 
 }
 
 //
+// C function: sturdy_audio_idct2
+func AudioIdct2(coefficients *float32, count uint64, out *float32, capacity uint64) Result {
+	return Result(C.sturdy_audio_idct2((*C.float)(unsafe.Pointer(coefficients)), C.uint64_t(count), (*C.float)(unsafe.Pointer(out)), C.uint64_t(capacity)))
+}
+
+//
 // C function: sturdy_audio_ifft_real
 func AudioIfftReal(re *float32, im *float32, n uint32, out *float32) Result {
 	return Result(C.sturdy_audio_ifft_real((*C.float)(unsafe.Pointer(re)), (*C.float)(unsafe.Pointer(im)), C.uint32_t(n), (*C.float)(unsafe.Pointer(out))))
@@ -15469,6 +16977,26 @@ func AudioMaterialsRelease(materials AudioMaterials) Result {
 	return Result(C.sturdy_audio_materials_release(*(*C.SturdyAudioMaterials)(unsafe.Pointer(&materials))))
 }
 
+// Mel-scale power spectrogram of mono samples: `frames * bands` floats, frame-major. `low_hz` / `high_hz` of 0 mean 0 Hz / Nyquist. `decibels` converts the power to decibels (floor -120).
+//
+// C function: sturdy_audio_mel_spectrogram
+func AudioMelSpectrogram(samples *float32, count uint64, sample_rate uint32, options *AudioStftOptions, bands uint32, low_hz float32, high_hz float32, decibels uint8, out *float32, capacity uint64, out_frames *uint32, out_bands *uint32) Result {
+	return Result(C.sturdy_audio_mel_spectrogram((*C.float)(unsafe.Pointer(samples)), C.uint64_t(count), C.uint32_t(sample_rate), (*C.SturdyAudioStftOptions)(unsafe.Pointer(options)), C.uint32_t(bands), C.float(low_hz), C.float(high_hz), C.uint8_t(decibels), (*C.float)(unsafe.Pointer(out)), C.uint64_t(capacity), (*C.uint32_t)(unsafe.Pointer(out_frames)), (*C.uint32_t)(unsafe.Pointer(out_bands))))
+}
+
+// Mel-frequency cepstral coefficients per frame (`frames * coefficients` floats): the DCT-II of the log mel spectrogram in decibels.
+//
+// C function: sturdy_audio_mfcc
+func AudioMfcc(samples *float32, count uint64, sample_rate uint32, options *AudioStftOptions, bands uint32, coefficients uint32, out *float32, capacity uint64, out_frames *uint32, out_coefficients *uint32) Result {
+	return Result(C.sturdy_audio_mfcc((*C.float)(unsafe.Pointer(samples)), C.uint64_t(count), C.uint32_t(sample_rate), (*C.SturdyAudioStftOptions)(unsafe.Pointer(options)), C.uint32_t(bands), C.uint32_t(coefficients), (*C.float)(unsafe.Pointer(out)), C.uint64_t(capacity), (*C.uint32_t)(unsafe.Pointer(out_frames)), (*C.uint32_t)(unsafe.Pointer(out_coefficients))))
+}
+
+//
+// C function: sturdy_audio_midi_to_frequency
+func AudioMidiToFrequency(note float32, out_hz *float32) Result {
+	return Result(C.sturdy_audio_midi_to_frequency(C.float(note), (*C.float)(unsafe.Pointer(out_hz))))
+}
+
 //
 // C function: sturdy_audio_network_sink_describe_json
 func AudioNetworkSinkDescribeJson(sink AudioNetworkSink, buffer *byte, capacity uint64, out_length *uint64) Result {
@@ -15492,6 +17020,13 @@ func AudioNetworkSinkStart(engine Engine, output uint32, host *byte, port uint16
 // C function: sturdy_audio_network_sink_stop
 func AudioNetworkSinkStop(sink AudioNetworkSink) Result {
 	return Result(C.sturdy_audio_network_sink_stop(*(*C.SturdyAudioNetworkSink)(unsafe.Pointer(&sink))))
+}
+
+// Level per 1/`bands_per_octave`-octave band of one magnitude spectrum (`fft_size / 2 + 1` bins).
+//
+// C function: sturdy_audio_octave_bands
+func AudioOctaveBands(magnitudes *float32, bins uint32, fft_size uint32, sample_rate uint32, bands_per_octave uint32, low_hz float32, high_hz float32, out *AudioBandLevel, capacity uint64, out_count *uint64) Result {
+	return Result(C.sturdy_audio_octave_bands((*C.float)(unsafe.Pointer(magnitudes)), C.uint32_t(bins), C.uint32_t(fft_size), C.uint32_t(sample_rate), C.uint32_t(bands_per_octave), C.float(low_hz), C.float(high_hz), (*C.SturdyAudioBandLevel)(unsafe.Pointer(out)), C.uint64_t(capacity), (*C.uint64_t)(unsafe.Pointer(out_count))))
 }
 
 //
@@ -15611,6 +17146,20 @@ func AudioProbeJson(path *byte, buffer *byte, capacity uint64, out_length *uint6
 	return Result(C.sturdy_audio_probe_json((*C.char)(unsafe.Pointer(path)), (*C.char)(unsafe.Pointer(buffer)), C.size_t(capacity), (*C.size_t)(unsafe.Pointer(out_length))))
 }
 
+// The real cepstrum: `count` floats.
+//
+// C function: sturdy_audio_real_cepstrum
+func AudioRealCepstrum(samples *float32, count uint64, out *float32, capacity uint64) Result {
+	return Result(C.sturdy_audio_real_cepstrum((*C.float)(unsafe.Pointer(samples)), C.uint64_t(count), (*C.float)(unsafe.Pointer(out)), C.uint64_t(capacity)))
+}
+
+// Starts or stops keeping voice events for `sturdy_audio_take_events`: a host that polls instead of using callbacks. Off by default; turning it off drops what was waiting. Events are collected when the audio system updates (`sturdy_audio_system_update`, or the engine's update), and 4096 are kept at most.
+//
+// C function: sturdy_audio_record_events
+func AudioRecordEvents(engine Engine, enabled uint8) Result {
+	return Result(C.sturdy_audio_record_events(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint8_t(enabled)))
+}
+
 //
 // C function: sturdy_audio_recorder_describe_json
 func AudioRecorderDescribeJson(recorder AudioRecorder, buffer *byte, capacity uint64, out_length *uint64) Result {
@@ -15653,6 +17202,40 @@ func AudioRecorderStatus(recorder AudioRecorder, out_frames *uint64, out_seconds
 // C function: sturdy_audio_recorder_stop
 func AudioRecorderStop(recorder AudioRecorder) Result {
 	return Result(C.sturdy_audio_recorder_stop(*(*C.SturdyAudioRecorder)(unsafe.Pointer(&recorder))))
+}
+
+// Vertical bars for `count` values in 0..1 (a spectrum display).
+//
+// C function: sturdy_audio_render_bars
+func AudioRenderBars(values *float32, count uint32, width uint32, height uint32, bar uint32, background uint32, gap uint32, out_rgba *uint8, capacity uint64) Result {
+	return Result(C.sturdy_audio_render_bars((*C.float)(unsafe.Pointer(values)), C.uint32_t(count), C.uint32_t(width), C.uint32_t(height), C.uint32_t(bar), C.uint32_t(background), C.uint32_t(gap), (*C.uint8_t)(unsafe.Pointer(out_rgba)), C.uint64_t(capacity)))
+}
+
+// A goniometer (stereo phase scope), `size` pixels square, from matching left and right samples.
+//
+// C function: sturdy_audio_render_goniometer
+func AudioRenderGoniometer(left *float32, right *float32, count uint64, size uint32, trace uint32, background uint32, out_rgba *uint8, capacity uint64) Result {
+	return Result(C.sturdy_audio_render_goniometer((*C.float)(unsafe.Pointer(left)), (*C.float)(unsafe.Pointer(right)), C.uint64_t(count), C.uint32_t(size), C.uint32_t(trace), C.uint32_t(background), (*C.uint8_t)(unsafe.Pointer(out_rgba)), C.uint64_t(capacity)))
+}
+
+//
+// C function: sturdy_audio_render_oscilloscope
+func AudioRenderOscilloscope(samples *float32, count uint64, width uint32, height uint32, trace uint32, background uint32, trigger uint8, out_rgba *uint8, capacity uint64) Result {
+	return Result(C.sturdy_audio_render_oscilloscope((*C.float)(unsafe.Pointer(samples)), C.uint64_t(count), C.uint32_t(width), C.uint32_t(height), C.uint32_t(trace), C.uint32_t(background), C.uint8_t(trigger), (*C.uint8_t)(unsafe.Pointer(out_rgba)), C.uint64_t(capacity)))
+}
+
+// A spectrogram of the same kind of range as an image, coloured by `color_map` (0 grey, 1 viridis, 2 magma, 3 inferno, 4 heat, 5 ice); `scale` 0 linear, 1 log, 2 mel.
+//
+// C function: sturdy_audio_render_spectrogram
+func AudioRenderSpectrogram(sound Sound, start_frame uint64, end_frame uint64, width uint32, height uint32, scale uint32, color_map uint32, db_floor float32, db_ceiling float32, out_rgba *uint8, capacity uint64) Result {
+	return Result(C.sturdy_audio_render_spectrogram(*(*C.SturdySound)(unsafe.Pointer(&sound)), C.uint64_t(start_frame), C.uint64_t(end_frame), C.uint32_t(width), C.uint32_t(height), C.uint32_t(scale), C.uint32_t(color_map), C.float(db_floor), C.float(db_ceiling), (*C.uint8_t)(unsafe.Pointer(out_rgba)), C.uint64_t(capacity)))
+}
+
+// An RGBA image, `width * height * 4` bytes, top row first. Waveform of a sound's frames [start_frame, end_frame) (0, 0: all), drawn into `out_rgba` (`capacity` bytes; `STURDY_ERROR_BUFFER_TOO_SMALL` when short). Colours are 0xRRGGBBAA; 0 keeps the default of that colour. `stacked` gives each channel its own lane, otherwise they fold into one.
+//
+// C function: sturdy_audio_render_waveform
+func AudioRenderWaveform(sound Sound, start_frame uint64, end_frame uint64, width uint32, height uint32, background uint32, wave uint32, stacked uint8, out_rgba *uint8, capacity uint64) Result {
+	return Result(C.sturdy_audio_render_waveform(*(*C.SturdySound)(unsafe.Pointer(&sound)), C.uint64_t(start_frame), C.uint64_t(end_frame), C.uint32_t(width), C.uint32_t(height), C.uint32_t(background), C.uint32_t(wave), C.uint8_t(stacked), (*C.uint8_t)(unsafe.Pointer(out_rgba)), C.uint64_t(capacity)))
 }
 
 // Puts a physical reverb on `bus`: a convolution reverb whose response is the room the listener stands in, solved in the background and refreshed as the listener moves. Send sounds to the bus (`aux_bus`) to hear it. The engine owns the reverb; the handle is for reading its measurements.
@@ -15836,6 +17419,13 @@ func AudioRtpStreamInit(stream *AudioRtpStream) Result {
 	return Result(C.sturdy_audio_rtp_stream_init((*C.SturdyAudioRtpStream)(unsafe.Pointer(stream))))
 }
 
+// The master volume of an output (0 to 1 and beyond).
+//
+// C function: sturdy_audio_set_output_volume
+func AudioSetOutputVolume(engine Engine, output uint32, volume float32) Result {
+	return Result(C.sturdy_audio_set_output_volume(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(output), C.float(volume)))
+}
+
 // Sends one engine output to `callback`. Output 0 is the primary output: the sink then drives the mix itself (real-time, or as fast as possible when `realtime` is false), so combine it with `open_device = false`.
 //
 // C function: sturdy_audio_sink_start
@@ -15947,6 +17537,13 @@ func AudioSpectrumRelease(spectrum AudioSpectrum) Result {
 // C function: sturdy_audio_stats
 func AudioStats_(engine Engine, out_stats *AudioStats) Result {
 	return Result(C.sturdy_audio_stats(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.SturdyAudioStats)(unsafe.Pointer(out_stats))))
+}
+
+// Correlation of two channels: 1 for identical, 0 for unrelated, -1 for inverted (mono-compatibility).
+//
+// C function: sturdy_audio_stereo_correlation
+func AudioStereoCorrelation(left *float32, right *float32, count uint64, out_correlation *float32) Result {
+	return Result(C.sturdy_audio_stereo_correlation((*C.float)(unsafe.Pointer(left)), (*C.float)(unsafe.Pointer(right)), C.uint64_t(count), (*C.float)(unsafe.Pointer(out_correlation))))
 }
 
 //
@@ -16069,11 +17666,119 @@ func AudioSystemUpdate(system Engine, delta_seconds float32, position *float32, 
 	return Result(C.sturdy_audio_system_update(*(*C.SturdyEngine)(unsafe.Pointer(&system)), C.float(delta_seconds), (*C.float)(unsafe.Pointer(position)), (*C.float)(unsafe.Pointer(rotation))))
 }
 
+// Moves up to `capacity` recorded events, oldest first, into `out_events`; `out_count` receives how many, `out_remaining` (may be null) how many are still waiting.
+//
+// C function: sturdy_audio_take_events
+func AudioTakeEvents(engine Engine, out_events *VoiceEvent, capacity uint32, out_count *uint32, out_remaining *uint32) Result {
+	return Result(C.sturdy_audio_take_events(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.SturdyVoiceEvent)(unsafe.Pointer(out_events)), C.uint32_t(capacity), (*C.uint32_t)(unsafe.Pointer(out_count)), (*C.uint32_t)(unsafe.Pointer(out_remaining))))
+}
+
+//
+// C function: sturdy_audio_tempo_map_add
+func AudioTempoMapAdd(map_ AudioTempoMap, change *AudioTempoChange) Result {
+	return Result(C.sturdy_audio_tempo_map_add(*(*C.SturdyAudioTempoMap)(unsafe.Pointer(&map_)), (*C.SturdyAudioTempoChange)(unsafe.Pointer(change))))
+}
+
+//
+// C function: sturdy_audio_tempo_map_bar_at
+func AudioTempoMapBarAt(map_ AudioTempoMap, beat float64, out_bar *uint32) Result {
+	return Result(C.sturdy_audio_tempo_map_bar_at(*(*C.SturdyAudioTempoMap)(unsafe.Pointer(&map_)), C.double(beat), (*C.uint32_t)(unsafe.Pointer(out_bar))))
+}
+
+//
+// C function: sturdy_audio_tempo_map_bar_at_or_after
+func AudioTempoMapBarAtOrAfter(map_ AudioTempoMap, beat float64, out_beat *float64) Result {
+	return Result(C.sturdy_audio_tempo_map_bar_at_or_after(*(*C.SturdyAudioTempoMap)(unsafe.Pointer(&map_)), C.double(beat), (*C.double)(unsafe.Pointer(out_beat))))
+}
+
+//
+// C function: sturdy_audio_tempo_map_beat_at_or_after
+func AudioTempoMapBeatAtOrAfter(map_ AudioTempoMap, beat float64, out_beat *float64) Result {
+	return Result(C.sturdy_audio_tempo_map_beat_at_or_after(*(*C.SturdyAudioTempoMap)(unsafe.Pointer(&map_)), C.double(beat), (*C.double)(unsafe.Pointer(out_beat))))
+}
+
+//
+// C function: sturdy_audio_tempo_map_beat_at_seconds
+func AudioTempoMapBeatAtSeconds(map_ AudioTempoMap, seconds float64, out_beat *float64) Result {
+	return Result(C.sturdy_audio_tempo_map_beat_at_seconds(*(*C.SturdyAudioTempoMap)(unsafe.Pointer(&map_)), C.double(seconds), (*C.double)(unsafe.Pointer(out_beat))))
+}
+
+// The position of `beat` within its bar (0 on the downbeat), and the bar number (from 0) it falls in.
+//
+// C function: sturdy_audio_tempo_map_beat_in_bar
+func AudioTempoMapBeatInBar(map_ AudioTempoMap, beat float64, out_beat_in_bar *float64) Result {
+	return Result(C.sturdy_audio_tempo_map_beat_in_bar(*(*C.SturdyAudioTempoMap)(unsafe.Pointer(&map_)), C.double(beat), (*C.double)(unsafe.Pointer(out_beat_in_bar))))
+}
+
+//
+// C function: sturdy_audio_tempo_map_beats_per_bar_at
+func AudioTempoMapBeatsPerBarAt(map_ AudioTempoMap, beat float64, out_beats_per_bar *uint32) Result {
+	return Result(C.sturdy_audio_tempo_map_beats_per_bar_at(*(*C.SturdyAudioTempoMap)(unsafe.Pointer(&map_)), C.double(beat), (*C.uint32_t)(unsafe.Pointer(out_beats_per_bar))))
+}
+
+//
+// C function: sturdy_audio_tempo_map_bpm_at_beat
+func AudioTempoMapBpmAtBeat(map_ AudioTempoMap, beat float64, out_bpm *float64) Result {
+	return Result(C.sturdy_audio_tempo_map_bpm_at_beat(*(*C.SturdyAudioTempoMap)(unsafe.Pointer(&map_)), C.double(beat), (*C.double)(unsafe.Pointer(out_bpm))))
+}
+
+// A map of `count` changes (ascending beats, the first at beat 0).
+//
+// C function: sturdy_audio_tempo_map_create
+func AudioTempoMapCreate(changes *AudioTempoChange, count uint32, first_beat_seconds float64, out_map *AudioTempoMap) Result {
+	return Result(C.sturdy_audio_tempo_map_create((*C.SturdyAudioTempoChange)(unsafe.Pointer(changes)), C.uint32_t(count), C.double(first_beat_seconds), (*C.SturdyAudioTempoMap)(unsafe.Pointer(out_map))))
+}
+
+// One steady tempo; beat 0 falls `first_beat_seconds` into the audio.
+//
+// C function: sturdy_audio_tempo_map_create_constant
+func AudioTempoMapCreateConstant(bpm float64, beats_per_bar uint32, first_beat_seconds float64, out_map *AudioTempoMap) Result {
+	return Result(C.sturdy_audio_tempo_map_create_constant(C.double(bpm), C.uint32_t(beats_per_bar), C.double(first_beat_seconds), (*C.SturdyAudioTempoMap)(unsafe.Pointer(out_map))))
+}
+
+//
+// C function: sturdy_audio_tempo_map_next_bar
+func AudioTempoMapNextBar(map_ AudioTempoMap, beat float64, out_beat *float64) Result {
+	return Result(C.sturdy_audio_tempo_map_next_bar(*(*C.SturdyAudioTempoMap)(unsafe.Pointer(&map_)), C.double(beat), (*C.double)(unsafe.Pointer(out_beat))))
+}
+
+// The next beat or bar line after `beat`, and the first at or after it.
+//
+// C function: sturdy_audio_tempo_map_next_beat
+func AudioTempoMapNextBeat(map_ AudioTempoMap, beat float64, out_beat *float64) Result {
+	return Result(C.sturdy_audio_tempo_map_next_beat(*(*C.SturdyAudioTempoMap)(unsafe.Pointer(&map_)), C.double(beat), (*C.double)(unsafe.Pointer(out_beat))))
+}
+
+//
+// C function: sturdy_audio_tempo_map_release
+func AudioTempoMapRelease(map_ AudioTempoMap) Result {
+	return Result(C.sturdy_audio_tempo_map_release(*(*C.SturdyAudioTempoMap)(unsafe.Pointer(&map_))))
+}
+
+//
+// C function: sturdy_audio_tempo_map_seconds_at_beat
+func AudioTempoMapSecondsAtBeat(map_ AudioTempoMap, beat float64, out_seconds *float64) Result {
+	return Result(C.sturdy_audio_tempo_map_seconds_at_beat(*(*C.SturdyAudioTempoMap)(unsafe.Pointer(&map_)), C.double(beat), (*C.double)(unsafe.Pointer(out_seconds))))
+}
+
+//
+// C function: sturdy_audio_tempo_map_set_first_beat
+func AudioTempoMapSetFirstBeat(map_ AudioTempoMap, first_beat_seconds float64) Result {
+	return Result(C.sturdy_audio_tempo_map_set_first_beat(*(*C.SturdyAudioTempoMap)(unsafe.Pointer(&map_)), C.double(first_beat_seconds)))
+}
+
 // Beat times in seconds for a tempo (0: estimate it first).
 //
 // C function: sturdy_audio_track_beats
 func AudioTrackBeats(samples *float32, count uint64, sample_rate uint32, bpm float64, out *float64, capacity uint64, out_count *uint64) Result {
 	return Result(C.sturdy_audio_track_beats((*C.float)(unsafe.Pointer(samples)), C.uint64_t(count), C.uint32_t(sample_rate), C.double(bpm), (*C.double)(unsafe.Pointer(out)), C.uint64_t(capacity), (*C.uint64_t)(unsafe.Pointer(out_count))))
+}
+
+// YIN pitch over a whole signal, one result per hop (frequency 0: no clear pitch).
+//
+// C function: sturdy_audio_track_pitch
+func AudioTrackPitch(samples *float32, count uint64, sample_rate uint32, window uint32, hop uint32, min_hz float32, max_hz float32, threshold float32, out *AudioPitchFrame, capacity uint64, out_count *uint64) Result {
+	return Result(C.sturdy_audio_track_pitch((*C.float)(unsafe.Pointer(samples)), C.uint64_t(count), C.uint32_t(sample_rate), C.uint32_t(window), C.uint32_t(hop), C.float(min_hz), C.float(max_hz), C.float(threshold), (*C.SturdyAudioPitchFrame)(unsafe.Pointer(out)), C.uint64_t(capacity), (*C.uint64_t)(unsafe.Pointer(out_count))))
 }
 
 // Converts a file to another format in constant memory, whatever its length. Tags, markers and the loop region of the source are carried over unless the options carry tags.
@@ -16175,11 +17880,32 @@ func AudioVoxelSceneRelease(scene AudioVoxelScene) Result {
 	return Result(C.sturdy_audio_voxel_scene_release(*(*C.SturdyAudioVoxelScene)(unsafe.Pointer(&scene))))
 }
 
+// Welch power spectral density: `out_frequencies` and `out_density` each get `out_count` floats (`segment / 2 + 1`). `window_type` is the `sturdy_audio_window` kind.
+//
+// C function: sturdy_audio_welch_psd
+func AudioWelchPsd(samples *float32, count uint64, sample_rate uint32, segment uint32, overlap float32, window_type uint32, out_frequencies *float32, out_density *float32, capacity uint64, out_count *uint64) Result {
+	return Result(C.sturdy_audio_welch_psd((*C.float)(unsafe.Pointer(samples)), C.uint64_t(count), C.uint32_t(sample_rate), C.uint32_t(segment), C.float(overlap), C.uint32_t(window_type), (*C.float)(unsafe.Pointer(out_frequencies)), (*C.float)(unsafe.Pointer(out_density)), C.uint64_t(capacity), (*C.uint64_t)(unsafe.Pointer(out_count))))
+}
+
 // Window types: 0 rectangular, 1 Hann, 2 Hamming, 3 Blackman, 4 Blackman-Harris, 5 Nuttall, 6 flat-top, 7 Kaiser, 8 Gaussian, 9 Tukey, 10 sine.
 //
 // C function: sturdy_audio_window
 func AudioWindow(type_ uint32, size uint32, periodic uint8, parameter float32, out *float32) Result {
 	return Result(C.sturdy_audio_window(C.uint32_t(type_), C.uint32_t(size), C.uint8_t(periodic), C.float(parameter), (*C.float)(unsafe.Pointer(out))))
+}
+
+// The numbers that describe a window: the amplitude a windowed sine reads at its bin, the mean of the squares, and the equivalent noise bandwidth in bins.
+//
+// C function: sturdy_audio_window_properties
+func AudioWindowProperties(window_type uint32, size uint32, parameter float32, out_coherent_gain *float32, out_power_gain *float32, out_noise_bandwidth_bins *float32) Result {
+	return Result(C.sturdy_audio_window_properties(C.uint32_t(window_type), C.uint32_t(size), C.float(parameter), (*C.float)(unsafe.Pointer(out_coherent_gain)), (*C.float)(unsafe.Pointer(out_power_gain)), (*C.float)(unsafe.Pointer(out_noise_bandwidth_bins))))
+}
+
+// Writes an RGBA image (as `sturdy_audio_render_*` makes) to a PNG file.
+//
+// C function: sturdy_audio_write_png
+func AudioWritePng(path *byte, rgba *uint8, width uint32, height uint32) Result {
+	return Result(C.sturdy_audio_write_png((*C.char)(unsafe.Pointer(path)), (*C.uint8_t)(unsafe.Pointer(rgba)), C.uint32_t(width), C.uint32_t(height)))
 }
 
 // Fills `settings` with `struct_size` and engine defaults (disabled — auto exposure is opt-in).
@@ -17609,6 +19335,13 @@ func EnginePresentTimingFeedback(engine Engine, surface Surface, out_feedback *P
 	return Result(C.sturdy_engine_present_timing_feedback(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), *(*C.SturdySurface)(unsafe.Pointer(&surface)), (*C.SturdyPresentTimingFeedback)(unsafe.Pointer(out_feedback))))
 }
 
+// Recomputes every `WorldTransform` driven by a `Transform` (parents first). `update` and render extraction already do this; call it after moving things outside a frame (editor tools, tests) to see the result immediately.
+//
+// C function: sturdy_engine_propagate_transforms
+func EnginePropagateTransforms(engine Engine, out_stats *PropagationStats) Result {
+	return Result(C.sturdy_engine_propagate_transforms(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.SturdyPropagationStats)(unsafe.Pointer(out_stats))))
+}
+
 //
 // C function: sturdy_engine_remove_device_observer
 func EngineRemoveDeviceObserver(engine Engine, observer uint64) Result {
@@ -17784,6 +19517,97 @@ func FileWriteAt(file AsyncObject, offset uint64, data *uint8, size uint64, out_
 	return Result(C.sturdy_file_write_at(*(*C.SturdyAsyncObject)(unsafe.Pointer(&file)), C.uint64_t(offset), (*C.uint8_t)(unsafe.Pointer(data)), C.size_t(size), (*C.SturdyAsyncOp)(unsafe.Pointer(out_op))))
 }
 
+// The Han form in effect: 0 Simplified, 1 Traditional, 2 Japanese, 3 Korean.
+//
+// C function: sturdy_font_cjk_variant
+func FontCjkVariant(out_variant *uint32) Result {
+	return Result(C.sturdy_font_cjk_variant((*C.uint32_t)(unsafe.Pointer(out_variant))))
+}
+
+// Replaces the font manager's settings.
+//
+// C function: sturdy_font_configure
+func FontConfigure(settings *FontSettings) Result {
+	return Result(C.sturdy_font_configure((*C.SturdyFontSettings)(unsafe.Pointer(settings))))
+}
+
+// How many font families exist (bundled, registered and, unless disabled, the system's), sorted.
+//
+// C function: sturdy_font_family_count
+func FontFamilyCount(out_count *uint32) Result {
+	return Result(C.sturdy_font_family_count((*C.uint32_t)(unsafe.Pointer(out_count))))
+}
+
+// The name of family `index` (string-output convention).
+//
+// C function: sturdy_font_family_name
+func FontFamilyName(index uint32, buffer *byte, capacity uint64, out_length *uint64) Result {
+	return Result(C.sturdy_font_family_name(C.uint32_t(index), (*C.char)(unsafe.Pointer(buffer)), C.uint64_t(capacity), (*C.uint64_t)(unsafe.Pointer(out_length))))
+}
+
+// Starts scanning the system's fonts on a background thread.
+//
+// C function: sturdy_font_prewarm
+func FontPrewarm() Result {
+	return Result(C.sturdy_font_prewarm())
+}
+
+// Adds a font held in memory. The bytes are copied and kept for the life of the process.
+//
+// C function: sturdy_font_register_bytes
+func FontRegisterBytes(data unsafe.Pointer, size uint64, out_added *uint32) Result {
+	return Result(C.sturdy_font_register_bytes(data, C.uint64_t(size), (*C.uint32_t)(unsafe.Pointer(out_added))))
+}
+
+// Adds a font file, or every font in a directory, to the catalog. `out_added` (may be NULL) receives how many faces were added.
+//
+// C function: sturdy_font_register_path
+func FontRegisterPath(path *byte, out_added *uint32) Result {
+	return Result(C.sturdy_font_register_path((*C.char)(unsafe.Pointer(path)), (*C.uint32_t)(unsafe.Pointer(out_added))))
+}
+
+// Fills `request` with the defaults (`ui` role, weight 400).
+//
+// C function: sturdy_font_request_init
+func FontRequestInit(request *FontRequest) Result {
+	return Result(C.sturdy_font_request_init((*C.SturdyFontRequest)(unsafe.Pointer(request))))
+}
+
+// The family a role resolves to for the given style (string-output convention); `out_found` is false when the role has no font here.
+//
+// C function: sturdy_font_resolve_role
+func FontResolveRole(role *byte, weight uint16, italic uint8, out_found *uint8, buffer *byte, capacity uint64, out_length *uint64) Result {
+	return Result(C.sturdy_font_resolve_role((*C.char)(unsafe.Pointer(role)), C.uint16_t(weight), C.uint8_t(italic), (*C.uint8_t)(unsafe.Pointer(out_found)), (*C.char)(unsafe.Pointer(buffer)), C.uint64_t(capacity), (*C.uint64_t)(unsafe.Pointer(out_length))))
+}
+
+// Overrides the families tried to cover a glyph group (`latin`, `han`, `thai`, `emoji`, ...).
+//
+// C function: sturdy_font_set_group_families
+func FontSetGroupFamilies(group *byte, families **byte, count uint32) Result {
+	return Result(C.sturdy_font_set_group_families((*C.char)(unsafe.Pointer(group)), (**C.char)(unsafe.Pointer(families)), C.uint32_t(count)))
+}
+
+// Overrides the families tried for a role ahead of its defaults, in order. `count` of 0 restores the defaults.
+//
+// C function: sturdy_font_set_role_families
+func FontSetRoleFamilies(role *byte, families **byte, count uint32) Result {
+	return Result(C.sturdy_font_set_role_families((*C.char)(unsafe.Pointer(role)), (**C.char)(unsafe.Pointer(families)), C.uint32_t(count)))
+}
+
+// Reads the current settings into `out_settings` (its strings are not returned; the three family fields are NULL). `out_settings->struct_size` must be set.
+//
+// C function: sturdy_font_settings
+func FontSettings_(out_settings *FontSettings) Result {
+	return Result(C.sturdy_font_settings((*C.SturdyFontSettings)(unsafe.Pointer(out_settings))))
+}
+
+// Fills `settings` with the defaults (system fonts on, `Auto` CJK, bundled emoji first).
+//
+// C function: sturdy_font_settings_init
+func FontSettingsInit(settings *FontSettings) Result {
+	return Result(C.sturdy_font_settings_init((*C.SturdyFontSettings)(unsafe.Pointer(settings))))
+}
+
 // Builds the per-tile shading-rate map of a view for a gaze. Each output byte is `(log2_width < < 2) | log2_height` for one tile, row-major with the top row first. `gaze_direction` is three floats in the view's own space (see `sturdy_gaze_direction_in_view`), or null for "no usable gaze" (a fixed profile centred on the view). `out_tiles_x`, `out_tiles_y` and `out_relative_cost` (mean of 1 / fragment area; 1 is full rate everywhere) are always written when not null; `out_texels` (capacity `texel_capacity` bytes, may be null to only query the size) receives the map, and `STURDY_ERROR_BUFFER_TOO_SMALL` says it did not fit.
 //
 // C function: sturdy_foveation_build_rate_map
@@ -17798,11 +19622,25 @@ func FoveationConfigInit(config *FoveationConfig) Result {
 	return Result(C.sturdy_foveation_config_init((*C.SturdyFoveationConfig)(unsafe.Pointer(config))))
 }
 
+// The finest coverage of several rate maps of one size: each tile takes the rate of the map that wants it shaded most finely. The maps lie back to back in `texels`, `map_count` of them, each `tiles_x * tiles_y` bytes; the result (`tiles_x * tiles_y` bytes) goes to `out_texels`, which has `texel_capacity` bytes (`STURDY_ERROR_BUFFER_TOO_SMALL` if not).
+//
+// C function: sturdy_foveation_merge_finest
+func FoveationMergeFinest(texels *uint8, map_count uint32, tiles_x uint32, tiles_y uint32, out_texels *uint8, texel_capacity uint64) Result {
+	return Result(C.sturdy_foveation_merge_finest((*C.uint8_t)(unsafe.Pointer(texels)), C.uint32_t(map_count), C.uint32_t(tiles_x), C.uint32_t(tiles_y), (*C.uint8_t)(unsafe.Pointer(out_texels)), C.uint64_t(texel_capacity)))
+}
+
 // Builds the foveation maps for every display of a headset from one gaze sample, projecting the gaze into each display separately through that display's own optics (an eye whose field of view is clipped on the nose side centres its fine region where the gaze lands in its own image). When `layered_rate_images` is false (the device has one shading-rate image for both eyes of a multiview pass) the maps are merged, finest rate winning, and `out_map_count` is 1. Maps are written back to back into `out_texels`, each `ceil(width_px / tile_width_px) * ceil(height_px / tile_height_px)` bytes in target order (the merged map is one such block for the first target). `fallback_distance_m` is the fixation distance assumed when the sample reports none (zero or less: direction only, which is right for an OpenXR eye gaze pose). A sample with no usable ray (invalid, or screen-space) gives each display the fixed profile centred on its view. `out_texels` may be null to only query `out_map_count` and `out_total_texels`; `STURDY_ERROR_BUFFER_TOO_SMALL` says it did not fit.
 //
 // C function: sturdy_foveation_plan_views
 func FoveationPlanViews(targets *FoveationTarget, target_count uint32, sample *GazeSample, eye_state EyeState, angular_velocity_dps float32, config *FoveationConfig, tile_width_px uint32, tile_height_px uint32, layered_rate_images uint8, fallback_distance_m float32, out_texels *uint8, texel_capacity uint64, out_map_count *uint32, out_total_texels *uint64) Result {
 	return Result(C.sturdy_foveation_plan_views((*C.SturdyFoveationTarget)(unsafe.Pointer(targets)), C.uint32_t(target_count), (*C.SturdyGazeSample)(unsafe.Pointer(sample)), C.SturdyEyeState(eye_state), C.float(angular_velocity_dps), (*C.SturdyFoveationConfig)(unsafe.Pointer(config)), C.uint32_t(tile_width_px), C.uint32_t(tile_height_px), C.uint8_t(layered_rate_images), C.float(fallback_distance_m), (*C.uint8_t)(unsafe.Pointer(out_texels)), C.uint64_t(texel_capacity), (*C.uint32_t)(unsafe.Pointer(out_map_count)), (*C.uint64_t)(unsafe.Pointer(out_total_texels))))
+}
+
+// The relative shading cost of one rate map (`tiles_x * tiles_y` bytes): the mean over tiles of 1 / fragment area, 1 being full rate everywhere.
+//
+// C function: sturdy_foveation_relative_cost
+func FoveationRelativeCost(texels *uint8, tiles_x uint32, tiles_y uint32, out_cost *float32) Result {
+	return Result(C.sturdy_foveation_relative_cost((*C.uint8_t)(unsafe.Pointer(texels)), C.uint32_t(tiles_x), C.uint32_t(tiles_y), (*C.float)(unsafe.Pointer(out_cost))))
 }
 
 // Points the camera at a world-space target, keeping `+Y` as up.
@@ -18506,11 +20344,37 @@ func GamepadTriggerSample_(effect *GamepadTriggerEffect, pull float32, time_seco
 	return Result(C.sturdy_gamepad_trigger_sample((*C.SturdyGamepadTriggerEffect)(unsafe.Pointer(effect)), C.float(pull), C.float(time_seconds), (*C.SturdyGamepadTriggerSample)(unsafe.Pointer(out_sample))))
 }
 
+//
+// C function: sturdy_gaze_angle_between_deg
+func GazeAngleBetweenDeg(a *float32, b *float32, out_degrees *float32) Result {
+	return Result(C.sturdy_gaze_angle_between_deg((*C.float)(unsafe.Pointer(a)), (*C.float)(unsafe.Pointer(b)), (*C.float)(unsafe.Pointer(out_degrees))))
+}
+
+// Fills `capabilities` with `struct_size` and nothing supported.
+//
+// C function: sturdy_gaze_capabilities_init
+func GazeCapabilitiesInit(capabilities *GazeCapabilities) Result {
+	return Result(C.sturdy_gaze_capabilities_init((*C.SturdyGazeCapabilities)(unsafe.Pointer(capabilities))))
+}
+
+// The unit view-space direction of `pixel` (x, y).
+//
+// C function: sturdy_gaze_direction_from_pixel
+func GazeDirectionFromPixel(optics *GazeViewOptics, pixel *float32, out_direction *float32) Result {
+	return Result(C.sturdy_gaze_direction_from_pixel((*C.SturdyGazeViewOptics)(unsafe.Pointer(optics)), (*C.float)(unsafe.Pointer(pixel)), (*C.float)(unsafe.Pointer(out_direction))))
+}
+
 // A sample's gaze direction as seen from one view (an eye's, a camera's): the point the eyes converge on, expressed in that view's space. `space_to_view` is 16 floats, column-major, taking the sample's space to the view's; `fallback_distance_m` is used when the sample reports no convergence distance (2 is a good default). `out_direction` is three floats (a unit vector; (0, 0, -1) for an invalid sample).
 //
 // C function: sturdy_gaze_direction_in_view
 func GazeDirectionInView(sample *GazeSample, space_to_view *float32, fallback_distance_m float32, out_direction *float32) Result {
 	return Result(C.sturdy_gaze_direction_in_view((*C.SturdyGazeSample)(unsafe.Pointer(sample)), (*C.float)(unsafe.Pointer(space_to_view)), C.float(fallback_distance_m), (*C.float)(unsafe.Pointer(out_direction))))
+}
+
+//
+// C function: sturdy_gaze_display_geometry_init
+func GazeDisplayGeometryInit(geometry *GazeDisplayGeometry) Result {
+	return Result(C.sturdy_gaze_display_geometry_init((*C.SturdyGazeDisplayGeometry)(unsafe.Pointer(geometry))))
 }
 
 // Looks for Tobii's Stream Engine runtime and, if it is installed, registers the eye tracker on the flat display as the engine's display gaze source (below a headset's tracker, above one a host feeds in). The engine neither bundles nor links Tobii's SDK: the library is opened at run time, so a machine without it is an ordinary result, not an error. `library_path` names the library (null or empty tries `STURDY_TOBII_LIBRARY`, then the usual names); `display_id` is the display the tracker is mounted to (`SturdyGazeSample::display_id`); `field_of_use` is 1 for interactive use (2, analytical, needs a Tobii licence). `out_enabled` (may be null) tells whether a provider was registered; the reason it was not is written to the engine log.
@@ -18527,11 +20391,92 @@ func GazeGetState(out_state *GazeState) Result {
 	return Result(C.sturdy_gaze_get_state((*C.SturdyGazeState)(unsafe.Pointer(out_state))))
 }
 
+// The engine clock in nanoseconds: what `SturdyGazeSample::timestamp_ns` and the service use.
+//
+// C function: sturdy_gaze_now_ns
+func GazeNowNs(out_ns *int64) Result {
+	return Result(C.sturdy_gaze_now_ns((*C.int64_t)(unsafe.Pointer(out_ns))))
+}
+
+//
+// C function: sturdy_gaze_optics_from_display
+func GazeOpticsFromDisplay(display *GazeDisplayGeometry, out_optics *GazeViewOptics) Result {
+	return Result(C.sturdy_gaze_optics_from_display((*C.SturdyGazeDisplayGeometry)(unsafe.Pointer(display)), (*C.SturdyGazeViewOptics)(unsafe.Pointer(out_optics))))
+}
+
+// The field of view as OpenXR's four signed angles in radians: `angle_left` and `angle_down` are negative, `angle_right` and `angle_up` positive.
+//
+// C function: sturdy_gaze_optics_from_fov
+func GazeOpticsFromFov(angle_left float32, angle_right float32, angle_up float32, angle_down float32, width_px uint32, height_px uint32, out_optics *GazeViewOptics) Result {
+	return Result(C.sturdy_gaze_optics_from_fov(C.float(angle_left), C.float(angle_right), C.float(angle_up), C.float(angle_down), C.uint32_t(width_px), C.uint32_t(height_px), (*C.SturdyGazeViewOptics)(unsafe.Pointer(out_optics))))
+}
+
+// The pixel `direction` (x, y, z) lands on; `out_visible` false when it is behind the view.
+//
+// C function: sturdy_gaze_pixel_from_direction
+func GazePixelFromDirection(optics *GazeViewOptics, direction *float32, out_pixel *float32, out_visible *uint8) Result {
+	return Result(C.sturdy_gaze_pixel_from_direction((*C.SturdyGazeViewOptics)(unsafe.Pointer(optics)), (*C.float)(unsafe.Pointer(direction)), (*C.float)(unsafe.Pointer(out_pixel)), (*C.uint8_t)(unsafe.Pointer(out_visible))))
+}
+
+//
+// C function: sturdy_gaze_pixel_in_window
+func GazePixelInWindow(pixel *float32, window *GazeDisplayRect, out_inside *uint8) Result {
+	return Result(C.sturdy_gaze_pixel_in_window((*C.float)(unsafe.Pointer(pixel)), (*C.SturdyGazeDisplayRect)(unsafe.Pointer(window)), (*C.uint8_t)(unsafe.Pointer(out_inside))))
+}
+
+//
+// C function: sturdy_gaze_pixels_per_degree
+func GazePixelsPerDegree(optics *GazeViewOptics, out_pixels_per_degree *float32) Result {
+	return Result(C.sturdy_gaze_pixels_per_degree((*C.SturdyGazeViewOptics)(unsafe.Pointer(optics)), (*C.float)(unsafe.Pointer(out_pixels_per_degree))))
+}
+
+// Registers a provider of the host's own, fed by `sturdy_gaze_provider_submit`: a second tracker, a network bridge. `priority` ranks it against the others (the engine uses 30 for a headset, 20 for a display tracker, 10 for `sturdy_gaze_submit`'s shared provider, 0 for a simulation; higher wins). `kind` is what its samples report as their source. `out_id` receives the id to submit to and to remove.
+//
+// C function: sturdy_gaze_provider_add
+func GazeProviderAdd(name *byte, kind GazeSource, priority int32, capabilities *GazeCapabilities, out_id *uint32) Result {
+	return Result(C.sturdy_gaze_provider_add((*C.char)(unsafe.Pointer(name)), C.SturdyGazeSource(kind), C.int32_t(priority), (*C.SturdyGazeCapabilities)(unsafe.Pointer(capabilities)), (*C.uint32_t)(unsafe.Pointer(out_id))))
+}
+
+// The number of providers registered with the service (the engine's own headset and display trackers, the shared external one, and any added here).
+//
+// C function: sturdy_gaze_provider_count
+func GazeProviderCount(out_count *uint32) Result {
+	return Result(C.sturdy_gaze_provider_count((*C.uint32_t)(unsafe.Pointer(out_count))))
+}
+
+// One provider, by position (0 to count - 1). The name goes to `name_buffer` by the usual output-string convention (`name_capacity` bytes including the terminator, `*out_name_length` the bytes needed including it); both may be null to skip it. `out_info->struct_size` must be set.
+//
+// C function: sturdy_gaze_provider_info
+func GazeProviderInfo_(index uint32, out_info *GazeProviderInfo, name_buffer *byte, name_capacity uint64, out_name_length *uint64) Result {
+	return Result(C.sturdy_gaze_provider_info(C.uint32_t(index), (*C.SturdyGazeProviderInfo)(unsafe.Pointer(out_info)), (*C.char)(unsafe.Pointer(name_buffer)), C.uint64_t(name_capacity), (*C.uint64_t)(unsafe.Pointer(out_name_length))))
+}
+
+// Stops and forgets a provider: one made by `sturdy_gaze_provider_add`, or one the engine registered itself. An unknown id is not an error.
+//
+// C function: sturdy_gaze_provider_remove
+func GazeProviderRemove(id uint32) Result {
+	return Result(C.sturdy_gaze_provider_remove(C.uint32_t(id)))
+}
+
+// Queues a sample on a provider made by `sturdy_gaze_provider_add`; `STURDY_ERROR_INVALID_HANDLE` for any other id.
+//
+// C function: sturdy_gaze_provider_submit
+func GazeProviderSubmit(id uint32, sample *GazeSample) Result {
+	return Result(C.sturdy_gaze_provider_submit(C.uint32_t(id), (*C.SturdyGazeSample)(unsafe.Pointer(sample))))
+}
+
 // Fills `sample` with `struct_size` and neutral defaults (looking straight ahead, full confidence, nothing valid).
 //
 // C function: sturdy_gaze_sample_init
 func GazeSampleInit(sample *GazeSample) Result {
 	return Result(C.sturdy_gaze_sample_init((*C.SturdyGazeSample)(unsafe.Pointer(sample))))
+}
+
+// The configuration the service was created with. `out_config->struct_size` must be set.
+//
+// C function: sturdy_gaze_service_config
+func GazeServiceConfig_(out_config *GazeServiceConfig) Result {
+	return Result(C.sturdy_gaze_service_config((*C.SturdyGazeServiceConfig)(unsafe.Pointer(out_config))))
 }
 
 // Feeds a measurement from a tracker the host owns; every consumer of gaze (including foveation) then sees it, ranked below the engine's own headset and display trackers and above a simulation. The measurement is smoothed and classified like any other.
@@ -18546,6 +20491,13 @@ func GazeSubmit(sample *GazeSample) Result {
 // C function: sturdy_gaze_to_world
 func GazeToWorld(sample *GazeSample, space_to_world *float32, out_origin *float32, out_direction *float32, out_ok *uint8) Result {
 	return Result(C.sturdy_gaze_to_world((*C.SturdyGazeSample)(unsafe.Pointer(sample)), (*C.float)(unsafe.Pointer(space_to_world)), (*C.float)(unsafe.Pointer(out_origin)), (*C.float)(unsafe.Pointer(out_direction)), (*C.uint8_t)(unsafe.Pointer(out_ok))))
+}
+
+// A normalized screen point (0..1 over the display) as a pixel inside `window`.
+//
+// C function: sturdy_gaze_window_pixel_from_screen_point
+func GazeWindowPixelFromScreenPoint(screen_point *float32, display *GazeDisplayGeometry, window *GazeDisplayRect, out_pixel *float32) Result {
+	return Result(C.sturdy_gaze_window_pixel_from_screen_point((*C.float)(unsafe.Pointer(screen_point)), (*C.SturdyGazeDisplayGeometry)(unsafe.Pointer(display)), (*C.SturdyGazeDisplayRect)(unsafe.Pointer(window)), (*C.float)(unsafe.Pointer(out_pixel))))
 }
 
 //
@@ -19589,6 +21541,109 @@ func ModuleTakeFailure(engine Engine, buffer *byte, capacity uint64, out_length 
 // C function: sturdy_motion_blur_settings_init
 func MotionBlurSettingsInit(settings *MotionBlurSettings) Result {
 	return Result(C.sturdy_motion_blur_settings_init((*C.SturdyMotionBlurSettings)(unsafe.Pointer(settings))))
+}
+
+// The current track's position in beats, and the seconds until the grid point `quantize` names.
+//
+// C function: sturdy_music_player_beat_position
+func MusicPlayerBeatPosition(player AudioMusicPlayer, out_beat *float64) Result {
+	return Result(C.sturdy_music_player_beat_position(*(*C.SturdyAudioMusicPlayer)(unsafe.Pointer(&player)), (*C.double)(unsafe.Pointer(out_beat))))
+}
+
+// A music player on `bus` (null: the primary master), crossfading and quantising between tracks.
+//
+// C function: sturdy_music_player_create
+func MusicPlayerCreate(engine Engine, bus *AudioBus, out_player *AudioMusicPlayer) Result {
+	return Result(C.sturdy_music_player_create(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.SturdyAudioBus)(unsafe.Pointer(bus)), (*C.SturdyAudioMusicPlayer)(unsafe.Pointer(out_player))))
+}
+
+//
+// C function: sturdy_music_player_current_name
+func MusicPlayerCurrentName(player AudioMusicPlayer, buffer *byte, capacity uint64, out_length *uint64) Result {
+	return Result(C.sturdy_music_player_current_name(*(*C.SturdyAudioMusicPlayer)(unsafe.Pointer(&player)), (*C.char)(unsafe.Pointer(buffer)), C.uint64_t(capacity), (*C.uint64_t)(unsafe.Pointer(out_length))))
+}
+
+// The voice of the current track (release it when done); `STURDY_ERROR_NOT_AVAILABLE` when nothing plays.
+//
+// C function: sturdy_music_player_current_voice
+func MusicPlayerCurrentVoice(player AudioMusicPlayer, out_voice *Voice) Result {
+	return Result(C.sturdy_music_player_current_voice(*(*C.SturdyAudioMusicPlayer)(unsafe.Pointer(&player)), (*C.SturdyVoice)(unsafe.Pointer(out_voice))))
+}
+
+//
+// C function: sturdy_music_player_pause
+func MusicPlayerPause(player AudioMusicPlayer) Result {
+	return Result(C.sturdy_music_player_pause(*(*C.SturdyAudioMusicPlayer)(unsafe.Pointer(&player))))
+}
+
+// Starts `track`, crossfading from the current one over `crossfade_seconds`, at the time `quantize` says. `out_started` is false when the track could not be opened.
+//
+// C function: sturdy_music_player_play
+func MusicPlayerPlay(player AudioMusicPlayer, track *MusicTrack, crossfade_seconds float32, quantize MusicQuantize, out_started *uint8) Result {
+	return Result(C.sturdy_music_player_play(*(*C.SturdyAudioMusicPlayer)(unsafe.Pointer(&player)), (*C.SturdyMusicTrack)(unsafe.Pointer(track)), C.float(crossfade_seconds), C.SturdyMusicQuantize(quantize), (*C.uint8_t)(unsafe.Pointer(out_started))))
+}
+
+// A one-shot laid over the music on the grid. `out_voice` (may be null) receives its voice.
+//
+// C function: sturdy_music_player_play_stinger
+func MusicPlayerPlayStinger(player AudioMusicPlayer, stinger Sound, quantize MusicQuantize, volume float32, out_voice *Voice) Result {
+	return Result(C.sturdy_music_player_play_stinger(*(*C.SturdyAudioMusicPlayer)(unsafe.Pointer(&player)), *(*C.SturdySound)(unsafe.Pointer(&stinger)), C.SturdyMusicQuantize(quantize), C.float(volume), (*C.SturdyVoice)(unsafe.Pointer(out_voice))))
+}
+
+//
+// C function: sturdy_music_player_playing
+func MusicPlayerPlaying(player AudioMusicPlayer, out_playing *uint8) Result {
+	return Result(C.sturdy_music_player_playing(*(*C.SturdyAudioMusicPlayer)(unsafe.Pointer(&player)), (*C.uint8_t)(unsafe.Pointer(out_playing))))
+}
+
+// Plays `track` when the current one ends.
+//
+// C function: sturdy_music_player_queue
+func MusicPlayerQueue(player AudioMusicPlayer, track *MusicTrack, crossfade_seconds float32) Result {
+	return Result(C.sturdy_music_player_queue(*(*C.SturdyAudioMusicPlayer)(unsafe.Pointer(&player)), (*C.SturdyMusicTrack)(unsafe.Pointer(track)), C.float(crossfade_seconds)))
+}
+
+//
+// C function: sturdy_music_player_release
+func MusicPlayerRelease(player AudioMusicPlayer) Result {
+	return Result(C.sturdy_music_player_release(*(*C.SturdyAudioMusicPlayer)(unsafe.Pointer(&player))))
+}
+
+//
+// C function: sturdy_music_player_resume
+func MusicPlayerResume(player AudioMusicPlayer) Result {
+	return Result(C.sturdy_music_player_resume(*(*C.SturdyAudioMusicPlayer)(unsafe.Pointer(&player))))
+}
+
+//
+// C function: sturdy_music_player_seconds_to_next
+func MusicPlayerSecondsToNext(player AudioMusicPlayer, quantize MusicQuantize, out_seconds *float64) Result {
+	return Result(C.sturdy_music_player_seconds_to_next(*(*C.SturdyAudioMusicPlayer)(unsafe.Pointer(&player)), C.SturdyMusicQuantize(quantize), (*C.double)(unsafe.Pointer(out_seconds))))
+}
+
+//
+// C function: sturdy_music_player_set_volume
+func MusicPlayerSetVolume(player AudioMusicPlayer, volume float32, fade_seconds float32) Result {
+	return Result(C.sturdy_music_player_set_volume(*(*C.SturdyAudioMusicPlayer)(unsafe.Pointer(&player)), C.float(volume), C.float(fade_seconds)))
+}
+
+//
+// C function: sturdy_music_player_stop
+func MusicPlayerStop(player AudioMusicPlayer, fade_seconds float32) Result {
+	return Result(C.sturdy_music_player_stop(*(*C.SturdyAudioMusicPlayer)(unsafe.Pointer(&player)), C.float(fade_seconds)))
+}
+
+// Drives crossfades, queued tracks and scheduled starts; call once per frame.
+//
+// C function: sturdy_music_player_update
+func MusicPlayerUpdate(player AudioMusicPlayer) Result {
+	return Result(C.sturdy_music_player_update(*(*C.SturdyAudioMusicPlayer)(unsafe.Pointer(&player))))
+}
+
+//
+// C function: sturdy_music_track_init
+func MusicTrackInit(track *MusicTrack) Result {
+	return Result(C.sturdy_music_track_init((*C.SturdyMusicTrack)(unsafe.Pointer(track))))
 }
 
 // The default gateway's address ("" when it cannot be determined).
@@ -22108,6 +24163,13 @@ func RenderModelInfo(engine Engine, model Asset, out_primitives *uint32, out_ver
 	return Result(C.sturdy_render_model_info(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), *(*C.SturdyAsset)(unsafe.Pointer(&model)), (*C.uint32_t)(unsafe.Pointer(out_primitives)), (*C.uint32_t)(unsafe.Pointer(out_vertices)), (*C.uint32_t)(unsafe.Pointer(out_triangles))))
 }
 
+// Forgets the temporal camera history kept for `surface` (for a camera cut or teleport). Only relevant to frames prepared with engine-managed camera history.
+//
+// C function: sturdy_render_reset_camera_history
+func RenderResetCameraHistory(engine Engine, surface Surface) Result {
+	return Result(C.sturdy_render_reset_camera_history(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), *(*C.SturdySurface)(unsafe.Pointer(&surface))))
+}
+
 // Makes an entity a directional light — the sun.
 //
 // Direction comes from the entity's transform, so it needs one. Replaces any directional light the entity already has.
@@ -24593,6 +26655,119 @@ func TcpStartTlsServer(connection AsyncObject, tls *TlsServerOptions, out_op *As
 	return Result(C.sturdy_tcp_start_tls_server(*(*C.SturdyAsyncObject)(unsafe.Pointer(&connection)), (*C.SturdyTlsServerOptions)(unsafe.Pointer(tls)), (*C.SturdyAsyncOp)(unsafe.Pointer(out_op))))
 }
 
+// Adds a text. Fails with `STURDY_ERROR_INVALID_ARGUMENT` (message in the last error) when its font or layout cannot be made.
+//
+// C function: sturdy_text3d_add
+func Text3dAdd(engine Engine, desc *Text3dDesc, out_text *Text3d) Result {
+	return Result(C.sturdy_text3d_add(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.SturdyText3dDesc)(unsafe.Pointer(desc)), (*C.SturdyText3d)(unsafe.Pointer(out_text))))
+}
+
+// The size of the laid-out text block, in ems.
+//
+// C function: sturdy_text3d_block_size
+func Text3dBlockSize(engine Engine, text Text3d, out_width_em *float32, out_height_em *float32) Result {
+	return Result(C.sturdy_text3d_block_size(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), *(*C.SturdyText3d)(unsafe.Pointer(&text)), (*C.float)(unsafe.Pointer(out_width_em)), (*C.float)(unsafe.Pointer(out_height_em))))
+}
+
+//
+// C function: sturdy_text3d_clear
+func Text3dClear(engine Engine) Result {
+	return Result(C.sturdy_text3d_clear(*(*C.SturdyEngine)(unsafe.Pointer(&engine))))
+}
+
+//
+// C function: sturdy_text3d_count
+func Text3dCount(engine Engine, out_count *uint64) Result {
+	return Result(C.sturdy_text3d_count(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.uint64_t)(unsafe.Pointer(out_count))))
+}
+
+// Fills `desc` with the defaults (empty text, UI font, identity transform, size 1, white).
+//
+// C function: sturdy_text3d_desc_init
+func Text3dDescInit(desc *Text3dDesc) Result {
+	return Result(C.sturdy_text3d_desc_init((*C.SturdyText3dDesc)(unsafe.Pointer(desc))))
+}
+
+//
+// C function: sturdy_text3d_enabled
+func Text3dEnabled(engine Engine, out_enabled *uint8) Result {
+	return Result(C.sturdy_text3d_enabled(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.uint8_t)(unsafe.Pointer(out_enabled))))
+}
+
+//
+// C function: sturdy_text3d_remove
+func Text3dRemove(engine Engine, text Text3d) Result {
+	return Result(C.sturdy_text3d_remove(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), *(*C.SturdyText3d)(unsafe.Pointer(&text))))
+}
+
+//
+// C function: sturdy_text3d_set_billboard
+func Text3dSetBillboard(engine Engine, text Text3d, billboard uint8) Result {
+	return Result(C.sturdy_text3d_set_billboard(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), *(*C.SturdyText3d)(unsafe.Pointer(&text)), C.uint8_t(billboard)))
+}
+
+//
+// C function: sturdy_text3d_set_color
+func Text3dSetColor(engine Engine, text Text3d, color Vec4) Result {
+	return Result(C.sturdy_text3d_set_color(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), *(*C.SturdyText3d)(unsafe.Pointer(&text)), *(*C.SturdyVec4)(unsafe.Pointer(&color))))
+}
+
+//
+// C function: sturdy_text3d_set_enabled
+func Text3dSetEnabled(engine Engine, enabled uint8) Result {
+	return Result(C.sturdy_text3d_set_enabled(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint8_t(enabled)))
+}
+
+//
+// C function: sturdy_text3d_set_font
+func Text3dSetFont(engine Engine, text Text3d, font *FontRequest) Result {
+	return Result(C.sturdy_text3d_set_font(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), *(*C.SturdyText3d)(unsafe.Pointer(&text)), (*C.SturdyFontRequest)(unsafe.Pointer(font))))
+}
+
+//
+// C function: sturdy_text3d_set_layout
+func Text3dSetLayout(engine Engine, text Text3d, layout *Text3dLayout) Result {
+	return Result(C.sturdy_text3d_set_layout(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), *(*C.SturdyText3d)(unsafe.Pointer(&text)), (*C.SturdyText3dLayout)(unsafe.Pointer(layout))))
+}
+
+//
+// C function: sturdy_text3d_set_settings
+func Text3dSetSettings(engine Engine, settings *Text3dSettings) Result {
+	return Result(C.sturdy_text3d_set_settings(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.SturdyText3dSettings)(unsafe.Pointer(settings))))
+}
+
+//
+// C function: sturdy_text3d_set_size
+func Text3dSetSize(engine Engine, text Text3d, size float32) Result {
+	return Result(C.sturdy_text3d_set_size(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), *(*C.SturdyText3d)(unsafe.Pointer(&text)), C.float(size)))
+}
+
+// Changes that lay the text out again.
+//
+// C function: sturdy_text3d_set_text
+func Text3dSetText(engine Engine, text Text3d, utf8 *byte) Result {
+	return Result(C.sturdy_text3d_set_text(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), *(*C.SturdyText3d)(unsafe.Pointer(&text)), (*C.char)(unsafe.Pointer(utf8))))
+}
+
+// Cheap changes (no re-layout). Each fails with `STURDY_ERROR_INVALID_ARGUMENT` for a handle that does not exist or a non-finite value.
+//
+// C function: sturdy_text3d_set_transform
+func Text3dSetTransform(engine Engine, text Text3d, transform Mat4) Result {
+	return Result(C.sturdy_text3d_set_transform(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), *(*C.SturdyText3d)(unsafe.Pointer(&text)), *(*C.SturdyMat4)(unsafe.Pointer(&transform))))
+}
+
+//
+// C function: sturdy_text3d_settings
+func Text3dSettings_(engine Engine, out_settings *Text3dSettings) Result {
+	return Result(C.sturdy_text3d_settings(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.SturdyText3dSettings)(unsafe.Pointer(out_settings))))
+}
+
+//
+// C function: sturdy_text3d_settings_init
+func Text3dSettingsInit(settings *Text3dSettings) Result {
+	return Result(C.sturdy_text3d_settings_init((*C.SturdyText3dSettings)(unsafe.Pointer(settings))))
+}
+
 //
 // C function: sturdy_text_input_options_init
 func TextInputOptionsInit(options *TextInputOptions) Result {
@@ -25358,11 +27533,31 @@ func ViewOpticsFromFov(angle_left float32, angle_right float32, angle_up float32
 	return Result(C.sturdy_view_optics_from_fov(C.float(angle_left), C.float(angle_right), C.float(angle_up), C.float(angle_down), C.uint32_t(width_px), C.uint32_t(height_px), (*C.SturdyViewOptics)(unsafe.Pointer(out_optics))))
 }
 
+// Puts a marker on `voice` at every `every_n`-th beat from `first_beat` to `last_beat`, named `prefix` followed by the beat number.
+//
+// C function: sturdy_voice_add_beat_markers
+func VoiceAddBeatMarkers(voice Voice, map_ AudioTempoMap, first_beat float64, last_beat float64, every_n uint32, prefix *byte) Result {
+	return Result(C.sturdy_voice_add_beat_markers(*(*C.SturdyVoice)(unsafe.Pointer(&voice)), *(*C.SturdyAudioTempoMap)(unsafe.Pointer(&map_)), C.double(first_beat), C.double(last_beat), C.uint32_t(every_n), (*C.char)(unsafe.Pointer(prefix))))
+}
+
 // Puts the effect on one voice (the handle is consumed): it processes that voice alone, before it is placed in the mix, on the voice's own channels. It starts with the next block. Use `sturdy_audio_effect_create` / `_create_custom` / `sturdy_audio_graph_as_effect` to make one.
 //
 // C function: sturdy_voice_add_effect
 func VoiceAddEffect(engine Engine, voice Voice, effect AudioEffect) Result {
 	return Result(C.sturdy_voice_add_effect(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), *(*C.SturdyVoice)(unsafe.Pointer(&voice)), *(*C.SturdyAudioEffect)(unsafe.Pointer(&effect))))
+}
+
+// Adds a marker. `jump_seconds` matters for `STURDY_MARKER_ACTION_JUMP`; `seamless` makes the jump sample-accurate; `max_triggers` is how often it may fire (negative for always). `out_id` (may be null) receives its id.
+//
+// C function: sturdy_voice_add_marker
+func VoiceAddMarker(voice Voice, name *byte, seconds float64, action MarkerAction, jump_seconds float64, seamless uint8, max_triggers int32, out_id *uint32) Result {
+	return Result(C.sturdy_voice_add_marker(*(*C.SturdyVoice)(unsafe.Pointer(&voice)), (*C.char)(unsafe.Pointer(name)), C.double(seconds), C.SturdyMarkerAction(action), C.double(jump_seconds), C.uint8_t(seamless), C.int32_t(max_triggers), (*C.uint32_t)(unsafe.Pointer(out_id))))
+}
+
+//
+// C function: sturdy_voice_clear_loop
+func VoiceClearLoop(voice Voice) Result {
+	return Result(C.sturdy_voice_clear_loop(*(*C.SturdyVoice)(unsafe.Pointer(&voice))))
 }
 
 // A voice by its handle (what `sturdy_sound_play` and friends returned).
@@ -25372,10 +27567,50 @@ func VoiceDescribeJson(engine Engine, voice Voice, buffer *byte, capacity uint64
 	return Result(C.sturdy_voice_describe_json(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), *(*C.SturdyVoice)(unsafe.Pointer(&voice)), (*C.char)(unsafe.Pointer(buffer)), C.size_t(capacity), (*C.size_t)(unsafe.Pointer(out_length))))
 }
 
+// The engine's id for a voice (what `SturdyVoiceEvent::voice_id` carries).
+//
+// C function: sturdy_voice_engine_id
+func VoiceEngineId(voice Voice, out_id *uint32) Result {
+	return Result(C.sturdy_voice_engine_id(*(*C.SturdyVoice)(unsafe.Pointer(&voice)), (*C.uint32_t)(unsafe.Pointer(out_id))))
+}
+
+//
+// C function: sturdy_voice_fade_pitch
+func VoiceFadePitch(voice Voice, target float32, seconds float32) Result {
+	return Result(C.sturdy_voice_fade_pitch(*(*C.SturdyVoice)(unsafe.Pointer(&voice)), C.float(target), C.float(seconds)))
+}
+
 //
 // C function: sturdy_voice_fade_volume
 func VoiceFadeVolume(voice Voice, target float32, seconds float32) Result {
 	return Result(C.sturdy_voice_fade_volume(*(*C.SturdyVoice)(unsafe.Pointer(&voice)), C.float(target), C.float(seconds)))
+}
+
+//
+// C function: sturdy_voice_get_info
+func VoiceGetInfo(voice Voice, out_info *VoiceInfo) Result {
+	return Result(C.sturdy_voice_get_info(*(*C.SturdyVoice)(unsafe.Pointer(&voice)), (*C.SturdyVoiceInfo)(unsafe.Pointer(out_info))))
+}
+
+// Makes reaching `marker` jump to `target_seconds` (`max_triggers` times; negative for always); `out_found` is false when there is no such marker.
+//
+// C function: sturdy_voice_jump_at_marker
+func VoiceJumpAtMarker(voice Voice, marker *byte, target_seconds float64, max_triggers int32, out_found *uint8) Result {
+	return Result(C.sturdy_voice_jump_at_marker(*(*C.SturdyVoice)(unsafe.Pointer(&voice)), (*C.char)(unsafe.Pointer(marker)), C.double(target_seconds), C.int32_t(max_triggers), (*C.uint8_t)(unsafe.Pointer(out_found))))
+}
+
+// Whether the marker exists and where it is.
+//
+// C function: sturdy_voice_marker_info
+func VoiceMarkerInfo(voice Voice, name *byte, out_found *uint8, out_seconds *float64) Result {
+	return Result(C.sturdy_voice_marker_info(*(*C.SturdyVoice)(unsafe.Pointer(&voice)), (*C.char)(unsafe.Pointer(name)), (*C.uint8_t)(unsafe.Pointer(out_found)), (*C.double)(unsafe.Pointer(out_seconds))))
+}
+
+// Calls `callback` every time playback crosses the marker `name`. `user_data` must stay valid until the voice is released or finished.
+//
+// C function: sturdy_voice_on_marker
+func VoiceOnMarker(voice Voice, name *byte, callback unsafe.Pointer, user_data unsafe.Pointer) Result {
+	return Result(C.sturdy_voice_on_marker(*(*C.SturdyVoice)(unsafe.Pointer(&voice)), (*C.char)(unsafe.Pointer(name)), (C.SturdyVoiceMarkerCallback)(callback), user_data))
 }
 
 //
@@ -25391,6 +27626,12 @@ func VoiceRelease(voice Voice) Result {
 }
 
 //
+// C function: sturdy_voice_remove_marker
+func VoiceRemoveMarker(voice Voice, name *byte) Result {
+	return Result(C.sturdy_voice_remove_marker(*(*C.SturdyVoice)(unsafe.Pointer(&voice)), (*C.char)(unsafe.Pointer(name))))
+}
+
+//
 // C function: sturdy_voice_resume
 func VoiceResume(voice Voice) Result {
 	return Result(C.sturdy_voice_resume(*(*C.SturdyVoice)(unsafe.Pointer(&voice))))
@@ -25402,10 +27643,38 @@ func VoiceSeek(voice Voice, seconds float64) Result {
 	return Result(C.sturdy_voice_seek(*(*C.SturdyVoice)(unsafe.Pointer(&voice)), C.double(seconds)))
 }
 
+// Moves playback to a marker; `out_found` is false when there is no such marker.
+//
+// C function: sturdy_voice_seek_to_marker
+func VoiceSeekToMarker(voice Voice, name *byte, out_found *uint8) Result {
+	return Result(C.sturdy_voice_seek_to_marker(*(*C.SturdyVoice)(unsafe.Pointer(&voice)), (*C.char)(unsafe.Pointer(name)), (*C.uint8_t)(unsafe.Pointer(out_found))))
+}
+
+// Sets one parameter of the `effect_index`-th effect put on this voice (`sturdy_voice_add_effect`), by the effect's parameter position.
+//
+// C function: sturdy_voice_set_effect_parameter
+func VoiceSetEffectParameter(engine Engine, voice Voice, effect_index uint32, parameter uint32, value float32) Result {
+	return Result(C.sturdy_voice_set_effect_parameter(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), *(*C.SturdyVoice)(unsafe.Pointer(&voice)), C.uint32_t(effect_index), C.uint32_t(parameter), C.float(value)))
+}
+
+// Loops the region [`start_seconds`, `end_seconds`) `count` times (negative for forever).
+//
+// C function: sturdy_voice_set_loop
+func VoiceSetLoop(voice Voice, start_seconds float64, end_seconds float64, count int32) Result {
+	return Result(C.sturdy_voice_set_loop(*(*C.SturdyVoice)(unsafe.Pointer(&voice)), C.double(start_seconds), C.double(end_seconds), C.int32_t(count)))
+}
+
 //
 // C function: sturdy_voice_set_pitch
 func VoiceSetPitch(voice Voice, pitch float32) Result {
 	return Result(C.sturdy_voice_set_pitch(*(*C.SturdyVoice)(unsafe.Pointer(&voice)), C.float(pitch)))
+}
+
+// Pitch as semitones from the source's own (12 is an octave up).
+//
+// C function: sturdy_voice_set_pitch_semitones
+func VoiceSetPitchSemitones(voice Voice, semitones float32) Result {
+	return Result(C.sturdy_voice_set_pitch_semitones(*(*C.SturdyVoice)(unsafe.Pointer(&voice)), C.float(semitones)))
 }
 
 // Moves a spatial voice; `velocity` (may be null) feeds Doppler shift.
@@ -25433,11 +27702,79 @@ func VoiceStop(voice Voice, fade_seconds float32) Result {
 	return Result(C.sturdy_voice_stop(*(*C.SturdyVoice)(unsafe.Pointer(&voice)), C.float(fade_seconds)))
 }
 
+//
+// C function: sturdy_voice_stop_at_marker
+func VoiceStopAtMarker(voice Voice, marker *byte) Result {
+	return Result(C.sturdy_voice_stop_at_marker(*(*C.SturdyVoice)(unsafe.Pointer(&voice)), (*C.char)(unsafe.Pointer(marker))))
+}
+
 // Fills `settings` with `struct_size` and engine defaults (disabled — fog is opt-in).
 //
 // C function: sturdy_volumetric_fog_settings_init
 func VolumetricFogSettingsInit(settings *VolumetricFogSettings) Result {
 	return Result(C.sturdy_volumetric_fog_settings_init((*C.SturdyVolumetricFogSettings)(unsafe.Pointer(settings))))
+}
+
+// Starts a VR frame. `out_began` is false, with `STURDY_OK`, when VR is not running right now (off, waiting for a headset, rebuilding): there is nothing to end, so the loop just skips. `STURDY_ERROR_INVALID_ARGUMENT` for a frame already begun and not ended.
+//
+// C function: sturdy_vr_begin_frame
+func VrBeginFrame(engine Engine, out_frame *VrFrame, out_began *uint8) Result {
+	return Result(C.sturdy_vr_begin_frame(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.SturdyVrFrame)(unsafe.Pointer(out_frame)), (*C.uint8_t)(unsafe.Pointer(out_began))))
+}
+
+// How many OpenXR sessions and instances were created so far (both count rebuilds).
+//
+// C function: sturdy_vr_counts
+func VrCounts(engine Engine, out_sessions *uint32, out_instances *uint32) Result {
+	return Result(C.sturdy_vr_counts(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.uint32_t)(unsafe.Pointer(out_sessions)), (*C.uint32_t)(unsafe.Pointer(out_instances))))
+}
+
+// The foveation in effect now (a `SturdyVrFoveationMode`), which may differ from the setting when the runtime lacks it.
+//
+// C function: sturdy_vr_effective_foveation
+func VrEffectiveFoveation(engine Engine, out_mode *uint32) Result {
+	return Result(C.sturdy_vr_effective_foveation(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.uint32_t)(unsafe.Pointer(out_mode))))
+}
+
+// Ends the frame begun by `sturdy_vr_begin_frame`, submitting the projection layer. `near_z` and `far_z` are the depth planes the frame was drawn with; `reverse_z` says depth was drawn reverse-Z.
+//
+// C function: sturdy_vr_end_frame
+func VrEndFrame(engine Engine, near_z float32, far_z float32, reverse_z uint8) Result {
+	return Result(C.sturdy_vr_end_frame(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.float(near_z), C.float(far_z), C.uint8_t(reverse_z)))
+}
+
+// The current settings (the name and extension lists are not returned: those fields are NULL / 0).
+//
+// C function: sturdy_vr_get_settings
+func VrGetSettings(engine Engine, out_settings *VrSettings) Result {
+	return Result(C.sturdy_vr_get_settings(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.SturdyVrSettings)(unsafe.Pointer(out_settings))))
+}
+
+// Applies `settings` to the running engine, creating the VR runtime on first use. `out_mode` (may be NULL) says how it applied; `changes` receives the changed setting names, one per line (string-output convention, may be NULL).
+//
+// C function: sturdy_vr_set_settings
+func VrSetSettings(engine Engine, settings *VrSettings, out_mode *VrApplyMode, changes *byte, changes_capacity uint64, out_changes_length *uint64) Result {
+	return Result(C.sturdy_vr_set_settings(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.SturdyVrSettings)(unsafe.Pointer(settings)), (*C.SturdyVrApplyMode)(unsafe.Pointer(out_mode)), (*C.char)(unsafe.Pointer(changes)), C.uint64_t(changes_capacity), (*C.uint64_t)(unsafe.Pointer(out_changes_length))))
+}
+
+// Fills `settings` with the defaults (VR off).
+//
+// C function: sturdy_vr_settings_init
+func VrSettingsInit(settings *VrSettings) Result {
+	return Result(C.sturdy_vr_settings_init((*C.SturdyVrSettings)(unsafe.Pointer(settings))))
+}
+
+//
+// C function: sturdy_vr_state
+func VrState_(engine Engine, out_state *VrState) Result {
+	return Result(C.sturdy_vr_state(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.SturdyVrState)(unsafe.Pointer(out_state))))
+}
+
+// A human-readable line about what VR is doing ("waiting for an OpenXR runtime", ...), string-output convention.
+//
+// C function: sturdy_vr_status
+func VrStatus(engine Engine, buffer *byte, capacity uint64, out_length *uint64) Result {
+	return Result(C.sturdy_vr_status(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.char)(unsafe.Pointer(buffer)), C.uint64_t(capacity), (*C.uint64_t)(unsafe.Pointer(out_length))))
 }
 
 //

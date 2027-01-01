@@ -6,6 +6,7 @@
 #include <FFI/AbiSupport.hpp>
 
 #include <Audio/DeviceSink.hpp>
+#include <Audio/Sound.hpp>
 #include <Audio/Source.hpp>
 #include <Engine/EcsAudio.hpp>
 
@@ -22,6 +23,8 @@ namespace SFT::Ffi::audio_internal {
     [[nodiscard]] SturdyResult stream(SturdyAudioStream handle, std::shared_ptr<SFT::Audio::LiveSource> *out) noexcept;
     [[nodiscard]] SturdyAudioStream new_stream(std::shared_ptr<SFT::Audio::LiveSource> source);
 
+    [[nodiscard]] SturdyVoice new_voice(SFT::Audio::SoundHandle handle);
+    [[nodiscard]] SturdyResult voice(SturdyVoice handle, SFT::Audio::SoundHandle *out) noexcept;
     [[nodiscard]] SturdyResult capture(SturdyAudioCapture handle, SFT::Audio::CaptureDevice **out) noexcept;
 
 } // namespace SFT::Ffi::audio_internal

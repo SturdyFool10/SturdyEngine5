@@ -6,6 +6,7 @@
 
 #include <Foundation/Foundation.hpp>
 
+#include <deque>
 #include <expected>
 #include <filesystem>
 #include <functional>
@@ -136,6 +137,21 @@ namespace SFT::Audio {
 
         [[nodiscard]] usize active_sounds() const noexcept { return entries_.size(); }
 
+        /// Starts or stops keeping every voice event `update` sees, for `take_events`: a host that polls (a foreign-language loop without callbacks) reads them
+        /// there. Off by default. Bounded: past 4096 waiting events the oldest are dropped. Call from the thread that calls `update`.
+        ///
+        /// @param enabled Whether to record; turning it off discards what was waiting.
+        void record_events(bool enabled);
+
+        /// Moves the recorded events, oldest first, onto the end of `out`. Call from the thread that calls `update`.
+        ///
+        /// @param out Receives the events.
+        /// @param max_count At most this many are moved; the rest stay for the next call.
+        void take_events(std::vector<VoiceEvent> &out, usize max_count = static_cast<usize>(-1));
+
+        /// How many recorded events are waiting for `take_events`.
+        [[nodiscard]] usize recorded_event_count() const noexcept { return recorded_events_.size(); }
+
       private:
         friend class SoundHandle;
         struct Entry {
@@ -156,6 +172,8 @@ namespace SFT::Audio {
         std::unordered_map<VoiceId, Entry> entries_;
         std::unordered_map<UString, std::shared_ptr<const SampleBuffer>> cache_;
         std::vector<VoiceEvent> event_scratch_;
+        bool recording_events_ = false;
+        std::deque<VoiceEvent> recorded_events_;
     };
 
 } // namespace SFT::Audio

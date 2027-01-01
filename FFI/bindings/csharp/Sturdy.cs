@@ -9,7 +9,7 @@ using System.Runtime.InteropServices;
 
 namespace Sturdy
 {
-    public static class AbiVersion { public const uint Major = 0; public const uint Minor = 62; }
+    public static class AbiVersion { public const uint Major = 0; public const uint Minor = 66; }
 
     /// Matches `RHI::AccelerationStructureCopyMode`.
     public enum SturdyAccelerationStructureCopyMode : int
@@ -81,6 +81,21 @@ namespace Sturdy
         STURDY_AMBIENT_OCCLUSION_QUALITY_MEDIUM = 1,
         STURDY_AMBIENT_OCCLUSION_QUALITY_HIGH = 2,
         STURDY_AMBIENT_OCCLUSION_QUALITY_ULTRA = 3,
+    }
+
+    public enum SturdyAnimInterpolation : int
+    {
+        STURDY_ANIM_INTERPOLATION_STEP = 0,
+        STURDY_ANIM_INTERPOLATION_LINEAR = 1,
+        STURDY_ANIM_INTERPOLATION_CUBIC_SPLINE = 2,
+    }
+
+    /// Which property of a joint a track animates.
+    public enum SturdyAnimProperty : int
+    {
+        STURDY_ANIM_PROPERTY_TRANSLATION = 0,
+        STURDY_ANIM_PROPERTY_ROTATION = 1,
+        STURDY_ANIM_PROPERTY_SCALE = 2,
     }
 
     /// Optional parts of the build / machine, as a bit set from `sturdy_async_features`.
@@ -307,6 +322,13 @@ namespace Sturdy
         STURDY_CHAR_CLASS_PUNCTUATION = 2,
     }
 
+    public enum SturdyCjkPolicy : int
+    {
+        STURDY_CJK_POLICY_AUTO = 0,
+        STURDY_CJK_POLICY_PREFER_EMBEDDED = 1,
+        STURDY_CJK_POLICY_PREFER_SYSTEM = 2,
+    }
+
     /// Swapchain color space, including real display HDR transfer functions. Matches `RHI::ColorSpace`. `STURDY_COLOR_SPACE_DOLBY_VISION` is declared for completeness but not implemented by either backend yet; requesting it will not succeed.
     public enum SturdyColorSpace : int
     {
@@ -372,6 +394,22 @@ namespace Sturdy
         STURDY_CPU_CORE_UNKNOWN = 0,
         STURDY_CPU_CORE_EFFICIENCY = 1,
         STURDY_CPU_CORE_PERFORMANCE = 2,
+    }
+
+    /// What happens to a request beyond `max_instances`.
+    public enum SturdyCueLimit : int
+    {
+        STURDY_CUE_LIMIT_REJECT_NEW = 0,
+        STURDY_CUE_LIMIT_STOP_OLDEST = 1,
+    }
+
+    /// How a cue picks which of its variations to play.
+    public enum SturdyCueSelection : int
+    {
+        STURDY_CUE_RANDOM = 0,
+        STURDY_CUE_RANDOM_NO_REPEAT = 1,
+        STURDY_CUE_ROUND_ROBIN = 2,
+        STURDY_CUE_LAYERED = 3,
     }
 
     public enum SturdyCullMode : int
@@ -476,6 +514,12 @@ namespace Sturdy
         STURDY_EDIT_STANDALONE = 0,
         STURDY_EDIT_TYPING = 1,
         STURDY_EDIT_DELETION = 2,
+    }
+
+    public enum SturdyEmojiPolicy : int
+    {
+        STURDY_EMOJI_POLICY_PREFER_EMBEDDED = 0,
+        STURDY_EMOJI_POLICY_PREFER_SYSTEM = 1,
     }
 
     /// What the eyes are doing.
@@ -790,6 +834,16 @@ namespace Sturdy
     {
         STURDY_GAMEPAD_TRIGGER_LEFT = 0,
         STURDY_GAMEPAD_TRIGGER_RIGHT = 1,
+    }
+
+    /// Where a gaze provider stands.
+    public enum SturdyGazeProviderStatus : int
+    {
+        STURDY_GAZE_PROVIDER_STOPPED = 0,
+        STURDY_GAZE_PROVIDER_STARTING = 1,
+        STURDY_GAZE_PROVIDER_RUNNING = 2,
+        STURDY_GAZE_PROVIDER_UNAVAILABLE = 3,
+        STURDY_GAZE_PROVIDER_FAILED = 4,
     }
 
     /// What produced a gaze sample.
@@ -1232,6 +1286,16 @@ namespace Sturdy
         STURDY_MAC_MATERIAL_UNDER_PAGE_BACKGROUND = 13,
     }
 
+    /// What playback does on reaching a marker.
+    public enum SturdyMarkerAction : int
+    {
+        STURDY_MARKER_ACTION_NONE = 0,
+        STURDY_MARKER_ACTION_JUMP = 1,
+        STURDY_MARKER_ACTION_STOP = 2,
+        STURDY_MARKER_ACTION_PAUSE = 3,
+        STURDY_MARKER_ACTION_FADE_STOP = 4,
+    }
+
     /// Where a buffer's backing memory lives.
     public enum SturdyMemoryLocation : int
     {
@@ -1270,6 +1334,14 @@ namespace Sturdy
         STURDY_MOUSE_ORIGIN_HARDWARE = 0,
         STURDY_MOUSE_ORIGIN_TOUCH = 1,
         STURDY_MOUSE_ORIGIN_PEN = 2,
+    }
+
+    /// When a transition or a stinger waits for the music's grid.
+    public enum SturdyMusicQuantize : int
+    {
+        STURDY_MUSIC_QUANTIZE_IMMEDIATE = 0,
+        STURDY_MUSIC_QUANTIZE_NEXT_BEAT = 1,
+        STURDY_MUSIC_QUANTIZE_NEXT_BAR = 2,
     }
 
     public enum SturdyNavDirection : int
@@ -1813,6 +1885,28 @@ namespace Sturdy
         STURDY_TASKBAR_PROGRESS_ERROR = 4,
     }
 
+    public enum SturdyText3dAlignment : int
+    {
+        STURDY_TEXT3D_ALIGN_START = 0,
+        STURDY_TEXT3D_ALIGN_CENTER = 1,
+        STURDY_TEXT3D_ALIGN_END = 2,
+    }
+
+    public enum SturdyText3dAnchor : int
+    {
+        STURDY_TEXT3D_ANCHOR_BASELINE = 0,
+        STURDY_TEXT3D_ANCHOR_TOP = 1,
+        STURDY_TEXT3D_ANCHOR_MIDDLE = 2,
+        STURDY_TEXT3D_ANCHOR_BOTTOM = 3,
+    }
+
+    public enum SturdyText3dRaster : int
+    {
+        STURDY_TEXT3D_RASTER_AUTO = 0,
+        STURDY_TEXT3D_RASTER_SDF = 1,
+        STURDY_TEXT3D_RASTER_MSDF = 2,
+    }
+
     public enum SturdyTextCapitalization : int
     {
         STURDY_TEXT_CAPITALIZATION_NONE = 0,
@@ -2148,6 +2242,48 @@ namespace Sturdy
     {
         STURDY_VERTEX_STEP_MODE_VERTEX = 0,
         STURDY_VERTEX_STEP_MODE_INSTANCE = 1,
+    }
+
+    /// What happened to a voice.
+    public enum SturdyVoiceEventKind : int
+    {
+        STURDY_VOICE_EVENT_STARTED = 0,
+        STURDY_VOICE_EVENT_MARKER_HIT = 1,
+        STURDY_VOICE_EVENT_JUMPED = 2,
+        STURDY_VOICE_EVENT_LOOPED = 3,
+        STURDY_VOICE_EVENT_PAUSED = 4,
+        STURDY_VOICE_EVENT_FINISHED = 5,
+    }
+
+    public enum SturdyVrApplyMode : int
+    {
+        STURDY_VR_APPLY_NO_CHANGE = 0,
+        STURDY_VR_APPLY_IN_PLACE = 1,
+        STURDY_VR_APPLY_REBUILT = 2,
+    }
+
+    public enum SturdyVrFoveationMode : int
+    {
+        STURDY_VR_FOVEATION_OFF = 0,
+        STURDY_VR_FOVEATION_ENGINE = 1,
+        STURDY_VR_FOVEATION_RUNTIME = 2,
+    }
+
+    /// What provides a hand's joints.
+    public enum SturdyVrHandSource : int
+    {
+        STURDY_VR_HAND_SOURCE_UNKNOWN = 0,
+        STURDY_VR_HAND_SOURCE_UNOBSTRUCTED = 1,
+        STURDY_VR_HAND_SOURCE_CONTROLLER = 2,
+    }
+
+    public enum SturdyVrState : int
+    {
+        STURDY_VR_STATE_OFF = 0,
+        STURDY_VR_STATE_WAITING_FOR_RUNTIME = 1,
+        STURDY_VR_STATE_STARTING = 2,
+        STURDY_VR_STATE_RUNNING = 3,
+        STURDY_VR_STATE_REBUILDING = 4,
     }
 
     /// Windows 11 `DWM_WINDOW_CORNER_PREFERENCE`.
@@ -2502,6 +2638,36 @@ namespace Sturdy
         public fixed byte reserved2[3];
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAnimClip
+    {
+        public ulong token;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAnimGraph
+    {
+        public ulong token;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAnimGraphInstance
+    {
+        public ulong token;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAnimMorphSet
+    {
+        public ulong token;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAnimSkeleton
+    {
+        public ulong token;
+    }
+
     /// Animation loaded from a file on its own (BVH mocap, or glTF/FBX with no mesh such as Mixamo downloads). Owned: valid until `sturdy_animation_set_release`.
     [StructLayout(LayoutKind.Sequential)]
     public unsafe struct SturdyAnimationSet
@@ -2582,6 +2748,16 @@ namespace Sturdy
         public float doppler_factor;
     }
 
+    /// One band of an octave-band analysis.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAudioBandLevel
+    {
+        public float center_hz;
+        public float low_hz;
+        public float high_hz;
+        public float level_db;
+    }
+
     /// A mix bus: voices sent to it share its volume, mute, effects and meter, and it feeds its parent (ultimately its output's master). Typical use: one bus per call participant, one for music, one for effects. Buses live as long as the engine.
     [StructLayout(LayoutKind.Sequential)]
     public unsafe struct SturdyAudioBus
@@ -2606,6 +2782,34 @@ namespace Sturdy
         public uint max_physical_voices;
         public uint mix_threads;
         public byte open_device;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAudioCue
+    {
+        public ulong token;
+    }
+
+    /// A sound effect with variations: which sounds, how they are chosen and varied, and how many may play at once. Initialise with `sturdy_audio_cue_options_init`.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAudioCueOptions
+    {
+        public uint struct_size;
+        public SturdyCueSelection selection;
+        public float volume;
+        public float volume_variation;
+        public float pitch;
+        public float pitch_variation_semitones;
+        public uint max_instances;
+        public SturdyCueLimit limit;
+        public float cooldown_seconds;
+        public byte spatial;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAudioCuePlayer
+    {
+        public ulong token;
     }
 
     /// How a game value becomes an audio value: piecewise through `points` (pairs of `x, y`, sorted by x), clamped at both ends.
@@ -2699,6 +2903,12 @@ namespace Sturdy
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAudioMusicPlayer
+    {
+        public ulong token;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     public unsafe struct SturdyAudioNetworkSink
     {
         public ulong token;
@@ -2734,6 +2944,15 @@ namespace Sturdy
     public unsafe struct SturdyAudioPhysicalReverb
     {
         public ulong token;
+    }
+
+    /// One frame of a pitch track.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAudioPitchFrame
+    {
+        public double seconds;
+        public float frequency_hz;
+        public float confidence;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -2896,6 +3115,14 @@ namespace Sturdy
         public float energy;
     }
 
+    /// A peak of a magnitude spectrum, its frequency interpolated between bins.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAudioSpectralPeak
+    {
+        public float frequency_hz;
+        public float magnitude;
+    }
+
     /// A live visualizer: push audio as it arrives, read smoothed log-spaced bars with peak hold.
     [StructLayout(LayoutKind.Sequential)]
     public unsafe struct SturdyAudioSpectrum
@@ -2967,6 +3194,23 @@ namespace Sturdy
         public uint* output_channel_counts;
         public byte** device_names;
         public byte* hrtf_path;
+    }
+
+    /// A tempo (and time signature) from `beat` on.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAudioTempoChange
+    {
+        public double beat;
+        public double bpm;
+        public uint beats_per_bar;
+        public uint reserved;
+    }
+
+    /// Beats and bars over time, with tempo and time-signature changes.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyAudioTempoMap
+    {
+        public ulong token;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -3875,6 +4119,41 @@ namespace Sturdy
         public byte* pattern;
     }
 
+    /// A font the font manager should assemble: a role, preferred families, weight, slant, OpenType features and language.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyFontRequest
+    {
+        public uint struct_size;
+        public byte* role;
+        public byte** families;
+        public uint family_count;
+        public ushort weight;
+        public byte italic;
+        public byte* features;
+        public byte* language;
+        public byte no_emoji;
+        public byte no_fallbacks;
+        public byte** emoji_families;
+        public uint emoji_family_count;
+        public byte** fallback_families;
+        public uint fallback_family_count;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyFontSettings
+    {
+        public uint struct_size;
+        public byte* default_ui_font_family;
+        public byte* default_world_font_family;
+        public byte* emoji_font_family;
+        public byte** extra_search_directories;
+        public uint extra_search_directory_count;
+        public byte use_system_fonts;
+        public uint cjk_policy;
+        public uint emoji_policy;
+        public int cjk_variant;
+    }
+
     /// What a device can do with a texture format.
     [StructLayout(LayoutKind.Sequential)]
     public unsafe struct SturdyFormatCapabilities
@@ -4172,6 +4451,43 @@ namespace Sturdy
         public byte past_break;
     }
 
+    /// What a gaze source can report. Initialise with `struct_size` (or `sturdy_gaze_capabilities_init`).
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyGazeCapabilities
+    {
+        public uint struct_size;
+        public float nominal_rate_hz;
+        public byte per_eye;
+        public byte eye_openness;
+        public byte pupil_diameter;
+        public byte origin_3d;
+        public byte screen_point;
+        public byte convergence_distance;
+        public byte user_presence;
+        public byte reserved;
+    }
+
+    /// A flat display the user looks at, for converting gaze to pixels.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyGazeDisplayGeometry
+    {
+        public float width_mm;
+        public float height_mm;
+        public float viewing_distance_mm;
+        public uint width_px;
+        public uint height_px;
+    }
+
+    /// A window's rectangle on the display, in pixels.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyGazeDisplayRect
+    {
+        public float x;
+        public float y;
+        public float width;
+        public float height;
+    }
+
     /// One eye's ray, or the combined (cyclopean) gaze.
     [StructLayout(LayoutKind.Sequential)]
     public unsafe struct SturdyGazeEye
@@ -4181,6 +4497,21 @@ namespace Sturdy
         public float openness;
         public float pupil_diameter_mm;
         public byte valid;
+        public fixed byte reserved[3];
+    }
+
+    /// One registered provider and where it stands.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyGazeProviderInfo
+    {
+        public uint struct_size;
+        public uint id;
+        public SturdyGazeSource kind;
+        public SturdyGazeProviderStatus status;
+        public int priority;
+        public long age_ns;
+        public SturdyGazeCapabilities capabilities;
+        public byte active;
         public fixed byte reserved[3];
     }
 
@@ -4205,6 +4536,23 @@ namespace Sturdy
         public byte reserved;
     }
 
+    /// The tuning of the process-wide gaze service.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyGazeServiceConfig
+    {
+        public uint struct_size;
+        public long stale_after_ns;
+        public float min_cutoff_hz;
+        public float beta;
+        public float derivative_cutoff_hz;
+        public float saccade_enter_dps;
+        public float saccade_exit_dps;
+        public float fixation_enter_dps;
+        public float fixation_exit_dps;
+        public byte smooth;
+        public fixed byte reserved[3];
+    }
+
     /// The gaze as the service last resolved it. Initialise with `struct_size`.
     [StructLayout(LayoutKind.Sequential)]
     public unsafe struct SturdyGazeState
@@ -4220,6 +4568,18 @@ namespace Sturdy
         public fixed float direction_rate[3];
         public byte available;
         public fixed byte reserved[3];
+    }
+
+    /// What one view sees: the tangents of its frustum edges and its size in pixels. The optics turn a pixel into a direction and back.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyGazeViewOptics
+    {
+        public float tan_left;
+        public float tan_right;
+        public float tan_up;
+        public float tan_down;
+        public uint width_px;
+        public uint height_px;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -4913,6 +5273,28 @@ namespace Sturdy
         public uint sample_mask;
         public byte alpha_to_coverage_enable;
         public fixed byte reserved[3];
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdySound
+    {
+        public ulong token;
+    }
+
+    /// A piece of music: streamed from `path`, or a loaded `sound` (when `path` is null). Initialise with `sturdy_music_track_init`.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyMusicTrack
+    {
+        public uint struct_size;
+        public byte* name;
+        public byte* path;
+        public SturdySound sound;
+        public double bpm;
+        public uint beats_per_bar;
+        public double first_beat_seconds;
+        public SturdyAudioTempoMap tempo_map;
+        public byte loop;
+        public float volume;
     }
 
     /// A running script: callbacks plus the pointer they work on. Every callback may be null (a no-op). Fill it in `SturdyScriptLanguage::load`, or pass it to `sturdy_script_module_create_native`. Callbacks must not unwind.
@@ -5620,6 +6002,16 @@ namespace Sturdy
         public uint stdin_mode;
         public uint stdout_mode;
         public uint stderr_mode;
+    }
+
+    /// Counts from one `sturdy_engine_propagate_transforms`.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyPropagationStats
+    {
+        public uint roots;
+        public uint children;
+        public uint orphans;
+        public uint cycles;
     }
 
     /// One push-constant range within a pipeline layout.
@@ -6506,12 +6898,6 @@ namespace Sturdy
         public fixed byte reserved_tail[3];
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    public unsafe struct SturdySound
-    {
-        public ulong token;
-    }
-
     /// How `sturdy_scene_spawn` places and starts a scene.
     [StructLayout(LayoutKind.Sequential)]
     public unsafe struct SturdySpawnOptions
@@ -6614,6 +7000,55 @@ namespace Sturdy
     public unsafe struct SturdyTaskOutput
     {
         public void* @internal;
+    }
+
+    /// A text in the 3D scene. 0 is invalid.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyText3d
+    {
+        public uint value;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyText3dLayout
+    {
+        public byte has_max_width;
+        public float max_width_em;
+        public uint alignment;
+        public uint anchor;
+        public float line_spacing;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyVec4
+    {
+        public float x;
+        public float y;
+        public float z;
+        public float w;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyText3dDesc
+    {
+        public uint struct_size;
+        public byte* text;
+        public SturdyFontRequest* font;
+        public SturdyText3dLayout layout;
+        public SturdyMat4 transform;
+        public float size;
+        public SturdyVec4 color;
+        public byte billboard;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyText3dSettings
+    {
+        public uint struct_size;
+        public byte depth_test;
+        public uint max_glyphs;
+        public uint raster;
+        public float min_em_px;
     }
 
     /// One edit: replace `range` with `replacement` (`replacement_size` bytes of UTF-8, no terminator needed).
@@ -7347,15 +7782,6 @@ namespace Sturdy
         public float last_height;
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    public unsafe struct SturdyVec4
-    {
-        public float x;
-        public float y;
-        public float z;
-        public float w;
-    }
-
     /// One vertex of a custom mesh. Matches the engine's own vertex layout field for field.
     [StructLayout(LayoutKind.Sequential)]
     public unsafe struct SturdyVertex
@@ -7406,6 +7832,32 @@ namespace Sturdy
         public ulong token;
     }
 
+    /// One voice event. `voice_id` is the engine's id for the voice (`sturdy_voice_engine_id`), not a handle.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyVoiceEvent
+    {
+        public uint voice_id;
+        public SturdyVoiceEventKind kind;
+        public uint marker_id;
+        public uint reserved;
+        public double position_seconds;
+    }
+
+    /// A voice's state as of the last audio block. Set `struct_size` first.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyVoiceInfo
+    {
+        public uint struct_size;
+        public float volume;
+        public float pitch;
+        public double position_seconds;
+        public double duration_seconds;
+        public byte alive;
+        public byte playing;
+        public byte paused;
+        public byte finished;
+    }
+
     /// Froxel volumetric fog (since 0.32): height fog with optional wind-driven noise, lit by the sun (cascaded shadows), the ambient term and every clustered local light (spot/point shadows), so flashlight and lamp beams show in the air.
     [StructLayout(LayoutKind.Sequential)]
     public unsafe struct SturdyVolumetricFogSettings
@@ -7432,6 +7884,118 @@ namespace Sturdy
         public float noise_strength;
         public float noise_scale;
         public fixed float wind[3];
+    }
+
+    /// One eye: its pose and its field of view (OpenXR's signed angles in radians: `angle_left` and `angle_down` negative).
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyVrEyeView
+    {
+        public fixed float position[3];
+        public fixed float orientation[4];
+        public float angle_left;
+        public float angle_right;
+        public float angle_up;
+        public float angle_down;
+    }
+
+    /// One joint of a tracked hand.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyVrHandJoint
+    {
+        public fixed float position[3];
+        public fixed float orientation[4];
+        public float radius;
+        public fixed float linear_velocity[3];
+        public fixed float angular_velocity[3];
+        public byte position_valid;
+        public byte orientation_valid;
+        public byte position_tracked;
+        public byte orientation_tracked;
+        public byte velocity_valid;
+        public fixed byte reserved[3];
+    }
+
+    /// One tracked hand.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyVrHand
+    {
+        public SturdyVrHandJoint joints_0;
+        public SturdyVrHandJoint joints_1;
+        public SturdyVrHandJoint joints_2;
+        public SturdyVrHandJoint joints_3;
+        public SturdyVrHandJoint joints_4;
+        public SturdyVrHandJoint joints_5;
+        public SturdyVrHandJoint joints_6;
+        public SturdyVrHandJoint joints_7;
+        public SturdyVrHandJoint joints_8;
+        public SturdyVrHandJoint joints_9;
+        public SturdyVrHandJoint joints_10;
+        public SturdyVrHandJoint joints_11;
+        public SturdyVrHandJoint joints_12;
+        public SturdyVrHandJoint joints_13;
+        public SturdyVrHandJoint joints_14;
+        public SturdyVrHandJoint joints_15;
+        public SturdyVrHandJoint joints_16;
+        public SturdyVrHandJoint joints_17;
+        public SturdyVrHandJoint joints_18;
+        public SturdyVrHandJoint joints_19;
+        public SturdyVrHandJoint joints_20;
+        public SturdyVrHandJoint joints_21;
+        public SturdyVrHandJoint joints_22;
+        public SturdyVrHandJoint joints_23;
+        public SturdyVrHandJoint joints_24;
+        public SturdyVrHandJoint joints_25;
+        public SturdyVrHandSource source;
+        public byte active;
+        public fixed byte reserved[3];
+    }
+
+    /// One VR frame as poses. Set `struct_size` before `sturdy_vr_begin_frame`.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyVrFrame
+    {
+        public uint struct_size;
+        public long display_time_ns;
+        public byte should_render;
+        public byte views_usable;
+        public uint view_count;
+        public uint width;
+        public uint height;
+        public uint array_layers;
+        public SturdyVrEyeView views_0;
+        public SturdyVrEyeView views_1;
+        public SturdyVrEyeView views_2;
+        public SturdyVrEyeView views_3;
+        public SturdyVrHand hands_0;
+        public SturdyVrHand hands_1;
+    }
+
+    /// VR as a live setting: none of it needs a restart. `cpu_level` / `gpu_level` are -1 for the runtime's default, else 0 power savings, 1 sustained low, 2 sustained high, 3 boost.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyVrSettings
+    {
+        public uint struct_size;
+        public byte enabled;
+        public byte* application_name;
+        public byte enable_default_extensions;
+        public byte** disabled_extensions;
+        public uint disabled_extension_count;
+        public byte** opt_in_extensions;
+        public uint opt_in_extension_count;
+        public float render_scale;
+        public byte submit_depth;
+        public uint reference_space;
+        public uint blend_mode;
+        public int cpu_level;
+        public int gpu_level;
+        public uint foveation;
+        public uint foveation_level;
+        public byte foveation_dynamic;
+        public byte foveation_eye_tracked;
+        public byte eye_gaze;
+        public byte track_left_hand;
+        public byte track_right_hand;
+        public uint hand_motion_range;
     }
 
     /// The engine's raw Vulkan objects.
@@ -7736,6 +8300,193 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_ambient_occlusion_settings_init(SturdyAmbientOcclusionSettings* settings);
 
+        /// Picks the right strategy (name remap for shared layouts, humanoid retarget for recognizable humanoids, else a best-effort remap).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_adapt_clip(SturdyAnimClip clip, SturdyAnimSkeleton source, SturdyAnimSkeleton target, float sample_rate, SturdyAnimClip* out_clip);
+
+        /// `out = base` plus the difference of `additive` from `reference`, by `weight`.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_apply_additive(uint joint_count, float* @base, float* additive, float* reference, float weight, float* @out);
+
+        /// `out = lerp(a, b, weight)` joint by joint (rotations slerp).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_blend_poses(uint joint_count, float* a, float* b, float weight, float* @out);
+
+        /// Adds a named event at `time` seconds.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_clip_add_event(SturdyAnimClip clip, float time, byte* name);
+
+        /// Adds a morph-weight track for the mesh node `target`: `weight_count` floats per key.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_clip_add_morph_track(SturdyAnimClip clip, byte* target, uint weight_count, SturdyAnimInterpolation interpolation, uint key_count, float* times, float* values, ulong value_count);
+
+        /// An empty clip for a skeleton of `joint_count` joints.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_clip_create(byte* name, uint joint_count, SturdyAnimClip* out_clip);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_clip_info(SturdyAnimClip clip, float* out_duration, uint* out_joint_count, uint* out_event_count);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_clip_name(SturdyAnimClip clip, byte* buffer, ulong capacity, ulong* out_length);
+
+        /// Sets the duration to the last key of any track.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_clip_recompute_duration(SturdyAnimClip clip);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_clip_release(SturdyAnimClip clip);
+
+        /// Samples every joint at `time` into `out_pose`; joints without tracks take the skeleton's rest value.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_clip_sample(SturdyAnimSkeleton skeleton, SturdyAnimClip clip, float time, byte loop, float* out_pose, ulong float_capacity);
+
+        /// Samples morph weights of the track for `target` (empty: the first track); `out_count` gets the number of weights, and `out_weights` may be null to only ask.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_clip_sample_morph(SturdyAnimClip clip, byte* target, float time, float* out_weights, uint capacity, uint* out_count);
+
+        /// Sets one joint's track for one property: `key_count` times (strictly increasing, seconds) and `value_count` floats (components per key, times three for cubic spline). `joint_name` (may be null) lets the clip be rebound to another skeleton by name.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_clip_set_track(SturdyAnimClip clip, uint joint_index, byte* joint_name, SturdyAnimProperty property, SturdyAnimInterpolation interpolation, uint key_count, float* times, float* values, ulong value_count);
+
+        /// Wraps (`loop`) or clamps a time into the clip.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_clip_wrap_time(SturdyAnimClip clip, float time, byte loop, float* out_time);
+
+        /// A character's running copy of a graph: its own parameters and playback state.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_graph_instance_create(SturdyAnimGraph graph, SturdyAnimSkeleton skeleton, SturdyAnimGraphInstance* out_instance);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_graph_instance_event(SturdyAnimGraphInstance instance, uint index, byte* name_buffer, ulong name_capacity, ulong* out_name_length, float* out_clip_time);
+
+        /// Events the last update fired: `out_count` of them; event `index`'s name and clip time.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_graph_instance_event_count(SturdyAnimGraphInstance instance, uint* out_count);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_graph_instance_get_param(SturdyAnimGraphInstance instance, byte* name, float* out_value);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_graph_instance_release(SturdyAnimGraphInstance instance);
+
+        /// Restarts every node at its entry state; parameters are kept.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_graph_instance_reset(SturdyAnimGraphInstance instance);
+
+        /// Root motion the last update extracted: translation (three floats) and rotation (x y z w), in the root joint's parent space.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_graph_instance_root_motion(SturdyAnimGraphInstance instance, float* out_translation, float* out_rotation);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_graph_instance_set_bool(SturdyAnimGraphInstance instance, byte* name, byte value);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_graph_instance_set_float(SturdyAnimGraphInstance instance, byte* name, float value);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_graph_instance_set_int(SturdyAnimGraphInstance instance, byte* name, int value);
+
+        /// The state the first state machine is in (or fading toward), and whether it is cross-fading.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_graph_instance_state(SturdyAnimGraphInstance instance, byte* buffer, ulong capacity, ulong* out_length, byte* out_in_transition);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_graph_instance_trigger(SturdyAnimGraphInstance instance, byte* name);
+
+        /// Advances by `delta_seconds` and writes the pose (`joint_count` of the skeleton the instance was made with).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_graph_instance_update(SturdyAnimGraphInstance instance, float delta_seconds, float* out_pose, ulong float_capacity);
+
+        /// Loads an animation graph from its JSON document (nodes, state machines, layers, masks and root motion; see `Animation/GraphJson.hpp`). `clips` are looked up by name from the graph's clip nodes; layer masks need `skeleton`. On failure the reason is the last error.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_graph_load_json(byte* json, SturdyAnimClip* clips, uint clip_count, SturdyAnimSkeleton skeleton, SturdyAnimGraph* out_graph);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_graph_release(SturdyAnimGraph graph);
+
+        /// Guesses which joint plays each humanoid slot from bone names and hierarchy (Mixamo, Unreal, Biped, VRM, Rigify and plain conventions). `out_joints` is `STURDY_ANIM_HUMANOID_BONES` indices, `0xFFFFFFFF` for a missing slot; `out_usable` says the rig has a hips, both legs and both arms.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_guess_humanoid_map(SturdyAnimSkeleton skeleton, uint* out_joints, byte* out_usable);
+
+        /// Parses a BioVision Hierarchy motion-capture file. `scale` 0 picks the unit from the skeleton's height; `z_up` converts a Z-up file. `out_frame_time` (may be null) receives the seconds per frame.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_load_bvh(byte* text, float scale, byte z_up, SturdyAnimSkeleton* out_skeleton, SturdyAnimClip* out_clip, float* out_frame_time);
+
+        /// Each joint's model-space matrix for a local pose (`joint_count` matrices).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_local_to_model(SturdyAnimSkeleton skeleton, float* pose, float* out_matrices, ulong float_capacity);
+
+        /// One vertex after applying `weights` (`target_count` of them): position and normal in, position and normal out (three floats each).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_morph_apply(SturdyAnimMorphSet set, uint vertex, float* weights, float* position, float* normal);
+
+        /// Builds sparse morph targets from dense per-target deltas: `target_count` targets, each `vertex_count` position deltas (three floats) and, if `normal_deltas` is not null, as many normal deltas. `names` are UTF-8.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_morph_create(uint vertex_count, uint target_count, byte** names, float* position_deltas, float* normal_deltas, float* default_weights, SturdyAnimMorphSet* out_set);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_morph_info(SturdyAnimMorphSet set, uint* out_vertex_count, uint* out_target_count, ulong* out_entry_count);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_morph_release(SturdyAnimMorphSet set);
+
+        /// The lower-case, prefix-stripped form of a bone name ("mixamorig:LeftArm" becomes "leftarm").
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_normalize_joint_name(byte* name, byte* buffer, ulong capacity, ulong* out_length);
+
+        /// Rebinds `clip` to `target` by joint name. The result is a new clip.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_remap_clip_by_name(SturdyAnimClip clip, SturdyAnimSkeleton target, SturdyAnimClip* out_clip);
+
+        /// Retargets `clip` (authored for `source`) onto `target` through humanoid maps (`STURDY_ANIM_HUMANOID_BONES` indices each). `sample_rate` is the baked rate (0 for 30); `hips_translation_scale` is negative to derive it from the rigs. A new clip results.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_retarget_clip(SturdyAnimClip clip, SturdyAnimSkeleton source, uint* source_map, SturdyAnimSkeleton target, uint* target_map, float sample_rate, float hips_translation_scale, byte copy_matching_bones, SturdyAnimClip* out_clip);
+
+        /// A skeleton of `joint_count` joints, parents first (`parents[i] < i`, or `0xFFFFFFFF` for a root). `names` are UTF-8. `rest_pose` is a pose; `inverse_bind` is `joint_count` matrices, or null for identity.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_skeleton_create(uint joint_count, byte** names, uint* parents, float* rest_pose, float* inverse_bind, SturdyAnimSkeleton* out_skeleton);
+
+        /// The joint called `name`; `out_index` is `0xFFFFFFFF` when there is none.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_skeleton_find_joint(SturdyAnimSkeleton skeleton, byte* name, uint* out_index);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_skeleton_joint_count(SturdyAnimSkeleton skeleton, uint* out_count);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_skeleton_joint_name(SturdyAnimSkeleton skeleton, uint index, byte* buffer, ulong capacity, ulong* out_length);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_skeleton_joint_parent(SturdyAnimSkeleton skeleton, uint index, uint* out_parent);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_skeleton_release(SturdyAnimSkeleton skeleton);
+
+        /// The rest pose, `joint_count * STURDY_ANIM_POSE_STRIDE` floats.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_skeleton_rest_pose(SturdyAnimSkeleton skeleton, float* out_pose, ulong float_capacity);
+
+        /// Each joint's skinning matrix (model matrix times inverse bind) for a local pose.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_skin_matrices(SturdyAnimSkeleton skeleton, float* pose, float* out_matrices, ulong float_capacity);
+
+        /// Linear-blend skins `count` vertices. `joints` is four joint indices per vertex, `weights` four weights; positions, normals and tangents are three floats each (normals and tangents may be null). Outputs have the same shape as the inputs they come from.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_skin_vertices(float* skin_matrices, uint matrix_count, uint count, uint* joints, float* weights, float* positions, float* normals, float* tangents, float* out_positions, float* out_normals, float* out_tangents);
+
+        /// FABRIK for a chain of `joint_count` joints, each the child of the one before; the first stays put.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_solve_chain(SturdyAnimSkeleton skeleton, float* pose, uint* joints, uint joint_count, float* target, float weight, uint iterations, float tolerance, byte* out_reached);
+
+        /// Turns a joint so its local `forward_axis` (three floats, null for +Z) faces `target`, by at most `max_angle_degrees` from the animated direction.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_solve_look_at(SturdyAnimSkeleton skeleton, float* pose, uint joint, float* forward_axis, float* target, float weight, float max_angle_degrees);
+
+        /// Bends a two-joint limb (leg, arm) so its tip reaches `target` (model space). `pole` (three floats, may be null) is the direction the middle joint bends toward. Edits `pose` in place; `out_reached` (may be null) tells whether the target was within reach.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_anim_solve_two_bone(SturdyAnimSkeleton skeleton, float* pose, uint root, uint mid, uint tip, float* target, float* pole, float weight, byte* out_reached);
+
         /// Retargets every clip of the set onto the entity's skeleton (by bone name when the rigs match, through a humanoid mapping otherwise) and adds them to the entity so `sturdy_animation_play` can play them.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_animation_adopt(SturdyEngine engine, SturdyEntity entity, SturdyAnimationSet set, uint* out_added);
@@ -7917,6 +8668,18 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_acoustics_settings_init(SturdyAudioAcousticsSettings* settings);
 
+        /// Lowers `target_bus` by `reduction_db` while `trigger_bus` is louder than `threshold_db`, easing in over `attack_seconds` and out over `release_seconds`.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_add_ducking(SturdyEngine engine, SturdyAudioBus target_bus, SturdyAudioBus trigger_bus, float reduction_db, float threshold_db, float attack_seconds, float release_seconds);
+
+        /// The amplitude envelope (magnitude of the analytic signal) of mono samples: `count` floats.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_analytic_envelope(float* samples, ulong count, float* @out, ulong capacity);
+
+        /// Autocorrelation up to `max_lag` (0: all lags), optionally normalised so lag 0 is 1.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_autocorrelation(float* samples, ulong count, ulong max_lag, byte normalize, float* @out, ulong capacity, ulong* out_count);
+
         /// Appends the effect to `bus`; the engine owns it from here and the handle is consumed.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_bus_add_effect(SturdyEngine engine, SturdyAudioBus bus, SturdyAudioEffect effect);
@@ -7925,6 +8688,10 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_bus_create(SturdyEngine engine, uint output, byte* name, SturdyAudioBus* parent, float volume, SturdyAudioBus* out_bus);
 
+        /// A bus that is a reverb (`rt60` seconds to decay, `size` and `damping` 0 to 1 shaping the room); voices send to it with an aux send.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_bus_create_reverb(SturdyEngine engine, uint output, byte* name, float rt60, float size, float damping, float volume, SturdyAudioBus* out_bus);
+
         /// Peak and RMS of the last mixed block of a bus (for level meters).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_bus_levels(SturdyEngine engine, SturdyAudioBus bus, float* out_peak, float* out_rms);
@@ -7932,6 +8699,10 @@ namespace Sturdy
         /// The master bus of `output` (0 is the primary output).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_bus_master(SturdyEngine engine, uint output, SturdyAudioBus* out_bus);
+
+        /// Sets one parameter of the `effect_index`-th effect on a bus, by the parameter's name.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_bus_set_effect_parameter(SturdyEngine engine, SturdyAudioBus bus, uint effect_index, byte* parameter, float value);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_bus_set_muted(SturdyEngine engine, SturdyAudioBus bus, byte muted);
@@ -7965,6 +8736,56 @@ namespace Sturdy
         /// Closes the device. Voices playing the capture end.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_capture_stop(SturdyAudioCapture capture);
+
+        /// Energy per pitch class (C, C#, ... B) per frame, each frame scaled to a peak of 1: `frames * 12` floats. `low_hz` / `high_hz` of 0 mean 55 / 5000 Hz.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_chromagram(float* samples, ulong count, uint sample_rate, SturdyAudioStftOptions* options, float low_hz, float high_hz, float* @out, ulong capacity, uint* out_frames);
+
+        /// The audio clock: seconds of audio mixed since the engine started.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_clock_seconds(SturdyEngine engine, double* out_seconds);
+
+        /// Copies the most recent `sample_count` (at most 8192) mono-mixed samples of an output to `out_samples`, for an oscilloscope or a spectrum display.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_copy_output_tap(SturdyEngine engine, uint output, float* out_samples, uint sample_count);
+
+        /// Full cross-correlation of `a` and `b` (`a_count + b_count - 1` values).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_cross_correlation(float* a, ulong a_count, float* b, ulong b_count, float* @out, ulong capacity, ulong* out_count);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_cue_active_instances(SturdyAudioCuePlayer player, SturdyAudioCue cue, uint* out_count);
+
+        /// Adds a variation: `weight` for random choice, `volume` a gain of its own. The cue keeps the sound alive.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_cue_add_variation(SturdyAudioCue cue, SturdySound sound, float weight, float volume);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_cue_create(byte* name, SturdyAudioCueOptions* options, SturdyAudioCue* out_cue);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_cue_options_init(SturdyAudioCueOptions* options);
+
+        /// Plays the cue. `options` (may be null) gives the position, volume and pitch scaling and delay of this play, and `bus` (may be null) where it is routed. `now_seconds` is any steady clock (`sturdy_audio_clock_seconds` will do), for the cooldown. `out_voice` (may be null) receives the first voice started; `out_played` is false when the cue refused (empty, cooling down or at its limit).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_cue_play(SturdyAudioCuePlayer player, SturdyAudioCue cue, double now_seconds, SturdyPlayOptions* options, SturdyAudioBus* bus, byte* out_played, SturdyVoice* out_voice);
+
+        /// A player that plays cues on one audio world. `seed` 0 is 1.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_cue_player_create(SturdyEngine engine, ulong seed, SturdyAudioCuePlayer* out_player);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_cue_player_release(SturdyAudioCuePlayer player);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_cue_release(SturdyAudioCue cue);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_cue_stop_all(SturdyAudioCuePlayer player, SturdyAudioCue cue, float fade_seconds);
+
+        /// Orthonormal DCT-II and its inverse: `count` floats each.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_dct2(float* samples, ulong count, float* @out, ulong capacity);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_describe_json(SturdyEngine engine, SturdyAudioInfoKind kind, uint id, byte* buffer, ulong capacity, ulong* out_length);
@@ -8050,13 +8871,24 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_estimate_tempo(float* samples, ulong count, uint sample_rate, double min_bpm, double max_bpm, double* out_bpm, float* out_confidence);
 
+        /// Convolution by FFT (`a_count + b_count - 1` values): reverbs, filters, impulse responses.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_fast_convolve(float* a, ulong a_count, float* b, ulong b_count, float* @out, ulong capacity, ulong* out_count);
+
         /// Real FFT of `n` (any length >= 2) samples to `n / 2 + 1` bins in `re` / `im` (unscaled), and back (scaled: the round trip is exact).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_fft_real(float* input, uint n, float* re, float* im);
 
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_find_spectral_peaks(float* magnitudes, uint bins, uint fft_size, uint sample_rate, uint max_peaks, float min_magnitude, SturdyAudioSpectralPeak* @out, ulong capacity, ulong* out_count);
+
         /// The formats this build can write and read: `{"encoders":[{"format":3,"name":"FLAC","extension":".flac"}...],"decoder_extensions":[...]}`.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_formats_json(byte* buffer, ulong capacity, ulong* out_length);
+
+        /// Hertz to a (fractional) MIDI note number and back (A4 = 440 Hz = note 69).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_frequency_to_midi(float hz, float* out_note);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_graph_add_delay(SturdyAudioGraph graph, uint channels, float max_seconds, float seconds, float feedback, float mix, byte* name, uint* out_node);
@@ -8128,6 +8960,9 @@ namespace Sturdy
         public static extern SturdyResult sturdy_audio_graph_set_parameter(SturdyAudioGraph graph, byte* name, float value);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_idct2(float* coefficients, ulong count, float* @out, ulong capacity);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_ifft_real(float* re, float* im, uint n, float* @out);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -8172,6 +9007,17 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_materials_release(SturdyAudioMaterials materials);
 
+        /// Mel-scale power spectrogram of mono samples: `frames * bands` floats, frame-major. `low_hz` / `high_hz` of 0 mean 0 Hz / Nyquist. `decibels` converts the power to decibels (floor -120).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_mel_spectrogram(float* samples, ulong count, uint sample_rate, SturdyAudioStftOptions* options, uint bands, float low_hz, float high_hz, byte decibels, float* @out, ulong capacity, uint* out_frames, uint* out_bands);
+
+        /// Mel-frequency cepstral coefficients per frame (`frames * coefficients` floats): the DCT-II of the log mel spectrogram in decibels.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_mfcc(float* samples, ulong count, uint sample_rate, SturdyAudioStftOptions* options, uint bands, uint coefficients, float* @out, ulong capacity, uint* out_frames, uint* out_coefficients);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_midi_to_frequency(float note, float* out_hz);
+
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_network_sink_describe_json(SturdyAudioNetworkSink sink, byte* buffer, ulong capacity, ulong* out_length);
 
@@ -8184,6 +9030,10 @@ namespace Sturdy
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_network_sink_stop(SturdyAudioNetworkSink sink);
+
+        /// Level per 1/`bands_per_octave`-octave band of one magnitude spectrum (`fft_size / 2 + 1` bins).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_octave_bands(float* magnitudes, uint bins, uint fft_size, uint sample_rate, uint bands_per_octave, float low_hz, float high_hz, SturdyAudioBandLevel* @out, ulong capacity, ulong* out_count);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_parameters_bind_bus_effect(SturdyAudioParameters parameters, uint id, SturdyAudioBus bus, uint effect_index, byte* effect_parameter, SturdyAudioCurve* curve, float smoothing_seconds, uint* out_binding);
@@ -8248,6 +9098,14 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_probe_json(byte* path, byte* buffer, ulong capacity, ulong* out_length);
 
+        /// The real cepstrum: `count` floats.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_real_cepstrum(float* samples, ulong count, float* @out, ulong capacity);
+
+        /// Starts or stops keeping voice events for `sturdy_audio_take_events`: a host that polls instead of using callbacks. Off by default; turning it off drops what was waiting. Events are collected when the audio system updates (`sturdy_audio_system_update`, or the engine's update), and 4096 are kept at most.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_record_events(SturdyEngine engine, byte enabled);
+
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_recorder_describe_json(SturdyAudioRecorder recorder, byte* buffer, ulong capacity, ulong* out_length);
 
@@ -8270,6 +9128,25 @@ namespace Sturdy
         /// Writes what is buffered and finishes the file. Returns the encoder's error if the recording failed.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_recorder_stop(SturdyAudioRecorder recorder);
+
+        /// Vertical bars for `count` values in 0..1 (a spectrum display).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_render_bars(float* values, uint count, uint width, uint height, uint bar, uint background, uint gap, byte* out_rgba, ulong capacity);
+
+        /// A goniometer (stereo phase scope), `size` pixels square, from matching left and right samples.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_render_goniometer(float* left, float* right, ulong count, uint size, uint trace, uint background, byte* out_rgba, ulong capacity);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_render_oscilloscope(float* samples, ulong count, uint width, uint height, uint trace, uint background, byte trigger, byte* out_rgba, ulong capacity);
+
+        /// A spectrogram of the same kind of range as an image, coloured by `color_map` (0 grey, 1 viridis, 2 magma, 3 inferno, 4 heat, 5 ice); `scale` 0 linear, 1 log, 2 mel.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_render_spectrogram(SturdySound sound, ulong start_frame, ulong end_frame, uint width, uint height, uint scale, uint color_map, float db_floor, float db_ceiling, byte* out_rgba, ulong capacity);
+
+        /// An RGBA image, `width * height * 4` bytes, top row first. Waveform of a sound's frames [start_frame, end_frame) (0, 0: all), drawn into `out_rgba` (`capacity` bytes; `STURDY_ERROR_BUFFER_TOO_SMALL` when short). Colours are 0xRRGGBBAA; 0 keeps the default of that colour. `stacked` gives each channel its own lane, otherwise they fold into one.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_render_waveform(SturdySound sound, ulong start_frame, ulong end_frame, uint width, uint height, uint background, uint wave, byte stacked, byte* out_rgba, ulong capacity);
 
         /// Puts a physical reverb on `bus`: a convolution reverb whose response is the room the listener stands in, solved in the background and refreshed as the listener moves. Send sounds to the bus (`aux_bus`) to hear it. The engine owns the reverb; the handle is for reading its measurements.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -8368,6 +9245,10 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_rtp_stream_init(SturdyAudioRtpStream* stream);
 
+        /// The master volume of an output (0 to 1 and beyond).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_set_output_volume(SturdyEngine engine, uint output, float volume);
+
         /// Sends one engine output to `callback`. Output 0 is the primary output: the sink then drives the mix itself (real-time, or as fast as possible when `realtime` is false), so combine it with `open_device = false`.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_sink_start(SturdyEngine engine, uint output, delegate* unmanaged[Cdecl]<void*, float*, uint, uint, uint, void> callback, void* user_data, uint block_frames, byte realtime, SturdyAudioSink* out_sink);
@@ -8429,6 +9310,10 @@ namespace Sturdy
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_stats(SturdyEngine engine, SturdyAudioStats* out_stats);
+
+        /// Correlation of two channels: 1 for identical, 0 for unrelated, -1 for inverted (mono-compatibility).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_stereo_correlation(float* left, float* right, ulong count, float* out_correlation);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_stft_options_init(SturdyAudioStftOptions* options);
@@ -8496,9 +9381,66 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_system_update(SturdyEngine system, float delta_seconds, float* position, float* rotation);
 
+        /// Moves up to `capacity` recorded events, oldest first, into `out_events`; `out_count` receives how many, `out_remaining` (may be null) how many are still waiting.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_take_events(SturdyEngine engine, SturdyVoiceEvent* out_events, uint capacity, uint* out_count, uint* out_remaining);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_tempo_map_add(SturdyAudioTempoMap map, SturdyAudioTempoChange* change);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_tempo_map_bar_at(SturdyAudioTempoMap map, double beat, uint* out_bar);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_tempo_map_bar_at_or_after(SturdyAudioTempoMap map, double beat, double* out_beat);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_tempo_map_beat_at_or_after(SturdyAudioTempoMap map, double beat, double* out_beat);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_tempo_map_beat_at_seconds(SturdyAudioTempoMap map, double seconds, double* out_beat);
+
+        /// The position of `beat` within its bar (0 on the downbeat), and the bar number (from 0) it falls in.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_tempo_map_beat_in_bar(SturdyAudioTempoMap map, double beat, double* out_beat_in_bar);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_tempo_map_beats_per_bar_at(SturdyAudioTempoMap map, double beat, uint* out_beats_per_bar);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_tempo_map_bpm_at_beat(SturdyAudioTempoMap map, double beat, double* out_bpm);
+
+        /// A map of `count` changes (ascending beats, the first at beat 0).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_tempo_map_create(SturdyAudioTempoChange* changes, uint count, double first_beat_seconds, SturdyAudioTempoMap* out_map);
+
+        /// One steady tempo; beat 0 falls `first_beat_seconds` into the audio.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_tempo_map_create_constant(double bpm, uint beats_per_bar, double first_beat_seconds, SturdyAudioTempoMap* out_map);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_tempo_map_next_bar(SturdyAudioTempoMap map, double beat, double* out_beat);
+
+        /// The next beat or bar line after `beat`, and the first at or after it.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_tempo_map_next_beat(SturdyAudioTempoMap map, double beat, double* out_beat);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_tempo_map_release(SturdyAudioTempoMap map);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_tempo_map_seconds_at_beat(SturdyAudioTempoMap map, double beat, double* out_seconds);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_tempo_map_set_first_beat(SturdyAudioTempoMap map, double first_beat_seconds);
+
         /// Beat times in seconds for a tempo (0: estimate it first).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_track_beats(float* samples, ulong count, uint sample_rate, double bpm, double* @out, ulong capacity, ulong* out_count);
+
+        /// YIN pitch over a whole signal, one result per hop (frequency 0: no clear pitch).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_track_pitch(float* samples, ulong count, uint sample_rate, uint window, uint hop, float min_hz, float max_hz, float threshold, SturdyAudioPitchFrame* @out, ulong capacity, ulong* out_count);
 
         /// Converts a file to another format in constant memory, whatever its length. Tags, markers and the loop region of the source are carried over unless the options carry tags.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -8554,9 +9496,21 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_voxel_scene_release(SturdyAudioVoxelScene scene);
 
+        /// Welch power spectral density: `out_frequencies` and `out_density` each get `out_count` floats (`segment / 2 + 1`). `window_type` is the `sturdy_audio_window` kind.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_welch_psd(float* samples, ulong count, uint sample_rate, uint segment, float overlap, uint window_type, float* out_frequencies, float* out_density, ulong capacity, ulong* out_count);
+
         /// Window types: 0 rectangular, 1 Hann, 2 Hamming, 3 Blackman, 4 Blackman-Harris, 5 Nuttall, 6 flat-top, 7 Kaiser, 8 Gaussian, 9 Tukey, 10 sine.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_audio_window(uint type, uint size, byte periodic, float parameter, float* @out);
+
+        /// The numbers that describe a window: the amplitude a windowed sine reads at its bin, the mean of the squares, and the equivalent noise bandwidth in bins.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_window_properties(uint window_type, uint size, float parameter, float* out_coherent_gain, float* out_power_gain, float* out_noise_bandwidth_bins);
+
+        /// Writes an RGBA image (as `sturdy_audio_render_*` makes) to a PNG file.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_audio_write_png(byte* path, byte* rgba, uint width, uint height);
 
         /// Fills `settings` with `struct_size` and engine defaults (disabled — auto exposure is opt-in).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -9358,6 +10312,10 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_engine_present_timing_feedback(SturdyEngine engine, SturdySurface surface, SturdyPresentTimingFeedback* out_feedback);
 
+        /// Recomputes every `WorldTransform` driven by a `Transform` (parents first). `update` and render extraction already do this; call it after moving things outside a frame (editor tools, tests) to see the result immediately.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_engine_propagate_transforms(SturdyEngine engine, SturdyPropagationStats* out_stats);
+
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_engine_remove_device_observer(SturdyEngine engine, ulong observer);
 
@@ -9455,6 +10413,58 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_file_write_at(SturdyAsyncObject file, ulong offset, byte* data, ulong size, SturdyAsyncOp* out_op);
 
+        /// The Han form in effect: 0 Simplified, 1 Traditional, 2 Japanese, 3 Korean.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_font_cjk_variant(uint* out_variant);
+
+        /// Replaces the font manager's settings.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_font_configure(SturdyFontSettings* settings);
+
+        /// How many font families exist (bundled, registered and, unless disabled, the system's), sorted.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_font_family_count(uint* out_count);
+
+        /// The name of family `index` (string-output convention).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_font_family_name(uint index, byte* buffer, ulong capacity, ulong* out_length);
+
+        /// Starts scanning the system's fonts on a background thread.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_font_prewarm();
+
+        /// Adds a font held in memory. The bytes are copied and kept for the life of the process.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_font_register_bytes(void* data, ulong size, uint* out_added);
+
+        /// Adds a font file, or every font in a directory, to the catalog. `out_added` (may be NULL) receives how many faces were added.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_font_register_path(byte* path, uint* out_added);
+
+        /// Fills `request` with the defaults (`ui` role, weight 400).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_font_request_init(SturdyFontRequest* request);
+
+        /// The family a role resolves to for the given style (string-output convention); `out_found` is false when the role has no font here.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_font_resolve_role(byte* role, ushort weight, byte italic, byte* out_found, byte* buffer, ulong capacity, ulong* out_length);
+
+        /// Overrides the families tried to cover a glyph group (`latin`, `han`, `thai`, `emoji`, ...).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_font_set_group_families(byte* group, byte** families, uint count);
+
+        /// Overrides the families tried for a role ahead of its defaults, in order. `count` of 0 restores the defaults.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_font_set_role_families(byte* role, byte** families, uint count);
+
+        /// Reads the current settings into `out_settings` (its strings are not returned; the three family fields are NULL). `out_settings->struct_size` must be set.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_font_settings(SturdyFontSettings* out_settings);
+
+        /// Fills `settings` with the defaults (system fonts on, `Auto` CJK, bundled emoji first).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_font_settings_init(SturdyFontSettings* settings);
+
         /// Builds the per-tile shading-rate map of a view for a gaze. Each output byte is `(log2_width < < 2) | log2_height` for one tile, row-major with the top row first. `gaze_direction` is three floats in the view's own space (see `sturdy_gaze_direction_in_view`), or null for "no usable gaze" (a fixed profile centred on the view). `out_tiles_x`, `out_tiles_y` and `out_relative_cost` (mean of 1 / fragment area; 1 is full rate everywhere) are always written when not null; `out_texels` (capacity `texel_capacity` bytes, may be null to only query the size) receives the map, and `STURDY_ERROR_BUFFER_TOO_SMALL` says it did not fit.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_foveation_build_rate_map(SturdyViewOptics* optics, uint tile_width_px, uint tile_height_px, float* gaze_direction, SturdyEyeState eye_state, float angular_velocity_dps, SturdyFoveationConfig* config, byte* out_texels, ulong texel_capacity, uint* out_tiles_x, uint* out_tiles_y, float* out_relative_cost);
@@ -9463,9 +10473,17 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_foveation_config_init(SturdyFoveationConfig* config);
 
+        /// The finest coverage of several rate maps of one size: each tile takes the rate of the map that wants it shaded most finely. The maps lie back to back in `texels`, `map_count` of them, each `tiles_x * tiles_y` bytes; the result (`tiles_x * tiles_y` bytes) goes to `out_texels`, which has `texel_capacity` bytes (`STURDY_ERROR_BUFFER_TOO_SMALL` if not).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_foveation_merge_finest(byte* texels, uint map_count, uint tiles_x, uint tiles_y, byte* out_texels, ulong texel_capacity);
+
         /// Builds the foveation maps for every display of a headset from one gaze sample, projecting the gaze into each display separately through that display's own optics (an eye whose field of view is clipped on the nose side centres its fine region where the gaze lands in its own image). When `layered_rate_images` is false (the device has one shading-rate image for both eyes of a multiview pass) the maps are merged, finest rate winning, and `out_map_count` is 1. Maps are written back to back into `out_texels`, each `ceil(width_px / tile_width_px) * ceil(height_px / tile_height_px)` bytes in target order (the merged map is one such block for the first target). `fallback_distance_m` is the fixation distance assumed when the sample reports none (zero or less: direction only, which is right for an OpenXR eye gaze pose). A sample with no usable ray (invalid, or screen-space) gives each display the fixed profile centred on its view. `out_texels` may be null to only query `out_map_count` and `out_total_texels`; `STURDY_ERROR_BUFFER_TOO_SMALL` says it did not fit.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_foveation_plan_views(SturdyFoveationTarget* targets, uint target_count, SturdyGazeSample* sample, SturdyEyeState eye_state, float angular_velocity_dps, SturdyFoveationConfig* config, uint tile_width_px, uint tile_height_px, byte layered_rate_images, float fallback_distance_m, byte* out_texels, ulong texel_capacity, uint* out_map_count, ulong* out_total_texels);
+
+        /// The relative shading cost of one rate map (`tiles_x * tiles_y` bytes): the mean over tiles of 1 / fragment area, 1 being full rate everywhere.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_foveation_relative_cost(byte* texels, uint tiles_x, uint tiles_y, float* out_cost);
 
         /// Points the camera at a world-space target, keeping `+Y` as up.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -9856,9 +10874,23 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_gamepad_trigger_sample(SturdyGamepadTriggerEffect* effect, float pull, float time_seconds, SturdyGamepadTriggerSample* out_sample);
 
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gaze_angle_between_deg(float* a, float* b, float* out_degrees);
+
+        /// Fills `capabilities` with `struct_size` and nothing supported.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gaze_capabilities_init(SturdyGazeCapabilities* capabilities);
+
+        /// The unit view-space direction of `pixel` (x, y).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gaze_direction_from_pixel(SturdyGazeViewOptics* optics, float* pixel, float* out_direction);
+
         /// A sample's gaze direction as seen from one view (an eye's, a camera's): the point the eyes converge on, expressed in that view's space. `space_to_view` is 16 floats, column-major, taking the sample's space to the view's; `fallback_distance_m` is used when the sample reports no convergence distance (2 is a good default). `out_direction` is three floats (a unit vector; (0, 0, -1) for an invalid sample).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_gaze_direction_in_view(SturdyGazeSample* sample, float* space_to_view, float fallback_distance_m, float* out_direction);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gaze_display_geometry_init(SturdyGazeDisplayGeometry* geometry);
 
         /// Looks for Tobii's Stream Engine runtime and, if it is installed, registers the eye tracker on the flat display as the engine's display gaze source (below a headset's tracker, above one a host feeds in). The engine neither bundles nor links Tobii's SDK: the library is opened at run time, so a machine without it is an ordinary result, not an error. `library_path` names the library (null or empty tries `STURDY_TOBII_LIBRARY`, then the usual names); `display_id` is the display the tracker is mounted to (`SturdyGazeSample::display_id`); `field_of_use` is 1 for interactive use (2, analytical, needs a Tobii licence). `out_enabled` (may be null) tells whether a provider was registered; the reason it was not is written to the engine log.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -9868,9 +10900,54 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_gaze_get_state(SturdyGazeState* out_state);
 
+        /// The engine clock in nanoseconds: what `SturdyGazeSample::timestamp_ns` and the service use.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gaze_now_ns(long* out_ns);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gaze_optics_from_display(SturdyGazeDisplayGeometry* display, SturdyGazeViewOptics* out_optics);
+
+        /// The field of view as OpenXR's four signed angles in radians: `angle_left` and `angle_down` are negative, `angle_right` and `angle_up` positive.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gaze_optics_from_fov(float angle_left, float angle_right, float angle_up, float angle_down, uint width_px, uint height_px, SturdyGazeViewOptics* out_optics);
+
+        /// The pixel `direction` (x, y, z) lands on; `out_visible` false when it is behind the view.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gaze_pixel_from_direction(SturdyGazeViewOptics* optics, float* direction, float* out_pixel, byte* out_visible);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gaze_pixel_in_window(float* pixel, SturdyGazeDisplayRect* window, byte* out_inside);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gaze_pixels_per_degree(SturdyGazeViewOptics* optics, float* out_pixels_per_degree);
+
+        /// Registers a provider of the host's own, fed by `sturdy_gaze_provider_submit`: a second tracker, a network bridge. `priority` ranks it against the others (the engine uses 30 for a headset, 20 for a display tracker, 10 for `sturdy_gaze_submit`'s shared provider, 0 for a simulation; higher wins). `kind` is what its samples report as their source. `out_id` receives the id to submit to and to remove.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gaze_provider_add(byte* name, SturdyGazeSource kind, int priority, SturdyGazeCapabilities* capabilities, uint* out_id);
+
+        /// The number of providers registered with the service (the engine's own headset and display trackers, the shared external one, and any added here).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gaze_provider_count(uint* out_count);
+
+        /// One provider, by position (0 to count - 1). The name goes to `name_buffer` by the usual output-string convention (`name_capacity` bytes including the terminator, `*out_name_length` the bytes needed including it); both may be null to skip it. `out_info->struct_size` must be set.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gaze_provider_info(uint index, SturdyGazeProviderInfo* out_info, byte* name_buffer, ulong name_capacity, ulong* out_name_length);
+
+        /// Stops and forgets a provider: one made by `sturdy_gaze_provider_add`, or one the engine registered itself. An unknown id is not an error.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gaze_provider_remove(uint id);
+
+        /// Queues a sample on a provider made by `sturdy_gaze_provider_add`; `STURDY_ERROR_INVALID_HANDLE` for any other id.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gaze_provider_submit(uint id, SturdyGazeSample* sample);
+
         /// Fills `sample` with `struct_size` and neutral defaults (looking straight ahead, full confidence, nothing valid).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_gaze_sample_init(SturdyGazeSample* sample);
+
+        /// The configuration the service was created with. `out_config->struct_size` must be set.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gaze_service_config(SturdyGazeServiceConfig* out_config);
 
         /// Feeds a measurement from a tracker the host owns; every consumer of gaze (including foveation) then sees it, ranked below the engine's own headset and display trackers and above a simulation. The measurement is smoothed and classified like any other.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -9879,6 +10956,10 @@ namespace Sturdy
         /// A sample's combined ray in world space. `space_to_world` is 16 floats, column-major: the rig pose for a tracking-space sample, the head pose for a head-space one (ignored for a world-space one). `out_origin` and `out_direction` are three floats each; `out_ok` is false for a screen-space or invalid sample.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_gaze_to_world(SturdyGazeSample* sample, float* space_to_world, float* out_origin, float* out_direction, byte* out_ok);
+
+        /// A normalized screen point (0..1 over the display) as a pixel inside `window`.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_gaze_window_pixel_from_screen_point(float* screen_point, SturdyGazeDisplayGeometry* display, SturdyGazeDisplayRect* window, float* out_pixel);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern void sturdy_gesture_config_init(SturdyGestureConfig* config);
@@ -10460,6 +11541,61 @@ namespace Sturdy
         /// Fills `settings` with `struct_size` and engine defaults (disabled — motion blur is opt-in).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_motion_blur_settings_init(SturdyMotionBlurSettings* settings);
+
+        /// The current track's position in beats, and the seconds until the grid point `quantize` names.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_music_player_beat_position(SturdyAudioMusicPlayer player, double* out_beat);
+
+        /// A music player on `bus` (null: the primary master), crossfading and quantising between tracks.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_music_player_create(SturdyEngine engine, SturdyAudioBus* bus, SturdyAudioMusicPlayer* out_player);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_music_player_current_name(SturdyAudioMusicPlayer player, byte* buffer, ulong capacity, ulong* out_length);
+
+        /// The voice of the current track (release it when done); `STURDY_ERROR_NOT_AVAILABLE` when nothing plays.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_music_player_current_voice(SturdyAudioMusicPlayer player, SturdyVoice* out_voice);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_music_player_pause(SturdyAudioMusicPlayer player);
+
+        /// Starts `track`, crossfading from the current one over `crossfade_seconds`, at the time `quantize` says. `out_started` is false when the track could not be opened.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_music_player_play(SturdyAudioMusicPlayer player, SturdyMusicTrack* track, float crossfade_seconds, SturdyMusicQuantize quantize, byte* out_started);
+
+        /// A one-shot laid over the music on the grid. `out_voice` (may be null) receives its voice.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_music_player_play_stinger(SturdyAudioMusicPlayer player, SturdySound stinger, SturdyMusicQuantize quantize, float volume, SturdyVoice* out_voice);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_music_player_playing(SturdyAudioMusicPlayer player, byte* out_playing);
+
+        /// Plays `track` when the current one ends.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_music_player_queue(SturdyAudioMusicPlayer player, SturdyMusicTrack* track, float crossfade_seconds);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_music_player_release(SturdyAudioMusicPlayer player);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_music_player_resume(SturdyAudioMusicPlayer player);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_music_player_seconds_to_next(SturdyAudioMusicPlayer player, SturdyMusicQuantize quantize, double* out_seconds);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_music_player_set_volume(SturdyAudioMusicPlayer player, float volume, float fade_seconds);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_music_player_stop(SturdyAudioMusicPlayer player, float fade_seconds);
+
+        /// Drives crossfades, queued tracks and scheduled starts; call once per frame.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_music_player_update(SturdyAudioMusicPlayer player);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_music_track_init(SturdyMusicTrack* track);
 
         /// The default gateway's address ("" when it cannot be determined).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -11856,6 +12992,10 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_render_model_info(SturdyEngine engine, SturdyAsset model, uint* out_primitives, uint* out_vertices, uint* out_triangles);
 
+        /// Forgets the temporal camera history kept for `surface` (for a camera cut or teleport). Only relevant to frames prepared with engine-managed camera history.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_render_reset_camera_history(SturdyEngine engine, SturdySurface surface);
+
         /// Makes an entity a directional light — the sun.
         ///
         /// Direction comes from the entity's transform, so it needs one. Replaces any directional light the entity already has.
@@ -13246,6 +14386,65 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_tcp_start_tls_server(SturdyAsyncObject connection, SturdyTlsServerOptions* tls, SturdyAsyncOp* out_op);
 
+        /// Adds a text. Fails with `STURDY_ERROR_INVALID_ARGUMENT` (message in the last error) when its font or layout cannot be made.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_text3d_add(SturdyEngine engine, SturdyText3dDesc* desc, SturdyText3d* out_text);
+
+        /// The size of the laid-out text block, in ems.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_text3d_block_size(SturdyEngine engine, SturdyText3d text, float* out_width_em, float* out_height_em);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_text3d_clear(SturdyEngine engine);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_text3d_count(SturdyEngine engine, ulong* out_count);
+
+        /// Fills `desc` with the defaults (empty text, UI font, identity transform, size 1, white).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_text3d_desc_init(SturdyText3dDesc* desc);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_text3d_enabled(SturdyEngine engine, byte* out_enabled);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_text3d_remove(SturdyEngine engine, SturdyText3d text);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_text3d_set_billboard(SturdyEngine engine, SturdyText3d text, byte billboard);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_text3d_set_color(SturdyEngine engine, SturdyText3d text, SturdyVec4 color);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_text3d_set_enabled(SturdyEngine engine, byte enabled);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_text3d_set_font(SturdyEngine engine, SturdyText3d text, SturdyFontRequest* font);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_text3d_set_layout(SturdyEngine engine, SturdyText3d text, SturdyText3dLayout* layout);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_text3d_set_settings(SturdyEngine engine, SturdyText3dSettings* settings);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_text3d_set_size(SturdyEngine engine, SturdyText3d text, float size);
+
+        /// Changes that lay the text out again.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_text3d_set_text(SturdyEngine engine, SturdyText3d text, byte* utf8);
+
+        /// Cheap changes (no re-layout). Each fails with `STURDY_ERROR_INVALID_ARGUMENT` for a handle that does not exist or a non-finite value.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_text3d_set_transform(SturdyEngine engine, SturdyText3d text, SturdyMat4 transform);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_text3d_settings(SturdyEngine engine, SturdyText3dSettings* out_settings);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_text3d_settings_init(SturdyText3dSettings* settings);
+
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_text_input_options_init(SturdyTextInputOptions* options);
 
@@ -13675,16 +14874,49 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_view_optics_from_fov(float angle_left, float angle_right, float angle_up, float angle_down, uint width_px, uint height_px, SturdyViewOptics* out_optics);
 
+        /// Puts a marker on `voice` at every `every_n`-th beat from `first_beat` to `last_beat`, named `prefix` followed by the beat number.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_voice_add_beat_markers(SturdyVoice voice, SturdyAudioTempoMap map, double first_beat, double last_beat, uint every_n, byte* prefix);
+
         /// Puts the effect on one voice (the handle is consumed): it processes that voice alone, before it is placed in the mix, on the voice's own channels. It starts with the next block. Use `sturdy_audio_effect_create` / `_create_custom` / `sturdy_audio_graph_as_effect` to make one.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_voice_add_effect(SturdyEngine engine, SturdyVoice voice, SturdyAudioEffect effect);
+
+        /// Adds a marker. `jump_seconds` matters for `STURDY_MARKER_ACTION_JUMP`; `seamless` makes the jump sample-accurate; `max_triggers` is how often it may fire (negative for always). `out_id` (may be null) receives its id.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_voice_add_marker(SturdyVoice voice, byte* name, double seconds, SturdyMarkerAction action, double jump_seconds, byte seamless, int max_triggers, uint* out_id);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_voice_clear_loop(SturdyVoice voice);
 
         /// A voice by its handle (what `sturdy_sound_play` and friends returned).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_voice_describe_json(SturdyEngine engine, SturdyVoice voice, byte* buffer, ulong capacity, ulong* out_length);
 
+        /// The engine's id for a voice (what `SturdyVoiceEvent::voice_id` carries).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_voice_engine_id(SturdyVoice voice, uint* out_id);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_voice_fade_pitch(SturdyVoice voice, float target, float seconds);
+
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_voice_fade_volume(SturdyVoice voice, float target, float seconds);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_voice_get_info(SturdyVoice voice, SturdyVoiceInfo* out_info);
+
+        /// Makes reaching `marker` jump to `target_seconds` (`max_triggers` times; negative for always); `out_found` is false when there is no such marker.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_voice_jump_at_marker(SturdyVoice voice, byte* marker, double target_seconds, int max_triggers, byte* out_found);
+
+        /// Whether the marker exists and where it is.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_voice_marker_info(SturdyVoice voice, byte* name, byte* out_found, double* out_seconds);
+
+        /// Calls `callback` every time playback crosses the marker `name`. `user_data` must stay valid until the voice is released or finished.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_voice_on_marker(SturdyVoice voice, byte* name, delegate* unmanaged[Cdecl]<byte*, uint, double, void*, void> callback, void* user_data);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_voice_pause(SturdyVoice voice);
@@ -13693,13 +14925,32 @@ namespace Sturdy
         public static extern SturdyResult sturdy_voice_release(SturdyVoice voice);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_voice_remove_marker(SturdyVoice voice, byte* name);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_voice_resume(SturdyVoice voice);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_voice_seek(SturdyVoice voice, double seconds);
 
+        /// Moves playback to a marker; `out_found` is false when there is no such marker.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_voice_seek_to_marker(SturdyVoice voice, byte* name, byte* out_found);
+
+        /// Sets one parameter of the `effect_index`-th effect put on this voice (`sturdy_voice_add_effect`), by the effect's parameter position.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_voice_set_effect_parameter(SturdyEngine engine, SturdyVoice voice, uint effect_index, uint parameter, float value);
+
+        /// Loops the region [`start_seconds`, `end_seconds`) `count` times (negative for forever).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_voice_set_loop(SturdyVoice voice, double start_seconds, double end_seconds, int count);
+
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_voice_set_pitch(SturdyVoice voice, float pitch);
+
+        /// Pitch as semitones from the source's own (12 is an octave up).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_voice_set_pitch_semitones(SturdyVoice voice, float semitones);
 
         /// Moves a spatial voice; `velocity` (may be null) feeds Doppler shift.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -13714,9 +14965,47 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_voice_stop(SturdyVoice voice, float fade_seconds);
 
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_voice_stop_at_marker(SturdyVoice voice, byte* marker);
+
         /// Fills `settings` with `struct_size` and engine defaults (disabled — fog is opt-in).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_volumetric_fog_settings_init(SturdyVolumetricFogSettings* settings);
+
+        /// Starts a VR frame. `out_began` is false, with `STURDY_OK`, when VR is not running right now (off, waiting for a headset, rebuilding): there is nothing to end, so the loop just skips. `STURDY_ERROR_INVALID_ARGUMENT` for a frame already begun and not ended.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_begin_frame(SturdyEngine engine, SturdyVrFrame* out_frame, byte* out_began);
+
+        /// How many OpenXR sessions and instances were created so far (both count rebuilds).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_counts(SturdyEngine engine, uint* out_sessions, uint* out_instances);
+
+        /// The foveation in effect now (a `SturdyVrFoveationMode`), which may differ from the setting when the runtime lacks it.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_effective_foveation(SturdyEngine engine, uint* out_mode);
+
+        /// Ends the frame begun by `sturdy_vr_begin_frame`, submitting the projection layer. `near_z` and `far_z` are the depth planes the frame was drawn with; `reverse_z` says depth was drawn reverse-Z.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_end_frame(SturdyEngine engine, float near_z, float far_z, byte reverse_z);
+
+        /// The current settings (the name and extension lists are not returned: those fields are NULL / 0).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_get_settings(SturdyEngine engine, SturdyVrSettings* out_settings);
+
+        /// Applies `settings` to the running engine, creating the VR runtime on first use. `out_mode` (may be NULL) says how it applied; `changes` receives the changed setting names, one per line (string-output convention, may be NULL).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_set_settings(SturdyEngine engine, SturdyVrSettings* settings, SturdyVrApplyMode* out_mode, byte* changes, ulong changes_capacity, ulong* out_changes_length);
+
+        /// Fills `settings` with the defaults (VR off).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_settings_init(SturdyVrSettings* settings);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_state(SturdyEngine engine, SturdyVrState* out_state);
+
+        /// A human-readable line about what VR is doing ("waiting for an OpenXR runtime", ...), string-output convention.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_status(SturdyEngine engine, byte* buffer, ulong capacity, ulong* out_length);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_watch_close(SturdyAsyncObject watcher);

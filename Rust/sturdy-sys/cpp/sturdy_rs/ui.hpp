@@ -8,10 +8,12 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include <rust/cxx.h>
 
+#include <Renderer/Text/FontManager.hpp>
 #include <Renderer/UI/Docking/DockWorkspace.hpp>
 
 #include <Engine/ForeignUi.hpp>
@@ -91,6 +93,8 @@ namespace sturdy_rs::ui {
     rust::Vec<FontFeatureInfo> ui_font_features(const FontSpecDesc &spec, rust::Str script, rust::Str language, rust::String &error);
     rust::Vec<rust::String> ui_font_scripts(const FontSpecDesc &spec, rust::String &error);
     rust::Vec<FontAxisDetail> ui_font_axes(const FontSpecDesc &spec, rust::String &error);
+    /// The font manager request a Rust `FontRequest` describes (shared with the 3D text bridge); `error` says why it could not be built.
+    std::optional<SFT::Text::StackRequest> ui_stack_request(const FontSpecDesc &spec, std::string &error);
     FontRoleResult ui_register_font_role(EngineView &engine, std::uint16_t font_id, const FontSpecDesc &spec);
     FontRoleResult ui_font_for(EngineView &engine, const FontSpecDesc &spec);
     rust::String ui_set_default_font_fallbacks(EngineView &engine, const FontSource &emoji, const FontSource &fallback);

@@ -50,6 +50,8 @@ namespace sturdy_rs::audio {
 
     struct DeviceDesc;
     struct EffectParamDesc;
+    struct MarkerDesc;
+    struct VoiceEventDesc;
 
     rust::Vec<DeviceDesc> playback_devices();
     rust::Vec<DeviceDesc> capture_devices();
@@ -101,6 +103,25 @@ namespace sturdy_rs::audio {
     void voice_set_pitch(const SystemBox &system, std::uint64_t voice, float pitch);
     void voice_set_position(const SystemBox &system, std::uint64_t voice, std::array<float, 3> position, std::array<float, 3> velocity);
     void voice_set_paused(const SystemBox &system, std::uint64_t voice, bool paused);
+    void voice_seek(const SystemBox &system, std::uint64_t voice, double seconds);
+    void voice_fade_volume(const SystemBox &system, std::uint64_t voice, float target, float seconds);
+    void voice_fade_pitch(const SystemBox &system, std::uint64_t voice, float target, float seconds);
+    bool voice_set_loop(const SystemBox &system, std::uint64_t voice, double start_seconds, double end_seconds, std::int32_t count);
+    void voice_clear_loop(const SystemBox &system, std::uint64_t voice);
+    std::uint32_t voice_add_marker(const SystemBox &system, std::uint64_t voice, const MarkerDesc &marker);
+    void voice_remove_marker(const SystemBox &system, std::uint64_t voice, std::uint32_t marker_id);
+    void voice_clear_markers(const SystemBox &system, std::uint64_t voice);
+    void voice_reset_marker(const SystemBox &system, std::uint64_t voice, std::uint32_t marker_id, std::int32_t triggers);
+    void voice_set_effect_parameter(const SystemBox &system, std::uint64_t voice, std::uint32_t effect_index, std::uint32_t parameter, float value);
+    void record_voice_events(const SystemBox &system, bool enabled);
+    rust::Vec<VoiceEventDesc> take_voice_events(const SystemBox &system, std::size_t max_count);
+    bool set_output_volume(const SystemBox &system, std::uint32_t output, float volume);
+    void add_ducking(const SystemBox &system, std::uint32_t target_bus, std::uint32_t trigger_bus, float reduction_db, float threshold_db, float attack_seconds,
+                     float release_seconds);
+    std::uint32_t bus_create_reverb(const SystemBox &system, std::uint32_t output, rust::Str name, float rt60, float size, float damping, float volume);
+    void bus_set_effect_parameter(const SystemBox &system, std::uint32_t bus, std::uint32_t effect_index, rust::Str parameter, float value);
+    double clock_seconds(const SystemBox &system);
+    rust::Vec<float> output_tap(const SystemBox &system, std::uint32_t output, std::uint32_t count);
     void set_listener(const SystemBox &system, std::array<float, 3> position, std::array<float, 4> rotation, std::array<float, 3> velocity);
     void system_update(const SystemBox &system, float delta_seconds, std::array<float, 3> position, std::array<float, 4> rotation);
 

@@ -243,12 +243,34 @@ namespace SFT::Audio {
         return play(std::move(params), std::move(callbacks));
     }
 
+    void SoundManager::record_events(bool enabled) {
+        recording_events_ = enabled;
+        if (!enabled) {
+            recorded_events_.clear();
+        }
+    }
+
+    void SoundManager::take_events(std::vector<VoiceEvent> &out, usize max_count) {
+        const usize count = std::min(max_count, recorded_events_.size());
+        out.insert(out.end(), recorded_events_.begin(), recorded_events_.begin() + static_cast<std::ptrdiff_t>(count));
+        recorded_events_.erase(recorded_events_.begin(), recorded_events_.begin() + static_cast<std::ptrdiff_t>(count));
+    }
+
     void SoundManager::update() {
         if (pump_engine_) {
             (void)engine_.pump();
         }
         event_scratch_.clear();
         engine_.poll_events(event_scratch_);
+        if (recording_events_) {
+            constexpr usize max_recorded = 4096;
+            for (const VoiceEvent &event : event_scratch_) {
+                recorded_events_.push_back(event);
+            }
+            while (recorded_events_.size() > max_recorded) {
+                recorded_events_.pop_front();
+            }
+        }
         for (const VoiceEvent &event : event_scratch_) {
             auto it = entries_.find(event.voice);
             if (it == entries_.end()) {

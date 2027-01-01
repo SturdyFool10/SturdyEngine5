@@ -29,6 +29,29 @@ pub mod ffi {
         rate_adjustment: f64,
     }
 
+    /// One thing that happened to a voice (`SFT::Audio::VoiceEvent`).
+    #[derive(Debug, Clone, Copy, PartialEq, Default)]
+    struct VoiceEventDesc {
+        voice: u64,
+        /// 0 started, 1 marker hit, 2 jumped, 3 looped, 4 paused, 5 finished.
+        kind: u8,
+        marker_id: u32,
+        position_seconds: f64,
+    }
+
+    /// A marker on a voice (`SFT::Audio::MarkerSpec`, minus the id the engine hands back).
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    struct MarkerDesc {
+        seconds: f64,
+        /// 0 report only, 1 jump to `jump_seconds`, 2 stop, 3 pause, 4 fade out and stop.
+        action: u8,
+        jump_seconds: f64,
+        seamless: bool,
+        /// Negative for always.
+        max_triggers: i32,
+        fire_event: bool,
+    }
+
     #[derive(Debug, Clone, Copy, PartialEq)]
     struct PlayDesc {
         /// `u32::MAX` plays on the primary output's master bus.
@@ -269,6 +292,32 @@ pub mod ffi {
         fn voice_set_pitch(system: &SystemBox, voice: u64, pitch: f32);
         fn voice_set_position(system: &SystemBox, voice: u64, position: [f32; 3], velocity: [f32; 3]);
         fn voice_set_paused(system: &SystemBox, voice: u64, paused: bool);
+        fn voice_seek(system: &SystemBox, voice: u64, seconds: f64);
+        fn voice_fade_volume(system: &SystemBox, voice: u64, target: f32, seconds: f32);
+        fn voice_fade_pitch(system: &SystemBox, voice: u64, target: f32, seconds: f32);
+        /// Loops [`start`, `end`) `count` times (negative for forever); false when the region is empty or not finite.
+        fn voice_set_loop(system: &SystemBox, voice: u64, start_seconds: f64, end_seconds: f64, count: i32) -> bool;
+        fn voice_clear_loop(system: &SystemBox, voice: u64);
+        /// Adds a marker and returns its id (never 0); 0 when the numbers are not finite.
+        fn voice_add_marker(system: &SystemBox, voice: u64, marker: &MarkerDesc) -> u32;
+        fn voice_remove_marker(system: &SystemBox, voice: u64, marker_id: u32);
+        fn voice_clear_markers(system: &SystemBox, voice: u64);
+        /// Lets a marker that used up its triggers fire again (`triggers` negative for always).
+        fn voice_reset_marker(system: &SystemBox, voice: u64, marker_id: u32, triggers: i32);
+        /// Sets one parameter of the `effect_index`-th effect on a voice, by the parameter's position.
+        fn voice_set_effect_parameter(system: &SystemBox, voice: u64, effect_index: u32, parameter: u32, value: f32);
+        /// Keeps the voice events `system_update` sees, for `take_voice_events`; turning it off drops what was waiting.
+        fn record_voice_events(system: &SystemBox, enabled: bool);
+        fn take_voice_events(system: &SystemBox, max_count: usize) -> Vec<VoiceEventDesc>;
+
+        fn set_output_volume(system: &SystemBox, output: u32, volume: f32) -> bool;
+        fn add_ducking(system: &SystemBox, target_bus: u32, trigger_bus: u32, reduction_db: f32, threshold_db: f32, attack_seconds: f32, release_seconds: f32);
+        /// `u32::MAX` when the bus could not be made.
+        fn bus_create_reverb(system: &SystemBox, output: u32, name: &str, rt60: f32, size: f32, damping: f32, volume: f32) -> u32;
+        fn bus_set_effect_parameter(system: &SystemBox, bus: u32, effect_index: u32, parameter: &str, value: f32);
+        fn clock_seconds(system: &SystemBox) -> f64;
+        /// The most recent `count` (at most 8192) mono-mixed samples of an output.
+        fn output_tap(system: &SystemBox, output: u32, count: u32) -> Vec<f32>;
         /// `rotation` is `[x, y, z, w]`.
         fn set_listener(system: &SystemBox, position: [f32; 3], rotation: [f32; 4], velocity: [f32; 3]);
         /// One frame of the audio world: sets the listener (position, rotation `x y z w`), hands the spatial voices to the acoustics provider, advances the
