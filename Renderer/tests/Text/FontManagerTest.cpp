@@ -352,9 +352,54 @@ void system_scan_smoke() {
     }
 }
 
+/// The bundled Noto Color Emoji is in every catalog, is the default emoji font, and the application can swap it out.
+void bundled_emoji_font() {
+    FontManager manager;
+    manager.configure(FontSettings{.use_system_fonts = false});
+
+    // Nothing installed and nothing registered: the emoji still come from the binary.
+    const std::optional<FontFaceInfo> bundled = manager.resolve(FontRole::Emoji);
+    CHECK(bundled.has_value());
+    if (bundled) {
+        CHECK(bundled->color);
+        CHECK(!bundled->embedded.empty());
+        CHECK(bundled->coverage && bundled->coverage->contains(U'😀'));
+        CHECK(bundled->family.cpp_string().find("Emoji") != std::string::npos);
+    }
+    const auto stack = manager.default_ui_stack();
+    CHECK(stack != nullptr && stack->emoji() != nullptr && stack->emoji_is_color());
+
+    // The platform-first policy still falls back to the bundled font when no system font exists.
+    FontSettings prefer_system{.use_system_fonts = false};
+    prefer_system.emoji_policy = EmojiPolicy::PreferSystem;
+    manager.configure(prefer_system);
+    const std::optional<FontFaceInfo> fallback = manager.resolve(FontRole::Emoji);
+    CHECK(fallback.has_value() && bundled.has_value() && fallback->key() == bundled->key());
+
+    // A family the application names wins over the bundled one; an unknown one falls through to it.
+    FontSettings named{.use_system_fonts = false};
+    named.emoji_font_family = SFT::UString{"No Such Emoji Family"};
+    manager.configure(named);
+    const std::optional<FontFaceInfo> unknown = manager.resolve(FontRole::Emoji);
+    CHECK(unknown.has_value() && bundled.has_value() && unknown->key() == bundled->key());
+    named.emoji_font_family = bundled ? bundled->family : SFT::UString{};
+    manager.configure(named);
+    CHECK(manager.resolve(FontRole::Emoji).has_value());
+
+    // `set_role_families` (the override every role has) is honoured for emoji too, and can be cleared again.
+    manager.configure(FontSettings{.use_system_fonts = false});
+    manager.set_role_families(FontRole::Emoji, {"Maple Mono NF"});
+    const std::optional<FontFaceInfo> overridden = manager.resolve(FontRole::Emoji);
+    CHECK(overridden.has_value());
+    manager.set_role_families(FontRole::Emoji, {});
+    const std::optional<FontFaceInfo> restored = manager.resolve(FontRole::Emoji);
+    CHECK(restored.has_value() && bundled.has_value() && restored->key() == bundled->key());
+}
+
 } // namespace
 
 int main() {
+    bundled_emoji_font();
     glyph_groups();
     platform_directories();
     fontconfig_parsing();

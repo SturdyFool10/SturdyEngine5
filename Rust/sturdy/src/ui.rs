@@ -1749,7 +1749,7 @@ pub enum FontRole {
 }
 
 impl FontRole {
-    fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Ui => "ui",
             Self::World => "world",
@@ -1766,8 +1766,9 @@ impl FontRole {
 }
 
 /// A font the engine's font manager should assemble: a role, optionally preferred families (generic names such as `monospace` work), a
-/// weight and a slant. The result always carries the system's colour emoji font and fallbacks for the scripts the primary lacks (CJK,
-/// symbols, Arabic, Thai, ...).
+/// weight and a slant. The result carries the colour emoji font (the bundled Noto Color Emoji unless [`crate::fonts`] picks another) and
+/// fallbacks for the scripts the primary lacks (CJK, symbols, Arabic, Thai, ...); [`FontRequest::without_emoji`],
+/// [`FontRequest::without_fallbacks`] and [`FontRequest::cover`] change that.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FontRequest {
     pub role: FontRole,
@@ -1785,6 +1786,17 @@ pub struct FontRequest {
     pub variations: Vec<(String, f32)>,
     /// BCP 47 language of the text (`ja`, `zh-Hant`, `tr`); picks regional CJK fonts and `locl` forms. Empty = unspecified.
     pub language: String,
+    /// Leave the colour emoji font out of the stack.
+    pub no_emoji: bool,
+    /// Leave the coverage fallbacks (CJK, symbols, other scripts) out of the stack.
+    pub no_fallbacks: bool,
+    /// The glyph groups the fallbacks must cover (see [`crate::fonts::GlyphGroup`]); empty = the engine's default list.
+    pub groups: Vec<crate::fonts::GlyphGroup>,
+    /// Emoji families tried, in order, before the manager's emoji font (see [`crate::fonts`]); for this stack only.
+    pub emoji_families: Vec<String>,
+    /// Families attached as fallbacks in this order, right after the primary and emoji font and before the ones the engine picks by coverage.
+    /// A family that is not installed or registered is skipped. They stay when [`FontRequest::without_fallbacks`] is set.
+    pub fallback_families: Vec<String>,
 }
 
 /// `font-variant-caps`.
@@ -1857,7 +1869,47 @@ impl FontRequest {
             variants: FontVariants::default(),
             variations: Vec::new(),
             language: String::new(),
+            no_emoji: false,
+            no_fallbacks: false,
+            groups: Vec::new(),
+            emoji_families: Vec::new(),
+            fallback_families: Vec::new(),
         }
+    }
+
+    /// Prefers this emoji family for this stack (call again for alternates, tried in order).
+    #[must_use]
+    pub fn emoji_family(mut self, family: impl Into<String>) -> Self {
+        self.emoji_families.push(family.into());
+        self
+    }
+
+    /// Adds a fallback family, after the ones already added and before the engine's automatic ones. Put the CJK family first, then extras.
+    #[must_use]
+    pub fn fallback_family(mut self, family: impl Into<String>) -> Self {
+        self.fallback_families.push(family.into());
+        self
+    }
+
+    /// Leaves the colour emoji font out of the stack.
+    #[must_use]
+    pub fn without_emoji(mut self) -> Self {
+        self.no_emoji = true;
+        self
+    }
+
+    /// Leaves the coverage fallbacks out: only the primary font (and the emoji font) draws.
+    #[must_use]
+    pub fn without_fallbacks(mut self) -> Self {
+        self.no_fallbacks = true;
+        self
+    }
+
+    /// Adds a glyph group the fallbacks must cover. Without any, the engine's default list applies.
+    #[must_use]
+    pub fn cover(mut self, group: crate::fonts::GlyphGroup) -> Self {
+        self.groups.push(group);
+        self
     }
 
     /// Sets a variable-font axis (`font-variation-settings`): `("wght", 450.0)`, `("GRAD", 25.0)`. Axes the font lacks are ignored.
@@ -1916,6 +1968,11 @@ impl FontRequest {
                 annotation: v.annotation,
             },
             variations: self.variations.iter().map(|(tag, value)| ffi::FontVariation { tag: tag.clone(), value: *value }).collect(),
+            no_emoji: self.no_emoji,
+            no_fallbacks: self.no_fallbacks,
+            groups: self.groups.iter().map(|group| group.name().to_owned()).collect(),
+            emoji_families: self.emoji_families.clone(),
+            fallback_families: self.fallback_families.clone(),
         }
     }
 
@@ -2133,6 +2190,12 @@ impl crate::Engine<'_> {
     /// bold and italic faces are used where the family has them; where it does not (the bundled Maple ships only a regular), the result says
     /// to synthesize them.
     pub fn register_ui_font_family(&mut self, base_id: u16, request: &FontRequest) -> Result<FontFamilyIds, String> {
+        self.register_ui_font_family_weighted(base_id, request, &FontFamilyWeights::from_request(request))
+    }
+
+    /// Like [`Self::register_ui_font_family`], with a CSS weight for each of the four faces instead of deriving them from `request.weight`
+    /// (a settings screen with one weight per slot). `request.weight` and `request.italic` are ignored.
+    pub fn register_ui_font_family_weighted(&mut self, base_id: u16, request: &FontRequest, weights: &FontFamilyWeights) -> Result<FontFamilyIds, String> {
         let mut ids = FontFamilyIds {
             regular: base_id,
             bold: base_id + 1,
@@ -2141,14 +2204,35 @@ impl crate::Engine<'_> {
             synthetic_bold: false,
             synthetic_italic: false,
         };
-        for (id, weight, italic) in [(ids.regular, 400, false), (ids.bold, 700, false), (ids.italic, 400, true), (ids.bold_italic, 700, true)] {
-            // The regular and italic variants keep the request's own weight (a "light" body font stays light); the bold ones use at least 700.
-            let variant = FontRequest { weight: if weight >= 700 { request.weight.max(700) } else { request.weight }, italic, ..request.clone() };
+        for (id, weight, bold, italic) in [
+            (ids.regular, weights.regular, false, false),
+            (ids.bold, weights.bold, true, false),
+            (ids.italic, weights.italic, false, true),
+            (ids.bold_italic, weights.bold_italic, true, true),
+        ] {
+            let variant = FontRequest { weight, italic, ..request.clone() };
             let registered = self.register_ui_font_role(id, &variant)?;
-            ids.synthetic_bold |= weight >= 700 && registered.synthetic_bold;
+            ids.synthetic_bold |= bold && registered.synthetic_bold;
             ids.synthetic_italic |= italic && registered.synthetic_italic;
         }
         Ok(ids)
+    }
+}
+
+/// The CSS weight of each face [`Engine::register_ui_font_family_weighted`] registers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FontFamilyWeights {
+    pub regular: u16,
+    pub bold: u16,
+    pub italic: u16,
+    pub bold_italic: u16,
+}
+
+impl FontFamilyWeights {
+    /// What [`Engine::register_ui_font_family`] uses: the request's weight for regular and italic (a "light" body font stays light), at least
+    /// 700 for the bold ones.
+    pub fn from_request(request: &FontRequest) -> Self {
+        Self { regular: request.weight, bold: request.weight.max(700), italic: request.weight, bold_italic: request.weight.max(700) }
     }
 }
 

@@ -18,6 +18,12 @@ set(STURDY_DEFAULT_CJK_FONT_FILE "${CMAKE_SOURCE_DIR}/Fonts/MapleMono-NF-CN-Regu
     "Font file embedded into the binary as the UI's default CJK fallback."
 )
 
+# The colour emoji font (Noto Color Emoji, SIL OFL): emoji look the same on every machine instead of following whatever the system ships. An
+# application swaps it for another with FontSettings::emoji_font_family / FontManager::set_role_families(FontRole::Emoji, ...).
+set(STURDY_DEFAULT_EMOJI_FONT_FILE "${CMAKE_SOURCE_DIR}/Fonts/NotoColorEmoji.ttf" CACHE PATH
+    "Font file embedded into the binary as the default colour emoji font."
+)
+
 # Generates the Renderer::Text::embedded_default_font()/embedded_default_font_bytes() implementation.
 # Reuses sturdy_check_embed_support()/sturdy_file_to_hex_literal() from SturdyLicenses.cmake, which
 # must be include()d before this function is called (see root CMakeLists.txt's include order).
@@ -31,10 +37,16 @@ function(sturdy_generate_font_embeds)
         message(FATAL_ERROR "STURDY_DEFAULT_CJK_FONT_FILE does not exist: ${STURDY_DEFAULT_CJK_FONT_FILE}")
     endif()
 
+    if(NOT EXISTS "${STURDY_DEFAULT_EMOJI_FONT_FILE}")
+        message(FATAL_ERROR "STURDY_DEFAULT_EMOJI_FONT_FILE does not exist: ${STURDY_DEFAULT_EMOJI_FONT_FILE}")
+    endif()
+
     if(STURDY_HAVE_CXX_EMBED)
+        set(_sturdy_emoji_bytes_body "#embed \"${STURDY_DEFAULT_EMOJI_FONT_FILE}\" if_empty(0)")
         set(_sturdy_font_bytes_body "#embed \"${STURDY_DEFAULT_FONT_FILE}\" if_empty(0)")
         set(_sturdy_cjk_bytes_body "#embed \"${STURDY_DEFAULT_CJK_FONT_FILE}\" if_empty(0)")
     else()
+        sturdy_file_to_hex_literal("${STURDY_DEFAULT_EMOJI_FONT_FILE}" _sturdy_emoji_bytes_body)
         sturdy_file_to_hex_literal("${STURDY_DEFAULT_FONT_FILE}" _sturdy_font_bytes_body)
         sturdy_file_to_hex_literal("${STURDY_DEFAULT_CJK_FONT_FILE}" _sturdy_cjk_bytes_body)
     endif()
@@ -60,6 +72,9 @@ ${_sturdy_font_bytes_body}
         inline const unsigned char default_cjk_font_bytes[] = {
 ${_sturdy_cjk_bytes_body}
         };
+        inline const unsigned char default_emoji_font_bytes[] = {
+${_sturdy_emoji_bytes_body}
+        };
     } // namespace
 
     std::span<const std::byte> embedded_default_font_bytes() noexcept {
@@ -71,6 +86,11 @@ ${_sturdy_cjk_bytes_body}
         return std::span<const std::byte>{
             reinterpret_cast<const std::byte *>(default_cjk_font_bytes), sizeof(default_cjk_font_bytes)};
     }
+
+    std::span<const std::byte> embedded_default_emoji_font_bytes() noexcept {
+        return std::span<const std::byte>{
+            reinterpret_cast<const std::byte *>(default_emoji_font_bytes), sizeof(default_emoji_font_bytes)};
+    }
 } // namespace SFT::Text
 ")
 
@@ -80,4 +100,5 @@ ${_sturdy_cjk_bytes_body}
 
     # Both fonts are the Maple Mono project's, under the SIL Open Font License; the text ships with the binary like every other license.
     sturdy_register_license_file(maple_mono "${CMAKE_SOURCE_DIR}/Fonts/MAPLE_LICENSE.txt")
+    sturdy_register_license_file(noto_color_emoji "${CMAKE_SOURCE_DIR}/Fonts/NOTO_EMOJI_LICENSE.txt")
 endfunction()

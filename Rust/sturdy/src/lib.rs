@@ -59,6 +59,7 @@ pub mod select;
 pub mod shader_compiler;
 pub mod sync;
 pub mod task;
+pub mod fonts;
 pub mod text;
 pub mod text_render;
 pub mod time;

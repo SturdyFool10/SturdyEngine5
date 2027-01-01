@@ -108,6 +108,60 @@ pub mod ffi {
         variants: FontVariantsDesc,
         /// `font-variation-settings`: any axis tag, registered or custom.
         variations: Vec<FontVariation>,
+        /// Leave the colour emoji font out of the stack (`StackRequest::emoji = false`).
+        no_emoji: bool,
+        /// Leave the coverage fallbacks (CJK, symbols, other scripts) out (`StackRequest::fallbacks = false`).
+        no_fallbacks: bool,
+        /// The glyph groups the fallbacks must cover (`latin`, `han`, `thai`, ...); empty = the engine's default list.
+        groups: Vec<String>,
+        /// Emoji families tried before the manager's emoji chain, for this stack only.
+        emoji_families: Vec<String>,
+        /// Families attached as fallbacks in this order, before the engine's coverage picks.
+        fallback_families: Vec<String>,
+    }
+
+    /// `SFT::Text::FontSettings`, the font manager's process-wide configuration.
+    #[derive(Debug, Clone, Default)]
+    struct FontManagerSettings {
+        default_ui_font_family: String,
+        default_world_font_family: String,
+        emoji_font_family: String,
+        extra_search_directories: Vec<String>,
+        use_system_fonts: bool,
+        /// 0 = Auto, 1 = PreferEmbedded, 2 = PreferSystem.
+        cjk_policy: u8,
+        /// 0 = PreferEmbedded (bundled Noto Color Emoji first), 1 = PreferSystem.
+        emoji_policy: u8,
+        /// -1 = from the user's locale, else 0 Simplified, 1 Traditional, 2 Japanese, 3 Korean.
+        cjk_variant: i8,
+    }
+
+    /// One font face the font manager knows (`SFT::Text::FontFaceInfo`).
+    #[derive(Debug, Clone, Default)]
+    struct FontFaceDesc {
+        /// False when a lookup found nothing; every other field is then empty.
+        found: bool,
+        family: String,
+        subfamily: String,
+        legacy_family: String,
+        post_script_name: String,
+        /// Empty for a bundled font.
+        file_path: String,
+        face_index: u32,
+        weight: u16,
+        width: u16,
+        weight_min: u16,
+        weight_max: u16,
+        bold: bool,
+        italic: bool,
+        monospace: bool,
+        /// Has colour glyphs (an emoji font).
+        color: bool,
+        variable: bool,
+        /// Compiled into the engine (Maple Mono, Noto Color Emoji) or registered from memory, rather than a file.
+        bundled: bool,
+        /// How many code points the face has glyphs for.
+        codepoints: u32,
     }
 
     /// One variation axis of a font.
@@ -1003,6 +1057,35 @@ pub mod ffi {
         fn ui_bindless_textures() -> bool;
         /// Every installed font family name (sorted, unique). The first call scans the system font directories.
         fn ui_system_font_families() -> Vec<String>;
+
+        /// The font manager's settings (`FontManager::settings`).
+        fn font_manager_settings() -> FontManagerSettings;
+        /// Replaces the settings (`FontManager::configure`); stacks built from now on follow them, already registered UI fonts keep theirs.
+        fn font_manager_configure(settings: &FontManagerSettings);
+        /// Overrides the families tried for a role (`ui`, `emoji`, `cjk`, ...) ahead of its defaults. Returns an error for an unknown role.
+        fn font_manager_set_role_families(role: &str, families: &Vec<String>) -> String;
+        /// Overrides the families tried to cover a glyph group (`thai`, `han`, ...). Returns an error for an unknown group.
+        fn font_manager_set_group_families(group: &str, families: &Vec<String>) -> String;
+        /// Adds a font file, or every font in a directory, to the catalog; returns how many faces were added.
+        fn font_manager_register_font_path(path: &str) -> usize;
+        /// Adds a font held in memory (the bytes are copied and kept for the life of the process); returns how many faces were added.
+        fn font_manager_register_font_bytes(bytes: &[u8]) -> usize;
+        /// Adds a font whose bytes live for the whole program (`kind 3` of `FontSource`: read in place, never copied).
+        fn font_manager_register_font_static(static_ptr: u64, static_len: u64) -> usize;
+        /// Starts scanning the system's fonts on a background thread.
+        fn font_manager_prewarm();
+        /// Every face available: bundled, registered and (unless disabled) the system's.
+        fn font_manager_faces() -> Vec<FontFaceDesc>;
+        /// The directories scanned for fonts on this machine.
+        fn font_manager_search_directories() -> Vec<String>;
+        /// The face a role resolves to for the given style; `found` is false when the role has no font here.
+        fn font_manager_resolve_role(role: &str, weight: u16, italic: bool, error: &mut String) -> FontFaceDesc;
+        /// The face that draws a glyph group.
+        fn font_manager_resolve_group(group: &str, weight: u16, italic: bool, error: &mut String) -> FontFaceDesc;
+        /// The face a family name (or generic name) names, nearest in style.
+        fn font_manager_find_face(family: &str, weight: u16, italic: bool) -> FontFaceDesc;
+        /// The Han form in effect: 0 Simplified, 1 Traditional, 2 Japanese, 3 Korean.
+        fn font_manager_cjk_variant() -> u8;
         /// The variation axes of the font `source` names (empty for a static font); `error` is set on load failure.
         fn ui_font_variation_axes(source: &FontSource, error: &mut String) -> Vec<FontAxisInfo>;
 

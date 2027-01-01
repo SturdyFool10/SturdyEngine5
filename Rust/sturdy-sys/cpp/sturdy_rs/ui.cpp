@@ -212,6 +212,23 @@ namespace sturdy_rs::ui {
             request.weight = spec.weight != 0 ? spec.weight : std::uint16_t{400};
             request.italic = spec.italic;
             request.language = std::string(spec.language);
+            request.emoji = !spec.no_emoji;
+            for (const rust::String &family : spec.emoji_families) {
+                request.emoji_families.emplace_back(std::string(family));
+            }
+            for (const rust::String &family : spec.fallback_families) {
+                request.fallback_families.emplace_back(std::string(family));
+            }
+            request.fallbacks = !spec.no_fallbacks;
+            for (const rust::String &group : spec.groups) {
+                const std::string group_name{std::string(group)};
+                const SFT::Text::GlyphGroup parsed = SFT::Text::glyph_group_from_name(group_name);
+                if (parsed == SFT::Text::GlyphGroup::Count) {
+                    error = "unknown glyph group '" + group_name + "'";
+                    return std::nullopt;
+                }
+                request.groups.push_back(parsed);
+            }
             for (const FontVariation &variation : spec.variations) {
                 request.variations.push_back(SFT::Text::FontVariationSetting{.tag = std::string(variation.tag), .value = variation.value});
             }
@@ -650,6 +667,16 @@ namespace sturdy_rs::ui {
             for (const rust::String &family : spec.families) {
                 key += "|" + std::string(family);
             }
+            key += std::string(spec.no_emoji ? "|-e" : "|+e") + (spec.no_fallbacks ? "-f" : "+f");
+            for (const rust::String &group : spec.groups) {
+                key += "|g" + std::string(group);
+            }
+            for (const rust::String &family : spec.emoji_families) {
+                key += "|E" + std::string(family);
+            }
+            for (const rust::String &family : spec.fallback_families) {
+                key += "|F" + std::string(family);
+            }
             key += "#" + SFT::Text::join_feature_specifications(SFT::Text::variant_features(request->variants)) + "#";
             for (const FontVariation &variation : spec.variations) {
                 key += std::string(variation.tag) + "=" + std::to_string(variation.value) + ",";
@@ -847,6 +874,171 @@ namespace sturdy_rs::ui {
             out.push_back(rust::String::lossy(family));
         }
         return out;
+    }
+
+    namespace {
+        rust::Vec<rust::String> to_rust_strings(const std::vector<std::string> &values) {
+            rust::Vec<rust::String> out;
+            for (const std::string &value : values) {
+                out.push_back(rust::String::lossy(value));
+            }
+            return out;
+        }
+
+        std::vector<std::string> from_rust_strings(const rust::Vec<rust::String> &values) {
+            std::vector<std::string> out;
+            out.reserve(values.size());
+            for (const rust::String &value : values) {
+                out.emplace_back(std::string(value));
+            }
+            return out;
+        }
+
+        FontFaceDesc describe_face(const std::optional<SFT::Text::FontFaceInfo> &face) {
+            FontFaceDesc out{};
+            if (!face) {
+                return out;
+            }
+            out.found = true;
+            out.family = rust::String::lossy(face->family.cpp_string());
+            out.subfamily = rust::String::lossy(face->subfamily.cpp_string());
+            out.legacy_family = rust::String::lossy(face->legacy_family.cpp_string());
+            out.post_script_name = rust::String::lossy(face->post_script_name);
+            out.file_path = rust::String::lossy(face->file_path);
+            out.face_index = face->face_index;
+            out.weight = face->weight;
+            out.width = face->width;
+            out.weight_min = face->weight_min;
+            out.weight_max = face->weight_max;
+            out.bold = face->bold;
+            out.italic = face->italic;
+            out.monospace = face->monospace;
+            out.color = face->color;
+            out.variable = face->variable;
+            out.bundled = !face->embedded.empty();
+            out.codepoints = face->coverage ? face->coverage->size() : 0;
+            return out;
+        }
+    } // namespace
+
+    FontManagerSettings font_manager_settings() {
+        const SFT::Text::FontSettings settings = SFT::Text::FontManager::global().settings();
+        FontManagerSettings out{};
+        out.default_ui_font_family = rust::String::lossy(settings.default_ui_font_family.cpp_string());
+        out.default_world_font_family = rust::String::lossy(settings.default_world_font_family.cpp_string());
+        out.emoji_font_family = rust::String::lossy(settings.emoji_font_family.cpp_string());
+        out.extra_search_directories = to_rust_strings(settings.extra_search_directories);
+        out.use_system_fonts = settings.use_system_fonts;
+        out.cjk_policy = static_cast<std::uint8_t>(settings.cjk_policy);
+        out.emoji_policy = static_cast<std::uint8_t>(settings.emoji_policy);
+        out.cjk_variant = settings.cjk_variant ? static_cast<std::int8_t>(*settings.cjk_variant) : std::int8_t{-1};
+        return out;
+    }
+
+    void font_manager_configure(const FontManagerSettings &settings) {
+        SFT::Text::FontSettings out;
+        out.default_ui_font_family = SFT::UString{std::string(settings.default_ui_font_family)};
+        out.default_world_font_family = SFT::UString{std::string(settings.default_world_font_family)};
+        out.emoji_font_family = SFT::UString{std::string(settings.emoji_font_family)};
+        out.extra_search_directories = from_rust_strings(settings.extra_search_directories);
+        out.use_system_fonts = settings.use_system_fonts;
+        out.cjk_policy = static_cast<SFT::Text::CjkPolicy>(std::min<std::uint8_t>(settings.cjk_policy, 2));
+        out.emoji_policy = static_cast<SFT::Text::EmojiPolicy>(std::min<std::uint8_t>(settings.emoji_policy, 1));
+        if (settings.cjk_variant >= 0) {
+            out.cjk_variant = static_cast<SFT::Text::CjkVariant>(std::min<std::int8_t>(settings.cjk_variant, 3));
+        }
+        SFT::Text::FontManager::global().configure(std::move(out));
+    }
+
+    rust::String font_manager_set_role_families(rust::Str role, const rust::Vec<rust::String> &families) {
+        const std::string name{role.data(), role.size()};
+        const std::optional<SFT::Text::FontRole> parsed = SFT::Text::font_role_from_name(name);
+        if (!parsed) {
+            return rust::String("unknown font role '" + name + "'");
+        }
+        SFT::Text::FontManager::global().set_role_families(*parsed, from_rust_strings(families));
+        return rust::String();
+    }
+
+    rust::String font_manager_set_group_families(rust::Str group, const rust::Vec<rust::String> &families) {
+        const std::string name{group.data(), group.size()};
+        const SFT::Text::GlyphGroup parsed = SFT::Text::glyph_group_from_name(name);
+        if (parsed == SFT::Text::GlyphGroup::Count) {
+            return rust::String("unknown glyph group '" + name + "'");
+        }
+        SFT::Text::FontManager::global().set_group_families(parsed, from_rust_strings(families));
+        return rust::String();
+    }
+
+    std::size_t font_manager_register_font_path(rust::Str path) {
+        return SFT::Text::FontManager::global().register_font_path(std::filesystem::path(std::string(path.data(), path.size())));
+    }
+
+    std::size_t font_manager_register_font_bytes(rust::Slice<const std::uint8_t> bytes) {
+        // The manager keeps the span for the life of the process, so the copy is deliberately never freed.
+        auto *copy = new std::byte[bytes.size()];
+        std::memcpy(copy, bytes.data(), bytes.size());
+        return SFT::Text::FontManager::global().register_font_bytes(std::span<const std::byte>{copy, bytes.size()});
+    }
+
+    std::size_t font_manager_register_font_static(std::uint64_t static_ptr, std::uint64_t static_len) {
+        return SFT::Text::FontManager::global().register_font_bytes(
+            std::span<const std::byte>{reinterpret_cast<const std::byte *>(static_cast<std::uintptr_t>(static_ptr)), static_cast<std::size_t>(static_len)});
+    }
+
+    void font_manager_prewarm() {
+        SFT::Text::FontManager::global().prewarm();
+    }
+
+    rust::Vec<FontFaceDesc> font_manager_faces() {
+        rust::Vec<FontFaceDesc> out;
+        const std::shared_ptr<const SFT::Text::FontCatalog> catalog = SFT::Text::FontManager::global().catalog();
+        for (const SFT::Text::FontFaceInfo &face : catalog->faces()) {
+            out.push_back(describe_face(face));
+        }
+        return out;
+    }
+
+    rust::Vec<rust::String> font_manager_search_directories() {
+        return to_rust_strings(SFT::Text::FontManager::global().search_directories());
+    }
+
+    FontFaceDesc font_manager_resolve_role(rust::Str role, std::uint16_t weight, bool italic, rust::String &error) {
+        const std::string name{role.data(), role.size()};
+        const std::optional<SFT::Text::FontRole> parsed = SFT::Text::font_role_from_name(name);
+        if (!parsed) {
+            error = rust::String("unknown font role '" + name + "'");
+            return FontFaceDesc{};
+        }
+        SFT::Text::FontQuery query;
+        query.weight = weight != 0 ? weight : std::uint16_t{400};
+        query.italic = italic;
+        return describe_face(SFT::Text::FontManager::global().resolve(*parsed, query));
+    }
+
+    FontFaceDesc font_manager_resolve_group(rust::Str group, std::uint16_t weight, bool italic, rust::String &error) {
+        const std::string name{group.data(), group.size()};
+        const SFT::Text::GlyphGroup parsed = SFT::Text::glyph_group_from_name(name);
+        if (parsed == SFT::Text::GlyphGroup::Count) {
+            error = rust::String("unknown glyph group '" + name + "'");
+            return FontFaceDesc{};
+        }
+        SFT::Text::FontQuery query;
+        query.weight = weight != 0 ? weight : std::uint16_t{400};
+        query.italic = italic;
+        return describe_face(SFT::Text::FontManager::global().resolve_group(parsed, query));
+    }
+
+    FontFaceDesc font_manager_find_face(rust::Str family, std::uint16_t weight, bool italic) {
+        SFT::Text::FontQuery query;
+        query.family = std::string(family.data(), family.size());
+        query.weight = weight != 0 ? weight : std::uint16_t{400};
+        query.italic = italic;
+        return describe_face(SFT::Text::FontManager::global().find_face(query));
+    }
+
+    std::uint8_t font_manager_cjk_variant() {
+        return static_cast<std::uint8_t>(SFT::Text::FontManager::global().cjk_variant());
     }
 
     bool ui_register_font(EngineView &engine, rust::Str path, std::uint16_t font_id) {

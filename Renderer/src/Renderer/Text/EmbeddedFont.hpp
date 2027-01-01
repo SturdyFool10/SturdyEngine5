@@ -25,4 +25,10 @@ namespace SFT::Text {
     /// @note This function does not throw exceptions.
     [[nodiscard]] std::span<const std::byte> embedded_default_cjk_font_bytes() noexcept;
 
+    /// Returns the bytes of the bundled colour emoji font (Noto Color Emoji), the default for `FontRole::Emoji` so emoji look the same on every
+    /// machine. Backed by static storage like `embedded_default_font_bytes`.
+    ///
+    /// @note This function does not throw exceptions.
+    [[nodiscard]] std::span<const std::byte> embedded_default_emoji_font_bytes() noexcept;
+
 } // namespace SFT::Text

@@ -135,6 +135,7 @@ namespace SFT::Text {
             bool bundled_loaded = false;
             std::optional<FontFaceInfo> bundled_ui;
             std::optional<FontFaceInfo> bundled_cjk;
+            std::optional<FontFaceInfo> bundled_emoji;
 
             vector<FontFaceInfo> extra_faces;
             bool extra_scanned = false;
@@ -173,6 +174,7 @@ namespace SFT::Text {
             };
             data.bundled_ui = add(embedded_default_font_bytes());
             data.bundled_cjk = add(embedded_default_cjk_font_bytes());
+            data.bundled_emoji = add(embedded_default_emoji_font_bytes());
         }
 
         std::shared_ptr<const FontCatalog> catalog_of(Data &data) {
@@ -302,7 +304,13 @@ namespace SFT::Text {
                 break;
             case FontRole::Emoji:
                 push(data.settings.emoji_font_family.cpp_string());
-                append_platform(chain, PlatformFontKind::Emoji);
+                if (data.settings.emoji_policy == EmojiPolicy::PreferEmbedded) {
+                    push(family_of(data.bundled_emoji));
+                    append_platform(chain, PlatformFontKind::Emoji);
+                } else {
+                    append_platform(chain, PlatformFontKind::Emoji);
+                    push(family_of(data.bundled_emoji));
+                }
                 break;
             case FontRole::Symbols: append_platform(chain, PlatformFontKind::Symbols); break;
             case FontRole::Math: append_platform(chain, PlatformFontKind::Math); break;
@@ -488,6 +496,12 @@ namespace SFT::Text {
         string request_key(const StackRequest &request) {
             string key = string{font_role_name(request.role)} + "|" + std::to_string(request.weight) + (request.italic ? "i" : "n") +
                          (request.emoji ? "e" : "-") + (request.fallbacks ? "f" : "-");
+            for (const string &family : request.emoji_families) {
+                key += "|E" + family;
+            }
+            for (const string &family : request.fallback_families) {
+                key += "|F" + family;
+            }
             for (const string &family : request.families) {
                 key += "|" + family;
             }
@@ -548,13 +562,35 @@ namespace SFT::Text {
 
             std::optional<ResolvedFontStack::Entry> emoji;
             if (request.emoji && !primary->face.color) {
-                if (std::optional<FontFaceInfo> face = resolve_role(data, FontRole::Emoji, FontQuery{}, 0);
-                    face && chosen.insert(face->key()).second) {
+                std::optional<FontFaceInfo> face;
+                if (!request.emoji_families.empty()) {
+                    face = resolve_names(data, request.emoji_families, FontQuery{}, 0, GlyphGroup::Emoji, 0.1f);
+                }
+                if (!face) {
+                    face = resolve_role(data, FontRole::Emoji, FontQuery{}, 0);
+                }
+                if (face && chosen.insert(face->key()).second) {
                     emoji = load_entry(data, *face, 0);
                 }
             }
 
             vector<ResolvedFontStack::Entry> fallbacks;
+            const auto add = [&](const FontFaceInfo &face) {
+                if (fallbacks.size() >= max_fallbacks || !chosen.insert(face.key()).second) {
+                    return false;
+                }
+                if (std::optional<ResolvedFontStack::Entry> entry = load_entry(data, face, request.weight, request.variations)) {
+                    fallbacks.push_back(std::move(*entry));
+                    return true;
+                }
+                return false;
+            };
+            // The application's own fallbacks, in its order, come before any the engine picks (and stay when `fallbacks` is off).
+            for (const string &name : request.fallback_families) {
+                if (const std::optional<FontFaceInfo> face = resolve_names(data, std::span<const string>{&name, 1}, style, 0, GlyphGroup::Count, 0.0f)) {
+                    add(*face);
+                }
+            }
             if (request.fallbacks) {
                 const std::shared_ptr<const FontCatalog> catalog = catalog_of(data);
                 const vector<GlyphGroup> groups = request.groups.empty()
@@ -565,16 +601,6 @@ namespace SFT::Text {
                         return true;
                     }
                     return std::ranges::any_of(fallbacks, [&](const ResolvedFontStack::Entry &entry) { return covers(entry.face, group, 0.9f); });
-                };
-                const auto add = [&](const FontFaceInfo &face) {
-                    if (fallbacks.size() >= max_fallbacks || !chosen.insert(face.key()).second) {
-                        return false;
-                    }
-                    if (std::optional<ResolvedFontStack::Entry> entry = load_entry(data, face, request.weight, request.variations)) {
-                        fallbacks.push_back(std::move(*entry));
-                        return true;
-                    }
-                    return false;
                 };
                 for (const GlyphGroup group : groups) {
                     if (group == GlyphGroup::Emoji || already_covered(group)) {

@@ -33,7 +33,7 @@ namespace SFT::Text {
         Sans,
         Serif,
         Mono,
-        /// Colour emoji.
+        /// Colour emoji: the bundled Noto Color Emoji unless `FontSettings` (or `set_role_families`) names another.
         Emoji,
         Symbols,
         Math,
@@ -60,11 +60,22 @@ namespace SFT::Text {
         PreferSystem,
     };
 
+    /// Where the colour emoji come from.
+    enum class EmojiPolicy : u8 {
+        /// The bundled Noto Color Emoji first: the same emoji on every machine. The platform's emoji font is the fallback.
+        PreferEmbedded,
+        /// The platform's emoji font first (Apple Color Emoji, Segoe UI Emoji, the installed Noto); the bundled font only when none is installed.
+        PreferSystem,
+    };
+
     struct FontSettings {
         /// Replaces bundled Maple as `FontRole::Ui` when that family is installed (or registered).
         UString default_ui_font_family;
         UString default_world_font_family;
+        /// The colour emoji family to use instead of the bundled Noto Color Emoji (any installed or registered family). Tried before everything
+        /// else in `FontRole::Emoji`'s chain; when it is not found the policy below decides.
         UString emoji_font_family;
+        EmojiPolicy emoji_policy = EmojiPolicy::PreferEmbedded;
         /// Scanned in addition to the system's and the application's own `Fonts` directories.
         vector<string> extra_search_directories;
         /// False limits the catalog to the bundled fonts, the application's `Fonts` directories and `extra_search_directories`, which is what a test
@@ -91,6 +102,11 @@ namespace SFT::Text {
         bool italic = false;
         /// Attach the colour emoji font.
         bool emoji = true;
+        /// Emoji families to try before the manager's `FontRole::Emoji` chain (this stack only); the first that is installed or registered wins.
+        vector<string> emoji_families;
+        /// Families attached as fallbacks, in order, right after the primary and emoji font and before the ones the engine picks by coverage
+        /// (the CJK font first, then the user's extras, say). They stay when `fallbacks` is false; one not installed is skipped.
+        vector<string> fallback_families;
         /// Attach fallbacks for the glyph groups the primary does not cover (CJK, symbols, other scripts).
         bool fallbacks = true;
         /// The glyph groups to cover; empty means `default_fallback_groups()`.
