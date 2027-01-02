@@ -17,7 +17,9 @@
 #include <Foundation/Foundation.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
+#include <filesystem>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -112,6 +114,24 @@ namespace {
                              "no UI frame is open on this thread; call sturdy_ui_begin first");
         }
         *out_context = context;
+        return STURDY_OK;
+    }
+
+    template <class Body>
+    [[nodiscard]] SturdyResult with_ui_engine(SturdyEngine engine, Body &&body) {
+        return guarded([&]() -> SturdyResult {
+            E::Engine *resolved = nullptr;
+            if (const SturdyResult result = resolve_engine(engine, &resolved); result != STURDY_OK) return result;
+            return body(*resolved);
+        });
+    }
+
+    template <class Result>
+    [[nodiscard]] SturdyResult texture_out(const Result &result, uint64_t *out) {
+        if (!result) {
+            return set_error(STURDY_ERROR_NOT_AVAILABLE, result.error().message.cpp_string().c_str());
+        }
+        *out = result->value;
         return STURDY_OK;
     }
 
@@ -1040,6 +1060,99 @@ SturdyResult STURDY_ABI_CALL sturdy_ui_pointer_down(SturdyEngine engine, SturdyB
             return to_result(down.error());
         }
         *out_down = *down ? STURDY_TRUE : STURDY_FALSE;
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_ui_image(SturdyEngine engine, const SturdyUiElement *element, uint64_t texture, SturdyBool nearest, SturdyUiImageFit fit,
+                                             const float *position, const float *intrinsic_size) {
+    return guarded([&]() -> SturdyResult {
+        (void)engine;
+        if (element == nullptr) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "element must not be null");
+        }
+        if (element->struct_size != sizeof(SturdyUiElement)) {
+            return set_error(STURDY_ERROR_UNSUPPORTED_STRUCT_SIZE, "SturdyUiElement size does not match this engine build");
+        }
+        if (static_cast<uint32_t>(fit) > static_cast<uint32_t>(STURDY_UI_IMAGE_FIT_SCALE_DOWN)) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "unknown image fit");
+        }
+        glm::vec2 placed{0.5f, 0.5f};
+        glm::vec2 size{0.0f};
+        if (position != nullptr) {
+            if (!std::isfinite(position[0]) || !std::isfinite(position[1])) return set_error(STURDY_ERROR_INVALID_ARGUMENT, "position must be finite");
+            placed = {position[0], position[1]};
+        }
+        if (intrinsic_size != nullptr) {
+            if (!std::isfinite(intrinsic_size[0]) || !std::isfinite(intrinsic_size[1]) || intrinsic_size[0] < 0.0f || intrinsic_size[1] < 0.0f) {
+                return set_error(STURDY_ERROR_INVALID_ARGUMENT, "intrinsic_size must be finite and not negative");
+            }
+            size = {intrinsic_size[0], intrinsic_size[1]};
+        }
+        const auto drawn = E::foreign_ui_image(SFT::Ffi::to_foreign_element(*element), texture, nearest != STURDY_FALSE, static_cast<SFT::u8>(fit), placed, size);
+        return drawn ? STURDY_OK : to_result(drawn.error());
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_ui_svg(SturdyEngine engine, const SturdyUiElement *element, uint64_t texture) {
+    return guarded([&]() -> SturdyResult {
+        (void)engine;
+        if (element == nullptr) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "element must not be null");
+        }
+        if (element->struct_size != sizeof(SturdyUiElement)) {
+            return set_error(STURDY_ERROR_UNSUPPORTED_STRUCT_SIZE, "SturdyUiElement size does not match this engine build");
+        }
+        const auto drawn = E::foreign_ui_svg(SFT::Ffi::to_foreign_element(*element), texture);
+        return drawn ? STURDY_OK : to_result(drawn.error());
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_ui_image_load(SturdyEngine engine, const char *path, SturdyBool srgb, uint64_t *out_texture) {
+    return with_ui_engine(engine, [&](E::Engine &e) -> SturdyResult {
+        if (path == nullptr || out_texture == nullptr) return set_error(STURDY_ERROR_INVALID_ARGUMENT, "path and out_texture must not be null");
+        return texture_out(e.ui_image_cache().resolve(e.assets(), std::filesystem::path{path}, srgb != STURDY_FALSE ? E::TextureColorSpace::Srgb : E::TextureColorSpace::Linear),
+                           out_texture);
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_ui_image_cache_clear(SturdyEngine engine) {
+    return with_ui_engine(engine, [&](E::Engine &e) -> SturdyResult {
+        e.ui_image_cache().clear();
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_ui_svg_load(SturdyEngine engine, const char *path, float target_px, uint64_t *out_texture) {
+    return with_ui_engine(engine, [&](E::Engine &e) -> SturdyResult {
+        if (path == nullptr || out_texture == nullptr || !std::isfinite(target_px) || !(target_px > 0.0f)) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "path and out_texture must not be null and target_px must be positive and finite");
+        }
+        return texture_out(e.ui_svg_cache().resolve(e.assets(), std::filesystem::path{path}, target_px), out_texture);
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_ui_svg_load_data(SturdyEngine engine, const char *name, const char *svg, uint64_t svg_size, float target_px, uint64_t *out_texture) {
+    return with_ui_engine(engine, [&](E::Engine &e) -> SturdyResult {
+        if (name == nullptr || (svg == nullptr && svg_size != 0) || out_texture == nullptr || !std::isfinite(target_px) || !(target_px > 0.0f)) {
+            return set_error(STURDY_ERROR_INVALID_ARGUMENT, "name and out_texture must not be null, svg not when svg_size is not zero, and target_px must be positive and finite");
+        }
+        return texture_out(e.ui_svg_cache().resolve_data(e.assets(), std::string_view{name}, std::string_view{svg != nullptr ? svg : "", static_cast<std::size_t>(svg_size)}, target_px),
+                           out_texture);
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_ui_svg_set_raster_scale(SturdyEngine engine, float scale) {
+    return with_ui_engine(engine, [&](E::Engine &e) -> SturdyResult {
+        if (!std::isfinite(scale) || !(scale > 0.0f)) return set_error(STURDY_ERROR_INVALID_ARGUMENT, "scale must be positive and finite");
+        e.ui_svg_cache().set_raster_scale(scale);
+        return STURDY_OK;
+    });
+}
+
+SturdyResult STURDY_ABI_CALL sturdy_ui_svg_cache_clear(SturdyEngine engine) {
+    return with_ui_engine(engine, [&](E::Engine &e) -> SturdyResult {
+        e.ui_svg_cache().clear_and_unload(e.assets());
         return STURDY_OK;
     });
 }

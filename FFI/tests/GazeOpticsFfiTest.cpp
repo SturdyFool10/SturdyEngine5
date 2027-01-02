@@ -83,6 +83,7 @@ int main() {
     SturdyVrSettings vr{};
     check(sturdy_vr_settings_init(&vr) == STURDY_OK && vr.struct_size == sizeof(SturdyVrSettings) && vr.enabled == STURDY_FALSE, "vr_settings_init: VR off");
     check(vr.render_scale == 1.0f && vr.cpu_level == -1 && vr.gpu_level == -1, "vr defaults");
+    check(vr.features == nullptr && vr.feature_count == 0, "vr settings start with a NULL feature list (keep what is set)");
 
     // A provider the host registers itself: listed with its name and priority, accepts samples, and is gone after removal.
     uint32_t before = 0;

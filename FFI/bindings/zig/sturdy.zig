@@ -8,7 +8,7 @@
 const std = @import("std");
 
 pub const ABI_VERSION_MAJOR: u32 = 0;
-pub const ABI_VERSION_MINOR: u32 = 66;
+pub const ABI_VERSION_MINOR: u32 = 67;
 
 /// The all-zero value of a C struct: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
 pub fn zero(comptime T: type) T {
@@ -1760,6 +1760,14 @@ pub const STURDY_UI_HUE_LONGER: SturdyUiHueMethod = 1;
 pub const STURDY_UI_HUE_INCREASING: SturdyUiHueMethod = 2;
 pub const STURDY_UI_HUE_DECREASING: SturdyUiHueMethod = 3;
 
+/// How an image sits in its element's box (CSS `object-fit`).
+pub const SturdyUiImageFit = i32;
+pub const STURDY_UI_IMAGE_FIT_FILL: SturdyUiImageFit = 0;
+pub const STURDY_UI_IMAGE_FIT_CONTAIN: SturdyUiImageFit = 1;
+pub const STURDY_UI_IMAGE_FIT_COVER: SturdyUiImageFit = 2;
+pub const STURDY_UI_IMAGE_FIT_NONE: SturdyUiImageFit = 3;
+pub const STURDY_UI_IMAGE_FIT_SCALE_DOWN: SturdyUiImageFit = 4;
+
 pub const SturdyUiNavDecision = i32;
 pub const STURDY_UI_NAV_DEFAULT: SturdyUiNavDecision = 0;
 pub const STURDY_UI_NAV_GOTO: SturdyUiNavDecision = 1;
@@ -1833,10 +1841,24 @@ pub const STURDY_VOICE_EVENT_LOOPED: SturdyVoiceEventKind = 3;
 pub const STURDY_VOICE_EVENT_PAUSED: SturdyVoiceEventKind = 4;
 pub const STURDY_VOICE_EVENT_FINISHED: SturdyVoiceEventKind = 5;
 
+/// An action's kind.
+pub const SturdyVrActionType = i32;
+pub const STURDY_VR_ACTION_BOOLEAN: SturdyVrActionType = 0;
+pub const STURDY_VR_ACTION_FLOAT: SturdyVrActionType = 1;
+pub const STURDY_VR_ACTION_VECTOR2: SturdyVrActionType = 2;
+pub const STURDY_VR_ACTION_POSE: SturdyVrActionType = 3;
+pub const STURDY_VR_ACTION_HAPTIC: SturdyVrActionType = 4;
+
 pub const SturdyVrApplyMode = i32;
 pub const STURDY_VR_APPLY_NO_CHANGE: SturdyVrApplyMode = 0;
 pub const STURDY_VR_APPLY_IN_PLACE: SturdyVrApplyMode = 1;
 pub const STURDY_VR_APPLY_REBUILT: SturdyVrApplyMode = 2;
+
+/// A `SturdyVrSettings::features` value.
+pub const SturdyVrFeature = i32;
+pub const STURDY_VR_FEATURE_RUNTIME_FOVEATION: SturdyVrFeature = 0;
+pub const STURDY_VR_FEATURE_DEBUG_UTILS: SturdyVrFeature = 1;
+pub const STURDY_VR_FEATURE_FRAME_SYNTHESIS: SturdyVrFeature = 2;
 
 pub const SturdyVrFoveationMode = i32;
 pub const STURDY_VR_FOVEATION_OFF: SturdyVrFoveationMode = 0;
@@ -1848,6 +1870,14 @@ pub const SturdyVrHandSource = i32;
 pub const STURDY_VR_HAND_SOURCE_UNKNOWN: SturdyVrHandSource = 0;
 pub const STURDY_VR_HAND_SOURCE_UNOBSTRUCTED: SturdyVrHandSource = 1;
 pub const STURDY_VR_HAND_SOURCE_CONTROLLER: SturdyVrHandSource = 2;
+
+/// What a layer is.
+pub const SturdyVrLayerKind = i32;
+pub const STURDY_VR_LAYER_QUAD: SturdyVrLayerKind = 0;
+pub const STURDY_VR_LAYER_CYLINDER: SturdyVrLayerKind = 1;
+pub const STURDY_VR_LAYER_EQUIRECT: SturdyVrLayerKind = 2;
+pub const STURDY_VR_LAYER_EQUIRECT2: SturdyVrLayerKind = 3;
+pub const STURDY_VR_LAYER_CUBE: SturdyVrLayerKind = 4;
 
 pub const SturdyVrState = i32;
 pub const STURDY_VR_STATE_OFF: SturdyVrState = 0;
@@ -11932,6 +11962,86 @@ comptime {
     if (@offsetOf(SturdyVolumetricFogSettings, "wind") != 88) @compileError("SturdyVolumetricFogSettings.wind: offset differs from the C header");
 }
 
+pub const SturdyVrAction = extern struct {
+    /// Index into the action sets given with it.
+    set: u32,
+    @"type": i32,
+    /// OpenXR names: lower case letters, digits, '-', '_' and '.'.
+    name: [*c]const u8,
+    localized_name: [*c]const u8,
+    /// User paths the action is split by ("/user/hand/left", ...); may be NULL.
+    subaction_paths: [*c]const [*c]const u8,
+    subaction_path_count: u32,
+};
+comptime {
+    if (@sizeOf(SturdyVrAction) != 40 or @alignOf(SturdyVrAction) != 8) @compileError("SturdyVrAction: layout differs from the C header");
+    if (@offsetOf(SturdyVrAction, "set") != 0) @compileError("SturdyVrAction.set: offset differs from the C header");
+    if (@offsetOf(SturdyVrAction, "type") != 4) @compileError("SturdyVrAction.type: offset differs from the C header");
+    if (@offsetOf(SturdyVrAction, "name") != 8) @compileError("SturdyVrAction.name: offset differs from the C header");
+    if (@offsetOf(SturdyVrAction, "localized_name") != 16) @compileError("SturdyVrAction.localized_name: offset differs from the C header");
+    if (@offsetOf(SturdyVrAction, "subaction_paths") != 24) @compileError("SturdyVrAction.subaction_paths: offset differs from the C header");
+    if (@offsetOf(SturdyVrAction, "subaction_path_count") != 32) @compileError("SturdyVrAction.subaction_path_count: offset differs from the C header");
+}
+
+pub const SturdyVrActionSet = extern struct {
+    name: [*c]const u8,
+    localized_name: [*c]const u8,
+    priority: u32,
+};
+comptime {
+    if (@sizeOf(SturdyVrActionSet) != 24 or @alignOf(SturdyVrActionSet) != 8) @compileError("SturdyVrActionSet: layout differs from the C header");
+    if (@offsetOf(SturdyVrActionSet, "name") != 0) @compileError("SturdyVrActionSet.name: offset differs from the C header");
+    if (@offsetOf(SturdyVrActionSet, "localized_name") != 8) @compileError("SturdyVrActionSet.localized_name: offset differs from the C header");
+    if (@offsetOf(SturdyVrActionSet, "priority") != 16) @compileError("SturdyVrActionSet.priority: offset differs from the C header");
+}
+
+/// A suggested binding: an action (its index in the actions given with it) to an input path.
+pub const SturdyVrBinding = extern struct {
+    action: u32,
+    path: [*c]const u8,
+};
+comptime {
+    if (@sizeOf(SturdyVrBinding) != 16 or @alignOf(SturdyVrBinding) != 8) @compileError("SturdyVrBinding: layout differs from the C header");
+    if (@offsetOf(SturdyVrBinding, "action") != 0) @compileError("SturdyVrBinding.action: offset differs from the C header");
+    if (@offsetOf(SturdyVrBinding, "path") != 8) @compileError("SturdyVrBinding.path: offset differs from the C header");
+}
+
+pub const SturdyVrBooleanState = extern struct {
+    active: u8,
+    value: u8,
+    /// Changed since the last sync.
+    changed: u8,
+};
+comptime {
+    if (@sizeOf(SturdyVrBooleanState) != 3 or @alignOf(SturdyVrBooleanState) != 1) @compileError("SturdyVrBooleanState: layout differs from the C header");
+    if (@offsetOf(SturdyVrBooleanState, "active") != 0) @compileError("SturdyVrBooleanState.active: offset differs from the C header");
+    if (@offsetOf(SturdyVrBooleanState, "value") != 1) @compileError("SturdyVrBooleanState.value: offset differs from the C header");
+    if (@offsetOf(SturdyVrBooleanState, "changed") != 2) @compileError("SturdyVrBooleanState.changed: offset differs from the C header");
+}
+
+pub const SturdyVrDpadBinding = extern struct {
+    /// The input the d-pad is made from ("/user/hand/left/input/thumbstick").
+    binding_path: [*c]const u8,
+    /// Index of the action set the d-pad's virtual paths belong to.
+    set: u32,
+    force_threshold: f32,
+    force_threshold_released: f32,
+    center_region: f32,
+    /// Radians.
+    wedge_angle: f32,
+    sticky: u8,
+};
+comptime {
+    if (@sizeOf(SturdyVrDpadBinding) != 32 or @alignOf(SturdyVrDpadBinding) != 8) @compileError("SturdyVrDpadBinding: layout differs from the C header");
+    if (@offsetOf(SturdyVrDpadBinding, "binding_path") != 0) @compileError("SturdyVrDpadBinding.binding_path: offset differs from the C header");
+    if (@offsetOf(SturdyVrDpadBinding, "set") != 8) @compileError("SturdyVrDpadBinding.set: offset differs from the C header");
+    if (@offsetOf(SturdyVrDpadBinding, "force_threshold") != 12) @compileError("SturdyVrDpadBinding.force_threshold: offset differs from the C header");
+    if (@offsetOf(SturdyVrDpadBinding, "force_threshold_released") != 16) @compileError("SturdyVrDpadBinding.force_threshold_released: offset differs from the C header");
+    if (@offsetOf(SturdyVrDpadBinding, "center_region") != 20) @compileError("SturdyVrDpadBinding.center_region: offset differs from the C header");
+    if (@offsetOf(SturdyVrDpadBinding, "wedge_angle") != 24) @compileError("SturdyVrDpadBinding.wedge_angle: offset differs from the C header");
+    if (@offsetOf(SturdyVrDpadBinding, "sticky") != 28) @compileError("SturdyVrDpadBinding.sticky: offset differs from the C header");
+}
+
 /// One eye: its pose and its field of view (OpenXR's signed angles in radians: `angle_left` and `angle_down` negative).
 pub const SturdyVrEyeView = extern struct {
     position: [3]f32,
@@ -11950,6 +12060,18 @@ comptime {
     if (@offsetOf(SturdyVrEyeView, "angle_right") != 32) @compileError("SturdyVrEyeView.angle_right: offset differs from the C header");
     if (@offsetOf(SturdyVrEyeView, "angle_up") != 36) @compileError("SturdyVrEyeView.angle_up: offset differs from the C header");
     if (@offsetOf(SturdyVrEyeView, "angle_down") != 40) @compileError("SturdyVrEyeView.angle_down: offset differs from the C header");
+}
+
+pub const SturdyVrFloatState = extern struct {
+    value: f32,
+    active: u8,
+    changed: u8,
+};
+comptime {
+    if (@sizeOf(SturdyVrFloatState) != 8 or @alignOf(SturdyVrFloatState) != 4) @compileError("SturdyVrFloatState: layout differs from the C header");
+    if (@offsetOf(SturdyVrFloatState, "value") != 0) @compileError("SturdyVrFloatState.value: offset differs from the C header");
+    if (@offsetOf(SturdyVrFloatState, "active") != 4) @compileError("SturdyVrFloatState.active: offset differs from the C header");
+    if (@offsetOf(SturdyVrFloatState, "changed") != 5) @compileError("SturdyVrFloatState.changed: offset differs from the C header");
 }
 
 /// One joint of a tracked hand.
@@ -12032,6 +12154,142 @@ comptime {
     if (@offsetOf(SturdyVrFrame, "hands") != 212) @compileError("SturdyVrFrame.hands: offset differs from the C header");
 }
 
+pub const SturdyVrHapticPoint = extern struct {
+    time_ns: i64,
+    value: f32,
+};
+comptime {
+    if (@sizeOf(SturdyVrHapticPoint) != 16 or @alignOf(SturdyVrHapticPoint) != 8) @compileError("SturdyVrHapticPoint: layout differs from the C header");
+    if (@offsetOf(SturdyVrHapticPoint, "time_ns") != 0) @compileError("SturdyVrHapticPoint.time_ns: offset differs from the C header");
+    if (@offsetOf(SturdyVrHapticPoint, "value") != 8) @compileError("SturdyVrHapticPoint.value: offset differs from the C header");
+}
+
+pub const SturdyVrHapticTransient = extern struct {
+    time_ns: i64,
+    amplitude: f32,
+    frequency: f32,
+};
+comptime {
+    if (@sizeOf(SturdyVrHapticTransient) != 16 or @alignOf(SturdyVrHapticTransient) != 8) @compileError("SturdyVrHapticTransient: layout differs from the C header");
+    if (@offsetOf(SturdyVrHapticTransient, "time_ns") != 0) @compileError("SturdyVrHapticTransient.time_ns: offset differs from the C header");
+    if (@offsetOf(SturdyVrHapticTransient, "amplitude") != 8) @compileError("SturdyVrHapticTransient.amplitude: offset differs from the C header");
+    if (@offsetOf(SturdyVrHapticTransient, "frequency") != 12) @compileError("SturdyVrHapticTransient.frequency: offset differs from the C header");
+}
+
+/// A layer on top of the headset view, drawn from one of your swapchains.
+pub const SturdyVrLayer = extern struct {
+    /// Set to `sizeof(SturdyVrLayer)`.
+    struct_size: u32,
+    kind: i32,
+    /// The space the pose is in (0: the runtime's reference space).
+    space: u32,
+    /// 0 both eyes, 1 left, 2 right.
+    eyes: u32,
+    swapchain: u32,
+    /// The array layer of the swapchain (the cube layer: the cube swapchain's).
+    array_index: u32,
+    /// The part of the swapchain image shown; `width` 0 means all of it.
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+    /// Position x y z, orientation x y z w.
+    pose: [7]f32,
+    /// Quad: width and height in metres. Equirect: texture scale.
+    size: [2]f32,
+    /// Equirect: texture bias.
+    bias: [2]f32,
+    /// Cylinder, equirect and equirect2: metres (0 for infinitely far, except the cylinder).
+    radius: f32,
+    /// Cylinder: the angle it spans, radians. Equirect2: the horizontal angle.
+    central_angle: f32,
+    aspect_ratio: f32,
+    upper_vertical_angle: f32,
+    lower_vertical_angle: f32,
+    correct_chromatic_aberration: u8,
+    blend_texture_source_alpha: u8,
+    unpremultiplied_alpha: u8,
+    inverted_alpha: u8,
+    /// Multiplies and offsets the colour (`XR_KHR_composition_layer_color_scale_bias`) when `use_color_scale_bias`.
+    use_color_scale_bias: u8,
+    color_scale: [4]f32,
+    color_bias: [4]f32,
+};
+comptime {
+    if (@sizeOf(SturdyVrLayer) != 144 or @alignOf(SturdyVrLayer) != 4) @compileError("SturdyVrLayer: layout differs from the C header");
+    if (@offsetOf(SturdyVrLayer, "struct_size") != 0) @compileError("SturdyVrLayer.struct_size: offset differs from the C header");
+    if (@offsetOf(SturdyVrLayer, "kind") != 4) @compileError("SturdyVrLayer.kind: offset differs from the C header");
+    if (@offsetOf(SturdyVrLayer, "space") != 8) @compileError("SturdyVrLayer.space: offset differs from the C header");
+    if (@offsetOf(SturdyVrLayer, "eyes") != 12) @compileError("SturdyVrLayer.eyes: offset differs from the C header");
+    if (@offsetOf(SturdyVrLayer, "swapchain") != 16) @compileError("SturdyVrLayer.swapchain: offset differs from the C header");
+    if (@offsetOf(SturdyVrLayer, "array_index") != 20) @compileError("SturdyVrLayer.array_index: offset differs from the C header");
+    if (@offsetOf(SturdyVrLayer, "x") != 24) @compileError("SturdyVrLayer.x: offset differs from the C header");
+    if (@offsetOf(SturdyVrLayer, "y") != 28) @compileError("SturdyVrLayer.y: offset differs from the C header");
+    if (@offsetOf(SturdyVrLayer, "width") != 32) @compileError("SturdyVrLayer.width: offset differs from the C header");
+    if (@offsetOf(SturdyVrLayer, "height") != 36) @compileError("SturdyVrLayer.height: offset differs from the C header");
+    if (@offsetOf(SturdyVrLayer, "pose") != 40) @compileError("SturdyVrLayer.pose: offset differs from the C header");
+    if (@offsetOf(SturdyVrLayer, "size") != 68) @compileError("SturdyVrLayer.size: offset differs from the C header");
+    if (@offsetOf(SturdyVrLayer, "bias") != 76) @compileError("SturdyVrLayer.bias: offset differs from the C header");
+    if (@offsetOf(SturdyVrLayer, "radius") != 84) @compileError("SturdyVrLayer.radius: offset differs from the C header");
+    if (@offsetOf(SturdyVrLayer, "central_angle") != 88) @compileError("SturdyVrLayer.central_angle: offset differs from the C header");
+    if (@offsetOf(SturdyVrLayer, "aspect_ratio") != 92) @compileError("SturdyVrLayer.aspect_ratio: offset differs from the C header");
+    if (@offsetOf(SturdyVrLayer, "upper_vertical_angle") != 96) @compileError("SturdyVrLayer.upper_vertical_angle: offset differs from the C header");
+    if (@offsetOf(SturdyVrLayer, "lower_vertical_angle") != 100) @compileError("SturdyVrLayer.lower_vertical_angle: offset differs from the C header");
+    if (@offsetOf(SturdyVrLayer, "correct_chromatic_aberration") != 104) @compileError("SturdyVrLayer.correct_chromatic_aberration: offset differs from the C header");
+    if (@offsetOf(SturdyVrLayer, "blend_texture_source_alpha") != 105) @compileError("SturdyVrLayer.blend_texture_source_alpha: offset differs from the C header");
+    if (@offsetOf(SturdyVrLayer, "unpremultiplied_alpha") != 106) @compileError("SturdyVrLayer.unpremultiplied_alpha: offset differs from the C header");
+    if (@offsetOf(SturdyVrLayer, "inverted_alpha") != 107) @compileError("SturdyVrLayer.inverted_alpha: offset differs from the C header");
+    if (@offsetOf(SturdyVrLayer, "use_color_scale_bias") != 108) @compileError("SturdyVrLayer.use_color_scale_bias: offset differs from the C header");
+    if (@offsetOf(SturdyVrLayer, "color_scale") != 112) @compileError("SturdyVrLayer.color_scale: offset differs from the C header");
+    if (@offsetOf(SturdyVrLayer, "color_bias") != 128) @compileError("SturdyVrLayer.color_bias: offset differs from the C header");
+}
+
+/// A parametric haptic effect (`XR_EXT_haptic_parametric`): amplitude and frequency envelopes plus transients.
+pub const SturdyVrParametricHaptic = extern struct {
+    amplitude: [*c]const SturdyVrHapticPoint,
+    amplitude_count: u32,
+    frequency: [*c]const SturdyVrHapticPoint,
+    frequency_count: u32,
+    transients: [*c]const SturdyVrHapticTransient,
+    transient_count: u32,
+    min_frequency_hz: f32,
+    max_frequency_hz: f32,
+    /// 0 none, 1 first, 2 intermediate, 3 last frame of a stream.
+    stream_frame: u32,
+};
+comptime {
+    if (@sizeOf(SturdyVrParametricHaptic) != 56 or @alignOf(SturdyVrParametricHaptic) != 8) @compileError("SturdyVrParametricHaptic: layout differs from the C header");
+    if (@offsetOf(SturdyVrParametricHaptic, "amplitude") != 0) @compileError("SturdyVrParametricHaptic.amplitude: offset differs from the C header");
+    if (@offsetOf(SturdyVrParametricHaptic, "amplitude_count") != 8) @compileError("SturdyVrParametricHaptic.amplitude_count: offset differs from the C header");
+    if (@offsetOf(SturdyVrParametricHaptic, "frequency") != 16) @compileError("SturdyVrParametricHaptic.frequency: offset differs from the C header");
+    if (@offsetOf(SturdyVrParametricHaptic, "frequency_count") != 24) @compileError("SturdyVrParametricHaptic.frequency_count: offset differs from the C header");
+    if (@offsetOf(SturdyVrParametricHaptic, "transients") != 32) @compileError("SturdyVrParametricHaptic.transients: offset differs from the C header");
+    if (@offsetOf(SturdyVrParametricHaptic, "transient_count") != 40) @compileError("SturdyVrParametricHaptic.transient_count: offset differs from the C header");
+    if (@offsetOf(SturdyVrParametricHaptic, "min_frequency_hz") != 44) @compileError("SturdyVrParametricHaptic.min_frequency_hz: offset differs from the C header");
+    if (@offsetOf(SturdyVrParametricHaptic, "max_frequency_hz") != 48) @compileError("SturdyVrParametricHaptic.max_frequency_hz: offset differs from the C header");
+    if (@offsetOf(SturdyVrParametricHaptic, "stream_frame") != 52) @compileError("SturdyVrParametricHaptic.stream_frame: offset differs from the C header");
+}
+
+pub const SturdyVrProfile = extern struct {
+    /// "/interaction_profiles/khr/simple_controller", ...
+    path: [*c]const u8,
+    /// An extension the profile needs; NULL for none. The profile is skipped when the runtime lacks it.
+    required_extension: [*c]const u8,
+    bindings: [*c]const SturdyVrBinding,
+    binding_count: u32,
+    dpad_bindings: [*c]const SturdyVrDpadBinding,
+    dpad_binding_count: u32,
+};
+comptime {
+    if (@sizeOf(SturdyVrProfile) != 48 or @alignOf(SturdyVrProfile) != 8) @compileError("SturdyVrProfile: layout differs from the C header");
+    if (@offsetOf(SturdyVrProfile, "path") != 0) @compileError("SturdyVrProfile.path: offset differs from the C header");
+    if (@offsetOf(SturdyVrProfile, "required_extension") != 8) @compileError("SturdyVrProfile.required_extension: offset differs from the C header");
+    if (@offsetOf(SturdyVrProfile, "bindings") != 16) @compileError("SturdyVrProfile.bindings: offset differs from the C header");
+    if (@offsetOf(SturdyVrProfile, "binding_count") != 24) @compileError("SturdyVrProfile.binding_count: offset differs from the C header");
+    if (@offsetOf(SturdyVrProfile, "dpad_bindings") != 32) @compileError("SturdyVrProfile.dpad_bindings: offset differs from the C header");
+    if (@offsetOf(SturdyVrProfile, "dpad_binding_count") != 40) @compileError("SturdyVrProfile.dpad_binding_count: offset differs from the C header");
+}
+
 /// VR as a live setting: none of it needs a restart. `cpu_level` / `gpu_level` are -1 for the runtime's default, else 0 power savings, 1 sustained low, 2 sustained high, 3 boost.
 pub const SturdyVrSettings = extern struct {
     /// Set by `sturdy_vr_settings_init`.
@@ -12066,9 +12324,12 @@ pub const SturdyVrSettings = extern struct {
     track_right_hand: u8,
     /// 0 unobstructed, 1 conforming to the controller.
     hand_motion_range: u32,
+    /// Things the application asks for that need extensions off by default (appended in ABI 0.67): `feature_count` values of `SturdyVrFeature`. Like the extension lists, a change rebuilds the instance. NULL keeps the features set now; non-NULL replaces them (a count of 0 asks for none).
+    features: [*c]const u32,
+    feature_count: u32,
 };
 comptime {
-    if (@sizeOf(SturdyVrSettings) != 96 or @alignOf(SturdyVrSettings) != 8) @compileError("SturdyVrSettings: layout differs from the C header");
+    if (@sizeOf(SturdyVrSettings) != 112 or @alignOf(SturdyVrSettings) != 8) @compileError("SturdyVrSettings: layout differs from the C header");
     if (@offsetOf(SturdyVrSettings, "struct_size") != 0) @compileError("SturdyVrSettings.struct_size: offset differs from the C header");
     if (@offsetOf(SturdyVrSettings, "enabled") != 4) @compileError("SturdyVrSettings.enabled: offset differs from the C header");
     if (@offsetOf(SturdyVrSettings, "application_name") != 8) @compileError("SturdyVrSettings.application_name: offset differs from the C header");
@@ -12091,6 +12352,159 @@ comptime {
     if (@offsetOf(SturdyVrSettings, "track_left_hand") != 87) @compileError("SturdyVrSettings.track_left_hand: offset differs from the C header");
     if (@offsetOf(SturdyVrSettings, "track_right_hand") != 88) @compileError("SturdyVrSettings.track_right_hand: offset differs from the C header");
     if (@offsetOf(SturdyVrSettings, "hand_motion_range") != 92) @compileError("SturdyVrSettings.hand_motion_range: offset differs from the C header");
+    if (@offsetOf(SturdyVrSettings, "features") != 96) @compileError("SturdyVrSettings.features: offset differs from the C header");
+    if (@offsetOf(SturdyVrSettings, "feature_count") != 104) @compileError("SturdyVrSettings.feature_count: offset differs from the C header");
+}
+
+/// Where a space is, relative to another.
+pub const SturdyVrSpaceLocation = extern struct {
+    position: [3]f32,
+    /// x y z w.
+    orientation: [4]f32,
+    position_valid: u8,
+    orientation_valid: u8,
+    position_tracked: u8,
+    orientation_tracked: u8,
+    sample_time_ns: i64,
+};
+comptime {
+    if (@sizeOf(SturdyVrSpaceLocation) != 40 or @alignOf(SturdyVrSpaceLocation) != 8) @compileError("SturdyVrSpaceLocation: layout differs from the C header");
+    if (@offsetOf(SturdyVrSpaceLocation, "position") != 0) @compileError("SturdyVrSpaceLocation.position: offset differs from the C header");
+    if (@offsetOf(SturdyVrSpaceLocation, "orientation") != 12) @compileError("SturdyVrSpaceLocation.orientation: offset differs from the C header");
+    if (@offsetOf(SturdyVrSpaceLocation, "position_valid") != 28) @compileError("SturdyVrSpaceLocation.position_valid: offset differs from the C header");
+    if (@offsetOf(SturdyVrSpaceLocation, "orientation_valid") != 29) @compileError("SturdyVrSpaceLocation.orientation_valid: offset differs from the C header");
+    if (@offsetOf(SturdyVrSpaceLocation, "position_tracked") != 30) @compileError("SturdyVrSpaceLocation.position_tracked: offset differs from the C header");
+    if (@offsetOf(SturdyVrSpaceLocation, "orientation_tracked") != 31) @compileError("SturdyVrSpaceLocation.orientation_tracked: offset differs from the C header");
+    if (@offsetOf(SturdyVrSpaceLocation, "sample_time_ns") != 32) @compileError("SturdyVrSpaceLocation.sample_time_ns: offset differs from the C header");
+}
+
+/// A swapchain of the application's own: images the runtime shows in a layer. `format` is a native graphics format value (`sturdy_vr_swapchain_formats`).
+pub const SturdyVrSwapchainDesc = extern struct {
+    /// Set to `sizeof(SturdyVrSwapchainDesc)`.
+    struct_size: u32,
+    format: i64,
+    width: u32,
+    height: u32,
+    array_size: u32,
+    sample_count: u32,
+    mip_count: u32,
+    /// 1 for a flat image, 6 for a cube.
+    face_count: u32,
+    color: u8,
+    sampled: u8,
+    foveation_density_map: u8,
+};
+comptime {
+    if (@sizeOf(SturdyVrSwapchainDesc) != 48 or @alignOf(SturdyVrSwapchainDesc) != 8) @compileError("SturdyVrSwapchainDesc: layout differs from the C header");
+    if (@offsetOf(SturdyVrSwapchainDesc, "struct_size") != 0) @compileError("SturdyVrSwapchainDesc.struct_size: offset differs from the C header");
+    if (@offsetOf(SturdyVrSwapchainDesc, "format") != 8) @compileError("SturdyVrSwapchainDesc.format: offset differs from the C header");
+    if (@offsetOf(SturdyVrSwapchainDesc, "width") != 16) @compileError("SturdyVrSwapchainDesc.width: offset differs from the C header");
+    if (@offsetOf(SturdyVrSwapchainDesc, "height") != 20) @compileError("SturdyVrSwapchainDesc.height: offset differs from the C header");
+    if (@offsetOf(SturdyVrSwapchainDesc, "array_size") != 24) @compileError("SturdyVrSwapchainDesc.array_size: offset differs from the C header");
+    if (@offsetOf(SturdyVrSwapchainDesc, "sample_count") != 28) @compileError("SturdyVrSwapchainDesc.sample_count: offset differs from the C header");
+    if (@offsetOf(SturdyVrSwapchainDesc, "mip_count") != 32) @compileError("SturdyVrSwapchainDesc.mip_count: offset differs from the C header");
+    if (@offsetOf(SturdyVrSwapchainDesc, "face_count") != 36) @compileError("SturdyVrSwapchainDesc.face_count: offset differs from the C header");
+    if (@offsetOf(SturdyVrSwapchainDesc, "color") != 40) @compileError("SturdyVrSwapchainDesc.color: offset differs from the C header");
+    if (@offsetOf(SturdyVrSwapchainDesc, "sampled") != 41) @compileError("SturdyVrSwapchainDesc.sampled: offset differs from the C header");
+    if (@offsetOf(SturdyVrSwapchainDesc, "foveation_density_map") != 42) @compileError("SturdyVrSwapchainDesc.foveation_density_map: offset differs from the C header");
+}
+
+/// What the OpenXR runtime and headset are. `session_state` is 0 unknown, 1 idle, 2 ready, 3 synchronized, 4 visible, 5 focused, 6 stopping, 7 loss pending, 8 exiting (0 without a session).
+pub const SturdyVrSystemInfo = extern struct {
+    /// Set to `sizeof(SturdyVrSystemInfo)`.
+    struct_size: u32,
+    vendor_id: u32,
+    max_swapchain_width: u32,
+    max_swapchain_height: u32,
+    max_layers: u32,
+    session_state: u32,
+    view_count: u32,
+    reserved: u32,
+    runtime_version: u64,
+    orientation_tracking: u8,
+    position_tracking: u8,
+    eye_gaze_interaction: u8,
+    user_presence: u8,
+    foveation_eye_tracked: u8,
+    hand_tracking: u8,
+    haptic_parametric: u8,
+    reserved2: u8,
+};
+comptime {
+    if (@sizeOf(SturdyVrSystemInfo) != 48 or @alignOf(SturdyVrSystemInfo) != 8) @compileError("SturdyVrSystemInfo: layout differs from the C header");
+    if (@offsetOf(SturdyVrSystemInfo, "struct_size") != 0) @compileError("SturdyVrSystemInfo.struct_size: offset differs from the C header");
+    if (@offsetOf(SturdyVrSystemInfo, "vendor_id") != 4) @compileError("SturdyVrSystemInfo.vendor_id: offset differs from the C header");
+    if (@offsetOf(SturdyVrSystemInfo, "max_swapchain_width") != 8) @compileError("SturdyVrSystemInfo.max_swapchain_width: offset differs from the C header");
+    if (@offsetOf(SturdyVrSystemInfo, "max_swapchain_height") != 12) @compileError("SturdyVrSystemInfo.max_swapchain_height: offset differs from the C header");
+    if (@offsetOf(SturdyVrSystemInfo, "max_layers") != 16) @compileError("SturdyVrSystemInfo.max_layers: offset differs from the C header");
+    if (@offsetOf(SturdyVrSystemInfo, "session_state") != 20) @compileError("SturdyVrSystemInfo.session_state: offset differs from the C header");
+    if (@offsetOf(SturdyVrSystemInfo, "view_count") != 24) @compileError("SturdyVrSystemInfo.view_count: offset differs from the C header");
+    if (@offsetOf(SturdyVrSystemInfo, "reserved") != 28) @compileError("SturdyVrSystemInfo.reserved: offset differs from the C header");
+    if (@offsetOf(SturdyVrSystemInfo, "runtime_version") != 32) @compileError("SturdyVrSystemInfo.runtime_version: offset differs from the C header");
+    if (@offsetOf(SturdyVrSystemInfo, "orientation_tracking") != 40) @compileError("SturdyVrSystemInfo.orientation_tracking: offset differs from the C header");
+    if (@offsetOf(SturdyVrSystemInfo, "position_tracking") != 41) @compileError("SturdyVrSystemInfo.position_tracking: offset differs from the C header");
+    if (@offsetOf(SturdyVrSystemInfo, "eye_gaze_interaction") != 42) @compileError("SturdyVrSystemInfo.eye_gaze_interaction: offset differs from the C header");
+    if (@offsetOf(SturdyVrSystemInfo, "user_presence") != 43) @compileError("SturdyVrSystemInfo.user_presence: offset differs from the C header");
+    if (@offsetOf(SturdyVrSystemInfo, "foveation_eye_tracked") != 44) @compileError("SturdyVrSystemInfo.foveation_eye_tracked: offset differs from the C header");
+    if (@offsetOf(SturdyVrSystemInfo, "hand_tracking") != 45) @compileError("SturdyVrSystemInfo.hand_tracking: offset differs from the C header");
+    if (@offsetOf(SturdyVrSystemInfo, "haptic_parametric") != 46) @compileError("SturdyVrSystemInfo.haptic_parametric: offset differs from the C header");
+    if (@offsetOf(SturdyVrSystemInfo, "reserved2") != 47) @compileError("SturdyVrSystemInfo.reserved2: offset differs from the C header");
+}
+
+/// What the last `update` reported.
+pub const SturdyVrUpdate = extern struct {
+    started: u8,
+    stopped: u8,
+    rebuilt: u8,
+    focus_changed: u8,
+    user_present_changed: u8,
+    user_present: u8,
+    /// Bit per view whose visibility mask changed.
+    visibility_mask_changed_views: u32,
+    /// Thermal level changes in the last update.
+    performance_change_count: u32,
+};
+comptime {
+    if (@sizeOf(SturdyVrUpdate) != 16 or @alignOf(SturdyVrUpdate) != 4) @compileError("SturdyVrUpdate: layout differs from the C header");
+    if (@offsetOf(SturdyVrUpdate, "started") != 0) @compileError("SturdyVrUpdate.started: offset differs from the C header");
+    if (@offsetOf(SturdyVrUpdate, "stopped") != 1) @compileError("SturdyVrUpdate.stopped: offset differs from the C header");
+    if (@offsetOf(SturdyVrUpdate, "rebuilt") != 2) @compileError("SturdyVrUpdate.rebuilt: offset differs from the C header");
+    if (@offsetOf(SturdyVrUpdate, "focus_changed") != 3) @compileError("SturdyVrUpdate.focus_changed: offset differs from the C header");
+    if (@offsetOf(SturdyVrUpdate, "user_present_changed") != 4) @compileError("SturdyVrUpdate.user_present_changed: offset differs from the C header");
+    if (@offsetOf(SturdyVrUpdate, "user_present") != 5) @compileError("SturdyVrUpdate.user_present: offset differs from the C header");
+    if (@offsetOf(SturdyVrUpdate, "visibility_mask_changed_views") != 8) @compileError("SturdyVrUpdate.visibility_mask_changed_views: offset differs from the C header");
+    if (@offsetOf(SturdyVrUpdate, "performance_change_count") != 12) @compileError("SturdyVrUpdate.performance_change_count: offset differs from the C header");
+}
+
+pub const SturdyVrVector2State = extern struct {
+    value: [2]f32,
+    active: u8,
+    changed: u8,
+};
+comptime {
+    if (@sizeOf(SturdyVrVector2State) != 12 or @alignOf(SturdyVrVector2State) != 4) @compileError("SturdyVrVector2State: layout differs from the C header");
+    if (@offsetOf(SturdyVrVector2State, "value") != 0) @compileError("SturdyVrVector2State.value: offset differs from the C header");
+    if (@offsetOf(SturdyVrVector2State, "active") != 8) @compileError("SturdyVrVector2State.active: offset differs from the C header");
+    if (@offsetOf(SturdyVrVector2State, "changed") != 9) @compileError("SturdyVrVector2State.changed: offset differs from the C header");
+}
+
+/// One view of the headset's view configuration: the sizes the runtime recommends and allows per eye.
+pub const SturdyVrViewConfigView = extern struct {
+    recommended_width: u32,
+    recommended_height: u32,
+    recommended_samples: u32,
+    max_width: u32,
+    max_height: u32,
+    max_samples: u32,
+};
+comptime {
+    if (@sizeOf(SturdyVrViewConfigView) != 24 or @alignOf(SturdyVrViewConfigView) != 4) @compileError("SturdyVrViewConfigView: layout differs from the C header");
+    if (@offsetOf(SturdyVrViewConfigView, "recommended_width") != 0) @compileError("SturdyVrViewConfigView.recommended_width: offset differs from the C header");
+    if (@offsetOf(SturdyVrViewConfigView, "recommended_height") != 4) @compileError("SturdyVrViewConfigView.recommended_height: offset differs from the C header");
+    if (@offsetOf(SturdyVrViewConfigView, "recommended_samples") != 8) @compileError("SturdyVrViewConfigView.recommended_samples: offset differs from the C header");
+    if (@offsetOf(SturdyVrViewConfigView, "max_width") != 12) @compileError("SturdyVrViewConfigView.max_width: offset differs from the C header");
+    if (@offsetOf(SturdyVrViewConfigView, "max_height") != 16) @compileError("SturdyVrViewConfigView.max_height: offset differs from the C header");
+    if (@offsetOf(SturdyVrViewConfigView, "max_samples") != 20) @compileError("SturdyVrViewConfigView.max_samples: offset differs from the C header");
 }
 
 /// The engine's raw Vulkan objects.
@@ -13984,6 +14398,7 @@ pub extern fn sturdy_input_publish(engine: SturdyEngine, event: [*c]const Sturdy
 pub extern fn sturdy_input_raw_keyboard_keys(keyboard_id: u32, keys: [*c]SturdyRawKey, capacity: u32, out_count: [*c]u32) i32;
 /// The raw motion of a GameInput mouse since the last call, with no pointer acceleration, at the mouse's own polling rate.
 pub extern fn sturdy_input_raw_mouse_sample(mouse_id: u32, out_sample: [*c]SturdyRawMouseSample) i32;
+pub extern fn sturdy_input_scheme_name(scheme: u32, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
 /// Starts (or stops) reading gyroscopes and accelerometers every tick and fusing them. Off by default.
 pub extern fn sturdy_input_set_gamepad_motion_enabled(engine: SturdyEngine, enabled: u8) i32;
 /// Starts (or stops) sampling gamepads every tick. Off by default.
@@ -14031,6 +14446,14 @@ pub extern fn sturdy_join_set_create(out_set: [*c]SturdyAsyncObject) i32;
 pub extern fn sturdy_join_set_join_next(set: SturdyAsyncObject, out_op: [*c]SturdyAsyncOp) i32;
 pub extern fn sturdy_join_set_len(set: SturdyAsyncObject, out_len: [*c]u64) i32;
 pub extern fn sturdy_join_set_spawn(set: SturdyAsyncObject, work: SturdyTaskWorkFn, user_data: ?*anyopaque, lane: i32) i32;
+/// Whether the modifier bits `modifiers` include `flag`.
+pub extern fn sturdy_keyboard_has_modifier(modifiers: u32, flag: u32, out_has: [*c]u8) i32;
+/// Whether a key is Shift, Control, Alt or a system (Super / Command) key.
+pub extern fn sturdy_keyboard_is_modifier_key(key: i32, out_is_modifier: [*c]u8) i32;
+/// The key code for an ASCII character (letters are case-insensitive); the engine's "unknown" key when there is none.
+pub extern fn sturdy_keyboard_key_from_ascii(ascii: i32, out_key: [*c]i32) i32;
+/// The modifier bit a key stands for (0 for a key that is not a modifier).
+pub extern fn sturdy_keyboard_modifier_for_key(key: i32, out_modifier: [*c]u32) i32;
 /// Detail for the most recent failing call **on the calling thread**.
 pub extern fn sturdy_last_error_message() [*c]const u8;
 /// The whole trace as readable text, one frame per line, with the usual size-query convention (see `copy_string_out` in the ABI notes: pass a null buffer to learn the size; a short buffer gets a truncated, terminated result and `STURDY_ERROR_BUFFER_TOO_SMALL`).
@@ -15575,6 +15998,12 @@ pub extern fn sturdy_ui_graph_series_release(series: SturdyGraphSeries) void;
 ///
 /// Reflects the previous frame's layout, which is how immediate-mode UI works: an element's bounds are not known until it has been laid out once.
 pub extern fn sturdy_ui_hovered(engine: SturdyEngine, id: [*c]const u8, out_hovered: [*c]u8) i32;
+/// Adds an image as a child of the current element, sized and placed by `element` like `sturdy_ui_begin_element`. `nearest` samples without smoothing (pixel art). `position` (two floats, 0..1 from the top-left; NULL is centred) and `intrinsic_size` (the image's own size in layout units; NULL or zero means fill) matter for the fits other than fill.
+pub extern fn sturdy_ui_image(engine: SturdyEngine, element: [*c]const SturdyUiElement, texture: u64, nearest: u8, fit: i32, position: [*c]const f32, intrinsic_size: [*c]const f32) i32;
+/// Forgets every cached image (textures still in use stay loaded).
+pub extern fn sturdy_ui_image_cache_clear(engine: SturdyEngine) i32;
+/// Loads (once, then cached) the image at `path` as a UI texture; `srgb` false for data such as normal maps. `out_texture` receives the texture's value.
+pub extern fn sturdy_ui_image_load(engine: SturdyEngine, path: [*c]const u8, srgb: u8, out_texture: [*c]u64) i32;
 pub extern fn sturdy_ui_navigation_activate(navigation: SturdyUiNavigation, down: u8) i32;
 /// Starts controller navigation of the engine's screen UI (the one `sturdy_ui_*` draws): the D-pad and the left stick move a cursor between controls by where they are on screen, South presses the control under it (and with the stick, drags), East sends Escape. Controls are found by what the UI asked the pointer about each frame. Pass null options for the defaults. Owned: lives until `sturdy_ui_navigation_destroy`.
 pub extern fn sturdy_ui_navigation_create(engine: SturdyEngine, options: [*c]const SturdyUiNavigationOptions, out_navigation: [*c]SturdyUiNavigation) i32;
@@ -15611,6 +16040,16 @@ pub extern fn sturdy_ui_set_hit_test_mode(engine: SturdyEngine, mode: i32) i32;
 /// Chooses how UI units map onto the framebuffer. Takes effect at the next `sturdy_ui_begin`.
 pub extern fn sturdy_ui_set_scale_mode(engine: SturdyEngine, mode: i32) i32;
 pub extern fn sturdy_ui_set_scroll_settings(engine: SturdyEngine, settings: [*c]const SturdyUiScrollSettings) i32;
+/// Adds a rasterized SVG (from `sturdy_ui_svg_load`) as a child of the current element.
+pub extern fn sturdy_ui_svg(engine: SturdyEngine, element: [*c]const SturdyUiElement, texture: u64) i32;
+/// Drops every cached rasterization and unloads its texture; textures returned earlier are invalid.
+pub extern fn sturdy_ui_svg_cache_clear(engine: SturdyEngine) i32;
+/// Rasterizes the SVG file at `path` with its largest side `target_px` logical pixels (cached; a new size re-rasterizes).
+pub extern fn sturdy_ui_svg_load(engine: SturdyEngine, path: [*c]const u8, target_px: f32, out_texture: [*c]u64) i32;
+/// The same for SVG text in memory (`svg_size` bytes); `name` identifies the icon (the same name is the same icon; the text of the first call is kept).
+pub extern fn sturdy_ui_svg_load_data(engine: SturdyEngine, name: [*c]const u8, svg: [*c]const u8, svg_size: u64, target_px: f32, out_texture: [*c]u64) i32;
+/// What SVG sizes are multiplied by before rasterizing (UI scale times supersampling); a change re-sizes the rasters once.
+pub extern fn sturdy_ui_svg_set_raster_scale(engine: SturdyEngine, scale: f32) i32;
 /// Draws text inside the current element.
 pub extern fn sturdy_ui_text(engine: SturdyEngine, text: [*c]const u8, style: [*c]const SturdyUiTextStyle) i32;
 /// Fills a text style with defaults: font 0, 16px, opaque white.
@@ -15691,23 +16130,102 @@ pub extern fn sturdy_voice_stop(voice: SturdyVoice, fade_seconds: f32) i32;
 pub extern fn sturdy_voice_stop_at_marker(voice: SturdyVoice, marker: [*c]const u8) i32;
 /// Fills `settings` with `struct_size` and engine defaults (disabled — fog is opt-in).
 pub extern fn sturdy_volumetric_fog_settings_init(settings: [*c]SturdyVolumetricFogSettings) i32;
+/// Whether the action (by its index in the declaration) exists in the running session's input, i.e. can be read.
+pub extern fn sturdy_vr_action_ready(engine: SturdyEngine, action: u32, out_ready: [*c]u8) i32;
+/// Which interaction profiles the runtime took and which it skipped: lines "accepted <path>" and "skipped <path>" (string-output convention).
+pub extern fn sturdy_vr_action_report(engine: SturdyEngine, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
 /// Starts a VR frame. `out_began` is false, with `STURDY_OK`, when VR is not running right now (off, waiting for a headset, rebuilding): there is nothing to end, so the loop just skips. `STURDY_ERROR_INVALID_ARGUMENT` for a frame already begun and not ended.
 pub extern fn sturdy_vr_begin_frame(engine: SturdyEngine, out_frame: [*c]SturdyVrFrame, out_began: [*c]u8) i32;
+/// The environment blend modes the headset offers (`XrEnvironmentBlendMode` values), by the list convention.
+pub extern fn sturdy_vr_blend_modes(engine: SturdyEngine, out: [*c]u32, capacity: u64, out_count: [*c]u64) i32;
 /// How many OpenXR sessions and instances were created so far (both count rebuilds).
 pub extern fn sturdy_vr_counts(engine: SturdyEngine, out_sessions: [*c]u32, out_instances: [*c]u32) i32;
+/// The interaction profile bound to a user path ("/user/hand/left"); empty when none.
+pub extern fn sturdy_vr_current_profile(engine: SturdyEngine, user_path: [*c]const u8, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
 /// The foveation in effect now (a `SturdyVrFoveationMode`), which may differ from the setting when the runtime lacks it.
 pub extern fn sturdy_vr_effective_foveation(engine: SturdyEngine, out_mode: [*c]u32) i32;
+pub extern fn sturdy_vr_enabled_extensions(engine: SturdyEngine, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
 /// Ends the frame begun by `sturdy_vr_begin_frame`, submitting the projection layer. `near_z` and `far_z` are the depth planes the frame was drawn with; `reverse_z` says depth was drawn reverse-Z.
 pub extern fn sturdy_vr_end_frame(engine: SturdyEngine, near_z: f32, far_z: f32, reverse_z: u8) i32;
+/// `sturdy_vr_end_frame` with `layer_count` layers on top of the headset view, in order. A layer naming a space or swapchain that does not exist is refused.
+pub extern fn sturdy_vr_end_frame_layers(engine: SturdyEngine, near_z: f32, far_z: f32, reverse_z: u8, layers: [*c]const SturdyVrLayer, layer_count: u32) i32;
+/// Reading an action: `subaction` is one of the action's subaction paths, or NULL for all of them together.
+pub extern fn sturdy_vr_get_boolean(engine: SturdyEngine, action: u32, subaction: [*c]const u8, out_state: [*c]SturdyVrBooleanState) i32;
+pub extern fn sturdy_vr_get_float(engine: SturdyEngine, action: u32, subaction: [*c]const u8, out_state: [*c]SturdyVrFloatState) i32;
 /// The current settings (the name and extension lists are not returned: those fields are NULL / 0).
 pub extern fn sturdy_vr_get_settings(engine: SturdyEngine, out_settings: [*c]SturdyVrSettings) i32;
+pub extern fn sturdy_vr_get_vector2(engine: SturdyEngine, action: u32, subaction: [*c]const u8, out_state: [*c]SturdyVrVector2State) i32;
+pub extern fn sturdy_vr_last_update(engine: SturdyEngine, out_update: [*c]SturdyVrUpdate) i32;
+pub extern fn sturdy_vr_layer_init(layer: [*c]SturdyVrLayer) i32;
+/// The eyes' views as seen from `space` at `time_ns`: `out_count` of them (at most `STURDY_VR_MAX_VIEWS`), `out_usable` whether tracking is good.
+pub extern fn sturdy_vr_locate_views(engine: SturdyEngine, space: u32, time_ns: i64, out_views: [*c]SturdyVrEyeView, out_count: [*c]u32, out_usable: [*c]u8) i32;
+/// What the device offers for parametric haptics: the ideal submission rate and minimum first frame (nanoseconds) and its frequency range.
+pub extern fn sturdy_vr_parametric_properties(engine: SturdyEngine, action: u32, subaction: [*c]const u8, out_ideal_rate_ns: [*c]i64, out_minimum_first_frame_ns: [*c]i64, out_min_frequency_hz: [*c]f32, out_max_frequency_hz: [*c]f32) i32;
+/// One performance change of the last update: the domain (1 CPU, 2 GPU), and the old and new `XrPerfSettingsNotificationLevelEXT`.
+pub extern fn sturdy_vr_performance_change(engine: SturdyEngine, index: u32, out_domain: [*c]i32, out_from: [*c]i32, out_to: [*c]i32) i32;
+pub extern fn sturdy_vr_pose_active(engine: SturdyEngine, action: u32, subaction: [*c]const u8, out_active: [*c]u8) i32;
+/// The glTF file of a model (bytes, by the list convention) and the names of its animatable nodes (one per line, string-output convention).
+pub extern fn sturdy_vr_render_model_asset(engine: SturdyEngine, cache_id: [*c]const u8, out_gltf: [*c]u8, gltf_capacity: u64, out_gltf_size: [*c]u64, out_node_names: [*c]u8, names_capacity: u64, out_names_length: [*c]u64) i32;
+/// Makes a render model from a runtime id; `gltf_extensions` (`count` names, may be NULL) are the glTF extensions the application can read.
+pub extern fn sturdy_vr_render_model_create(engine: SturdyEngine, runtime_id: u64, gltf_extensions: [*c]const [*c]const u8, extension_count: u32, out_model: [*c]u32) i32;
+pub extern fn sturdy_vr_render_model_destroy(engine: SturdyEngine, model: u32) i32;
+/// The runtime's interaction render models (`XR_EXT_render_model`), the controller meshes it would draw: their runtime ids, by the list convention.
+pub extern fn sturdy_vr_render_model_ids(engine: SturdyEngine, out: [*c]u64, capacity: u64, out_count: [*c]u64) i32;
+/// How many nodes of the model's glTF the runtime animates, and the model's cache id (16 bytes) for `sturdy_vr_render_model_asset`.
+pub extern fn sturdy_vr_render_model_info(engine: SturdyEngine, model: u32, out_animatable_nodes: [*c]u32, out_cache_id: [*c]u8) i32;
+/// The animated nodes' current poses at `time_ns` (7 floats each) and whether each is visible; `out_count` is the number of nodes.
+pub extern fn sturdy_vr_render_model_node_states(engine: SturdyEngine, model: u32, time_ns: i64, out_poses: [*c]f32, out_visible: [*c]u8, capacity: u64, out_count: [*c]u64) i32;
+/// A space that follows the model (a space id).
+pub extern fn sturdy_vr_render_model_space(engine: SturdyEngine, model: u32, out_space: [*c]u32) i32;
+/// The user paths ("/user/hand/left") the model stands for, one per line (string-output convention).
+pub extern fn sturdy_vr_render_model_user_paths(engine: SturdyEngine, model: u32, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
+/// Asks the runtime to end the session (as the user leaving VR does).
+pub extern fn sturdy_vr_request_exit(engine: SturdyEngine) i32;
+pub extern fn sturdy_vr_runtime_name(engine: SturdyEngine, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
+/// Changes whenever the OpenXR session was rebuilt: ids from an older generation are dead.
+pub extern fn sturdy_vr_session_generation(engine: SturdyEngine, out_generation: [*c]u32) i32;
+/// Declares the application's input actions. They are attached when a session is built, so declaring while VR runs rebuilds the session (automatically, between frames; ids made before stop working). Mistakes change nothing and fail with `STURDY_ERROR_INVALID_ARGUMENT`. Declaring no sets clears the actions. Works with VR off too: the actions are used the next time a session starts.
+pub extern fn sturdy_vr_set_actions(engine: SturdyEngine, sets: [*c]const SturdyVrActionSet, set_count: u32, actions: [*c]const SturdyVrAction, action_count: u32, profiles: [*c]const SturdyVrProfile, profile_count: u32) i32;
 /// Applies `settings` to the running engine, creating the VR runtime on first use. `out_mode` (may be NULL) says how it applied; `changes` receives the changed setting names, one per line (string-output convention, may be NULL).
 pub extern fn sturdy_vr_set_settings(engine: SturdyEngine, settings: [*c]const SturdyVrSettings, out_mode: [*c]i32, changes: [*c]u8, changes_capacity: u64, out_changes_length: [*c]u64) i32;
 /// Fills `settings` with the defaults (VR off).
 pub extern fn sturdy_vr_settings_init(settings: [*c]SturdyVrSettings) i32;
+/// A space that follows a pose action (a controller's grip or aim).
+pub extern fn sturdy_vr_space_create_action(engine: SturdyEngine, action: u32, subaction: [*c]const u8, offset: [*c]const f32, out_id: [*c]u32) i32;
+/// 0 view, 1 local, 2 stage, 3 local floor (`SturdyVrSettings::reference_space`). `offset` (7 floats, may be NULL) moves the space's origin.
+pub extern fn sturdy_vr_space_create_reference(engine: SturdyEngine, @"type": u32, offset: [*c]const f32, out_id: [*c]u32) i32;
+pub extern fn sturdy_vr_space_destroy(engine: SturdyEngine, id: u32) i32;
+/// Locates `space` in `base` at `time_ns` (a frame's `display_time_ns`). `eye_gaze_sample_time` asks for the time the eyes looked (`XR_EXT_eye_gaze_interaction`).
+pub extern fn sturdy_vr_space_locate(engine: SturdyEngine, space: u32, base: u32, time_ns: i64, eye_gaze_sample_time: u8, out_location: [*c]SturdyVrSpaceLocation) i32;
+/// Locates `count` spaces at once (`XR_KHR_locate_spaces` where the runtime has it, one by one otherwise).
+pub extern fn sturdy_vr_spaces_locate(engine: SturdyEngine, spaces: [*c]const u32, count: u32, base: u32, time_ns: i64, out_locations: [*c]SturdyVrSpaceLocation) i32;
 pub extern fn sturdy_vr_state(engine: SturdyEngine, out_state: [*c]i32) i32;
 /// A human-readable line about what VR is doing ("waiting for an OpenXR runtime", ...), string-output convention.
 pub extern fn sturdy_vr_status(engine: SturdyEngine, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
+pub extern fn sturdy_vr_stop_vibration(engine: SturdyEngine, action: u32, subaction: [*c]const u8) i32;
+/// The next image to draw into: its index in `sturdy_vr_swapchain_images`. Then `wait` (`timeout_ns` negative: forever) until the compositor is done with it, draw, and `release` it before the frame ends.
+pub extern fn sturdy_vr_swapchain_acquire(engine: SturdyEngine, id: u32, out_index: [*c]u32) i32;
+pub extern fn sturdy_vr_swapchain_create(engine: SturdyEngine, desc: [*c]const SturdyVrSwapchainDesc, out_id: [*c]u32) i32;
+pub extern fn sturdy_vr_swapchain_desc_init(desc: [*c]SturdyVrSwapchainDesc) i32;
+pub extern fn sturdy_vr_swapchain_destroy(engine: SturdyEngine, id: u32) i32;
+/// The native formats the runtime supports, most preferred first, by the list convention (`int64_t`).
+pub extern fn sturdy_vr_swapchain_formats(engine: SturdyEngine, out: [*c]i64, capacity: u64, out_count: [*c]u64) i32;
+/// The native image handles (`VkImage` ...) of the swapchain, by the list convention (`uint64_t`).
+pub extern fn sturdy_vr_swapchain_images(engine: SturdyEngine, id: u32, out: [*c]u64, capacity: u64, out_count: [*c]u64) i32;
+pub extern fn sturdy_vr_swapchain_release(engine: SturdyEngine, id: u32) i32;
+pub extern fn sturdy_vr_swapchain_wait(engine: SturdyEngine, id: u32, timeout_ns: i64) i32;
+/// Syncs the action sets now (`set_count` 0: all of them). The frame loop already does this in `sturdy_vr_begin_frame`.
+pub extern fn sturdy_vr_sync_actions(engine: SturdyEngine, sets: [*c]const u32, set_count: u32) i32;
+/// `STURDY_ERROR_NOT_AVAILABLE` while there is no OpenXR instance.
+pub extern fn sturdy_vr_system_info(engine: SturdyEngine, out_info: [*c]SturdyVrSystemInfo) i32;
+/// The headset's name, the OpenXR runtime's name, and the enabled extensions (one per line), by the string-output convention.
+pub extern fn sturdy_vr_system_name(engine: SturdyEngine, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
+/// Plays a haptic pulse on a haptic action.
+pub extern fn sturdy_vr_vibrate(engine: SturdyEngine, action: u32, subaction: [*c]const u8, duration_ns: i64, frequency_hz: f32, amplitude: f32) i32;
+pub extern fn sturdy_vr_vibrate_parametric(engine: SturdyEngine, action: u32, subaction: [*c]const u8, effect: [*c]const SturdyVrParametricHaptic) i32;
+pub extern fn sturdy_vr_view_config_view(engine: SturdyEngine, index: u32, out_view: [*c]SturdyVrViewConfigView) i32;
+/// The hidden-area (or visible-area) mesh of a view, in the view's normalised device coordinates: what the lens never shows, which need not be drawn (`XR_KHR_visibility_mask`). `type`: 0 hidden triangles, 1 visible triangles, 2 line loop. Vertices are pairs of floats; `out_vertex_count` and `out_index_count` are always set (to size the buffers). `STURDY_ERROR_NOT_AVAILABLE` when the runtime has no mask.
+pub extern fn sturdy_vr_visibility_mask(engine: SturdyEngine, view: u32, @"type": u32, out_vertices: [*c]f32, vertex_capacity: u64, out_indices: [*c]u32, index_capacity: u64, out_vertex_count: [*c]u64, out_index_count: [*c]u64) i32;
 pub extern fn sturdy_watch_close(watcher: SturdyAsyncObject) i32;
 /// The remaining events as a "stream" object; each item is `sturdy_frames_pack` of {kind as decimal text, path, old_path, "1"/"0" for is_directory}.
 pub extern fn sturdy_watch_events_stream(watcher: SturdyAsyncObject, out_stream: [*c]SturdyAsyncObject) i32;
@@ -15769,10 +16287,13 @@ pub extern fn sturdy_window_count(engine: SturdyEngine, out_count: [*c]u32) i32;
 pub extern fn sturdy_window_creation_options_init(options: [*c]SturdyWindowCreationOptions) i32;
 /// The display the window is mostly on; `*out_has_display` is false when the provider cannot say.
 pub extern fn sturdy_window_display_id(engine: SturdyEngine, surface: SturdySurface, out_has_display: [*c]u8, out_display_id: [*c]u32) i32;
+pub extern fn sturdy_window_effect_kind_name(kind: u32, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
 /// Fills `options` with the defaults and the correct `struct_size`.
 pub extern fn sturdy_window_effect_options_init(options: [*c]SturdyWindowEffectOptions) i32;
+pub extern fn sturdy_window_error_code_name(code: u32, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
 /// Whether, and how fully, a window supports a feature. Reads the snapshot, so it is current as of the last frame.
 pub extern fn sturdy_window_feature(engine: SturdyEngine, surface: SturdySurface, feature: i32, out_support: [*c]SturdyFeatureSupport) i32;
+pub extern fn sturdy_window_feature_name(feature: u32, buffer: [*c]u8, capacity: u64, out_length: [*c]u64) i32;
 /// Reads the window a surface belongs to.
 pub extern fn sturdy_window_find(engine: SturdyEngine, surface: SturdySurface, out_snapshot: [*c]SturdyWindowSnapshot) i32;
 pub extern fn sturdy_window_focus(engine: SturdyEngine, surface: SturdySurface) i32;

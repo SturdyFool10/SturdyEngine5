@@ -53,6 +53,7 @@ pub mod animation;
 pub mod audio;
 pub mod audio_tools;
 pub mod media;
+pub mod names;
 pub mod physics;
 pub mod reflection;
 pub mod render;
@@ -67,6 +68,7 @@ pub mod task;
 pub mod fonts;
 pub mod text;
 pub mod text3d;
+pub mod vr_session;
 pub mod text_render;
 pub mod time;
 pub mod trace;
@@ -112,7 +114,7 @@ pub use config::{
     LatencyMode, PresentationPreference, RuntimeConfig, VSync, VariableRefresh, WindowMode,
 };
 pub use ecs::{Component, ComponentId, EcsError, Entity, World};
-pub use engine::{Engine, Frame, FrameDescription, GpuInfo, SceneLighting};
+pub use engine::{with_detached_engine, Engine, Frame, FrameDescription, GpuInfo, SceneLighting};
 pub use input::{GamepadFrame, Input, Modifiers, MouseButton, PenPoint, TouchPoint};
 pub use keys::Key;
 pub use runtime::{run, run_with_args, Error, GameLogic};

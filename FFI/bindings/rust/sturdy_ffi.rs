@@ -9,7 +9,7 @@
 use core::ffi::{c_char, c_void};
 
 pub const ABI_VERSION_MAJOR: u32 = 0;
-pub const ABI_VERSION_MINOR: u32 = 66;
+pub const ABI_VERSION_MINOR: u32 = 67;
 
 /// Matches `RHI::AccelerationStructureCopyMode`.
 pub type SturdyAccelerationStructureCopyMode = i32;
@@ -1756,6 +1756,14 @@ pub const STURDY_UI_HUE_LONGER: SturdyUiHueMethod = 1;
 pub const STURDY_UI_HUE_INCREASING: SturdyUiHueMethod = 2;
 pub const STURDY_UI_HUE_DECREASING: SturdyUiHueMethod = 3;
 
+/// How an image sits in its element's box (CSS `object-fit`).
+pub type SturdyUiImageFit = i32;
+pub const STURDY_UI_IMAGE_FIT_FILL: SturdyUiImageFit = 0;
+pub const STURDY_UI_IMAGE_FIT_CONTAIN: SturdyUiImageFit = 1;
+pub const STURDY_UI_IMAGE_FIT_COVER: SturdyUiImageFit = 2;
+pub const STURDY_UI_IMAGE_FIT_NONE: SturdyUiImageFit = 3;
+pub const STURDY_UI_IMAGE_FIT_SCALE_DOWN: SturdyUiImageFit = 4;
+
 pub type SturdyUiNavDecision = i32;
 pub const STURDY_UI_NAV_DEFAULT: SturdyUiNavDecision = 0;
 pub const STURDY_UI_NAV_GOTO: SturdyUiNavDecision = 1;
@@ -1829,10 +1837,24 @@ pub const STURDY_VOICE_EVENT_LOOPED: SturdyVoiceEventKind = 3;
 pub const STURDY_VOICE_EVENT_PAUSED: SturdyVoiceEventKind = 4;
 pub const STURDY_VOICE_EVENT_FINISHED: SturdyVoiceEventKind = 5;
 
+/// An action's kind.
+pub type SturdyVrActionType = i32;
+pub const STURDY_VR_ACTION_BOOLEAN: SturdyVrActionType = 0;
+pub const STURDY_VR_ACTION_FLOAT: SturdyVrActionType = 1;
+pub const STURDY_VR_ACTION_VECTOR2: SturdyVrActionType = 2;
+pub const STURDY_VR_ACTION_POSE: SturdyVrActionType = 3;
+pub const STURDY_VR_ACTION_HAPTIC: SturdyVrActionType = 4;
+
 pub type SturdyVrApplyMode = i32;
 pub const STURDY_VR_APPLY_NO_CHANGE: SturdyVrApplyMode = 0;
 pub const STURDY_VR_APPLY_IN_PLACE: SturdyVrApplyMode = 1;
 pub const STURDY_VR_APPLY_REBUILT: SturdyVrApplyMode = 2;
+
+/// A `SturdyVrSettings::features` value.
+pub type SturdyVrFeature = i32;
+pub const STURDY_VR_FEATURE_RUNTIME_FOVEATION: SturdyVrFeature = 0;
+pub const STURDY_VR_FEATURE_DEBUG_UTILS: SturdyVrFeature = 1;
+pub const STURDY_VR_FEATURE_FRAME_SYNTHESIS: SturdyVrFeature = 2;
 
 pub type SturdyVrFoveationMode = i32;
 pub const STURDY_VR_FOVEATION_OFF: SturdyVrFoveationMode = 0;
@@ -1844,6 +1866,14 @@ pub type SturdyVrHandSource = i32;
 pub const STURDY_VR_HAND_SOURCE_UNKNOWN: SturdyVrHandSource = 0;
 pub const STURDY_VR_HAND_SOURCE_UNOBSTRUCTED: SturdyVrHandSource = 1;
 pub const STURDY_VR_HAND_SOURCE_CONTROLLER: SturdyVrHandSource = 2;
+
+/// What a layer is.
+pub type SturdyVrLayerKind = i32;
+pub const STURDY_VR_LAYER_QUAD: SturdyVrLayerKind = 0;
+pub const STURDY_VR_LAYER_CYLINDER: SturdyVrLayerKind = 1;
+pub const STURDY_VR_LAYER_EQUIRECT: SturdyVrLayerKind = 2;
+pub const STURDY_VR_LAYER_EQUIRECT2: SturdyVrLayerKind = 3;
+pub const STURDY_VR_LAYER_CUBE: SturdyVrLayerKind = 4;
 
 pub type SturdyVrState = i32;
 pub const STURDY_VR_STATE_OFF: SturdyVrState = 0;
@@ -13638,6 +13668,109 @@ const _: () = assert!(core::mem::offset_of!(SturdyVolumetricFogSettings, noise_s
 const _: () = assert!(core::mem::offset_of!(SturdyVolumetricFogSettings, noise_scale) == 84);
 const _: () = assert!(core::mem::offset_of!(SturdyVolumetricFogSettings, wind) == 88);
 
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyVrAction {
+    pub set: u32,
+    pub r#type: i32,
+    pub name: *const c_char,
+    pub localized_name: *const c_char,
+    pub subaction_paths: *const *const c_char,
+    pub subaction_path_count: u32,
+}
+impl Default for SturdyVrAction {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyVrAction>() == 40 && core::mem::align_of::<SturdyVrAction>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyVrAction, set) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyVrAction, r#type) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyVrAction, name) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyVrAction, localized_name) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyVrAction, subaction_paths) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyVrAction, subaction_path_count) == 32);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyVrActionSet {
+    pub name: *const c_char,
+    pub localized_name: *const c_char,
+    pub priority: u32,
+}
+impl Default for SturdyVrActionSet {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyVrActionSet>() == 24 && core::mem::align_of::<SturdyVrActionSet>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyVrActionSet, name) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyVrActionSet, localized_name) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyVrActionSet, priority) == 16);
+
+/// A suggested binding: an action (its index in the actions given with it) to an input path.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyVrBinding {
+    pub action: u32,
+    pub path: *const c_char,
+}
+impl Default for SturdyVrBinding {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyVrBinding>() == 16 && core::mem::align_of::<SturdyVrBinding>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyVrBinding, action) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyVrBinding, path) == 8);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyVrBooleanState {
+    pub active: u8,
+    pub value: u8,
+    pub changed: u8,
+}
+impl Default for SturdyVrBooleanState {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyVrBooleanState>() == 3 && core::mem::align_of::<SturdyVrBooleanState>() == 1);
+const _: () = assert!(core::mem::offset_of!(SturdyVrBooleanState, active) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyVrBooleanState, value) == 1);
+const _: () = assert!(core::mem::offset_of!(SturdyVrBooleanState, changed) == 2);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyVrDpadBinding {
+    pub binding_path: *const c_char,
+    pub set: u32,
+    pub force_threshold: f32,
+    pub force_threshold_released: f32,
+    pub center_region: f32,
+    pub wedge_angle: f32,
+    pub sticky: u8,
+}
+impl Default for SturdyVrDpadBinding {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyVrDpadBinding>() == 32 && core::mem::align_of::<SturdyVrDpadBinding>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyVrDpadBinding, binding_path) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyVrDpadBinding, set) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyVrDpadBinding, force_threshold) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyVrDpadBinding, force_threshold_released) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyVrDpadBinding, center_region) == 20);
+const _: () = assert!(core::mem::offset_of!(SturdyVrDpadBinding, wedge_angle) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyVrDpadBinding, sticky) == 28);
+
 /// One eye: its pose and its field of view (OpenXR's signed angles in radians: `angle_left` and `angle_down` negative).
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -13662,6 +13795,24 @@ const _: () = assert!(core::mem::offset_of!(SturdyVrEyeView, angle_left) == 28);
 const _: () = assert!(core::mem::offset_of!(SturdyVrEyeView, angle_right) == 32);
 const _: () = assert!(core::mem::offset_of!(SturdyVrEyeView, angle_up) == 36);
 const _: () = assert!(core::mem::offset_of!(SturdyVrEyeView, angle_down) == 40);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyVrFloatState {
+    pub value: f32,
+    pub active: u8,
+    pub changed: u8,
+}
+impl Default for SturdyVrFloatState {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyVrFloatState>() == 8 && core::mem::align_of::<SturdyVrFloatState>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyVrFloatState, value) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyVrFloatState, active) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyVrFloatState, changed) == 5);
 
 /// One joint of a tracked hand.
 #[repr(C)]
@@ -13752,6 +13903,158 @@ const _: () = assert!(core::mem::offset_of!(SturdyVrFrame, array_layers) == 32);
 const _: () = assert!(core::mem::offset_of!(SturdyVrFrame, views) == 36);
 const _: () = assert!(core::mem::offset_of!(SturdyVrFrame, hands) == 212);
 
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyVrHapticPoint {
+    pub time_ns: i64,
+    pub value: f32,
+}
+impl Default for SturdyVrHapticPoint {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyVrHapticPoint>() == 16 && core::mem::align_of::<SturdyVrHapticPoint>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyVrHapticPoint, time_ns) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyVrHapticPoint, value) == 8);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyVrHapticTransient {
+    pub time_ns: i64,
+    pub amplitude: f32,
+    pub frequency: f32,
+}
+impl Default for SturdyVrHapticTransient {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyVrHapticTransient>() == 16 && core::mem::align_of::<SturdyVrHapticTransient>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyVrHapticTransient, time_ns) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyVrHapticTransient, amplitude) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyVrHapticTransient, frequency) == 12);
+
+/// A layer on top of the headset view, drawn from one of your swapchains.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyVrLayer {
+    pub struct_size: u32,
+    pub kind: i32,
+    pub space: u32,
+    pub eyes: u32,
+    pub swapchain: u32,
+    pub array_index: u32,
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+    pub pose: [f32; 7],
+    pub size: [f32; 2],
+    pub bias: [f32; 2],
+    pub radius: f32,
+    pub central_angle: f32,
+    pub aspect_ratio: f32,
+    pub upper_vertical_angle: f32,
+    pub lower_vertical_angle: f32,
+    pub correct_chromatic_aberration: u8,
+    pub blend_texture_source_alpha: u8,
+    pub unpremultiplied_alpha: u8,
+    pub inverted_alpha: u8,
+    pub use_color_scale_bias: u8,
+    pub color_scale: [f32; 4],
+    pub color_bias: [f32; 4],
+}
+impl Default for SturdyVrLayer {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyVrLayer>() == 144 && core::mem::align_of::<SturdyVrLayer>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyVrLayer, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyVrLayer, kind) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyVrLayer, space) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyVrLayer, eyes) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyVrLayer, swapchain) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyVrLayer, array_index) == 20);
+const _: () = assert!(core::mem::offset_of!(SturdyVrLayer, x) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyVrLayer, y) == 28);
+const _: () = assert!(core::mem::offset_of!(SturdyVrLayer, width) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyVrLayer, height) == 36);
+const _: () = assert!(core::mem::offset_of!(SturdyVrLayer, pose) == 40);
+const _: () = assert!(core::mem::offset_of!(SturdyVrLayer, size) == 68);
+const _: () = assert!(core::mem::offset_of!(SturdyVrLayer, bias) == 76);
+const _: () = assert!(core::mem::offset_of!(SturdyVrLayer, radius) == 84);
+const _: () = assert!(core::mem::offset_of!(SturdyVrLayer, central_angle) == 88);
+const _: () = assert!(core::mem::offset_of!(SturdyVrLayer, aspect_ratio) == 92);
+const _: () = assert!(core::mem::offset_of!(SturdyVrLayer, upper_vertical_angle) == 96);
+const _: () = assert!(core::mem::offset_of!(SturdyVrLayer, lower_vertical_angle) == 100);
+const _: () = assert!(core::mem::offset_of!(SturdyVrLayer, correct_chromatic_aberration) == 104);
+const _: () = assert!(core::mem::offset_of!(SturdyVrLayer, blend_texture_source_alpha) == 105);
+const _: () = assert!(core::mem::offset_of!(SturdyVrLayer, unpremultiplied_alpha) == 106);
+const _: () = assert!(core::mem::offset_of!(SturdyVrLayer, inverted_alpha) == 107);
+const _: () = assert!(core::mem::offset_of!(SturdyVrLayer, use_color_scale_bias) == 108);
+const _: () = assert!(core::mem::offset_of!(SturdyVrLayer, color_scale) == 112);
+const _: () = assert!(core::mem::offset_of!(SturdyVrLayer, color_bias) == 128);
+
+/// A parametric haptic effect (`XR_EXT_haptic_parametric`): amplitude and frequency envelopes plus transients.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyVrParametricHaptic {
+    pub amplitude: *const SturdyVrHapticPoint,
+    pub amplitude_count: u32,
+    pub frequency: *const SturdyVrHapticPoint,
+    pub frequency_count: u32,
+    pub transients: *const SturdyVrHapticTransient,
+    pub transient_count: u32,
+    pub min_frequency_hz: f32,
+    pub max_frequency_hz: f32,
+    pub stream_frame: u32,
+}
+impl Default for SturdyVrParametricHaptic {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyVrParametricHaptic>() == 56 && core::mem::align_of::<SturdyVrParametricHaptic>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyVrParametricHaptic, amplitude) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyVrParametricHaptic, amplitude_count) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyVrParametricHaptic, frequency) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyVrParametricHaptic, frequency_count) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyVrParametricHaptic, transients) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyVrParametricHaptic, transient_count) == 40);
+const _: () = assert!(core::mem::offset_of!(SturdyVrParametricHaptic, min_frequency_hz) == 44);
+const _: () = assert!(core::mem::offset_of!(SturdyVrParametricHaptic, max_frequency_hz) == 48);
+const _: () = assert!(core::mem::offset_of!(SturdyVrParametricHaptic, stream_frame) == 52);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyVrProfile {
+    pub path: *const c_char,
+    pub required_extension: *const c_char,
+    pub bindings: *const SturdyVrBinding,
+    pub binding_count: u32,
+    pub dpad_bindings: *const SturdyVrDpadBinding,
+    pub dpad_binding_count: u32,
+}
+impl Default for SturdyVrProfile {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyVrProfile>() == 48 && core::mem::align_of::<SturdyVrProfile>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyVrProfile, path) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyVrProfile, required_extension) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyVrProfile, bindings) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyVrProfile, binding_count) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyVrProfile, dpad_bindings) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyVrProfile, dpad_binding_count) == 40);
+
 /// VR as a live setting: none of it needs a restart. `cpu_level` / `gpu_level` are -1 for the runtime's default, else 0 power savings, 1 sustained low, 2 sustained high, 3 boost.
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -13778,6 +14081,8 @@ pub struct SturdyVrSettings {
     pub track_left_hand: u8,
     pub track_right_hand: u8,
     pub hand_motion_range: u32,
+    pub features: *const u32,
+    pub feature_count: u32,
 }
 impl Default for SturdyVrSettings {
     /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
@@ -13785,7 +14090,7 @@ impl Default for SturdyVrSettings {
         unsafe { core::mem::zeroed() }
     }
 }
-const _: () = assert!(core::mem::size_of::<SturdyVrSettings>() == 96 && core::mem::align_of::<SturdyVrSettings>() == 8);
+const _: () = assert!(core::mem::size_of::<SturdyVrSettings>() == 112 && core::mem::align_of::<SturdyVrSettings>() == 8);
 const _: () = assert!(core::mem::offset_of!(SturdyVrSettings, struct_size) == 0);
 const _: () = assert!(core::mem::offset_of!(SturdyVrSettings, enabled) == 4);
 const _: () = assert!(core::mem::offset_of!(SturdyVrSettings, application_name) == 8);
@@ -13808,6 +14113,189 @@ const _: () = assert!(core::mem::offset_of!(SturdyVrSettings, eye_gaze) == 86);
 const _: () = assert!(core::mem::offset_of!(SturdyVrSettings, track_left_hand) == 87);
 const _: () = assert!(core::mem::offset_of!(SturdyVrSettings, track_right_hand) == 88);
 const _: () = assert!(core::mem::offset_of!(SturdyVrSettings, hand_motion_range) == 92);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSettings, features) == 96);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSettings, feature_count) == 104);
+
+/// Where a space is, relative to another.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyVrSpaceLocation {
+    pub position: [f32; 3],
+    pub orientation: [f32; 4],
+    pub position_valid: u8,
+    pub orientation_valid: u8,
+    pub position_tracked: u8,
+    pub orientation_tracked: u8,
+    pub sample_time_ns: i64,
+}
+impl Default for SturdyVrSpaceLocation {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyVrSpaceLocation>() == 40 && core::mem::align_of::<SturdyVrSpaceLocation>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSpaceLocation, position) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSpaceLocation, orientation) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSpaceLocation, position_valid) == 28);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSpaceLocation, orientation_valid) == 29);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSpaceLocation, position_tracked) == 30);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSpaceLocation, orientation_tracked) == 31);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSpaceLocation, sample_time_ns) == 32);
+
+/// A swapchain of the application's own: images the runtime shows in a layer. `format` is a native graphics format value (`sturdy_vr_swapchain_formats`).
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyVrSwapchainDesc {
+    pub struct_size: u32,
+    pub format: i64,
+    pub width: u32,
+    pub height: u32,
+    pub array_size: u32,
+    pub sample_count: u32,
+    pub mip_count: u32,
+    pub face_count: u32,
+    pub color: u8,
+    pub sampled: u8,
+    pub foveation_density_map: u8,
+}
+impl Default for SturdyVrSwapchainDesc {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyVrSwapchainDesc>() == 48 && core::mem::align_of::<SturdyVrSwapchainDesc>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSwapchainDesc, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSwapchainDesc, format) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSwapchainDesc, width) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSwapchainDesc, height) == 20);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSwapchainDesc, array_size) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSwapchainDesc, sample_count) == 28);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSwapchainDesc, mip_count) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSwapchainDesc, face_count) == 36);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSwapchainDesc, color) == 40);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSwapchainDesc, sampled) == 41);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSwapchainDesc, foveation_density_map) == 42);
+
+/// What the OpenXR runtime and headset are. `session_state` is 0 unknown, 1 idle, 2 ready, 3 synchronized, 4 visible, 5 focused, 6 stopping, 7 loss pending, 8 exiting (0 without a session).
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyVrSystemInfo {
+    pub struct_size: u32,
+    pub vendor_id: u32,
+    pub max_swapchain_width: u32,
+    pub max_swapchain_height: u32,
+    pub max_layers: u32,
+    pub session_state: u32,
+    pub view_count: u32,
+    pub reserved: u32,
+    pub runtime_version: u64,
+    pub orientation_tracking: u8,
+    pub position_tracking: u8,
+    pub eye_gaze_interaction: u8,
+    pub user_presence: u8,
+    pub foveation_eye_tracked: u8,
+    pub hand_tracking: u8,
+    pub haptic_parametric: u8,
+    pub reserved2: u8,
+}
+impl Default for SturdyVrSystemInfo {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyVrSystemInfo>() == 48 && core::mem::align_of::<SturdyVrSystemInfo>() == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSystemInfo, struct_size) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSystemInfo, vendor_id) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSystemInfo, max_swapchain_width) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSystemInfo, max_swapchain_height) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSystemInfo, max_layers) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSystemInfo, session_state) == 20);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSystemInfo, view_count) == 24);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSystemInfo, reserved) == 28);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSystemInfo, runtime_version) == 32);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSystemInfo, orientation_tracking) == 40);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSystemInfo, position_tracking) == 41);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSystemInfo, eye_gaze_interaction) == 42);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSystemInfo, user_presence) == 43);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSystemInfo, foveation_eye_tracked) == 44);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSystemInfo, hand_tracking) == 45);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSystemInfo, haptic_parametric) == 46);
+const _: () = assert!(core::mem::offset_of!(SturdyVrSystemInfo, reserved2) == 47);
+
+/// What the last `update` reported.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyVrUpdate {
+    pub started: u8,
+    pub stopped: u8,
+    pub rebuilt: u8,
+    pub focus_changed: u8,
+    pub user_present_changed: u8,
+    pub user_present: u8,
+    pub visibility_mask_changed_views: u32,
+    pub performance_change_count: u32,
+}
+impl Default for SturdyVrUpdate {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyVrUpdate>() == 16 && core::mem::align_of::<SturdyVrUpdate>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyVrUpdate, started) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyVrUpdate, stopped) == 1);
+const _: () = assert!(core::mem::offset_of!(SturdyVrUpdate, rebuilt) == 2);
+const _: () = assert!(core::mem::offset_of!(SturdyVrUpdate, focus_changed) == 3);
+const _: () = assert!(core::mem::offset_of!(SturdyVrUpdate, user_present_changed) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyVrUpdate, user_present) == 5);
+const _: () = assert!(core::mem::offset_of!(SturdyVrUpdate, visibility_mask_changed_views) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyVrUpdate, performance_change_count) == 12);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyVrVector2State {
+    pub value: [f32; 2],
+    pub active: u8,
+    pub changed: u8,
+}
+impl Default for SturdyVrVector2State {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyVrVector2State>() == 12 && core::mem::align_of::<SturdyVrVector2State>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyVrVector2State, value) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyVrVector2State, active) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyVrVector2State, changed) == 9);
+
+/// One view of the headset's view configuration: the sizes the runtime recommends and allows per eye.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SturdyVrViewConfigView {
+    pub recommended_width: u32,
+    pub recommended_height: u32,
+    pub recommended_samples: u32,
+    pub max_width: u32,
+    pub max_height: u32,
+    pub max_samples: u32,
+}
+impl Default for SturdyVrViewConfigView {
+    /// All zero: null pointers, absent callbacks, zero numbers. Set `struct_size` where the struct has one.
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+const _: () = assert!(core::mem::size_of::<SturdyVrViewConfigView>() == 24 && core::mem::align_of::<SturdyVrViewConfigView>() == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyVrViewConfigView, recommended_width) == 0);
+const _: () = assert!(core::mem::offset_of!(SturdyVrViewConfigView, recommended_height) == 4);
+const _: () = assert!(core::mem::offset_of!(SturdyVrViewConfigView, recommended_samples) == 8);
+const _: () = assert!(core::mem::offset_of!(SturdyVrViewConfigView, max_width) == 12);
+const _: () = assert!(core::mem::offset_of!(SturdyVrViewConfigView, max_height) == 16);
+const _: () = assert!(core::mem::offset_of!(SturdyVrViewConfigView, max_samples) == 20);
 
 /// The engine's raw Vulkan objects.
 ///
@@ -15731,6 +16219,7 @@ unsafe extern "C" {
     pub fn sturdy_input_raw_keyboard_keys(keyboard_id: u32, keys: *mut SturdyRawKey, capacity: u32, out_count: *mut u32) -> i32;
     /// The raw motion of a GameInput mouse since the last call, with no pointer acceleration, at the mouse's own polling rate.
     pub fn sturdy_input_raw_mouse_sample(mouse_id: u32, out_sample: *mut SturdyRawMouseSample) -> i32;
+    pub fn sturdy_input_scheme_name(scheme: u32, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
     /// Starts (or stops) reading gyroscopes and accelerometers every tick and fusing them. Off by default.
     pub fn sturdy_input_set_gamepad_motion_enabled(engine: SturdyEngine, enabled: u8) -> i32;
     /// Starts (or stops) sampling gamepads every tick. Off by default.
@@ -15778,6 +16267,14 @@ unsafe extern "C" {
     pub fn sturdy_join_set_join_next(set: SturdyAsyncObject, out_op: *mut SturdyAsyncOp) -> i32;
     pub fn sturdy_join_set_len(set: SturdyAsyncObject, out_len: *mut u64) -> i32;
     pub fn sturdy_join_set_spawn(set: SturdyAsyncObject, work: Option<SturdyTaskWorkFn>, user_data: *mut c_void, lane: i32) -> i32;
+    /// Whether the modifier bits `modifiers` include `flag`.
+    pub fn sturdy_keyboard_has_modifier(modifiers: u32, flag: u32, out_has: *mut u8) -> i32;
+    /// Whether a key is Shift, Control, Alt or a system (Super / Command) key.
+    pub fn sturdy_keyboard_is_modifier_key(key: i32, out_is_modifier: *mut u8) -> i32;
+    /// The key code for an ASCII character (letters are case-insensitive); the engine's "unknown" key when there is none.
+    pub fn sturdy_keyboard_key_from_ascii(ascii: i32, out_key: *mut i32) -> i32;
+    /// The modifier bit a key stands for (0 for a key that is not a modifier).
+    pub fn sturdy_keyboard_modifier_for_key(key: i32, out_modifier: *mut u32) -> i32;
     /// Detail for the most recent failing call **on the calling thread**.
     pub fn sturdy_last_error_message() -> *const c_char;
     /// The whole trace as readable text, one frame per line, with the usual size-query convention (see `copy_string_out` in the ABI notes: pass a null buffer to learn the size; a short buffer gets a truncated, terminated result and `STURDY_ERROR_BUFFER_TOO_SMALL`).
@@ -17322,6 +17819,12 @@ unsafe extern "C" {
     ///
     /// Reflects the previous frame's layout, which is how immediate-mode UI works: an element's bounds are not known until it has been laid out once.
     pub fn sturdy_ui_hovered(engine: SturdyEngine, id: *const c_char, out_hovered: *mut u8) -> i32;
+    /// Adds an image as a child of the current element, sized and placed by `element` like `sturdy_ui_begin_element`. `nearest` samples without smoothing (pixel art). `position` (two floats, 0..1 from the top-left; NULL is centred) and `intrinsic_size` (the image's own size in layout units; NULL or zero means fill) matter for the fits other than fill.
+    pub fn sturdy_ui_image(engine: SturdyEngine, element: *const SturdyUiElement, texture: u64, nearest: u8, fit: i32, position: *const f32, intrinsic_size: *const f32) -> i32;
+    /// Forgets every cached image (textures still in use stay loaded).
+    pub fn sturdy_ui_image_cache_clear(engine: SturdyEngine) -> i32;
+    /// Loads (once, then cached) the image at `path` as a UI texture; `srgb` false for data such as normal maps. `out_texture` receives the texture's value.
+    pub fn sturdy_ui_image_load(engine: SturdyEngine, path: *const c_char, srgb: u8, out_texture: *mut u64) -> i32;
     pub fn sturdy_ui_navigation_activate(navigation: SturdyUiNavigation, down: u8) -> i32;
     /// Starts controller navigation of the engine's screen UI (the one `sturdy_ui_*` draws): the D-pad and the left stick move a cursor between controls by where they are on screen, South presses the control under it (and with the stick, drags), East sends Escape. Controls are found by what the UI asked the pointer about each frame. Pass null options for the defaults. Owned: lives until `sturdy_ui_navigation_destroy`.
     pub fn sturdy_ui_navigation_create(engine: SturdyEngine, options: *const SturdyUiNavigationOptions, out_navigation: *mut SturdyUiNavigation) -> i32;
@@ -17358,6 +17861,16 @@ unsafe extern "C" {
     /// Chooses how UI units map onto the framebuffer. Takes effect at the next `sturdy_ui_begin`.
     pub fn sturdy_ui_set_scale_mode(engine: SturdyEngine, mode: i32) -> i32;
     pub fn sturdy_ui_set_scroll_settings(engine: SturdyEngine, settings: *const SturdyUiScrollSettings) -> i32;
+    /// Adds a rasterized SVG (from `sturdy_ui_svg_load`) as a child of the current element.
+    pub fn sturdy_ui_svg(engine: SturdyEngine, element: *const SturdyUiElement, texture: u64) -> i32;
+    /// Drops every cached rasterization and unloads its texture; textures returned earlier are invalid.
+    pub fn sturdy_ui_svg_cache_clear(engine: SturdyEngine) -> i32;
+    /// Rasterizes the SVG file at `path` with its largest side `target_px` logical pixels (cached; a new size re-rasterizes).
+    pub fn sturdy_ui_svg_load(engine: SturdyEngine, path: *const c_char, target_px: f32, out_texture: *mut u64) -> i32;
+    /// The same for SVG text in memory (`svg_size` bytes); `name` identifies the icon (the same name is the same icon; the text of the first call is kept).
+    pub fn sturdy_ui_svg_load_data(engine: SturdyEngine, name: *const c_char, svg: *const c_char, svg_size: u64, target_px: f32, out_texture: *mut u64) -> i32;
+    /// What SVG sizes are multiplied by before rasterizing (UI scale times supersampling); a change re-sizes the rasters once.
+    pub fn sturdy_ui_svg_set_raster_scale(engine: SturdyEngine, scale: f32) -> i32;
     /// Draws text inside the current element.
     pub fn sturdy_ui_text(engine: SturdyEngine, text: *const c_char, style: *const SturdyUiTextStyle) -> i32;
     /// Fills a text style with defaults: font 0, 16px, opaque white.
@@ -17438,23 +17951,102 @@ unsafe extern "C" {
     pub fn sturdy_voice_stop_at_marker(voice: SturdyVoice, marker: *const c_char) -> i32;
     /// Fills `settings` with `struct_size` and engine defaults (disabled — fog is opt-in).
     pub fn sturdy_volumetric_fog_settings_init(settings: *mut SturdyVolumetricFogSettings) -> i32;
+    /// Whether the action (by its index in the declaration) exists in the running session's input, i.e. can be read.
+    pub fn sturdy_vr_action_ready(engine: SturdyEngine, action: u32, out_ready: *mut u8) -> i32;
+    /// Which interaction profiles the runtime took and which it skipped: lines "accepted <path>" and "skipped <path>" (string-output convention).
+    pub fn sturdy_vr_action_report(engine: SturdyEngine, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
     /// Starts a VR frame. `out_began` is false, with `STURDY_OK`, when VR is not running right now (off, waiting for a headset, rebuilding): there is nothing to end, so the loop just skips. `STURDY_ERROR_INVALID_ARGUMENT` for a frame already begun and not ended.
     pub fn sturdy_vr_begin_frame(engine: SturdyEngine, out_frame: *mut SturdyVrFrame, out_began: *mut u8) -> i32;
+    /// The environment blend modes the headset offers (`XrEnvironmentBlendMode` values), by the list convention.
+    pub fn sturdy_vr_blend_modes(engine: SturdyEngine, out: *mut u32, capacity: u64, out_count: *mut u64) -> i32;
     /// How many OpenXR sessions and instances were created so far (both count rebuilds).
     pub fn sturdy_vr_counts(engine: SturdyEngine, out_sessions: *mut u32, out_instances: *mut u32) -> i32;
+    /// The interaction profile bound to a user path ("/user/hand/left"); empty when none.
+    pub fn sturdy_vr_current_profile(engine: SturdyEngine, user_path: *const c_char, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
     /// The foveation in effect now (a `SturdyVrFoveationMode`), which may differ from the setting when the runtime lacks it.
     pub fn sturdy_vr_effective_foveation(engine: SturdyEngine, out_mode: *mut u32) -> i32;
+    pub fn sturdy_vr_enabled_extensions(engine: SturdyEngine, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
     /// Ends the frame begun by `sturdy_vr_begin_frame`, submitting the projection layer. `near_z` and `far_z` are the depth planes the frame was drawn with; `reverse_z` says depth was drawn reverse-Z.
     pub fn sturdy_vr_end_frame(engine: SturdyEngine, near_z: f32, far_z: f32, reverse_z: u8) -> i32;
+    /// `sturdy_vr_end_frame` with `layer_count` layers on top of the headset view, in order. A layer naming a space or swapchain that does not exist is refused.
+    pub fn sturdy_vr_end_frame_layers(engine: SturdyEngine, near_z: f32, far_z: f32, reverse_z: u8, layers: *const SturdyVrLayer, layer_count: u32) -> i32;
+    /// Reading an action: `subaction` is one of the action's subaction paths, or NULL for all of them together.
+    pub fn sturdy_vr_get_boolean(engine: SturdyEngine, action: u32, subaction: *const c_char, out_state: *mut SturdyVrBooleanState) -> i32;
+    pub fn sturdy_vr_get_float(engine: SturdyEngine, action: u32, subaction: *const c_char, out_state: *mut SturdyVrFloatState) -> i32;
     /// The current settings (the name and extension lists are not returned: those fields are NULL / 0).
     pub fn sturdy_vr_get_settings(engine: SturdyEngine, out_settings: *mut SturdyVrSettings) -> i32;
+    pub fn sturdy_vr_get_vector2(engine: SturdyEngine, action: u32, subaction: *const c_char, out_state: *mut SturdyVrVector2State) -> i32;
+    pub fn sturdy_vr_last_update(engine: SturdyEngine, out_update: *mut SturdyVrUpdate) -> i32;
+    pub fn sturdy_vr_layer_init(layer: *mut SturdyVrLayer) -> i32;
+    /// The eyes' views as seen from `space` at `time_ns`: `out_count` of them (at most `STURDY_VR_MAX_VIEWS`), `out_usable` whether tracking is good.
+    pub fn sturdy_vr_locate_views(engine: SturdyEngine, space: u32, time_ns: i64, out_views: *mut SturdyVrEyeView, out_count: *mut u32, out_usable: *mut u8) -> i32;
+    /// What the device offers for parametric haptics: the ideal submission rate and minimum first frame (nanoseconds) and its frequency range.
+    pub fn sturdy_vr_parametric_properties(engine: SturdyEngine, action: u32, subaction: *const c_char, out_ideal_rate_ns: *mut i64, out_minimum_first_frame_ns: *mut i64, out_min_frequency_hz: *mut f32, out_max_frequency_hz: *mut f32) -> i32;
+    /// One performance change of the last update: the domain (1 CPU, 2 GPU), and the old and new `XrPerfSettingsNotificationLevelEXT`.
+    pub fn sturdy_vr_performance_change(engine: SturdyEngine, index: u32, out_domain: *mut i32, out_from: *mut i32, out_to: *mut i32) -> i32;
+    pub fn sturdy_vr_pose_active(engine: SturdyEngine, action: u32, subaction: *const c_char, out_active: *mut u8) -> i32;
+    /// The glTF file of a model (bytes, by the list convention) and the names of its animatable nodes (one per line, string-output convention).
+    pub fn sturdy_vr_render_model_asset(engine: SturdyEngine, cache_id: *const u8, out_gltf: *mut u8, gltf_capacity: u64, out_gltf_size: *mut u64, out_node_names: *mut c_char, names_capacity: u64, out_names_length: *mut u64) -> i32;
+    /// Makes a render model from a runtime id; `gltf_extensions` (`count` names, may be NULL) are the glTF extensions the application can read.
+    pub fn sturdy_vr_render_model_create(engine: SturdyEngine, runtime_id: u64, gltf_extensions: *const *const c_char, extension_count: u32, out_model: *mut u32) -> i32;
+    pub fn sturdy_vr_render_model_destroy(engine: SturdyEngine, model: u32) -> i32;
+    /// The runtime's interaction render models (`XR_EXT_render_model`), the controller meshes it would draw: their runtime ids, by the list convention.
+    pub fn sturdy_vr_render_model_ids(engine: SturdyEngine, out: *mut u64, capacity: u64, out_count: *mut u64) -> i32;
+    /// How many nodes of the model's glTF the runtime animates, and the model's cache id (16 bytes) for `sturdy_vr_render_model_asset`.
+    pub fn sturdy_vr_render_model_info(engine: SturdyEngine, model: u32, out_animatable_nodes: *mut u32, out_cache_id: *mut u8) -> i32;
+    /// The animated nodes' current poses at `time_ns` (7 floats each) and whether each is visible; `out_count` is the number of nodes.
+    pub fn sturdy_vr_render_model_node_states(engine: SturdyEngine, model: u32, time_ns: i64, out_poses: *mut f32, out_visible: *mut u8, capacity: u64, out_count: *mut u64) -> i32;
+    /// A space that follows the model (a space id).
+    pub fn sturdy_vr_render_model_space(engine: SturdyEngine, model: u32, out_space: *mut u32) -> i32;
+    /// The user paths ("/user/hand/left") the model stands for, one per line (string-output convention).
+    pub fn sturdy_vr_render_model_user_paths(engine: SturdyEngine, model: u32, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    /// Asks the runtime to end the session (as the user leaving VR does).
+    pub fn sturdy_vr_request_exit(engine: SturdyEngine) -> i32;
+    pub fn sturdy_vr_runtime_name(engine: SturdyEngine, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    /// Changes whenever the OpenXR session was rebuilt: ids from an older generation are dead.
+    pub fn sturdy_vr_session_generation(engine: SturdyEngine, out_generation: *mut u32) -> i32;
+    /// Declares the application's input actions. They are attached when a session is built, so declaring while VR runs rebuilds the session (automatically, between frames; ids made before stop working). Mistakes change nothing and fail with `STURDY_ERROR_INVALID_ARGUMENT`. Declaring no sets clears the actions. Works with VR off too: the actions are used the next time a session starts.
+    pub fn sturdy_vr_set_actions(engine: SturdyEngine, sets: *const SturdyVrActionSet, set_count: u32, actions: *const SturdyVrAction, action_count: u32, profiles: *const SturdyVrProfile, profile_count: u32) -> i32;
     /// Applies `settings` to the running engine, creating the VR runtime on first use. `out_mode` (may be NULL) says how it applied; `changes` receives the changed setting names, one per line (string-output convention, may be NULL).
     pub fn sturdy_vr_set_settings(engine: SturdyEngine, settings: *const SturdyVrSettings, out_mode: *mut i32, changes: *mut c_char, changes_capacity: u64, out_changes_length: *mut u64) -> i32;
     /// Fills `settings` with the defaults (VR off).
     pub fn sturdy_vr_settings_init(settings: *mut SturdyVrSettings) -> i32;
+    /// A space that follows a pose action (a controller's grip or aim).
+    pub fn sturdy_vr_space_create_action(engine: SturdyEngine, action: u32, subaction: *const c_char, offset: *const f32, out_id: *mut u32) -> i32;
+    /// 0 view, 1 local, 2 stage, 3 local floor (`SturdyVrSettings::reference_space`). `offset` (7 floats, may be NULL) moves the space's origin.
+    pub fn sturdy_vr_space_create_reference(engine: SturdyEngine, r#type: u32, offset: *const f32, out_id: *mut u32) -> i32;
+    pub fn sturdy_vr_space_destroy(engine: SturdyEngine, id: u32) -> i32;
+    /// Locates `space` in `base` at `time_ns` (a frame's `display_time_ns`). `eye_gaze_sample_time` asks for the time the eyes looked (`XR_EXT_eye_gaze_interaction`).
+    pub fn sturdy_vr_space_locate(engine: SturdyEngine, space: u32, base: u32, time_ns: i64, eye_gaze_sample_time: u8, out_location: *mut SturdyVrSpaceLocation) -> i32;
+    /// Locates `count` spaces at once (`XR_KHR_locate_spaces` where the runtime has it, one by one otherwise).
+    pub fn sturdy_vr_spaces_locate(engine: SturdyEngine, spaces: *const u32, count: u32, base: u32, time_ns: i64, out_locations: *mut SturdyVrSpaceLocation) -> i32;
     pub fn sturdy_vr_state(engine: SturdyEngine, out_state: *mut i32) -> i32;
     /// A human-readable line about what VR is doing ("waiting for an OpenXR runtime", ...), string-output convention.
     pub fn sturdy_vr_status(engine: SturdyEngine, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    pub fn sturdy_vr_stop_vibration(engine: SturdyEngine, action: u32, subaction: *const c_char) -> i32;
+    /// The next image to draw into: its index in `sturdy_vr_swapchain_images`. Then `wait` (`timeout_ns` negative: forever) until the compositor is done with it, draw, and `release` it before the frame ends.
+    pub fn sturdy_vr_swapchain_acquire(engine: SturdyEngine, id: u32, out_index: *mut u32) -> i32;
+    pub fn sturdy_vr_swapchain_create(engine: SturdyEngine, desc: *const SturdyVrSwapchainDesc, out_id: *mut u32) -> i32;
+    pub fn sturdy_vr_swapchain_desc_init(desc: *mut SturdyVrSwapchainDesc) -> i32;
+    pub fn sturdy_vr_swapchain_destroy(engine: SturdyEngine, id: u32) -> i32;
+    /// The native formats the runtime supports, most preferred first, by the list convention (`int64_t`).
+    pub fn sturdy_vr_swapchain_formats(engine: SturdyEngine, out: *mut i64, capacity: u64, out_count: *mut u64) -> i32;
+    /// The native image handles (`VkImage` ...) of the swapchain, by the list convention (`uint64_t`).
+    pub fn sturdy_vr_swapchain_images(engine: SturdyEngine, id: u32, out: *mut u64, capacity: u64, out_count: *mut u64) -> i32;
+    pub fn sturdy_vr_swapchain_release(engine: SturdyEngine, id: u32) -> i32;
+    pub fn sturdy_vr_swapchain_wait(engine: SturdyEngine, id: u32, timeout_ns: i64) -> i32;
+    /// Syncs the action sets now (`set_count` 0: all of them). The frame loop already does this in `sturdy_vr_begin_frame`.
+    pub fn sturdy_vr_sync_actions(engine: SturdyEngine, sets: *const u32, set_count: u32) -> i32;
+    /// `STURDY_ERROR_NOT_AVAILABLE` while there is no OpenXR instance.
+    pub fn sturdy_vr_system_info(engine: SturdyEngine, out_info: *mut SturdyVrSystemInfo) -> i32;
+    /// The headset's name, the OpenXR runtime's name, and the enabled extensions (one per line), by the string-output convention.
+    pub fn sturdy_vr_system_name(engine: SturdyEngine, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
+    /// Plays a haptic pulse on a haptic action.
+    pub fn sturdy_vr_vibrate(engine: SturdyEngine, action: u32, subaction: *const c_char, duration_ns: i64, frequency_hz: f32, amplitude: f32) -> i32;
+    pub fn sturdy_vr_vibrate_parametric(engine: SturdyEngine, action: u32, subaction: *const c_char, effect: *const SturdyVrParametricHaptic) -> i32;
+    pub fn sturdy_vr_view_config_view(engine: SturdyEngine, index: u32, out_view: *mut SturdyVrViewConfigView) -> i32;
+    /// The hidden-area (or visible-area) mesh of a view, in the view's normalised device coordinates: what the lens never shows, which need not be drawn (`XR_KHR_visibility_mask`). `type`: 0 hidden triangles, 1 visible triangles, 2 line loop. Vertices are pairs of floats; `out_vertex_count` and `out_index_count` are always set (to size the buffers). `STURDY_ERROR_NOT_AVAILABLE` when the runtime has no mask.
+    pub fn sturdy_vr_visibility_mask(engine: SturdyEngine, view: u32, r#type: u32, out_vertices: *mut f32, vertex_capacity: u64, out_indices: *mut u32, index_capacity: u64, out_vertex_count: *mut u64, out_index_count: *mut u64) -> i32;
     pub fn sturdy_watch_close(watcher: SturdyAsyncObject) -> i32;
     /// The remaining events as a "stream" object; each item is `sturdy_frames_pack` of {kind as decimal text, path, old_path, "1"/"0" for is_directory}.
     pub fn sturdy_watch_events_stream(watcher: SturdyAsyncObject, out_stream: *mut SturdyAsyncObject) -> i32;
@@ -17516,10 +18108,13 @@ unsafe extern "C" {
     pub fn sturdy_window_creation_options_init(options: *mut SturdyWindowCreationOptions) -> i32;
     /// The display the window is mostly on; `*out_has_display` is false when the provider cannot say.
     pub fn sturdy_window_display_id(engine: SturdyEngine, surface: SturdySurface, out_has_display: *mut u8, out_display_id: *mut u32) -> i32;
+    pub fn sturdy_window_effect_kind_name(kind: u32, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
     /// Fills `options` with the defaults and the correct `struct_size`.
     pub fn sturdy_window_effect_options_init(options: *mut SturdyWindowEffectOptions) -> i32;
+    pub fn sturdy_window_error_code_name(code: u32, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
     /// Whether, and how fully, a window supports a feature. Reads the snapshot, so it is current as of the last frame.
     pub fn sturdy_window_feature(engine: SturdyEngine, surface: SturdySurface, feature: i32, out_support: *mut SturdyFeatureSupport) -> i32;
+    pub fn sturdy_window_feature_name(feature: u32, buffer: *mut c_char, capacity: u64, out_length: *mut u64) -> i32;
     /// Reads the window a surface belongs to.
     pub fn sturdy_window_find(engine: SturdyEngine, surface: SturdySurface, out_snapshot: *mut SturdyWindowSnapshot) -> i32;
     pub fn sturdy_window_focus(engine: SturdyEngine, surface: SturdySurface) -> i32;

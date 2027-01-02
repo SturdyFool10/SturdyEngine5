@@ -242,6 +242,29 @@ pub enum VrState {
     Rebuilding,
 }
 
+/// Something a VR application asks for that needs extensions that are off by default.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u32)]
+pub enum VrFeature {
+    /// The runtime drives foveation (`XR_FB_foveation` family). On by default already; listed so a title can state the dependency.
+    RuntimeFoveation = 0,
+    /// `XR_EXT_debug_utils`: the runtime's validation messages and object names in the engine log.
+    DebugUtils = 1,
+    /// `XR_EXT_frame_synthesis`: motion vectors and depth let the compositor synthesize frames.
+    FrameSynthesis = 2,
+}
+
+impl VrFeature {
+    fn from_u32(value: u32) -> Option<Self> {
+        match value {
+            0 => Some(Self::RuntimeFoveation),
+            1 => Some(Self::DebugUtils),
+            2 => Some(Self::FrameSynthesis),
+            _ => None,
+        }
+    }
+}
+
 /// Who applies foveated (coarser-at-the-edges) shading.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[repr(u32)]
@@ -296,6 +319,8 @@ pub struct VrSettings {
     pub enable_default_extensions: bool,
     pub disabled_extensions: Vec<String>,
     pub opt_in_extensions: Vec<String>,
+    /// Like the extension lists, a change rebuilds the instance.
+    pub features: Vec<VrFeature>,
     pub render_scale: f32,
     pub submit_depth: bool,
     pub reference_space: VrReferenceSpace,
@@ -323,6 +348,7 @@ impl Default for VrSettings {
             enable_default_extensions: true,
             disabled_extensions: Vec::new(),
             opt_in_extensions: Vec::new(),
+            features: Vec::new(),
             render_scale: 1.0,
             submit_depth: true,
             reference_space: VrReferenceSpace::Local,
@@ -547,6 +573,7 @@ impl crate::Engine<'_> {
             enable_default_extensions: raw.enable_default_extensions,
             disabled_extensions: raw.disabled_extensions,
             opt_in_extensions: raw.opt_in_extensions,
+            features: raw.features.into_iter().filter_map(VrFeature::from_u32).collect(),
             render_scale: raw.render_scale,
             submit_depth: raw.submit_depth,
             reference_space: match raw.reference_space {
@@ -583,6 +610,7 @@ impl crate::Engine<'_> {
                 enable_default_extensions: settings.enable_default_extensions,
                 disabled_extensions: settings.disabled_extensions.clone(),
                 opt_in_extensions: settings.opt_in_extensions.clone(),
+                features: settings.features.iter().map(|f| *f as u32).collect(),
                 render_scale: settings.render_scale,
                 submit_depth: settings.submit_depth,
                 reference_space: settings.reference_space as u32,

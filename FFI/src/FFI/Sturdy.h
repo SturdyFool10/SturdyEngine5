@@ -115,7 +115,7 @@ typedef uint8_t SturdyBool;
 /// changes when declarations are appended. Check it at load time with
 /// `sturdy_abi_version_major()` / `sturdy_abi_version_minor()` before calling anything else.
 #define STURDY_ABI_VERSION_MAJOR 0u
-#define STURDY_ABI_VERSION_MINOR 66u
+#define STURDY_ABI_VERSION_MINOR 67u
 
 // ---------------------------------------------------------------------------------------------
 // Results
@@ -15764,7 +15764,22 @@ typedef struct SturdyVrSettings {
     SturdyBool track_right_hand;
     /// 0 unobstructed, 1 conforming to the controller.
     uint32_t hand_motion_range;
+    /// Things the application asks for that need extensions off by default (appended in ABI 0.67): `feature_count` values of `SturdyVrFeature`. Like the extension
+    /// lists, a change rebuilds the instance. NULL keeps the features set now; non-NULL replaces them (a count of 0 asks for none).
+    const uint32_t *features;
+    uint32_t feature_count;
 } SturdyVrSettings;
+
+/// A `SturdyVrSettings::features` value.
+typedef enum SturdyVrFeature {
+    /// The runtime drives foveation (`XR_FB_foveation` family); on by default already, listed so a title can state the dependency.
+    STURDY_VR_FEATURE_RUNTIME_FOVEATION = 0,
+    /// `XR_EXT_debug_utils`: the runtime's own validation messages and object names in the engine log.
+    STURDY_VR_FEATURE_DEBUG_UTILS = 1,
+    /// `XR_EXT_frame_synthesis`: motion vectors and depth let the compositor synthesize frames.
+    STURDY_VR_FEATURE_FRAME_SYNTHESIS = 2,
+    STURDY_VR_FEATURE_FORCE_U32 = 0x7fffffff
+} SturdyVrFeature;
 
 /// Fills `settings` with the defaults (VR off).
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_settings_init(SturdyVrSettings *settings);
@@ -16537,6 +16552,400 @@ STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_render_bars(const float *va
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_stereo_correlation(const float *left, const float *right, uint64_t count, float *out_correlation);
 /// Writes an RGBA image (as `sturdy_audio_render_*` makes) to a PNG file.
 STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_audio_write_png(const char *path, const uint8_t *rgba, uint32_t width, uint32_t height);
+
+// ---------------------------------------------------------------------------------------------
+// Names and keyboard helpers (appended in ABI 0.67)
+//
+// The window package's small pure helpers: the names of the numbers the window and input calls use, and the keyboard's key and modifier helpers. The numbers are
+// the engine's (`SturdyKeyboardKey`-style key codes, `KeyModifiers` bits). Names come by the string-output convention; an unknown number gets a placeholder name.
+// ---------------------------------------------------------------------------------------------
+
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_window_feature_name(uint32_t feature, char *buffer, uint64_t capacity, uint64_t *out_length);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_window_error_code_name(uint32_t code, char *buffer, uint64_t capacity, uint64_t *out_length);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_window_effect_kind_name(uint32_t kind, char *buffer, uint64_t capacity, uint64_t *out_length);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_input_scheme_name(uint32_t scheme, char *buffer, uint64_t capacity, uint64_t *out_length);
+/// The key code for an ASCII character (letters are case-insensitive); the engine's "unknown" key when there is none.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_keyboard_key_from_ascii(int32_t ascii, int32_t *out_key);
+/// Whether a key is Shift, Control, Alt or a system (Super / Command) key.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_keyboard_is_modifier_key(int32_t key, SturdyBool *out_is_modifier);
+/// The modifier bit a key stands for (0 for a key that is not a modifier).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_keyboard_modifier_for_key(int32_t key, uint32_t *out_modifier);
+/// Whether the modifier bits `modifiers` include `flag`.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_keyboard_has_modifier(uint32_t modifiers, uint32_t flag, SturdyBool *out_has);
+
+// ---------------------------------------------------------------------------------------------
+// UI images and SVG icons (appended in ABI 0.67)
+//
+// Images and icons in the immediate-mode UI (`sturdy_ui_begin` ... `sturdy_ui_end`), drawn from renderer textures. `sturdy_ui_image_load` and `sturdy_ui_svg_load` make
+// the texture (decoded and cached by path, so asking again is cheap); an engine texture from elsewhere (`sturdy_render_load_texture`) works too. Call them on an engine
+// with a renderer; without one they fail with `STURDY_ERROR_NOT_AVAILABLE`.
+// ---------------------------------------------------------------------------------------------
+
+/// How an image sits in its element's box (CSS `object-fit`).
+typedef enum SturdyUiImageFit {
+    /// Stretched to the box.
+    STURDY_UI_IMAGE_FIT_FILL = 0,
+    /// Scaled to fit inside, keeping its aspect ratio.
+    STURDY_UI_IMAGE_FIT_CONTAIN = 1,
+    /// Scaled to cover the box, keeping its aspect ratio; the rest is cropped.
+    STURDY_UI_IMAGE_FIT_COVER = 2,
+    /// Its own size, cropped to the box.
+    STURDY_UI_IMAGE_FIT_NONE = 3,
+    /// Like contain, but never enlarged.
+    STURDY_UI_IMAGE_FIT_SCALE_DOWN = 4,
+    STURDY_UI_IMAGE_FIT_FORCE_U32 = 0x7fffffff
+} SturdyUiImageFit;
+
+/// Adds an image as a child of the current element, sized and placed by `element` like `sturdy_ui_begin_element`. `nearest` samples without smoothing (pixel art).
+/// `position` (two floats, 0..1 from the top-left; NULL is centred) and `intrinsic_size` (the image's own size in layout units; NULL or zero means fill) matter for
+/// the fits other than fill.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ui_image(SturdyEngine engine, const SturdyUiElement *element, uint64_t texture, SturdyBool nearest, SturdyUiImageFit fit,
+                                                        const float *position, const float *intrinsic_size);
+/// Adds a rasterized SVG (from `sturdy_ui_svg_load`) as a child of the current element.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ui_svg(SturdyEngine engine, const SturdyUiElement *element, uint64_t texture);
+/// Loads (once, then cached) the image at `path` as a UI texture; `srgb` false for data such as normal maps. `out_texture` receives the texture's value.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ui_image_load(SturdyEngine engine, const char *path, SturdyBool srgb, uint64_t *out_texture);
+/// Forgets every cached image (textures still in use stay loaded).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ui_image_cache_clear(SturdyEngine engine);
+/// Rasterizes the SVG file at `path` with its largest side `target_px` logical pixels (cached; a new size re-rasterizes).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ui_svg_load(SturdyEngine engine, const char *path, float target_px, uint64_t *out_texture);
+/// The same for SVG text in memory (`svg_size` bytes); `name` identifies the icon (the same name is the same icon; the text of the first call is kept).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ui_svg_load_data(SturdyEngine engine, const char *name, const char *svg, uint64_t svg_size, float target_px,
+                                                                uint64_t *out_texture);
+/// What SVG sizes are multiplied by before rasterizing (UI scale times supersampling); a change re-sizes the rasters once.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ui_svg_set_raster_scale(SturdyEngine engine, float scale);
+/// Drops every cached rasterization and unloads its texture; textures returned earlier are invalid.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_ui_svg_cache_clear(SturdyEngine engine);
+
+// ---------------------------------------------------------------------------------------------
+// VR session objects: actions, spaces, swapchains, layers, masks and render models (appended in ABI 0.67)
+//
+// What `XR::VrRuntime` hands an application beyond the frame poses: the OpenXR session's own objects. Everything here works on the engine's VR runtime
+// (`Engine::vr()`); most calls need the session running (`STURDY_ERROR_NOT_AVAILABLE` otherwise). Poses are 7 floats: position x y z, then a quaternion x y z w.
+//
+// Spaces, swapchains and render models are named by ids (`uint32_t`, from 1, never reused) that belong to one OpenXR session: when the session is rebuilt (a setting,
+// a loss, a device replacement, or new actions) they stop working and the calls say so with `STURDY_ERROR_INVALID_HANDLE`. `sturdy_vr_session_generation` changes
+// whenever that happens. Space id 0 is the runtime's own reference space (the one frame poses are in).
+// ---------------------------------------------------------------------------------------------
+
+/// An action's kind.
+typedef enum SturdyVrActionType {
+    STURDY_VR_ACTION_BOOLEAN = 0,
+    STURDY_VR_ACTION_FLOAT = 1,
+    STURDY_VR_ACTION_VECTOR2 = 2,
+    STURDY_VR_ACTION_POSE = 3,
+    STURDY_VR_ACTION_HAPTIC = 4,
+    STURDY_VR_ACTION_FORCE_U32 = 0x7fffffff
+} SturdyVrActionType;
+
+typedef struct SturdyVrActionSet {
+    const char *name;
+    const char *localized_name;
+    uint32_t priority;
+} SturdyVrActionSet;
+
+typedef struct SturdyVrAction {
+    /// Index into the action sets given with it.
+    uint32_t set;
+    SturdyVrActionType type;
+    /// OpenXR names: lower case letters, digits, '-', '_' and '.'.
+    const char *name;
+    const char *localized_name;
+    /// User paths the action is split by ("/user/hand/left", ...); may be NULL.
+    const char *const *subaction_paths;
+    uint32_t subaction_path_count;
+} SturdyVrAction;
+
+/// A suggested binding: an action (its index in the actions given with it) to an input path.
+typedef struct SturdyVrBinding {
+    uint32_t action;
+    const char *path;
+} SturdyVrBinding;
+
+typedef struct SturdyVrDpadBinding {
+    /// The input the d-pad is made from ("/user/hand/left/input/thumbstick").
+    const char *binding_path;
+    /// Index of the action set the d-pad's virtual paths belong to.
+    uint32_t set;
+    float force_threshold;
+    float force_threshold_released;
+    float center_region;
+    /// Radians.
+    float wedge_angle;
+    SturdyBool sticky;
+} SturdyVrDpadBinding;
+
+typedef struct SturdyVrProfile {
+    /// "/interaction_profiles/khr/simple_controller", ...
+    const char *path;
+    /// An extension the profile needs; NULL for none. The profile is skipped when the runtime lacks it.
+    const char *required_extension;
+    const SturdyVrBinding *bindings;
+    uint32_t binding_count;
+    const SturdyVrDpadBinding *dpad_bindings;
+    uint32_t dpad_binding_count;
+} SturdyVrProfile;
+
+/// Declares the application's input actions. They are attached when a session is built, so declaring while VR runs rebuilds the session (automatically, between
+/// frames; ids made before stop working). Mistakes change nothing and fail with `STURDY_ERROR_INVALID_ARGUMENT`. Declaring no sets clears the actions. Works with VR off too:
+/// the actions are used the next time a session starts.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_set_actions(SturdyEngine engine, const SturdyVrActionSet *sets, uint32_t set_count, const SturdyVrAction *actions,
+                                                              uint32_t action_count, const SturdyVrProfile *profiles, uint32_t profile_count);
+/// Whether the action (by its index in the declaration) exists in the running session's input, i.e. can be read.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_action_ready(SturdyEngine engine, uint32_t action, SturdyBool *out_ready);
+/// Which interaction profiles the runtime took and which it skipped: lines "accepted <path>" and "skipped <path>" (string-output convention).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_action_report(SturdyEngine engine, char *buffer, uint64_t capacity, uint64_t *out_length);
+/// Syncs the action sets now (`set_count` 0: all of them). The frame loop already does this in `sturdy_vr_begin_frame`.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_sync_actions(SturdyEngine engine, const uint32_t *sets, uint32_t set_count);
+
+typedef struct SturdyVrBooleanState {
+    SturdyBool active;
+    SturdyBool value;
+    /// Changed since the last sync.
+    SturdyBool changed;
+} SturdyVrBooleanState;
+typedef struct SturdyVrFloatState {
+    float value;
+    SturdyBool active;
+    SturdyBool changed;
+} SturdyVrFloatState;
+typedef struct SturdyVrVector2State {
+    float value[2];
+    SturdyBool active;
+    SturdyBool changed;
+} SturdyVrVector2State;
+
+/// Reading an action: `subaction` is one of the action's subaction paths, or NULL for all of them together.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_get_boolean(SturdyEngine engine, uint32_t action, const char *subaction, SturdyVrBooleanState *out_state);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_get_float(SturdyEngine engine, uint32_t action, const char *subaction, SturdyVrFloatState *out_state);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_get_vector2(SturdyEngine engine, uint32_t action, const char *subaction, SturdyVrVector2State *out_state);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_pose_active(SturdyEngine engine, uint32_t action, const char *subaction, SturdyBool *out_active);
+/// Plays a haptic pulse on a haptic action.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_vibrate(SturdyEngine engine, uint32_t action, const char *subaction, int64_t duration_ns, float frequency_hz, float amplitude);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_stop_vibration(SturdyEngine engine, uint32_t action, const char *subaction);
+/// The interaction profile bound to a user path ("/user/hand/left"); empty when none.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_current_profile(SturdyEngine engine, const char *user_path, char *buffer, uint64_t capacity, uint64_t *out_length);
+
+typedef struct SturdyVrHapticPoint {
+    int64_t time_ns;
+    float value;
+} SturdyVrHapticPoint;
+typedef struct SturdyVrHapticTransient {
+    int64_t time_ns;
+    float amplitude;
+    float frequency;
+} SturdyVrHapticTransient;
+/// A parametric haptic effect (`XR_EXT_haptic_parametric`): amplitude and frequency envelopes plus transients.
+typedef struct SturdyVrParametricHaptic {
+    const SturdyVrHapticPoint *amplitude;
+    uint32_t amplitude_count;
+    const SturdyVrHapticPoint *frequency;
+    uint32_t frequency_count;
+    const SturdyVrHapticTransient *transients;
+    uint32_t transient_count;
+    float min_frequency_hz;
+    float max_frequency_hz;
+    /// 0 none, 1 first, 2 intermediate, 3 last frame of a stream.
+    uint32_t stream_frame;
+} SturdyVrParametricHaptic;
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_vibrate_parametric(SturdyEngine engine, uint32_t action, const char *subaction, const SturdyVrParametricHaptic *effect);
+/// What the device offers for parametric haptics: the ideal submission rate and minimum first frame (nanoseconds) and its frequency range.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_parametric_properties(SturdyEngine engine, uint32_t action, const char *subaction, int64_t *out_ideal_rate_ns,
+                                                                        int64_t *out_minimum_first_frame_ns, float *out_min_frequency_hz, float *out_max_frequency_hz);
+
+/// What the OpenXR runtime and headset are. `session_state` is 0 unknown, 1 idle, 2 ready, 3 synchronized, 4 visible, 5 focused, 6 stopping, 7 loss pending,
+/// 8 exiting (0 without a session).
+typedef struct SturdyVrSystemInfo {
+    /// Set to `sizeof(SturdyVrSystemInfo)`.
+    uint32_t struct_size;
+    uint32_t vendor_id;
+    uint32_t max_swapchain_width;
+    uint32_t max_swapchain_height;
+    uint32_t max_layers;
+    uint32_t session_state;
+    uint32_t view_count;
+    uint32_t reserved;
+    uint64_t runtime_version;
+    SturdyBool orientation_tracking;
+    SturdyBool position_tracking;
+    SturdyBool eye_gaze_interaction;
+    SturdyBool user_presence;
+    SturdyBool foveation_eye_tracked;
+    SturdyBool hand_tracking;
+    SturdyBool haptic_parametric;
+    uint8_t reserved2;
+} SturdyVrSystemInfo;
+/// `STURDY_ERROR_NOT_AVAILABLE` while there is no OpenXR instance.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_system_info(SturdyEngine engine, SturdyVrSystemInfo *out_info);
+/// The headset's name, the OpenXR runtime's name, and the enabled extensions (one per line), by the string-output convention.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_system_name(SturdyEngine engine, char *buffer, uint64_t capacity, uint64_t *out_length);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_runtime_name(SturdyEngine engine, char *buffer, uint64_t capacity, uint64_t *out_length);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_enabled_extensions(SturdyEngine engine, char *buffer, uint64_t capacity, uint64_t *out_length);
+/// One view of the headset's view configuration: the sizes the runtime recommends and allows per eye.
+typedef struct SturdyVrViewConfigView {
+    uint32_t recommended_width;
+    uint32_t recommended_height;
+    uint32_t recommended_samples;
+    uint32_t max_width;
+    uint32_t max_height;
+    uint32_t max_samples;
+} SturdyVrViewConfigView;
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_view_config_view(SturdyEngine engine, uint32_t index, SturdyVrViewConfigView *out_view);
+/// The environment blend modes the headset offers (`XrEnvironmentBlendMode` values), by the list convention.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_blend_modes(SturdyEngine engine, uint32_t *out, uint64_t capacity, uint64_t *out_count);
+/// What the last `update` reported.
+typedef struct SturdyVrUpdate {
+    SturdyBool started;
+    SturdyBool stopped;
+    SturdyBool rebuilt;
+    SturdyBool focus_changed;
+    SturdyBool user_present_changed;
+    SturdyBool user_present;
+    /// Bit per view whose visibility mask changed.
+    uint32_t visibility_mask_changed_views;
+    /// Thermal level changes in the last update.
+    uint32_t performance_change_count;
+} SturdyVrUpdate;
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_last_update(SturdyEngine engine, SturdyVrUpdate *out_update);
+/// One performance change of the last update: the domain (1 CPU, 2 GPU), and the old and new `XrPerfSettingsNotificationLevelEXT`.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_performance_change(SturdyEngine engine, uint32_t index, int32_t *out_domain, int32_t *out_from, int32_t *out_to);
+/// Changes whenever the OpenXR session was rebuilt: ids from an older generation are dead.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_session_generation(SturdyEngine engine, uint32_t *out_generation);
+/// Asks the runtime to end the session (as the user leaving VR does).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_request_exit(SturdyEngine engine);
+
+/// Where a space is, relative to another.
+typedef struct SturdyVrSpaceLocation {
+    float position[3];
+    /// x y z w.
+    float orientation[4];
+    SturdyBool position_valid;
+    SturdyBool orientation_valid;
+    SturdyBool position_tracked;
+    SturdyBool orientation_tracked;
+    int64_t sample_time_ns;
+} SturdyVrSpaceLocation;
+/// 0 view, 1 local, 2 stage, 3 local floor (`SturdyVrSettings::reference_space`). `offset` (7 floats, may be NULL) moves the space's origin.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_space_create_reference(SturdyEngine engine, uint32_t type, const float *offset, uint32_t *out_id);
+/// A space that follows a pose action (a controller's grip or aim).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_space_create_action(SturdyEngine engine, uint32_t action, const char *subaction, const float *offset, uint32_t *out_id);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_space_destroy(SturdyEngine engine, uint32_t id);
+/// Locates `space` in `base` at `time_ns` (a frame's `display_time_ns`). `eye_gaze_sample_time` asks for the time the eyes looked (`XR_EXT_eye_gaze_interaction`).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_space_locate(SturdyEngine engine, uint32_t space, uint32_t base, int64_t time_ns, SturdyBool eye_gaze_sample_time,
+                                                               SturdyVrSpaceLocation *out_location);
+/// Locates `count` spaces at once (`XR_KHR_locate_spaces` where the runtime has it, one by one otherwise).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_spaces_locate(SturdyEngine engine, const uint32_t *spaces, uint32_t count, uint32_t base, int64_t time_ns,
+                                                                SturdyVrSpaceLocation *out_locations);
+/// The eyes' views as seen from `space` at `time_ns`: `out_count` of them (at most `STURDY_VR_MAX_VIEWS`), `out_usable` whether tracking is good.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_locate_views(SturdyEngine engine, uint32_t space, int64_t time_ns, SturdyVrEyeView *out_views, uint32_t *out_count,
+                                                               SturdyBool *out_usable);
+
+/// A swapchain of the application's own: images the runtime shows in a layer. `format` is a native graphics format value (`sturdy_vr_swapchain_formats`).
+typedef struct SturdyVrSwapchainDesc {
+    /// Set to `sizeof(SturdyVrSwapchainDesc)`.
+    uint32_t struct_size;
+    int64_t format;
+    uint32_t width;
+    uint32_t height;
+    uint32_t array_size;
+    uint32_t sample_count;
+    uint32_t mip_count;
+    /// 1 for a flat image, 6 for a cube.
+    uint32_t face_count;
+    SturdyBool color;
+    SturdyBool sampled;
+    SturdyBool foveation_density_map;
+} SturdyVrSwapchainDesc;
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_swapchain_desc_init(SturdyVrSwapchainDesc *desc);
+/// The native formats the runtime supports, most preferred first, by the list convention (`int64_t`).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_swapchain_formats(SturdyEngine engine, int64_t *out, uint64_t capacity, uint64_t *out_count);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_swapchain_create(SturdyEngine engine, const SturdyVrSwapchainDesc *desc, uint32_t *out_id);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_swapchain_destroy(SturdyEngine engine, uint32_t id);
+/// The native image handles (`VkImage` ...) of the swapchain, by the list convention (`uint64_t`).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_swapchain_images(SturdyEngine engine, uint32_t id, uint64_t *out, uint64_t capacity, uint64_t *out_count);
+/// The next image to draw into: its index in `sturdy_vr_swapchain_images`. Then `wait` (`timeout_ns` negative: forever) until the compositor is done with it, draw,
+/// and `release` it before the frame ends.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_swapchain_acquire(SturdyEngine engine, uint32_t id, uint32_t *out_index);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_swapchain_wait(SturdyEngine engine, uint32_t id, int64_t timeout_ns);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_swapchain_release(SturdyEngine engine, uint32_t id);
+
+/// What a layer is.
+typedef enum SturdyVrLayerKind {
+    STURDY_VR_LAYER_QUAD = 0,
+    STURDY_VR_LAYER_CYLINDER = 1,
+    STURDY_VR_LAYER_EQUIRECT = 2,
+    STURDY_VR_LAYER_EQUIRECT2 = 3,
+    STURDY_VR_LAYER_CUBE = 4,
+    STURDY_VR_LAYER_FORCE_U32 = 0x7fffffff
+} SturdyVrLayerKind;
+/// A layer on top of the headset view, drawn from one of your swapchains.
+typedef struct SturdyVrLayer {
+    /// Set to `sizeof(SturdyVrLayer)`.
+    uint32_t struct_size;
+    SturdyVrLayerKind kind;
+    /// The space the pose is in (0: the runtime's reference space).
+    uint32_t space;
+    /// 0 both eyes, 1 left, 2 right.
+    uint32_t eyes;
+    uint32_t swapchain;
+    /// The array layer of the swapchain (the cube layer: the cube swapchain's).
+    uint32_t array_index;
+    /// The part of the swapchain image shown; `width` 0 means all of it.
+    int32_t x;
+    int32_t y;
+    uint32_t width;
+    uint32_t height;
+    /// Position x y z, orientation x y z w.
+    float pose[7];
+    /// Quad: width and height in metres. Equirect: texture scale.
+    float size[2];
+    /// Equirect: texture bias.
+    float bias[2];
+    /// Cylinder, equirect and equirect2: metres (0 for infinitely far, except the cylinder).
+    float radius;
+    /// Cylinder: the angle it spans, radians. Equirect2: the horizontal angle.
+    float central_angle;
+    float aspect_ratio;
+    float upper_vertical_angle;
+    float lower_vertical_angle;
+    SturdyBool correct_chromatic_aberration;
+    SturdyBool blend_texture_source_alpha;
+    SturdyBool unpremultiplied_alpha;
+    SturdyBool inverted_alpha;
+    /// Multiplies and offsets the colour (`XR_KHR_composition_layer_color_scale_bias`) when `use_color_scale_bias`.
+    SturdyBool use_color_scale_bias;
+    float color_scale[4];
+    float color_bias[4];
+} SturdyVrLayer;
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_layer_init(SturdyVrLayer *layer);
+/// `sturdy_vr_end_frame` with `layer_count` layers on top of the headset view, in order. A layer naming a space or swapchain that does not exist is refused.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_end_frame_layers(SturdyEngine engine, float near_z, float far_z, SturdyBool reverse_z, const SturdyVrLayer *layers,
+                                                                   uint32_t layer_count);
+
+/// The hidden-area (or visible-area) mesh of a view, in the view's normalised device coordinates: what the lens never shows, which need not be drawn
+/// (`XR_KHR_visibility_mask`). `type`: 0 hidden triangles, 1 visible triangles, 2 line loop. Vertices are pairs of floats; `out_vertex_count` and `out_index_count`
+/// are always set (to size the buffers). `STURDY_ERROR_NOT_AVAILABLE` when the runtime has no mask.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_visibility_mask(SturdyEngine engine, uint32_t view, uint32_t type, float *out_vertices, uint64_t vertex_capacity,
+                                                                  uint32_t *out_indices, uint64_t index_capacity, uint64_t *out_vertex_count, uint64_t *out_index_count);
+
+/// The runtime's interaction render models (`XR_EXT_render_model`), the controller meshes it would draw: their runtime ids, by the list convention.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_render_model_ids(SturdyEngine engine, uint64_t *out, uint64_t capacity, uint64_t *out_count);
+/// Makes a render model from a runtime id; `gltf_extensions` (`count` names, may be NULL) are the glTF extensions the application can read.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_render_model_create(SturdyEngine engine, uint64_t runtime_id, const char *const *gltf_extensions, uint32_t extension_count,
+                                                                      uint32_t *out_model);
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_render_model_destroy(SturdyEngine engine, uint32_t model);
+/// How many nodes of the model's glTF the runtime animates, and the model's cache id (16 bytes) for `sturdy_vr_render_model_asset`.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_render_model_info(SturdyEngine engine, uint32_t model, uint32_t *out_animatable_nodes, uint8_t *out_cache_id);
+/// The glTF file of a model (bytes, by the list convention) and the names of its animatable nodes (one per line, string-output convention).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_render_model_asset(SturdyEngine engine, const uint8_t *cache_id, uint8_t *out_gltf, uint64_t gltf_capacity,
+                                                                     uint64_t *out_gltf_size, char *out_node_names, uint64_t names_capacity, uint64_t *out_names_length);
+/// The animated nodes' current poses at `time_ns` (7 floats each) and whether each is visible; `out_count` is the number of nodes.
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_render_model_node_states(SturdyEngine engine, uint32_t model, int64_t time_ns, float *out_poses, SturdyBool *out_visible,
+                                                                           uint64_t capacity, uint64_t *out_count);
+/// The user paths ("/user/hand/left") the model stands for, one per line (string-output convention).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_render_model_user_paths(SturdyEngine engine, uint32_t model, char *buffer, uint64_t capacity, uint64_t *out_length);
+/// A space that follows the model (a space id).
+STURDY_ABI SturdyResult STURDY_ABI_CALL sturdy_vr_render_model_space(SturdyEngine engine, uint32_t model, uint32_t *out_space);
 
 #ifdef __cplusplus
 } // extern "C"

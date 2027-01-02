@@ -174,6 +174,12 @@ namespace SFT::Engine {
     [[nodiscard]] ForeignUiResult<void> begin_foreign_ui_declared_element(const UI::ElementDecl &declaration);
     [[nodiscard]] ForeignUiResult<void> end_foreign_ui_element();
     [[nodiscard]] ForeignUiResult<void> foreign_ui_text(std::string_view text, const ForeignUiTextStyle &style);
+    /// Adds an image leaf to the open element: `texture` is a `Renderer::TextureHandle` value (from `UiImageCache` or an asset). `fit` is the CSS `object-fit`
+    /// (0 fill, 1 contain, 2 cover, 3 none, 4 scale-down; anything else fills), `position` 0..1 from the top-left on each axis, `intrinsic_size` the image's own
+    /// size in layout units (zero: unknown, which means fill).
+    [[nodiscard]] ForeignUiResult<void> foreign_ui_image(const ForeignUiElement &element, u64 texture, bool nearest, u8 fit, glm::vec2 position, glm::vec2 intrinsic_size);
+    /// Adds a rasterized SVG leaf (from `UiSvgCache`) to the open element.
+    [[nodiscard]] ForeignUiResult<void> foreign_ui_svg(const ForeignUiElement &element, u64 texture);
     [[nodiscard]] ForeignUiResult<bool> foreign_ui_hovered(std::string_view id);
     [[nodiscard]] ForeignUiResult<bool> foreign_ui_clicked(std::string_view id);
     [[nodiscard]] ForeignUiResult<glm::vec2> foreign_ui_pointer_position();

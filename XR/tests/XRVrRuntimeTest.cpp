@@ -420,6 +420,93 @@ int main() {
         check(g.calls.back().find("xrDestroyInstance") != std::string::npos || g.count("xrDestroyInstance") >= 1, "and the OpenXR instance is destroyed");
     }
 
+    // ---- actions as data, spaces, swapchains and layers of the application ----
+    {
+        g.reset();
+        fake_offers_everything();
+        runtime_up = true;
+        Setup setup;
+        check(setup.create(), "created");
+
+        // Mistakes are refused and change nothing.
+        ActionDeclaration bad;
+        bad.sets.push_back({"play", "Play", 0});
+        ActionDeclarationEntry orphan;
+        orphan.set = 3;
+        orphan.desc.name = "jump";
+        bad.actions.push_back(orphan);
+        check(!setup.vr->set_actions(bad).has_value() && setup.vr->actions().sets.empty(), "an action naming a set that does not exist is refused");
+        ActionDeclaration nameless;
+        nameless.sets.push_back({"", "x", 0});
+        check(!setup.vr->set_actions(nameless).has_value(), "an action set needs a name");
+
+        ActionDeclaration declaration;
+        declaration.sets.push_back({"play", "Play", 0});
+        ActionDeclarationEntry jump;
+        jump.set = 0;
+        jump.desc.name = "jump";
+        jump.desc.localized_name = "Jump";
+        jump.desc.type = ActionType::Boolean;
+        declaration.actions.push_back(jump);
+        ProfileDeclaration profile;
+        profile.path = "/interaction_profiles/khr/simple_controller";
+        profile.bindings.push_back({0, "/user/hand/right/input/select/click"});
+        declaration.profiles.push_back(profile);
+        check(setup.vr->set_actions(declaration).has_value() && setup.vr->actions().actions.size() == 1, "valid actions are stored");
+        check(!setup.vr->action(0).valid(), "and have no ids until a session exists");
+
+        check(setup.vr->set_settings(on()).has_value() && setup.settle(), "VR starts");
+        check(setup.vr->action(0).valid() && setup.vr->action_set(0).valid() && !setup.vr->action(1).valid(), "the declared action has an id in the session's input");
+        check(setup.vr->input() != nullptr && setup.vr->input()->get_boolean(setup.vr->action(0)).has_value(), "and its state can be read");
+
+        // Spaces and swapchains.
+        auto local = setup.vr->create_reference_space(ReferenceSpace::Local);
+        check(local && *local != 0 && setup.vr->find_space(*local) != nullptr && setup.vr->find_space(0) != nullptr, "a reference space is created, and 0 is the runtime's own");
+        SwapchainDesc desc;
+        desc.format = 50;
+        desc.width = 64;
+        desc.height = 64;
+        auto swapchain = setup.vr->create_swapchain(desc);
+        check(swapchain && setup.vr->find_swapchain(*swapchain) != nullptr, "a swapchain is created");
+
+        // A layer submitted with the frame; an id that does not exist is an error.
+        auto begun = setup.vr->begin_frame();
+        check(begun && *begun, "a frame begins");
+        UserLayer quad;
+        quad.kind = UserLayer::Kind::Quad;
+        quad.space = *local;
+        quad.swapchain = *swapchain;
+        quad.pose.position = {0.0f, 0.0f, -2.0f};
+        quad.size = {1.0f, 1.0f};
+        UserLayer missing = quad;
+        missing.swapchain = 999;
+        check(!setup.vr->end_frame_with_layers({}, std::span<const UserLayer>(&missing, 1)).has_value(), "a layer naming a missing swapchain is refused");
+        check(setup.vr->end_frame_with_layers({}, std::span<const UserLayer>(&quad, 1)).has_value(), "a quad layer goes out with the frame");
+        check(g.count("xrEndFrame") >= 1, "the runtime received the frame");
+
+        // A different declaration rebuilds the session by itself; old ids stop working, the new actions are attached.
+        const u32 sessions = setup.vr->sessions_created();
+        ActionDeclaration more = declaration;
+        ActionDeclarationEntry crouch = jump;
+        crouch.desc.name = "crouch";
+        crouch.desc.localized_name = "Crouch";
+        more.actions.push_back(crouch);
+        check(setup.vr->set_actions(more).has_value(), "a new declaration is accepted while running");
+        (void)setup.vr->update(setup.now += second);
+        check(setup.settle() && setup.vr->sessions_created() == sessions + 1, "the session is rebuilt for it");
+        check(setup.vr->action(1).valid(), "the new action exists");
+        check(setup.vr->find_space(*local) == nullptr && setup.vr->find_swapchain(*swapchain) == nullptr, "spaces and swapchains of the old session are gone");
+
+        // Render models, a reference space freed by hand, and what the last update said.
+        auto models = setup.vr->render_model_ids();
+        check(models.has_value(), "render model ids can be asked for");
+        auto again = setup.vr->create_reference_space(ReferenceSpace::View);
+        check(again.has_value(), "a space in the new session");
+        setup.vr->destroy_space(*again);
+        check(setup.vr->find_space(*again) == nullptr, "destroying a space forgets it");
+        check(setup.vr->session_generation() == setup.vr->sessions_created(), "the generation is the number of sessions built");
+    }
+
     if (failures != 0) {
         std::cerr << failures << " check(s) failed\n";
         return 1;

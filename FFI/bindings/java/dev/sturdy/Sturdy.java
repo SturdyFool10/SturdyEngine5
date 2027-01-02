@@ -18,7 +18,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public final class Sturdy {
     public static final int ABI_MAJOR = 0;
-    public static final int ABI_MINOR = 66;
+    public static final int ABI_MINOR = 67;
 
     private Sturdy() {}
 
@@ -2265,6 +2265,16 @@ public final class Sturdy {
         public static final int STURDY_UI_HUE_DECREASING = 3;
     }
 
+    /** How an image sits in its element's box (CSS `object-fit`). */
+    public static final class SturdyUiImageFit {
+        private SturdyUiImageFit() {}
+        public static final int STURDY_UI_IMAGE_FIT_FILL = 0;
+        public static final int STURDY_UI_IMAGE_FIT_CONTAIN = 1;
+        public static final int STURDY_UI_IMAGE_FIT_COVER = 2;
+        public static final int STURDY_UI_IMAGE_FIT_NONE = 3;
+        public static final int STURDY_UI_IMAGE_FIT_SCALE_DOWN = 4;
+    }
+
     /** SturdyUiNavDecision */
     public static final class SturdyUiNavDecision {
         private SturdyUiNavDecision() {}
@@ -2362,12 +2372,30 @@ public final class Sturdy {
         public static final int STURDY_VOICE_EVENT_FINISHED = 5;
     }
 
+    /** An action's kind. */
+    public static final class SturdyVrActionType {
+        private SturdyVrActionType() {}
+        public static final int STURDY_VR_ACTION_BOOLEAN = 0;
+        public static final int STURDY_VR_ACTION_FLOAT = 1;
+        public static final int STURDY_VR_ACTION_VECTOR2 = 2;
+        public static final int STURDY_VR_ACTION_POSE = 3;
+        public static final int STURDY_VR_ACTION_HAPTIC = 4;
+    }
+
     /** SturdyVrApplyMode */
     public static final class SturdyVrApplyMode {
         private SturdyVrApplyMode() {}
         public static final int STURDY_VR_APPLY_NO_CHANGE = 0;
         public static final int STURDY_VR_APPLY_IN_PLACE = 1;
         public static final int STURDY_VR_APPLY_REBUILT = 2;
+    }
+
+    /** A `SturdyVrSettings::features` value. */
+    public static final class SturdyVrFeature {
+        private SturdyVrFeature() {}
+        public static final int STURDY_VR_FEATURE_RUNTIME_FOVEATION = 0;
+        public static final int STURDY_VR_FEATURE_DEBUG_UTILS = 1;
+        public static final int STURDY_VR_FEATURE_FRAME_SYNTHESIS = 2;
     }
 
     /** SturdyVrFoveationMode */
@@ -2384,6 +2412,16 @@ public final class Sturdy {
         public static final int STURDY_VR_HAND_SOURCE_UNKNOWN = 0;
         public static final int STURDY_VR_HAND_SOURCE_UNOBSTRUCTED = 1;
         public static final int STURDY_VR_HAND_SOURCE_CONTROLLER = 2;
+    }
+
+    /** What a layer is. */
+    public static final class SturdyVrLayerKind {
+        private SturdyVrLayerKind() {}
+        public static final int STURDY_VR_LAYER_QUAD = 0;
+        public static final int STURDY_VR_LAYER_CYLINDER = 1;
+        public static final int STURDY_VR_LAYER_EQUIRECT = 2;
+        public static final int STURDY_VR_LAYER_EQUIRECT2 = 3;
+        public static final int STURDY_VR_LAYER_CUBE = 4;
     }
 
     /** SturdyVrState */
@@ -10377,6 +10415,72 @@ public final class Sturdy {
     public static final long OFFSET_SturdyVolumetricFogSettings_wind = 88L;
     public static final long SIZE_SturdyVolumetricFogSettings = 100L;
 
+    /** SturdyVrAction (size 40, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyVrAction = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("set"),
+            ValueLayout.JAVA_INT.withName("type"),
+            ValueLayout.ADDRESS.withName("name"),
+            ValueLayout.ADDRESS.withName("localized_name"),
+            ValueLayout.ADDRESS.withName("subaction_paths"),
+            ValueLayout.JAVA_INT.withName("subaction_path_count"),
+            MemoryLayout.paddingLayout(4)).withName("SturdyVrAction");
+    public static final long OFFSET_SturdyVrAction_set = 0L;
+    public static final long OFFSET_SturdyVrAction_type = 4L;
+    public static final long OFFSET_SturdyVrAction_name = 8L;
+    public static final long OFFSET_SturdyVrAction_localized_name = 16L;
+    public static final long OFFSET_SturdyVrAction_subaction_paths = 24L;
+    public static final long OFFSET_SturdyVrAction_subaction_path_count = 32L;
+    public static final long SIZE_SturdyVrAction = 40L;
+
+    /** SturdyVrActionSet (size 24, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyVrActionSet = MemoryLayout.structLayout(
+            ValueLayout.ADDRESS.withName("name"),
+            ValueLayout.ADDRESS.withName("localized_name"),
+            ValueLayout.JAVA_INT.withName("priority"),
+            MemoryLayout.paddingLayout(4)).withName("SturdyVrActionSet");
+    public static final long OFFSET_SturdyVrActionSet_name = 0L;
+    public static final long OFFSET_SturdyVrActionSet_localized_name = 8L;
+    public static final long OFFSET_SturdyVrActionSet_priority = 16L;
+    public static final long SIZE_SturdyVrActionSet = 24L;
+
+    /** A suggested binding: an action (its index in the actions given with it) to an input path. (size 16, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyVrBinding = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("action"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.ADDRESS.withName("path")).withName("SturdyVrBinding");
+    public static final long OFFSET_SturdyVrBinding_action = 0L;
+    public static final long OFFSET_SturdyVrBinding_path = 8L;
+    public static final long SIZE_SturdyVrBinding = 16L;
+
+    /** SturdyVrBooleanState (size 3, alignment 1) */
+    public static final MemoryLayout LAYOUT_SturdyVrBooleanState = MemoryLayout.structLayout(
+            ValueLayout.JAVA_BYTE.withName("active"),
+            ValueLayout.JAVA_BYTE.withName("value"),
+            ValueLayout.JAVA_BYTE.withName("changed")).withName("SturdyVrBooleanState");
+    public static final long OFFSET_SturdyVrBooleanState_active = 0L;
+    public static final long OFFSET_SturdyVrBooleanState_value = 1L;
+    public static final long OFFSET_SturdyVrBooleanState_changed = 2L;
+    public static final long SIZE_SturdyVrBooleanState = 3L;
+
+    /** SturdyVrDpadBinding (size 32, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyVrDpadBinding = MemoryLayout.structLayout(
+            ValueLayout.ADDRESS.withName("binding_path"),
+            ValueLayout.JAVA_INT.withName("set"),
+            ValueLayout.JAVA_FLOAT.withName("force_threshold"),
+            ValueLayout.JAVA_FLOAT.withName("force_threshold_released"),
+            ValueLayout.JAVA_FLOAT.withName("center_region"),
+            ValueLayout.JAVA_FLOAT.withName("wedge_angle"),
+            ValueLayout.JAVA_BYTE.withName("sticky"),
+            MemoryLayout.paddingLayout(3)).withName("SturdyVrDpadBinding");
+    public static final long OFFSET_SturdyVrDpadBinding_binding_path = 0L;
+    public static final long OFFSET_SturdyVrDpadBinding_set = 8L;
+    public static final long OFFSET_SturdyVrDpadBinding_force_threshold = 12L;
+    public static final long OFFSET_SturdyVrDpadBinding_force_threshold_released = 16L;
+    public static final long OFFSET_SturdyVrDpadBinding_center_region = 20L;
+    public static final long OFFSET_SturdyVrDpadBinding_wedge_angle = 24L;
+    public static final long OFFSET_SturdyVrDpadBinding_sticky = 28L;
+    public static final long SIZE_SturdyVrDpadBinding = 32L;
+
     /** One eye: its pose and its field of view (OpenXR's signed angles in radians: `angle_left` and `angle_down` negative). (size 44, alignment 4) */
     public static final MemoryLayout LAYOUT_SturdyVrEyeView = MemoryLayout.structLayout(
             MemoryLayout.sequenceLayout(3, ValueLayout.JAVA_FLOAT).withName("position"),
@@ -10392,6 +10496,17 @@ public final class Sturdy {
     public static final long OFFSET_SturdyVrEyeView_angle_up = 36L;
     public static final long OFFSET_SturdyVrEyeView_angle_down = 40L;
     public static final long SIZE_SturdyVrEyeView = 44L;
+
+    /** SturdyVrFloatState (size 8, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyVrFloatState = MemoryLayout.structLayout(
+            ValueLayout.JAVA_FLOAT.withName("value"),
+            ValueLayout.JAVA_BYTE.withName("active"),
+            ValueLayout.JAVA_BYTE.withName("changed"),
+            MemoryLayout.paddingLayout(2)).withName("SturdyVrFloatState");
+    public static final long OFFSET_SturdyVrFloatState_value = 0L;
+    public static final long OFFSET_SturdyVrFloatState_active = 4L;
+    public static final long OFFSET_SturdyVrFloatState_changed = 5L;
+    public static final long SIZE_SturdyVrFloatState = 8L;
 
     /** One joint of a tracked hand. (size 64, alignment 4) */
     public static final MemoryLayout LAYOUT_SturdyVrHandJoint = MemoryLayout.structLayout(
@@ -10458,7 +10573,123 @@ public final class Sturdy {
     public static final long OFFSET_SturdyVrFrame_hands = 212L;
     public static final long SIZE_SturdyVrFrame = 3560L;
 
-    /** VR as a live setting: none of it needs a restart. `cpu_level` / `gpu_level` are -1 for the runtime's default, else 0 power savings, 1 sustained low, 2 sustained high, 3 boost. (size 96, alignment 8) */
+    /** SturdyVrHapticPoint (size 16, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyVrHapticPoint = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("time_ns"),
+            ValueLayout.JAVA_FLOAT.withName("value"),
+            MemoryLayout.paddingLayout(4)).withName("SturdyVrHapticPoint");
+    public static final long OFFSET_SturdyVrHapticPoint_time_ns = 0L;
+    public static final long OFFSET_SturdyVrHapticPoint_value = 8L;
+    public static final long SIZE_SturdyVrHapticPoint = 16L;
+
+    /** SturdyVrHapticTransient (size 16, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyVrHapticTransient = MemoryLayout.structLayout(
+            ValueLayout.JAVA_LONG.withName("time_ns"),
+            ValueLayout.JAVA_FLOAT.withName("amplitude"),
+            ValueLayout.JAVA_FLOAT.withName("frequency")).withName("SturdyVrHapticTransient");
+    public static final long OFFSET_SturdyVrHapticTransient_time_ns = 0L;
+    public static final long OFFSET_SturdyVrHapticTransient_amplitude = 8L;
+    public static final long OFFSET_SturdyVrHapticTransient_frequency = 12L;
+    public static final long SIZE_SturdyVrHapticTransient = 16L;
+
+    /** A layer on top of the headset view, drawn from one of your swapchains. (size 144, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyVrLayer = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            ValueLayout.JAVA_INT.withName("kind"),
+            ValueLayout.JAVA_INT.withName("space"),
+            ValueLayout.JAVA_INT.withName("eyes"),
+            ValueLayout.JAVA_INT.withName("swapchain"),
+            ValueLayout.JAVA_INT.withName("array_index"),
+            ValueLayout.JAVA_INT.withName("x"),
+            ValueLayout.JAVA_INT.withName("y"),
+            ValueLayout.JAVA_INT.withName("width"),
+            ValueLayout.JAVA_INT.withName("height"),
+            MemoryLayout.sequenceLayout(7, ValueLayout.JAVA_FLOAT).withName("pose"),
+            MemoryLayout.sequenceLayout(2, ValueLayout.JAVA_FLOAT).withName("size"),
+            MemoryLayout.sequenceLayout(2, ValueLayout.JAVA_FLOAT).withName("bias"),
+            ValueLayout.JAVA_FLOAT.withName("radius"),
+            ValueLayout.JAVA_FLOAT.withName("central_angle"),
+            ValueLayout.JAVA_FLOAT.withName("aspect_ratio"),
+            ValueLayout.JAVA_FLOAT.withName("upper_vertical_angle"),
+            ValueLayout.JAVA_FLOAT.withName("lower_vertical_angle"),
+            ValueLayout.JAVA_BYTE.withName("correct_chromatic_aberration"),
+            ValueLayout.JAVA_BYTE.withName("blend_texture_source_alpha"),
+            ValueLayout.JAVA_BYTE.withName("unpremultiplied_alpha"),
+            ValueLayout.JAVA_BYTE.withName("inverted_alpha"),
+            ValueLayout.JAVA_BYTE.withName("use_color_scale_bias"),
+            MemoryLayout.paddingLayout(3),
+            MemoryLayout.sequenceLayout(4, ValueLayout.JAVA_FLOAT).withName("color_scale"),
+            MemoryLayout.sequenceLayout(4, ValueLayout.JAVA_FLOAT).withName("color_bias")).withName("SturdyVrLayer");
+    public static final long OFFSET_SturdyVrLayer_struct_size = 0L;
+    public static final long OFFSET_SturdyVrLayer_kind = 4L;
+    public static final long OFFSET_SturdyVrLayer_space = 8L;
+    public static final long OFFSET_SturdyVrLayer_eyes = 12L;
+    public static final long OFFSET_SturdyVrLayer_swapchain = 16L;
+    public static final long OFFSET_SturdyVrLayer_array_index = 20L;
+    public static final long OFFSET_SturdyVrLayer_x = 24L;
+    public static final long OFFSET_SturdyVrLayer_y = 28L;
+    public static final long OFFSET_SturdyVrLayer_width = 32L;
+    public static final long OFFSET_SturdyVrLayer_height = 36L;
+    public static final long OFFSET_SturdyVrLayer_pose = 40L;
+    public static final long OFFSET_SturdyVrLayer_size = 68L;
+    public static final long OFFSET_SturdyVrLayer_bias = 76L;
+    public static final long OFFSET_SturdyVrLayer_radius = 84L;
+    public static final long OFFSET_SturdyVrLayer_central_angle = 88L;
+    public static final long OFFSET_SturdyVrLayer_aspect_ratio = 92L;
+    public static final long OFFSET_SturdyVrLayer_upper_vertical_angle = 96L;
+    public static final long OFFSET_SturdyVrLayer_lower_vertical_angle = 100L;
+    public static final long OFFSET_SturdyVrLayer_correct_chromatic_aberration = 104L;
+    public static final long OFFSET_SturdyVrLayer_blend_texture_source_alpha = 105L;
+    public static final long OFFSET_SturdyVrLayer_unpremultiplied_alpha = 106L;
+    public static final long OFFSET_SturdyVrLayer_inverted_alpha = 107L;
+    public static final long OFFSET_SturdyVrLayer_use_color_scale_bias = 108L;
+    public static final long OFFSET_SturdyVrLayer_color_scale = 112L;
+    public static final long OFFSET_SturdyVrLayer_color_bias = 128L;
+    public static final long SIZE_SturdyVrLayer = 144L;
+
+    /** A parametric haptic effect (`XR_EXT_haptic_parametric`): amplitude and frequency envelopes plus transients. (size 56, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyVrParametricHaptic = MemoryLayout.structLayout(
+            ValueLayout.ADDRESS.withName("amplitude"),
+            ValueLayout.JAVA_INT.withName("amplitude_count"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.ADDRESS.withName("frequency"),
+            ValueLayout.JAVA_INT.withName("frequency_count"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.ADDRESS.withName("transients"),
+            ValueLayout.JAVA_INT.withName("transient_count"),
+            ValueLayout.JAVA_FLOAT.withName("min_frequency_hz"),
+            ValueLayout.JAVA_FLOAT.withName("max_frequency_hz"),
+            ValueLayout.JAVA_INT.withName("stream_frame")).withName("SturdyVrParametricHaptic");
+    public static final long OFFSET_SturdyVrParametricHaptic_amplitude = 0L;
+    public static final long OFFSET_SturdyVrParametricHaptic_amplitude_count = 8L;
+    public static final long OFFSET_SturdyVrParametricHaptic_frequency = 16L;
+    public static final long OFFSET_SturdyVrParametricHaptic_frequency_count = 24L;
+    public static final long OFFSET_SturdyVrParametricHaptic_transients = 32L;
+    public static final long OFFSET_SturdyVrParametricHaptic_transient_count = 40L;
+    public static final long OFFSET_SturdyVrParametricHaptic_min_frequency_hz = 44L;
+    public static final long OFFSET_SturdyVrParametricHaptic_max_frequency_hz = 48L;
+    public static final long OFFSET_SturdyVrParametricHaptic_stream_frame = 52L;
+    public static final long SIZE_SturdyVrParametricHaptic = 56L;
+
+    /** SturdyVrProfile (size 48, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyVrProfile = MemoryLayout.structLayout(
+            ValueLayout.ADDRESS.withName("path"),
+            ValueLayout.ADDRESS.withName("required_extension"),
+            ValueLayout.ADDRESS.withName("bindings"),
+            ValueLayout.JAVA_INT.withName("binding_count"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.ADDRESS.withName("dpad_bindings"),
+            ValueLayout.JAVA_INT.withName("dpad_binding_count"),
+            MemoryLayout.paddingLayout(4)).withName("SturdyVrProfile");
+    public static final long OFFSET_SturdyVrProfile_path = 0L;
+    public static final long OFFSET_SturdyVrProfile_required_extension = 8L;
+    public static final long OFFSET_SturdyVrProfile_bindings = 16L;
+    public static final long OFFSET_SturdyVrProfile_binding_count = 24L;
+    public static final long OFFSET_SturdyVrProfile_dpad_bindings = 32L;
+    public static final long OFFSET_SturdyVrProfile_dpad_binding_count = 40L;
+    public static final long SIZE_SturdyVrProfile = 48L;
+
+    /** VR as a live setting: none of it needs a restart. `cpu_level` / `gpu_level` are -1 for the runtime's default, else 0 power savings, 1 sustained low, 2 sustained high, 3 boost. (size 112, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyVrSettings = MemoryLayout.structLayout(
             ValueLayout.JAVA_INT.withName("struct_size"),
             ValueLayout.JAVA_BYTE.withName("enabled"),
@@ -10486,7 +10717,10 @@ public final class Sturdy {
             ValueLayout.JAVA_BYTE.withName("track_left_hand"),
             ValueLayout.JAVA_BYTE.withName("track_right_hand"),
             MemoryLayout.paddingLayout(3),
-            ValueLayout.JAVA_INT.withName("hand_motion_range")).withName("SturdyVrSettings");
+            ValueLayout.JAVA_INT.withName("hand_motion_range"),
+            ValueLayout.ADDRESS.withName("features"),
+            ValueLayout.JAVA_INT.withName("feature_count"),
+            MemoryLayout.paddingLayout(4)).withName("SturdyVrSettings");
     public static final long OFFSET_SturdyVrSettings_struct_size = 0L;
     public static final long OFFSET_SturdyVrSettings_enabled = 4L;
     public static final long OFFSET_SturdyVrSettings_application_name = 8L;
@@ -10509,7 +10743,141 @@ public final class Sturdy {
     public static final long OFFSET_SturdyVrSettings_track_left_hand = 87L;
     public static final long OFFSET_SturdyVrSettings_track_right_hand = 88L;
     public static final long OFFSET_SturdyVrSettings_hand_motion_range = 92L;
-    public static final long SIZE_SturdyVrSettings = 96L;
+    public static final long OFFSET_SturdyVrSettings_features = 96L;
+    public static final long OFFSET_SturdyVrSettings_feature_count = 104L;
+    public static final long SIZE_SturdyVrSettings = 112L;
+
+    /** Where a space is, relative to another. (size 40, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyVrSpaceLocation = MemoryLayout.structLayout(
+            MemoryLayout.sequenceLayout(3, ValueLayout.JAVA_FLOAT).withName("position"),
+            MemoryLayout.sequenceLayout(4, ValueLayout.JAVA_FLOAT).withName("orientation"),
+            ValueLayout.JAVA_BYTE.withName("position_valid"),
+            ValueLayout.JAVA_BYTE.withName("orientation_valid"),
+            ValueLayout.JAVA_BYTE.withName("position_tracked"),
+            ValueLayout.JAVA_BYTE.withName("orientation_tracked"),
+            ValueLayout.JAVA_LONG.withName("sample_time_ns")).withName("SturdyVrSpaceLocation");
+    public static final long OFFSET_SturdyVrSpaceLocation_position = 0L;
+    public static final long OFFSET_SturdyVrSpaceLocation_orientation = 12L;
+    public static final long OFFSET_SturdyVrSpaceLocation_position_valid = 28L;
+    public static final long OFFSET_SturdyVrSpaceLocation_orientation_valid = 29L;
+    public static final long OFFSET_SturdyVrSpaceLocation_position_tracked = 30L;
+    public static final long OFFSET_SturdyVrSpaceLocation_orientation_tracked = 31L;
+    public static final long OFFSET_SturdyVrSpaceLocation_sample_time_ns = 32L;
+    public static final long SIZE_SturdyVrSpaceLocation = 40L;
+
+    /** A swapchain of the application's own: images the runtime shows in a layer. `format` is a native graphics format value (`sturdy_vr_swapchain_formats`). (size 48, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyVrSwapchainDesc = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            MemoryLayout.paddingLayout(4),
+            ValueLayout.JAVA_LONG.withName("format"),
+            ValueLayout.JAVA_INT.withName("width"),
+            ValueLayout.JAVA_INT.withName("height"),
+            ValueLayout.JAVA_INT.withName("array_size"),
+            ValueLayout.JAVA_INT.withName("sample_count"),
+            ValueLayout.JAVA_INT.withName("mip_count"),
+            ValueLayout.JAVA_INT.withName("face_count"),
+            ValueLayout.JAVA_BYTE.withName("color"),
+            ValueLayout.JAVA_BYTE.withName("sampled"),
+            ValueLayout.JAVA_BYTE.withName("foveation_density_map"),
+            MemoryLayout.paddingLayout(5)).withName("SturdyVrSwapchainDesc");
+    public static final long OFFSET_SturdyVrSwapchainDesc_struct_size = 0L;
+    public static final long OFFSET_SturdyVrSwapchainDesc_format = 8L;
+    public static final long OFFSET_SturdyVrSwapchainDesc_width = 16L;
+    public static final long OFFSET_SturdyVrSwapchainDesc_height = 20L;
+    public static final long OFFSET_SturdyVrSwapchainDesc_array_size = 24L;
+    public static final long OFFSET_SturdyVrSwapchainDesc_sample_count = 28L;
+    public static final long OFFSET_SturdyVrSwapchainDesc_mip_count = 32L;
+    public static final long OFFSET_SturdyVrSwapchainDesc_face_count = 36L;
+    public static final long OFFSET_SturdyVrSwapchainDesc_color = 40L;
+    public static final long OFFSET_SturdyVrSwapchainDesc_sampled = 41L;
+    public static final long OFFSET_SturdyVrSwapchainDesc_foveation_density_map = 42L;
+    public static final long SIZE_SturdyVrSwapchainDesc = 48L;
+
+    /** What the OpenXR runtime and headset are. `session_state` is 0 unknown, 1 idle, 2 ready, 3 synchronized, 4 visible, 5 focused, 6 stopping, 7 loss pending, 8 exiting (0 without a session). (size 48, alignment 8) */
+    public static final MemoryLayout LAYOUT_SturdyVrSystemInfo = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("struct_size"),
+            ValueLayout.JAVA_INT.withName("vendor_id"),
+            ValueLayout.JAVA_INT.withName("max_swapchain_width"),
+            ValueLayout.JAVA_INT.withName("max_swapchain_height"),
+            ValueLayout.JAVA_INT.withName("max_layers"),
+            ValueLayout.JAVA_INT.withName("session_state"),
+            ValueLayout.JAVA_INT.withName("view_count"),
+            ValueLayout.JAVA_INT.withName("reserved"),
+            ValueLayout.JAVA_LONG.withName("runtime_version"),
+            ValueLayout.JAVA_BYTE.withName("orientation_tracking"),
+            ValueLayout.JAVA_BYTE.withName("position_tracking"),
+            ValueLayout.JAVA_BYTE.withName("eye_gaze_interaction"),
+            ValueLayout.JAVA_BYTE.withName("user_presence"),
+            ValueLayout.JAVA_BYTE.withName("foveation_eye_tracked"),
+            ValueLayout.JAVA_BYTE.withName("hand_tracking"),
+            ValueLayout.JAVA_BYTE.withName("haptic_parametric"),
+            ValueLayout.JAVA_BYTE.withName("reserved2")).withName("SturdyVrSystemInfo");
+    public static final long OFFSET_SturdyVrSystemInfo_struct_size = 0L;
+    public static final long OFFSET_SturdyVrSystemInfo_vendor_id = 4L;
+    public static final long OFFSET_SturdyVrSystemInfo_max_swapchain_width = 8L;
+    public static final long OFFSET_SturdyVrSystemInfo_max_swapchain_height = 12L;
+    public static final long OFFSET_SturdyVrSystemInfo_max_layers = 16L;
+    public static final long OFFSET_SturdyVrSystemInfo_session_state = 20L;
+    public static final long OFFSET_SturdyVrSystemInfo_view_count = 24L;
+    public static final long OFFSET_SturdyVrSystemInfo_reserved = 28L;
+    public static final long OFFSET_SturdyVrSystemInfo_runtime_version = 32L;
+    public static final long OFFSET_SturdyVrSystemInfo_orientation_tracking = 40L;
+    public static final long OFFSET_SturdyVrSystemInfo_position_tracking = 41L;
+    public static final long OFFSET_SturdyVrSystemInfo_eye_gaze_interaction = 42L;
+    public static final long OFFSET_SturdyVrSystemInfo_user_presence = 43L;
+    public static final long OFFSET_SturdyVrSystemInfo_foveation_eye_tracked = 44L;
+    public static final long OFFSET_SturdyVrSystemInfo_hand_tracking = 45L;
+    public static final long OFFSET_SturdyVrSystemInfo_haptic_parametric = 46L;
+    public static final long OFFSET_SturdyVrSystemInfo_reserved2 = 47L;
+    public static final long SIZE_SturdyVrSystemInfo = 48L;
+
+    /** What the last `update` reported. (size 16, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyVrUpdate = MemoryLayout.structLayout(
+            ValueLayout.JAVA_BYTE.withName("started"),
+            ValueLayout.JAVA_BYTE.withName("stopped"),
+            ValueLayout.JAVA_BYTE.withName("rebuilt"),
+            ValueLayout.JAVA_BYTE.withName("focus_changed"),
+            ValueLayout.JAVA_BYTE.withName("user_present_changed"),
+            ValueLayout.JAVA_BYTE.withName("user_present"),
+            MemoryLayout.paddingLayout(2),
+            ValueLayout.JAVA_INT.withName("visibility_mask_changed_views"),
+            ValueLayout.JAVA_INT.withName("performance_change_count")).withName("SturdyVrUpdate");
+    public static final long OFFSET_SturdyVrUpdate_started = 0L;
+    public static final long OFFSET_SturdyVrUpdate_stopped = 1L;
+    public static final long OFFSET_SturdyVrUpdate_rebuilt = 2L;
+    public static final long OFFSET_SturdyVrUpdate_focus_changed = 3L;
+    public static final long OFFSET_SturdyVrUpdate_user_present_changed = 4L;
+    public static final long OFFSET_SturdyVrUpdate_user_present = 5L;
+    public static final long OFFSET_SturdyVrUpdate_visibility_mask_changed_views = 8L;
+    public static final long OFFSET_SturdyVrUpdate_performance_change_count = 12L;
+    public static final long SIZE_SturdyVrUpdate = 16L;
+
+    /** SturdyVrVector2State (size 12, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyVrVector2State = MemoryLayout.structLayout(
+            MemoryLayout.sequenceLayout(2, ValueLayout.JAVA_FLOAT).withName("value"),
+            ValueLayout.JAVA_BYTE.withName("active"),
+            ValueLayout.JAVA_BYTE.withName("changed"),
+            MemoryLayout.paddingLayout(2)).withName("SturdyVrVector2State");
+    public static final long OFFSET_SturdyVrVector2State_value = 0L;
+    public static final long OFFSET_SturdyVrVector2State_active = 8L;
+    public static final long OFFSET_SturdyVrVector2State_changed = 9L;
+    public static final long SIZE_SturdyVrVector2State = 12L;
+
+    /** One view of the headset's view configuration: the sizes the runtime recommends and allows per eye. (size 24, alignment 4) */
+    public static final MemoryLayout LAYOUT_SturdyVrViewConfigView = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT.withName("recommended_width"),
+            ValueLayout.JAVA_INT.withName("recommended_height"),
+            ValueLayout.JAVA_INT.withName("recommended_samples"),
+            ValueLayout.JAVA_INT.withName("max_width"),
+            ValueLayout.JAVA_INT.withName("max_height"),
+            ValueLayout.JAVA_INT.withName("max_samples")).withName("SturdyVrViewConfigView");
+    public static final long OFFSET_SturdyVrViewConfigView_recommended_width = 0L;
+    public static final long OFFSET_SturdyVrViewConfigView_recommended_height = 4L;
+    public static final long OFFSET_SturdyVrViewConfigView_recommended_samples = 8L;
+    public static final long OFFSET_SturdyVrViewConfigView_max_width = 12L;
+    public static final long OFFSET_SturdyVrViewConfigView_max_height = 16L;
+    public static final long OFFSET_SturdyVrViewConfigView_max_samples = 20L;
+    public static final long SIZE_SturdyVrViewConfigView = 24L;
 
     /** The engine's raw Vulkan objects. (size 40, alignment 8) */
     public static final MemoryLayout LAYOUT_SturdyVulkanHandles = MemoryLayout.structLayout(
@@ -15666,6 +16034,11 @@ public final class Sturdy {
         return (int) h.invokeExact(mouse_id, out_sample);
     }
 
+    public static int sturdy_input_scheme_name(int scheme, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_input_scheme_name", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(scheme, buffer, capacity, out_length);
+    }
+
     // Starts (or stops) reading gyroscopes and accelerometers every tick and fusing them. Off by default.
     public static int sturdy_input_set_gamepad_motion_enabled(MemorySegment engine, byte enabled) throws Throwable {
         MethodHandle h = handle("sturdy_input_set_gamepad_motion_enabled", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_BYTE));
@@ -15831,6 +16204,30 @@ public final class Sturdy {
     public static int sturdy_join_set_spawn(MemorySegment set, MemorySegment work, MemorySegment user_data, int lane) throws Throwable {
         MethodHandle h = handle("sturdy_join_set_spawn", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyAsyncObject, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
         return (int) h.invokeExact(set, work, user_data, lane);
+    }
+
+    // Whether the modifier bits `modifiers` include `flag`.
+    public static int sturdy_keyboard_has_modifier(int modifiers, int flag, MemorySegment out_has) throws Throwable {
+        MethodHandle h = handle("sturdy_keyboard_has_modifier", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(modifiers, flag, out_has);
+    }
+
+    // Whether a key is Shift, Control, Alt or a system (Super / Command) key.
+    public static int sturdy_keyboard_is_modifier_key(int key, MemorySegment out_is_modifier) throws Throwable {
+        MethodHandle h = handle("sturdy_keyboard_is_modifier_key", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(key, out_is_modifier);
+    }
+
+    // The key code for an ASCII character (letters are case-insensitive); the engine's "unknown" key when there is none.
+    public static int sturdy_keyboard_key_from_ascii(int ascii, MemorySegment out_key) throws Throwable {
+        MethodHandle h = handle("sturdy_keyboard_key_from_ascii", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(ascii, out_key);
+    }
+
+    // The modifier bit a key stands for (0 for a key that is not a modifier).
+    public static int sturdy_keyboard_modifier_for_key(int key, MemorySegment out_modifier) throws Throwable {
+        MethodHandle h = handle("sturdy_keyboard_modifier_for_key", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(key, out_modifier);
     }
 
     // Detail for the most recent failing call **on the calling thread**.
@@ -20865,6 +21262,24 @@ public final class Sturdy {
         return (int) h.invokeExact(engine, id, out_hovered);
     }
 
+    // Adds an image as a child of the current element, sized and placed by `element` like `sturdy_ui_begin_element`. `nearest` samples without smoothing (pixel art). `position` (two floats, 0..1 from the top-left; NULL is centred) and `intrinsic_size` (the image's own size in layout units; NULL or zero means fill) matter for the fits other than fill.
+    public static int sturdy_ui_image(MemorySegment engine, MemorySegment element, long texture, byte nearest, int fit, MemorySegment position, MemorySegment intrinsic_size) throws Throwable {
+        MethodHandle h = handle("sturdy_ui_image", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.JAVA_BYTE, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, element, texture, nearest, fit, position, intrinsic_size);
+    }
+
+    // Forgets every cached image (textures still in use stay loaded).
+    public static int sturdy_ui_image_cache_clear(MemorySegment engine) throws Throwable {
+        MethodHandle h = handle("sturdy_ui_image_cache_clear", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine));
+        return (int) h.invokeExact(engine);
+    }
+
+    // Loads (once, then cached) the image at `path` as a UI texture; `srgb` false for data such as normal maps. `out_texture` receives the texture's value.
+    public static int sturdy_ui_image_load(MemorySegment engine, MemorySegment path, byte srgb, MemorySegment out_texture) throws Throwable {
+        MethodHandle h = handle("sturdy_ui_image_load", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, path, srgb, out_texture);
+    }
+
     public static int sturdy_ui_navigation_activate(MemorySegment navigation, byte down) throws Throwable {
         MethodHandle h = handle("sturdy_ui_navigation_activate", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyUiNavigation, ValueLayout.JAVA_BYTE));
         return (int) h.invokeExact(navigation, down);
@@ -20979,6 +21394,36 @@ public final class Sturdy {
     public static int sturdy_ui_set_scroll_settings(MemorySegment engine, MemorySegment settings) throws Throwable {
         MethodHandle h = handle("sturdy_ui_set_scroll_settings", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
         return (int) h.invokeExact(engine, settings);
+    }
+
+    // Adds a rasterized SVG (from `sturdy_ui_svg_load`) as a child of the current element.
+    public static int sturdy_ui_svg(MemorySegment engine, MemorySegment element, long texture) throws Throwable {
+        MethodHandle h = handle("sturdy_ui_svg", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
+        return (int) h.invokeExact(engine, element, texture);
+    }
+
+    // Drops every cached rasterization and unloads its texture; textures returned earlier are invalid.
+    public static int sturdy_ui_svg_cache_clear(MemorySegment engine) throws Throwable {
+        MethodHandle h = handle("sturdy_ui_svg_cache_clear", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine));
+        return (int) h.invokeExact(engine);
+    }
+
+    // Rasterizes the SVG file at `path` with its largest side `target_px` logical pixels (cached; a new size re-rasterizes).
+    public static int sturdy_ui_svg_load(MemorySegment engine, MemorySegment path, float target_px, MemorySegment out_texture) throws Throwable {
+        MethodHandle h = handle("sturdy_ui_svg_load", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, path, target_px, out_texture);
+    }
+
+    // The same for SVG text in memory (`svg_size` bytes); `name` identifies the icon (the same name is the same icon; the text of the first call is kept).
+    public static int sturdy_ui_svg_load_data(MemorySegment engine, MemorySegment name, MemorySegment svg, long svg_size, float target_px, MemorySegment out_texture) throws Throwable {
+        MethodHandle h = handle("sturdy_ui_svg_load_data", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, name, svg, svg_size, target_px, out_texture);
+    }
+
+    // What SVG sizes are multiplied by before rasterizing (UI scale times supersampling); a change re-sizes the rasters once.
+    public static int sturdy_ui_svg_set_raster_scale(MemorySegment engine, float scale) throws Throwable {
+        MethodHandle h = handle("sturdy_ui_svg_set_raster_scale", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_FLOAT));
+        return (int) h.invokeExact(engine, scale);
     }
 
     // Draws text inside the current element.
@@ -21265,10 +21710,28 @@ public final class Sturdy {
         return (int) h.invokeExact(settings);
     }
 
+    // Whether the action (by its index in the declaration) exists in the running session's input, i.e. can be read.
+    public static int sturdy_vr_action_ready(MemorySegment engine, int action, MemorySegment out_ready) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_action_ready", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, action, out_ready);
+    }
+
+    // Which interaction profiles the runtime took and which it skipped: lines "accepted <path>" and "skipped <path>" (string-output convention).
+    public static int sturdy_vr_action_report(MemorySegment engine, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_action_report", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, buffer, capacity, out_length);
+    }
+
     // Starts a VR frame. `out_began` is false, with `STURDY_OK`, when VR is not running right now (off, waiting for a headset, rebuilding): there is nothing to end, so the loop just skips. `STURDY_ERROR_INVALID_ARGUMENT` for a frame already begun and not ended.
     public static int sturdy_vr_begin_frame(MemorySegment engine, MemorySegment out_frame, MemorySegment out_began) throws Throwable {
         MethodHandle h = handle("sturdy_vr_begin_frame", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
         return (int) h.invokeExact(engine, out_frame, out_began);
+    }
+
+    // The environment blend modes the headset offers (`XrEnvironmentBlendMode` values), by the list convention.
+    public static int sturdy_vr_blend_modes(MemorySegment engine, MemorySegment out, long capacity, MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_blend_modes", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out, capacity, out_count);
     }
 
     // How many OpenXR sessions and instances were created so far (both count rebuilds).
@@ -21277,10 +21740,21 @@ public final class Sturdy {
         return (int) h.invokeExact(engine, out_sessions, out_instances);
     }
 
+    // The interaction profile bound to a user path ("/user/hand/left"); empty when none.
+    public static int sturdy_vr_current_profile(MemorySegment engine, MemorySegment user_path, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_current_profile", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, user_path, buffer, capacity, out_length);
+    }
+
     // The foveation in effect now (a `SturdyVrFoveationMode`), which may differ from the setting when the runtime lacks it.
     public static int sturdy_vr_effective_foveation(MemorySegment engine, MemorySegment out_mode) throws Throwable {
         MethodHandle h = handle("sturdy_vr_effective_foveation", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
         return (int) h.invokeExact(engine, out_mode);
+    }
+
+    public static int sturdy_vr_enabled_extensions(MemorySegment engine, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_enabled_extensions", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, buffer, capacity, out_length);
     }
 
     // Ends the frame begun by `sturdy_vr_begin_frame`, submitting the projection layer. `near_z` and `far_z` are the depth planes the frame was drawn with; `reverse_z` says depth was drawn reverse-Z.
@@ -21289,10 +21763,135 @@ public final class Sturdy {
         return (int) h.invokeExact(engine, near_z, far_z, reverse_z);
     }
 
+    // `sturdy_vr_end_frame` with `layer_count` layers on top of the headset view, in order. A layer naming a space or swapchain that does not exist is refused.
+    public static int sturdy_vr_end_frame_layers(MemorySegment engine, float near_z, float far_z, byte reverse_z, MemorySegment layers, int layer_count) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_end_frame_layers", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
+        return (int) h.invokeExact(engine, near_z, far_z, reverse_z, layers, layer_count);
+    }
+
+    // Reading an action: `subaction` is one of the action's subaction paths, or NULL for all of them together.
+    public static int sturdy_vr_get_boolean(MemorySegment engine, int action, MemorySegment subaction, MemorySegment out_state) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_get_boolean", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, action, subaction, out_state);
+    }
+
+    public static int sturdy_vr_get_float(MemorySegment engine, int action, MemorySegment subaction, MemorySegment out_state) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_get_float", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, action, subaction, out_state);
+    }
+
     // The current settings (the name and extension lists are not returned: those fields are NULL / 0).
     public static int sturdy_vr_get_settings(MemorySegment engine, MemorySegment out_settings) throws Throwable {
         MethodHandle h = handle("sturdy_vr_get_settings", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
         return (int) h.invokeExact(engine, out_settings);
+    }
+
+    public static int sturdy_vr_get_vector2(MemorySegment engine, int action, MemorySegment subaction, MemorySegment out_state) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_get_vector2", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, action, subaction, out_state);
+    }
+
+    public static int sturdy_vr_last_update(MemorySegment engine, MemorySegment out_update) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_last_update", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out_update);
+    }
+
+    public static int sturdy_vr_layer_init(MemorySegment layer) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_layer_init", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(layer);
+    }
+
+    // The eyes' views as seen from `space` at `time_ns`: `out_count` of them (at most `STURDY_VR_MAX_VIEWS`), `out_usable` whether tracking is good.
+    public static int sturdy_vr_locate_views(MemorySegment engine, int space, long time_ns, MemorySegment out_views, MemorySegment out_count, MemorySegment out_usable) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_locate_views", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, space, time_ns, out_views, out_count, out_usable);
+    }
+
+    // What the device offers for parametric haptics: the ideal submission rate and minimum first frame (nanoseconds) and its frequency range.
+    public static int sturdy_vr_parametric_properties(MemorySegment engine, int action, MemorySegment subaction, MemorySegment out_ideal_rate_ns, MemorySegment out_minimum_first_frame_ns, MemorySegment out_min_frequency_hz, MemorySegment out_max_frequency_hz) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_parametric_properties", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, action, subaction, out_ideal_rate_ns, out_minimum_first_frame_ns, out_min_frequency_hz, out_max_frequency_hz);
+    }
+
+    // One performance change of the last update: the domain (1 CPU, 2 GPU), and the old and new `XrPerfSettingsNotificationLevelEXT`.
+    public static int sturdy_vr_performance_change(MemorySegment engine, int index, MemorySegment out_domain, MemorySegment out_from, MemorySegment out_to) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_performance_change", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, index, out_domain, out_from, out_to);
+    }
+
+    public static int sturdy_vr_pose_active(MemorySegment engine, int action, MemorySegment subaction, MemorySegment out_active) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_pose_active", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, action, subaction, out_active);
+    }
+
+    // The glTF file of a model (bytes, by the list convention) and the names of its animatable nodes (one per line, string-output convention).
+    public static int sturdy_vr_render_model_asset(MemorySegment engine, MemorySegment cache_id, MemorySegment out_gltf, long gltf_capacity, MemorySegment out_gltf_size, MemorySegment out_node_names, long names_capacity, MemorySegment out_names_length) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_render_model_asset", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, cache_id, out_gltf, gltf_capacity, out_gltf_size, out_node_names, names_capacity, out_names_length);
+    }
+
+    // Makes a render model from a runtime id; `gltf_extensions` (`count` names, may be NULL) are the glTF extensions the application can read.
+    public static int sturdy_vr_render_model_create(MemorySegment engine, long runtime_id, MemorySegment gltf_extensions, int extension_count, MemorySegment out_model) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_render_model_create", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, runtime_id, gltf_extensions, extension_count, out_model);
+    }
+
+    public static int sturdy_vr_render_model_destroy(MemorySegment engine, int model) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_render_model_destroy", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT));
+        return (int) h.invokeExact(engine, model);
+    }
+
+    // The runtime's interaction render models (`XR_EXT_render_model`), the controller meshes it would draw: their runtime ids, by the list convention.
+    public static int sturdy_vr_render_model_ids(MemorySegment engine, MemorySegment out, long capacity, MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_render_model_ids", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out, capacity, out_count);
+    }
+
+    // How many nodes of the model's glTF the runtime animates, and the model's cache id (16 bytes) for `sturdy_vr_render_model_asset`.
+    public static int sturdy_vr_render_model_info(MemorySegment engine, int model, MemorySegment out_animatable_nodes, MemorySegment out_cache_id) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_render_model_info", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, model, out_animatable_nodes, out_cache_id);
+    }
+
+    // The animated nodes' current poses at `time_ns` (7 floats each) and whether each is visible; `out_count` is the number of nodes.
+    public static int sturdy_vr_render_model_node_states(MemorySegment engine, int model, long time_ns, MemorySegment out_poses, MemorySegment out_visible, long capacity, MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_render_model_node_states", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, model, time_ns, out_poses, out_visible, capacity, out_count);
+    }
+
+    // A space that follows the model (a space id).
+    public static int sturdy_vr_render_model_space(MemorySegment engine, int model, MemorySegment out_space) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_render_model_space", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, model, out_space);
+    }
+
+    // The user paths ("/user/hand/left") the model stands for, one per line (string-output convention).
+    public static int sturdy_vr_render_model_user_paths(MemorySegment engine, int model, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_render_model_user_paths", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, model, buffer, capacity, out_length);
+    }
+
+    // Asks the runtime to end the session (as the user leaving VR does).
+    public static int sturdy_vr_request_exit(MemorySegment engine) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_request_exit", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine));
+        return (int) h.invokeExact(engine);
+    }
+
+    public static int sturdy_vr_runtime_name(MemorySegment engine, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_runtime_name", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, buffer, capacity, out_length);
+    }
+
+    // Changes whenever the OpenXR session was rebuilt: ids from an older generation are dead.
+    public static int sturdy_vr_session_generation(MemorySegment engine, MemorySegment out_generation) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_session_generation", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out_generation);
+    }
+
+    // Declares the application's input actions. They are attached when a session is built, so declaring while VR runs rebuilds the session (automatically, between frames; ids made before stop working). Mistakes change nothing and fail with `STURDY_ERROR_INVALID_ARGUMENT`. Declaring no sets clears the actions. Works with VR off too: the actions are used the next time a session starts.
+    public static int sturdy_vr_set_actions(MemorySegment engine, MemorySegment sets, int set_count, MemorySegment actions, int action_count, MemorySegment profiles, int profile_count) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_set_actions", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
+        return (int) h.invokeExact(engine, sets, set_count, actions, action_count, profiles, profile_count);
     }
 
     // Applies `settings` to the running engine, creating the VR runtime on first use. `out_mode` (may be NULL) says how it applied; `changes` receives the changed setting names, one per line (string-output convention, may be NULL).
@@ -21307,6 +21906,35 @@ public final class Sturdy {
         return (int) h.invokeExact(settings);
     }
 
+    // A space that follows a pose action (a controller's grip or aim).
+    public static int sturdy_vr_space_create_action(MemorySegment engine, int action, MemorySegment subaction, MemorySegment offset, MemorySegment out_id) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_space_create_action", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, action, subaction, offset, out_id);
+    }
+
+    // 0 view, 1 local, 2 stage, 3 local floor (`SturdyVrSettings::reference_space`). `offset` (7 floats, may be NULL) moves the space's origin.
+    public static int sturdy_vr_space_create_reference(MemorySegment engine, int type, MemorySegment offset, MemorySegment out_id) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_space_create_reference", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, type, offset, out_id);
+    }
+
+    public static int sturdy_vr_space_destroy(MemorySegment engine, int id) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_space_destroy", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT));
+        return (int) h.invokeExact(engine, id);
+    }
+
+    // Locates `space` in `base` at `time_ns` (a frame's `display_time_ns`). `eye_gaze_sample_time` asks for the time the eyes looked (`XR_EXT_eye_gaze_interaction`).
+    public static int sturdy_vr_space_locate(MemorySegment engine, int space, int base, long time_ns, byte eye_gaze_sample_time, MemorySegment out_location) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_space_locate", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_LONG, ValueLayout.JAVA_BYTE, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, space, base, time_ns, eye_gaze_sample_time, out_location);
+    }
+
+    // Locates `count` spaces at once (`XR_KHR_locate_spaces` where the runtime has it, one by one otherwise).
+    public static int sturdy_vr_spaces_locate(MemorySegment engine, MemorySegment spaces, int count, int base, long time_ns, MemorySegment out_locations) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_spaces_locate", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, spaces, count, base, time_ns, out_locations);
+    }
+
     public static int sturdy_vr_state(MemorySegment engine, MemorySegment out_state) throws Throwable {
         MethodHandle h = handle("sturdy_vr_state", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
         return (int) h.invokeExact(engine, out_state);
@@ -21316,6 +21944,94 @@ public final class Sturdy {
     public static int sturdy_vr_status(MemorySegment engine, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
         MethodHandle h = handle("sturdy_vr_status", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
         return (int) h.invokeExact(engine, buffer, capacity, out_length);
+    }
+
+    public static int sturdy_vr_stop_vibration(MemorySegment engine, int action, MemorySegment subaction) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_stop_vibration", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, action, subaction);
+    }
+
+    // The next image to draw into: its index in `sturdy_vr_swapchain_images`. Then `wait` (`timeout_ns` negative: forever) until the compositor is done with it, draw, and `release` it before the frame ends.
+    public static int sturdy_vr_swapchain_acquire(MemorySegment engine, int id, MemorySegment out_index) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_swapchain_acquire", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, id, out_index);
+    }
+
+    public static int sturdy_vr_swapchain_create(MemorySegment engine, MemorySegment desc, MemorySegment out_id) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_swapchain_create", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, desc, out_id);
+    }
+
+    public static int sturdy_vr_swapchain_desc_init(MemorySegment desc) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_swapchain_desc_init", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(desc);
+    }
+
+    public static int sturdy_vr_swapchain_destroy(MemorySegment engine, int id) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_swapchain_destroy", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT));
+        return (int) h.invokeExact(engine, id);
+    }
+
+    // The native formats the runtime supports, most preferred first, by the list convention (`int64_t`).
+    public static int sturdy_vr_swapchain_formats(MemorySegment engine, MemorySegment out, long capacity, MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_swapchain_formats", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out, capacity, out_count);
+    }
+
+    // The native image handles (`VkImage` ...) of the swapchain, by the list convention (`uint64_t`).
+    public static int sturdy_vr_swapchain_images(MemorySegment engine, int id, MemorySegment out, long capacity, MemorySegment out_count) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_swapchain_images", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, id, out, capacity, out_count);
+    }
+
+    public static int sturdy_vr_swapchain_release(MemorySegment engine, int id) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_swapchain_release", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT));
+        return (int) h.invokeExact(engine, id);
+    }
+
+    public static int sturdy_vr_swapchain_wait(MemorySegment engine, int id, long timeout_ns) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_swapchain_wait", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.JAVA_LONG));
+        return (int) h.invokeExact(engine, id, timeout_ns);
+    }
+
+    // Syncs the action sets now (`set_count` 0: all of them). The frame loop already does this in `sturdy_vr_begin_frame`.
+    public static int sturdy_vr_sync_actions(MemorySegment engine, MemorySegment sets, int set_count) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_sync_actions", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
+        return (int) h.invokeExact(engine, sets, set_count);
+    }
+
+    // `STURDY_ERROR_NOT_AVAILABLE` while there is no OpenXR instance.
+    public static int sturdy_vr_system_info(MemorySegment engine, MemorySegment out_info) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_system_info", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, out_info);
+    }
+
+    // The headset's name, the OpenXR runtime's name, and the enabled extensions (one per line), by the string-output convention.
+    public static int sturdy_vr_system_name(MemorySegment engine, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_system_name", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, buffer, capacity, out_length);
+    }
+
+    // Plays a haptic pulse on a haptic action.
+    public static int sturdy_vr_vibrate(MemorySegment engine, int action, MemorySegment subaction, long duration_ns, float frequency_hz, float amplitude) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_vibrate", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT));
+        return (int) h.invokeExact(engine, action, subaction, duration_ns, frequency_hz, amplitude);
+    }
+
+    public static int sturdy_vr_vibrate_parametric(MemorySegment engine, int action, MemorySegment subaction, MemorySegment effect) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_vibrate_parametric", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, action, subaction, effect);
+    }
+
+    public static int sturdy_vr_view_config_view(MemorySegment engine, int index, MemorySegment out_view) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_view_config_view", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, index, out_view);
+    }
+
+    // The hidden-area (or visible-area) mesh of a view, in the view's normalised device coordinates: what the lens never shows, which need not be drawn (`XR_KHR_visibility_mask`). `type`: 0 hidden triangles, 1 visible triangles, 2 line loop. Vertices are pairs of floats; `out_vertex_count` and `out_index_count` are always set (to size the buffers). `STURDY_ERROR_NOT_AVAILABLE` when the runtime has no mask.
+    public static int sturdy_vr_visibility_mask(MemorySegment engine, int view, int type, MemorySegment out_vertices, long vertex_capacity, MemorySegment out_indices, long index_capacity, MemorySegment out_vertex_count, MemorySegment out_index_count) throws Throwable {
+        MethodHandle h = handle("sturdy_vr_visibility_mask", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(engine, view, type, out_vertices, vertex_capacity, out_indices, index_capacity, out_vertex_count, out_index_count);
     }
 
     public static int sturdy_watch_close(MemorySegment watcher) throws Throwable {
@@ -21535,16 +22251,31 @@ public final class Sturdy {
         return (int) h.invokeExact(engine, surface, out_has_display, out_display_id);
     }
 
+    public static int sturdy_window_effect_kind_name(int kind, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_window_effect_kind_name", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(kind, buffer, capacity, out_length);
+    }
+
     // Fills `options` with the defaults and the correct `struct_size`.
     public static int sturdy_window_effect_options_init(MemorySegment options) throws Throwable {
         MethodHandle h = handle("sturdy_window_effect_options_init", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
         return (int) h.invokeExact(options);
     }
 
+    public static int sturdy_window_error_code_name(int code, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_window_error_code_name", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(code, buffer, capacity, out_length);
+    }
+
     // Whether, and how fully, a window supports a feature. Reads the snapshot, so it is current as of the last frame.
     public static int sturdy_window_feature(MemorySegment engine, MemorySegment surface, int feature, MemorySegment out_support) throws Throwable {
         MethodHandle h = handle("sturdy_window_feature", FunctionDescriptor.of(ValueLayout.JAVA_INT, LAYOUT_SturdyEngine, LAYOUT_SturdySurface, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
         return (int) h.invokeExact(engine, surface, feature, out_support);
+    }
+
+    public static int sturdy_window_feature_name(int feature, MemorySegment buffer, long capacity, MemorySegment out_length) throws Throwable {
+        MethodHandle h = handle("sturdy_window_feature_name", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        return (int) h.invokeExact(feature, buffer, capacity, out_length);
     }
 
     // Reads the window a surface belongs to.

@@ -187,6 +187,9 @@ namespace sturdy_rs::engine_control {
         out.enable_default_extensions = s.enable_default_extensions;
         out.disabled_extensions = to_rust(s.disabled_extensions);
         out.opt_in_extensions = to_rust(s.opt_in_extensions);
+        for (const SFT::XR::Feature feature : s.features) {
+            out.features.push_back(static_cast<std::uint32_t>(feature));
+        }
         out.render_scale = s.render_scale;
         out.submit_depth = s.submit_depth;
         out.reference_space = static_cast<std::uint32_t>(s.reference_space);
@@ -226,6 +229,14 @@ namespace sturdy_rs::engine_control {
             native.enable_default_extensions = settings.enable_default_extensions;
             native.disabled_extensions = from_rust(settings.disabled_extensions);
             native.opt_in_extensions = from_rust(settings.opt_in_extensions);
+            native.features.clear();
+            for (const std::uint32_t feature : settings.features) {
+                if (feature > static_cast<std::uint32_t>(SFT::XR::Feature::FrameSynthesis)) {
+                    out.error = rust::String("an unknown VR feature");
+                    return out;
+                }
+                native.features.push_back(static_cast<SFT::XR::Feature>(feature));
+            }
             native.render_scale = settings.render_scale;
             native.submit_depth = settings.submit_depth;
             native.reference_space = static_cast<SFT::XR::ReferenceSpace>(settings.reference_space);

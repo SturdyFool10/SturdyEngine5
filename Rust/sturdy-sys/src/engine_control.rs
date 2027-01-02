@@ -78,6 +78,8 @@ pub mod ffi {
         enable_default_extensions: bool,
         disabled_extensions: Vec<String>,
         opt_in_extensions: Vec<String>,
+        /// `XR::Feature` values: 0 runtime foveation, 1 debug utils, 2 frame synthesis.
+        features: Vec<u32>,
         render_scale: f32,
         submit_depth: bool,
         /// 0 view, 1 local, 2 stage, 3 local floor.

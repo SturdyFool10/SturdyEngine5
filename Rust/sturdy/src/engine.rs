@@ -21,6 +21,15 @@ pub struct Engine<'a> {
     _scope: PhantomData<&'a mut ()>,
 }
 
+/// Runs `body` with an engine that has no window and no GPU, for tests and tools of the calls that need neither (VR declarations, settings, gaze, ...).
+/// Anything that needs a renderer or a window fails or does nothing, as it would before the app's first frame.
+pub fn with_detached_engine<R>(body: impl FnOnce(&mut Engine<'_>) -> R) -> R {
+    let mut detached = sturdy_sys::vr_session::ffi::detached_engine_new();
+    let view = sturdy_sys::vr_session::ffi::detached_engine_view(detached.pin_mut());
+    let mut engine = Engine::new(view);
+    body(&mut engine)
+}
+
 impl<'a> Engine<'a> {
     pub(crate) fn new(view: Pin<&'a mut EngineView>) -> Self {
         Self { view, _scope: PhantomData }
@@ -99,6 +108,11 @@ impl<'a> Engine<'a> {
     /// Debug lines and shapes drawn over the world for a number of seconds.
     pub fn debug_draw(&mut self) -> crate::debug_draw::DebugDraw<'_> {
         crate::debug_draw::DebugDraw::new(self.view.as_mut())
+    }
+
+    /// The OpenXR session objects of the VR runtime: input actions, spaces, swapchains, layers, masks and render models.
+    pub fn vr_session(&mut self) -> crate::vr_session::VrSession<'_> {
+        crate::vr_session::VrSession::new(self.view.as_mut())
     }
 
     /// Text placed in the 3D scene.

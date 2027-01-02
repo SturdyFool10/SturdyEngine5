@@ -222,12 +222,44 @@ namespace SFT::XR {
         if (desc_.declare_actions) {
             desc_.declare_actions(builder);
         }
+        // The actions given as data (`set_actions`) come after the code's, so their ids do not depend on how many the callback declared.
+        user_sets_.clear();
+        user_actions_.clear();
+        for (const ActionSetDeclaration &set : declaration_.sets) {
+            user_sets_.push_back(builder.add_action_set(set.name, set.localized_name, set.priority));
+        }
+        for (const ActionDeclarationEntry &action : declaration_.actions) {
+            user_actions_.push_back(builder.add_action(user_sets_[action.set], action.desc));
+        }
+        for (const ProfileDeclaration &declared : declaration_.profiles) {
+            InteractionProfile profile;
+            profile.path = declared.path;
+            profile.required_extension = declared.required_extension;
+            for (const ProfileBindingDeclaration &binding : declared.bindings) {
+                profile.bindings.push_back(Binding{user_actions_[binding.action], binding.path});
+            }
+            for (const DpadBindingDeclaration &dpad : declared.dpad_bindings) {
+                DpadBinding out;
+                out.binding_path = dpad.binding_path;
+                out.action_set = user_sets_[dpad.set];
+                out.force_threshold = dpad.force_threshold;
+                out.force_threshold_released = dpad.force_threshold_released;
+                out.center_region = dpad.center_region;
+                out.wedge_angle = dpad.wedge_angle;
+                out.sticky = dpad.sticky;
+                profile.dpad_bindings.push_back(std::move(out));
+            }
+            builder.add_profile(std::move(profile));
+        }
         AttachReport attach_report;
         if (auto input = builder.attach(instance_, session_, &attach_report)) {
             input_ = std::move(*input);
         } else {
             Foundation::log_warn("VR input could not be set up ({}); continuing without actions", input.error().message);
+            user_sets_.clear();
+            user_actions_.clear();
         }
+        attach_report_ = attach_report;
         for (const std::string &skipped : attach_report.skipped_profiles) {
             Foundation::log_info("VR input profile skipped: {}", skipped);
         }
@@ -271,6 +303,9 @@ namespace SFT::XR {
         frame_begun_ = false;
         current_ = {};
         // Reverse order of creation: everything that refers to the session goes before it.
+        release_user_objects();
+        user_sets_.clear();
+        user_actions_.clear();
         swapchains_.reset();
         hands_[0].reset();
         hands_[1].reset();
@@ -332,6 +367,14 @@ namespace SFT::XR {
     // ---- per-frame upkeep ----------------------------------------------------------------------------------------------------------------------
 
     Expected<VrUpdate> VrRuntime::update(i64 now_ns) {
+        auto result = update_impl(now_ns);
+        if (result) {
+            last_update_ = *result;
+        }
+        return result;
+    }
+
+    Expected<VrUpdate> VrRuntime::update_impl(i64 now_ns) {
         now_ns_ = now_ns;
         VrUpdate out;
         if (!settings_.enabled) {
@@ -643,6 +686,264 @@ namespace SFT::XR {
         current_.depth_image = frame.depth_image;
         current_.views = frame.views;
         return std::optional<VrFrame>{std::move(frame)};
+    }
+
+    // ---- actions, spaces, swapchains and render models of the application --------------------------------------------------------------------------
+
+    void VrRuntime::release_user_objects() noexcept {
+        user_models_.clear();
+        render_models_.reset();
+        user_swapchains_.clear();
+        user_spaces_.clear();
+    }
+
+    Expected<void> VrRuntime::set_actions(ActionDeclaration declaration) {
+        for (const ActionSetDeclaration &set : declaration.sets) {
+            if (set.name.empty()) {
+                return fail(ErrorKind::Contract, "an action set needs a name");
+            }
+        }
+        for (const ActionDeclarationEntry &action : declaration.actions) {
+            if (action.desc.name.empty()) {
+                return fail(ErrorKind::Contract, "an action needs a name");
+            }
+            if (action.set >= declaration.sets.size()) {
+                return fail(ErrorKind::Contract, std::format("action '{}' names action set {}, but there are {}", action.desc.name, action.set, declaration.sets.size()));
+            }
+        }
+        for (const ProfileDeclaration &profile : declaration.profiles) {
+            if (profile.path.empty()) {
+                return fail(ErrorKind::Contract, "an interaction profile needs a path");
+            }
+            for (const ProfileBindingDeclaration &binding : profile.bindings) {
+                if (binding.action >= declaration.actions.size() || binding.path.empty()) {
+                    return fail(ErrorKind::Contract, std::format("profile '{}' has a binding with no such action or no path", profile.path));
+                }
+            }
+            for (const DpadBindingDeclaration &dpad : profile.dpad_bindings) {
+                if (dpad.set >= declaration.sets.size() || dpad.binding_path.empty()) {
+                    return fail(ErrorKind::Contract, std::format("profile '{}' has a d-pad binding with no such action set or no path", profile.path));
+                }
+            }
+        }
+        declaration_ = std::move(declaration);
+        if (session_.valid() && !pending_rebuild_) {
+            pending_rebuild_ = true;
+            pending_level_ = Level::Session;
+        }
+        return {};
+    }
+
+    Expected<u32> VrRuntime::create_reference_space(ReferenceSpace type, const Pose &offset) {
+        if (!session_.valid()) {
+            return fail(ErrorKind::Contract, "there is no VR session");
+        }
+        auto space = session_.create_reference_space(type, offset);
+        if (!space) {
+            return std::unexpected(std::move(space.error()));
+        }
+        const u32 id = next_user_id_++;
+        user_spaces_.emplace(id, std::move(*space));
+        return id;
+    }
+
+    Expected<u32> VrRuntime::create_action_space(ActionId action, std::string_view subaction, const Pose &offset) {
+        if (!input_.valid()) {
+            return fail(ErrorKind::Contract, "there is no VR input");
+        }
+        if (!action.valid()) {
+            return fail(ErrorKind::Contract, "that action does not exist");
+        }
+        auto space = input_.create_action_space(action, subaction, offset);
+        if (!space) {
+            return std::unexpected(std::move(space.error()));
+        }
+        const u32 id = next_user_id_++;
+        user_spaces_.emplace(id, std::move(*space));
+        return id;
+    }
+
+    const Space *VrRuntime::find_space(u32 id) const noexcept {
+        if (id == 0) {
+            return space_.valid() ? &space_ : nullptr;
+        }
+        const auto found = user_spaces_.find(id);
+        return found == user_spaces_.end() ? nullptr : &found->second;
+    }
+
+    void VrRuntime::destroy_space(u32 id) noexcept { user_spaces_.erase(id); }
+
+    Expected<u32> VrRuntime::create_swapchain(const SwapchainDesc &desc) {
+        if (!session_.valid()) {
+            return fail(ErrorKind::Contract, "there is no VR session");
+        }
+        auto swapchain = session_.create_swapchain(desc);
+        if (!swapchain) {
+            return std::unexpected(std::move(swapchain.error()));
+        }
+        const u32 id = next_user_id_++;
+        user_swapchains_.emplace(id, std::move(*swapchain));
+        return id;
+    }
+
+    Swapchain *VrRuntime::find_swapchain(u32 id) noexcept {
+        const auto found = user_swapchains_.find(id);
+        return found == user_swapchains_.end() ? nullptr : &found->second;
+    }
+
+    void VrRuntime::destroy_swapchain(u32 id) noexcept { user_swapchains_.erase(id); }
+
+    Expected<std::vector<RenderModelId>> VrRuntime::render_model_ids() {
+        if (!session_.valid()) {
+            return fail(ErrorKind::Contract, "there is no VR session");
+        }
+        if (!render_models_) {
+            auto models = RenderModels::create(instance_, session_);
+            if (!models) {
+                return std::unexpected(std::move(models.error()));
+            }
+            render_models_.emplace(std::move(*models));
+        }
+        if (!render_models_->can_enumerate_interaction_models()) {
+            return std::vector<RenderModelId>{};
+        }
+        return render_models_->interaction_model_ids();
+    }
+
+    Expected<u32> VrRuntime::create_render_model(RenderModelId id, const std::vector<std::string> &gltf_extensions) {
+        if (auto ids = render_model_ids(); !ids) {
+            return std::unexpected(std::move(ids.error()));
+        }
+        auto model = render_models_->create_model(id, gltf_extensions);
+        if (!model) {
+            return std::unexpected(std::move(model.error()));
+        }
+        const u32 user_id = next_user_id_++;
+        user_models_.emplace(user_id, std::move(*model));
+        return user_id;
+    }
+
+    const RenderModel *VrRuntime::find_render_model(u32 id) const noexcept {
+        const auto found = user_models_.find(id);
+        return found == user_models_.end() ? nullptr : &found->second;
+    }
+
+    Expected<RenderModelAsset> VrRuntime::load_render_model_asset(const RenderModelCacheId &cache_id) {
+        if (auto ids = render_model_ids(); !ids) {
+            return std::unexpected(std::move(ids.error()));
+        }
+        return render_models_->load_asset(cache_id);
+    }
+
+    Expected<u32> VrRuntime::create_render_model_space(u32 model) {
+        const RenderModel *found = find_render_model(model);
+        if (found == nullptr) {
+            return fail(ErrorKind::Contract, "that render model does not exist");
+        }
+        auto space = found->create_space(session_);
+        if (!space) {
+            return std::unexpected(std::move(space.error()));
+        }
+        const u32 id = next_user_id_++;
+        user_spaces_.emplace(id, std::move(*space));
+        return id;
+    }
+
+    void VrRuntime::destroy_render_model(u32 id) noexcept { user_models_.erase(id); }
+
+    Expected<std::vector<Layer>> VrRuntime::resolve_layers(std::span<const UserLayer> layers) {
+        std::vector<Layer> out;
+        out.reserve(layers.size());
+        for (const UserLayer &layer : layers) {
+            const Space *space = find_space(layer.space);
+            Swapchain *swapchain = find_swapchain(layer.swapchain);
+            if (space == nullptr) {
+                return fail(ErrorKind::Contract, std::format("layer space {} does not exist (the session may have been rebuilt)", layer.space));
+            }
+            if (swapchain == nullptr) {
+                return fail(ErrorKind::Contract, std::format("layer swapchain {} does not exist (the session may have been rebuilt)", layer.swapchain));
+            }
+            const SwapchainDesc &desc = swapchain->desc();
+            SubImage image{swapchain, layer.array_index, layer.x, layer.y, layer.width != 0 ? layer.width : desc.width, layer.height != 0 ? layer.height : desc.height};
+            switch (layer.kind) {
+                case UserLayer::Kind::Quad: {
+                    QuadLayer quad;
+                    quad.space = space;
+                    quad.eyes = layer.eyes;
+                    quad.image = image;
+                    quad.pose = layer.pose;
+                    quad.size = layer.size;
+                    quad.flags = layer.flags;
+                    quad.color_scale_bias = layer.color_scale_bias;
+                    out.emplace_back(std::move(quad));
+                    break;
+                }
+                case UserLayer::Kind::Cylinder: {
+                    CylinderLayer cylinder;
+                    cylinder.space = space;
+                    cylinder.eyes = layer.eyes;
+                    cylinder.image = image;
+                    cylinder.pose = layer.pose;
+                    cylinder.radius = layer.radius;
+                    cylinder.central_angle = layer.central_angle;
+                    cylinder.aspect_ratio = layer.aspect_ratio;
+                    cylinder.flags = layer.flags;
+                    cylinder.color_scale_bias = layer.color_scale_bias;
+                    out.emplace_back(std::move(cylinder));
+                    break;
+                }
+                case UserLayer::Kind::Equirect: {
+                    EquirectLayer equirect;
+                    equirect.space = space;
+                    equirect.eyes = layer.eyes;
+                    equirect.image = image;
+                    equirect.pose = layer.pose;
+                    equirect.radius = layer.radius;
+                    equirect.scale = layer.size;
+                    equirect.bias = layer.bias;
+                    equirect.flags = layer.flags;
+                    equirect.color_scale_bias = layer.color_scale_bias;
+                    out.emplace_back(std::move(equirect));
+                    break;
+                }
+                case UserLayer::Kind::Equirect2: {
+                    Equirect2Layer equirect;
+                    equirect.space = space;
+                    equirect.eyes = layer.eyes;
+                    equirect.image = image;
+                    equirect.pose = layer.pose;
+                    equirect.radius = layer.radius;
+                    equirect.central_horizontal_angle = layer.central_angle;
+                    equirect.upper_vertical_angle = layer.upper_vertical_angle;
+                    equirect.lower_vertical_angle = layer.lower_vertical_angle;
+                    equirect.flags = layer.flags;
+                    equirect.color_scale_bias = layer.color_scale_bias;
+                    out.emplace_back(std::move(equirect));
+                    break;
+                }
+                case UserLayer::Kind::Cube: {
+                    CubeLayer cube;
+                    cube.space = space;
+                    cube.eyes = layer.eyes;
+                    cube.swapchain = swapchain;
+                    cube.array_index = layer.array_index;
+                    cube.orientation = layer.pose.orientation;
+                    cube.flags = layer.flags;
+                    cube.color_scale_bias = layer.color_scale_bias;
+                    out.emplace_back(std::move(cube));
+                    break;
+                }
+            }
+        }
+        return out;
+    }
+
+    Expected<void> VrRuntime::end_frame_with_layers(const EndInfo &info, std::span<const UserLayer> layers) {
+        auto resolved = resolve_layers(layers);
+        if (!resolved) {
+            return std::unexpected(std::move(resolved.error()));
+        }
+        return end_frame(info, std::span<const Layer>(*resolved));
     }
 
     Expected<void> VrRuntime::end_frame(const EndInfo &info, std::span<const Layer> extra_layers) {

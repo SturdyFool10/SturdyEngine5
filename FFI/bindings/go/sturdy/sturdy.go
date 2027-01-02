@@ -21,7 +21,7 @@ import "C"
 import "unsafe"
 
 const ABIVersionMajor uint32 = 0
-const ABIVersionMinor uint32 = 66
+const ABIVersionMinor uint32 = 67
 
 // Matches `RHI::AccelerationStructureCopyMode`.
 type AccelerationStructureCopyMode int32
@@ -2174,6 +2174,16 @@ const (
 	STURDY_UI_HUE_DECREASING UiHueMethod = 3
 )
 
+// How an image sits in its element's box (CSS `object-fit`).
+type UiImageFit int32
+const (
+	STURDY_UI_IMAGE_FIT_FILL UiImageFit = 0
+	STURDY_UI_IMAGE_FIT_CONTAIN UiImageFit = 1
+	STURDY_UI_IMAGE_FIT_COVER UiImageFit = 2
+	STURDY_UI_IMAGE_FIT_NONE UiImageFit = 3
+	STURDY_UI_IMAGE_FIT_SCALE_DOWN UiImageFit = 4
+)
+
 type UiNavDecision int32
 const (
 	STURDY_UI_NAV_DEFAULT UiNavDecision = 0
@@ -2267,11 +2277,29 @@ const (
 	STURDY_VOICE_EVENT_FINISHED VoiceEventKind = 5
 )
 
+// An action's kind.
+type VrActionType int32
+const (
+	STURDY_VR_ACTION_BOOLEAN VrActionType = 0
+	STURDY_VR_ACTION_FLOAT VrActionType = 1
+	STURDY_VR_ACTION_VECTOR2 VrActionType = 2
+	STURDY_VR_ACTION_POSE VrActionType = 3
+	STURDY_VR_ACTION_HAPTIC VrActionType = 4
+)
+
 type VrApplyMode int32
 const (
 	STURDY_VR_APPLY_NO_CHANGE VrApplyMode = 0
 	STURDY_VR_APPLY_IN_PLACE VrApplyMode = 1
 	STURDY_VR_APPLY_REBUILT VrApplyMode = 2
+)
+
+// A `SturdyVrSettings::features` value.
+type VrFeature int32
+const (
+	STURDY_VR_FEATURE_RUNTIME_FOVEATION VrFeature = 0
+	STURDY_VR_FEATURE_DEBUG_UTILS VrFeature = 1
+	STURDY_VR_FEATURE_FRAME_SYNTHESIS VrFeature = 2
 )
 
 type VrFoveationMode int32
@@ -2287,6 +2315,16 @@ const (
 	STURDY_VR_HAND_SOURCE_UNKNOWN VrHandSource = 0
 	STURDY_VR_HAND_SOURCE_UNOBSTRUCTED VrHandSource = 1
 	STURDY_VR_HAND_SOURCE_CONTROLLER VrHandSource = 2
+)
+
+// What a layer is.
+type VrLayerKind int32
+const (
+	STURDY_VR_LAYER_QUAD VrLayerKind = 0
+	STURDY_VR_LAYER_CYLINDER VrLayerKind = 1
+	STURDY_VR_LAYER_EQUIRECT VrLayerKind = 2
+	STURDY_VR_LAYER_EQUIRECT2 VrLayerKind = 3
+	STURDY_VR_LAYER_CUBE VrLayerKind = 4
 )
 
 type VrState int32
@@ -14878,6 +14916,102 @@ var _ [unsafe.Offsetof(C.SturdyVolumetricFogSettings{}.noise_scale) - unsafe.Off
 var _ [unsafe.Offsetof(VolumetricFogSettings{}.Wind) - unsafe.Offsetof(C.SturdyVolumetricFogSettings{}.wind)]byte
 var _ [unsafe.Offsetof(C.SturdyVolumetricFogSettings{}.wind) - unsafe.Offsetof(VolumetricFogSettings{}.Wind)]byte
 
+type VrAction struct {
+	// Index into the action sets given with it.
+	Set uint32
+	Type VrActionType
+	// OpenXR names: lower case letters, digits, '-', '_' and '.'.
+	Name *byte
+	LocalizedName *byte
+	// User paths the action is split by ("/user/hand/left", ...); may be NULL.
+	SubactionPaths **byte
+	SubactionPathCount uint32
+}
+var _ [unsafe.Sizeof(VrAction{}) - uintptr(C.sizeof_SturdyVrAction)]byte
+var _ [uintptr(C.sizeof_SturdyVrAction) - unsafe.Sizeof(VrAction{})]byte
+var _ [unsafe.Offsetof(VrAction{}.Set) - unsafe.Offsetof(C.SturdyVrAction{}.set)]byte
+var _ [unsafe.Offsetof(C.SturdyVrAction{}.set) - unsafe.Offsetof(VrAction{}.Set)]byte
+var _ [unsafe.Offsetof(VrAction{}.Type) - unsafe.Offsetof(C.SturdyVrAction{}._type)]byte
+var _ [unsafe.Offsetof(C.SturdyVrAction{}._type) - unsafe.Offsetof(VrAction{}.Type)]byte
+var _ [unsafe.Offsetof(VrAction{}.Name) - unsafe.Offsetof(C.SturdyVrAction{}.name)]byte
+var _ [unsafe.Offsetof(C.SturdyVrAction{}.name) - unsafe.Offsetof(VrAction{}.Name)]byte
+var _ [unsafe.Offsetof(VrAction{}.LocalizedName) - unsafe.Offsetof(C.SturdyVrAction{}.localized_name)]byte
+var _ [unsafe.Offsetof(C.SturdyVrAction{}.localized_name) - unsafe.Offsetof(VrAction{}.LocalizedName)]byte
+var _ [unsafe.Offsetof(VrAction{}.SubactionPaths) - unsafe.Offsetof(C.SturdyVrAction{}.subaction_paths)]byte
+var _ [unsafe.Offsetof(C.SturdyVrAction{}.subaction_paths) - unsafe.Offsetof(VrAction{}.SubactionPaths)]byte
+var _ [unsafe.Offsetof(VrAction{}.SubactionPathCount) - unsafe.Offsetof(C.SturdyVrAction{}.subaction_path_count)]byte
+var _ [unsafe.Offsetof(C.SturdyVrAction{}.subaction_path_count) - unsafe.Offsetof(VrAction{}.SubactionPathCount)]byte
+
+type VrActionSet struct {
+	Name *byte
+	LocalizedName *byte
+	Priority uint32
+}
+var _ [unsafe.Sizeof(VrActionSet{}) - uintptr(C.sizeof_SturdyVrActionSet)]byte
+var _ [uintptr(C.sizeof_SturdyVrActionSet) - unsafe.Sizeof(VrActionSet{})]byte
+var _ [unsafe.Offsetof(VrActionSet{}.Name) - unsafe.Offsetof(C.SturdyVrActionSet{}.name)]byte
+var _ [unsafe.Offsetof(C.SturdyVrActionSet{}.name) - unsafe.Offsetof(VrActionSet{}.Name)]byte
+var _ [unsafe.Offsetof(VrActionSet{}.LocalizedName) - unsafe.Offsetof(C.SturdyVrActionSet{}.localized_name)]byte
+var _ [unsafe.Offsetof(C.SturdyVrActionSet{}.localized_name) - unsafe.Offsetof(VrActionSet{}.LocalizedName)]byte
+var _ [unsafe.Offsetof(VrActionSet{}.Priority) - unsafe.Offsetof(C.SturdyVrActionSet{}.priority)]byte
+var _ [unsafe.Offsetof(C.SturdyVrActionSet{}.priority) - unsafe.Offsetof(VrActionSet{}.Priority)]byte
+
+// A suggested binding: an action (its index in the actions given with it) to an input path.
+type VrBinding struct {
+	Action uint32
+	Path *byte
+}
+var _ [unsafe.Sizeof(VrBinding{}) - uintptr(C.sizeof_SturdyVrBinding)]byte
+var _ [uintptr(C.sizeof_SturdyVrBinding) - unsafe.Sizeof(VrBinding{})]byte
+var _ [unsafe.Offsetof(VrBinding{}.Action) - unsafe.Offsetof(C.SturdyVrBinding{}.action)]byte
+var _ [unsafe.Offsetof(C.SturdyVrBinding{}.action) - unsafe.Offsetof(VrBinding{}.Action)]byte
+var _ [unsafe.Offsetof(VrBinding{}.Path) - unsafe.Offsetof(C.SturdyVrBinding{}.path)]byte
+var _ [unsafe.Offsetof(C.SturdyVrBinding{}.path) - unsafe.Offsetof(VrBinding{}.Path)]byte
+
+type VrBooleanState struct {
+	Active uint8
+	Value uint8
+	// Changed since the last sync.
+	Changed uint8
+}
+var _ [unsafe.Sizeof(VrBooleanState{}) - uintptr(C.sizeof_SturdyVrBooleanState)]byte
+var _ [uintptr(C.sizeof_SturdyVrBooleanState) - unsafe.Sizeof(VrBooleanState{})]byte
+var _ [unsafe.Offsetof(VrBooleanState{}.Active) - unsafe.Offsetof(C.SturdyVrBooleanState{}.active)]byte
+var _ [unsafe.Offsetof(C.SturdyVrBooleanState{}.active) - unsafe.Offsetof(VrBooleanState{}.Active)]byte
+var _ [unsafe.Offsetof(VrBooleanState{}.Value) - unsafe.Offsetof(C.SturdyVrBooleanState{}.value)]byte
+var _ [unsafe.Offsetof(C.SturdyVrBooleanState{}.value) - unsafe.Offsetof(VrBooleanState{}.Value)]byte
+var _ [unsafe.Offsetof(VrBooleanState{}.Changed) - unsafe.Offsetof(C.SturdyVrBooleanState{}.changed)]byte
+var _ [unsafe.Offsetof(C.SturdyVrBooleanState{}.changed) - unsafe.Offsetof(VrBooleanState{}.Changed)]byte
+
+type VrDpadBinding struct {
+	// The input the d-pad is made from ("/user/hand/left/input/thumbstick").
+	BindingPath *byte
+	// Index of the action set the d-pad's virtual paths belong to.
+	Set uint32
+	ForceThreshold float32
+	ForceThresholdReleased float32
+	CenterRegion float32
+	// Radians.
+	WedgeAngle float32
+	Sticky uint8
+}
+var _ [unsafe.Sizeof(VrDpadBinding{}) - uintptr(C.sizeof_SturdyVrDpadBinding)]byte
+var _ [uintptr(C.sizeof_SturdyVrDpadBinding) - unsafe.Sizeof(VrDpadBinding{})]byte
+var _ [unsafe.Offsetof(VrDpadBinding{}.BindingPath) - unsafe.Offsetof(C.SturdyVrDpadBinding{}.binding_path)]byte
+var _ [unsafe.Offsetof(C.SturdyVrDpadBinding{}.binding_path) - unsafe.Offsetof(VrDpadBinding{}.BindingPath)]byte
+var _ [unsafe.Offsetof(VrDpadBinding{}.Set) - unsafe.Offsetof(C.SturdyVrDpadBinding{}.set)]byte
+var _ [unsafe.Offsetof(C.SturdyVrDpadBinding{}.set) - unsafe.Offsetof(VrDpadBinding{}.Set)]byte
+var _ [unsafe.Offsetof(VrDpadBinding{}.ForceThreshold) - unsafe.Offsetof(C.SturdyVrDpadBinding{}.force_threshold)]byte
+var _ [unsafe.Offsetof(C.SturdyVrDpadBinding{}.force_threshold) - unsafe.Offsetof(VrDpadBinding{}.ForceThreshold)]byte
+var _ [unsafe.Offsetof(VrDpadBinding{}.ForceThresholdReleased) - unsafe.Offsetof(C.SturdyVrDpadBinding{}.force_threshold_released)]byte
+var _ [unsafe.Offsetof(C.SturdyVrDpadBinding{}.force_threshold_released) - unsafe.Offsetof(VrDpadBinding{}.ForceThresholdReleased)]byte
+var _ [unsafe.Offsetof(VrDpadBinding{}.CenterRegion) - unsafe.Offsetof(C.SturdyVrDpadBinding{}.center_region)]byte
+var _ [unsafe.Offsetof(C.SturdyVrDpadBinding{}.center_region) - unsafe.Offsetof(VrDpadBinding{}.CenterRegion)]byte
+var _ [unsafe.Offsetof(VrDpadBinding{}.WedgeAngle) - unsafe.Offsetof(C.SturdyVrDpadBinding{}.wedge_angle)]byte
+var _ [unsafe.Offsetof(C.SturdyVrDpadBinding{}.wedge_angle) - unsafe.Offsetof(VrDpadBinding{}.WedgeAngle)]byte
+var _ [unsafe.Offsetof(VrDpadBinding{}.Sticky) - unsafe.Offsetof(C.SturdyVrDpadBinding{}.sticky)]byte
+var _ [unsafe.Offsetof(C.SturdyVrDpadBinding{}.sticky) - unsafe.Offsetof(VrDpadBinding{}.Sticky)]byte
+
 // One eye: its pose and its field of view (OpenXR's signed angles in radians: `angle_left` and `angle_down` negative).
 type VrEyeView struct {
 	Position [3]float32
@@ -14902,6 +15036,20 @@ var _ [unsafe.Offsetof(VrEyeView{}.AngleUp) - unsafe.Offsetof(C.SturdyVrEyeView{
 var _ [unsafe.Offsetof(C.SturdyVrEyeView{}.angle_up) - unsafe.Offsetof(VrEyeView{}.AngleUp)]byte
 var _ [unsafe.Offsetof(VrEyeView{}.AngleDown) - unsafe.Offsetof(C.SturdyVrEyeView{}.angle_down)]byte
 var _ [unsafe.Offsetof(C.SturdyVrEyeView{}.angle_down) - unsafe.Offsetof(VrEyeView{}.AngleDown)]byte
+
+type VrFloatState struct {
+	Value float32
+	Active uint8
+	Changed uint8
+}
+var _ [unsafe.Sizeof(VrFloatState{}) - uintptr(C.sizeof_SturdyVrFloatState)]byte
+var _ [uintptr(C.sizeof_SturdyVrFloatState) - unsafe.Sizeof(VrFloatState{})]byte
+var _ [unsafe.Offsetof(VrFloatState{}.Value) - unsafe.Offsetof(C.SturdyVrFloatState{}.value)]byte
+var _ [unsafe.Offsetof(C.SturdyVrFloatState{}.value) - unsafe.Offsetof(VrFloatState{}.Value)]byte
+var _ [unsafe.Offsetof(VrFloatState{}.Active) - unsafe.Offsetof(C.SturdyVrFloatState{}.active)]byte
+var _ [unsafe.Offsetof(C.SturdyVrFloatState{}.active) - unsafe.Offsetof(VrFloatState{}.Active)]byte
+var _ [unsafe.Offsetof(VrFloatState{}.Changed) - unsafe.Offsetof(C.SturdyVrFloatState{}.changed)]byte
+var _ [unsafe.Offsetof(C.SturdyVrFloatState{}.changed) - unsafe.Offsetof(VrFloatState{}.Changed)]byte
 
 // One joint of a tracked hand.
 type VrHandJoint struct {
@@ -15005,6 +15153,182 @@ var _ [unsafe.Offsetof(C.SturdyVrFrame{}.views) - unsafe.Offsetof(VrFrame{}.View
 var _ [unsafe.Offsetof(VrFrame{}.Hands) - unsafe.Offsetof(C.SturdyVrFrame{}.hands)]byte
 var _ [unsafe.Offsetof(C.SturdyVrFrame{}.hands) - unsafe.Offsetof(VrFrame{}.Hands)]byte
 
+type VrHapticPoint struct {
+	TimeNs int64
+	Value float32
+}
+var _ [unsafe.Sizeof(VrHapticPoint{}) - uintptr(C.sizeof_SturdyVrHapticPoint)]byte
+var _ [uintptr(C.sizeof_SturdyVrHapticPoint) - unsafe.Sizeof(VrHapticPoint{})]byte
+var _ [unsafe.Offsetof(VrHapticPoint{}.TimeNs) - unsafe.Offsetof(C.SturdyVrHapticPoint{}.time_ns)]byte
+var _ [unsafe.Offsetof(C.SturdyVrHapticPoint{}.time_ns) - unsafe.Offsetof(VrHapticPoint{}.TimeNs)]byte
+var _ [unsafe.Offsetof(VrHapticPoint{}.Value) - unsafe.Offsetof(C.SturdyVrHapticPoint{}.value)]byte
+var _ [unsafe.Offsetof(C.SturdyVrHapticPoint{}.value) - unsafe.Offsetof(VrHapticPoint{}.Value)]byte
+
+type VrHapticTransient struct {
+	TimeNs int64
+	Amplitude float32
+	Frequency float32
+}
+var _ [unsafe.Sizeof(VrHapticTransient{}) - uintptr(C.sizeof_SturdyVrHapticTransient)]byte
+var _ [uintptr(C.sizeof_SturdyVrHapticTransient) - unsafe.Sizeof(VrHapticTransient{})]byte
+var _ [unsafe.Offsetof(VrHapticTransient{}.TimeNs) - unsafe.Offsetof(C.SturdyVrHapticTransient{}.time_ns)]byte
+var _ [unsafe.Offsetof(C.SturdyVrHapticTransient{}.time_ns) - unsafe.Offsetof(VrHapticTransient{}.TimeNs)]byte
+var _ [unsafe.Offsetof(VrHapticTransient{}.Amplitude) - unsafe.Offsetof(C.SturdyVrHapticTransient{}.amplitude)]byte
+var _ [unsafe.Offsetof(C.SturdyVrHapticTransient{}.amplitude) - unsafe.Offsetof(VrHapticTransient{}.Amplitude)]byte
+var _ [unsafe.Offsetof(VrHapticTransient{}.Frequency) - unsafe.Offsetof(C.SturdyVrHapticTransient{}.frequency)]byte
+var _ [unsafe.Offsetof(C.SturdyVrHapticTransient{}.frequency) - unsafe.Offsetof(VrHapticTransient{}.Frequency)]byte
+
+// A layer on top of the headset view, drawn from one of your swapchains.
+type VrLayer struct {
+	// Set to `sizeof(SturdyVrLayer)`.
+	StructSize uint32
+	Kind VrLayerKind
+	// The space the pose is in (0: the runtime's reference space).
+	Space uint32
+	// 0 both eyes, 1 left, 2 right.
+	Eyes uint32
+	Swapchain uint32
+	// The array layer of the swapchain (the cube layer: the cube swapchain's).
+	ArrayIndex uint32
+	// The part of the swapchain image shown; `width` 0 means all of it.
+	X int32
+	Y int32
+	Width uint32
+	Height uint32
+	// Position x y z, orientation x y z w.
+	Pose [7]float32
+	// Quad: width and height in metres. Equirect: texture scale.
+	Size [2]float32
+	// Equirect: texture bias.
+	Bias [2]float32
+	// Cylinder, equirect and equirect2: metres (0 for infinitely far, except the cylinder).
+	Radius float32
+	// Cylinder: the angle it spans, radians. Equirect2: the horizontal angle.
+	CentralAngle float32
+	AspectRatio float32
+	UpperVerticalAngle float32
+	LowerVerticalAngle float32
+	CorrectChromaticAberration uint8
+	BlendTextureSourceAlpha uint8
+	UnpremultipliedAlpha uint8
+	InvertedAlpha uint8
+	// Multiplies and offsets the colour (`XR_KHR_composition_layer_color_scale_bias`) when `use_color_scale_bias`.
+	UseColorScaleBias uint8
+	ColorScale [4]float32
+	ColorBias [4]float32
+}
+var _ [unsafe.Sizeof(VrLayer{}) - uintptr(C.sizeof_SturdyVrLayer)]byte
+var _ [uintptr(C.sizeof_SturdyVrLayer) - unsafe.Sizeof(VrLayer{})]byte
+var _ [unsafe.Offsetof(VrLayer{}.StructSize) - unsafe.Offsetof(C.SturdyVrLayer{}.struct_size)]byte
+var _ [unsafe.Offsetof(C.SturdyVrLayer{}.struct_size) - unsafe.Offsetof(VrLayer{}.StructSize)]byte
+var _ [unsafe.Offsetof(VrLayer{}.Kind) - unsafe.Offsetof(C.SturdyVrLayer{}.kind)]byte
+var _ [unsafe.Offsetof(C.SturdyVrLayer{}.kind) - unsafe.Offsetof(VrLayer{}.Kind)]byte
+var _ [unsafe.Offsetof(VrLayer{}.Space) - unsafe.Offsetof(C.SturdyVrLayer{}.space)]byte
+var _ [unsafe.Offsetof(C.SturdyVrLayer{}.space) - unsafe.Offsetof(VrLayer{}.Space)]byte
+var _ [unsafe.Offsetof(VrLayer{}.Eyes) - unsafe.Offsetof(C.SturdyVrLayer{}.eyes)]byte
+var _ [unsafe.Offsetof(C.SturdyVrLayer{}.eyes) - unsafe.Offsetof(VrLayer{}.Eyes)]byte
+var _ [unsafe.Offsetof(VrLayer{}.Swapchain) - unsafe.Offsetof(C.SturdyVrLayer{}.swapchain)]byte
+var _ [unsafe.Offsetof(C.SturdyVrLayer{}.swapchain) - unsafe.Offsetof(VrLayer{}.Swapchain)]byte
+var _ [unsafe.Offsetof(VrLayer{}.ArrayIndex) - unsafe.Offsetof(C.SturdyVrLayer{}.array_index)]byte
+var _ [unsafe.Offsetof(C.SturdyVrLayer{}.array_index) - unsafe.Offsetof(VrLayer{}.ArrayIndex)]byte
+var _ [unsafe.Offsetof(VrLayer{}.X) - unsafe.Offsetof(C.SturdyVrLayer{}.x)]byte
+var _ [unsafe.Offsetof(C.SturdyVrLayer{}.x) - unsafe.Offsetof(VrLayer{}.X)]byte
+var _ [unsafe.Offsetof(VrLayer{}.Y) - unsafe.Offsetof(C.SturdyVrLayer{}.y)]byte
+var _ [unsafe.Offsetof(C.SturdyVrLayer{}.y) - unsafe.Offsetof(VrLayer{}.Y)]byte
+var _ [unsafe.Offsetof(VrLayer{}.Width) - unsafe.Offsetof(C.SturdyVrLayer{}.width)]byte
+var _ [unsafe.Offsetof(C.SturdyVrLayer{}.width) - unsafe.Offsetof(VrLayer{}.Width)]byte
+var _ [unsafe.Offsetof(VrLayer{}.Height) - unsafe.Offsetof(C.SturdyVrLayer{}.height)]byte
+var _ [unsafe.Offsetof(C.SturdyVrLayer{}.height) - unsafe.Offsetof(VrLayer{}.Height)]byte
+var _ [unsafe.Offsetof(VrLayer{}.Pose) - unsafe.Offsetof(C.SturdyVrLayer{}.pose)]byte
+var _ [unsafe.Offsetof(C.SturdyVrLayer{}.pose) - unsafe.Offsetof(VrLayer{}.Pose)]byte
+var _ [unsafe.Offsetof(VrLayer{}.Size) - unsafe.Offsetof(C.SturdyVrLayer{}.size)]byte
+var _ [unsafe.Offsetof(C.SturdyVrLayer{}.size) - unsafe.Offsetof(VrLayer{}.Size)]byte
+var _ [unsafe.Offsetof(VrLayer{}.Bias) - unsafe.Offsetof(C.SturdyVrLayer{}.bias)]byte
+var _ [unsafe.Offsetof(C.SturdyVrLayer{}.bias) - unsafe.Offsetof(VrLayer{}.Bias)]byte
+var _ [unsafe.Offsetof(VrLayer{}.Radius) - unsafe.Offsetof(C.SturdyVrLayer{}.radius)]byte
+var _ [unsafe.Offsetof(C.SturdyVrLayer{}.radius) - unsafe.Offsetof(VrLayer{}.Radius)]byte
+var _ [unsafe.Offsetof(VrLayer{}.CentralAngle) - unsafe.Offsetof(C.SturdyVrLayer{}.central_angle)]byte
+var _ [unsafe.Offsetof(C.SturdyVrLayer{}.central_angle) - unsafe.Offsetof(VrLayer{}.CentralAngle)]byte
+var _ [unsafe.Offsetof(VrLayer{}.AspectRatio) - unsafe.Offsetof(C.SturdyVrLayer{}.aspect_ratio)]byte
+var _ [unsafe.Offsetof(C.SturdyVrLayer{}.aspect_ratio) - unsafe.Offsetof(VrLayer{}.AspectRatio)]byte
+var _ [unsafe.Offsetof(VrLayer{}.UpperVerticalAngle) - unsafe.Offsetof(C.SturdyVrLayer{}.upper_vertical_angle)]byte
+var _ [unsafe.Offsetof(C.SturdyVrLayer{}.upper_vertical_angle) - unsafe.Offsetof(VrLayer{}.UpperVerticalAngle)]byte
+var _ [unsafe.Offsetof(VrLayer{}.LowerVerticalAngle) - unsafe.Offsetof(C.SturdyVrLayer{}.lower_vertical_angle)]byte
+var _ [unsafe.Offsetof(C.SturdyVrLayer{}.lower_vertical_angle) - unsafe.Offsetof(VrLayer{}.LowerVerticalAngle)]byte
+var _ [unsafe.Offsetof(VrLayer{}.CorrectChromaticAberration) - unsafe.Offsetof(C.SturdyVrLayer{}.correct_chromatic_aberration)]byte
+var _ [unsafe.Offsetof(C.SturdyVrLayer{}.correct_chromatic_aberration) - unsafe.Offsetof(VrLayer{}.CorrectChromaticAberration)]byte
+var _ [unsafe.Offsetof(VrLayer{}.BlendTextureSourceAlpha) - unsafe.Offsetof(C.SturdyVrLayer{}.blend_texture_source_alpha)]byte
+var _ [unsafe.Offsetof(C.SturdyVrLayer{}.blend_texture_source_alpha) - unsafe.Offsetof(VrLayer{}.BlendTextureSourceAlpha)]byte
+var _ [unsafe.Offsetof(VrLayer{}.UnpremultipliedAlpha) - unsafe.Offsetof(C.SturdyVrLayer{}.unpremultiplied_alpha)]byte
+var _ [unsafe.Offsetof(C.SturdyVrLayer{}.unpremultiplied_alpha) - unsafe.Offsetof(VrLayer{}.UnpremultipliedAlpha)]byte
+var _ [unsafe.Offsetof(VrLayer{}.InvertedAlpha) - unsafe.Offsetof(C.SturdyVrLayer{}.inverted_alpha)]byte
+var _ [unsafe.Offsetof(C.SturdyVrLayer{}.inverted_alpha) - unsafe.Offsetof(VrLayer{}.InvertedAlpha)]byte
+var _ [unsafe.Offsetof(VrLayer{}.UseColorScaleBias) - unsafe.Offsetof(C.SturdyVrLayer{}.use_color_scale_bias)]byte
+var _ [unsafe.Offsetof(C.SturdyVrLayer{}.use_color_scale_bias) - unsafe.Offsetof(VrLayer{}.UseColorScaleBias)]byte
+var _ [unsafe.Offsetof(VrLayer{}.ColorScale) - unsafe.Offsetof(C.SturdyVrLayer{}.color_scale)]byte
+var _ [unsafe.Offsetof(C.SturdyVrLayer{}.color_scale) - unsafe.Offsetof(VrLayer{}.ColorScale)]byte
+var _ [unsafe.Offsetof(VrLayer{}.ColorBias) - unsafe.Offsetof(C.SturdyVrLayer{}.color_bias)]byte
+var _ [unsafe.Offsetof(C.SturdyVrLayer{}.color_bias) - unsafe.Offsetof(VrLayer{}.ColorBias)]byte
+
+// A parametric haptic effect (`XR_EXT_haptic_parametric`): amplitude and frequency envelopes plus transients.
+type VrParametricHaptic struct {
+	Amplitude *VrHapticPoint
+	AmplitudeCount uint32
+	Frequency *VrHapticPoint
+	FrequencyCount uint32
+	Transients *VrHapticTransient
+	TransientCount uint32
+	MinFrequencyHz float32
+	MaxFrequencyHz float32
+	// 0 none, 1 first, 2 intermediate, 3 last frame of a stream.
+	StreamFrame uint32
+}
+var _ [unsafe.Sizeof(VrParametricHaptic{}) - uintptr(C.sizeof_SturdyVrParametricHaptic)]byte
+var _ [uintptr(C.sizeof_SturdyVrParametricHaptic) - unsafe.Sizeof(VrParametricHaptic{})]byte
+var _ [unsafe.Offsetof(VrParametricHaptic{}.Amplitude) - unsafe.Offsetof(C.SturdyVrParametricHaptic{}.amplitude)]byte
+var _ [unsafe.Offsetof(C.SturdyVrParametricHaptic{}.amplitude) - unsafe.Offsetof(VrParametricHaptic{}.Amplitude)]byte
+var _ [unsafe.Offsetof(VrParametricHaptic{}.AmplitudeCount) - unsafe.Offsetof(C.SturdyVrParametricHaptic{}.amplitude_count)]byte
+var _ [unsafe.Offsetof(C.SturdyVrParametricHaptic{}.amplitude_count) - unsafe.Offsetof(VrParametricHaptic{}.AmplitudeCount)]byte
+var _ [unsafe.Offsetof(VrParametricHaptic{}.Frequency) - unsafe.Offsetof(C.SturdyVrParametricHaptic{}.frequency)]byte
+var _ [unsafe.Offsetof(C.SturdyVrParametricHaptic{}.frequency) - unsafe.Offsetof(VrParametricHaptic{}.Frequency)]byte
+var _ [unsafe.Offsetof(VrParametricHaptic{}.FrequencyCount) - unsafe.Offsetof(C.SturdyVrParametricHaptic{}.frequency_count)]byte
+var _ [unsafe.Offsetof(C.SturdyVrParametricHaptic{}.frequency_count) - unsafe.Offsetof(VrParametricHaptic{}.FrequencyCount)]byte
+var _ [unsafe.Offsetof(VrParametricHaptic{}.Transients) - unsafe.Offsetof(C.SturdyVrParametricHaptic{}.transients)]byte
+var _ [unsafe.Offsetof(C.SturdyVrParametricHaptic{}.transients) - unsafe.Offsetof(VrParametricHaptic{}.Transients)]byte
+var _ [unsafe.Offsetof(VrParametricHaptic{}.TransientCount) - unsafe.Offsetof(C.SturdyVrParametricHaptic{}.transient_count)]byte
+var _ [unsafe.Offsetof(C.SturdyVrParametricHaptic{}.transient_count) - unsafe.Offsetof(VrParametricHaptic{}.TransientCount)]byte
+var _ [unsafe.Offsetof(VrParametricHaptic{}.MinFrequencyHz) - unsafe.Offsetof(C.SturdyVrParametricHaptic{}.min_frequency_hz)]byte
+var _ [unsafe.Offsetof(C.SturdyVrParametricHaptic{}.min_frequency_hz) - unsafe.Offsetof(VrParametricHaptic{}.MinFrequencyHz)]byte
+var _ [unsafe.Offsetof(VrParametricHaptic{}.MaxFrequencyHz) - unsafe.Offsetof(C.SturdyVrParametricHaptic{}.max_frequency_hz)]byte
+var _ [unsafe.Offsetof(C.SturdyVrParametricHaptic{}.max_frequency_hz) - unsafe.Offsetof(VrParametricHaptic{}.MaxFrequencyHz)]byte
+var _ [unsafe.Offsetof(VrParametricHaptic{}.StreamFrame) - unsafe.Offsetof(C.SturdyVrParametricHaptic{}.stream_frame)]byte
+var _ [unsafe.Offsetof(C.SturdyVrParametricHaptic{}.stream_frame) - unsafe.Offsetof(VrParametricHaptic{}.StreamFrame)]byte
+
+type VrProfile struct {
+	// "/interaction_profiles/khr/simple_controller", ...
+	Path *byte
+	// An extension the profile needs; NULL for none. The profile is skipped when the runtime lacks it.
+	RequiredExtension *byte
+	Bindings *VrBinding
+	BindingCount uint32
+	DpadBindings *VrDpadBinding
+	DpadBindingCount uint32
+}
+var _ [unsafe.Sizeof(VrProfile{}) - uintptr(C.sizeof_SturdyVrProfile)]byte
+var _ [uintptr(C.sizeof_SturdyVrProfile) - unsafe.Sizeof(VrProfile{})]byte
+var _ [unsafe.Offsetof(VrProfile{}.Path) - unsafe.Offsetof(C.SturdyVrProfile{}.path)]byte
+var _ [unsafe.Offsetof(C.SturdyVrProfile{}.path) - unsafe.Offsetof(VrProfile{}.Path)]byte
+var _ [unsafe.Offsetof(VrProfile{}.RequiredExtension) - unsafe.Offsetof(C.SturdyVrProfile{}.required_extension)]byte
+var _ [unsafe.Offsetof(C.SturdyVrProfile{}.required_extension) - unsafe.Offsetof(VrProfile{}.RequiredExtension)]byte
+var _ [unsafe.Offsetof(VrProfile{}.Bindings) - unsafe.Offsetof(C.SturdyVrProfile{}.bindings)]byte
+var _ [unsafe.Offsetof(C.SturdyVrProfile{}.bindings) - unsafe.Offsetof(VrProfile{}.Bindings)]byte
+var _ [unsafe.Offsetof(VrProfile{}.BindingCount) - unsafe.Offsetof(C.SturdyVrProfile{}.binding_count)]byte
+var _ [unsafe.Offsetof(C.SturdyVrProfile{}.binding_count) - unsafe.Offsetof(VrProfile{}.BindingCount)]byte
+var _ [unsafe.Offsetof(VrProfile{}.DpadBindings) - unsafe.Offsetof(C.SturdyVrProfile{}.dpad_bindings)]byte
+var _ [unsafe.Offsetof(C.SturdyVrProfile{}.dpad_bindings) - unsafe.Offsetof(VrProfile{}.DpadBindings)]byte
+var _ [unsafe.Offsetof(VrProfile{}.DpadBindingCount) - unsafe.Offsetof(C.SturdyVrProfile{}.dpad_binding_count)]byte
+var _ [unsafe.Offsetof(C.SturdyVrProfile{}.dpad_binding_count) - unsafe.Offsetof(VrProfile{}.DpadBindingCount)]byte
+
 // VR as a live setting: none of it needs a restart. `cpu_level` / `gpu_level` are -1 for the runtime's default, else 0 power savings, 1 sustained low, 2 sustained high, 3 boost.
 type VrSettings struct {
 	// Set by `sturdy_vr_settings_init`.
@@ -15039,6 +15363,9 @@ type VrSettings struct {
 	TrackRightHand uint8
 	// 0 unobstructed, 1 conforming to the controller.
 	HandMotionRange uint32
+	// Things the application asks for that need extensions off by default (appended in ABI 0.67): `feature_count` values of `SturdyVrFeature`. Like the extension lists, a change rebuilds the instance. NULL keeps the features set now; non-NULL replaces them (a count of 0 asks for none).
+	Features *uint32
+	FeatureCount uint32
 }
 var _ [unsafe.Sizeof(VrSettings{}) - uintptr(C.sizeof_SturdyVrSettings)]byte
 var _ [uintptr(C.sizeof_SturdyVrSettings) - unsafe.Sizeof(VrSettings{})]byte
@@ -15086,6 +15413,207 @@ var _ [unsafe.Offsetof(VrSettings{}.TrackRightHand) - unsafe.Offsetof(C.SturdyVr
 var _ [unsafe.Offsetof(C.SturdyVrSettings{}.track_right_hand) - unsafe.Offsetof(VrSettings{}.TrackRightHand)]byte
 var _ [unsafe.Offsetof(VrSettings{}.HandMotionRange) - unsafe.Offsetof(C.SturdyVrSettings{}.hand_motion_range)]byte
 var _ [unsafe.Offsetof(C.SturdyVrSettings{}.hand_motion_range) - unsafe.Offsetof(VrSettings{}.HandMotionRange)]byte
+var _ [unsafe.Offsetof(VrSettings{}.Features) - unsafe.Offsetof(C.SturdyVrSettings{}.features)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSettings{}.features) - unsafe.Offsetof(VrSettings{}.Features)]byte
+var _ [unsafe.Offsetof(VrSettings{}.FeatureCount) - unsafe.Offsetof(C.SturdyVrSettings{}.feature_count)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSettings{}.feature_count) - unsafe.Offsetof(VrSettings{}.FeatureCount)]byte
+
+// Where a space is, relative to another.
+type VrSpaceLocation struct {
+	Position [3]float32
+	// x y z w.
+	Orientation [4]float32
+	PositionValid uint8
+	OrientationValid uint8
+	PositionTracked uint8
+	OrientationTracked uint8
+	SampleTimeNs int64
+}
+var _ [unsafe.Sizeof(VrSpaceLocation{}) - uintptr(C.sizeof_SturdyVrSpaceLocation)]byte
+var _ [uintptr(C.sizeof_SturdyVrSpaceLocation) - unsafe.Sizeof(VrSpaceLocation{})]byte
+var _ [unsafe.Offsetof(VrSpaceLocation{}.Position) - unsafe.Offsetof(C.SturdyVrSpaceLocation{}.position)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSpaceLocation{}.position) - unsafe.Offsetof(VrSpaceLocation{}.Position)]byte
+var _ [unsafe.Offsetof(VrSpaceLocation{}.Orientation) - unsafe.Offsetof(C.SturdyVrSpaceLocation{}.orientation)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSpaceLocation{}.orientation) - unsafe.Offsetof(VrSpaceLocation{}.Orientation)]byte
+var _ [unsafe.Offsetof(VrSpaceLocation{}.PositionValid) - unsafe.Offsetof(C.SturdyVrSpaceLocation{}.position_valid)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSpaceLocation{}.position_valid) - unsafe.Offsetof(VrSpaceLocation{}.PositionValid)]byte
+var _ [unsafe.Offsetof(VrSpaceLocation{}.OrientationValid) - unsafe.Offsetof(C.SturdyVrSpaceLocation{}.orientation_valid)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSpaceLocation{}.orientation_valid) - unsafe.Offsetof(VrSpaceLocation{}.OrientationValid)]byte
+var _ [unsafe.Offsetof(VrSpaceLocation{}.PositionTracked) - unsafe.Offsetof(C.SturdyVrSpaceLocation{}.position_tracked)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSpaceLocation{}.position_tracked) - unsafe.Offsetof(VrSpaceLocation{}.PositionTracked)]byte
+var _ [unsafe.Offsetof(VrSpaceLocation{}.OrientationTracked) - unsafe.Offsetof(C.SturdyVrSpaceLocation{}.orientation_tracked)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSpaceLocation{}.orientation_tracked) - unsafe.Offsetof(VrSpaceLocation{}.OrientationTracked)]byte
+var _ [unsafe.Offsetof(VrSpaceLocation{}.SampleTimeNs) - unsafe.Offsetof(C.SturdyVrSpaceLocation{}.sample_time_ns)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSpaceLocation{}.sample_time_ns) - unsafe.Offsetof(VrSpaceLocation{}.SampleTimeNs)]byte
+
+// A swapchain of the application's own: images the runtime shows in a layer. `format` is a native graphics format value (`sturdy_vr_swapchain_formats`).
+type VrSwapchainDesc struct {
+	// Set to `sizeof(SturdyVrSwapchainDesc)`.
+	StructSize uint32
+	Format int64
+	Width uint32
+	Height uint32
+	ArraySize uint32
+	SampleCount uint32
+	MipCount uint32
+	// 1 for a flat image, 6 for a cube.
+	FaceCount uint32
+	Color uint8
+	Sampled uint8
+	FoveationDensityMap uint8
+}
+var _ [unsafe.Sizeof(VrSwapchainDesc{}) - uintptr(C.sizeof_SturdyVrSwapchainDesc)]byte
+var _ [uintptr(C.sizeof_SturdyVrSwapchainDesc) - unsafe.Sizeof(VrSwapchainDesc{})]byte
+var _ [unsafe.Offsetof(VrSwapchainDesc{}.StructSize) - unsafe.Offsetof(C.SturdyVrSwapchainDesc{}.struct_size)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSwapchainDesc{}.struct_size) - unsafe.Offsetof(VrSwapchainDesc{}.StructSize)]byte
+var _ [unsafe.Offsetof(VrSwapchainDesc{}.Format) - unsafe.Offsetof(C.SturdyVrSwapchainDesc{}.format)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSwapchainDesc{}.format) - unsafe.Offsetof(VrSwapchainDesc{}.Format)]byte
+var _ [unsafe.Offsetof(VrSwapchainDesc{}.Width) - unsafe.Offsetof(C.SturdyVrSwapchainDesc{}.width)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSwapchainDesc{}.width) - unsafe.Offsetof(VrSwapchainDesc{}.Width)]byte
+var _ [unsafe.Offsetof(VrSwapchainDesc{}.Height) - unsafe.Offsetof(C.SturdyVrSwapchainDesc{}.height)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSwapchainDesc{}.height) - unsafe.Offsetof(VrSwapchainDesc{}.Height)]byte
+var _ [unsafe.Offsetof(VrSwapchainDesc{}.ArraySize) - unsafe.Offsetof(C.SturdyVrSwapchainDesc{}.array_size)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSwapchainDesc{}.array_size) - unsafe.Offsetof(VrSwapchainDesc{}.ArraySize)]byte
+var _ [unsafe.Offsetof(VrSwapchainDesc{}.SampleCount) - unsafe.Offsetof(C.SturdyVrSwapchainDesc{}.sample_count)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSwapchainDesc{}.sample_count) - unsafe.Offsetof(VrSwapchainDesc{}.SampleCount)]byte
+var _ [unsafe.Offsetof(VrSwapchainDesc{}.MipCount) - unsafe.Offsetof(C.SturdyVrSwapchainDesc{}.mip_count)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSwapchainDesc{}.mip_count) - unsafe.Offsetof(VrSwapchainDesc{}.MipCount)]byte
+var _ [unsafe.Offsetof(VrSwapchainDesc{}.FaceCount) - unsafe.Offsetof(C.SturdyVrSwapchainDesc{}.face_count)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSwapchainDesc{}.face_count) - unsafe.Offsetof(VrSwapchainDesc{}.FaceCount)]byte
+var _ [unsafe.Offsetof(VrSwapchainDesc{}.Color) - unsafe.Offsetof(C.SturdyVrSwapchainDesc{}.color)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSwapchainDesc{}.color) - unsafe.Offsetof(VrSwapchainDesc{}.Color)]byte
+var _ [unsafe.Offsetof(VrSwapchainDesc{}.Sampled) - unsafe.Offsetof(C.SturdyVrSwapchainDesc{}.sampled)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSwapchainDesc{}.sampled) - unsafe.Offsetof(VrSwapchainDesc{}.Sampled)]byte
+var _ [unsafe.Offsetof(VrSwapchainDesc{}.FoveationDensityMap) - unsafe.Offsetof(C.SturdyVrSwapchainDesc{}.foveation_density_map)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSwapchainDesc{}.foveation_density_map) - unsafe.Offsetof(VrSwapchainDesc{}.FoveationDensityMap)]byte
+
+// What the OpenXR runtime and headset are. `session_state` is 0 unknown, 1 idle, 2 ready, 3 synchronized, 4 visible, 5 focused, 6 stopping, 7 loss pending, 8 exiting (0 without a session).
+type VrSystemInfo struct {
+	// Set to `sizeof(SturdyVrSystemInfo)`.
+	StructSize uint32
+	VendorId uint32
+	MaxSwapchainWidth uint32
+	MaxSwapchainHeight uint32
+	MaxLayers uint32
+	SessionState uint32
+	ViewCount uint32
+	Reserved uint32
+	RuntimeVersion uint64
+	OrientationTracking uint8
+	PositionTracking uint8
+	EyeGazeInteraction uint8
+	UserPresence uint8
+	FoveationEyeTracked uint8
+	HandTracking uint8
+	HapticParametric uint8
+	Reserved2 uint8
+}
+var _ [unsafe.Sizeof(VrSystemInfo{}) - uintptr(C.sizeof_SturdyVrSystemInfo)]byte
+var _ [uintptr(C.sizeof_SturdyVrSystemInfo) - unsafe.Sizeof(VrSystemInfo{})]byte
+var _ [unsafe.Offsetof(VrSystemInfo{}.StructSize) - unsafe.Offsetof(C.SturdyVrSystemInfo{}.struct_size)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSystemInfo{}.struct_size) - unsafe.Offsetof(VrSystemInfo{}.StructSize)]byte
+var _ [unsafe.Offsetof(VrSystemInfo{}.VendorId) - unsafe.Offsetof(C.SturdyVrSystemInfo{}.vendor_id)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSystemInfo{}.vendor_id) - unsafe.Offsetof(VrSystemInfo{}.VendorId)]byte
+var _ [unsafe.Offsetof(VrSystemInfo{}.MaxSwapchainWidth) - unsafe.Offsetof(C.SturdyVrSystemInfo{}.max_swapchain_width)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSystemInfo{}.max_swapchain_width) - unsafe.Offsetof(VrSystemInfo{}.MaxSwapchainWidth)]byte
+var _ [unsafe.Offsetof(VrSystemInfo{}.MaxSwapchainHeight) - unsafe.Offsetof(C.SturdyVrSystemInfo{}.max_swapchain_height)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSystemInfo{}.max_swapchain_height) - unsafe.Offsetof(VrSystemInfo{}.MaxSwapchainHeight)]byte
+var _ [unsafe.Offsetof(VrSystemInfo{}.MaxLayers) - unsafe.Offsetof(C.SturdyVrSystemInfo{}.max_layers)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSystemInfo{}.max_layers) - unsafe.Offsetof(VrSystemInfo{}.MaxLayers)]byte
+var _ [unsafe.Offsetof(VrSystemInfo{}.SessionState) - unsafe.Offsetof(C.SturdyVrSystemInfo{}.session_state)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSystemInfo{}.session_state) - unsafe.Offsetof(VrSystemInfo{}.SessionState)]byte
+var _ [unsafe.Offsetof(VrSystemInfo{}.ViewCount) - unsafe.Offsetof(C.SturdyVrSystemInfo{}.view_count)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSystemInfo{}.view_count) - unsafe.Offsetof(VrSystemInfo{}.ViewCount)]byte
+var _ [unsafe.Offsetof(VrSystemInfo{}.Reserved) - unsafe.Offsetof(C.SturdyVrSystemInfo{}.reserved)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSystemInfo{}.reserved) - unsafe.Offsetof(VrSystemInfo{}.Reserved)]byte
+var _ [unsafe.Offsetof(VrSystemInfo{}.RuntimeVersion) - unsafe.Offsetof(C.SturdyVrSystemInfo{}.runtime_version)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSystemInfo{}.runtime_version) - unsafe.Offsetof(VrSystemInfo{}.RuntimeVersion)]byte
+var _ [unsafe.Offsetof(VrSystemInfo{}.OrientationTracking) - unsafe.Offsetof(C.SturdyVrSystemInfo{}.orientation_tracking)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSystemInfo{}.orientation_tracking) - unsafe.Offsetof(VrSystemInfo{}.OrientationTracking)]byte
+var _ [unsafe.Offsetof(VrSystemInfo{}.PositionTracking) - unsafe.Offsetof(C.SturdyVrSystemInfo{}.position_tracking)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSystemInfo{}.position_tracking) - unsafe.Offsetof(VrSystemInfo{}.PositionTracking)]byte
+var _ [unsafe.Offsetof(VrSystemInfo{}.EyeGazeInteraction) - unsafe.Offsetof(C.SturdyVrSystemInfo{}.eye_gaze_interaction)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSystemInfo{}.eye_gaze_interaction) - unsafe.Offsetof(VrSystemInfo{}.EyeGazeInteraction)]byte
+var _ [unsafe.Offsetof(VrSystemInfo{}.UserPresence) - unsafe.Offsetof(C.SturdyVrSystemInfo{}.user_presence)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSystemInfo{}.user_presence) - unsafe.Offsetof(VrSystemInfo{}.UserPresence)]byte
+var _ [unsafe.Offsetof(VrSystemInfo{}.FoveationEyeTracked) - unsafe.Offsetof(C.SturdyVrSystemInfo{}.foveation_eye_tracked)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSystemInfo{}.foveation_eye_tracked) - unsafe.Offsetof(VrSystemInfo{}.FoveationEyeTracked)]byte
+var _ [unsafe.Offsetof(VrSystemInfo{}.HandTracking) - unsafe.Offsetof(C.SturdyVrSystemInfo{}.hand_tracking)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSystemInfo{}.hand_tracking) - unsafe.Offsetof(VrSystemInfo{}.HandTracking)]byte
+var _ [unsafe.Offsetof(VrSystemInfo{}.HapticParametric) - unsafe.Offsetof(C.SturdyVrSystemInfo{}.haptic_parametric)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSystemInfo{}.haptic_parametric) - unsafe.Offsetof(VrSystemInfo{}.HapticParametric)]byte
+var _ [unsafe.Offsetof(VrSystemInfo{}.Reserved2) - unsafe.Offsetof(C.SturdyVrSystemInfo{}.reserved2)]byte
+var _ [unsafe.Offsetof(C.SturdyVrSystemInfo{}.reserved2) - unsafe.Offsetof(VrSystemInfo{}.Reserved2)]byte
+
+// What the last `update` reported.
+type VrUpdate struct {
+	Started uint8
+	Stopped uint8
+	Rebuilt uint8
+	FocusChanged uint8
+	UserPresentChanged uint8
+	UserPresent uint8
+	// Bit per view whose visibility mask changed.
+	VisibilityMaskChangedViews uint32
+	// Thermal level changes in the last update.
+	PerformanceChangeCount uint32
+}
+var _ [unsafe.Sizeof(VrUpdate{}) - uintptr(C.sizeof_SturdyVrUpdate)]byte
+var _ [uintptr(C.sizeof_SturdyVrUpdate) - unsafe.Sizeof(VrUpdate{})]byte
+var _ [unsafe.Offsetof(VrUpdate{}.Started) - unsafe.Offsetof(C.SturdyVrUpdate{}.started)]byte
+var _ [unsafe.Offsetof(C.SturdyVrUpdate{}.started) - unsafe.Offsetof(VrUpdate{}.Started)]byte
+var _ [unsafe.Offsetof(VrUpdate{}.Stopped) - unsafe.Offsetof(C.SturdyVrUpdate{}.stopped)]byte
+var _ [unsafe.Offsetof(C.SturdyVrUpdate{}.stopped) - unsafe.Offsetof(VrUpdate{}.Stopped)]byte
+var _ [unsafe.Offsetof(VrUpdate{}.Rebuilt) - unsafe.Offsetof(C.SturdyVrUpdate{}.rebuilt)]byte
+var _ [unsafe.Offsetof(C.SturdyVrUpdate{}.rebuilt) - unsafe.Offsetof(VrUpdate{}.Rebuilt)]byte
+var _ [unsafe.Offsetof(VrUpdate{}.FocusChanged) - unsafe.Offsetof(C.SturdyVrUpdate{}.focus_changed)]byte
+var _ [unsafe.Offsetof(C.SturdyVrUpdate{}.focus_changed) - unsafe.Offsetof(VrUpdate{}.FocusChanged)]byte
+var _ [unsafe.Offsetof(VrUpdate{}.UserPresentChanged) - unsafe.Offsetof(C.SturdyVrUpdate{}.user_present_changed)]byte
+var _ [unsafe.Offsetof(C.SturdyVrUpdate{}.user_present_changed) - unsafe.Offsetof(VrUpdate{}.UserPresentChanged)]byte
+var _ [unsafe.Offsetof(VrUpdate{}.UserPresent) - unsafe.Offsetof(C.SturdyVrUpdate{}.user_present)]byte
+var _ [unsafe.Offsetof(C.SturdyVrUpdate{}.user_present) - unsafe.Offsetof(VrUpdate{}.UserPresent)]byte
+var _ [unsafe.Offsetof(VrUpdate{}.VisibilityMaskChangedViews) - unsafe.Offsetof(C.SturdyVrUpdate{}.visibility_mask_changed_views)]byte
+var _ [unsafe.Offsetof(C.SturdyVrUpdate{}.visibility_mask_changed_views) - unsafe.Offsetof(VrUpdate{}.VisibilityMaskChangedViews)]byte
+var _ [unsafe.Offsetof(VrUpdate{}.PerformanceChangeCount) - unsafe.Offsetof(C.SturdyVrUpdate{}.performance_change_count)]byte
+var _ [unsafe.Offsetof(C.SturdyVrUpdate{}.performance_change_count) - unsafe.Offsetof(VrUpdate{}.PerformanceChangeCount)]byte
+
+type VrVector2State struct {
+	Value [2]float32
+	Active uint8
+	Changed uint8
+}
+var _ [unsafe.Sizeof(VrVector2State{}) - uintptr(C.sizeof_SturdyVrVector2State)]byte
+var _ [uintptr(C.sizeof_SturdyVrVector2State) - unsafe.Sizeof(VrVector2State{})]byte
+var _ [unsafe.Offsetof(VrVector2State{}.Value) - unsafe.Offsetof(C.SturdyVrVector2State{}.value)]byte
+var _ [unsafe.Offsetof(C.SturdyVrVector2State{}.value) - unsafe.Offsetof(VrVector2State{}.Value)]byte
+var _ [unsafe.Offsetof(VrVector2State{}.Active) - unsafe.Offsetof(C.SturdyVrVector2State{}.active)]byte
+var _ [unsafe.Offsetof(C.SturdyVrVector2State{}.active) - unsafe.Offsetof(VrVector2State{}.Active)]byte
+var _ [unsafe.Offsetof(VrVector2State{}.Changed) - unsafe.Offsetof(C.SturdyVrVector2State{}.changed)]byte
+var _ [unsafe.Offsetof(C.SturdyVrVector2State{}.changed) - unsafe.Offsetof(VrVector2State{}.Changed)]byte
+
+// One view of the headset's view configuration: the sizes the runtime recommends and allows per eye.
+type VrViewConfigView struct {
+	RecommendedWidth uint32
+	RecommendedHeight uint32
+	RecommendedSamples uint32
+	MaxWidth uint32
+	MaxHeight uint32
+	MaxSamples uint32
+}
+var _ [unsafe.Sizeof(VrViewConfigView{}) - uintptr(C.sizeof_SturdyVrViewConfigView)]byte
+var _ [uintptr(C.sizeof_SturdyVrViewConfigView) - unsafe.Sizeof(VrViewConfigView{})]byte
+var _ [unsafe.Offsetof(VrViewConfigView{}.RecommendedWidth) - unsafe.Offsetof(C.SturdyVrViewConfigView{}.recommended_width)]byte
+var _ [unsafe.Offsetof(C.SturdyVrViewConfigView{}.recommended_width) - unsafe.Offsetof(VrViewConfigView{}.RecommendedWidth)]byte
+var _ [unsafe.Offsetof(VrViewConfigView{}.RecommendedHeight) - unsafe.Offsetof(C.SturdyVrViewConfigView{}.recommended_height)]byte
+var _ [unsafe.Offsetof(C.SturdyVrViewConfigView{}.recommended_height) - unsafe.Offsetof(VrViewConfigView{}.RecommendedHeight)]byte
+var _ [unsafe.Offsetof(VrViewConfigView{}.RecommendedSamples) - unsafe.Offsetof(C.SturdyVrViewConfigView{}.recommended_samples)]byte
+var _ [unsafe.Offsetof(C.SturdyVrViewConfigView{}.recommended_samples) - unsafe.Offsetof(VrViewConfigView{}.RecommendedSamples)]byte
+var _ [unsafe.Offsetof(VrViewConfigView{}.MaxWidth) - unsafe.Offsetof(C.SturdyVrViewConfigView{}.max_width)]byte
+var _ [unsafe.Offsetof(C.SturdyVrViewConfigView{}.max_width) - unsafe.Offsetof(VrViewConfigView{}.MaxWidth)]byte
+var _ [unsafe.Offsetof(VrViewConfigView{}.MaxHeight) - unsafe.Offsetof(C.SturdyVrViewConfigView{}.max_height)]byte
+var _ [unsafe.Offsetof(C.SturdyVrViewConfigView{}.max_height) - unsafe.Offsetof(VrViewConfigView{}.MaxHeight)]byte
+var _ [unsafe.Offsetof(VrViewConfigView{}.MaxSamples) - unsafe.Offsetof(C.SturdyVrViewConfigView{}.max_samples)]byte
+var _ [unsafe.Offsetof(C.SturdyVrViewConfigView{}.max_samples) - unsafe.Offsetof(VrViewConfigView{}.MaxSamples)]byte
 
 // The engine's raw Vulkan objects.
 //
@@ -21143,6 +21671,12 @@ func InputRawMouseSample(mouse_id uint32, out_sample *RawMouseSample) Result {
 	return Result(C.sturdy_input_raw_mouse_sample(C.uint32_t(mouse_id), (*C.SturdyRawMouseSample)(unsafe.Pointer(out_sample))))
 }
 
+//
+// C function: sturdy_input_scheme_name
+func InputSchemeName(scheme uint32, buffer *byte, capacity uint64, out_length *uint64) Result {
+	return Result(C.sturdy_input_scheme_name(C.uint32_t(scheme), (*C.char)(unsafe.Pointer(buffer)), C.uint64_t(capacity), (*C.uint64_t)(unsafe.Pointer(out_length))))
+}
+
 // Starts (or stops) reading gyroscopes and accelerometers every tick and fusing them. Off by default.
 //
 // C function: sturdy_input_set_gamepad_motion_enabled
@@ -21338,6 +21872,34 @@ func JoinSetLen(set AsyncObject, out_len *uint64) Result {
 // C function: sturdy_join_set_spawn
 func JoinSetSpawn(set AsyncObject, work unsafe.Pointer, user_data unsafe.Pointer, lane TaskLane) Result {
 	return Result(C.sturdy_join_set_spawn(*(*C.SturdyAsyncObject)(unsafe.Pointer(&set)), (C.SturdyTaskWorkFn)(work), user_data, C.SturdyTaskLane(lane)))
+}
+
+// Whether the modifier bits `modifiers` include `flag`.
+//
+// C function: sturdy_keyboard_has_modifier
+func KeyboardHasModifier(modifiers uint32, flag uint32, out_has *uint8) Result {
+	return Result(C.sturdy_keyboard_has_modifier(C.uint32_t(modifiers), C.uint32_t(flag), (*C.uint8_t)(unsafe.Pointer(out_has))))
+}
+
+// Whether a key is Shift, Control, Alt or a system (Super / Command) key.
+//
+// C function: sturdy_keyboard_is_modifier_key
+func KeyboardIsModifierKey(key int32, out_is_modifier *uint8) Result {
+	return Result(C.sturdy_keyboard_is_modifier_key(C.int32_t(key), (*C.uint8_t)(unsafe.Pointer(out_is_modifier))))
+}
+
+// The key code for an ASCII character (letters are case-insensitive); the engine's "unknown" key when there is none.
+//
+// C function: sturdy_keyboard_key_from_ascii
+func KeyboardKeyFromAscii(ascii int32, out_key *int32) Result {
+	return Result(C.sturdy_keyboard_key_from_ascii(C.int32_t(ascii), (*C.int32_t)(unsafe.Pointer(out_key))))
+}
+
+// The modifier bit a key stands for (0 for a key that is not a modifier).
+//
+// C function: sturdy_keyboard_modifier_for_key
+func KeyboardModifierForKey(key int32, out_modifier *uint32) Result {
+	return Result(C.sturdy_keyboard_modifier_for_key(C.int32_t(key), (*C.uint32_t)(unsafe.Pointer(out_modifier))))
 }
 
 // Detail for the most recent failing call **on the calling thread**.
@@ -27244,6 +27806,27 @@ func UiHovered(engine Engine, id *byte, out_hovered *uint8) Result {
 	return Result(C.sturdy_ui_hovered(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.char)(unsafe.Pointer(id)), (*C.uint8_t)(unsafe.Pointer(out_hovered))))
 }
 
+// Adds an image as a child of the current element, sized and placed by `element` like `sturdy_ui_begin_element`. `nearest` samples without smoothing (pixel art). `position` (two floats, 0..1 from the top-left; NULL is centred) and `intrinsic_size` (the image's own size in layout units; NULL or zero means fill) matter for the fits other than fill.
+//
+// C function: sturdy_ui_image
+func UiImage(engine Engine, element *UiElement, texture uint64, nearest uint8, fit UiImageFit, position *float32, intrinsic_size *float32) Result {
+	return Result(C.sturdy_ui_image(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.SturdyUiElement)(unsafe.Pointer(element)), C.uint64_t(texture), C.uint8_t(nearest), C.SturdyUiImageFit(fit), (*C.float)(unsafe.Pointer(position)), (*C.float)(unsafe.Pointer(intrinsic_size))))
+}
+
+// Forgets every cached image (textures still in use stay loaded).
+//
+// C function: sturdy_ui_image_cache_clear
+func UiImageCacheClear(engine Engine) Result {
+	return Result(C.sturdy_ui_image_cache_clear(*(*C.SturdyEngine)(unsafe.Pointer(&engine))))
+}
+
+// Loads (once, then cached) the image at `path` as a UI texture; `srgb` false for data such as normal maps. `out_texture` receives the texture's value.
+//
+// C function: sturdy_ui_image_load
+func UiImageLoad(engine Engine, path *byte, srgb uint8, out_texture *uint64) Result {
+	return Result(C.sturdy_ui_image_load(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.char)(unsafe.Pointer(path)), C.uint8_t(srgb), (*C.uint64_t)(unsafe.Pointer(out_texture))))
+}
+
 //
 // C function: sturdy_ui_navigation_activate
 func UiNavigationActivate(navigation UiNavigation, down uint8) Result {
@@ -27378,6 +27961,41 @@ func UiSetScaleMode(engine Engine, mode UiScaleMode) Result {
 // C function: sturdy_ui_set_scroll_settings
 func UiSetScrollSettings(engine Engine, settings *UiScrollSettings) Result {
 	return Result(C.sturdy_ui_set_scroll_settings(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.SturdyUiScrollSettings)(unsafe.Pointer(settings))))
+}
+
+// Adds a rasterized SVG (from `sturdy_ui_svg_load`) as a child of the current element.
+//
+// C function: sturdy_ui_svg
+func UiSvg(engine Engine, element *UiElement, texture uint64) Result {
+	return Result(C.sturdy_ui_svg(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.SturdyUiElement)(unsafe.Pointer(element)), C.uint64_t(texture)))
+}
+
+// Drops every cached rasterization and unloads its texture; textures returned earlier are invalid.
+//
+// C function: sturdy_ui_svg_cache_clear
+func UiSvgCacheClear(engine Engine) Result {
+	return Result(C.sturdy_ui_svg_cache_clear(*(*C.SturdyEngine)(unsafe.Pointer(&engine))))
+}
+
+// Rasterizes the SVG file at `path` with its largest side `target_px` logical pixels (cached; a new size re-rasterizes).
+//
+// C function: sturdy_ui_svg_load
+func UiSvgLoad(engine Engine, path *byte, target_px float32, out_texture *uint64) Result {
+	return Result(C.sturdy_ui_svg_load(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.char)(unsafe.Pointer(path)), C.float(target_px), (*C.uint64_t)(unsafe.Pointer(out_texture))))
+}
+
+// The same for SVG text in memory (`svg_size` bytes); `name` identifies the icon (the same name is the same icon; the text of the first call is kept).
+//
+// C function: sturdy_ui_svg_load_data
+func UiSvgLoadData(engine Engine, name *byte, svg *byte, svg_size uint64, target_px float32, out_texture *uint64) Result {
+	return Result(C.sturdy_ui_svg_load_data(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.char)(unsafe.Pointer(name)), (*C.char)(unsafe.Pointer(svg)), C.uint64_t(svg_size), C.float(target_px), (*C.uint64_t)(unsafe.Pointer(out_texture))))
+}
+
+// What SVG sizes are multiplied by before rasterizing (UI scale times supersampling); a change re-sizes the rasters once.
+//
+// C function: sturdy_ui_svg_set_raster_scale
+func UiSvgSetRasterScale(engine Engine, scale float32) Result {
+	return Result(C.sturdy_ui_svg_set_raster_scale(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.float(scale)))
 }
 
 // Draws text inside the current element.
@@ -27715,11 +28333,32 @@ func VolumetricFogSettingsInit(settings *VolumetricFogSettings) Result {
 	return Result(C.sturdy_volumetric_fog_settings_init((*C.SturdyVolumetricFogSettings)(unsafe.Pointer(settings))))
 }
 
+// Whether the action (by its index in the declaration) exists in the running session's input, i.e. can be read.
+//
+// C function: sturdy_vr_action_ready
+func VrActionReady(engine Engine, action uint32, out_ready *uint8) Result {
+	return Result(C.sturdy_vr_action_ready(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(action), (*C.uint8_t)(unsafe.Pointer(out_ready))))
+}
+
+// Which interaction profiles the runtime took and which it skipped: lines "accepted <path>" and "skipped <path>" (string-output convention).
+//
+// C function: sturdy_vr_action_report
+func VrActionReport(engine Engine, buffer *byte, capacity uint64, out_length *uint64) Result {
+	return Result(C.sturdy_vr_action_report(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.char)(unsafe.Pointer(buffer)), C.uint64_t(capacity), (*C.uint64_t)(unsafe.Pointer(out_length))))
+}
+
 // Starts a VR frame. `out_began` is false, with `STURDY_OK`, when VR is not running right now (off, waiting for a headset, rebuilding): there is nothing to end, so the loop just skips. `STURDY_ERROR_INVALID_ARGUMENT` for a frame already begun and not ended.
 //
 // C function: sturdy_vr_begin_frame
 func VrBeginFrame(engine Engine, out_frame *VrFrame, out_began *uint8) Result {
 	return Result(C.sturdy_vr_begin_frame(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.SturdyVrFrame)(unsafe.Pointer(out_frame)), (*C.uint8_t)(unsafe.Pointer(out_began))))
+}
+
+// The environment blend modes the headset offers (`XrEnvironmentBlendMode` values), by the list convention.
+//
+// C function: sturdy_vr_blend_modes
+func VrBlendModes(engine Engine, out *uint32, capacity uint64, out_count *uint64) Result {
+	return Result(C.sturdy_vr_blend_modes(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.uint32_t)(unsafe.Pointer(out)), C.uint64_t(capacity), (*C.uint64_t)(unsafe.Pointer(out_count))))
 }
 
 // How many OpenXR sessions and instances were created so far (both count rebuilds).
@@ -27729,11 +28368,24 @@ func VrCounts(engine Engine, out_sessions *uint32, out_instances *uint32) Result
 	return Result(C.sturdy_vr_counts(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.uint32_t)(unsafe.Pointer(out_sessions)), (*C.uint32_t)(unsafe.Pointer(out_instances))))
 }
 
+// The interaction profile bound to a user path ("/user/hand/left"); empty when none.
+//
+// C function: sturdy_vr_current_profile
+func VrCurrentProfile(engine Engine, user_path *byte, buffer *byte, capacity uint64, out_length *uint64) Result {
+	return Result(C.sturdy_vr_current_profile(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.char)(unsafe.Pointer(user_path)), (*C.char)(unsafe.Pointer(buffer)), C.uint64_t(capacity), (*C.uint64_t)(unsafe.Pointer(out_length))))
+}
+
 // The foveation in effect now (a `SturdyVrFoveationMode`), which may differ from the setting when the runtime lacks it.
 //
 // C function: sturdy_vr_effective_foveation
 func VrEffectiveFoveation(engine Engine, out_mode *uint32) Result {
 	return Result(C.sturdy_vr_effective_foveation(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.uint32_t)(unsafe.Pointer(out_mode))))
+}
+
+//
+// C function: sturdy_vr_enabled_extensions
+func VrEnabledExtensions(engine Engine, buffer *byte, capacity uint64, out_length *uint64) Result {
+	return Result(C.sturdy_vr_enabled_extensions(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.char)(unsafe.Pointer(buffer)), C.uint64_t(capacity), (*C.uint64_t)(unsafe.Pointer(out_length))))
 }
 
 // Ends the frame begun by `sturdy_vr_begin_frame`, submitting the projection layer. `near_z` and `far_z` are the depth planes the frame was drawn with; `reverse_z` says depth was drawn reverse-Z.
@@ -27743,11 +28395,158 @@ func VrEndFrame(engine Engine, near_z float32, far_z float32, reverse_z uint8) R
 	return Result(C.sturdy_vr_end_frame(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.float(near_z), C.float(far_z), C.uint8_t(reverse_z)))
 }
 
+// `sturdy_vr_end_frame` with `layer_count` layers on top of the headset view, in order. A layer naming a space or swapchain that does not exist is refused.
+//
+// C function: sturdy_vr_end_frame_layers
+func VrEndFrameLayers(engine Engine, near_z float32, far_z float32, reverse_z uint8, layers *VrLayer, layer_count uint32) Result {
+	return Result(C.sturdy_vr_end_frame_layers(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.float(near_z), C.float(far_z), C.uint8_t(reverse_z), (*C.SturdyVrLayer)(unsafe.Pointer(layers)), C.uint32_t(layer_count)))
+}
+
+// Reading an action: `subaction` is one of the action's subaction paths, or NULL for all of them together.
+//
+// C function: sturdy_vr_get_boolean
+func VrGetBoolean(engine Engine, action uint32, subaction *byte, out_state *VrBooleanState) Result {
+	return Result(C.sturdy_vr_get_boolean(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(action), (*C.char)(unsafe.Pointer(subaction)), (*C.SturdyVrBooleanState)(unsafe.Pointer(out_state))))
+}
+
+//
+// C function: sturdy_vr_get_float
+func VrGetFloat(engine Engine, action uint32, subaction *byte, out_state *VrFloatState) Result {
+	return Result(C.sturdy_vr_get_float(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(action), (*C.char)(unsafe.Pointer(subaction)), (*C.SturdyVrFloatState)(unsafe.Pointer(out_state))))
+}
+
 // The current settings (the name and extension lists are not returned: those fields are NULL / 0).
 //
 // C function: sturdy_vr_get_settings
 func VrGetSettings(engine Engine, out_settings *VrSettings) Result {
 	return Result(C.sturdy_vr_get_settings(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.SturdyVrSettings)(unsafe.Pointer(out_settings))))
+}
+
+//
+// C function: sturdy_vr_get_vector2
+func VrGetVector2(engine Engine, action uint32, subaction *byte, out_state *VrVector2State) Result {
+	return Result(C.sturdy_vr_get_vector2(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(action), (*C.char)(unsafe.Pointer(subaction)), (*C.SturdyVrVector2State)(unsafe.Pointer(out_state))))
+}
+
+//
+// C function: sturdy_vr_last_update
+func VrLastUpdate(engine Engine, out_update *VrUpdate) Result {
+	return Result(C.sturdy_vr_last_update(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.SturdyVrUpdate)(unsafe.Pointer(out_update))))
+}
+
+//
+// C function: sturdy_vr_layer_init
+func VrLayerInit(layer *VrLayer) Result {
+	return Result(C.sturdy_vr_layer_init((*C.SturdyVrLayer)(unsafe.Pointer(layer))))
+}
+
+// The eyes' views as seen from `space` at `time_ns`: `out_count` of them (at most `STURDY_VR_MAX_VIEWS`), `out_usable` whether tracking is good.
+//
+// C function: sturdy_vr_locate_views
+func VrLocateViews(engine Engine, space uint32, time_ns int64, out_views *VrEyeView, out_count *uint32, out_usable *uint8) Result {
+	return Result(C.sturdy_vr_locate_views(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(space), C.int64_t(time_ns), (*C.SturdyVrEyeView)(unsafe.Pointer(out_views)), (*C.uint32_t)(unsafe.Pointer(out_count)), (*C.uint8_t)(unsafe.Pointer(out_usable))))
+}
+
+// What the device offers for parametric haptics: the ideal submission rate and minimum first frame (nanoseconds) and its frequency range.
+//
+// C function: sturdy_vr_parametric_properties
+func VrParametricProperties(engine Engine, action uint32, subaction *byte, out_ideal_rate_ns *int64, out_minimum_first_frame_ns *int64, out_min_frequency_hz *float32, out_max_frequency_hz *float32) Result {
+	return Result(C.sturdy_vr_parametric_properties(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(action), (*C.char)(unsafe.Pointer(subaction)), (*C.int64_t)(unsafe.Pointer(out_ideal_rate_ns)), (*C.int64_t)(unsafe.Pointer(out_minimum_first_frame_ns)), (*C.float)(unsafe.Pointer(out_min_frequency_hz)), (*C.float)(unsafe.Pointer(out_max_frequency_hz))))
+}
+
+// One performance change of the last update: the domain (1 CPU, 2 GPU), and the old and new `XrPerfSettingsNotificationLevelEXT`.
+//
+// C function: sturdy_vr_performance_change
+func VrPerformanceChange(engine Engine, index uint32, out_domain *int32, out_from *int32, out_to *int32) Result {
+	return Result(C.sturdy_vr_performance_change(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(index), (*C.int32_t)(unsafe.Pointer(out_domain)), (*C.int32_t)(unsafe.Pointer(out_from)), (*C.int32_t)(unsafe.Pointer(out_to))))
+}
+
+//
+// C function: sturdy_vr_pose_active
+func VrPoseActive(engine Engine, action uint32, subaction *byte, out_active *uint8) Result {
+	return Result(C.sturdy_vr_pose_active(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(action), (*C.char)(unsafe.Pointer(subaction)), (*C.uint8_t)(unsafe.Pointer(out_active))))
+}
+
+// The glTF file of a model (bytes, by the list convention) and the names of its animatable nodes (one per line, string-output convention).
+//
+// C function: sturdy_vr_render_model_asset
+func VrRenderModelAsset(engine Engine, cache_id *uint8, out_gltf *uint8, gltf_capacity uint64, out_gltf_size *uint64, out_node_names *byte, names_capacity uint64, out_names_length *uint64) Result {
+	return Result(C.sturdy_vr_render_model_asset(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.uint8_t)(unsafe.Pointer(cache_id)), (*C.uint8_t)(unsafe.Pointer(out_gltf)), C.uint64_t(gltf_capacity), (*C.uint64_t)(unsafe.Pointer(out_gltf_size)), (*C.char)(unsafe.Pointer(out_node_names)), C.uint64_t(names_capacity), (*C.uint64_t)(unsafe.Pointer(out_names_length))))
+}
+
+// Makes a render model from a runtime id; `gltf_extensions` (`count` names, may be NULL) are the glTF extensions the application can read.
+//
+// C function: sturdy_vr_render_model_create
+func VrRenderModelCreate(engine Engine, runtime_id uint64, gltf_extensions **byte, extension_count uint32, out_model *uint32) Result {
+	return Result(C.sturdy_vr_render_model_create(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint64_t(runtime_id), (**C.char)(unsafe.Pointer(gltf_extensions)), C.uint32_t(extension_count), (*C.uint32_t)(unsafe.Pointer(out_model))))
+}
+
+//
+// C function: sturdy_vr_render_model_destroy
+func VrRenderModelDestroy(engine Engine, model uint32) Result {
+	return Result(C.sturdy_vr_render_model_destroy(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(model)))
+}
+
+// The runtime's interaction render models (`XR_EXT_render_model`), the controller meshes it would draw: their runtime ids, by the list convention.
+//
+// C function: sturdy_vr_render_model_ids
+func VrRenderModelIds(engine Engine, out *uint64, capacity uint64, out_count *uint64) Result {
+	return Result(C.sturdy_vr_render_model_ids(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.uint64_t)(unsafe.Pointer(out)), C.uint64_t(capacity), (*C.uint64_t)(unsafe.Pointer(out_count))))
+}
+
+// How many nodes of the model's glTF the runtime animates, and the model's cache id (16 bytes) for `sturdy_vr_render_model_asset`.
+//
+// C function: sturdy_vr_render_model_info
+func VrRenderModelInfo(engine Engine, model uint32, out_animatable_nodes *uint32, out_cache_id *uint8) Result {
+	return Result(C.sturdy_vr_render_model_info(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(model), (*C.uint32_t)(unsafe.Pointer(out_animatable_nodes)), (*C.uint8_t)(unsafe.Pointer(out_cache_id))))
+}
+
+// The animated nodes' current poses at `time_ns` (7 floats each) and whether each is visible; `out_count` is the number of nodes.
+//
+// C function: sturdy_vr_render_model_node_states
+func VrRenderModelNodeStates(engine Engine, model uint32, time_ns int64, out_poses *float32, out_visible *uint8, capacity uint64, out_count *uint64) Result {
+	return Result(C.sturdy_vr_render_model_node_states(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(model), C.int64_t(time_ns), (*C.float)(unsafe.Pointer(out_poses)), (*C.uint8_t)(unsafe.Pointer(out_visible)), C.uint64_t(capacity), (*C.uint64_t)(unsafe.Pointer(out_count))))
+}
+
+// A space that follows the model (a space id).
+//
+// C function: sturdy_vr_render_model_space
+func VrRenderModelSpace(engine Engine, model uint32, out_space *uint32) Result {
+	return Result(C.sturdy_vr_render_model_space(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(model), (*C.uint32_t)(unsafe.Pointer(out_space))))
+}
+
+// The user paths ("/user/hand/left") the model stands for, one per line (string-output convention).
+//
+// C function: sturdy_vr_render_model_user_paths
+func VrRenderModelUserPaths(engine Engine, model uint32, buffer *byte, capacity uint64, out_length *uint64) Result {
+	return Result(C.sturdy_vr_render_model_user_paths(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(model), (*C.char)(unsafe.Pointer(buffer)), C.uint64_t(capacity), (*C.uint64_t)(unsafe.Pointer(out_length))))
+}
+
+// Asks the runtime to end the session (as the user leaving VR does).
+//
+// C function: sturdy_vr_request_exit
+func VrRequestExit(engine Engine) Result {
+	return Result(C.sturdy_vr_request_exit(*(*C.SturdyEngine)(unsafe.Pointer(&engine))))
+}
+
+//
+// C function: sturdy_vr_runtime_name
+func VrRuntimeName(engine Engine, buffer *byte, capacity uint64, out_length *uint64) Result {
+	return Result(C.sturdy_vr_runtime_name(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.char)(unsafe.Pointer(buffer)), C.uint64_t(capacity), (*C.uint64_t)(unsafe.Pointer(out_length))))
+}
+
+// Changes whenever the OpenXR session was rebuilt: ids from an older generation are dead.
+//
+// C function: sturdy_vr_session_generation
+func VrSessionGeneration(engine Engine, out_generation *uint32) Result {
+	return Result(C.sturdy_vr_session_generation(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.uint32_t)(unsafe.Pointer(out_generation))))
+}
+
+// Declares the application's input actions. They are attached when a session is built, so declaring while VR runs rebuilds the session (automatically, between frames; ids made before stop working). Mistakes change nothing and fail with `STURDY_ERROR_INVALID_ARGUMENT`. Declaring no sets clears the actions. Works with VR off too: the actions are used the next time a session starts.
+//
+// C function: sturdy_vr_set_actions
+func VrSetActions(engine Engine, sets *VrActionSet, set_count uint32, actions *VrAction, action_count uint32, profiles *VrProfile, profile_count uint32) Result {
+	return Result(C.sturdy_vr_set_actions(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.SturdyVrActionSet)(unsafe.Pointer(sets)), C.uint32_t(set_count), (*C.SturdyVrAction)(unsafe.Pointer(actions)), C.uint32_t(action_count), (*C.SturdyVrProfile)(unsafe.Pointer(profiles)), C.uint32_t(profile_count)))
 }
 
 // Applies `settings` to the running engine, creating the VR runtime on first use. `out_mode` (may be NULL) says how it applied; `changes` receives the changed setting names, one per line (string-output convention, may be NULL).
@@ -27764,6 +28563,40 @@ func VrSettingsInit(settings *VrSettings) Result {
 	return Result(C.sturdy_vr_settings_init((*C.SturdyVrSettings)(unsafe.Pointer(settings))))
 }
 
+// A space that follows a pose action (a controller's grip or aim).
+//
+// C function: sturdy_vr_space_create_action
+func VrSpaceCreateAction(engine Engine, action uint32, subaction *byte, offset *float32, out_id *uint32) Result {
+	return Result(C.sturdy_vr_space_create_action(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(action), (*C.char)(unsafe.Pointer(subaction)), (*C.float)(unsafe.Pointer(offset)), (*C.uint32_t)(unsafe.Pointer(out_id))))
+}
+
+// 0 view, 1 local, 2 stage, 3 local floor (`SturdyVrSettings::reference_space`). `offset` (7 floats, may be NULL) moves the space's origin.
+//
+// C function: sturdy_vr_space_create_reference
+func VrSpaceCreateReference(engine Engine, type_ uint32, offset *float32, out_id *uint32) Result {
+	return Result(C.sturdy_vr_space_create_reference(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(type_), (*C.float)(unsafe.Pointer(offset)), (*C.uint32_t)(unsafe.Pointer(out_id))))
+}
+
+//
+// C function: sturdy_vr_space_destroy
+func VrSpaceDestroy(engine Engine, id uint32) Result {
+	return Result(C.sturdy_vr_space_destroy(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(id)))
+}
+
+// Locates `space` in `base` at `time_ns` (a frame's `display_time_ns`). `eye_gaze_sample_time` asks for the time the eyes looked (`XR_EXT_eye_gaze_interaction`).
+//
+// C function: sturdy_vr_space_locate
+func VrSpaceLocate(engine Engine, space uint32, base uint32, time_ns int64, eye_gaze_sample_time uint8, out_location *VrSpaceLocation) Result {
+	return Result(C.sturdy_vr_space_locate(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(space), C.uint32_t(base), C.int64_t(time_ns), C.uint8_t(eye_gaze_sample_time), (*C.SturdyVrSpaceLocation)(unsafe.Pointer(out_location))))
+}
+
+// Locates `count` spaces at once (`XR_KHR_locate_spaces` where the runtime has it, one by one otherwise).
+//
+// C function: sturdy_vr_spaces_locate
+func VrSpacesLocate(engine Engine, spaces *uint32, count uint32, base uint32, time_ns int64, out_locations *VrSpaceLocation) Result {
+	return Result(C.sturdy_vr_spaces_locate(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.uint32_t)(unsafe.Pointer(spaces)), C.uint32_t(count), C.uint32_t(base), C.int64_t(time_ns), (*C.SturdyVrSpaceLocation)(unsafe.Pointer(out_locations))))
+}
+
 //
 // C function: sturdy_vr_state
 func VrState_(engine Engine, out_state *VrState) Result {
@@ -27775,6 +28608,110 @@ func VrState_(engine Engine, out_state *VrState) Result {
 // C function: sturdy_vr_status
 func VrStatus(engine Engine, buffer *byte, capacity uint64, out_length *uint64) Result {
 	return Result(C.sturdy_vr_status(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.char)(unsafe.Pointer(buffer)), C.uint64_t(capacity), (*C.uint64_t)(unsafe.Pointer(out_length))))
+}
+
+//
+// C function: sturdy_vr_stop_vibration
+func VrStopVibration(engine Engine, action uint32, subaction *byte) Result {
+	return Result(C.sturdy_vr_stop_vibration(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(action), (*C.char)(unsafe.Pointer(subaction))))
+}
+
+// The next image to draw into: its index in `sturdy_vr_swapchain_images`. Then `wait` (`timeout_ns` negative: forever) until the compositor is done with it, draw, and `release` it before the frame ends.
+//
+// C function: sturdy_vr_swapchain_acquire
+func VrSwapchainAcquire(engine Engine, id uint32, out_index *uint32) Result {
+	return Result(C.sturdy_vr_swapchain_acquire(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(id), (*C.uint32_t)(unsafe.Pointer(out_index))))
+}
+
+//
+// C function: sturdy_vr_swapchain_create
+func VrSwapchainCreate(engine Engine, desc *VrSwapchainDesc, out_id *uint32) Result {
+	return Result(C.sturdy_vr_swapchain_create(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.SturdyVrSwapchainDesc)(unsafe.Pointer(desc)), (*C.uint32_t)(unsafe.Pointer(out_id))))
+}
+
+//
+// C function: sturdy_vr_swapchain_desc_init
+func VrSwapchainDescInit(desc *VrSwapchainDesc) Result {
+	return Result(C.sturdy_vr_swapchain_desc_init((*C.SturdyVrSwapchainDesc)(unsafe.Pointer(desc))))
+}
+
+//
+// C function: sturdy_vr_swapchain_destroy
+func VrSwapchainDestroy(engine Engine, id uint32) Result {
+	return Result(C.sturdy_vr_swapchain_destroy(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(id)))
+}
+
+// The native formats the runtime supports, most preferred first, by the list convention (`int64_t`).
+//
+// C function: sturdy_vr_swapchain_formats
+func VrSwapchainFormats(engine Engine, out *int64, capacity uint64, out_count *uint64) Result {
+	return Result(C.sturdy_vr_swapchain_formats(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.int64_t)(unsafe.Pointer(out)), C.uint64_t(capacity), (*C.uint64_t)(unsafe.Pointer(out_count))))
+}
+
+// The native image handles (`VkImage` ...) of the swapchain, by the list convention (`uint64_t`).
+//
+// C function: sturdy_vr_swapchain_images
+func VrSwapchainImages(engine Engine, id uint32, out *uint64, capacity uint64, out_count *uint64) Result {
+	return Result(C.sturdy_vr_swapchain_images(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(id), (*C.uint64_t)(unsafe.Pointer(out)), C.uint64_t(capacity), (*C.uint64_t)(unsafe.Pointer(out_count))))
+}
+
+//
+// C function: sturdy_vr_swapchain_release
+func VrSwapchainRelease(engine Engine, id uint32) Result {
+	return Result(C.sturdy_vr_swapchain_release(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(id)))
+}
+
+//
+// C function: sturdy_vr_swapchain_wait
+func VrSwapchainWait(engine Engine, id uint32, timeout_ns int64) Result {
+	return Result(C.sturdy_vr_swapchain_wait(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(id), C.int64_t(timeout_ns)))
+}
+
+// Syncs the action sets now (`set_count` 0: all of them). The frame loop already does this in `sturdy_vr_begin_frame`.
+//
+// C function: sturdy_vr_sync_actions
+func VrSyncActions(engine Engine, sets *uint32, set_count uint32) Result {
+	return Result(C.sturdy_vr_sync_actions(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.uint32_t)(unsafe.Pointer(sets)), C.uint32_t(set_count)))
+}
+
+// `STURDY_ERROR_NOT_AVAILABLE` while there is no OpenXR instance.
+//
+// C function: sturdy_vr_system_info
+func VrSystemInfo_(engine Engine, out_info *VrSystemInfo) Result {
+	return Result(C.sturdy_vr_system_info(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.SturdyVrSystemInfo)(unsafe.Pointer(out_info))))
+}
+
+// The headset's name, the OpenXR runtime's name, and the enabled extensions (one per line), by the string-output convention.
+//
+// C function: sturdy_vr_system_name
+func VrSystemName(engine Engine, buffer *byte, capacity uint64, out_length *uint64) Result {
+	return Result(C.sturdy_vr_system_name(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), (*C.char)(unsafe.Pointer(buffer)), C.uint64_t(capacity), (*C.uint64_t)(unsafe.Pointer(out_length))))
+}
+
+// Plays a haptic pulse on a haptic action.
+//
+// C function: sturdy_vr_vibrate
+func VrVibrate(engine Engine, action uint32, subaction *byte, duration_ns int64, frequency_hz float32, amplitude float32) Result {
+	return Result(C.sturdy_vr_vibrate(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(action), (*C.char)(unsafe.Pointer(subaction)), C.int64_t(duration_ns), C.float(frequency_hz), C.float(amplitude)))
+}
+
+//
+// C function: sturdy_vr_vibrate_parametric
+func VrVibrateParametric(engine Engine, action uint32, subaction *byte, effect *VrParametricHaptic) Result {
+	return Result(C.sturdy_vr_vibrate_parametric(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(action), (*C.char)(unsafe.Pointer(subaction)), (*C.SturdyVrParametricHaptic)(unsafe.Pointer(effect))))
+}
+
+//
+// C function: sturdy_vr_view_config_view
+func VrViewConfigView_(engine Engine, index uint32, out_view *VrViewConfigView) Result {
+	return Result(C.sturdy_vr_view_config_view(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(index), (*C.SturdyVrViewConfigView)(unsafe.Pointer(out_view))))
+}
+
+// The hidden-area (or visible-area) mesh of a view, in the view's normalised device coordinates: what the lens never shows, which need not be drawn (`XR_KHR_visibility_mask`). `type`: 0 hidden triangles, 1 visible triangles, 2 line loop. Vertices are pairs of floats; `out_vertex_count` and `out_index_count` are always set (to size the buffers). `STURDY_ERROR_NOT_AVAILABLE` when the runtime has no mask.
+//
+// C function: sturdy_vr_visibility_mask
+func VrVisibilityMask(engine Engine, view uint32, type_ uint32, out_vertices *float32, vertex_capacity uint64, out_indices *uint32, index_capacity uint64, out_vertex_count *uint64, out_index_count *uint64) Result {
+	return Result(C.sturdy_vr_visibility_mask(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), C.uint32_t(view), C.uint32_t(type_), (*C.float)(unsafe.Pointer(out_vertices)), C.uint64_t(vertex_capacity), (*C.uint32_t)(unsafe.Pointer(out_indices)), C.uint64_t(index_capacity), (*C.uint64_t)(unsafe.Pointer(out_vertex_count)), (*C.uint64_t)(unsafe.Pointer(out_index_count))))
 }
 
 //
@@ -28033,6 +28970,12 @@ func WindowDisplayId(engine Engine, surface Surface, out_has_display *uint8, out
 	return Result(C.sturdy_window_display_id(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), *(*C.SturdySurface)(unsafe.Pointer(&surface)), (*C.uint8_t)(unsafe.Pointer(out_has_display)), (*C.uint32_t)(unsafe.Pointer(out_display_id))))
 }
 
+//
+// C function: sturdy_window_effect_kind_name
+func WindowEffectKindName(kind uint32, buffer *byte, capacity uint64, out_length *uint64) Result {
+	return Result(C.sturdy_window_effect_kind_name(C.uint32_t(kind), (*C.char)(unsafe.Pointer(buffer)), C.uint64_t(capacity), (*C.uint64_t)(unsafe.Pointer(out_length))))
+}
+
 // Fills `options` with the defaults and the correct `struct_size`.
 //
 // C function: sturdy_window_effect_options_init
@@ -28040,11 +28983,23 @@ func WindowEffectOptionsInit(options *WindowEffectOptions) Result {
 	return Result(C.sturdy_window_effect_options_init((*C.SturdyWindowEffectOptions)(unsafe.Pointer(options))))
 }
 
+//
+// C function: sturdy_window_error_code_name
+func WindowErrorCodeName(code uint32, buffer *byte, capacity uint64, out_length *uint64) Result {
+	return Result(C.sturdy_window_error_code_name(C.uint32_t(code), (*C.char)(unsafe.Pointer(buffer)), C.uint64_t(capacity), (*C.uint64_t)(unsafe.Pointer(out_length))))
+}
+
 // Whether, and how fully, a window supports a feature. Reads the snapshot, so it is current as of the last frame.
 //
 // C function: sturdy_window_feature
 func WindowFeature_(engine Engine, surface Surface, feature WindowFeature, out_support *FeatureSupport) Result {
 	return Result(C.sturdy_window_feature(*(*C.SturdyEngine)(unsafe.Pointer(&engine)), *(*C.SturdySurface)(unsafe.Pointer(&surface)), C.SturdyWindowFeature(feature), (*C.SturdyFeatureSupport)(unsafe.Pointer(out_support))))
+}
+
+//
+// C function: sturdy_window_feature_name
+func WindowFeatureName(feature uint32, buffer *byte, capacity uint64, out_length *uint64) Result {
+	return Result(C.sturdy_window_feature_name(C.uint32_t(feature), (*C.char)(unsafe.Pointer(buffer)), C.uint64_t(capacity), (*C.uint64_t)(unsafe.Pointer(out_length))))
 }
 
 // Reads the window a surface belongs to.

@@ -13,7 +13,7 @@ import glob
 import os
 import sys
 
-ABI_VERSION = (0, 66)
+ABI_VERSION = (0, 67)
 """The ABI version this binding was generated from; `load()` refuses a library that cannot satisfy it."""
 
 
@@ -1755,6 +1755,14 @@ class SturdyUiHueMethod(enum.IntEnum):
     STURDY_UI_HUE_INCREASING = 2
     STURDY_UI_HUE_DECREASING = 3
 
+class SturdyUiImageFit(enum.IntEnum):
+    """How an image sits in its element's box (CSS `object-fit`)."""
+    STURDY_UI_IMAGE_FIT_FILL = 0
+    STURDY_UI_IMAGE_FIT_CONTAIN = 1
+    STURDY_UI_IMAGE_FIT_COVER = 2
+    STURDY_UI_IMAGE_FIT_NONE = 3
+    STURDY_UI_IMAGE_FIT_SCALE_DOWN = 4
+
 class SturdyUiNavDecision(enum.IntEnum):
     STURDY_UI_NAV_DEFAULT = 0
     STURDY_UI_NAV_GOTO = 1
@@ -1828,10 +1836,24 @@ class SturdyVoiceEventKind(enum.IntEnum):
     STURDY_VOICE_EVENT_PAUSED = 4
     STURDY_VOICE_EVENT_FINISHED = 5
 
+class SturdyVrActionType(enum.IntEnum):
+    """An action's kind."""
+    STURDY_VR_ACTION_BOOLEAN = 0
+    STURDY_VR_ACTION_FLOAT = 1
+    STURDY_VR_ACTION_VECTOR2 = 2
+    STURDY_VR_ACTION_POSE = 3
+    STURDY_VR_ACTION_HAPTIC = 4
+
 class SturdyVrApplyMode(enum.IntEnum):
     STURDY_VR_APPLY_NO_CHANGE = 0
     STURDY_VR_APPLY_IN_PLACE = 1
     STURDY_VR_APPLY_REBUILT = 2
+
+class SturdyVrFeature(enum.IntEnum):
+    """A `SturdyVrSettings::features` value."""
+    STURDY_VR_FEATURE_RUNTIME_FOVEATION = 0
+    STURDY_VR_FEATURE_DEBUG_UTILS = 1
+    STURDY_VR_FEATURE_FRAME_SYNTHESIS = 2
 
 class SturdyVrFoveationMode(enum.IntEnum):
     STURDY_VR_FOVEATION_OFF = 0
@@ -1843,6 +1865,14 @@ class SturdyVrHandSource(enum.IntEnum):
     STURDY_VR_HAND_SOURCE_UNKNOWN = 0
     STURDY_VR_HAND_SOURCE_UNOBSTRUCTED = 1
     STURDY_VR_HAND_SOURCE_CONTROLLER = 2
+
+class SturdyVrLayerKind(enum.IntEnum):
+    """What a layer is."""
+    STURDY_VR_LAYER_QUAD = 0
+    STURDY_VR_LAYER_CYLINDER = 1
+    STURDY_VR_LAYER_EQUIRECT = 2
+    STURDY_VR_LAYER_EQUIRECT2 = 3
+    STURDY_VR_LAYER_CUBE = 4
 
 class SturdyVrState(enum.IntEnum):
     STURDY_VR_STATE_OFF = 0
@@ -2902,16 +2932,50 @@ class SturdyVoiceInfo(ctypes.Structure):
     """A voice's state as of the last audio block. Set `struct_size` first."""
 class SturdyVolumetricFogSettings(ctypes.Structure):
     """Froxel volumetric fog (since 0.32): height fog with optional wind-driven noise, lit by the sun (cascaded shadows), the ambient term and every clustered local light (spot/point shadows), so flashlight and lamp beams show in the air."""
+class SturdyVrAction(ctypes.Structure):
+    pass
+class SturdyVrActionSet(ctypes.Structure):
+    pass
+class SturdyVrBinding(ctypes.Structure):
+    """A suggested binding: an action (its index in the actions given with it) to an input path."""
+class SturdyVrBooleanState(ctypes.Structure):
+    pass
+class SturdyVrDpadBinding(ctypes.Structure):
+    pass
 class SturdyVrEyeView(ctypes.Structure):
     """One eye: its pose and its field of view (OpenXR's signed angles in radians: `angle_left` and `angle_down` negative)."""
+class SturdyVrFloatState(ctypes.Structure):
+    pass
 class SturdyVrFrame(ctypes.Structure):
     """One VR frame as poses. Set `struct_size` before `sturdy_vr_begin_frame`."""
 class SturdyVrHand(ctypes.Structure):
     """One tracked hand."""
 class SturdyVrHandJoint(ctypes.Structure):
     """One joint of a tracked hand."""
+class SturdyVrHapticPoint(ctypes.Structure):
+    pass
+class SturdyVrHapticTransient(ctypes.Structure):
+    pass
+class SturdyVrLayer(ctypes.Structure):
+    """A layer on top of the headset view, drawn from one of your swapchains."""
+class SturdyVrParametricHaptic(ctypes.Structure):
+    """A parametric haptic effect (`XR_EXT_haptic_parametric`): amplitude and frequency envelopes plus transients."""
+class SturdyVrProfile(ctypes.Structure):
+    pass
 class SturdyVrSettings(ctypes.Structure):
     """VR as a live setting: none of it needs a restart. `cpu_level` / `gpu_level` are -1 for the runtime's default, else 0 power savings, 1 sustained low, 2 sustained high, 3 boost."""
+class SturdyVrSpaceLocation(ctypes.Structure):
+    """Where a space is, relative to another."""
+class SturdyVrSwapchainDesc(ctypes.Structure):
+    """A swapchain of the application's own: images the runtime shows in a layer. `format` is a native graphics format value (`sturdy_vr_swapchain_formats`)."""
+class SturdyVrSystemInfo(ctypes.Structure):
+    """What the OpenXR runtime and headset are. `session_state` is 0 unknown, 1 idle, 2 ready, 3 synchronized, 4 visible, 5 focused, 6 stopping, 7 loss pending, 8 exiting (0 without a session)."""
+class SturdyVrUpdate(ctypes.Structure):
+    """What the last `update` reported."""
+class SturdyVrVector2State(ctypes.Structure):
+    pass
+class SturdyVrViewConfigView(ctypes.Structure):
+    """One view of the headset's view configuration: the sizes the runtime recommends and allows per eye."""
 class SturdyVulkanHandles(ctypes.Structure):
     """The engine's raw Vulkan objects."""
 class SturdyWatchOptions(ctypes.Structure):
@@ -6824,6 +6888,37 @@ SturdyVolumetricFogSettings._fields_ = [
     ('noise_scale', ctypes.c_float),
     ('wind', (ctypes.c_float * 3)),
 ]
+SturdyVrAction._fields_ = [
+    ('set', ctypes.c_uint32),
+    ('type', ctypes.c_int32),
+    ('name', ctypes.c_char_p),
+    ('localized_name', ctypes.c_char_p),
+    ('subaction_paths', ctypes.POINTER(ctypes.c_char_p)),
+    ('subaction_path_count', ctypes.c_uint32),
+]
+SturdyVrActionSet._fields_ = [
+    ('name', ctypes.c_char_p),
+    ('localized_name', ctypes.c_char_p),
+    ('priority', ctypes.c_uint32),
+]
+SturdyVrBinding._fields_ = [
+    ('action', ctypes.c_uint32),
+    ('path', ctypes.c_char_p),
+]
+SturdyVrBooleanState._fields_ = [
+    ('active', ctypes.c_uint8),
+    ('value', ctypes.c_uint8),
+    ('changed', ctypes.c_uint8),
+]
+SturdyVrDpadBinding._fields_ = [
+    ('binding_path', ctypes.c_char_p),
+    ('set', ctypes.c_uint32),
+    ('force_threshold', ctypes.c_float),
+    ('force_threshold_released', ctypes.c_float),
+    ('center_region', ctypes.c_float),
+    ('wedge_angle', ctypes.c_float),
+    ('sticky', ctypes.c_uint8),
+]
 SturdyVrEyeView._fields_ = [
     ('position', (ctypes.c_float * 3)),
     ('orientation', (ctypes.c_float * 4)),
@@ -6831,6 +6926,11 @@ SturdyVrEyeView._fields_ = [
     ('angle_right', ctypes.c_float),
     ('angle_up', ctypes.c_float),
     ('angle_down', ctypes.c_float),
+]
+SturdyVrFloatState._fields_ = [
+    ('value', ctypes.c_float),
+    ('active', ctypes.c_uint8),
+    ('changed', ctypes.c_uint8),
 ]
 SturdyVrHandJoint._fields_ = [
     ('position', (ctypes.c_float * 3)),
@@ -6863,6 +6963,61 @@ SturdyVrFrame._fields_ = [
     ('views', (SturdyVrEyeView * 4)),
     ('hands', (SturdyVrHand * 2)),
 ]
+SturdyVrHapticPoint._fields_ = [
+    ('time_ns', ctypes.c_int64),
+    ('value', ctypes.c_float),
+]
+SturdyVrHapticTransient._fields_ = [
+    ('time_ns', ctypes.c_int64),
+    ('amplitude', ctypes.c_float),
+    ('frequency', ctypes.c_float),
+]
+SturdyVrLayer._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('kind', ctypes.c_int32),
+    ('space', ctypes.c_uint32),
+    ('eyes', ctypes.c_uint32),
+    ('swapchain', ctypes.c_uint32),
+    ('array_index', ctypes.c_uint32),
+    ('x', ctypes.c_int32),
+    ('y', ctypes.c_int32),
+    ('width', ctypes.c_uint32),
+    ('height', ctypes.c_uint32),
+    ('pose', (ctypes.c_float * 7)),
+    ('size', (ctypes.c_float * 2)),
+    ('bias', (ctypes.c_float * 2)),
+    ('radius', ctypes.c_float),
+    ('central_angle', ctypes.c_float),
+    ('aspect_ratio', ctypes.c_float),
+    ('upper_vertical_angle', ctypes.c_float),
+    ('lower_vertical_angle', ctypes.c_float),
+    ('correct_chromatic_aberration', ctypes.c_uint8),
+    ('blend_texture_source_alpha', ctypes.c_uint8),
+    ('unpremultiplied_alpha', ctypes.c_uint8),
+    ('inverted_alpha', ctypes.c_uint8),
+    ('use_color_scale_bias', ctypes.c_uint8),
+    ('color_scale', (ctypes.c_float * 4)),
+    ('color_bias', (ctypes.c_float * 4)),
+]
+SturdyVrParametricHaptic._fields_ = [
+    ('amplitude', ctypes.POINTER(SturdyVrHapticPoint)),
+    ('amplitude_count', ctypes.c_uint32),
+    ('frequency', ctypes.POINTER(SturdyVrHapticPoint)),
+    ('frequency_count', ctypes.c_uint32),
+    ('transients', ctypes.POINTER(SturdyVrHapticTransient)),
+    ('transient_count', ctypes.c_uint32),
+    ('min_frequency_hz', ctypes.c_float),
+    ('max_frequency_hz', ctypes.c_float),
+    ('stream_frame', ctypes.c_uint32),
+]
+SturdyVrProfile._fields_ = [
+    ('path', ctypes.c_char_p),
+    ('required_extension', ctypes.c_char_p),
+    ('bindings', ctypes.POINTER(SturdyVrBinding)),
+    ('binding_count', ctypes.c_uint32),
+    ('dpad_bindings', ctypes.POINTER(SturdyVrDpadBinding)),
+    ('dpad_binding_count', ctypes.c_uint32),
+]
 SturdyVrSettings._fields_ = [
     ('struct_size', ctypes.c_uint32),
     ('enabled', ctypes.c_uint8),
@@ -6886,6 +7041,72 @@ SturdyVrSettings._fields_ = [
     ('track_left_hand', ctypes.c_uint8),
     ('track_right_hand', ctypes.c_uint8),
     ('hand_motion_range', ctypes.c_uint32),
+    ('features', ctypes.POINTER(ctypes.c_uint32)),
+    ('feature_count', ctypes.c_uint32),
+]
+SturdyVrSpaceLocation._fields_ = [
+    ('position', (ctypes.c_float * 3)),
+    ('orientation', (ctypes.c_float * 4)),
+    ('position_valid', ctypes.c_uint8),
+    ('orientation_valid', ctypes.c_uint8),
+    ('position_tracked', ctypes.c_uint8),
+    ('orientation_tracked', ctypes.c_uint8),
+    ('sample_time_ns', ctypes.c_int64),
+]
+SturdyVrSwapchainDesc._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('format', ctypes.c_int64),
+    ('width', ctypes.c_uint32),
+    ('height', ctypes.c_uint32),
+    ('array_size', ctypes.c_uint32),
+    ('sample_count', ctypes.c_uint32),
+    ('mip_count', ctypes.c_uint32),
+    ('face_count', ctypes.c_uint32),
+    ('color', ctypes.c_uint8),
+    ('sampled', ctypes.c_uint8),
+    ('foveation_density_map', ctypes.c_uint8),
+]
+SturdyVrSystemInfo._fields_ = [
+    ('struct_size', ctypes.c_uint32),
+    ('vendor_id', ctypes.c_uint32),
+    ('max_swapchain_width', ctypes.c_uint32),
+    ('max_swapchain_height', ctypes.c_uint32),
+    ('max_layers', ctypes.c_uint32),
+    ('session_state', ctypes.c_uint32),
+    ('view_count', ctypes.c_uint32),
+    ('reserved', ctypes.c_uint32),
+    ('runtime_version', ctypes.c_uint64),
+    ('orientation_tracking', ctypes.c_uint8),
+    ('position_tracking', ctypes.c_uint8),
+    ('eye_gaze_interaction', ctypes.c_uint8),
+    ('user_presence', ctypes.c_uint8),
+    ('foveation_eye_tracked', ctypes.c_uint8),
+    ('hand_tracking', ctypes.c_uint8),
+    ('haptic_parametric', ctypes.c_uint8),
+    ('reserved2', ctypes.c_uint8),
+]
+SturdyVrUpdate._fields_ = [
+    ('started', ctypes.c_uint8),
+    ('stopped', ctypes.c_uint8),
+    ('rebuilt', ctypes.c_uint8),
+    ('focus_changed', ctypes.c_uint8),
+    ('user_present_changed', ctypes.c_uint8),
+    ('user_present', ctypes.c_uint8),
+    ('visibility_mask_changed_views', ctypes.c_uint32),
+    ('performance_change_count', ctypes.c_uint32),
+]
+SturdyVrVector2State._fields_ = [
+    ('value', (ctypes.c_float * 2)),
+    ('active', ctypes.c_uint8),
+    ('changed', ctypes.c_uint8),
+]
+SturdyVrViewConfigView._fields_ = [
+    ('recommended_width', ctypes.c_uint32),
+    ('recommended_height', ctypes.c_uint32),
+    ('recommended_samples', ctypes.c_uint32),
+    ('max_width', ctypes.c_uint32),
+    ('max_height', ctypes.c_uint32),
+    ('max_samples', ctypes.c_uint32),
 ]
 SturdyVulkanHandles._fields_ = [
     ('struct_size', ctypes.c_uint32),
@@ -7876,6 +8097,7 @@ _FUNCTIONS = {
     'sturdy_input_publish': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyInputEvent))),
     'sturdy_input_raw_keyboard_keys': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(SturdyRawKey), ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_input_raw_mouse_sample': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(SturdyRawMouseSample))),
+    'sturdy_input_scheme_name': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_input_set_gamepad_motion_enabled': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint8)),
     'sturdy_input_set_gamepads_enabled': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint8)),
     'sturdy_input_set_gesture_config': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyGestureConfig))),
@@ -7906,6 +8128,10 @@ _FUNCTIONS = {
     'sturdy_join_set_join_next': (ctypes.c_int32, (SturdyAsyncObject, ctypes.POINTER(SturdyAsyncOp))),
     'sturdy_join_set_len': (ctypes.c_int32, (SturdyAsyncObject, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_join_set_spawn': (ctypes.c_int32, (SturdyAsyncObject, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int32)),
+    'sturdy_keyboard_has_modifier': (ctypes.c_int32, (ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_keyboard_is_modifier_key': (ctypes.c_int32, (ctypes.c_int32, ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_keyboard_key_from_ascii': (ctypes.c_int32, (ctypes.c_int32, ctypes.POINTER(ctypes.c_int32))),
+    'sturdy_keyboard_modifier_for_key': (ctypes.c_int32, (ctypes.c_int32, ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_last_error_message': (ctypes.c_char_p, ()),
     'sturdy_last_error_trace_format': (ctypes.c_int32, (ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_last_error_trace_frame': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(SturdyTraceFrame))),
@@ -8778,6 +9004,9 @@ _FUNCTIONS = {
     'sturdy_ui_graph_series_push': (ctypes.c_int32, (SturdyGraphSeries, ctypes.c_double, ctypes.c_double)),
     'sturdy_ui_graph_series_release': (None, (SturdyGraphSeries,)),
     'sturdy_ui_hovered': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_ui_image': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyUiElement), ctypes.c_uint64, ctypes.c_uint8, ctypes.c_int32, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float))),
+    'sturdy_ui_image_cache_clear': (ctypes.c_int32, (SturdyEngine,)),
+    'sturdy_ui_image_load': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.c_uint8, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_ui_navigation_activate': (ctypes.c_int32, (SturdyUiNavigation, ctypes.c_uint8)),
     'sturdy_ui_navigation_create': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyUiNavigationOptions), ctypes.POINTER(SturdyUiNavigation))),
     'sturdy_ui_navigation_current': (ctypes.c_int32, (SturdyUiNavigation, ctypes.POINTER(ctypes.c_uint8), ctypes.POINTER(ctypes.c_uint32))),
@@ -8798,6 +9027,11 @@ _FUNCTIONS = {
     'sturdy_ui_set_hit_test_mode': (ctypes.c_int32, (SturdyEngine, ctypes.c_int32)),
     'sturdy_ui_set_scale_mode': (ctypes.c_int32, (SturdyEngine, ctypes.c_int32)),
     'sturdy_ui_set_scroll_settings': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyUiScrollSettings))),
+    'sturdy_ui_svg': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyUiElement), ctypes.c_uint64)),
+    'sturdy_ui_svg_cache_clear': (ctypes.c_int32, (SturdyEngine,)),
+    'sturdy_ui_svg_load': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.c_float, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_ui_svg_load_data': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint64, ctypes.c_float, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_ui_svg_set_raster_scale': (ctypes.c_int32, (SturdyEngine, ctypes.c_float)),
     'sturdy_ui_text': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.POINTER(SturdyUiTextStyle))),
     'sturdy_ui_text_style_init': (ctypes.c_int32, (ctypes.POINTER(SturdyUiTextStyle),)),
     'sturdy_ui_touch_count': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint32))),
@@ -8849,15 +9083,63 @@ _FUNCTIONS = {
     'sturdy_voice_stop': (ctypes.c_int32, (SturdyVoice, ctypes.c_float)),
     'sturdy_voice_stop_at_marker': (ctypes.c_int32, (SturdyVoice, ctypes.c_char_p)),
     'sturdy_volumetric_fog_settings_init': (ctypes.c_int32, (ctypes.POINTER(SturdyVolumetricFogSettings),)),
+    'sturdy_vr_action_ready': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_vr_action_report': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_vr_begin_frame': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyVrFrame), ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_vr_blend_modes': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint32), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_vr_counts': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_vr_current_profile': (ctypes.c_int32, (SturdyEngine, ctypes.c_char_p, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_vr_effective_foveation': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_vr_enabled_extensions': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_vr_end_frame': (ctypes.c_int32, (SturdyEngine, ctypes.c_float, ctypes.c_float, ctypes.c_uint8)),
+    'sturdy_vr_end_frame_layers': (ctypes.c_int32, (SturdyEngine, ctypes.c_float, ctypes.c_float, ctypes.c_uint8, ctypes.POINTER(SturdyVrLayer), ctypes.c_uint32)),
+    'sturdy_vr_get_boolean': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.c_char_p, ctypes.POINTER(SturdyVrBooleanState))),
+    'sturdy_vr_get_float': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.c_char_p, ctypes.POINTER(SturdyVrFloatState))),
     'sturdy_vr_get_settings': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyVrSettings))),
+    'sturdy_vr_get_vector2': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.c_char_p, ctypes.POINTER(SturdyVrVector2State))),
+    'sturdy_vr_last_update': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyVrUpdate))),
+    'sturdy_vr_layer_init': (ctypes.c_int32, (ctypes.POINTER(SturdyVrLayer),)),
+    'sturdy_vr_locate_views': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.c_int64, ctypes.POINTER(SturdyVrEyeView), ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_vr_parametric_properties': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.c_char_p, ctypes.POINTER(ctypes.c_int64), ctypes.POINTER(ctypes.c_int64), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float))),
+    'sturdy_vr_performance_change': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.POINTER(ctypes.c_int32), ctypes.POINTER(ctypes.c_int32), ctypes.POINTER(ctypes.c_int32))),
+    'sturdy_vr_pose_active': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_vr_render_model_asset': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint8), ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64), ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_vr_render_model_create': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint64, ctypes.POINTER(ctypes.c_char_p), ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_vr_render_model_destroy': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32)),
+    'sturdy_vr_render_model_ids': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint64), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_vr_render_model_info': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_uint8))),
+    'sturdy_vr_render_model_node_states': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.c_int64, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_vr_render_model_space': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_vr_render_model_user_paths': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_vr_request_exit': (ctypes.c_int32, (SturdyEngine,)),
+    'sturdy_vr_runtime_name': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_vr_session_generation': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_vr_set_actions': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyVrActionSet), ctypes.c_uint32, ctypes.POINTER(SturdyVrAction), ctypes.c_uint32, ctypes.POINTER(SturdyVrProfile), ctypes.c_uint32)),
     'sturdy_vr_set_settings': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyVrSettings), ctypes.POINTER(ctypes.c_int32), ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_vr_settings_init': (ctypes.c_int32, (ctypes.POINTER(SturdyVrSettings),)),
+    'sturdy_vr_space_create_action': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.c_char_p, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_vr_space_create_reference': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_vr_space_destroy': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32)),
+    'sturdy_vr_space_locate': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_int64, ctypes.c_uint8, ctypes.POINTER(SturdyVrSpaceLocation))),
+    'sturdy_vr_spaces_locate': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint32), ctypes.c_uint32, ctypes.c_uint32, ctypes.c_int64, ctypes.POINTER(SturdyVrSpaceLocation))),
     'sturdy_vr_state': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_int32))),
     'sturdy_vr_status': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_vr_stop_vibration': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.c_char_p)),
+    'sturdy_vr_swapchain_acquire': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_vr_swapchain_create': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyVrSwapchainDesc), ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_vr_swapchain_desc_init': (ctypes.c_int32, (ctypes.POINTER(SturdyVrSwapchainDesc),)),
+    'sturdy_vr_swapchain_destroy': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32)),
+    'sturdy_vr_swapchain_formats': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_int64), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_vr_swapchain_images': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint64), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_vr_swapchain_release': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32)),
+    'sturdy_vr_swapchain_wait': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.c_int64)),
+    'sturdy_vr_sync_actions': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint32), ctypes.c_uint32)),
+    'sturdy_vr_system_info': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(SturdyVrSystemInfo))),
+    'sturdy_vr_system_name': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
+    'sturdy_vr_vibrate': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.c_char_p, ctypes.c_int64, ctypes.c_float, ctypes.c_float)),
+    'sturdy_vr_vibrate_parametric': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.c_char_p, ctypes.POINTER(SturdyVrParametricHaptic))),
+    'sturdy_vr_view_config_view': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.POINTER(SturdyVrViewConfigView))),
+    'sturdy_vr_visibility_mask': (ctypes.c_int32, (SturdyEngine, ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(ctypes.c_float), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint32), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64), ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_watch_close': (ctypes.c_int32, (SturdyAsyncObject,)),
     'sturdy_watch_events_stream': (ctypes.c_int32, (SturdyAsyncObject, ctypes.POINTER(SturdyAsyncObject))),
     'sturdy_watch_next': (ctypes.c_int32, (SturdyAsyncObject, ctypes.POINTER(SturdyAsyncOp))),
@@ -8897,8 +9179,11 @@ _FUNCTIONS = {
     'sturdy_window_count': (ctypes.c_int32, (SturdyEngine, ctypes.POINTER(ctypes.c_uint32))),
     'sturdy_window_creation_options_init': (ctypes.c_int32, (ctypes.POINTER(SturdyWindowCreationOptions),)),
     'sturdy_window_display_id': (ctypes.c_int32, (SturdyEngine, SturdySurface, ctypes.POINTER(ctypes.c_uint8), ctypes.POINTER(ctypes.c_uint32))),
+    'sturdy_window_effect_kind_name': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_window_effect_options_init': (ctypes.c_int32, (ctypes.POINTER(SturdyWindowEffectOptions),)),
+    'sturdy_window_error_code_name': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_window_feature': (ctypes.c_int32, (SturdyEngine, SturdySurface, ctypes.c_int32, ctypes.POINTER(SturdyFeatureSupport))),
+    'sturdy_window_feature_name': (ctypes.c_int32, (ctypes.c_uint32, ctypes.POINTER(ctypes.c_char), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64))),
     'sturdy_window_find': (ctypes.c_int32, (SturdyEngine, SturdySurface, ctypes.POINTER(SturdyWindowSnapshot))),
     'sturdy_window_focus': (ctypes.c_int32, (SturdyEngine, SturdySurface)),
     'sturdy_window_frame_extents': (ctypes.c_int32, (SturdyEngine, SturdySurface, ctypes.POINTER(SturdyFrameExtents))),
@@ -9544,6 +9829,10 @@ _DOCS = {
     'sturdy_join_set_abort_all': 'Sets the cancel token of every running task in the set.',
     'sturdy_join_set_create': 'A dynamic set of tasks joined in completion order. Object "join_set".',
     'sturdy_join_set_join_next': 'Finishes with the next task to complete. Field `outcome` is "ok", "failed" (field `error` says why) or "empty" (nothing left); number, bytes and text are the task\'s.',
+    'sturdy_keyboard_has_modifier': 'Whether the modifier bits `modifiers` include `flag`.',
+    'sturdy_keyboard_is_modifier_key': 'Whether a key is Shift, Control, Alt or a system (Super / Command) key.',
+    'sturdy_keyboard_key_from_ascii': 'The key code for an ASCII character (letters are case-insensitive); the engine\'s "unknown" key when there is none.',
+    'sturdy_keyboard_modifier_for_key': 'The modifier bit a key stands for (0 for a key that is not a modifier).',
     'sturdy_last_error_message': 'Detail for the most recent failing call **on the calling thread**.',
     'sturdy_last_error_trace_format': 'The whole trace as readable text, one frame per line, with the usual size-query convention (see `copy_string_out` in the ABI notes: pass a null buffer to learn the size; a short buffer gets a truncated, terminated result and `STURDY_ERROR_BUFFER_TOO_SMALL`).',
     'sturdy_last_error_trace_frame': 'Reads one frame of the trace counted by `sturdy_last_error_trace_frame_count`, innermost first.',
@@ -10164,6 +10453,9 @@ _DOCS = {
     'sturdy_ui_graph_series_push': 'Appends one `(x, y)` sample to `series`.',
     'sturdy_ui_graph_series_release': 'Releases a data series created with `sturdy_ui_graph_series_create`. Unknown/already-released tokens are ignored.',
     'sturdy_ui_hovered': "Reports whether the pointer is over the element with this id.\n\nReflects the previous frame's layout, which is how immediate-mode UI works: an element's bounds are not known until it has been laid out once.",
+    'sturdy_ui_image': "Adds an image as a child of the current element, sized and placed by `element` like `sturdy_ui_begin_element`. `nearest` samples without smoothing (pixel art). `position` (two floats, 0..1 from the top-left; NULL is centred) and `intrinsic_size` (the image's own size in layout units; NULL or zero means fill) matter for the fits other than fill.",
+    'sturdy_ui_image_cache_clear': 'Forgets every cached image (textures still in use stay loaded).',
+    'sturdy_ui_image_load': "Loads (once, then cached) the image at `path` as a UI texture; `srgb` false for data such as normal maps. `out_texture` receives the texture's value.",
     'sturdy_ui_navigation_create': "Starts controller navigation of the engine's screen UI (the one `sturdy_ui_*` draws): the D-pad and the left stick move a cursor between controls by where they are on screen, South presses the control under it (and with the stick, drags), East sends Escape. Controls are found by what the UI asked the pointer about each frame. Pass null options for the defaults. Owned: lives until `sturdy_ui_navigation_destroy`.",
     'sturdy_ui_navigation_current': 'The control the cursor is on (`out_has_current` false when none).',
     'sturdy_ui_navigation_move': 'One step; `out_moved` (may be null) says whether the cursor moved.',
@@ -10178,6 +10470,11 @@ _DOCS = {
     'sturdy_ui_register_font': 'Loads a font file and registers it under `font_id`.\n\nText draws nothing until a font is registered, so do this once during `on_engine_initialized`. `font_id` 0 is the default the text style starts with.',
     'sturdy_ui_set_hit_test_mode': 'Chooses the hit-test mode of the window UI (the `sturdy_ui_begin` frames). Takes effect at the next `sturdy_ui_begin`. UI trees choose theirs in `SturdyUiTreeDesc::hit_test_mode`.',
     'sturdy_ui_set_scale_mode': 'Chooses how UI units map onto the framebuffer. Takes effect at the next `sturdy_ui_begin`.',
+    'sturdy_ui_svg': 'Adds a rasterized SVG (from `sturdy_ui_svg_load`) as a child of the current element.',
+    'sturdy_ui_svg_cache_clear': 'Drops every cached rasterization and unloads its texture; textures returned earlier are invalid.',
+    'sturdy_ui_svg_load': 'Rasterizes the SVG file at `path` with its largest side `target_px` logical pixels (cached; a new size re-rasterizes).',
+    'sturdy_ui_svg_load_data': 'The same for SVG text in memory (`svg_size` bytes); `name` identifies the icon (the same name is the same icon; the text of the first call is kept).',
+    'sturdy_ui_svg_set_raster_scale': 'What SVG sizes are multiplied by before rasterizing (UI scale times supersampling); a change re-sizes the rasters once.',
     'sturdy_ui_text': 'Draws text inside the current element.',
     'sturdy_ui_text_style_init': 'Fills a text style with defaults: font 0, 16px, opaque white.',
     'sturdy_ui_touch_count': 'The number of fingers the UI knows about this frame (the ones down, and the ones that lifted this frame).',
@@ -10207,14 +10504,45 @@ _DOCS = {
     'sturdy_voice_set_pitch_semitones': "Pitch as semitones from the source's own (12 is an octave up).",
     'sturdy_voice_set_position': 'Moves a spatial voice; `velocity` (may be null) feeds Doppler shift.',
     'sturdy_volumetric_fog_settings_init': 'Fills `settings` with `struct_size` and engine defaults (disabled — fog is opt-in).',
+    'sturdy_vr_action_ready': "Whether the action (by its index in the declaration) exists in the running session's input, i.e. can be read.",
+    'sturdy_vr_action_report': 'Which interaction profiles the runtime took and which it skipped: lines "accepted <path>" and "skipped <path>" (string-output convention).',
     'sturdy_vr_begin_frame': 'Starts a VR frame. `out_began` is false, with `STURDY_OK`, when VR is not running right now (off, waiting for a headset, rebuilding): there is nothing to end, so the loop just skips. `STURDY_ERROR_INVALID_ARGUMENT` for a frame already begun and not ended.',
+    'sturdy_vr_blend_modes': 'The environment blend modes the headset offers (`XrEnvironmentBlendMode` values), by the list convention.',
     'sturdy_vr_counts': 'How many OpenXR sessions and instances were created so far (both count rebuilds).',
+    'sturdy_vr_current_profile': 'The interaction profile bound to a user path ("/user/hand/left"); empty when none.',
     'sturdy_vr_effective_foveation': 'The foveation in effect now (a `SturdyVrFoveationMode`), which may differ from the setting when the runtime lacks it.',
     'sturdy_vr_end_frame': 'Ends the frame begun by `sturdy_vr_begin_frame`, submitting the projection layer. `near_z` and `far_z` are the depth planes the frame was drawn with; `reverse_z` says depth was drawn reverse-Z.',
+    'sturdy_vr_end_frame_layers': '`sturdy_vr_end_frame` with `layer_count` layers on top of the headset view, in order. A layer naming a space or swapchain that does not exist is refused.',
+    'sturdy_vr_get_boolean': "Reading an action: `subaction` is one of the action's subaction paths, or NULL for all of them together.",
     'sturdy_vr_get_settings': 'The current settings (the name and extension lists are not returned: those fields are NULL / 0).',
+    'sturdy_vr_locate_views': "The eyes' views as seen from `space` at `time_ns`: `out_count` of them (at most `STURDY_VR_MAX_VIEWS`), `out_usable` whether tracking is good.",
+    'sturdy_vr_parametric_properties': 'What the device offers for parametric haptics: the ideal submission rate and minimum first frame (nanoseconds) and its frequency range.',
+    'sturdy_vr_performance_change': 'One performance change of the last update: the domain (1 CPU, 2 GPU), and the old and new `XrPerfSettingsNotificationLevelEXT`.',
+    'sturdy_vr_render_model_asset': 'The glTF file of a model (bytes, by the list convention) and the names of its animatable nodes (one per line, string-output convention).',
+    'sturdy_vr_render_model_create': 'Makes a render model from a runtime id; `gltf_extensions` (`count` names, may be NULL) are the glTF extensions the application can read.',
+    'sturdy_vr_render_model_ids': "The runtime's interaction render models (`XR_EXT_render_model`), the controller meshes it would draw: their runtime ids, by the list convention.",
+    'sturdy_vr_render_model_info': "How many nodes of the model's glTF the runtime animates, and the model's cache id (16 bytes) for `sturdy_vr_render_model_asset`.",
+    'sturdy_vr_render_model_node_states': "The animated nodes' current poses at `time_ns` (7 floats each) and whether each is visible; `out_count` is the number of nodes.",
+    'sturdy_vr_render_model_space': 'A space that follows the model (a space id).',
+    'sturdy_vr_render_model_user_paths': 'The user paths ("/user/hand/left") the model stands for, one per line (string-output convention).',
+    'sturdy_vr_request_exit': 'Asks the runtime to end the session (as the user leaving VR does).',
+    'sturdy_vr_session_generation': 'Changes whenever the OpenXR session was rebuilt: ids from an older generation are dead.',
+    'sturdy_vr_set_actions': "Declares the application's input actions. They are attached when a session is built, so declaring while VR runs rebuilds the session (automatically, between frames; ids made before stop working). Mistakes change nothing and fail with `STURDY_ERROR_INVALID_ARGUMENT`. Declaring no sets clears the actions. Works with VR off too: the actions are used the next time a session starts.",
     'sturdy_vr_set_settings': 'Applies `settings` to the running engine, creating the VR runtime on first use. `out_mode` (may be NULL) says how it applied; `changes` receives the changed setting names, one per line (string-output convention, may be NULL).',
     'sturdy_vr_settings_init': 'Fills `settings` with the defaults (VR off).',
+    'sturdy_vr_space_create_action': "A space that follows a pose action (a controller's grip or aim).",
+    'sturdy_vr_space_create_reference': "0 view, 1 local, 2 stage, 3 local floor (`SturdyVrSettings::reference_space`). `offset` (7 floats, may be NULL) moves the space's origin.",
+    'sturdy_vr_space_locate': "Locates `space` in `base` at `time_ns` (a frame's `display_time_ns`). `eye_gaze_sample_time` asks for the time the eyes looked (`XR_EXT_eye_gaze_interaction`).",
+    'sturdy_vr_spaces_locate': 'Locates `count` spaces at once (`XR_KHR_locate_spaces` where the runtime has it, one by one otherwise).',
     'sturdy_vr_status': 'A human-readable line about what VR is doing ("waiting for an OpenXR runtime", ...), string-output convention.',
+    'sturdy_vr_swapchain_acquire': 'The next image to draw into: its index in `sturdy_vr_swapchain_images`. Then `wait` (`timeout_ns` negative: forever) until the compositor is done with it, draw, and `release` it before the frame ends.',
+    'sturdy_vr_swapchain_formats': 'The native formats the runtime supports, most preferred first, by the list convention (`int64_t`).',
+    'sturdy_vr_swapchain_images': 'The native image handles (`VkImage` ...) of the swapchain, by the list convention (`uint64_t`).',
+    'sturdy_vr_sync_actions': 'Syncs the action sets now (`set_count` 0: all of them). The frame loop already does this in `sturdy_vr_begin_frame`.',
+    'sturdy_vr_system_info': '`STURDY_ERROR_NOT_AVAILABLE` while there is no OpenXR instance.',
+    'sturdy_vr_system_name': "The headset's name, the OpenXR runtime's name, and the enabled extensions (one per line), by the string-output convention.",
+    'sturdy_vr_vibrate': 'Plays a haptic pulse on a haptic action.',
+    'sturdy_vr_visibility_mask': "The hidden-area (or visible-area) mesh of a view, in the view's normalised device coordinates: what the lens never shows, which need not be drawn (`XR_KHR_visibility_mask`). `type`: 0 hidden triangles, 1 visible triangles, 2 line loop. Vertices are pairs of floats; `out_vertex_count` and `out_index_count` are always set (to size the buffers). `STURDY_ERROR_NOT_AVAILABLE` when the runtime has no mask.",
     'sturdy_watch_events_stream': 'The remaining events as a "stream" object; each item is `sturdy_frames_pack` of {kind as decimal text, path, old_path, "1"/"0" for is_directory}.',
     'sturdy_watch_next': 'Next change. Number: 0 created, 1 modified, 2 removed, 3 renamed, 4 overflow (rescan). Text: path. Fields: old_path, is_directory.',
     'sturdy_watch_path': 'Watches a path for changes (inotify on Linux, polling elsewhere). Object "watcher". `options` may be null.',

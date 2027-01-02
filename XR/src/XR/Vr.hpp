@@ -18,6 +18,7 @@
 #include <XR/Input.hpp>
 #include <XR/Layers.hpp>
 #include <XR/Performance.hpp>
+#include <XR/RenderModels.hpp>
 #include <XR/Session.hpp>
 #include <XR/Time.hpp>
 #include <XR/VisibilityMask.hpp>
@@ -25,8 +26,10 @@
 #include <Gaze/Service.hpp>
 
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
+#include <string>
 
 namespace SFT::XR {
 
@@ -194,6 +197,77 @@ namespace SFT::XR {
         std::vector<SessionUpdate::PerfChange> performance_changes;
     };
 
+    /// An action set, as data.
+    struct ActionSetDeclaration {
+        std::string name;
+        std::string localized_name;
+        u32 priority = 0;
+    };
+
+    /// An action, as data; `set` indexes `ActionDeclaration::sets`.
+    struct ActionDeclarationEntry {
+        u32 set = 0;
+        ActionDesc desc;
+    };
+
+    /// A suggested binding; `action` indexes `ActionDeclaration::actions`.
+    struct ProfileBindingDeclaration {
+        u32 action = 0;
+        std::string path;
+    };
+
+    struct DpadBindingDeclaration {
+        std::string binding_path;
+        u32 set = 0;
+        f32 force_threshold = 0.5f;
+        f32 force_threshold_released = 0.4f;
+        f32 center_region = 0.1f;
+        f32 wedge_angle = 1.5707964f;
+        bool sticky = false;
+    };
+
+    struct ProfileDeclaration {
+        std::string path;
+        std::vector<ProfileBindingDeclaration> bindings;
+        std::string required_extension;
+        std::vector<DpadBindingDeclaration> dpad_bindings;
+    };
+
+    /// The application's input actions as plain data: what `VrRuntimeDesc::declare_actions` does in code, for hosts that cannot pass a function (the C ABI, the Rust
+    /// crate, a settings file). Applied every time a session is built.
+    struct ActionDeclaration {
+        std::vector<ActionSetDeclaration> sets;
+        std::vector<ActionDeclarationEntry> actions;
+        std::vector<ProfileDeclaration> profiles;
+    };
+
+    /// A layer the application adds on top of the headset view; spaces and swapchains are named by the ids `VrRuntime` handed out.
+    struct UserLayer {
+        enum class Kind : u32 { Quad, Cylinder, Equirect, Equirect2, Cube };
+        Kind kind = Kind::Quad;
+        /// 0 is the runtime's reference space.
+        u32 space = 0;
+        EyeVisibility eyes = EyeVisibility::Both;
+        u32 swapchain = 0;
+        u32 array_index = 0;
+        /// The part of the swapchain image shown (`width == 0`: all of it).
+        i32 x = 0;
+        i32 y = 0;
+        u32 width = 0;
+        u32 height = 0;
+        Pose pose;
+        /// Quad: width and height in metres. Equirect: scale. Cylinder: unused.
+        glm::vec2 size{1.0f};
+        glm::vec2 bias{0.0f};
+        f32 radius = 1.0f;
+        f32 central_angle = 1.0f;
+        f32 aspect_ratio = 1.0f;
+        f32 upper_vertical_angle = 1.5707963f;
+        f32 lower_vertical_angle = -1.5707963f;
+        LayerFlags flags;
+        std::optional<ColorScaleBias> color_scale_bias;
+    };
+
     class VrRuntime {
       public:
         ~VrRuntime();
@@ -242,6 +316,46 @@ namespace SFT::XR {
 
         /// What foveation is actually in effect after `VrSettings::foveation` met what the runtime offers.
         [[nodiscard]] VrFoveationMode effective_foveation() const noexcept { return effective_foveation_; }
+
+        /// Like the other `end_frame`, with layers named by id. Ids that no longer exist (the session was rebuilt) are an error.
+        [[nodiscard]] Expected<void> end_frame_with_layers(const EndInfo &info, std::span<const UserLayer> layers);
+
+        // ---- input actions as data ----
+
+        /// Declares the application's actions. They are attached when a session is built, so a change rebuilds the session (automatically, between frames): spaces,
+        /// swapchains and render models made before are gone afterwards. Mistakes (an index out of range, an empty name) are an error and change nothing.
+        [[nodiscard]] Expected<void> set_actions(ActionDeclaration declaration);
+        [[nodiscard]] const ActionDeclaration &actions() const noexcept { return declaration_; }
+        /// The action as `Input` knows it, by its index in `ActionDeclaration::actions`; invalid when there is no session or input.
+        [[nodiscard]] ActionId action(u32 index) const noexcept { return index < user_actions_.size() ? user_actions_[index] : ActionId{}; }
+        [[nodiscard]] ActionSetId action_set(u32 index) const noexcept { return index < user_sets_.size() ? user_sets_[index] : ActionSetId{}; }
+        /// Which interaction profiles the runtime took and which it skipped, from the last time actions were attached.
+        [[nodiscard]] const AttachReport &action_report() const noexcept { return attach_report_; }
+
+        // ---- spaces, swapchains and render models of the application (released with the session) ----
+        //
+        // Ids start at 1, are never reused and stop working when the session is rebuilt; id 0 for a space means the runtime's reference space.
+
+        [[nodiscard]] Expected<u32> create_reference_space(ReferenceSpace type, const Pose &offset = {});
+        [[nodiscard]] Expected<u32> create_action_space(ActionId action, std::string_view subaction = {}, const Pose &offset = {});
+        [[nodiscard]] const Space *find_space(u32 id) const noexcept;
+        void destroy_space(u32 id) noexcept;
+        [[nodiscard]] Expected<u32> create_swapchain(const SwapchainDesc &desc);
+        [[nodiscard]] Swapchain *find_swapchain(u32 id) noexcept;
+        void destroy_swapchain(u32 id) noexcept;
+        /// The interaction render models the runtime offers, their ids (`XR_EXT_render_model`); empty when it has none.
+        [[nodiscard]] Expected<std::vector<RenderModelId>> render_model_ids();
+        [[nodiscard]] Expected<u32> create_render_model(RenderModelId id, const std::vector<std::string> &gltf_extensions = {});
+        [[nodiscard]] const RenderModel *find_render_model(u32 id) const noexcept;
+        [[nodiscard]] Expected<RenderModelAsset> load_render_model_asset(const RenderModelCacheId &cache_id);
+        /// A space that follows a render model, as a space id.
+        [[nodiscard]] Expected<u32> create_render_model_space(u32 model);
+        void destroy_render_model(u32 id) noexcept;
+
+        /// What the last `update` reported.
+        [[nodiscard]] const VrUpdate &last_update() const noexcept { return last_update_; }
+        /// How many sessions were built so far (the same as `sessions_created`): ids and pointers from before a change are stale.
+        [[nodiscard]] u32 session_generation() const noexcept { return sessions_created_; }
 
         // ---- the objects of the running session, for the application's own use (null when not running) ----
         [[nodiscard]] const Instance *instance() const noexcept { return instance_.valid() ? &instance_ : nullptr; }
@@ -341,6 +455,21 @@ namespace SFT::XR {
         ProjectionLayer projection_;
         u32 sessions_created_ = 0;
         u32 instances_created_ = 0;
+
+        [[nodiscard]] Expected<VrUpdate> update_impl(i64 now_ns);
+        [[nodiscard]] Expected<std::vector<Layer>> resolve_layers(std::span<const UserLayer> layers);
+        void release_user_objects() noexcept;
+
+        ActionDeclaration declaration_;
+        std::vector<ActionSetId> user_sets_;
+        std::vector<ActionId> user_actions_;
+        AttachReport attach_report_;
+        VrUpdate last_update_;
+        u32 next_user_id_ = 1;
+        std::map<u32, Space> user_spaces_;
+        std::map<u32, Swapchain> user_swapchains_;
+        std::map<u32, RenderModel> user_models_;
+        std::optional<RenderModels> render_models_;
     };
 
 } // namespace SFT::XR

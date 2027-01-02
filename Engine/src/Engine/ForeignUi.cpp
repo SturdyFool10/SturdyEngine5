@@ -327,6 +327,36 @@ namespace SFT::Engine {
         return {};
     }
 
+    ForeignUiResult<void> foreign_ui_image(const ForeignUiElement &element, u64 texture, bool nearest, u8 fit, glm::vec2 position, glm::vec2 intrinsic_size) {
+        auto context = require_session();
+        if (!context) {
+            return std::unexpected(context.error());
+        }
+        auto decl = make_foreign_ui_decl(element);
+        if (!decl) {
+            return std::unexpected(decl.error());
+        }
+        UI::ImageFitOptions options;
+        options.fit = fit <= static_cast<u8>(UI::ImageFit::ScaleDown) ? static_cast<UI::ImageFit>(fit) : UI::ImageFit::Fill;
+        options.position = position;
+        options.intrinsic_size = intrinsic_size;
+        (*context)->image(*decl, Renderer::TextureHandle{texture}, options, nearest ? UI::ImageSampling::Nearest : UI::ImageSampling::Linear);
+        return {};
+    }
+
+    ForeignUiResult<void> foreign_ui_svg(const ForeignUiElement &element, u64 texture) {
+        auto context = require_session();
+        if (!context) {
+            return std::unexpected(context.error());
+        }
+        auto decl = make_foreign_ui_decl(element);
+        if (!decl) {
+            return std::unexpected(decl.error());
+        }
+        (*context)->svg(*decl, Renderer::TextureHandle{texture});
+        return {};
+    }
+
     ForeignUiResult<bool> foreign_ui_hovered(std::string_view id) {
         auto context = require_session();
         if (!context) {

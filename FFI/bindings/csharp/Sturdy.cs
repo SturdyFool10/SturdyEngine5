@@ -9,7 +9,7 @@ using System.Runtime.InteropServices;
 
 namespace Sturdy
 {
-    public static class AbiVersion { public const uint Major = 0; public const uint Minor = 66; }
+    public static class AbiVersion { public const uint Major = 0; public const uint Minor = 67; }
 
     /// Matches `RHI::AccelerationStructureCopyMode`.
     public enum SturdyAccelerationStructureCopyMode : int
@@ -2162,6 +2162,16 @@ namespace Sturdy
         STURDY_UI_HUE_DECREASING = 3,
     }
 
+    /// How an image sits in its element's box (CSS `object-fit`).
+    public enum SturdyUiImageFit : int
+    {
+        STURDY_UI_IMAGE_FIT_FILL = 0,
+        STURDY_UI_IMAGE_FIT_CONTAIN = 1,
+        STURDY_UI_IMAGE_FIT_COVER = 2,
+        STURDY_UI_IMAGE_FIT_NONE = 3,
+        STURDY_UI_IMAGE_FIT_SCALE_DOWN = 4,
+    }
+
     public enum SturdyUiNavDecision : int
     {
         STURDY_UI_NAV_DEFAULT = 0,
@@ -2255,11 +2265,29 @@ namespace Sturdy
         STURDY_VOICE_EVENT_FINISHED = 5,
     }
 
+    /// An action's kind.
+    public enum SturdyVrActionType : int
+    {
+        STURDY_VR_ACTION_BOOLEAN = 0,
+        STURDY_VR_ACTION_FLOAT = 1,
+        STURDY_VR_ACTION_VECTOR2 = 2,
+        STURDY_VR_ACTION_POSE = 3,
+        STURDY_VR_ACTION_HAPTIC = 4,
+    }
+
     public enum SturdyVrApplyMode : int
     {
         STURDY_VR_APPLY_NO_CHANGE = 0,
         STURDY_VR_APPLY_IN_PLACE = 1,
         STURDY_VR_APPLY_REBUILT = 2,
+    }
+
+    /// A `SturdyVrSettings::features` value.
+    public enum SturdyVrFeature : int
+    {
+        STURDY_VR_FEATURE_RUNTIME_FOVEATION = 0,
+        STURDY_VR_FEATURE_DEBUG_UTILS = 1,
+        STURDY_VR_FEATURE_FRAME_SYNTHESIS = 2,
     }
 
     public enum SturdyVrFoveationMode : int
@@ -2275,6 +2303,16 @@ namespace Sturdy
         STURDY_VR_HAND_SOURCE_UNKNOWN = 0,
         STURDY_VR_HAND_SOURCE_UNOBSTRUCTED = 1,
         STURDY_VR_HAND_SOURCE_CONTROLLER = 2,
+    }
+
+    /// What a layer is.
+    public enum SturdyVrLayerKind : int
+    {
+        STURDY_VR_LAYER_QUAD = 0,
+        STURDY_VR_LAYER_CYLINDER = 1,
+        STURDY_VR_LAYER_EQUIRECT = 2,
+        STURDY_VR_LAYER_EQUIRECT2 = 3,
+        STURDY_VR_LAYER_CUBE = 4,
     }
 
     public enum SturdyVrState : int
@@ -7886,6 +7924,53 @@ namespace Sturdy
         public fixed float wind[3];
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyVrAction
+    {
+        public uint set;
+        public SturdyVrActionType type;
+        public byte* name;
+        public byte* localized_name;
+        public byte** subaction_paths;
+        public uint subaction_path_count;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyVrActionSet
+    {
+        public byte* name;
+        public byte* localized_name;
+        public uint priority;
+    }
+
+    /// A suggested binding: an action (its index in the actions given with it) to an input path.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyVrBinding
+    {
+        public uint action;
+        public byte* path;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyVrBooleanState
+    {
+        public byte active;
+        public byte value;
+        public byte changed;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyVrDpadBinding
+    {
+        public byte* binding_path;
+        public uint set;
+        public float force_threshold;
+        public float force_threshold_released;
+        public float center_region;
+        public float wedge_angle;
+        public byte sticky;
+    }
+
     /// One eye: its pose and its field of view (OpenXR's signed angles in radians: `angle_left` and `angle_down` negative).
     [StructLayout(LayoutKind.Sequential)]
     public unsafe struct SturdyVrEyeView
@@ -7896,6 +7981,14 @@ namespace Sturdy
         public float angle_right;
         public float angle_up;
         public float angle_down;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyVrFloatState
+    {
+        public float value;
+        public byte active;
+        public byte changed;
     }
 
     /// One joint of a tracked hand.
@@ -7970,6 +8063,78 @@ namespace Sturdy
         public SturdyVrHand hands_1;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyVrHapticPoint
+    {
+        public long time_ns;
+        public float value;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyVrHapticTransient
+    {
+        public long time_ns;
+        public float amplitude;
+        public float frequency;
+    }
+
+    /// A layer on top of the headset view, drawn from one of your swapchains.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyVrLayer
+    {
+        public uint struct_size;
+        public SturdyVrLayerKind kind;
+        public uint space;
+        public uint eyes;
+        public uint swapchain;
+        public uint array_index;
+        public int x;
+        public int y;
+        public uint width;
+        public uint height;
+        public fixed float pose[7];
+        public fixed float size[2];
+        public fixed float bias[2];
+        public float radius;
+        public float central_angle;
+        public float aspect_ratio;
+        public float upper_vertical_angle;
+        public float lower_vertical_angle;
+        public byte correct_chromatic_aberration;
+        public byte blend_texture_source_alpha;
+        public byte unpremultiplied_alpha;
+        public byte inverted_alpha;
+        public byte use_color_scale_bias;
+        public fixed float color_scale[4];
+        public fixed float color_bias[4];
+    }
+
+    /// A parametric haptic effect (`XR_EXT_haptic_parametric`): amplitude and frequency envelopes plus transients.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyVrParametricHaptic
+    {
+        public SturdyVrHapticPoint* amplitude;
+        public uint amplitude_count;
+        public SturdyVrHapticPoint* frequency;
+        public uint frequency_count;
+        public SturdyVrHapticTransient* transients;
+        public uint transient_count;
+        public float min_frequency_hz;
+        public float max_frequency_hz;
+        public uint stream_frame;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyVrProfile
+    {
+        public byte* path;
+        public byte* required_extension;
+        public SturdyVrBinding* bindings;
+        public uint binding_count;
+        public SturdyVrDpadBinding* dpad_bindings;
+        public uint dpad_binding_count;
+    }
+
     /// VR as a live setting: none of it needs a restart. `cpu_level` / `gpu_level` are -1 for the runtime's default, else 0 power savings, 1 sustained low, 2 sustained high, 3 boost.
     [StructLayout(LayoutKind.Sequential)]
     public unsafe struct SturdyVrSettings
@@ -7996,6 +8161,95 @@ namespace Sturdy
         public byte track_left_hand;
         public byte track_right_hand;
         public uint hand_motion_range;
+        public uint* features;
+        public uint feature_count;
+    }
+
+    /// Where a space is, relative to another.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyVrSpaceLocation
+    {
+        public fixed float position[3];
+        public fixed float orientation[4];
+        public byte position_valid;
+        public byte orientation_valid;
+        public byte position_tracked;
+        public byte orientation_tracked;
+        public long sample_time_ns;
+    }
+
+    /// A swapchain of the application's own: images the runtime shows in a layer. `format` is a native graphics format value (`sturdy_vr_swapchain_formats`).
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyVrSwapchainDesc
+    {
+        public uint struct_size;
+        public long format;
+        public uint width;
+        public uint height;
+        public uint array_size;
+        public uint sample_count;
+        public uint mip_count;
+        public uint face_count;
+        public byte color;
+        public byte sampled;
+        public byte foveation_density_map;
+    }
+
+    /// What the OpenXR runtime and headset are. `session_state` is 0 unknown, 1 idle, 2 ready, 3 synchronized, 4 visible, 5 focused, 6 stopping, 7 loss pending, 8 exiting (0 without a session).
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyVrSystemInfo
+    {
+        public uint struct_size;
+        public uint vendor_id;
+        public uint max_swapchain_width;
+        public uint max_swapchain_height;
+        public uint max_layers;
+        public uint session_state;
+        public uint view_count;
+        public uint reserved;
+        public ulong runtime_version;
+        public byte orientation_tracking;
+        public byte position_tracking;
+        public byte eye_gaze_interaction;
+        public byte user_presence;
+        public byte foveation_eye_tracked;
+        public byte hand_tracking;
+        public byte haptic_parametric;
+        public byte reserved2;
+    }
+
+    /// What the last `update` reported.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyVrUpdate
+    {
+        public byte started;
+        public byte stopped;
+        public byte rebuilt;
+        public byte focus_changed;
+        public byte user_present_changed;
+        public byte user_present;
+        public uint visibility_mask_changed_views;
+        public uint performance_change_count;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyVrVector2State
+    {
+        public fixed float value[2];
+        public byte active;
+        public byte changed;
+    }
+
+    /// One view of the headset's view configuration: the sizes the runtime recommends and allows per eye.
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct SturdyVrViewConfigView
+    {
+        public uint recommended_width;
+        public uint recommended_height;
+        public uint recommended_samples;
+        public uint max_width;
+        public uint max_height;
+        public uint max_samples;
     }
 
     /// The engine's raw Vulkan objects.
@@ -11319,6 +11573,9 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_input_raw_mouse_sample(uint mouse_id, SturdyRawMouseSample* out_sample);
 
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_input_scheme_name(uint scheme, byte* buffer, ulong capacity, ulong* out_length);
+
         /// Starts (or stops) reading gyroscopes and accelerometers every tick and fusing them. Off by default.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_input_set_gamepad_motion_enabled(SturdyEngine engine, byte enabled);
@@ -11425,6 +11682,22 @@ namespace Sturdy
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_join_set_spawn(SturdyAsyncObject set, delegate* unmanaged[Cdecl]<void*, SturdyAsyncObject, SturdyTaskOutput*, void> work, void* user_data, SturdyTaskLane lane);
+
+        /// Whether the modifier bits `modifiers` include `flag`.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_keyboard_has_modifier(uint modifiers, uint flag, byte* out_has);
+
+        /// Whether a key is Shift, Control, Alt or a system (Super / Command) key.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_keyboard_is_modifier_key(int key, byte* out_is_modifier);
+
+        /// The key code for an ASCII character (letters are case-insensitive); the engine's "unknown" key when there is none.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_keyboard_key_from_ascii(int ascii, int* out_key);
+
+        /// The modifier bit a key stands for (0 for a key that is not a modifier).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_keyboard_modifier_for_key(int key, uint* out_modifier);
 
         /// Detail for the most recent failing call **on the calling thread**.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -14714,6 +14987,18 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_ui_hovered(SturdyEngine engine, byte* id, byte* out_hovered);
 
+        /// Adds an image as a child of the current element, sized and placed by `element` like `sturdy_ui_begin_element`. `nearest` samples without smoothing (pixel art). `position` (two floats, 0..1 from the top-left; NULL is centred) and `intrinsic_size` (the image's own size in layout units; NULL or zero means fill) matter for the fits other than fill.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_ui_image(SturdyEngine engine, SturdyUiElement* element, ulong texture, byte nearest, SturdyUiImageFit fit, float* position, float* intrinsic_size);
+
+        /// Forgets every cached image (textures still in use stay loaded).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_ui_image_cache_clear(SturdyEngine engine);
+
+        /// Loads (once, then cached) the image at `path` as a UI texture; `srgb` false for data such as normal maps. `out_texture` receives the texture's value.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_ui_image_load(SturdyEngine engine, byte* path, byte srgb, ulong* out_texture);
+
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_ui_navigation_activate(SturdyUiNavigation navigation, byte down);
 
@@ -14789,6 +15074,26 @@ namespace Sturdy
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_ui_set_scroll_settings(SturdyEngine engine, SturdyUiScrollSettings* settings);
+
+        /// Adds a rasterized SVG (from `sturdy_ui_svg_load`) as a child of the current element.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_ui_svg(SturdyEngine engine, SturdyUiElement* element, ulong texture);
+
+        /// Drops every cached rasterization and unloads its texture; textures returned earlier are invalid.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_ui_svg_cache_clear(SturdyEngine engine);
+
+        /// Rasterizes the SVG file at `path` with its largest side `target_px` logical pixels (cached; a new size re-rasterizes).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_ui_svg_load(SturdyEngine engine, byte* path, float target_px, ulong* out_texture);
+
+        /// The same for SVG text in memory (`svg_size` bytes); `name` identifies the icon (the same name is the same icon; the text of the first call is kept).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_ui_svg_load_data(SturdyEngine engine, byte* name, byte* svg, ulong svg_size, float target_px, ulong* out_texture);
+
+        /// What SVG sizes are multiplied by before rasterizing (UI scale times supersampling); a change re-sizes the rasters once.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_ui_svg_set_raster_scale(SturdyEngine engine, float scale);
 
         /// Draws text inside the current element.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -14972,25 +15277,125 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_volumetric_fog_settings_init(SturdyVolumetricFogSettings* settings);
 
+        /// Whether the action (by its index in the declaration) exists in the running session's input, i.e. can be read.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_action_ready(SturdyEngine engine, uint action, byte* out_ready);
+
+        /// Which interaction profiles the runtime took and which it skipped: lines "accepted <path>" and "skipped <path>" (string-output convention).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_action_report(SturdyEngine engine, byte* buffer, ulong capacity, ulong* out_length);
+
         /// Starts a VR frame. `out_began` is false, with `STURDY_OK`, when VR is not running right now (off, waiting for a headset, rebuilding): there is nothing to end, so the loop just skips. `STURDY_ERROR_INVALID_ARGUMENT` for a frame already begun and not ended.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_vr_begin_frame(SturdyEngine engine, SturdyVrFrame* out_frame, byte* out_began);
+
+        /// The environment blend modes the headset offers (`XrEnvironmentBlendMode` values), by the list convention.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_blend_modes(SturdyEngine engine, uint* @out, ulong capacity, ulong* out_count);
 
         /// How many OpenXR sessions and instances were created so far (both count rebuilds).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_vr_counts(SturdyEngine engine, uint* out_sessions, uint* out_instances);
 
+        /// The interaction profile bound to a user path ("/user/hand/left"); empty when none.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_current_profile(SturdyEngine engine, byte* user_path, byte* buffer, ulong capacity, ulong* out_length);
+
         /// The foveation in effect now (a `SturdyVrFoveationMode`), which may differ from the setting when the runtime lacks it.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_vr_effective_foveation(SturdyEngine engine, uint* out_mode);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_enabled_extensions(SturdyEngine engine, byte* buffer, ulong capacity, ulong* out_length);
 
         /// Ends the frame begun by `sturdy_vr_begin_frame`, submitting the projection layer. `near_z` and `far_z` are the depth planes the frame was drawn with; `reverse_z` says depth was drawn reverse-Z.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_vr_end_frame(SturdyEngine engine, float near_z, float far_z, byte reverse_z);
 
+        /// `sturdy_vr_end_frame` with `layer_count` layers on top of the headset view, in order. A layer naming a space or swapchain that does not exist is refused.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_end_frame_layers(SturdyEngine engine, float near_z, float far_z, byte reverse_z, SturdyVrLayer* layers, uint layer_count);
+
+        /// Reading an action: `subaction` is one of the action's subaction paths, or NULL for all of them together.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_get_boolean(SturdyEngine engine, uint action, byte* subaction, SturdyVrBooleanState* out_state);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_get_float(SturdyEngine engine, uint action, byte* subaction, SturdyVrFloatState* out_state);
+
         /// The current settings (the name and extension lists are not returned: those fields are NULL / 0).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_vr_get_settings(SturdyEngine engine, SturdyVrSettings* out_settings);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_get_vector2(SturdyEngine engine, uint action, byte* subaction, SturdyVrVector2State* out_state);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_last_update(SturdyEngine engine, SturdyVrUpdate* out_update);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_layer_init(SturdyVrLayer* layer);
+
+        /// The eyes' views as seen from `space` at `time_ns`: `out_count` of them (at most `STURDY_VR_MAX_VIEWS`), `out_usable` whether tracking is good.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_locate_views(SturdyEngine engine, uint space, long time_ns, SturdyVrEyeView* out_views, uint* out_count, byte* out_usable);
+
+        /// What the device offers for parametric haptics: the ideal submission rate and minimum first frame (nanoseconds) and its frequency range.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_parametric_properties(SturdyEngine engine, uint action, byte* subaction, long* out_ideal_rate_ns, long* out_minimum_first_frame_ns, float* out_min_frequency_hz, float* out_max_frequency_hz);
+
+        /// One performance change of the last update: the domain (1 CPU, 2 GPU), and the old and new `XrPerfSettingsNotificationLevelEXT`.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_performance_change(SturdyEngine engine, uint index, int* out_domain, int* out_from, int* out_to);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_pose_active(SturdyEngine engine, uint action, byte* subaction, byte* out_active);
+
+        /// The glTF file of a model (bytes, by the list convention) and the names of its animatable nodes (one per line, string-output convention).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_render_model_asset(SturdyEngine engine, byte* cache_id, byte* out_gltf, ulong gltf_capacity, ulong* out_gltf_size, byte* out_node_names, ulong names_capacity, ulong* out_names_length);
+
+        /// Makes a render model from a runtime id; `gltf_extensions` (`count` names, may be NULL) are the glTF extensions the application can read.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_render_model_create(SturdyEngine engine, ulong runtime_id, byte** gltf_extensions, uint extension_count, uint* out_model);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_render_model_destroy(SturdyEngine engine, uint model);
+
+        /// The runtime's interaction render models (`XR_EXT_render_model`), the controller meshes it would draw: their runtime ids, by the list convention.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_render_model_ids(SturdyEngine engine, ulong* @out, ulong capacity, ulong* out_count);
+
+        /// How many nodes of the model's glTF the runtime animates, and the model's cache id (16 bytes) for `sturdy_vr_render_model_asset`.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_render_model_info(SturdyEngine engine, uint model, uint* out_animatable_nodes, byte* out_cache_id);
+
+        /// The animated nodes' current poses at `time_ns` (7 floats each) and whether each is visible; `out_count` is the number of nodes.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_render_model_node_states(SturdyEngine engine, uint model, long time_ns, float* out_poses, byte* out_visible, ulong capacity, ulong* out_count);
+
+        /// A space that follows the model (a space id).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_render_model_space(SturdyEngine engine, uint model, uint* out_space);
+
+        /// The user paths ("/user/hand/left") the model stands for, one per line (string-output convention).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_render_model_user_paths(SturdyEngine engine, uint model, byte* buffer, ulong capacity, ulong* out_length);
+
+        /// Asks the runtime to end the session (as the user leaving VR does).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_request_exit(SturdyEngine engine);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_runtime_name(SturdyEngine engine, byte* buffer, ulong capacity, ulong* out_length);
+
+        /// Changes whenever the OpenXR session was rebuilt: ids from an older generation are dead.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_session_generation(SturdyEngine engine, uint* out_generation);
+
+        /// Declares the application's input actions. They are attached when a session is built, so declaring while VR runs rebuilds the session (automatically, between frames; ids made before stop working). Mistakes change nothing and fail with `STURDY_ERROR_INVALID_ARGUMENT`. Declaring no sets clears the actions. Works with VR off too: the actions are used the next time a session starts.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_set_actions(SturdyEngine engine, SturdyVrActionSet* sets, uint set_count, SturdyVrAction* actions, uint action_count, SturdyVrProfile* profiles, uint profile_count);
 
         /// Applies `settings` to the running engine, creating the VR runtime on first use. `out_mode` (may be NULL) says how it applied; `changes` receives the changed setting names, one per line (string-output convention, may be NULL).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -15000,12 +15405,87 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_vr_settings_init(SturdyVrSettings* settings);
 
+        /// A space that follows a pose action (a controller's grip or aim).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_space_create_action(SturdyEngine engine, uint action, byte* subaction, float* offset, uint* out_id);
+
+        /// 0 view, 1 local, 2 stage, 3 local floor (`SturdyVrSettings::reference_space`). `offset` (7 floats, may be NULL) moves the space's origin.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_space_create_reference(SturdyEngine engine, uint type, float* offset, uint* out_id);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_space_destroy(SturdyEngine engine, uint id);
+
+        /// Locates `space` in `base` at `time_ns` (a frame's `display_time_ns`). `eye_gaze_sample_time` asks for the time the eyes looked (`XR_EXT_eye_gaze_interaction`).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_space_locate(SturdyEngine engine, uint space, uint @base, long time_ns, byte eye_gaze_sample_time, SturdyVrSpaceLocation* out_location);
+
+        /// Locates `count` spaces at once (`XR_KHR_locate_spaces` where the runtime has it, one by one otherwise).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_spaces_locate(SturdyEngine engine, uint* spaces, uint count, uint @base, long time_ns, SturdyVrSpaceLocation* out_locations);
+
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_vr_state(SturdyEngine engine, SturdyVrState* out_state);
 
         /// A human-readable line about what VR is doing ("waiting for an OpenXR runtime", ...), string-output convention.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_vr_status(SturdyEngine engine, byte* buffer, ulong capacity, ulong* out_length);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_stop_vibration(SturdyEngine engine, uint action, byte* subaction);
+
+        /// The next image to draw into: its index in `sturdy_vr_swapchain_images`. Then `wait` (`timeout_ns` negative: forever) until the compositor is done with it, draw, and `release` it before the frame ends.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_swapchain_acquire(SturdyEngine engine, uint id, uint* out_index);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_swapchain_create(SturdyEngine engine, SturdyVrSwapchainDesc* desc, uint* out_id);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_swapchain_desc_init(SturdyVrSwapchainDesc* desc);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_swapchain_destroy(SturdyEngine engine, uint id);
+
+        /// The native formats the runtime supports, most preferred first, by the list convention (`int64_t`).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_swapchain_formats(SturdyEngine engine, long* @out, ulong capacity, ulong* out_count);
+
+        /// The native image handles (`VkImage` ...) of the swapchain, by the list convention (`uint64_t`).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_swapchain_images(SturdyEngine engine, uint id, ulong* @out, ulong capacity, ulong* out_count);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_swapchain_release(SturdyEngine engine, uint id);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_swapchain_wait(SturdyEngine engine, uint id, long timeout_ns);
+
+        /// Syncs the action sets now (`set_count` 0: all of them). The frame loop already does this in `sturdy_vr_begin_frame`.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_sync_actions(SturdyEngine engine, uint* sets, uint set_count);
+
+        /// `STURDY_ERROR_NOT_AVAILABLE` while there is no OpenXR instance.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_system_info(SturdyEngine engine, SturdyVrSystemInfo* out_info);
+
+        /// The headset's name, the OpenXR runtime's name, and the enabled extensions (one per line), by the string-output convention.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_system_name(SturdyEngine engine, byte* buffer, ulong capacity, ulong* out_length);
+
+        /// Plays a haptic pulse on a haptic action.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_vibrate(SturdyEngine engine, uint action, byte* subaction, long duration_ns, float frequency_hz, float amplitude);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_vibrate_parametric(SturdyEngine engine, uint action, byte* subaction, SturdyVrParametricHaptic* effect);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_view_config_view(SturdyEngine engine, uint index, SturdyVrViewConfigView* out_view);
+
+        /// The hidden-area (or visible-area) mesh of a view, in the view's normalised device coordinates: what the lens never shows, which need not be drawn (`XR_KHR_visibility_mask`). `type`: 0 hidden triangles, 1 visible triangles, 2 line loop. Vertices are pairs of floats; `out_vertex_count` and `out_index_count` are always set (to size the buffers). `STURDY_ERROR_NOT_AVAILABLE` when the runtime has no mask.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_vr_visibility_mask(SturdyEngine engine, uint view, uint type, float* out_vertices, ulong vertex_capacity, uint* out_indices, ulong index_capacity, ulong* out_vertex_count, ulong* out_index_count);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_watch_close(SturdyAsyncObject watcher);
@@ -15146,13 +15626,22 @@ namespace Sturdy
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_window_display_id(SturdyEngine engine, SturdySurface surface, byte* out_has_display, uint* out_display_id);
 
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_window_effect_kind_name(uint kind, byte* buffer, ulong capacity, ulong* out_length);
+
         /// Fills `options` with the defaults and the correct `struct_size`.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_window_effect_options_init(SturdyWindowEffectOptions* options);
 
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_window_error_code_name(uint code, byte* buffer, ulong capacity, ulong* out_length);
+
         /// Whether, and how fully, a window supports a feature. Reads the snapshot, so it is current as of the last frame.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern SturdyResult sturdy_window_feature(SturdyEngine engine, SturdySurface surface, SturdyWindowFeature feature, SturdyFeatureSupport* out_support);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern SturdyResult sturdy_window_feature_name(uint feature, byte* buffer, ulong capacity, ulong* out_length);
 
         /// Reads the window a surface belongs to.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]

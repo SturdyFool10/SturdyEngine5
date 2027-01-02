@@ -163,8 +163,22 @@ SturdyResult STURDY_ABI_CALL sturdy_vr_set_settings(SturdyEngine engine, const S
             !std::isfinite(settings->render_scale) || settings->render_scale <= 0.0f) {
             return invalid("a VR setting is out of range");
         }
-        // Start from what is set now, so the fields this ABI does not carry (the feature list) keep their values.
+        if (settings->features == nullptr && settings->feature_count != 0) {
+            return invalid("features is NULL but feature_count is not zero");
+        }
+        for (uint32_t i = 0; settings->features != nullptr && i < settings->feature_count; ++i) {
+            if (settings->features[i] > static_cast<uint32_t>(SFT::XR::Feature::FrameSynthesis)) {
+                return invalid("an unknown VR feature");
+            }
+        }
+        // Start from what is set now, so a NULL feature list keeps its value.
         SFT::XR::VrSettings native = e.vr().settings();
+        if (settings->features != nullptr) {
+            native.features.clear();
+            for (uint32_t i = 0; i < settings->feature_count; ++i) {
+                native.features.push_back(static_cast<SFT::XR::Feature>(settings->features[i]));
+            }
+        }
         native.enabled = settings->enabled != STURDY_FALSE;
         if (settings->application_name != nullptr) {
             native.application_name = settings->application_name;

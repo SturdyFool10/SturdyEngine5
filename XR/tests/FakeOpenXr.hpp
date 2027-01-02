@@ -408,6 +408,8 @@ namespace {
 
     XRAPI_ATTR XrResult XRAPI_CALL f_DestroySession(XrSession) {
         g.calls.push_back("xrDestroySession");
+        // Attached action sets belong to the session: a new session on the same instance attaches afresh.
+        g.attached = false;
         return XR_SUCCESS;
     }
 
